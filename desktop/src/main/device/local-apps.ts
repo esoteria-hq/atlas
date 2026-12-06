@@ -79,7 +79,6 @@ export function localApps(
             open: chatDb,
             now: () => new Date(),
             home,
-            // Names for handles, from the Mac's Contacts while it is switched on here.
             names: (handles) =>
               helper && device().connectors.includes("mac_contacts")
                 ? namesFor(helper, handles)
@@ -105,7 +104,6 @@ export function localApps(
             notDownloaded: (paths) => notDownloaded(paths),
           }),
           ...(anywhere ? { ...macFilesAnywhere(anywhere), ...macFileChanges(anywhere) } : {}),
-          // The user's Claude Code or Codex setup, read after its card in chat.
           ...codingToolSetup({ home, env: process.env }),
           ...(commands ? macCommands({ ...commands, home, run: runProcess, hasSandboxExec }) : {}),
         }

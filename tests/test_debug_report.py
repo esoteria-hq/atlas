@@ -1,6 +1,5 @@
-"""The debug report the user saves from Help: which logs go in on a Mac and elsewhere, crash
-reports named but left on the Mac, every text masked of known secrets, and a cap that leaves a
-part out by name."""
+"""The debug report the user saves from Help: which logs go in, every text masked of known
+secrets, and a cap that leaves a part out by name."""
 
 import base64
 import io

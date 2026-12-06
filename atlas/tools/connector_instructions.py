@@ -1,7 +1,6 @@
-"""SetConnectorInstructions: the user's standing note for one
-connector (`store.connector_instructions`), said in the chat prompt's Connector custom
-instructions from the next turn. Only work the user's own words started saves one, as only it
-changes memory (docs/adr/2026-10-30-who-may-change-memory.md)."""
+"""SetConnectorInstructions: the user's standing note for one connector
+(`store.connector_instructions`), said in the chat prompt's Connector custom instructions from the
+next turn (docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import json
 

@@ -1,14 +1,5 @@
 """What the action decision answers about one call (`Decision`), before it runs and when its card is
-made. Before: it runs now, and what let it go (`RunsNow`); it waits on the card its review prepares
-(`Held`). When its card is made: the card's action goes now through its receipt, and what let it go
-(`GoesNow`); a blocked send asks the user in the chat instead (`AsksInChat`); a computerUse
-Subagent's website send waits in its parent's chat (`WaitsInParentChat`); a Subagent's card goes
-back to it as its draft (`Withheld`); Stacked execution answers for it (`Stacked`). Either: it
-waits on a card, its own or one the decision made (`WaitsOnCard`); it repeats a card already made
-(`Repeats`); it is refused, and why (`Refused`); or a Round's is left to its Open item's check
-(`LeftToCheck`). Every answer that doesn't run says what the model is told (`output`), exactly as
-the step that decided it wrote it, and names the card it takes back unseen (`withdraws`), which the
-executor withdraws."""
+made."""
 
 import json
 from collections.abc import Callable
@@ -29,9 +20,6 @@ class RunsNow:
     its target found there, the live evidence it was checked on and its scope's guard."""
 
     context: ToolContext
-    # What let it go (`reviewed_calls.LetGo`: the reviewer's ALLOW, on a rule of the user's or its
-    # own, the user's Allow on this call's card, or Allow once earlier in the turn); None when
-    # nothing checked it.
     let_go: LetGo | None
 
     @property
@@ -60,7 +48,7 @@ class RunsNow:
 class Held:
     """The call waits on its card, which its review prepares (`ToolContext.prepare_review`): the
     tool is held for review, or the action is on Needs approval and the tool makes no card of its
-    own. `context` is the one its card is prepared in."""
+    own."""
 
     context: ToolContext
 
@@ -69,11 +57,7 @@ class Held:
 class Withdraws:
     """A card the decision takes back before the user sees it, decided by nobody."""
 
-    # Dismissed while still pending, letting go of what it held (a parked page, a spend request).
     card: Card
-    # Forgotten instead, as if never made, so no card lists it: a repeat of a reply the user
-    # dismissed or saved to Drafts (`dismissed_repeats`) or of a send Atlas already made
-    # (`send_repeats`); the step that proposed it keeps what the run was told.
     unseen: bool = False
 
 
@@ -83,13 +67,9 @@ class WaitsOnCard:
     found (an Auto Review card, the floor's, the card asking to use an app on the user's Mac)."""
 
     output: str
-    # The card it waits on; None when the card asked earlier still waits (the Mac app's).
     card_id: str | None
-    # The run ends here: the user's answer to the Mac app's card wakes it.
     ends_run: bool = False
-    # The call's heading names its card; a Mac app's card asks about the app, not the call.
     takes_heading: bool = True
-    # The proposed card an Auto Review card holds, which its Allow once carries out.
     holding: str | None = None
 
 
@@ -98,12 +78,10 @@ class Repeats:
     """The effect already has a card, in its `status`, and the call makes no other: before the call,
     the task's card for this exact call (`action_reviews.repeat`); when its card is made, a send
     Atlas already made, waiting or gone in the last day (`send_repeats`, `of`), whose card the new
-    one is, taken back unseen (`withdraws`). The run is told which send it repeats and whether it
-    went, in words its step keeps."""
+    one is, taken back unseen (`withdraws`)."""
 
     status: str
     withdraws: Withdraws | None = None
-    # The send it repeats, named to the run; None before the call.
     of: Card | None = None
 
     @property
@@ -191,18 +169,14 @@ class Withheld:
 
 @dataclass(frozen=True)
 class Stacked:
-    """Stacked execution's answer for the card (scoped sales preparation, an exact paid
-    campaign): it goes now through Stacked's receipt, or it is refused and dismissed. The model
-    reads it together with what the tool said proposing the card."""
+    """Stacked execution's answer for the card (scoped sales preparation, an exact paid campaign):
+    it goes now through Stacked's receipt, or it is refused and dismissed."""
 
     answer: GoesNow | Refused
 
 
-# What Auto Review's check says in the call's place, before the call or as its card runs.
 type Review = WaitsOnCard | AsksInChat | Withheld | LeftToCheck | Refused
-# The answer before a call runs (`before_a_call.decide_call`).
 type CallDecision = RunsNow | Held | Repeats | Review
-# The answer when a call's card is made (`when_a_card_is_made.decide_card`).
 type CardDecision = GoesNow | Review | WaitsInParentChat | Stacked | Repeats
 type Decision = CallDecision | CardDecision
 

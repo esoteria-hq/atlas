@@ -1,7 +1,4 @@
-"""A secret in a tool call is Auto Review's to judge
-(.scratch/approvals-auto-review/issues/08): code no longer refuses a call carrying a credential
-Atlas holds; the reviewer sees it, and its block of a secret leaving for an outside party stops
-the write and goes back to Atlas."""
+"""A secret in a tool call is Auto Review's to judge."""
 
 import json
 import secrets
@@ -32,7 +29,6 @@ def hubspot(fake_hubspot: FakeHubSpot) -> str:
 
 @pytest.fixture
 def secret() -> str:
-    """A credential the engine holds, as a trusted transport remembers one."""
     value = f"sk_live_{secrets.token_hex(12)}"
     remember(value)
     return value

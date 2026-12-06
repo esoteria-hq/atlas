@@ -28,7 +28,6 @@ type Reason = Literal[
     "unrecordable",
 ]
 
-# How each reason reads to an Admin.
 SAID: dict[str, str] = {
     "promotion": "Gmail filed it under Promotions",
     "spam": "in spam",
@@ -45,7 +44,6 @@ SAID: dict[str, str] = {
 
 @dataclass(frozen=True)
 class PassedOver:
-    # None for a source of no connection (a custom webhook's routine).
     connection_id: str | None
     provider: str
     source: str
@@ -59,8 +57,6 @@ class PassedOver:
 
 @dataclass(frozen=True)
 class Recorded:
-    """One record as kept, with when it was."""
-
     item: PassedOver
     recorded_at: float
 
@@ -150,7 +146,6 @@ def prune(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget everything: every record goes."""
     with transaction(database):
         database.execute("DELETE FROM passed_over")
 

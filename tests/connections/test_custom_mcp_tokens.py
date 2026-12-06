@@ -1,6 +1,5 @@
-"""A hosted MCP connection's token refreshed once when two calls in one process need a fresh one
-at the same moment: the second waits for the first and uses what it stored, however long the
-refresh takes, instead of failing as "refreshing elsewhere"."""
+"""A hosted MCP connection's token is refreshed once when two calls need a fresh one at the same
+moment."""
 
 import asyncio
 from contextlib import closing
@@ -28,7 +27,6 @@ async def test_two_calls_needing_a_fresh_token_at_once_refresh_it_once(
 
     async def refresh(_server: Any, _http: Any, tokens: Tokens, *, now: float) -> Tokens:
         refreshed.append(tokens.refresh_token)
-        # A slow server: longer than the two seconds the second call once waited at most.
         await asyncio.sleep(3)
         return Tokens("access-2", "refresh-2", now + 3600, ())
 

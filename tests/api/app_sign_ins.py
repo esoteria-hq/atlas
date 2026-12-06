@@ -1,5 +1,5 @@
-"""Connecting an app of the apps table that signs in through its MCP server the way the rep does:
-Connect on its tile, Allow on the app's page (`FakeMcpVendor.sign_in`), then the sign-in's
+"""Connecting an app of the apps table that signs in through its MCP server the way the user
+does: Connect on its tile, Allow on the app's page (`FakeMcpVendor.sign_in`), then the sign-in's
 return."""
 
 from urllib.parse import parse_qsl, urlsplit
@@ -11,7 +11,7 @@ from tests.fakes.fake_mcp_vendor import FakeMcpVendor, VendorUser
 
 
 def start(rpc: Rpc, app: str) -> str:
-    """Press Connect on the app's tile: the page the rep's browser opens."""
+    """Press Connect on the app's tile: the page the user's browser opens."""
     return rpc.call("connection.start", {"provider": app})["url"]
 
 

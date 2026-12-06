@@ -1,9 +1,4 @@
-// A card's files (an email's attachments, a Slack message's or a text's files), as tiles: each
-// with its size (or where it comes from), a picture opening large over the window (PictureViewer)
-// and another file the pane can show opening beside the card's chat (`card-file:` ids,
-// api/card-file-sources.ts), and, while the card waits, ✕ that takes it off this send; a file
-// Atlas made whose Drive couldn't be read says it goes as the version Atlas made. A file taken off
-// leaves the card; what Send sends is the files it still shows (`filesNow`).
+// A card's files as tiles, each with ✕ to take it off this send while the card waits.
 import { useState } from "react";
 import type { ApprovalCard, CardFile } from "../../../contract/generated";
 import { cardFileId } from "../../api/card-file-sources";
@@ -18,26 +13,20 @@ import { PictureViewer } from "../files/PictureViewer";
 import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
 
-/** Which of a card's files it still shows, and the ✕ that takes one off. */
 export interface FilesOff {
-  /** The positions on the card of the files the rep took off this send. */
+  /** The positions on the card of the files the user took off this send. */
   takenOff: readonly number[];
-  /** Takes the file at a position off; null when the card can't change now (decided, or its yes
-   * under way), so no ✕ shows. */
+  /** Takes the file at a position off; null when the card can't change now, so no ✕ shows. */
   takeOff: ((position: number) => void) | null;
 }
 
-/** A decided card's files: every one it went with, and no ✕. */
 const AS_THEY_WENT: FilesOff = { takenOff: [], takeOff: null };
 
-/** The files a card sends, as the engine shows them. */
 const filesOf = (card: ApprovalCard): CardFile[] =>
   card.email?.attached ?? card.slack?.attached ?? card.text_message?.attached ?? [];
 
-/** A card's files as it shows them now (`off`: ✕ while it waits and nothing is `underWay`), and
- * the edit its yes sends of them (`kept`): once the rep took some off, the positions of those
- * still shown, in the card's order; none when they took none off, so an untouched card sends no
- * edit of its files. */
+/** `kept`: the positions still shown, in the card's order, once the user took some off; none when
+ * they took none off, so an untouched card sends no edit of its files. */
 export function filesNow(
   card: ApprovalCard,
   { takenOff, takeOff }: { takenOff: readonly number[]; takeOff: (position: number) => void },
@@ -52,7 +41,6 @@ export function filesNow(
   return { off, kept: { files: kept } };
 }
 
-/** The card's file tiles, in a list named `label`; nothing once every file is off. */
 export function CardFiles({
   card,
   files,
@@ -64,8 +52,6 @@ export function CardFiles({
   label: string;
   off: FilesOff;
 }) {
-  // A document opens beside the chat, so only in the card's own chat; a picture opens large
-  // wherever the card is, with ‹ › to the card's other pictures.
   const inItsChat = useSessionId() === card.session_id;
   const sources = useSources();
   const [viewing, setViewing] = useState<number | null>(null);
@@ -118,8 +104,6 @@ export function CardFiles({
   );
 }
 
-/** One line for a file Atlas made that goes as the version it made, not as it is in the rep's
- * Drive, because the Drive couldn't be read or the rep removed it there; nothing otherwise. */
 function AsAtlasMade({ file }: { file: CardFile }) {
   if (file.drive_state !== "stale" && file.drive_state !== "removed") return null;
   const why =
@@ -142,8 +126,6 @@ const FROM: Record<CardFile["source"], string> = {
   slack: "From Slack",
 };
 
-/** Where a tile's file opens when pressed: beside the chat, large over the window (a picture), or
- * nowhere (null). */
 type Opens = { to: "pane" } | { to: "viewer"; view: () => void } | null;
 
 function FileTile({

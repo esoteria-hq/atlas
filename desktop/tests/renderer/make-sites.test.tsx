@@ -1,8 +1,4 @@
-// Make's `Sites and apps` (FIX-SPEC-CODING-1 C1-R4, C1-R5; RULINGS-V1-V2 N-5): absent while the jobs
-// across chats cannot be read or are refused, one tile a project newest first, one row and `All N`,
-// each tile shown as itself (a picture, else its summary, else the `browser` glyph; while its summary
-// is unread, the cover's room and nothing in it), its foot's three states word for word, no pause
-// mark, no key inside it, and its reads only near view, asked of the shell's `main`.
+// Make's `Sites and apps`: one tile a project, newest first.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -162,8 +158,6 @@ describe("a site tile", () => {
       if (!found) throw new Error("no picture yet");
       return found;
     });
-    // The picture's box is its place's box: the place's only child, at its full size, with no
-    // padding between them; it covers the place from the top and the foot is what is cut.
     const place = picture.parentElement;
     expect(place).toHaveAttribute("data-site-picture-place");
     expect(place?.children).toHaveLength(1);
@@ -350,7 +344,6 @@ describe("a site tile", () => {
     expect(foot("Ready one")).toHaveTextContent("Ready for your yes");
     expect(foot("Failed one")).toHaveTextContent("Atlas couldn't finish this.");
     expect(foot("Done one")).toBeNull();
-    // The one state that waits for him is in the first ink; the others stay in the third (C2 line 2).
     expect(foot("Ready one")?.classList).toContain("text-ink");
     expect(foot("Ready one")?.classList).not.toContain("text-ink-3");
     expect(foot("Working one")?.classList).toContain("text-ink-3");
@@ -407,7 +400,6 @@ describe("a site tile", () => {
       ),
     ].join(" ");
     expect(said).not.toMatch(BANNED);
-    // Every accessible name and description on the shelf (Fable's ruling 4).
     for (const el of container.querySelectorAll("[aria-label], [aria-description]"))
       expect(
         `${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("aria-description") ?? ""}`,

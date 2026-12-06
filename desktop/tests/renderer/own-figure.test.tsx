@@ -1,5 +1,4 @@
-// The rep's own figure on a card (approval.value): saying "it's worth 30k" over the lit card sets
-// it at once, as every spoken verb on an approval card goes; the card then reads "You said".
+// The user's own figure on a card (approval.value).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, Book, Worth } from "../../src/contract/generated";
@@ -68,8 +67,6 @@ const LUNCH: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-/** The main window on Approvals with these cards waiting; `say` is the rep saying `words` over
- * the window, which the engine reads as their figure. */
 async function approvalsWith(cards: ApprovalCard[], keys?: FakeKeys) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));

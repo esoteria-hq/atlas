@@ -3,8 +3,8 @@ import { type InviteView, isInviteView } from "../contract/generated";
 import type { Guard } from "../contract/guards";
 import { isRecord } from "./narrow";
 
-/** A whole answer as the gateway sends it, checked by its contract's guard (generated.ts,
- * `isAccountView`…); a body that isn't JSON, or isn't in the contract's shape, rejects. */
+/** A whole answer checked by its contract's guard; a body that isn't JSON or the contract's shape
+ * rejects. */
 export async function contractAnswer<T>(answer: Response, isAnswer: Guard<T>): Promise<T> {
   const body: unknown = await answer.json();
   if (!isAnswer(body)) throw new Error("The server's answer isn't one this Atlas can read.");
@@ -25,11 +25,8 @@ export async function inviteOf(answer: Response): Promise<InviteView | null> {
   return contractAnswer(answer, isInviteView);
 }
 
-/** What the user reads when asking for their invite's phone page by email didn't reach the
- * gateway and it gave no words of its own. */
 export const COULDNT_EMAIL_INVITE = "Atlas couldn't ask for the email. Try again.";
 
-/** The gateway's words for why it refused, when it gave any. */
 export function refusalOf(body: Record<string, unknown>): string | undefined {
   return typeof body["error"] === "string" ? body["error"] : undefined;
 }

@@ -1,9 +1,4 @@
-"""A chat asks for a meeting's brief by the event_id ListCalendarEvents gives (live 2026-11-09:
-GenerateBrief refused Google's id, wanting Atlas's own meeting id, though that meeting's brief
-was already written): the brief is made, or the one already written is handed back, and an id of
-no meeting on the calendar briefs follow is refused saying where to get one. A calendar that can't
-be read, or a cancelled meeting, is refused in the provider's own words, never as an id of no
-meeting; a meeting Atlas keeps from another connected account is found by its event_id."""
+"""A chat asks for a meeting's brief by the event_id ListCalendarEvents gives."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -47,8 +42,6 @@ def _documents(rpc: Rpc, count: int) -> list[dict[str, Any]]:
 def _ask_by_event_id(
     rpc: Rpc, fake_openai: FakeOpenAI, tool: str, args: dict[str, Any], day: str = "2026-10-10"
 ) -> None:
-    """The chat lists the calendar on `day`, then calls `tool` with the event_id the listing
-    gave."""
     fake_openai.reply(ToolCall("ListCalendarEvents", {"start": day}, call_id="list"))
     fake_openai.reply(ToolCall(tool, args, call_id="brief"))
     fake_openai.reply("Here it is.")
@@ -156,12 +149,10 @@ DAYS_AWAY = Event(
     datetime(2026, 10, 13, 15, 30, tzinfo=UTC),
     every_week=3,
 )
-# How the refusal of a meeting not on the calendar briefs follow begins.
 NOT_ON = "No brief was made, and none is saved"
 
 
 def _refusal(rpc: Rpc, fake_openai: FakeOpenAI, meeting_id: str) -> str:
-    """What GenerateBrief answered a chat asking for the pre-meeting brief of `meeting_id`."""
     fake_openai.reply(
         ToolCall("GenerateBrief", {"kind": "pre", "meeting_id": meeting_id}, call_id="brief")
     )
@@ -219,9 +210,6 @@ def test_a_cancelled_meeting_is_refused_as_cancelled_not_as_no_such_meeting(
 def test_a_meeting_on_another_account_is_refused_saying_no_brief_was_made_for_the_user(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-11 (run 2026-11-11-08-32-42-72772): refused for a meeting on the second
-    account, the chat wrote a brief inline twice in two and never said none was saved, since the
-    refusal read as a setting to change rather than what didn't happen."""
     rpc.call("brief.configure", {"morning": False})
     connect_google(rpc, browser, fake_google, "user@example.com")
     connect_google(rpc, browser, fake_google, "other@example.com")

@@ -18,7 +18,7 @@ _ANSWER_WITHIN = 30.0
 
 
 class NotRouted(Exception):
-    """The broker refused or couldn't be reached; the message says why, in words for the rep."""
+    """The broker refused or couldn't be reached; the message says why, in words for the user."""
 
 
 class HeldElsewhere(NotRouted):
@@ -112,7 +112,7 @@ class RouteBroker:
         return str(answer["base_url"])
 
     async def forget(self, connection_id: str) -> None:
-        """Every route of a connection the rep disconnected."""
+        """Every route of a connection the user disconnected."""
         await self._ask({"op": "forget", "connection_id": connection_id})
 
     async def _ask(self, request: dict[str, Any]) -> dict[str, Any]:

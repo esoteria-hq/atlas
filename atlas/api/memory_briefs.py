@@ -1,7 +1,4 @@
-"""The user's briefs on What Atlas knows: each Brief note (`brief_note:<id>`, its brief named
-before its words, Edit starting from the words alone) and each meetings switch that is on
-(`brief_meetings:<pre|post>`), which memory.edit, memory.forget and memory.restore change through
-`store.brief_notes` like any other memory. A switch has nothing to edit: Forget turns it off."""
+"""The user's briefs on What Atlas knows: Brief notes and meetings switches."""
 
 import sqlite3
 
@@ -13,7 +10,6 @@ from atlas.store.sessions import find_session
 
 _NOTE = "brief_note:"
 _SWITCH = "brief_meetings:"
-# A note's brief as the line names it, before the note's words.
 _TITLES: dict[Brief, str] = {
     "morning": "Morning brief",
     "pre": "Pre-meeting brief",

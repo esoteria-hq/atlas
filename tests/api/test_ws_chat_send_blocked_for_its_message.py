@@ -1,11 +1,6 @@
 """A send Auto Review blocks for the message itself asks the user in their chat
 (docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md), the blocked-send
-reminder: in the user's own chat turn, a block about what the message says or exposes, or who gets
-it, makes no draft card and tells Atlas to ask; a block only because nobody asked for the send
-keeps its draft card; the same message blocked again in the chat keeps its card, so the user is
-never left without one (the first block's question is decided at the interface,
-`tests/tools/test_when_a_card_is_made.py`); and a send from work an email woke keeps its card
-whatever the reason, since nobody is there to ask."""
+reminder."""
 
 from typing import Any
 
@@ -75,7 +70,6 @@ def test_the_same_message_blocked_again_in_the_chat_keeps_its_card(
     session = rpc.call("session.create")["session_id"]
     assert _cards(_turn(fake_openai, rpc, session, "call-1")) == []
 
-    # The user said to send it as it is, and the reviewer blocked it again: it waits on its card.
     [card] = _cards(_turn(fake_openai, rpc, session, "call-2"))
 
     assert (card["kind"], card["status"]) == ("email.send", "pending")
@@ -91,7 +85,6 @@ def test_a_send_from_work_an_email_woke_keeps_its_card_though_its_message_is_the
     clock: MovableClock,
 ) -> None:
     watching_gmail(rpc, browser, fake_google, fake_openai)
-    # Scripted before the email lands: Atlas may read it before Gmail's notice comes.
     reply = {**TO_SAM, "to": ["dana@globex.com"], "send_now": True}
     review(fake_openai, send_blocked(THE_MESSAGE, "the_message", who="dana@globex.com"))
     fake_openai.reply(ToolCall("email_send", reply, call_id="call-1"))

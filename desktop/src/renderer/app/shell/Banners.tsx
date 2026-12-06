@@ -1,11 +1,5 @@
-// What the rep must know on every page (old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx
-// and health-line.tsx; old Atlas ADR-865 and ADR-915): an ink banner while Atlas is being checked,
-// is reconnecting or offline, "Atlas is back." once it answers again, and a line when a renewal's payment failed
-// (the health line, naming the one thing most in need of fixing, is the top bar's: TopBar.tsx
-// `BarLine`, R58). On the website's Home, Get the Mac app once one is
-// published, until the rep puts it away (kept in this browser). When the server refuses this computer's sign-in, or it
-// was never signed in, Signed out takes the window (old Atlas ADR-623); when the Account's Plan
-// stops Atlas, the Plan's screen does.
+// The banners every page shows while Atlas is out of reach, back, or its renewal's payment failed.
+// Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx and health-line.tsx.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
@@ -33,7 +27,6 @@ export function Banners() {
   );
 }
 
-/** On the website's Home: Get the Mac app, once one is published, until it's dismissed. */
 function MacAppLine() {
   const page = macAppToOffer(useAccountView().data);
   const home = useStore(useNavigator().$nav).section === "home";
@@ -60,8 +53,6 @@ function MacAppLine() {
   );
 }
 
-/** A renewal whose payment failed: Atlas works a few days more while the card is updated, which
- * Settings' Billing opens Stripe to do. */
 function PaymentLine() {
   const navigator = useNavigator();
   if (!usePlan().data?.payment_failed) return null;
@@ -96,9 +87,7 @@ function Banner({
 }: {
   name: string;
   icon: IconName;
-  /** Something to fix, not Atlas out of reach: a quiet line, not an ink bar. */
   quiet?: boolean;
-  /** Its one key, at the end. */
   act?: ReactNode;
   children: ReactNode;
 }) {
@@ -119,16 +108,6 @@ function Banner({
   );
 }
 
-/** Where reaching Atlas takes the window, whatever page it is on, a takeover included: Signed out
- * when the server refuses this computer's sign-in or it was never signed in; the Plan's screen
- * when the Plan stops Atlas or a new Atlas is still being set up (but onboarding, on a computer
- * that hasn't finished it, while Atlas is being set up: its permissions need no server, so the
- * wait is spent on them); back where the window belongs
- * (onboarding, if it isn't finished, else Home)
- * when it takes it again, and "Atlas is back." once after Atlas was
- * offline or signed out. Every read that failed reads again whenever Atlas answers, the first
- * time too, and again when this window's own socket opens: a read the engine serves fails while
- * its socket is still opening, which it may be after main's own socket reached Atlas. */
 export function useReachChanges() {
   const navigator = useNavigator();
   const queries = useQueryClient();
@@ -146,11 +125,7 @@ export function useReachChanges() {
   );
   useEffect(() => {
     if (reach === "signed-out" || reach === "not-set-up") {
-      // A computer never set up wasn't reaching Atlas before: reaching the engine its first launch
-      // set up isn't Atlas being back.
       wasOut.current = reach === "signed-out";
-      // Signed out elsewhere: the user's pages and unsent drafts leave this computer as they do at
-      // Sign out.
       void forgetPageCopy();
       void forgetUnsent();
       navigator.go("signedOut");

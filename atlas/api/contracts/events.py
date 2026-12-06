@@ -164,9 +164,9 @@ class ProviderWait(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The provider as the rep knows it: "Slack", "Google" or "Microsoft".
+    # The provider as the user knows it: "Slack", "Google" or "Microsoft".
     provider: str
-    # Why, in the rep's words: "it limits how often Atlas may read" (Slack's limit on reading
+    # Why, in the user's words: "it limits how often Atlas may read" (Slack's limit on reading
     # conversations) or "it's busy".
     reason: str
     # About how long, as the provider asked or Atlas chose; Atlas waits at most 2 minutes.
@@ -271,7 +271,7 @@ class MessageCompletePayload(BaseModel):
     of a tool that acts worked (`tools.acts.acts`: one that sends, saves, books, changes,
     makes, publishes or remembers something, never a write to Atlas's own Notepad), so `text`
     says what happened rather than being words to put somewhere. `checked_in`: the run ended in a
-    Check-in, Atlas telling the rep what it has done and asking whether to keep going, so `text`
+    Check-in, Atlas telling the user what it has done and asking whether to keep going, so `text`
     is words to read, never to put somewhere either. `to_type`: on a Compose press, whether
     `text` is words to put somewhere (true) or an answer to read (false), as the answer said on
     its opening line; never true when `acted` or `checked_in` is, and null when the answer said

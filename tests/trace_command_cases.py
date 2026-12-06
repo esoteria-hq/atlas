@@ -1,6 +1,5 @@
-"""What the `atlas trace` and `atlas rerun` tests share (tests/test_trace_command_*.py): a chat sent
-through the engine, the command run as its own process on a profile, and the runs and side calls
-seeded for it."""
+"""What the `atlas trace` and `atlas rerun` tests share: a chat sent through the engine, the
+command run as its own process, and seeded runs."""
 
 import asyncio
 import os
@@ -31,8 +30,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.side_calls import is_write_up_parts_call
 
 NOW = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
-# A chat's whole answer, said the one way a chat speaks: plain words it ends on are sent for it
-# and its Trace queued for scoring too (`harness.speaking`).
 ANSWER = ToolCall("SendToUser", {"content": "March.", "end_turn": True})
 
 

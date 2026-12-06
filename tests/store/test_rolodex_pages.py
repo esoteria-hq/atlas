@@ -66,7 +66,6 @@ def test_a_page_written_and_written_again_reads_back_as_written_and_history_keep
 
 
 def test_a_file_holding_carriage_returns_reads_back_as_written_and_its_change_undoes() -> None:
-    # A write keeps `\n` alone; a file an older release wrote can still hold "\r\n".
     note = "raw/2026/10/gm-1.md"
     text = "From: Priya\r\nWe'll sign by Friday.\r\n"
     commit = _as_an_older_release_wrote({note: text, "people/priya-shah.md": PRIYA})
@@ -82,8 +81,6 @@ def test_a_file_holding_carriage_returns_reads_back_as_written_and_its_change_un
 
 
 def _as_an_older_release_wrote(files: dict[str, str]) -> str:
-    """`files` committed to the folder byte for byte, as a release before `\n` writing did; the
-    change's id."""
     folder = rolodex_pages.ensure_folder()
     for path, text in files.items():
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
@@ -97,8 +94,6 @@ def _as_an_older_release_wrote(files: dict[str, str]) -> str:
 def test_a_change_commits_whatever_the_engines_environment_says(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The engine reads no environment variable but ATLAS_HOME and its secrets: git runs on the
-    # engine's own PATH and never sees the environment's git settings.
     monkeypatch.setenv("PATH", "/nowhere")
     monkeypatch.setenv("GIT_DIR", "/nowhere")
 
@@ -302,7 +297,6 @@ def _indexed_rolodex() -> None:
 
 
 def test_a_delete_takes_the_pages_line_out_of_the_index_in_the_same_change() -> None:
-    # verify-atlas K-03: Sam Cole's page went, index.md kept "- [Sam Cole](people/sam-cole.md)".
     _indexed_rolodex()
     sam = read("people/sam-cole.md")
     assert sam is not None
@@ -312,7 +306,6 @@ def test_a_delete_takes_the_pages_line_out_of_the_index_in_the_same_change() -> 
     )
 
     assert "Sam Cole](people/sam-cole.md)" not in _index()
-    # Another page's line that only mentions him stays: it lists Priya.
     assert "- [Priya Shah](people/priya-shah.md)" in _index()
     assert set(deleted.paths) == {"people/sam-cole.md", INDEX}
 
@@ -428,7 +421,6 @@ def test_a_left_out_persons_handle_never_leaves_left_out_without_the_users_word(
     )
     without = left_out.replace("handles: [Priya@Northwind.com]\n", "")
 
-    # Moved off her page onto one that would write to her: refused.
     with pytest.raises(Refused, match="Left out"):
         write(
             [
@@ -438,7 +430,6 @@ def test_a_left_out_persons_handle_never_leaves_left_out_without_the_users_word(
             by="atlas",
             why="lint",
         )
-    # Merged into a page that keeps her Left out: allowed.
     write(
         [Change("people/priya-shah.md", None, page.version), Change("people/p-shah.md", kept_out)],
         by="atlas",
@@ -553,8 +544,6 @@ def test_a_touches_section_the_model_wrote_under_the_old_rules_stays_with_what_f
 
 
 def test_the_rules_let_someone_the_user_only_met_get_a_page() -> None:
-    """A salesperson needs the champion's boss, who only joins the calls and never writes
-    (decided 2026-11-11)."""
     who = first_rules().split("## Who gets a page", 1)[1].split("\n## ", 1)[0]
     assert "in a meeting with the user" in " ".join(who.split())
 
@@ -583,8 +572,6 @@ def test_windows_line_ends_are_written_as_unix_ones_so_a_version_is_gits_and_und
 
 
 def test_check_takes_windows_line_ends_as_the_write_does() -> None:
-    # `check` makes every check `write` makes, so a change that waits on a card is refused before
-    # it only when its write would be.
     windows = [Change("people/priya-shah.md", PRIYA.replace("\n", "\r\n"))]
 
     rolodex_pages.check(windows, why="reading")

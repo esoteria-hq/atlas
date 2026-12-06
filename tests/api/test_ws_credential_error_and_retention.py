@@ -67,8 +67,6 @@ def test_provider_errors_do_not_disclose_known_credentials_to_the_rep(
     if basic != "plain":
         secret = KEY if basic == "known-basic" else "opaque-header-password-2412"
         value = base64.b64encode(("client:" + secret).encode()).decode()
-    # The provider's own words stay in the call's Trace, which must not carry a credential either;
-    # the user is told what happened in Atlas's words.
     fake_openai.fail(
         400, message="Authorization: Basic " + value if basic != "plain" else "Diagnostic " + value
     )

@@ -67,7 +67,6 @@ def drive(*, own: bool) -> Binding:
 @pytest.mark.parametrize("resource", ["/me/drive/root", "Users/rep-guid/drive/root"])
 def test_only_the_users_own_onedrive_takes_notices_naming_their_drive(resource: str) -> None:
     assert canonical_resource(drive(own=True), resource) == "drives/b!abc/root"
-    # A SharePoint drive an admin chose is not the user's OneDrive.
     assert canonical_resource(drive(own=False), resource) is None
     assert canonical_resource(drive(own=False), "drives/b!abc/root") == "drives/b!abc/root"
 

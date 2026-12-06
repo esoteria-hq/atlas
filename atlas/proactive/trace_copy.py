@@ -1,7 +1,5 @@
-"""Copying Traces: every few seconds the engine sends what waits in the trace outbox to the
-user's own Langfuse, oldest first. It is no job, so it adds no job run every few seconds. No run
-waits on it: while Langfuse is away, Traces wait and go later; with no Langfuse set up, nothing is
-sent and nothing is lost
+"""Copying Traces: every few seconds the engine sends what waits in the trace outbox to the user's
+own Langfuse, oldest first
 (docs/adr/2026-12-03-a-self-hosted-atlas-copies-traces-only-to-the-users-own-langfuse.md)."""
 
 import hashlib
@@ -21,7 +19,6 @@ from atlas.store import desktop_beats, run_marks, runs, trace_outbox, traces
 
 logger = logging.getLogger(__name__)
 
-# At most this many things one copy sends, so a copy is never held up long.
 _EACH_RUN = 50
 # Seconds between the engine's copies.
 EVERY = 5.0
@@ -37,12 +34,10 @@ def copier(http: Callable[[], httpx.AsyncClient] | None = None) -> Copier:
     looked_for_jobs_left: list[bool] = []
 
     async def copy(using: Using) -> Counts:
-        # Job runs' calls have no session: they last 90 days whether or not they are copied.
         now = using.clock().timestamp()
         traces.drop_job_calls_before(using.database, now - trace_outbox.KEPT_THERE)
         desktop_beats.drop_sessionless_before(using.database, now - trace_outbox.KEPT_THERE)
         if not looked_for_jobs_left:
-            # Once a process: the job runs the one before it was killed during.
             profile = config.profile_name()
             left = trace_outbox.queue_jobs_left(
                 using.database, lambda job_run_id: traces.job_trace_id(profile, job_run_id), now=now
@@ -61,8 +56,7 @@ def copier(http: Callable[[], httpx.AsyncClient] | None = None) -> Copier:
 
 
 class _MaybeTaken(Exception):
-    """An export went out and its answer was lost: Langfuse may have taken it, and since it
-    files a span sent twice as two, it counts as sent."""
+    """An export whose answer was lost: Langfuse files a span sent twice as two, so it is sent."""
 
     def __init__(self, trace_id: str, error: LangfuseUnavailable) -> None:
         super().__init__(str(error))
@@ -81,7 +75,6 @@ async def _copy(
         try:
             await _send(using, langfuse, profile, labels, waiting)
         except _MaybeTaken as error:
-            # Never sent again (its spans were noted copied by its fence), and counted.
             logger.warning(
                 "Langfuse may or may not have taken %s item %s (trace %s), its answer lost: %s;"
                 " counted as sent and never sent again, so Langfuse may be missing it",
@@ -92,27 +85,18 @@ async def _copy(
             )
             trace_outbox.sent(using.database, waiting)
             uncertain += 1
-            # Langfuse is struggling: this copy stops, as for one away.
             break
         except LangfuseUnavailable as error:
             if error.refused:
-                # Malformed as it is: set aside for `atlas trace outbox`, holding up nothing.
                 logger.warning("Langfuse refused %s %s: %s", waiting.what, waiting.id, error)
                 trace_outbox.refuse(using.database, waiting, str(error), now=now)
                 refused += 1
                 continue
-            # Certainly not taken, or a deletion, an expiry or a score, which is the same however
-            # often it goes: tried again later.
             trace_outbox.failed(using.database, waiting, str(error), now=now)
             failed += 1
-            # Langfuse is away: this copy stops. The failed item waits for its own retry, and the
-            # next copy sends what is due before it, so items may arrive out of order (a score
-            # before its trace, which Langfuse links when the trace comes).
+            # Langfuse links a score that arrives before its trace, so items may go out of order.
             break
         except Exception as error:
-            # A fault of Atlas's own in this one item (a Trace it can't read back): it waits for
-            # its own retry, longer each time, and what is behind it goes on. The alarm on the
-            # oldest waiting copy says so within the hour.
             logger.exception("copying %s %s to Langfuse failed", waiting.what, waiting.id)
             trace_outbox.failed(
                 using.database, waiting, f"{type(error).__name__}: {error}", now=now
@@ -130,9 +114,6 @@ async def _export(
     trace_id: str,
     fence: Callable[[trace_outbox.Outcome], None],
 ) -> None:
-    """Send an export of `trace_id`'s spans, then fence it with how it went, however it went.
-    Raises LangfuseUnavailable when Langfuse certainly didn't take it, and _MaybeTaken when it
-    may have."""
     outcome: trace_outbox.Outcome = "not_taken"
     try:
         await langfuse.send_spans(spans)
@@ -158,7 +139,6 @@ async def _send(
     match waiting.what:
         case "run":
             run = runs.find(database, waiting.run_id or "")
-            # A run whose session went before it was sent has nothing left to send.
             if run is not None:
                 await _export(
                     langfuse,
@@ -180,7 +160,6 @@ async def _send(
         case "coding_job" | "side":
             await _side(using, langfuse, profile, labels, waiting)
         case "delete":
-            # The user's deletion wins over a test set: an item made from it goes too.
             await langfuse.delete_dataset_items_from(waiting.trace_ids)
             await langfuse.delete_traces(waiting.trace_ids)
         case "expire":
@@ -196,7 +175,6 @@ async def _job(
     labels: trace_spans.Labels,
     waiting: trace_outbox.Waiting,
 ) -> None:
-    """A job run's model calls as a trace of their own."""
     database = using.database
     found = traces.jobs_with_calls(database, job_run_id=waiting.job_run_id)
     if not found:
@@ -226,9 +204,6 @@ async def _side(
     labels: trace_spans.Labels,
     waiting: trace_outbox.Waiting,
 ) -> None:
-    """A coding job's calls never copied, into its one trace (its root span with the first), or
-    a lone side call as its own trace. Calls gone with their chat or Forget everything send
-    nothing."""
     database = using.database
     sending = trace_outbox.side_calls_waiting(database, waiting, now=using.clock().timestamp())
     if not sending:
@@ -276,8 +251,6 @@ async def _card_press(
     labels: trace_spans.Labels,
     waiting: trace_outbox.Waiting,
 ) -> None:
-    """A card's press kept in its run's Trace, alone into the run's trace; a run gone with its
-    session sends nothing."""
     database = using.database
     run = runs.find(database, waiting.run_id or "")
     tool = traces.tool_call(database, run.id, waiting.call_id or "") if run else None
@@ -299,8 +272,6 @@ async def _card_press(
 
 
 async def _score(using: Using, langfuse: Langfuse, run_id: str, name: str) -> None:
-    """The run's mark as it is now, as a score on its trace (its id and time fixed, so a changed
-    mark replaces it); a mark taken off deletes it. A run gone with its session sends nothing."""
     run = runs.find(using.database, run_id)
     if run is None:
         return

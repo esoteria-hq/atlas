@@ -466,7 +466,6 @@ def _unprocessable(
 
 
 def _company_urls(body: Json) -> list[str]:
-    """The companies' LinkedIn pages a people search names."""
     criteria = body.get("company")
     urls = cast(Json, criteria).get("linkedin_url") if isinstance(criteria, dict) else None
     return [str(url) for url in cast(list[object], urls)] if isinstance(urls, list) else []

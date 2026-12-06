@@ -194,8 +194,7 @@ class Pixels:
     def consume(self, id: str, digest: str, fence: int) -> None:
         """Consume the unchanged authority/expiry after the caller's final bound-target checks.
 
-        This internal continuation never renews a receipt or certifies changed canvas pixels.
-        Native range hover may change paint while its verified control/geometry remain fixed.
+        Never renews a receipt or certifies changed canvas pixels.
         """
         observed = self.current(id, (fence, self._control_epoch()))
         if observed.digest != digest:

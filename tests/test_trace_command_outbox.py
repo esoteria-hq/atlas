@@ -1,6 +1,4 @@
-"""What `atlas trace` says of the Traces waiting for Langfuse and does with them: how much they
-hold, what Langfuse refused and sending it again, giving up on a refused one, and no save without a
-Langfuse."""
+"""What `atlas trace` says of the Traces waiting for Langfuse and does with them."""
 
 import os
 import subprocess

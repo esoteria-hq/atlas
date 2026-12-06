@@ -1,6 +1,5 @@
 """A pretend virtual screen: an RFB server on a Unix socket, as Xvnc runs with `-SecurityTypes
-None`. It shakes hands, sends one framebuffer update, and keeps every byte the viewer sent after
-the handshake (`received`), so a test can see which messages reached the screen."""
+None`. It keeps every byte the viewer sent after the handshake in `received`."""
 
 import asyncio
 import struct

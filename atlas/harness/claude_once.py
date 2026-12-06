@@ -1,13 +1,5 @@
-"""A model call beside a run (a title, a summary, a review, a side model's answer) made on the
-user's own Claude subscription: one Claude session with no tools at all, told the request's
-instructions and messages, its words returned as the transport's reply. A call that asks for JSON
-gets it through Claude Code's structured output; one offered a single answer tool (Auto Review's)
-gets that tool's arguments the same way, returned as its call. Usage is kept at no cost, as a run's
-turn on Claude keeps it
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md).
-
-Each call starts the user's `claude` program: 0.2 s of a call's 2.6 to 4.9 s, measured on a real
-Claude plan on 2026-11-29; the rest is Claude's answer."""
+"""A model call beside a run made on the user's own Claude subscription
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import json
 import logging
@@ -36,19 +28,17 @@ from atlas.store.sessions import JsonObject, ToolCall
 
 logger = logging.getLogger(__name__)
 
-# Claude Code's rate and plan limits, as an HTTP status a caller reads as a busy model.
 _BUSY = 429
 
 
 async def reply(
     request: ModelRequest, body: dict[str, Any], claude: Path, token: SecretStr | None
 ) -> ModelReply:
-    """The request's reply from Claude, `claude` the user's own Claude Code, signed in with
-    `token` (from `claude setup-token`) when the user pasted one, and `body` the Responses API
-    call the request makes (`responses_body`), whose instructions and input Claude is told.
-
-    Raises YourKeyNeeded when Claude Code is gone or isn't signed in, and ModelError for anything
-    else that kept Claude from answering: a retryable one when the plan is at its limit."""
+    """The request's reply from Claude, `claude` the user's own Claude Code, signed in with `token`
+    (from `claude setup-token`) when the user pasted one, and `body` the Responses API call the
+    request makes (`responses_body`), whose instructions and input Claude is told. Raises
+    YourKeyNeeded when Claude Code is gone or isn't signed in, and ModelError for anything else that
+    kept Claude from answering: a retryable one when the plan is at its limit."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
     folder = tempfile.TemporaryDirectory(prefix="atlas-claude-")
@@ -118,8 +108,6 @@ def _failure(result: ResultMessage | None, error: str | None) -> ModelError:
 
 
 def _answer_tool(request: ModelRequest) -> str | None:
-    """The one tool a call may answer with (Auto Review's), or None for a call answered in words:
-    one that offers none, or whose tools it may not call (a wrap-up)."""
     if not request.calls_allowed:
         return None
     named = [tool for tool in request.tools if tool.get("type") == "function"]
@@ -138,9 +126,6 @@ def _schema(request: ModelRequest, answer: str | None) -> JsonObject | None:
 def _options(
     instructions: Path, schema: JsonObject | None, claude: Path, token: SecretStr | None
 ) -> ClaudeAgentOptions:
-    """The user's own Claude Code with no tools at all, none of the user's settings, connectors or
-    MCP servers, nothing kept of the session, and none of the engine's keys, as a run's turn has
-    it; JSON through Claude Code's structured output, which takes a second step of its own."""
     return ClaudeAgentOptions(
         system_prompt={"type": "file", "path": str(instructions)},
         tools=[],

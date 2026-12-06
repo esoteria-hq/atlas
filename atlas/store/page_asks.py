@@ -34,8 +34,6 @@ def page_of(database: sqlite3.Connection, session_id: str) -> tuple[PageKind, st
 
 
 def sessions(database: sqlite3.Connection) -> list[str]:
-    """The hidden sessions behind the ask boxes on a meeting's, a person's or a document's page:
-    what the user asked there, which Forget everything forgets with their chats."""
     rows = database.execute(
         "SELECT chat_session_id FROM meetings WHERE chat_session_id IS NOT NULL"
         " UNION SELECT session_id FROM page_asks"
@@ -44,13 +42,11 @@ def sessions(database: sqlite3.Connection) -> list[str]:
 
 
 def unbind_all(database: sqlite3.Connection) -> None:
-    """Every page's ask box starts again with no conversation."""
     with transaction(database):
         database.execute("UPDATE meetings SET chat_session_id=NULL")
         database.execute("DELETE FROM page_asks")
 
 
-# The ask boxes unbound after their sessions went, which `sessions` reads.
 FORGETTING = (
     Sessions("page asks", sessions, the_users=True),
     Step("page asks", Phase.AFTER_THE_SESSIONS, lambda forgetting: unbind_all(forgetting.database)),

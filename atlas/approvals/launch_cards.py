@@ -1,26 +1,6 @@
 """Launch cards (`instantly.send` on the wire): an Atlas campaign in Instantly starting to send
-(`launch`), or people added to one that is sending (`add_people`), who get its emails at once;
-nothing changes in Instantly before Approve (docs/adr/2026-10-09-proposing-never-blocks-a-run.md).
-The payload holds what the card shows (the workspace, the campaign and its status when proposed, how
-many people, every variant of every email of its sequence with each link's address after its
-words, who each email is copied to, sending accounts, schedule, daily limit and stop-on-reply, and
-who in it the rep left out) and, to add people, the exact `/leads/add` body. Nothing on the card
-can be edited: what it sends is changed by asking Atlas again.
-
-A card sends exactly what it shows. While a launch card waits, `waiting_launch` names it so
-Atlas's own edits and lead adds to that campaign are refused. At Approve the campaign is read
-again: anything the card shows that changed meanwhile (`as_proposed` records it, the emails' HTML
-among it, and for a launch who is in it) fails the card without sending; so does, for a launch,
-anyone in it the rep left out.
-
-Executing one never calls the model and never retries. A launch activates the campaign, then
-reads it back for the outcome ("Sending: …", or the status Instantly gives). Adding people drops
-anyone the rep left out since the card was proposed and always skips anyone already in the
-workspace. Instantly refusing fails the card in its words; a request cut off, or Instantly failing
-on its side (a 5xx), ends it `unknown`, since Instantly may have started sending. A card in the
-rep's Atlas-supplied workspace says all this without the supplier's name
-(`atlas.supplier_words`).
-"""
+(`launch`), or people added to one that is sending (`add_people`); nothing changes in Instantly
+before Approve (docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import hashlib
 import json
@@ -52,8 +32,6 @@ UNKNOWN_SEND = (
 
 @dataclass(frozen=True)
 class Sent:
-    """How a send ended, why when it didn't, and what Instantly says now (`outcome`: `said`)."""
-
     status: Literal["sent", "failed", "unknown"]
     outcome: JsonObject | None = None
     problem: str | None = None
@@ -62,8 +40,8 @@ class Sent:
 async def launching(
     reach: Reach, database: sqlite3.Connection, campaign_id: str, found: Campaign
 ) -> JsonObject:
-    """The `launch` payload for the campaign as `found` now, with anyone in it the rep left out
-    (read from Instantly now). Raises ProviderError, httpx errors."""
+    """The `launch` payload for the campaign as `found` now, with anyone in it the user left out.
+    Raises ProviderError, httpx errors."""
     leads = await campaign_leads(reach, campaign_id)
     _, left_out = without_left_out(database, leads)
     return _shown(reach, campaign_id, found) | {
@@ -77,9 +55,6 @@ async def launching(
 def adding(
     reach: Reach, campaign_id: str, found: Campaign, body: JsonObject, left_out: list[str]
 ) -> JsonObject:
-    """The `add_people` payload: `body` (its leads, without anyone the rep left out: their emails
-    are `left_out`) going to the campaign as `found` now, with a fingerprint of its sequence and
-    settings (not who is in it: people are being added)."""
     leads = cast(list[JsonObject], body["leads"])
     return _shown(reach, campaign_id, found) | {
         "action": "add_people",
@@ -99,7 +74,6 @@ def adding_emails(payload: JsonObject) -> list[str]:
 def waiting_launch(
     database: sqlite3.Connection, connection_id: str, campaign_id: str
 ) -> Card | None:
-    """The launch card waiting for the rep's decision on the campaign, if there is one."""
     return next(
         (
             card
@@ -114,7 +88,6 @@ def waiting_launch(
 
 
 def summary(payload: JsonObject) -> str:
-    """The card's one line."""
     campaign = payload["campaign"]
     if payload["action"] == "launch":
         return f"Launch “{campaign}” in {payload['workspace']}"
@@ -122,8 +95,8 @@ def summary(payload: JsonObject) -> str:
 
 
 async def execute(card: Card, reach: Reach, database: sqlite3.Connection) -> Sent:
-    """Do what the approved card says, through `reach`. Never raises for Instantly's sake. In the
-    rep's Atlas-supplied workspace, what it says never names the supplier."""
+    """Do what the approved card says. Never raises for Instantly's sake. In the user's
+    Atlas-supplied workspace, what it says never names the supplier."""
     sent = await _executed(card, reach, database)
     if not reach.connection.atlas_supplied:
         return sent
@@ -174,9 +147,6 @@ async def _launch(payload: JsonObject, reach: Reach, database: sqlite3.Connectio
 async def _still_as_shown(
     payload: JsonObject, reach: Reach, database: sqlite3.Connection
 ) -> Sent | None:
-    """Why the card can't go ahead as it shows the campaign, read from Instantly now: something
-    the card shows changed, or (for a launch) someone in it the rep left out. None when it is as
-    shown."""
     campaign_id = str(payload["campaign_id"])
     launch = payload["action"] == "launch"
     try:
@@ -195,7 +165,6 @@ async def _still_as_shown(
         who = ", ".join(left_out)
         verb = "is" if len(left_out) == 1 else "are"
         if reach.connection.atlas_supplied:
-            # The rep can't reach the workspace Atlas keeps for their Atlas mailboxes.
             return Sent(
                 "failed",
                 problem=f"{who} {verb} in the campaign, but you left them out: nothing went.",
@@ -206,7 +175,6 @@ async def _still_as_shown(
             " Instantly (Atlas can't remove leads), then ask Atlas for a new card. Nothing was"
             " sent.",
         )
-    # A card proposed before cards kept a fingerprint can't show nothing changed, so it stops.
     proposed = cast(dict[str, str], payload.get("as_proposed", {}))
     now = _as_proposed(found, leads)
     changed = [what for what, part in now.items() if proposed.get(what) != part]
@@ -243,11 +211,9 @@ async def _add_people(payload: JsonObject, reach: Reach, database: sqlite3.Conne
 
 
 def _shown(reach: Reach, campaign_id: str, found: Campaign) -> JsonObject:
-    """What every instantly.send card shows of the campaign."""
     emails: list[dict[str, Any]] = [
         {
             "variants": [
-                # The words with every link's address, so the rep sees where each one goes.
                 {
                     "subject": variant.subject,
                     "text": html_to_text(variant.html, link_addresses=True),
@@ -262,7 +228,6 @@ def _shown(reach: Reach, campaign_id: str, found: Campaign) -> JsonObject:
     return {
         "campaign_id": campaign_id,
         "workspace": reach.connection.name,
-        # Sent from the rep's Atlas mailboxes, in the workspace Atlas keeps for them.
         "atlas_mailboxes": reach.connection.atlas_supplied,
         "campaign": found.summary.name,
         "status": found.summary.status,
@@ -278,9 +243,6 @@ def _shown(reach: Reach, campaign_id: str, found: Campaign) -> JsonObject:
 
 
 def _as_proposed(found: Campaign, leads: Sequence[JsonObject] | None) -> dict[str, str]:
-    """A fingerprint of each thing a card shows of the campaign, by how the rep would name a
-    change to it: the emails as Instantly sends them (their HTML, not only the words shown), and,
-    given `leads` (a launch), who is in it (how many, and their emails, so a swap shows too)."""
     parts: dict[str, object] = {
         "its emails": [
             [step.wait_days, [[variant.subject, variant.html] for variant in step.variants]]
@@ -291,7 +253,7 @@ def _as_proposed(found: Campaign, leads: Sequence[JsonObject] | None) -> dict[st
         "when it sends": [found.schedule, found.start_date, found.end_date],
         "its daily limit": found.daily_limit,
         "stopping on a reply": found.stop_on_reply,
-        # Paused or finished since the card, people added would wait, or never be emailed.
+        # Instantly holds people added to a paused campaign, and never emails a finished one's.
         "whether it's sending": found.summary.status,
     }
     if leads is not None:

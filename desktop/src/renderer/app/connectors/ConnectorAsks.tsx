@@ -1,7 +1,4 @@
-// What a connector asks once its key is good (Instantly's "Does something already record your
-// Instantly emails in your CRM?"): each question with its answers, picked beforehand where Atlas
-// guessed (and why) or the rep answered before, kept as the connection's answers on Save. The key
-// drawer asks it once the key is good; Manage asks it again to change an answer.
+// What a connector asks once its key is good, kept as the connection's answers on Save.
 import { type FormEvent, useState } from "react";
 import type { AskGuess, ConnectorAsk } from "../../api/connectors";
 import { Icon } from "../../components/icon";
@@ -15,11 +12,8 @@ export function ConnectorAsks({
   onSave,
 }: {
   asks: readonly ConnectorAsk[];
-  /** The answers given before, by question id. */
   answers: Record<string, string>;
-  /** Atlas's guesses, picked where nothing was answered yet, each saying why. */
   guesses?: Record<string, AskGuess>;
-  /** Keeps the answers; rejects with words to show when Atlas couldn't. */
   onSave: (answers: Record<string, string>) => Promise<void>;
 }) {
   const [picked, setPicked] = useState<Record<string, string>>(() => ({

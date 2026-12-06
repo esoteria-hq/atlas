@@ -1,5 +1,4 @@
-"""The words of an OpenDocument file, read in time however long its tables run
-(.scratch/files-and-documents/issues/06-read-old-and-unusual-formats.md)."""
+"""The words of an OpenDocument file, read in time however long its tables run."""
 
 import io
 import time
@@ -40,5 +39,4 @@ def test_a_spreadsheet_of_thousands_of_rows_reads_in_well_under_a_second() -> No
 
     assert words[:4] == ["Deals this quarter", "# Deals", "Account 0,0", "Account 1,10"]
     assert words[-1] == "Account 3999,39990" and len(words) == 4002
-    # Well under a second alone, read quadratically over a minute; the bound leaves room for load.
     assert took < 5, took

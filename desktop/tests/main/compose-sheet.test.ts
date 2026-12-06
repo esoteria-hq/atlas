@@ -1,7 +1,4 @@
-// The sheet's clock and Tab's window (FIX-SPEC-PILL P7): an answer stays while the user reads it
-// (the pointer in the sheet or text selected), and in its last five seconds the sheet is told when
-// it closes; Tab types it in for its first 30 seconds only, then goes back to the apps; the foot
-// names the app it types into.
+// The sheet's clock and Tab's window.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { drafted } from "./compose-card-press";
@@ -29,7 +26,6 @@ describe("the answer's clock", () => {
     const compose = composeHarness();
     await press(compose, "what is she asking?");
     compose.engine.answer("Whether Thursday works.");
-    // 3 words: written out 135 ms, then read at least 8 s.
     await vi.advanceTimersByTimeAsync(1_000);
     compose.controller.readingPressed(true);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -50,7 +46,6 @@ describe("the answer's clock", () => {
   it("stays while the user reads a card decided elsewhere, and goes once they stop", async () => {
     const compose = await drafted();
     compose.controller.readingPressed(true);
-    // Decided in Needs you while the user reads it: the sheet says so on a clock of its own.
     compose.engine.send("approval.update", { card: draftedCard({ status: "sending" }) });
     await vi.advanceTimersByTimeAsync(120_000);
     const whileReading = compose.capsule.view?.kind;
@@ -110,7 +105,6 @@ describe("the heard line (P10, D2)", () => {
       heard: "send the review",
     });
     expect(final).toMatchObject({ kind: "working", line: null, heard: "send the review to Priya" });
-    // At least 600 ms before a Status line takes its place.
     expect(early).toMatchObject({ heard: "send the review to Priya" });
     expect(compose.capsule.view).toEqual({
       kind: "working",

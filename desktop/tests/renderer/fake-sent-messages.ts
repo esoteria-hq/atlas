@@ -1,6 +1,4 @@
-// The fake engine's note of each message sent under the desktop's own id (client_message_id):
-// the same id sent again answers as it first did and runs once, and prompt.status says whether
-// one landed.
+// The fake engine's note of each message sent under the desktop's own id: sent again, it runs once.
 import type { PromptSubmitResult } from "../../src/contract/generated";
 import type { Handler } from "./fake-approval-cards-engine";
 

@@ -1,11 +1,5 @@
-"""A coding job on the user's Mac in one of their Project folders, through the chat socket and the
-device line: `CodingAgent` launch with `folder` (the path `projects` gives) starts the job in a side
-copy of that project, from the branch `starting_ref` names or its current one; a `repo` that isn't
-a Repository the user picked is the Project folder whose origin names it, asked of the Mac first;
-the card names the folder and the job's card the project by its name
-(.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md); deleting a Mac
-job removes its folder there (`coding.remove`), a working one stopped first, and its Work branch
-stays in the project (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md)."""
+"""A coding job on the user's Mac in one of their Project folders, through the chat socket and
+the device line."""
 
 import json
 from typing import Any
@@ -43,7 +37,6 @@ IN_BILLING: Json = {
     "title": "Fix the login",
     "where": "mac",
 }
-# A GitHub repository the user never picked for Atlas, which their billing project's origin names.
 NOT_PICKED = "esoteria/billing"
 ON_ITS_REPOSITORY: Json = {
     **{k: v for k, v in IN_BILLING.items() if k != "folder"},
@@ -52,7 +45,6 @@ ON_ITS_REPOSITORY: Json = {
 
 
 def projects_asked(mac: FakeMac, *folders: Json) -> None:
-    """The engine asks the Mac for the user's Project folders first; it answers `folders`."""
     asked = mac.next_ask()
     assert (asked["method"], asked["params"]) == ("coding.projects", {})
     mac.answer(asked, {"folders": list(folders), "cut": False, "not_allowed": []})
@@ -75,7 +67,6 @@ def test_a_launch_with_a_folder_starts_the_job_in_a_side_copy_of_that_project(
     assert f"Branch: atlas/{job_id}, in the project billing on the user's Mac" in note
     assert "The project has no remote." in note
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
-    # The project by its name, never its folder's path.
     assert card["project"] == "billing"
 
 
@@ -184,8 +175,6 @@ def test_its_brief_says_as_facts_which_branch_is_pushed_and_where_git_config_kee
 
 
 def test_coding_agent_says_a_mac_job_may_take_the_branch_the_user_names() -> None:
-    # Told a job couldn't, Atlas once renamed a job's branch with commands in the user's own
-    # checkout, and its next push lost the job's work.
     said = json.dumps(next(each for each in definitions("chat") if each["name"] == "CodingAgent"))
 
     assert "A job on a Mac may make or rename its branch, a branch the user names" in said
@@ -389,8 +378,6 @@ def _deleted(job_id: str) -> bool:
 
 
 def deleting(fake_openai: FakeOpenAI, rpc: Rpc, session: str, job_id: str) -> None:
-    """The chat's next turn deletes the job, the user having said yes; its events are still to
-    read."""
     deleted = {"action": "delete", "job_id": job_id, "confirm": True}
     fake_openai.reply(coding_agent(deleted, "delete"))
     fake_openai.reply("Deleted.")

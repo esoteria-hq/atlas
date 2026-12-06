@@ -7,7 +7,6 @@ from collections.abc import Collection
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.tools.registry import Account, namespace_of, needs_of, registered_names
 
-# The namespaces that hold Atlas's own and the apps' pair: no app is called by them.
 _NOT_AN_APP = frozenset({"atlas", "apps"})
 
 
@@ -16,8 +15,6 @@ def _plain(name: str) -> str:
 
 
 def _names_of_its_app(tool: str) -> set[str]:
-    """What an app a tool works in is called: its namespace and the kind and provider of the
-    account it needs, each also by the name the user sees (`PROVIDER_NAMES`)."""
     names: set[str] = set()
     namespace = namespace_of(tool)
     if namespace is not None and namespace not in _NOT_AN_APP:

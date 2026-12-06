@@ -1,6 +1,4 @@
-"""SetStatus: the Status line beside the orb in the user's chat, in Atlas's own words. The harness
-shows what a call set (`harness.speaking`); it lasts until the next call or the turn's end
-(.scratch/atlas-harness-v2/spec.md, Talking)."""
+"""SetStatus: the Status line beside the orb in the user's chat, in Atlas's own words."""
 
 import json
 

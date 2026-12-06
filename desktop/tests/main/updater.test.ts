@@ -14,7 +14,6 @@ const COMMIT = "a".repeat(40);
 const DAY = 24 * 3600_000;
 const NOW = Date.UTC(2026, 10, 2);
 
-/** `builtAt`: when this build was made (null: unknown); `latest`: what the feed offers. */
 function setup({
   builtAt = NOW,
   latest = "0.5.0",
@@ -119,8 +118,6 @@ describe("desktop updates", () => {
     expect(await updater.install()).toBeNull();
     expect(installs).toEqual([true]);
   });
-  // Live 2026-11-06 a build without its feed file showed the updater's own words, a file path
-  // after ENOENT, in the top bar.
   it("a check or download the updater fails says so in plain words, never the updater's own", async () => {
     for (const fail of ["failCheck", "failDownload"] as const) {
       const run = setup();
@@ -268,12 +265,9 @@ it("saves drafts before staging the native installer and rechecks shutdown after
   expect(events).toEqual(["drafts"]);
 });
 
-/** Lets a check started meanwhile reach the release feed. */
 const aTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("a later check while an update is ready", () => {
-  /** A driver whose second check waits until `answer` is called, and then finds `second`, whose
-   * download never ends unless it is the build already staged. */
   function heldSecondCheck(second = "0.5.0") {
     const installs: boolean[] = [];
     let checks = 0;
@@ -350,8 +344,6 @@ describe("a later check while an update is ready", () => {
     expect(updater.state()).toMatchObject({ phase: "downloading", latest: "0.6.0" });
   });
 
-  // A Quit during a background check from "ready" waited on the check and, with a newer build
-  // out, found nothing ready to install and showed the window instead of quitting.
   it.each(["0.5.0", "0.6.0"])(
     "a Quit meanwhile saves drafts and quits at once (feed offers %s)",
     async (second) => {
@@ -393,7 +385,6 @@ describe("what's new", () => {
     moreFixes: 1,
   };
   const OWN = { new: [], fixed: ["A chat keeps its words."], moreFixes: 0 };
-  /** An updater on 0.4.2 whose feed answers `found` in turn. */
   const updaterWith = ({
     found,
     receipt = null,

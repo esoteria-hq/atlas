@@ -1,6 +1,4 @@
-// What Atlas's window answers an MCP App card's frame: the app starts,
-// hears the tool's input and answer, resizes within bounds, and opens a link or calls a tool only
-// right after the user's click in it.
+// What Atlas's window answers an MCP App card's frame.
 import { describe, expect, it } from "vitest";
 import { answer, PROTOCOL_VERSION } from "../../src/renderer/app/cards/mcp-app-host";
 
@@ -60,7 +58,6 @@ describe("an MCP App card's host", () => {
       {
         kind: "notify",
         method: "ui/notifications/tool-result",
-        // The server's CallToolResult, unchanged.
         params: card.tool_result,
       },
     ]);

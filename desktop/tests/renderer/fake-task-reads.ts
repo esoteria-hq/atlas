@@ -33,7 +33,7 @@ export function listTasks(
 
 const ON_THE_REP = ["answer", "sign-in", "budget", "iterations", "reconciliation"];
 
-/** Each session whose newest top-level task is unfinished, and whether it waits on the rep. */
+/** Each session whose newest top-level task is unfinished, and whether it waits on the user. */
 export function marksOf(
   tasks: ReadonlyMap<string, TaskView>,
 ): Record<string, "working" | "needs_you"> {

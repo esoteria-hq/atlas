@@ -1,5 +1,4 @@
-// Needs you's one list (ESO-101): what kind each thing is, which group it lands in, and that a
-// thing is never listed twice, whatever asked for it.
+// Needs you's one list.
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, TaskView } from "../../src/contract/generated";
 import type { Connector } from "../../src/renderer/api/connectors";
@@ -126,8 +125,6 @@ describe("the one list", () => {
   });
 });
 
-// R70: one lost connection is one blocker. Its own card stands in Now; a card whose send failed
-// through it is held under it and is counted nowhere.
 describe("one lost connection is one blocker", () => {
   const engine = new FakeEngine();
   const lostTile = (id: string, connector: string, name: string, account: string): Connector => ({
@@ -235,8 +232,6 @@ describe("one lost connection is one blocker", () => {
     expect(items.every((need) => !need.heldBy)).toBe(true);
   });
 
-  // V17: a card waiting on the lost connection can only go once it is back, so it
-  // is held like a failed one, out of any group, counted nowhere.
   it("holds a card still waiting on the lost connection, a returned one saying it didn't go", () => {
     const waits = (id: string, extra: Partial<ApprovalCard> = {}) =>
       waitingPart({
@@ -262,7 +257,6 @@ describe("one lost connection is one blocker", () => {
     const held = Object.fromEntries(items.map((need) => [need.key, need.heldBy]));
     expect(held["card:waits"]).toBe("work:slack-lost");
     expect(held["card:returned"]).toBe("work:slack-lost");
-    // Drawn in its blocker's group, straight after it, never under Today's heading.
     expect(items.slice(0, 3).map((need) => [need.key, need.when])).toEqual([
       ["work:slack-lost", "now"],
       ["card:returned", "now"],
@@ -287,8 +281,6 @@ describe("one lost connection is one blocker", () => {
   });
 });
 
-// V18 (FIX-SPEC-QUEUE Q3): a card returned to waiting after its yes failed is an ordinary yes,
-// today, whose row says the reminder as its second line.
 describe("a card returned after its yes failed", () => {
   const slack: Connector = {
     id: "connection-9",

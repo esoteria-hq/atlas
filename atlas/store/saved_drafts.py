@@ -1,7 +1,5 @@
 """The email drafts Atlas saved in the user's own mail (`SaveEmailDraft`), kept for What Atlas
-did: nothing went, but the user's mail changed. A reply's draft knows its connection, thread, id
-in the mail and version as Atlas left it, so Atlas keeps one draft of its own per thread
-(`on_thread`), updated in place while the user hasn't changed it."""
+did."""
 
 import json
 import sqlite3

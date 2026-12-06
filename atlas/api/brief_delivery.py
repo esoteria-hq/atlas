@@ -1,10 +1,4 @@
-"""Recover morning routine occurrences and publish completed brief documents without a Device. A
-morning brief that couldn't start in its window, and an edition that couldn't finish, are Stuck
-cards with Try again; losing the calendar pre-meeting briefs read is one Stuck card. A meeting the
-user's switch leaves out (`brief_notes.leaves_out`: only meetings with someone from outside their
-company) starts no brief at all. A meeting with someone from outside that Atlas didn't record is
-written up from the user's meeting-notes app once its notes are there (`_Notes`), as Granola can't
-tell Atlas when they are."""
+"""Recover morning routine occurrences and publish completed brief documents without a Device."""
 
 import asyncio
 import json
@@ -44,16 +38,12 @@ MORNING_WINDOW = 7200
 # How close to its meeting a pre-meeting brief the queue keeps out is retried before it is stuck.
 LAST_CALL = 300
 # How long before its meeting the one pre-meeting brief is written (at once for a meeting accepted
-# later): near enough to carry what changed since the last time a repeating meeting met, early
-# enough to read and to send the confirm note its skill suggests. Live 2026-11-07 to 11-10 a brief
-# a day ahead and a refresh 30 minutes before made two briefs of every daily catch-up, the first
-# written before the catch-up ahead of it had happened.
+# later).
 AHEAD = 3600
 # How long before a first meeting with someone from outside the user's company its one brief is
-# written: the day before, time to prepare for a new prospect (2026-11-11). A meeting that met
-# before keeps `AHEAD`, so its brief can carry what changed since.
+# written; a meeting that met before keeps `AHEAD`.
 FIRST_AHEAD = 86400
-# Seconds between the delivery loop's passes; tests that count its passes shorten it.
+# Seconds between the delivery loop's passes.
 PASS_EVERY = 0.5
 # How often the calendar is read while pre-meeting briefs are on.
 CALENDAR_EVERY = 30
@@ -67,7 +57,6 @@ NOTES_WINDOW = 7200
 # first, when they come, then sparser; the last a little inside `NOTES_WINDOW`, so a pass lands.
 NOTES_LOOKS = tuple(60 * minutes for minutes in (1, 3, 5, 10, 15, 30, 60, 90, 115))
 _CALENDAR = "calendar"
-# A write-up from notes' occurrence: this, then its meeting's id.
 _FROM_NOTES = "notes:"
 
 
@@ -78,13 +67,9 @@ async def recover(
     providers: Providers,
     write_ups: WriteUpReader | None = None,
 ) -> None:
-    """Deliver automatic briefs until cancelled: the morning slot, pre-meeting editions from the
-    selected calendar (read every `CALENDAR_EVERY` seconds), write-ups from ready transcripts and,
-    from that same calendar read, write-ups from the user's Meeting-notes app of outside meetings
-    Atlas didn't record (`_Notes`), each finished write-up then read into parts by `write_ups`
-    beside delivery. An unexpected error (a
-    hand-broken config.yaml, a locked database) skips only the part it broke, never the rest of
-    the pass or delivery until restart; each new failure is logged once."""
+    """Deliver automatic briefs until cancelled: the morning slot, pre-meeting editions, and
+    write-ups from ready transcripts and from the user's Meeting-notes app. An unexpected error
+    skips only the part it broke; each new failure is logged once."""
     using = Using(database, providers, clock)
     meetings_now = _Meetings()
     from_notes = _Notes()
@@ -130,12 +115,6 @@ async def recover(
 
 
 class _Meetings:
-    """The selected calendar's meetings, the one calendar read brief delivery makes: those of the
-    next two days, which pre-meeting briefs are for, read every `CALENDAR_EVERY` seconds while
-    those briefs are on; and, while a write-up from notes may come (`notes_wanted`), those that
-    ended within `NOTES_WINDOW` too, read every `NOTES_CALENDAR_EVERY` seconds when nothing else
-    needs the calendar."""
-
     def __init__(self) -> None:
         self.current: list[Meeting] = []
         self._next_poll = 0.0
@@ -176,8 +155,6 @@ class _Meetings:
             self.current = []
             return
         self.current = result.meetings
-        # With no calendar connected Atlas can't tell a meeting is gone; one connected again
-        # keeps the briefs of the same account's meetings (ESO-333) and stales another's.
         if selected and result.calendar == "connected" and not result.incomplete:
             invalidate(agent, database, self.current, selected.connection, now, window_end)
 
@@ -191,9 +168,8 @@ def invalidate(
     end: datetime,
 ) -> None:
     """Mark stale each pre-meeting brief whose meeting the selected calendar's complete listing
-    `current` shows declined, all-day or moved, or leaves out: one in the listing's window, or
-    one of another calendar account's. A meeting of the same account outside the window, one over
-    before a reconnect included, keeps its brief (ESO-333)."""
+    `current` shows declined, all-day or moved, or leaves out. A meeting of the same account outside
+    the listing's window keeps its brief."""
     seen = {m.id: m for m in current}
     account = meetings.calendar_account(selected)
     for identity, meeting_id, starts_at, task_id in database.execute(
@@ -229,8 +205,6 @@ def _elsewhere(
     connection_id: str,
     account: str,
 ) -> bool:
-    """Whether the meeting is another calendar account's than the selected one: by the account it
-    names, else, saved before meetings named theirs, by the connection it was read through."""
     named = meetings.account_of(database, meeting_id)
     return named != account if named else old.get("connection_id") != connection_id
 
@@ -247,7 +221,6 @@ def premeetings(
             continue
         if brief_notes.leaves_out(database, "pre", meeting.attendees):
             continue
-        # One brief a meeting: one the user already had written (Run it now, a chat) stands.
         if briefs.newest_pre(database, meeting.id):
             continue
         if remaining > AHEAD and not _first_outside(database, meeting):
@@ -269,7 +242,6 @@ def premeetings(
                 occurrence=occurrence,
                 automatic=True,
                 edition="before-meeting",
-                # Kept out by a full queue until the meeting is near: its stuck card, at once.
                 stuck=_crowded_out(meeting)
                 if remaining <= LAST_CALL and _crowded(database)
                 else None,
@@ -280,9 +252,6 @@ def premeetings(
 
 
 def _first_outside(database: sqlite3.Connection, meeting: Meeting) -> bool:
-    """Whether `meeting` is a first meeting with someone from outside the user's company: someone
-    outside is invited, and the user was given no brief of a last time it met under its title with
-    its people (`briefs.last_given`). Its brief comes `FIRST_AHEAD`, the day before."""
     own = rep_addresses(database)
     if not any(outside(address, own) for address in meeting.attendees):
         return False
@@ -326,8 +295,6 @@ def morning(agent: Agent, database: sqlite3.Connection, now: datetime) -> None:
 def _missed_morning(
     agent: Agent, database: sqlite3.Connection, now: datetime, key: str, slot: datetime
 ) -> None:
-    """The window Atlas waited for passed with no brief: a Stuck card saying why, whose Try again
-    writes it."""
     why = (
         "too much other work was waiting"
         if tasks.queued_count(database) >= config.execution_policy().queued_tasks
@@ -409,9 +376,6 @@ def postmeetings(agent: Agent, database: sqlite3.Connection, now: datetime) -> N
     ).fetchall():
         record = json.loads(payload)
         met = meetings.meeting(database, record["meeting_id"])
-        # A meeting already written up from the user's notes keeps that one write-up; the user
-        # can have it rewritten from a recording that comes after (`write_up.rewrite`). A stray
-        # recording has nothing to write up.
         if (
             (met and brief_notes.leaves_out(database, "post", met.get("attendees") or []))
             or briefs.occurrence(database, "post", _FROM_NOTES + record["meeting_id"]) is not None
@@ -448,18 +412,8 @@ def postmeetings(agent: Agent, database: sqlite3.Connection, now: datetime) -> N
 
 
 class _Notes:
-    """Write-ups of meetings Atlas didn't record, from the user's Meeting-notes app, while the
-    post-meeting switch is on and such an app is connected (`wanted`). The candidates come from
-    brief delivery's calendar read (`_Meetings`), never a read of their own: each meeting that
-    ended within `NOTES_WINDOW` and still waits on notes (`_awaits_notes`) is looked for at
-    `NOTES_LOOKS` after its end, one call to each app serving every meeting due then, a failed
-    call counting as a look. A meeting the app has notes of (`meeting_notes.find`) is written up
-    through the same write-up run as a recording's, once (occurrence `notes:<meeting>`); one whose
-    notes can't be told from another same-titled meeting's is logged and never written from them."""
-
     def __init__(self) -> None:
         self._next_pass = 0.0
-        # Each waiting meeting's last look, in seconds after it ended.
         self._looked: dict[str, float] = {}
 
     def wanted(self, database: sqlite3.Connection) -> bool:
@@ -507,7 +461,6 @@ class _Notes:
                     _write_up_from_notes(agent, database, meeting, app, now)
 
     def _due(self, meeting: Meeting, now: datetime) -> bool:
-        """A look at `NOTES_LOOKS` after the meeting's end has come since its last one."""
         ended = (now - meeting.end).total_seconds()
         last = self._looked.get(meeting.id, -1.0)
         return any(last < look <= ended for look in NOTES_LOOKS)
@@ -519,8 +472,6 @@ def _post_on(database: sqlite3.Connection) -> bool:
 
 
 def _awaits_notes(database: sqlite3.Connection, meeting: Meeting, now: datetime) -> bool:
-    """A meeting just ended, with someone from outside the user's company, that the user's switch
-    keeps, Atlas didn't record and no write-up from notes was started for."""
     ended = (now - meeting.end).total_seconds()
     if meeting.all_day or meeting.declined or not 0 <= ended <= NOTES_WINDOW:
         return False

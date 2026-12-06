@@ -11,7 +11,7 @@ host it went to.
 
 Slack answers as it does: every Web API answer is HTTP 200 with `ok` true or false and an `error`
 code (`invalid_code`, `invalid_auth`, `token_expired`, …). `oauth.v2.access` takes the client's
-ID and secret by HTTP Basic. Its code exchange nests the rep's token under `authed_user` with
+ID and secret by HTTP Basic. Its code exchange nests the user's token under `authed_user` with
 token rotation on, and refuses a code it wasn't given, given twice, or sent without a return
 address. Rotation: an access token lasts 12 hours on the fake clock (`token_expired` after), and
 `grant_type=refresh_token` answers a new access token and a new refresh token, flat (under
@@ -117,8 +117,6 @@ class Recorded:
 
 @dataclass(frozen=True)
 class _Grant:
-    """One sign-in: what every token it gives, refreshed ones too, stands for."""
-
     workspace: SlackWorkspace
     member: SlackMember
     scopes: tuple[str, ...]
@@ -127,9 +125,6 @@ class _Grant:
 
 @dataclass(frozen=True)
 class _DesktopCode:
-    """A code Slack's page gave Esoteria's desktop app: its sign-in, the PKCE challenge the page
-    was opened with (None: any verifier will do), and whether the app rotates tokens."""
-
     grant: _Grant
     challenge: str | None
     rotates: bool
@@ -167,7 +162,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
         self.post_hold: Hold | None = None
         self.uploads = SlackUploads()
         self._throttled = False
-        # When each workspace last had each throttled method answered.
         self._answered: dict[tuple[str, str], datetime] = {}
         self._ids = itertools.count(1)
         self._sign_ins = itertools.count(1)
@@ -185,7 +179,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
         *,
         scopes: list[str] | None = None,
     ) -> None:
-        """Slack's page hands the rep's browser `code` for `member` signing in to `workspace`."""
+        """Slack's page hands the user's browser `code` for `member` signing in to `workspace`."""
         granted = tuple(scopes if scopes is not None else SLACK_SCOPES)
         with self._lock:
             self._codes[code] = _Grant(workspace, member, granted, next(self._sign_ins))
@@ -269,7 +263,7 @@ class FakeSlack(httpx.AsyncBaseTransport):
 
     def refuse(self, member_id: str, error: str) -> None:
         """Slack answers `error` to every Web API call with the tokens of `member_id`'s sign-ins
-        so far, those a refresh gives too: the rep left, was deactivated, or their admin removed
+        so far, those a refresh gives too: the user left, was deactivated, or their admin removed
         Atlas. Signing in again gets tokens that work."""
         with self._lock:
             self._refused |= dict.fromkeys(self._sign_ins_of(member_id), error)
@@ -280,7 +274,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
             self._refused_refreshes |= dict.fromkeys(self._sign_ins_of(member_id), error)
 
     def _sign_ins_of(self, member_id: str) -> set[_Grant]:
-        """Every sign-in of `member_id` that gave tokens. Called under the lock."""
         grants = {access.grant for access in self._tokens.values()}
         return {grant for grant in grants if grant.member.member_id == member_id}
 
@@ -348,7 +341,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
     def _read(
         self, request: httpx.Request, grant: _Grant, method: str, params: dict[str, str]
     ) -> httpx.Response:
-        """A Web API method over the grant's workspace, unless the test made it fail."""
         if method in self._timing_out:
             raise httpx.ReadTimeout("The pretend Slack never answered.", request=request)
         times, retry_after = self._busy.get(method, (0, None))
@@ -387,7 +379,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
         return httpx.Response(200, json=body)
 
     def _next_ts(self) -> str:
-        """A new message's ts: the fake clock's second and a serial."""
         return f"{int(self._clock().timestamp())}.{next(self._posts):06d}"
 
     def _download(self, path: str, access: _Access | None) -> httpx.Response:
@@ -401,8 +392,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
         return httpx.Response(200, content=file.content, headers={"content-type": file.mimetype})
 
     def _throttled_wait(self, workspace: SlackWorkspace, method: str) -> int:
-        """How many seconds the workspace must wait before `method` answers again; 0 when it
-        answers now, which starts its next minute."""
         key, now = (workspace.team_id, method), self._clock()
         last = self._answered.get(key)
         if last is not None and now - last < _THROTTLED_EVERY:
@@ -440,7 +429,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
         )
 
     async def _desktop_oauth(self, params: dict[str, str]) -> httpx.Response:
-        """Esoteria's desktop app, a public client: no secret, and PKCE's verifier for a code."""
         if "client_secret" in params:
             return _not_ok("invalid_client")
         if params.get("grant_type") == "refresh_token":
@@ -459,8 +447,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
         return _ok({"app_id": "A0DESKTOP", "authed_user": {"id": grant.member.member_id, **token}})
 
     def _lasting(self, grant: _Grant) -> Json:
-        """A token of an app with rotation off: no refresh token, never expiring. Called under
-        the lock."""
         access = f"xoxp-{next(self._ids)}-{grant.member.member_id}-desktop"
         self._tokens[access] = _Access(grant, None)
         return {"scope": ",".join(grant.scopes), "access_token": access, "token_type": "user"}
@@ -481,7 +467,6 @@ class FakeSlack(httpx.AsyncBaseTransport):
         return _ok({"app_id": "A0ATLAS", "team": {"id": grant.workspace.team_id}, **token})
 
     def _issue(self, grant: _Grant) -> Json:
-        """New tokens for `grant`, as Slack's answer names them. Called under the lock."""
         serial = next(self._ids)
         access, refresh = f"xoxe.xoxp-1-{serial}", f"xoxe-1-refresh-{serial}"
         self._tokens[access] = _Access(grant, self._clock() + _TOKEN_LIFE)

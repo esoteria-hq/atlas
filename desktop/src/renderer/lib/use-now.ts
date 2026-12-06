@@ -3,8 +3,7 @@ import { useEffect, useState } from "react";
 import { every } from "./timers";
 
 export function useNow(ms: number): number {
-  // React's compiler would cache the clock read below for good, as if time were an input that
-  // never changes: every countdown and "in 20 min" stood still from the moment it was drawn.
+  // React's compiler would cache the clock read below for good, freezing every countdown.
   "use no memo";
   const [, tick] = useState(0);
   useEffect(() => every(ms, () => tick((n) => n + 1)), [ms]);

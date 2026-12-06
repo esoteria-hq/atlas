@@ -1,10 +1,7 @@
 """The Canvas compiler, kept running beside the engine
-(docs/adr/2026-10-31-canvases-compile-on-the-server.md): one Node process per engine process,
-started at the first write, sent one Canvas at a time from a worker thread (so no event loop owns
-it), and started again if it dies, takes too long or `paths.canvas_compiler` names another one. It
-ends when the engine does, its input closing. Its answer is the compiled module, or the errors with
-their line and column. A Canvas the compiler died on is sent once more, to a fresh process; one
-that took too long is not, as it would take as long again."""
+(docs/adr/2026-10-31-canvases-compile-on-the-server.md): one Node process per engine process, sent
+one Canvas at a time from a worker thread, and started again if it dies, takes too long or
+`paths.canvas_compiler` names another one."""
 
 import asyncio
 import json
@@ -88,9 +85,8 @@ class _Compiler:
 
 
 def _line(pipe: IO[bytes], deadline: float) -> bytes:
-    """One answer line read straight from the pipe; the compiler writes one per request. It is read
-    on a thread of its own, as Windows can't wait on a pipe with a time limit (`select` takes only
-    sockets there); a reader left behind at the limit ends when the compiler is stopped."""
+    """One answer line, read on a thread of its own: Windows can't wait on a pipe with a time limit
+    (`select` takes only sockets there)."""
     answer: queue.SimpleQueue[bytes] = queue.SimpleQueue()
 
     def read() -> None:
@@ -125,7 +121,6 @@ async def compile_canvas(source: str) -> Compiled:
     try:
         answer = await asyncio.to_thread(_compiler.compile, source)
     except ConnectionResetError:
-        # Once more, on a fresh process.
         answer = await asyncio.to_thread(_compiler.compile, source)
     if answer.get("ok"):
         return Compiled(module=str(answer["module"]))

@@ -1,6 +1,6 @@
-"""Reading Google Calendar into the Rolodex: the meetings on the rep's primary calendar within a
-time window, each occurrence of a repeating event on its own, a page at a time; a sync token for
-a window as of now; and a page of what changed since one. Only who, when, the title and the
+"""Reading Google Calendar into the Rolodex: the meetings on the user's primary calendar within a
+time window, each occurrence of a repeating event on its own, a page at a time; a sync token for a
+window as of now; and a page of what changed since one. Only who, when, the title and the
 iCalendar UID are read, never a description or notes."""
 
 from dataclasses import dataclass
@@ -135,8 +135,6 @@ def _meeting(item: Json) -> CalendarMeeting:
 
 
 def _a_person(email: str) -> bool:
-    """Whether an attendee's address is someone's, not a calendar's own (a room, a group or a
-    shared calendar's address)."""
     return "@" in email and not email.lower().endswith("calendar.google.com")
 
 

@@ -1,5 +1,4 @@
-// Credentials live only while the key drawer is open. After a successful check, replace them
-// with the remaining answers or one-time messaging setup returned by the engine.
+// Credentials live only while the key drawer is open.
 import { type FormEvent, useState } from "react";
 import type { MessagingSetupView } from "../../../contract/generated";
 import type { AskGuess, Connector, PastedKeys } from "../../api/connectors";

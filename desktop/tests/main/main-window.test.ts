@@ -1,13 +1,10 @@
-// The main window (main/windows.ts) over a fake Electron: closing it hides it, and a hidden window
-// keeps its page's timers running, so a card that needs the rep still notifies on time. Installing
-// an update closes it for real, so Atlas can quit. Started at login, it waits unshown.
+// The main window (main/windows.ts) over a fake Electron.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Options = { webPreferences?: { backgroundThrottling?: boolean } };
 
 const made: FakeWindow[] = [];
 const updater = vi.hoisted(() => new Map<string, () => void>());
-/** What main hears from windows, by channel. */
 const heard = vi.hoisted(
   () => new Map<string, (event: { sender: unknown }, ...args: unknown[]) => unknown>(),
 );
@@ -85,14 +82,12 @@ vi.mock("electron", () => ({
   },
   autoUpdater: { on: (name: string, handler: () => void) => updater.set(name, handler) },
   shell: { openExternal() {} },
-  // The window's saved place (window-bounds.ts): no display, so it opens centred.
   screen: { getAllDisplays: () => [], on() {}, off() {} },
 }));
 
 describe("the main window", () => {
   beforeEach(() => {
     made.length = 0;
-    // Each test its own windows.ts: an update's install leaves it quitting, for good.
     vi.resetModules();
   });
 
@@ -103,7 +98,7 @@ describe("the main window", () => {
     if (!window) throw new Error("no window was made");
     window.handlers.get("close")?.({ preventDefault() {} });
     expect(window.hidden).toBe(true);
-    // The notification claim loop runs in this page: throttled, a hidden window's notices lag.
+    // A hidden window's timers are throttled, and the notification claim loop runs in this page.
     expect(window.options.webPreferences?.backgroundThrottling).toBe(false);
   });
 
@@ -148,8 +143,6 @@ describe("the main window", () => {
   });
 });
 
-// The chat open in the main window names the run an error the window logs belongs to
-// (main/beats.ts `beatErrors`): only the main window's own page may say which it is.
 describe("the chat open in the main window", () => {
   it("is the one its page said, for its page alone; a call from any other page is ignored", async () => {
     const { answerMainWindow, chatOf, createMainWindow } = await import("../../src/main/windows");

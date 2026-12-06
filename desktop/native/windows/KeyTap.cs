@@ -39,7 +39,6 @@ internal static class KeyTap
     private static Thread? thread;
     private static bool? armed;
     private static Chord compose = Chord.AltShiftSpace;
-    /// Dictate's chord when the rep chose one; null while Dictate is Right Ctrl.
     private static Chord? dictateChord;
     private static int modifiers;
     private static bool suspended;

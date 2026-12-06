@@ -1,10 +1,4 @@
-// Coding jobs on this Mac: each one long-running job in an Atlas folder of its own, its repository
-// cloned there with the user's own GitHub sign-in onto its Work branch, its coding agent run there
-// as one process group, its branch pushed and its pull request opened with the user's own `gh`, and
-// how it ended told to the engine until the engine heard it; its push and sign-ins are
-// coding-jobs-push.test.ts', and the files and coding skills it is handed
-// coding-jobs-handed.test.ts'. A pretend coding agent and a pretend `gh` stand in for the real
-// ones (coding-jobs-mac.ts), and a local bare repository for GitHub
+// Coding jobs on this Mac, each in an Atlas folder of its own
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -52,13 +46,10 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
       transcript: `~/Atlas/coding-jobs/${JOB}/transcript.jsonl`,
     });
     expect(end?.commits?.map((each) => each.subject)).toEqual(["Fix the login loop"]);
-    // Pushed with the user's own sign-in onto the Work branch, never anywhere else.
     expect(git(github, "rev-parse", `refs/heads/${BRANCH}`)).toBe(end?.commits?.[0]?.sha);
     expect(git(github, "rev-parse", "refs/heads/main")).not.toBe(end?.commits?.[0]?.sha);
     const gh = readFileSync(join(scratch, "gh.log"), "utf8");
     expect(gh).toContain(`pr create --repo acme/site --head ${BRANCH} --title Fix the login loop`);
-    // Claude Code ran as a live session in the job's repository under the user's own sign-in,
-    // told the brief.
     const agent = readFileSync(join(scratch, "agent.log"), "utf8");
     expect(agent).toContain(
       "-p --input-format stream-json --output-format stream-json --verbose" +
@@ -89,15 +80,12 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     await until(() => ended.length === 2);
 
     expect(ended.map((each) => each.state)).toEqual(["done", "done"]);
-    // Each run of its server got a key of its own for the app's forwarder, which holds the token.
     const keys = readFileSync(join(scratch, "token.log"), "utf8").trim().split("\n");
     expect(keys).toHaveLength(2);
     expect(new Set(keys).size).toBe(2);
     expect(keys.join("\n")).not.toContain("secret-token");
-    // Anyone listing processes sees the command lines: no token in any of them.
     expect(commands.some((command) => command.includes("' serve --hostname 127.0.0.1"))).toBe(true);
     expect(commands.join("\n")).not.toContain("secret-token");
-    // Nor in anything the job keeps in its folder.
     const folder = join(home, "Atlas", "coding-jobs", JOB);
     const kept = files(folder).filter((path) => !path.startsWith("repo/.git/"));
     for (const path of kept) {
@@ -147,7 +135,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     expect(runner.busy()).toBe(false);
   });
 
-  // A start past the jobs one coding agent runs at once waits its turn, as on the cloud computer.
   const THIRD = "job-0123456789abcdef0123456b";
   const startJob = (runner: ReturnType<typeof mac>["runner"], jobId: string) =>
     runner.handlers["coding.start"]({ ...START, job_id: jobId, work_branch: `atlas/${jobId}` });
@@ -252,7 +239,6 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     },
   };
   const folder = (home: string) => join(home, "Atlas", "coding-jobs", JOB);
-  /** The job's messages as OpenCode kept them, by type: one `idle` a turn. */
   const kinds = (home: string) =>
     readFileSync(join(folder(home), "transcript.jsonl"), "utf8")
       .trim()
@@ -415,9 +401,6 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     ]);
   });
 
-  /** A job of Atlas's coding agent started with `relay` on a Mac whose app reaches a stand-in
-   * engine, which answers every call and keeps what reached it; `call` makes one model call the
-   * way OpenCode would, through what the job's OpenCode was configured with. */
   const throughTheRelay = async (
     relay: (engine: string) => CodingRelay,
     call: (baseURL: string, key: string) => Promise<Response>,

@@ -60,8 +60,6 @@ import {
   whoOf,
 } from "../calendar";
 
-/** A part of the meeting page to bring into view: a paper, what the rep asked, or the work Atlas
- * is doing for the meeting (where a task notification lands). */
 type MeetingTab = DocKey | "chat" | "task";
 const SHORT: Record<DocKey, string> = {
   brief: "Brief",
@@ -72,7 +70,6 @@ const isTab = (key: string | null | undefined): key is MeetingTab =>
   key === "brief" || key === "writeUp" || key === "transcript" || key === "chat" || key === "task";
 const CLOCK_MS = 30_000;
 
-/** The meeting's name: its recording's own, once the rep renamed it, else the calendar's. */
 const nameOf = ({ meeting, record }: MeetingView) => record?.title?.trim() || meetingName(meeting);
 
 export function MeetingPage() {
@@ -136,16 +133,12 @@ export function MeetingPage() {
   );
 }
 
-/** Brings a part of the meeting page into view: a glide, or a jump for a rep who asked for less
- * motion. */
 const showPart = (key: MeetingTab) =>
   document.getElementById(`meeting-${key}`)?.scrollIntoView({
     block: "start",
     behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
   });
 
-/** The meeting's moves: its tab, and the write-up's verdict and the note on it, which the box
- * takes once the rep gave it a thumbs down. */
 function useMeetingMoves(
   view: MeetingView,
   opened: MeetingTab | null,
@@ -156,14 +149,12 @@ function useMeetingMoves(
   const [tab, setTab] = useState<MeetingTab | null>(opened);
   const [note, setNote] = useState(false);
   const record = view.record;
-  // Opened on a part (a paper pressed on the Calendar, a task's notification): it comes into view.
   useEffect(() => {
     if (opened) nextFrame(() => showPart(opened));
   }, [opened]);
   return {
     tab,
     note,
-    // With no tabs, picking a paper (the Atlas line's move) brings its section into view.
     pick: (key: MeetingTab) => {
       setTab(key);
       navigator.remember({ doc: key });
@@ -173,7 +164,6 @@ function useMeetingMoves(
       setNote(verdict === "down");
       if (verdict === "down") nextFrame(() => field.current?.focus());
     },
-    /** After a thumbs down, the box's words are the note on the write-up, not a question. */
     takeNote: (words: string): Promise<boolean> | null => {
       if (!note || !record) return null;
       setNote(false);
@@ -212,7 +202,6 @@ function Meeting({
   const [todayFrom, todayTo] = dayWindow(new Date(now));
   const today = useMeetings(todayFrom, todayTo).data?.meetings ?? [];
   const askField = useRef<HTMLTextAreaElement>(null);
-  // The ask box's own ask, for a question the page offers to click (the transcript's).
   const askerRef = useRef<((words: string) => void) | null>(null);
   const canAsk = useSources().askAboutPage !== null;
   const moves = useMeetingMoves(view, opened, askField);
@@ -220,13 +209,9 @@ function Meeting({
   const [chat, setChat] = useState<HTMLElement | null>(null);
   const [transcriptOpen, setTranscriptOpen] = useState(moves.tab === "transcript");
   const who = whoOf(m.attendees, people, me);
-  // By moment (round 5, option B): before and during the call the page holds what helps now (the
-  // brief, the people, Join); the write-up and transcript appear once there is one.
-  // After it, the write-up leads and the brief from before is one press away.
   const phase = momentOf(m, now);
   const [briefShown, setBriefShown] = useState(false);
   const allDocs = docsOf(m, now);
-  // A paper that exists shows whatever the moment (a recording kept early, a write-up already in).
   const docs = allDocs.filter((d) =>
     phase === "after"
       ? d.key !== "brief" || briefShown
@@ -234,21 +219,16 @@ function Meeting({
   );
   const briefLater = phase === "after" && allDocs.some((d) => d.key === "brief") && !briefShown;
   const writeUpShown = docs.some((d) => d.key === "writeUp");
-  // R98: the line only when it says what the page does not show, never the title or the time.
   const line = headless(pageLine(m, now, inCall.has(m.id), { record, writeUpShown }), {
     title: nameOf(view),
     briefOnPage: docs.some((d) => d.key === "brief" && d.state === "ready"),
   });
-  // During a scheduled call the keys sit under "On now"; otherwise under what's on the invite.
-  // Once, either way: a live meeting keeps its chat, so both places used to draw them.
   const keysAbove = phase === "during" && !m.transcriptOnly;
-  // R98: one recording key at the head's right, where History sits on Person.
   const recordKey = keysAbove || ((m.transcriptOnly || m.retainedChat) && !isAllDay(m));
   const { at, when } = timesOf(view);
 
   return (
     <Page
-      // R133: the meeting's title and time are its content.
       title={<span data-content="">{nameOf(view)}</span>}
       measure="read"
       docked
@@ -266,7 +246,6 @@ function Meeting({
         )}
         <MeetingAttendees meeting={m} who={who} me={me.name} />
         {(m.transcriptOnly || m.retainedChat) && !isAllDay(m) && <OnTheInvite view={view} />}
-        {/* The call's link from the moment it is booked; Join only when the call is near. */}
         {webLink(m.joinUrl) && !isOver(m, now) && (
           <JoinRow
             url={m.joinUrl}
@@ -274,21 +253,15 @@ function Meeting({
             onJoin={joinable(m, now, nextToday(today, now)) ? () => join(m) : null}
           />
         )}
-        {/* Brand v5: one scroll, no tabs. The meeting's papers in the order they happen (the brief
-            before, the write-up and transcript after), each under its own heading, then what you
-            asked about it. A paper that doesn't exist yet says when it will, in one line. */}
         {docs.map((d) => (
           <div
             key={d.key}
             id={`meeting-${d.key}`}
-            // R98: a section under the one label style, 32 px from what is above it; no rule.
             className="mt-[14px] flex scroll-mt-4 flex-col gap-3"
           >
             <div className="flex items-baseline gap-3">
               <SectionLabel>{SHORT[d.key]}</SectionLabel>
               {d.key === "transcript" && record && (
-                // The transcript is there when asked for ("where did Marcus say 15%?"), not read
-                // through by scrolling.
                 <button
                   type="button"
                   aria-expanded={transcriptOpen}
@@ -355,7 +328,6 @@ function Meeting({
   );
 }
 
-/** Who is on it: a row each, past three folded (R98). */
 function MeetingAttendees({
   meeting,
   who,
@@ -394,7 +366,6 @@ function KeptRecordingIdentity({ view, onChanged }: { view: MeetingView; onChang
   );
 }
 
-/** The line and its one move. The ask box at the foot is the page's one invitation (R98). */
 function Line({ line, onPick }: { line: MeetingLine; onPick: (doc: DocKey) => void }) {
   const act = line.act;
   return (
@@ -405,11 +376,7 @@ function Line({ line, onPick }: { line: MeetingLine; onPick: (doc: DocKey) => vo
   );
 }
 
-/** R98: the meeting's own line, or null. Drawn only when it says what the page does not already
- * show (drafting, no brief and why, recorded and being written up, not recorded): a ready brief on
- * the page under it draws no line and no key that opens it. A drawn line never repeats the head's
- * title or time: the sentence after them alone, and "Atlas is writing the brief." without its
- * "for <title>". */
+/** The meeting's own line without the head's title and time; null when nothing is left to say. */
 export function headless(
   line: MeetingLine,
   page: { title: string; briefOnPage: boolean },
@@ -417,15 +384,12 @@ export function headless(
   if (page.briefOnPage && line.act?.doc === "brief") return null;
   const writing = `Atlas is writing the brief for ${page.title}.`;
   if (line.text === writing) return { ...line, text: "Atlas is writing the brief." };
-  // "<title> <when>. <what>": keep <what>; a line that is only the title and time says nothing.
   const lead = /^.*?\.(?:\s|$)/.exec(line.text)?.[0] ?? line.text;
   if (!lead.includes(page.title)) return line;
   const rest = line.text.slice(lead.length).trim();
   return rest ? { ...line, text: rest } : null;
 }
 
-/** The box at the page's foot: a question about the meeting, answered and kept in the Chat tab,
- * or after a thumbs down, the note on the write-up. */
 function MeetingAsk({
   view,
   who,
@@ -441,7 +405,6 @@ function MeetingAsk({
   chat: HTMLElement | null;
   field: RefObject<HTMLTextAreaElement | null>;
   moves: ReturnType<typeof useMeetingMoves>;
-  /** Set to this box's ask, which opens the conversation once asked. */
   askerRef: RefObject<((words: string) => void) | null>;
 }) {
   const { meeting: m, record } = view;
@@ -470,7 +433,6 @@ function MeetingAsk({
       pick("chat");
     };
   });
-  // The ask box is the page's one act when no guest is a row: ArrowDown lands here (Rule C.2).
   return (
     <div data-page-act="" className="contents">
       <PageAsk
@@ -484,10 +446,6 @@ function MeetingAsk({
   );
 }
 
-/** The transcript waits until asked for: the hint says what to ask, a moment Atlas found in this
- * call when it read the write-up, and that question is also a click that asks it in the meeting's
- * ask box (spec story 25), and a say phrase that does the same. With no moment, no hint
- * (.scratch/atlas-suggestions/spec.md): never a question the call doesn't hold. */
 function TranscriptHint({
   moment,
   ask,
@@ -530,9 +488,6 @@ function TranscriptHint({
   );
 }
 
-/** The open tab's document: the brief, the write-up or the transcript, or what it says before
- * there is one. A meeting with no Brief tab wears what the invite says at the head of its
- * write-up, so it never leaves the page. */
 function Document({
   view,
   row,
@@ -556,8 +511,6 @@ function Document({
       {row.key === "brief" ? (
         <BriefTab view={view} row={row} who={who} onChanged={onChanged} />
       ) : row.key === "writeUp" && usable && record ? (
-        // Its parts once Atlas has read them (the promises made in this meeting only; the
-        // person's page keeps every promise with them); the write-up's words until then.
         <WriteUpTab
           record={record}
           meeting={view.meeting.title || "a meeting"}
@@ -610,11 +563,9 @@ function RetryWriteUp({ recordId, onChanged }: { recordId: string; onChanged: ()
   );
 }
 
-/** The call is over: its recording ended, else its calendar slot did. */
 const overOf = ({ meeting: m, record }: MeetingView, now: number) =>
   record ? now >= record.endedAt : isOver(m, now);
 
-/** When it happened (its recording's times, once recorded) or happens. */
 function timesOf({ meeting: m, record }: MeetingView) {
   const at = record?.startedAt ?? startOf(m);
   const when = record
@@ -625,13 +576,10 @@ function timesOf({ meeting: m, record }: MeetingView) {
   return { at, when };
 }
 
-/** When it is. A meeting carries no money (.scratch/card-value-engine/spec.md, stories 31–33). */
 function stats(day: string, when: string): Stat[] {
   return [["cal", <span key="day">{day}</span>, when, true]];
 }
 
-/** The invite's link, and Join while the call is near (`onJoin`), or In the call once the rep
- * joined from here. */
 function JoinRow({
   url,
   inCall,
@@ -642,7 +590,6 @@ function JoinRow({
   onJoin: (() => void) | null;
 }) {
   return (
-    // R98: a plain line, no ring: the page's only outlined thing at rest is the ask box.
     <div className="flex flex-wrap items-center gap-2.5 py-1 text-meta text-ink-2">
       <Icon name="headset" size="s" className="flex-none text-ink-3" />
       <span className="min-w-0 flex-1">The link on the invite: {hostOf(url)}.</span>
@@ -663,7 +610,6 @@ function JoinRow({
   );
 }
 
-/** Where the meeting stands now: still ahead, on, or over (a whole-day marker counts as over). */
 function momentOf(m: MeetingView["meeting"], now: number): "before" | "during" | "after" {
   if (isAllDay(m) || isOver(m, now)) return "after";
   return startOf(m) > now ? "before" : "during";

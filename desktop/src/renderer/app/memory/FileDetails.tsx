@@ -1,8 +1,4 @@
-// Everything Atlas knows (old Atlas apps/desktop/src/renderer/views/atlas/MemoryScreen.tsx
-// `MemoryDetails`; old Atlas ADR-1835): every memory file a section at a time, the sections down the
-// side with how many lines each holds, and the one open beside them. The line says what Atlas
-// learned this week, with See them; the foot box asks about Memory, and a question typed in a
-// section's own box is asked there too.
+// Everything Atlas knows: every memory file a section at a time, the sections down the side.
 import { useState } from "react";
 import type { MemoryFiles } from "../../api/memory";
 import { Icon } from "../../components/icon";
@@ -35,17 +31,13 @@ export function FileDetails({ section }: { section: MemorySection }) {
   const files = read.data;
   const name = SECTIONS.find((s) => s.key === section)?.name ?? "Memory";
   const go = (key: MemorySection) => navigator.go("memory", { tab: key });
-  // The lines Atlas keeps; Recently learned is the log of how they came, not more of them.
   const kept = Object.entries(counts).filter(([key]) => key !== "learned" && key !== "archived");
   const known = kept.every(([, n]) => n !== null);
   const total = kept.reduce<number>((sum, [, n]) => sum + (n ?? 0), 0);
   const stats: Stat[] = [
-    // Facts is one section of them, so the total isn't called facts.
     ...(known ? [["layers", total, total === 1 ? "line" : "lines"] as const] : []),
     ...(files?.learned ? [["spark", week.length, "new this week"] as const] : []),
   ];
-  // See them: this week's lines lit where Recently learned lists them, the first taking focus,
-  // and said; Your voice when it is all that's new.
   const see = () => {
     const learned = week.filter((line) => line.section === "learned");
     const first = learned[0];
@@ -101,7 +93,6 @@ export function FileDetails({ section }: { section: MemorySection }) {
   );
 }
 
-/** What each section couldn't read, in the rep's words. */
 const WHAT: Record<MemorySection, string> = {
   you: "what Atlas knows about you",
   context: "your context",
@@ -113,7 +104,6 @@ const WHAT: Record<MemorySection, string> = {
   archived: "your archived memory",
 };
 
-/** The file behind a section. */
 const fileOf = (section: MemorySection): keyof MemoryFiles =>
   section === "sell" ? "selling" : section === "you" ? "about" : section;
 
@@ -197,16 +187,12 @@ function Section({
   }
 }
 
-/** Where the newest line came from, after "most recently": "from your ask “Territory”", or the
- * user's own word as it happened ("when you corrected it", "when you kept what Atlas heard"). */
 const newestFrom = (line: NewLine) =>
   line.source && USERS_OWN_WORD.has(line.source.kind)
     ? `when ${learnedFrom(line)}`
     : `from ${learnedFrom(line)}`;
 const USERS_OWN_WORD = new Set(["told", "corrected", "kept"]);
 
-/** What Atlas learned this week, most recently from where, with See them, and the page's top
- * suggestion as its example. */
 function WeekLine({
   example,
   files,
@@ -245,7 +231,6 @@ function WeekLine({
   );
 }
 
-/** The sections down the side, each with how many lines it holds. */
 function SectionNav({
   current,
   counts,

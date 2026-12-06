@@ -23,7 +23,6 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 def _running(database: sqlite3.Connection, session_id: str, command: str) -> tasks.Task:
-    """A chat task, owned by this test, that started `command` in the background."""
     sessions.create_session(database, session_id, source="chat", model="", now=NOW)
     message = sessions.add_message(database, session_id, sessions.Message("user", "Build"), now=NOW)
     task = tasks.begin(

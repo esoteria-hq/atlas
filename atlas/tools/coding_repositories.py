@@ -1,14 +1,5 @@
-"""Where a coding job's repository is on the cloud computer, the one step that puts it there: the
-user's picked Repository, its default branch (or the branch the launch's `starting_ref` names) with
-all its history fetched through the server with the GitHub connection's token
-(`connections.coding_job_github`), uploaded as a git bundle and cloned into `~/coding-jobs/<job
-id>` with no remote. A greenfield ask (a new project) starts as an
-unpublished repository of its own there, until the user picks its name and visibility in a
-question card and `publish_repository` makes it on their GitHub
-(docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md); the run is told so
-(`Place.note`). Either is set to commit as the user: their GitHub name and no-reply address (else
-their name), since a coding job's commands see no global git settings. Only a picked Repository
-can be launched on."""
+"""Where a coding job's repository is on the cloud computer, the one step that puts it there
+(docs/adr/2026-11-12-a-new-project-is-published-only-on-the-users-answer.md)."""
 
 import shlex
 from dataclasses import dataclass
@@ -27,11 +18,8 @@ from atlas.tools.cloud_computer_copies import upload_to_cloud_computer
 from atlas.tools.connected import using
 from atlas.tools.registry import ToolContext
 
-# Where each job's repository is made, one folder per job.
 NEW_REPOSITORIES = "~/coding-jobs"
-# The address a new repository's commits carry when GitHub isn't connected: one nobody owns.
 _NO_ADDRESS = "coding-job@atlas.invalid"
-# What the run is told of a new project's repository (it starts unpublished).
 NEW_PROJECT_NOTE = (
     " It's a new project in a repository of its own on the cloud computer, not on GitHub yet."
     " Once its work is there, offer to publish it: ask the user in a question card for only its"
@@ -65,10 +53,9 @@ async def repository(
     context: ToolContext,
     starting_ref: str | None = None,
 ) -> Place:
-    """Put the job's repository on the cloud computer. Raises NoRepository for a Repository the
-    user didn't pick or GitHub didn't give, CloudComputerError when the cloud computer couldn't
-    take it, and Stopped when the user pressed Stop meanwhile."""
-    # A job's id is letters, digits and dashes, so the folder needs no quoting and `~` expands.
+    """Put the job's repository on the cloud computer. Raises NoRepository for a Repository the user
+    didn't pick or GitHub didn't give, CloudComputerError when the cloud computer couldn't take it,
+    and Stopped when the user pressed Stop meanwhile."""
     folder = f"{NEW_REPOSITORIES}/{job_id}"
     if new_repo:
         lines = reachable(using(context), "repositories")
@@ -101,7 +88,6 @@ async def repository(
         try:
             await upload_to_cloud_computer(context, bundle, checkout.bundle, at=bundle)
         except CloudComputerError as error:
-            # A launch tried again finds its own bundle already there.
             if "already there" not in str(error):
                 raise
         await _run(
@@ -129,7 +115,6 @@ async def repository(
 
 
 def _committing_as(folder: str, name: str, address: str) -> str:
-    """The command that has the repository at `folder` commit as `name` and `address`."""
     return (
         f"cd {folder} && git config user.name {shlex.quote(name)} && "
         f"git config user.email {shlex.quote(address)}"

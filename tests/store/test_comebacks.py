@@ -1,5 +1,4 @@
-"""Where an Open item's due Next check goes: back to the quiet chat that opened the item (a
-Comeback), held while that chat's turn isn't finished, else a Wake-up as before
+"""An Open item's due Next check goes back to the quiet chat that opened it
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import sqlite3
@@ -29,7 +28,6 @@ GOAL = {
 
 
 def _opened_by(database: sqlite3.Connection, root: tasks.Task) -> open_items.Item:
-    """An item `root`'s work wrote first, as `UpdateOpenItems` keeps its authority."""
     item = open_items.add(database, dict(GOAL), evidence="Asked.", task_id=root.id, now=NOW)
     next_check_authority.keep(database, item.id, root, limits=[], ends_at=None)
     found = open_items.get(database, item.id)
@@ -51,7 +49,6 @@ def test_an_item_the_users_quiet_chat_opened_comes_back_to_that_chat() -> None:
 
 
 def test_an_item_a_later_turn_of_the_chat_opened_is_the_chats_too() -> None:
-    """A Comeback's own turn that opened a second item opened it in that chat."""
     with closing(connect()) as database:
         chat = asked(database, "Find me a hotel in Lisbon")
         _finished(database, chat)
@@ -150,7 +147,6 @@ def test_a_routines_run_has_no_chat_to_come_back_to() -> None:
 
 
 def test_a_meetings_ask_box_has_no_chat_to_come_back_to() -> None:
-    """Its question runs as a chat turn, in a session the meeting's page keeps."""
     with closing(connect()) as database:
         asking = asked(database, "What did Acme promise in this call?")
         database.execute("INSERT INTO meetings(id,snapshot) VALUES('acme-call','{}')")
@@ -162,7 +158,6 @@ def test_a_meetings_ask_box_has_no_chat_to_come_back_to() -> None:
 
 
 def test_a_cards_discussion_has_no_chat_to_come_back_to() -> None:
-    """The user's talk about a card runs as a job in a session of its own (`execution.ask`)."""
     with closing(connect()) as database:
         card = woken(database)
         _finished(database, card)

@@ -1,8 +1,7 @@
-// Two fingers retrace where the rep has been (old Atlas apps/desktop/src/renderer/lib/swipe-nav.ts): a swipe
-// right is Back, left is forward, the way a browser's swipe works. macOS delivers a swipe as a
-// burst of wheel deltas plus a long momentum tail, so events chain into one gesture while the
-// gaps between them stay short, and one gesture fires at most one move. Natural scrolling makes
-// fingers moving right arrive as negative deltaX: the back sign, as in Safari.
+// Two fingers retrace where the user has been (old Atlas
+// apps/desktop/src/renderer/lib/swipe-nav.ts).
+// macOS sends a swipe as wheel deltas plus a momentum tail; fingers moving right give negative
+// deltaX.
 
 export interface SwipeEvent {
   deltaX: number;
@@ -12,11 +11,8 @@ export interface SwipeEvent {
   target: EventTarget | null;
 }
 
-/** Silence (ms) that ends one gesture and lets the next begin. */
 export const SWIPE_GAP_MS = 300;
-/** Sideways travel (px) that commits the move. */
 export const SWIPE_THRESHOLD_PX = 140;
-/** Sideways travel must beat vertical travel by this factor, or it's a scroll. */
 export const SWIPE_DOMINANCE = 2;
 
 export function createSwipeTracker(moves: {
@@ -24,8 +20,6 @@ export function createSwipeTracker(moves: {
   forward: () => void;
 }): (event: SwipeEvent) => void {
   let sideways = 0;
-  // Vertical travel is distance, not displacement: a scroll down and back up must not cancel out
-  // while a little sideways drift adds up into a swipe.
   let vertical = 0;
   let lastAt = Number.NEGATIVE_INFINITY;
   let fired = false;
@@ -33,7 +27,6 @@ export function createSwipeTracker(moves: {
   let checkedTarget = false;
 
   return (event) => {
-    // A surface that took the wheel for itself has spoken.
     if (event.defaultPrevented) return;
     if (event.timeStamp - lastAt >= SWIPE_GAP_MS) {
       sideways = 0;
@@ -49,7 +42,6 @@ export function createSwipeTracker(moves: {
     if (Math.abs(sideways) < SWIPE_THRESHOLD_PX) return;
     if (Math.abs(sideways) < SWIPE_DOMINANCE * vertical) return;
     if (!checkedTarget) {
-      // A surface that scrolls sideways itself (a wide table) owns its horizontal wheel.
       checkedTarget = true;
       if (scrollsSideways(event.target)) {
         yielded = true;

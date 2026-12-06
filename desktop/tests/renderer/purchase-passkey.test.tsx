@@ -1,8 +1,4 @@
-// Approving a purchase with this computer's passkey: every card that
-// spends says what it spends once, with its yes and Deny. Its yes
-// with no passkey here offers to add one, then asks Touch ID; Touch ID signs the engine's challenge
-// and the yes goes with the signature; cancelling Touch ID pays nothing; and at the website, which
-// has no passkey, nothing is paid.
+// Approving a purchase with this computer's passkey.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, CardCharge, CreditSpend } from "../../src/contract/generated";

@@ -1,5 +1,5 @@
 """Session titles over /ws: none until the model's lands in the background, tried again until it
-does, then renames (.scratch/verification-2026-11-03/issues/77-new-chat-until-named.md)."""
+does, then renames."""
 
 import time
 from collections.abc import Callable, Generator
@@ -21,8 +21,7 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, Usage, conversation, promp
 from tests.fakes.side_calls import is_title_call
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -31,7 +30,6 @@ LONG_FIRST_MESSAGE = "Brief me on Acme before Thursday's renewal call with their
 
 @pytest.fixture(autouse=True)
 def quick_retries(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A failed title call is tried again at once, not seconds later."""
     monkeypatch.setattr(titles, "RETRY_WAITS", (0.0, 0.0, 0.0))
 
 
@@ -41,7 +39,6 @@ def _title_of(rpc: Rpc, session_id: str) -> str:
 
 
 def _title_call_for(text: str) -> Callable[[Json], bool]:
-    """Routes a scripted answer to the title call whose words end with `text`."""
     return lambda body: is_title_call(body) and conversation(body)[0]["content"].endswith(text)
 
 
@@ -68,7 +65,6 @@ def test_a_new_chat_has_no_title_until_the_models_lands(fake_openai: FakeOpenAI,
     hold.release()
     rpc.events_until_complete()
 
-    # Never a name cut from the message: none at all until the model's.
     assert unnamed == ""
     assert titled == {
         "type": "session.title",
@@ -83,7 +79,6 @@ def test_a_new_chat_has_no_title_until_the_models_lands(fake_openai: FakeOpenAI,
         "model": "gpt-6-luna",
         "reasoning": {"effort": "none"},
         "store": False,
-        # The rep's words alone: no [Now: …] line.
         "input": [{"type": "message", "role": "user", "content": LONG_FIRST_MESSAGE}],
     }
     assert prompt_sent(request).endswith('Reply with JSON only: {"title": "..."}')
@@ -105,7 +100,6 @@ def test_a_title_comes_in_the_messages_own_language_with_its_own_capitalisation(
     assert titled["payload"] == {"title": "Angebot für Acme prüfen"}
     [request] = fake_openai.side_requests
     words = prompt_sent(request)
-    # Nothing in the call asks for an English title or English capitalisation.
     assert "sentence case" not in words.lower()
     assert "language" in words
 
@@ -147,7 +141,6 @@ def test_the_title_calls_usage_is_recorded_under_its_own_task(
     with closing(connect()) as db:
         calls = model_calls(db, session_id)
 
-    # 300 × $0.10/M + 12 × $0.50/M = $0.000036; the run's 100 in / 20 out is $0.00002.
     assert [(call.task, call.model, call.usage) for call in calls] == [
         ("title", "gpt-6-luna", StoredUsage(input_tokens=300, output_tokens=12, cost_usd=0.000036)),
         ("run", "gpt-6-luna", StoredUsage(input_tokens=100, output_tokens=20, cost_usd=0.00002)),
@@ -176,10 +169,8 @@ def test_a_failed_title_call_is_tried_again_by_itself_until_a_title_lands(
 @pytest.mark.parametrize(
     "answer",
     [
-        # The prompt's own examples, parroted back.
         '{"title": "Q3 pipeline review for EMEA"}',
         '{"title": "Email help"}',
-        # Cut off before the JSON closed.
         '{"title": "Acme ren',
         "",
     ],
@@ -231,7 +222,6 @@ def test_while_the_chat_is_unnamed_every_message_asks_with_the_users_words_so_fa
 ) -> None:
     sent = ["Hi", "Hello?", "Anyone there?", "How is Acme doing?"]
     fake_openai.reply('{"title": "Acme account health"}', when=_title_call_for(sent[-1]))
-    # A bare hello has no topic yet: the chat waits for the next message, not a retry.
     for _ in sent[:-1]:
         fake_openai.reply('{"title": "Friendly greeting"}', when=is_title_call)
     for _ in sent[:-1]:
@@ -280,12 +270,10 @@ def test_a_title_is_read_from_fenced_json_or_plain_text_and_tidied(
 @pytest.mark.parametrize(
     ("answer", "title"),
     [
-        # More than twelve words: the first twelve.
         (
             "Acme is doing well and renews in March, with pricing still open for now",
             "Acme is doing well and renews in March, with pricing still open",
         ),
-        # More than 80 characters: the words that fit, never a cut with an ellipsis.
         (
             "Consolidating the Northwind Traders and Contoso Pharmaceuticals procurement"
             " questionnaires",
@@ -427,9 +415,6 @@ def test_a_title_from_gpt_6_luna_never_replaces_the_reps_rename(
 
 
 def _until_the_title_call_is_recorded(session_id: str) -> None:
-    """Wait for the title call to finish, seen by its usage: a title that doesn't land is not an
-    event."""
-
     def recorded() -> bool:
         with closing(connect()) as db:
             return any(call.task == "title" for call in model_calls(db, session_id))
@@ -465,8 +450,6 @@ def test_a_rename_to_a_blank_or_overlong_title_is_refused(
 
 @contextmanager
 def _engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
-    """The engine with one client socket; leaving it shuts the engine down, so every title
-    call it made has reached the fake."""
     with (
         rep_client(create_app(openai=fake_openai.client(), clock=clock)) as client,
         client.websocket_connect("/ws") as socket,

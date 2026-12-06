@@ -1,5 +1,4 @@
-// ⌘K (old Atlas's Palette): one box to go to any page, find a session by its title or by words said
-// in it, or ask Atlas.
+// ⌘K (old Atlas's Palette).
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -22,7 +21,6 @@ describe("⌘K", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Acme");
 
     await user.keyboard("{Meta>}k{/Meta}");
-    // One name for search: the rail's row and the box it opens both say "Search or ask".
     expect(within(palette()).getByRole("combobox", { name: "Search" })).toHaveAttribute(
       "placeholder",
       "Search or ask",

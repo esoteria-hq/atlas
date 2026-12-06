@@ -25,12 +25,10 @@ function useMedia(query: string): boolean {
   return now;
 }
 
-/** The rail's width open, and folded to icons. */
 export const RAIL_WIDTH = 232;
 export const RAIL_FOLDED_WIDTH = 64;
 
 export interface RailFold {
-  /** Icons only. */
   folded: boolean;
   /** The window is narrow enough that the rail is a menu over the page. */
   menu: boolean;
@@ -44,7 +42,6 @@ export function useRailFold(): RailFold {
     wide: readKept(WIDE_KEY),
     narrow: readKept(NARROW_KEY),
   }));
-  // On a narrow window the user's narrow choice, else folded; on a wide one, theirs.
   const folded = !menu && (narrow ? picks.narrow !== "0" : picks.wide === "1");
   const toggle = () => {
     const next = folded ? "0" : "1";

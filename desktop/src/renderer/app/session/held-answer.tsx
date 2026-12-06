@@ -1,9 +1,4 @@
-// An answer to Atlas's question held five seconds with Undo before it goes ("Telling Atlas
-// “Current” in 4 s"), then said back where the question was ("You said “Current”, 2:05 pm"): every
-// answer said over Atlas's window, and a picked one where the question card holds picks
-// (QuestionCard's `holdPress`). Said, a question's options are say phrases whose hold is their only Undo
-// (`optionsToSay`), and while a question waits in the chat on screen any other words said are the
-// rep's own answer (`useQuestionTakesWords`; spec "Atlas's questions in a chat").
+// An answer to Atlas's question held five seconds with Undo, then said back in place.
 import { useStore } from "@nanostores/react";
 import { useEngine } from "../../api/engine-context";
 import { useSpokenAfterUndo } from "../../components/proposal-card";
@@ -28,8 +23,7 @@ interface Said {
 
 export type Hold = (reply: QuestionReply) => void;
 
-/** Holds a frozen answer through the window's Undo ownership, then uses the exact task/question
- * endpoint. `taken` prevents another answer while that countdown or submission owns the question. */
+/** `taken` holds off another answer while the countdown or its sending owns the question. */
 export function useHeldAnswer(question: Omit<QuestionAnswer, "words" | "answers">) {
   const engine = useEngine();
   const target = questionTarget(engine, question.taskId, question.questionId);
@@ -60,7 +54,6 @@ export function useHeldAnswer(question: Omit<QuestionAnswer, "words" | "answers"
   return { held, said, hold, undo: () => forgetQuestionAnswer(target), taken: !!pending };
 }
 
-/** The held answer counting down with Undo, or the answer said back once it went. */
 export function HeldAnswer({
   held,
   said,
@@ -89,8 +82,7 @@ export function HeldAnswer({
   );
 }
 
-/** A question's options as say phrases: clicked, each does `click`; said, it is held as the rep's
- * answer, the hold being its only Undo. */
+/** Said, each option is held as the user's answer, the hold being its only Undo. */
 export const optionsToSay = ({
   options,
   click,
@@ -108,8 +100,7 @@ export const optionsToSay = ({
     doing: `Telling Atlas “${option}”`,
   }));
 
-/** While `takes`, words said over Atlas's window that are no phrase and no card word are the rep's
- * own answer, held as a said option is; this question comes before the open chat. */
+/** While `takes`, other words said over the window are the user's answer, held as an option is. */
 export function useQuestionTakesWords({ takes, hold }: { takes: boolean; hold: Hold }) {
   useConversationTarget(takes ? "question" : null, (words) => {
     hold({ text: words, by: "spoken" });

@@ -9,7 +9,6 @@ export const NEW_WORD = "New";
 const FIND = "Find";
 const FIND_LABEL = "Find in what Atlas does";
 
-/** What a starter is found by. */
 export interface Findable {
   id: string;
   title: string;
@@ -45,7 +44,6 @@ export function StarterSearch({
   );
 }
 
-/** The field and the starters it leaves showing, for `AllStarters`. */
 export function useStarterSearch<T extends Findable>(
   starters: readonly T[],
 ): { search: ReactNode; shown: T[] } {
@@ -56,7 +54,6 @@ export function useStarterSearch<T extends Findable>(
   };
 }
 
-/** The word a new starter ends in where `Start` sits at rest: 12 px, the third ink. */
 export function NewMark() {
   return (
     <span data-new-mark="" className="flex-none text-faint text-ink-3">

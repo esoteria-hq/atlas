@@ -1,6 +1,4 @@
-"""An invitation email's event read from its calendar part, on the user's clock: what kind of
-email it is, its times in the user's zone and its own, when a repeating one next takes place, and
-its zone's clock changes; never left to its words."""
+"""An invitation email's event read from its calendar part, on the user's clock."""
 
 from datetime import UTC, datetime
 
@@ -29,9 +27,6 @@ def kolkata(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> None:
 def test_an_updated_invitations_times_are_read_from_its_calendar_part(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
-    # The live case of 2026-11-03: Atlas said a daily call set on New York time was "now 9:30-10:30
-    # pm IST, up from 10:30-11:30 pm", which the update's words gave as they were on 27 October.
-    # New York's clocks went back on 1 November, so from then the call is at 10:30 pm in Kolkata.
     clock.now = datetime(2026, 11, 3, 9, 0, tzinfo=UTC)
     fake_google.mailbox(REP).add(Mail.from_raw("t1", email_corpus.raw("calendar-invite-updated")))
 
@@ -87,7 +82,6 @@ def test_an_invitation_set_in_utc_is_given_on_the_users_clock(
         "invitation",
         "Acme / Esoteria: security review",
     )
-    # Thursday 16 October, 2-2:30 pm in Los Angeles, as its words say.
     assert (invitation["start"], invitation["end"]) == (
         "2026-10-17T02:30:00+05:30",
         "2026-10-17T03:00:00+05:30",

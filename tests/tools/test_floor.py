@@ -1,8 +1,4 @@
-"""The floor under the cards Always allow may carry out with no card (`floor.clear_of_floor`): a
-change nobody else is told of, a calendar change telling few people and a plain change in one of
-the user's apps are clear; deletes and cancellations, a raw Google request, an app change marked
-for exact review and anything the floor can't name keep their card, and so does every card of a
-tool that always asks (a purchase, a change in a money app), whose row offers no level."""
+"""The floor under the cards Always allow may carry out with no card (`floor.clear_of_floor`)."""
 
 from typing import Any
 
@@ -112,8 +108,6 @@ def test_the_floor_names_the_kind_of_effect_that_keeps_a_card() -> None:
 
 
 def test_an_instantly_campaign_held_on_a_tool_card_is_kept_as_set_up_not_sent() -> None:
-    """A list put into a paused campaign on a general tool card is kept as a campaign set up to
-    email everyone, which its Launch card sends (.scratch/small-decisions/spec.md)."""
     made = _tool("CreateInstantlyCampaign", {"list": "pl_1", "name": "Germany"})
 
     assert not clear_of_floor("tool.action", made)
@@ -122,8 +116,6 @@ def test_an_instantly_campaign_held_on_a_tool_card_is_kept_as_set_up_not_sent() 
 
 
 def test_what_the_floor_keeps_for_another_reason_is_not_called_permanent() -> None:
-    """A move to the Trash can be put back, and a send, a spend, a message telling everyone or an
-    effect the floor can't name keeps its card for what it is, not because it can't be undone."""
     trash = _tool("mac_file_change", {"action": "trash", "path": "~/Acme.pdf"})
     assert kept_effect("tool.action", trash) is None
     assert kept_effect("email.send", {"to": [f"p{n}@acme.com" for n in range(12)]}) is None

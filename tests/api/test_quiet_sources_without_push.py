@@ -1,6 +1,4 @@
-"""Off the server there is no route broker, so Gmail and Outlook never tell Atlas of new mail: a
-mailbox nothing tells Atlas about is read again every few minutes, so new mail still reaches the
-Decision model. One the route broker set up to tell Atlas still waits for its notice."""
+"""Off the server there is no route broker, so Gmail and Outlook never tell Atlas of new mail."""
 
 import sqlite3
 from contextlib import closing
@@ -40,7 +38,6 @@ def _mail_read(account: str) -> source_positions.Position | None:
 
 
 def _observed(account: str, thread: str) -> bool:
-    """Whether the first email of `thread` reached the Decision model's inbox."""
     with closing(connect()) as database:
         return bool(
             database.execute(
@@ -119,7 +116,6 @@ def test_a_mailbox_the_route_broker_set_up_to_tell_atlas_waits_for_its_notice(
             for _route, bound in google_event_bindings.for_connection(account)
         )
     )
-    # Mail read before its push was set up is read once more, then rests until a notice.
     clock.now += EVERY
     until(lambda: (read := _mail_read(account)) and read.next_at == source_positions.UNTIL_WOKEN)
     looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")

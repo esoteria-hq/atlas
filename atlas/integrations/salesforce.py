@@ -1,24 +1,13 @@
 """Salesforce: Atlas's OAuth client (a connected app), Salesforce's way of signing in and
-refreshing, who signed in (the rep's own Salesforce user, as the owner of records) and in which
-CRM account (and its address, where its API is reached), signing out, the REST API calls reading
-makes (a Lightning note's whole words among them), and those a change the rep approved makes (a
-record's fields updated, a note made on it), within the pace Atlas keeps.
+refreshing, who signed in and in which CRM account (and its address, where its API is reached),
+signing out, and the REST API calls Atlas makes, within the pace Atlas keeps.
 
-Salesforce signs in by the OAuth web server flow with PKCE at login.salesforce.com; the code
-exchange and refresh send the client's id and secret in the form. Its token answer carries no
-expiry (an access token lasts the account's session timeout, two hours unless its admin says
-otherwise, after it was last used), so Atlas takes it to last `SESSION` and refreshes it sooner
-when Salesforce refuses it; the refresh token doesn't rotate. Who signed in comes from
-Salesforce's identity service (userinfo: the user, their CRM account and its My Domain, where
-every API call goes). Connecting also asks the account its name, which only an account with API
-access answers: one whose plan has none (Professional without the API add-on) is refused with
-words that point to the CSV upload, before anything is stored.
-
-A CRM account's API requests are limited by a daily allowance shared by every app it uses
-(100,000 a day plus 1,000 a licence for Enterprise; 15,000 for a Developer edition), and SOQL
-answers up to 2,000 records a request, so Atlas paces itself well under it (`LIMITS`, which
-callers keep within before each request) and never retries a refusal for the allowance being
-spent.
+Salesforce signs in by the OAuth web server flow with PKCE. Its token answer carries no expiry (an
+access token lasts the account's session timeout, two hours by default, after it was last used), so
+Atlas takes it to last `SESSION` and refreshes sooner when refused; the refresh token doesn't
+rotate. An account whose plan has no API access is refused before anything is stored. A CRM
+account's API requests share a daily allowance with every app it uses, so Atlas paces itself well
+under it (`LIMITS`) and never retries a refusal for the allowance being spent.
 """
 
 import re
@@ -39,8 +28,8 @@ from atlas.integrations.tokens import Tokens
 LOGIN = "https://login.salesforce.com"
 API_VERSION = "v67.0"
 
-# The REST API (reading now; writing contacts, opportunities and notes for changes the rep
-# approves), signing in again without the rep (refresh_token), and who signed in (id).
+# The REST API (reading now; writing contacts, opportunities and notes for changes the user
+# approves), signing in again without the user (refresh_token), and who signed in (id).
 SALESFORCE_SCOPES: tuple[str, ...] = ("api", "refresh_token", "id")
 
 # How long an access token is taken to last: Salesforce's default session timeout.
@@ -51,7 +40,8 @@ SESSION = 2 * 60 * 60.0
 REQUEST = "request"
 LIMITS = (Limit(10, 60.0),)
 
-# What the rep is told when their CRM account or user can't use the API, by Salesforce's error code.
+# What the user is told when their CRM account or user can't use the API, by Salesforce's error
+# code.
 _NO_API = {
     "API_DISABLED_FOR_ORG": (
         "Your Salesforce plan doesn't let apps connect. Upload a CSV export instead."
@@ -61,7 +51,7 @@ _NO_API = {
         " Enabled for you, then connect again."
     ),
 }
-# The refusals of a refresh that mean the rep's sign-in is gone.
+# The refusals of a refresh that mean the user's sign-in is gone.
 _SIGNED_OUT = frozenset({"invalid_grant", "inactive_user", "inactive_org"})
 # A page of a query: never another host, never outside the REST API.
 _NEXT = re.compile(r"/services/data/v\d+\.\d+/query(All)?/[A-Za-z0-9-]+")
@@ -88,7 +78,7 @@ async def exchange_code(
     redirect_uri: str,
     now: float,
 ) -> Tokens:
-    """The rep's tokens for the code Salesforce's login page gave, with the sign-in's PKCE
+    """The user's tokens for the code Salesforce's login page gave, with the sign-in's PKCE
     verifier, `now` being Unix seconds. Raises OAuthError."""
     form = {
         "grant_type": "authorization_code",
@@ -103,7 +93,7 @@ async def exchange_code(
 
 async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float) -> Tokens:
     """A fresh access token for `tokens`, `now` being Unix seconds; the refresh token kept unless
-    Salesforce sends a new one. Raises SignedOut when Salesforce refuses the refresh token (the rep
+    Salesforce sends a new one. Raises SignedOut when Salesforce refuses the refresh token (the user
     revoked Atlas, or their user or CRM account is gone), OAuthError for any other refusal."""
     form = {
         "grant_type": "refresh_token",
@@ -158,7 +148,7 @@ async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None
 
 
 def products(scopes: tuple[str, ...]) -> list[str]:
-    """None: Salesforce's page has nothing to tick, so the rep allows all of Atlas or none."""
+    """None: Salesforce's page has nothing to tick, so the user allows all of Atlas or none."""
     return []
 
 
@@ -175,7 +165,7 @@ async def query(
     """The first batch of records `soql` finds in the CRM account at `address`; `every` asks
     queryAll, which takes in deleted and archived records too. Raises ProviderError
     (`token_refused`, a refreshed token may do; `not_allowed`, an account or user without API
-    access, or a record the rep can't see; `failed`, the account's daily allowance spent among
+    access, or a record the user can't see; `failed`, the account's daily allowance spent among
     others), httpx errors when Salesforce doesn't answer."""
     endpoint = "queryAll" if every else "query"
     answer = await _get(http, access_token, address, f"/{endpoint}", {"q": soql})
@@ -250,7 +240,7 @@ def soql_text(value: str) -> str:
 
 
 def sosl_words(words: str) -> str:
-    """The rep's words as a SOSL search's terms, Salesforce's reserved characters escaped."""
+    """The user's words as a SOSL search's terms, Salesforce's reserved characters escaped."""
     return re.sub(r"([?&|!{}\[\]()^~*:\\\"'+-])", r"\\\1", words.strip())
 
 
@@ -291,7 +281,6 @@ async def _send(
 
 
 def _api_base(address: str) -> str:
-    """The CRM account's address as one requests may go to: https, on Salesforce's own hosts."""
     parts = urlsplit(address)
     host = parts.hostname or ""
     if parts.scheme != "https" or not host.endswith(".salesforce.com") or parts.username:
@@ -300,7 +289,6 @@ def _api_base(address: str) -> str:
 
 
 def _address(urls: dict[str, Any]) -> str | None:
-    """Where the CRM account's API is reached: its My Domain, else the REST address's host."""
     for found in (urls.get("custom_domain"), urls.get("rest")):
         if isinstance(found, str) and found:
             try:
@@ -367,7 +355,6 @@ def _tokens(
 
 
 def _answer(response: httpx.Response) -> dict[str, Any]:
-    """An OAuth or identity answer; raises OAuthError with Salesforce's refusal."""
     answer = json_object(decoded_json(response))
     if response.is_error:
         refusal = answer.get("error") or response.status_code

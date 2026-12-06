@@ -1,8 +1,8 @@
 """Keeps the Plan the gateway names on each request it forwards with the profile's token
 (`bearer.named_plan`), so the profile's model calls, proactive work included, know whether they
-may go out on Atlas's key (`store.model_keys.use`). Only a request carrying the profile's token
-names a Plan, as only one names the Account (`api.sign_in_name`).
-docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md"""
+may go out on Atlas's key (`store.model_keys.use`).
+
+See docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md."""
 
 import sqlite3
 

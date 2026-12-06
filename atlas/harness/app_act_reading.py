@@ -1,13 +1,5 @@
-"""The rep's words over Atlas's own window read as what they ask there: one of the say phrases
-showing (two or more when they fit about equally, so the rep is asked which), a verb on the lit
-card (approve, not_now to set it aside until the morning, dismiss to remove it for good, revise
-with the change in words, next, value with the figure, the currency only when the words name one,
-and its book), or none, when they ask something else and run as an ordinary Compose press. A
-card's plain words are read here without a model call; anything else takes one cheap side call,
-and a call that fails reads as none. A phrase that sends, or the lit card's approve, is taken from
-loose words only with a plain send word (or the card's yes word) and nothing holding it back,
-checked here after the model answers, as the currency is
-(docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md,
+"""The user's words over Atlas's own window read as what they ask there: a say phrase, a verb on the
+lit card, or none (docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md;
 docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md)."""
 
 import json
@@ -38,8 +30,6 @@ _VERBS: tuple[AppVerb, ...] = (
     "approve", "not_now", "dismiss", "revise", "next", "value", "phrase", "none"
 )  # fmt: skip
 
-# Said alone (folded as `_folded` does), these are the verb with no doubt. "Skip" moves on
-# rather than dismissing: walking past a card never decides it.
 _PLAIN: dict[str, AppVerb] = {
     **dict.fromkeys(
         (
@@ -74,16 +64,11 @@ _CANCEL_CONFIRM = frozenset({
     "no", "no thanks", "cancel", "wait", "stop", "dont send it", "not now", "later",
 })  # fmt: skip
 
-# Words that plainly say to send, and words that take a send back. The window keeps the same
-# lists (desktop/src/renderer/store/say.ts `sendsPlainly`).
 _SEND_WORDS = frozenset({"send", "approve", "approved", "yes"})
 _GO_AHEAD = " go ahead "
 _NOT = frozenset({"no", "not", "dont", "never"})
-# Words that keep a yes from committing the card as it stands: a not-yet, a condition, or a change
-# joined to it, which the reader gives as a revise.
 _NOT_YET = frozenset({"wait", "hold", "until", "if", "unless", "once", "when", "after", "but"})
 
-# "Dollars" or "$" alone names no one currency; the words that say which dollar.
 _DOLLARS: dict[str, frozenset[str]] = {
     "USD": frozenset({"us", "american"}),
     "CAD": frozenset({"canadian"}),
@@ -92,7 +77,6 @@ _DOLLARS: dict[str, frozenset[str]] = {
     "SGD": frozenset({"singapore"}),
     "HKD": frozenset({"hong"}),
 }
-# Words naming a currency that isn't a dollar, which the reader turns into its code.
 _MONEY_WORDS = frozenset({
     "euro", "euros", "pound", "pounds", "quid", "sterling", "yen", "yuan", "renminbi", "rupee",
     "rupees", "franc", "francs", "krona", "kronor", "krone", "kroner", "peso", "pesos", "rand",
@@ -170,7 +154,6 @@ FORMAT = OutputSchema(
     },
 )
 
-# Room for a low effort's reasoning and the short answer.
 _ANSWER_TOKENS = 800
 _LONGEST_WORDS = 500
 
@@ -193,22 +176,17 @@ class Shown:
     card_lit: bool = True
     question_waits: bool = False
     confirm_waits: bool = False
-    # The lit card's yes word ("Book"): said alone or with "it", it approves the card.
     yes_word: str | None = None
 
 
-# The capsule's own card: one card, lit, and nothing else to say.
 A_LIT_CARD = Shown()
 
 
 @dataclass(frozen=True)
 class AppAct:
     verb: AppVerb
-    # phrase: the ids of the phrases the words fit; two or more fit about equally.
     phrase_ids: tuple[str, ...] = ()
-    # revise: the change, in the rep's words.
     words: str | None = None
-    # value: the rep's figure, its ISO currency only when their words named one, and its book.
     amount: float | None = None
     currency: str | None = None
     book: Book | None = None
@@ -255,7 +233,7 @@ def commits_plainly(words: str, yes_word: str | None) -> bool:
 def currency_named(words: str, code: object) -> str | None:
     """The reader's currency, kept only when the words name it: its code, a dollar with the word
     saying which, or another currency's word or sign; None otherwise, so the figure takes the
-    deal's own currency or the rep is asked, never an assumed one."""
+    deal's own currency or the user is asked, never an assumed one."""
     if not isinstance(code, str) or not _ISO_CODE.fullmatch(code := code.strip().upper()):
         return None
     said = set(_folded(words))
@@ -269,8 +247,7 @@ def currency_named(words: str, code: object) -> str | None:
 
 async def read(asking: Asking, words: str, shown: Shown = A_LIT_CARD) -> AppAct:
     """What the words ask where they were said; NONE when they ask something else or can't be
-    read. A card's plain words with no card lit stay that verb unless a phrase fits, so the window
-    can say there is no card."""
+    read."""
     stand_in = plain_verb(words, shown.yes_word if shown.card_lit else None)
     if shown.confirm_waits:
         if " ".join(_folded(words)) in _CANCEL_CONFIRM:
@@ -341,8 +318,6 @@ def _act(answer: dict[str, object], said: str, shown: Shown) -> AppAct:
 
 
 def _phrases(ids: object, said: str, shown: Shown) -> AppAct:
-    """The phrases chosen, when every id is one sent; one that sends runs only on plain words,
-    while two or more run nothing, so the guard waits for the rep to say which."""
     showing = {phrase.id: phrase for phrase in shown.phrases}
     if not isinstance(ids, list) or not ids:
         return NONE
@@ -356,6 +331,5 @@ def _phrases(ids: object, said: str, shown: Shown) -> AppAct:
 
 
 def _folded(words: str) -> list[str]:
-    """Case, punctuation, apostrophes and "please" set aside, as the window folds words."""
     plain = re.sub(r"['‘’]", "", words.lower())
     return [word for word in re.split(r"[\W_]+", plain) if word and word != "please"]

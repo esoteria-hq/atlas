@@ -89,7 +89,6 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "rolodex_note": "LeaveRolodexNote",
     "rolodex_note_settle": "SettleRolodexNote",
     "rolodex_upload_read": "ReadRolodexUpload",
-    # The apps' tools.
     "google_api_search": "SearchGoogleMethods",
     "google_api_call": "RunGoogleMethod",
     "microsoft_api_search": "SearchMicrosoftMethods",
@@ -488,10 +487,8 @@ SPLIT_SENDS: Mapping[str, str] = {
     "imessage_send": "imessage",
 }
 _SEND_NOW = "send_now"
-# The old copy onto the cloud computer, which took any file Atlas reaches, became two: a file in a
-# connected drive, email or Slack (`file_id`, `message_id`) is DownloadFile's, and any other (a
-# file the user sent, one Atlas made, one already on the cloud computer) CopyToCloudComputer's,
-# named whole by its `from`. Its name alone is CopyToCloudComputer's.
+# The old copy onto the cloud computer became two: a file in a connected drive, email or Slack is
+# DownloadFile's, any other CopyToCloudComputer's; its name alone is CopyToCloudComputer's.
 SPLIT_COPY = "copy_to_cloud_computer"
 _DOWNLOADED = ("file_id", "message_id")
 
@@ -512,7 +509,6 @@ def current_names(names: Iterable[str]) -> frozenset[str]:
 
 
 def _split_into(name: str) -> tuple[str, ...]:
-    """The tool besides `current_name` that a call of the old `name` may go to now."""
     if name in SPLIT_SENDS:
         return (DRAFT_EXTERNAL_MESSAGE,)
     return ("DownloadFile",) if name == SPLIT_COPY else ()
@@ -540,8 +536,6 @@ def current_arguments(name: str, arguments: Mapping[str, Any]) -> dict[str, Any]
 
 
 def _names_a_machine(value: object) -> bool:
-    """Whether a `machineId` names a computer, as the tools read it (`arguments.text`): text that
-    isn't blank. Anything else would take the call to the cloud computer."""
     return isinstance(value, str) and bool(value.strip())
 
 
@@ -569,9 +563,6 @@ def current_tool_call(name: str, arguments: Mapping[str, Any]) -> tuple[str, dic
 
 
 def _as_a_widget(arguments: Mapping[str, Any]) -> dict[str, Any]:
-    """An old question call's arguments as a SendToUser widget's: its one question's words and
-    options (a destructive one styled danger). Several questions, or none with options, stay as
-    they were asked, which SendToUser refuses."""
     asked = arguments.get("questions")
     listed = cast(list[object], asked) if isinstance(asked, list) else []
     question = (

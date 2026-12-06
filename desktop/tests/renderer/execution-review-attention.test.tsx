@@ -1,5 +1,4 @@
-// Not now sets a result card aside, never the approval card its work prepared: that waits on its
-// own on Needs you, and the result comes back to Home's Today's output when its time comes.
+// Not now sets a result card aside, never the approval card its work prepared.
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -27,8 +26,6 @@ it("Not now sets a result aside and leaves the approval card its work prepared w
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
   await railTo(user, "Home");
   stored.set_aside_until = Date.now() / 1000 - 1;
-  // It comes back as its line in Today's output; opened, its review is there once, as its row:
-  // while the result holds the light, the card it prepared is not drawn open beside it (Rule A).
   expect(await screen.findByRole("button", { name: "Pricing follow-up" })).toBeVisible();
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
   await shownCard("Pricing follow-up");

@@ -1,6 +1,4 @@
-// Commands that may change this computer, run as the user: in the foreground until they end or
-// their seconds pass, or in the background as a job Atlas checks and stops; running jobs keep an
-// update from installing, and quitting stops them (.scratch/mac-run-and-change/issues/02).
+// Commands that may change this computer, run as the user.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,7 +55,6 @@ afterEach(() => {
   for (const each of shells.splice(0)) each.stopAll();
 });
 
-/** Whether process `pid` is still alive, given a moment to go. */
 async function aliveAfterAMoment(pid: number): Promise<boolean> {
   for (let tries = 0; tries < 20; tries += 1) {
     try {
@@ -179,7 +176,6 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
     const fore = Number(readFileSync(join(folder, "fore"), "utf8"));
     const back = Number(readFileSync(join(folder, "back"), "utf8"));
 
-    // Nothing awaited: the app exits right after.
     stopAll();
 
     expect(await aliveAfterAMoment(fore)).toBe(false);

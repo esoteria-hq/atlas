@@ -1,13 +1,10 @@
-// The card a Compose press drafted, decided in the capsule: Approve and Not now there, clicked or
-// said with the Compose key held while the card shows, each going at once with no Undo; what
-// became of it in words, and a click-only card opened in Approvals instead.
+// The card a Compose press drafted, decided in the capsule.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { setAsideWords } from "../../src/shared/card-outcome";
 import { draftedCard, SET_ASIDE_UNTIL } from "./compose-harness";
 import { settle, say, drafted, shownCard } from "./compose-card-press";
 
-/** The look row a press over the harness's Chrome window carries (P17). */
 const LOOKED_AT_CHROME = {
   mark: "eye",
   words: "Google Chrome",
@@ -74,9 +71,8 @@ describe("the card a Compose press drafted", () => {
     await say(compose, "Approve it.");
 
     expect(compose.engine.appActs).toEqual(["Approve it."]);
-    // Read against the card's own yes word, so "book it" is its yes too.
     expect(compose.engine.appActYes).toEqual(["Book"]);
-    expect(compose.engine.presses).toHaveLength(1); // Only the press that drafted it.
+    expect(compose.engine.presses).toHaveLength(1);
     expect(compose.engine.decisions).toEqual([
       { card: "card-1", decision: "approve", by: "spoken" },
     ]);
@@ -180,7 +176,7 @@ describe("the card a Compose press drafted", () => {
       figure: null,
     });
     expect(compose.capsule.cues.at(-1)).toBe("success");
-    expect(compose.engine.presses).toHaveLength(1); // Only the press that drafted it.
+    expect(compose.engine.presses).toHaveLength(1);
     expect(compose.engine.decisions).toEqual([]);
   });
 
@@ -439,7 +435,6 @@ describe("the card a Compose press drafted", () => {
     compose.controller.decidePressed("card-1", "approve");
     await settle();
 
-    // No error code: it never reached Atlas, said in the window's words (P-R202).
     expect(shownCard(compose)).toMatchObject({
       outcome: "Atlas can't be reached.",
       waiting: true,
@@ -655,7 +650,6 @@ describe("the card a Compose press drafted", () => {
     compose.controller.decidePressed("card-1", "not_now");
     await settle();
 
-    // The engine's own update for that Not now: the card set aside from now.
     compose.engine.send("approval.update", {
       card: draftedCard({ set_aside_until: Date.now() / 1000 + 3_600 }),
     });
@@ -673,7 +667,6 @@ describe("the card a Compose press drafted", () => {
     compose.controller.decidePressed("card-1", "not_now");
     await settle();
 
-    // The engine's own update for that Not now: the card set aside from now.
     compose.engine.send("approval.update", {
       card: draftedCard({ set_aside_until: Date.now() / 1000 + 3_600 }),
     });

@@ -177,7 +177,6 @@ def test_an_answered_question_is_kept_with_what_was_asked_and_each_answer(
     ]
     assert answered["answers"] == ["The new one"]
     assert rpc.call("task.answered", {"session_id": "another-chat"}) == {"answered": []}
-    # The quiet reply keeps the question id so its settled line can reopen there.
     asking = rpc.call("session.history", {"session_id": session})["messages"][1]
     assert question in asking["call_ids"]
     assert all(part["kind"] != "tool" for part in asking["parts"])

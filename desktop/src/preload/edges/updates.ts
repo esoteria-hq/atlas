@@ -1,13 +1,11 @@
-// window.atlas.updates: where this app stands against the newest build, and saving the window's
-// drafts before an update or a quit. Main answers in main/update-runtime.ts (`startUpdates`) and
-// main/draft-runtime.ts (`startDrafts`).
+// window.atlas.updates: this app against the newest build, and saving drafts before an update or a
+// quit. Main answers in main/update-runtime.ts and main/draft-runtime.ts.
 import type { UpdateState } from "../bridge";
 import { custom, edge, event, invoke, send } from "../edge";
 
 declare module "../bridge" {
   interface AtlasBridge {
     updates: {
-      /** Where this app stands now. */
       state(): Promise<UpdateState>;
       check(): Promise<void>;
       onPrepare(listener: (id: string) => void): () => void;
@@ -30,11 +28,6 @@ export const updatesEdge = edge(
   {
     state: invoke("atlas:update-state"),
     check: invoke("atlas:update-check"),
-    // Main asks the page to save its drafts before a quit or an update (main/draft-runtime.ts).
-    // With no listener, the page's script never ran or is loading again, so nothing unsaved lives
-    // here and the answer is at once; with one, main hears at once that a working page is saving,
-    // so a page that says nothing is one whose thread is hung or gone, and a quit doesn't wait on
-    // it.
     onPrepare: custom((pipe) => {
       const savers = new Set<(id: string) => void>();
       pipe.on(prepare, (id) => {

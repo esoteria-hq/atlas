@@ -1,6 +1,5 @@
-"""How a chat's turn state is built from what the engine knows of it: its run in this process, the
-user's Stop, its task as stored and the held actions' cards waiting in it
-(.scratch/state-machines/issues/12-one-turn-state.md)."""
+"""How a chat's turn state is built from what the engine knows of it: its run in this process,
+the user's Stop, its task as stored and the held actions' cards waiting in it."""
 
 from contextlib import closing
 from dataclasses import replace
@@ -97,8 +96,6 @@ def test_between_runs_atlas_at_work_is_working_and_what_holds_it_back_is_held() 
 
 
 def test_a_turn_waiting_only_on_helpers_held_by_the_user_waits_on_their_hand_back() -> None:
-    """A chat waiting on the user's hand-over doesn't count as running, so it offers no Stop
-    there."""
     assert _turn(_waiting("children", helpers_held=True)) == {"state": "waiting", "on": "hand_back"}
     assert _turn(_waiting("children", helpers_held=True), running=True) == {"state": "working"}
 

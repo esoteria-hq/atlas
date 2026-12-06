@@ -1,15 +1,5 @@
 """What waits to reach the user's Langfuse: finished runs' Traces, job runs' model calls, side
-calls made outside any run or job (a coding job's together, every other one alone), card presses
-kept in a run's Trace after the run was copied, traces to delete there and copies past their 90
-days, oldest first, each failure waiting longer (twice as long, up to an hour), and what Langfuse
-refused as malformed, set aside until someone retries or discards it (`atlas trace outbox`);
-and the copies sent, by when, and which of them may be missing what was sent (a send whose
-answer was lost).
-
-Langfuse files a span sent twice as two, so no span is sent twice: an export whose answer was
-lost counts as sent. The copy alone queues side calls and card presses, from what the profile's
-Traces hold and have not yet copied (`copied_at`), so a release that drops items it doesn't know
-loses none of them."""
+calls, card presses and traces to delete, oldest first, each failure waiting longer."""
 
 import json
 import sqlite3
@@ -22,28 +12,22 @@ from atlas.store.db import transaction
 
 _FIRST_WAIT = 30.0
 _LONGEST_WAIT = 3600.0
-# How long Langfuse keeps a copy; the Trace in the profile lasts as long as its session
+# How long Langfuse keeps a copy
 # (docs/adr/2026-10-17-traces-stay-in-the-profile-and-copy-to-a-private-langfuse.md).
 KEPT_THERE = 90 * 24 * 3600.0
-# How many traces one deletion names: Langfuse takes up to 1000 at once.
+# Langfuse deletes up to 1000 traces at once.
 _EACH_DELETION = 1000
 
 
 @dataclass(frozen=True)
 class Waiting:
-    """One thing to send: a run's Trace, a job run's calls, a coding job's calls, a side call, or
-    Langfuse trace ids to delete."""
-
     id: int
     what: Literal["run", "job", "delete", "expire", "score", "coding_job", "side", "tool"]
     run_id: str | None
     job_run_id: int | None
     trace_ids: list[str]
     attempts: int
-    # A score's: the name of the run's mark it sends.
     mark: str | None = None
-    # A 'coding_job' item's coding job; a 'side' item's model call, or a 'tool' item's card press
-    # in its run (`queue_card_presses`).
     coding_job_id: str | None = None
     call_id: str | None = None
 
@@ -72,10 +56,8 @@ def queue_job(database: sqlite3.Connection, job_run_id: int, *, now: float) -> N
 def queue_jobs_left(
     database: sqlite3.Connection, trace_id_of: Callable[[int], str], *, now: float
 ) -> int:
-    """Queue every ended job run whose model calls were never queued: its worker was killed
-    during it (out of memory, the machine stopped), so it never reached its own `queue_job`.
-    `trace_id_of` names a job run's trace in Langfuse; one copied or waiting already is left.
-    Returns how many."""
+    """Queue every ended job run whose model calls were never queued (its worker was killed during
+    it); one copied or waiting already is left. Returns how many."""
     with transaction(database):
         left = [
             job_run_id
@@ -95,26 +77,19 @@ def queue_jobs_left(
     return len(left)
 
 
-# How an export went: Langfuse took it; may have taken it (the request went out and its answer was
-# lost), which counts as taken since Langfuse files a span sent twice as two; refused it as
-# malformed; or certainly didn't take it.
+# Langfuse files a span sent twice as two, so a send whose answer was lost counts as taken.
 type Outcome = Literal["taken", "maybe_taken", "refused", "not_taken"]
 
-# Side calls the outbox reads: made outside any run or job, never yet copied. These three terms
-# match the partial index `trace_calls_side_uncopied`, which leads with them.
+# These terms match the partial index `trace_calls_side_uncopied`, so SQLite can use it.
 _SIDE = "run_id IS NULL AND job_run_id IS NULL AND copied_at IS NULL"
-# A call is settled once it is no longer going (one the engine was killed during is settled `cut`
-# at its next start). One answered moments ago waits up to this many seconds for its caller to
-# record its kind, which names it.
 _KIND_WAIT = 60.0
 _SETTLED = "status != 'going' AND (kind IS NOT NULL OR status != 'answered' OR ended_at < ?)"
 
 
 def queue_side_calls(database: sqlite3.Connection, *, now: float) -> int:
     """Queue the oldest side calls settled and never copied: a coding job's calls as one item per
-    coding job, every other one alone. One whose item waits already, or was refused, is passed
-    over, so what Langfuse refused never hides a newer call. Never raises into a call: the worker
-    queues them, not the relay or the API. Returns how many items it queued."""
+    coding job, every other one alone; one waiting or refused is passed over. Returns how many
+    items it queued."""
     with transaction(database):
         found = database.execute(
             f"SELECT coding_job_id, id FROM trace_calls WHERE {_SIDE} AND {_SETTLED}"
@@ -144,8 +119,7 @@ def queue_side_calls(database: sqlite3.Connection, *, now: float) -> int:
 
 def side_calls_waiting(database: sqlite3.Connection, waiting: Waiting, *, now: float) -> list[str]:
     """The ids of the settled calls a 'coding_job' or 'side' item has never copied, in the order
-    they began: what its next export carries, and nothing Langfuse took before. A call answered
-    moments ago waits for its kind, as `queue_side_calls` has it wait."""
+    they began."""
     by, value = (
         ("coding_job_id", waiting.coding_job_id)
         if waiting.what == "coding_job"
@@ -183,11 +157,9 @@ def after_side_export(
     now: float,
     outcome: Outcome,
 ) -> None:
-    """Fence a side export, as `after_job_export` does a job's, by the exact calls exported: the
-    trace is noted sent (whatever the outcome, so its expiry and Forget everything reach it), and
-    the calls copied once Langfuse took them or may have, so a later export never sends them
-    again. Calls a refused 'coding_job' item carried are noted on it for its discard. A
-    call gone meanwhile (its chat deleted, Forget everything) deletes the trace."""
+    """Fence a side export by the exact calls exported: the trace is noted sent whatever the
+    outcome, and the calls copied once Langfuse took them or may have. A call gone meanwhile
+    deletes the trace."""
     with transaction(database):
         if call_ids and all(
             database.execute("SELECT 1 FROM trace_calls WHERE id = ?", (call_id,)).fetchone()
@@ -212,11 +184,8 @@ def after_side_export(
 
 def queue_card_presses(database: sqlite3.Connection, *, now: float) -> int:
     """Queue each card press a run's Trace keeps that Langfuse has yet to get, one 'tool' item
-    each, oldest first. Only a final record goes (one Atlas can't tell went yet changes); only
-    once its run ended and the run's own copy no longer waits, so the press's parent, the run's
-    root span, reaches Langfuse first. A run whose copy Langfuse refused holds nothing back: its
-    presses go to its trace without it rather than wait on its retry. A press waiting already,
-    refused or given up on is passed over. Returns how many it queued."""
+    each, oldest first, only once its run ended and the run's own copy no longer waits. Returns
+    how many it queued."""
     with transaction(database):
         return database.execute(
             "INSERT OR IGNORE INTO trace_outbox (what, run_id, call_id, queued_at, next_at)"
@@ -270,7 +239,7 @@ def queue_score(database: sqlite3.Connection, run_id: str, mark: str, *, now: fl
 
 
 def queue_deletion(database: sqlite3.Connection, trace_ids: list[str], *, now: float) -> None:
-    """Queue Langfuse traces the rep deleted, and their test items; anything of theirs still
+    """Queue Langfuse traces the user deleted, and their test items; anything of theirs still
     waiting to be sent is dropped."""
     if not trace_ids:
         return
@@ -295,7 +264,6 @@ def queue_deletion(database: sqlite3.Connection, trace_ids: list[str], *, now: f
         )
         database.execute(f"DELETE FROM trace_copies WHERE trace_id IN ({marks})", trace_ids)
         for start in range(0, len(trace_ids), _EACH_DELETION):
-            # Due at once, whatever clock the next copy runs on.
             database.execute(
                 "INSERT INTO trace_outbox (what, trace_ids, queued_at, next_at)"
                 " VALUES ('delete', ?, ?, 0)",
@@ -306,7 +274,7 @@ def queue_deletion(database: sqlite3.Connection, trace_ids: list[str], *, now: f
 def experiment(
     database: sqlite3.Connection, source_run_id: str, trace_id: str, *, now: float
 ) -> bool:
-    """Track an experiment before sending it, including uncertain sends. False if the rep
+    """Track an experiment before sending it, including uncertain sends. False if the user
     deleted its source while it was rerun; that result must never be exported."""
     with transaction(database):
         if database.execute("SELECT 1 FROM runs WHERE id = ?", (source_run_id,)).fetchone() is None:
@@ -364,10 +332,8 @@ def after_job_export(
 def copied(
     database: sqlite3.Connection, trace_id: str, *, at: float, uncertain_at: float | None = None
 ) -> None:
-    """Note a trace as sent, for its expiry 90 days after `at`, when what it holds happened (a
-    run sent late goes as soon as its 90 days are up, not 90 days after it was sent). With
-    `uncertain_at`, a send to it then may not have arrived (its answer was lost), which it keeps
-    while the copy is kept."""
+    """Note a trace as sent, for its expiry 90 days after `at`, when what it holds happened. With
+    `uncertain_at`, a send to it then may not have arrived."""
     with transaction(database):
         database.execute(
             "INSERT INTO trace_copies (trace_id, sent_at, uncertain_at) VALUES (?, ?, ?)"
@@ -451,8 +417,6 @@ def refuse(database: sqlite3.Connection, waiting: Waiting, error: str, *, now: f
 
 @dataclass(frozen=True)
 class Refused:
-    """One item Langfuse refused, with what it answered."""
-
     id: int
     what: str
     run_id: str | None
@@ -479,7 +443,6 @@ def retry(database: sqlite3.Connection, item: int | None = None, *, now: float) 
         ).rowcount
 
 
-# The refused items `discard` gives up on: `item`, or all.
 _GIVEN_UP = "trace_outbox.refused_at IS NOT NULL AND (? IS NULL OR trace_outbox.id = ?)"
 
 
@@ -508,16 +471,11 @@ def discard(database: sqlite3.Connection, item: int | None = None) -> int:
         ).rowcount
 
 
-# How a failure Langfuse answered as too large reads in `last_error` (`LangfuseUnavailable`).
 _TOO_LARGE = "Langfuse answered 413%"
 
 
 @dataclass(frozen=True)
 class Health:
-    """What waits and since when, how many of those Langfuse last found too large for one
-    request, what it refused and since when, and how many copies kept there may be missing what
-    was sent to them (a send whose answer was lost, never sent again)."""
-
     waiting: int
     oldest_waiting: float | None
     too_large: int
@@ -542,7 +500,6 @@ def health(database: sqlite3.Connection) -> Health:
 
 
 def backlog(database: sqlite3.Connection) -> tuple[int, float | None]:
-    """How many wait (refused ones aside), and since when the oldest has."""
     count, oldest = database.execute(
         "SELECT count(*), min(queued_at) FROM trace_outbox WHERE refused_at IS NULL"
     ).fetchone()

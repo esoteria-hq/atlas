@@ -1,8 +1,4 @@
-// Moving around Atlas by voice (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md): on
-// every screen but a takeover, a page's name said over Atlas's window opens it, alone or after a
-// way of going there ("open Approvals", "go to the Rolodex", "show me Routines"). A question is
-// asked, never a page opened: "What did you do today?" gets an answer, "open What Atlas did" the
-// page (ESO-159). A page's own phrase with the same words comes first.
+// Moving around Atlas by voice (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -22,7 +18,6 @@ afterEach(() => {
 describe("a page's name, said", () => {
   it.each([
     ["open needs you", "Needs you", "Opening Needs you."],
-    // The old name is heard too (ESO-101).
     ["open Approvals", "Needs you", "Opening Needs you."],
     ["open what Atlas did", "What Atlas did", "Opening What Atlas did."],
     ["open what Atlas knows", "What Atlas knows", "Opening What Atlas knows."],
@@ -53,13 +48,11 @@ describe("a page's name, said", () => {
     const { say } = await openMainWindow({ engine });
 
     expect(await say("open the pipeline")).toEqual({ kind: "sent", to: "new-chat" });
-    // In a chat it asks about the chat's own work.
     expect(await say("What did you do?")).toEqual({ kind: "sent", to: "chat" });
     expect(engine.reader.asked).toEqual(["open the pipeline", "What did you do?"]);
   });
 });
 
-// Home's own "What did you do today?" is asked too (say-phrases-pages.test.tsx).
 describe("a question, said", () => {
   it.each([
     ["What did you do this week?", "What Atlas did"],

@@ -1,11 +1,4 @@
-// Routines, rethought (brand v5: a new design, not a copy of the previous one). A
-// routine is said, not filled in: the page opens on a box that takes one sentence ("every Friday
-// at 5, recap my pipeline"), spoken with the Compose key or typed. The week is a strip, so when
-// Atlas works is seen, not read. Every routine, the rep's own and Atlas's built-in ones alike, is a
-// card (the approved design, .scratch/verification-2026-11-03/issues/73-routine-cards-in-the-users-
-// words.md): its name, how often and when next, its switch and ⋯, what it does in the user's words
-// (two lines at most; never the instruction Atlas keeps for its runs), what its drafts put in play
-// this month (a dot and a dollar, or nothing for work with no dollar), and one last-run line.
+// Routines as cards: the box that takes one sentence, the week's strip, and each routine's card.
 import { ComposeKeycaps } from "../../components/say";
 import { useComposeKey } from "../../lib/compose-key";
 import { useStore } from "@nanostores/react";
@@ -30,10 +23,8 @@ import { useSomethingLit } from "../../store/lit-card";
 import { cap } from "../../lib/words";
 import { howOften } from "./routine-words";
 
-/** One sentence makes a routine: the box opens New routine on its words. */
 export function SayRoutine({ onSay }: { onSay: () => void }) {
   const composeKey = useComposeKey();
-  // While a suggestion is open and lit, its words are the page's one invitation (R122, W10).
   const quiet = useSomethingLit();
   return (
     <button
@@ -43,7 +34,6 @@ export function SayRoutine({ onSay }: { onSay: () => void }) {
       className="group flex min-h-[64px] w-full items-center gap-3.5 rounded-[16px] bg-paper-2 px-4 text-left shadow-(--shadow-ask) transition-shadow duration-200 hover:shadow-(--shadow-ask-lit)"
     >
       <Orb size={30} />
-      {/* One line: its example is the field's placeholder once it opens (REDESIGN-R5 09). */}
       <span className="min-w-0 flex-1 truncate text-row leading-[1.55] text-ink">
         Say a routine and Atlas sets it up
       </span>
@@ -66,18 +56,14 @@ export function SayRoutine({ onSay }: { onSay: () => void }) {
 
 interface Mark {
   id: string;
-  /** The routine it belongs to. */
   routine: string;
   name: string;
   at: Date;
-  /** Already ran (ink dot) or still to come (outlined). */
   done: boolean;
 }
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
-/** The weekdays a routine's cadence names ("every weekday at 7 am", "every morning", "every
- * Friday at 4 pm"), or null when its words name no days (every 10 min, after meetings). */
 function daysOf(cadence: string): Set<number> | null {
   const words = cadence.toLowerCase();
   if (/\bevery (weekday|workday|business day)/.test(words)) return new Set([1, 2, 3, 4, 5]);
@@ -86,18 +72,12 @@ function daysOf(cadence: string): Set<number> | null {
   return named.length ? new Set(named) : null;
 }
 
-/** The same time on the next day. */
 function dayAfter(d: Date): Date {
   const next = new Date(d);
   next.setDate(next.getDate() + 1);
   return next;
 }
 
-/** This week as a strip, Monday to Sunday: each run that happened (quiet, "ran") and each one to
- * come, named by its routine with its time, and a press opens that routine (round 8 sweep: the
- * chips named nothing and did nothing). Only what the routines say: their runs and next run. */
-/** Whether this week holds any run of the routines to show in the strip (R14's rule): the strip,
- * and its fold's key, are drawn only then. */
 export const hasWeek = (rows: readonly Routine[], now: Date) => weekOf(rows, now).marks.length > 0;
 
 function weekOf(rows: readonly Routine[], now: Date) {
@@ -118,8 +98,6 @@ function weekOf(rows: readonly Routine[], now: Date) {
       const at = new Date(r.next);
       if (inWeek(at))
         marks.push({ id: `${r.id}-next`, routine: r.id, name: r.name, at, done: false });
-      // The rest of the week as its own schedule says (round 8: a daily routine shown on one day
-      // read as "it won't run"); only days its words name, at its next run's time.
       const days = daysOf(r.cadence);
       if (days) {
         for (let d = dayAfter(at); inWeek(d); d = dayAfter(d)) {
@@ -135,7 +113,6 @@ function weekOf(rows: readonly Routine[], now: Date) {
       }
     }
   }
-  // A week with no run in it says nothing a user needs (REDESIGN-R5 09): not drawn.
   return { monday, marks };
 }
 
@@ -148,7 +125,6 @@ export function WeekStrip({
   rows: readonly Routine[];
   now: Date;
   onOpen: (id: string) => void;
-  /** The strip alone, without its own label: a fold's key names it (R49). */
   bare?: boolean;
 }) {
   const { monday, marks } = weekOf(rows, now);
@@ -158,16 +134,12 @@ export function WeekStrip({
     d.setDate(d.getDate() + i);
     return d;
   });
-  // A day's runs of one routine: two say both times ("6 am and 12:56 pm"; live 2026-10-22 a Run it
-  // now read "6 am ×2"), more the first and how many.
   const times = (m: { at: Date; ats: readonly Date[] }) =>
     m.ats.length <= 2 ? m.ats.map(clockAt).join(" and ") : `${clockAt(m.at)} ×${m.ats.length}`;
   const strip = (
     <ol className="m-0 grid list-none grid-cols-7 overflow-hidden rounded-[14px] p-0 shadow-(--shadow-line) max-[760px]:grid-cols-1">
       {days.map((d) => {
         const today = d.toDateString() === now.toDateString();
-        // One line per routine per day: its times when it ran twice, else its first and how many
-        // runs (Inbox replies runs every ten minutes; a strip of them would bury the rest).
         const sameDay = marks
           .filter((m) => m.at.toDateString() === d.toDateString())
           .sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -189,7 +161,6 @@ export function WeekStrip({
               {d.toLocaleDateString("en-US", { weekday: "short" })} {d.getDate()}
               {today && <span className="ml-1.5 font-normal text-ink-3">today</span>}
             </span>
-            {/* A key per routine that day, its name and time; what already ran is quieter. */}
             <span className="flex min-w-0 flex-col gap-1">
               {here.map((m) => (
                 <button
@@ -203,9 +174,7 @@ export function WeekStrip({
                     m.done ? "text-ink-2" : "text-ink",
                   )}
                 >
-                  {/* Its name on a line of its own, so it reads whole; dot and time under it. */}
                   <span className="truncate">{m.name}</span>
-                  {/* Ran: quiet; still to come: full ink (no dots, round 9). */}
                   <span className={m.done ? "text-ink-3" : "text-ink-3"}>
                     {m.done ? "ran " : ""}
                     {times(m)}
@@ -227,8 +196,6 @@ export function WeekStrip({
   );
 }
 
-/** One routine as a card; its figures show while it is on, one per book and currency. `last` is
- * its last run in words (`lastRunWords`), null when it hasn't run. */
 export function RoutineCard({
   r,
   last,
@@ -246,10 +213,8 @@ export function RoutineCard({
   fresh?: boolean;
   onOpen?: () => void;
   onSet: (on: boolean) => void;
-  /** Carries out a stuck routine's fix, with the user's answer when it asked a question. */
   onFix?: (answer?: string) => void;
   menu?: ReactNode;
-  /** A stuck routine among quiet rows: raised, so it is not a quiet row (R49). */
   raised?: boolean;
 }) {
   const worth = r.on && r.worth?.length ? r.worth : null;
@@ -312,7 +277,6 @@ export function RoutineCard({
         </p>
       )}
       {r.on && r.stuck && <StuckLine stuck={r.stuck} onFix={onFix} />}
-      {/* One line: off says so; on, its last run (a stuck one's Stuck line says where it stands). */}
       {(!r.on || !r.stuck) && (
         <p className="m-0 mt-auto truncate border-t border-hair-2 pt-2.5 text-faint text-ink-3">
           {!r.on
@@ -377,7 +341,6 @@ function StuckLine({
   return <StuckRow reason={stuck.reason} fix={fix} onPress={onFix && (() => onFix())} />;
 }
 
-/** "Stuck: {reason}" with its fix's button, when there is one, and what the fix shows below. */
 function StuckRow({
   reason,
   fix,
@@ -404,8 +367,6 @@ function StuckRow({
   );
 }
 
-/** A routine stuck on a sign-in: Take over gives the user the cloud computer on the card's own
- * Screen, made only then, and their Hand back tries the routine again, as a stuck card's does. */
 function TakeOverLine({ reason, onFix }: { reason: string; onFix?: () => void }) {
   const engine = useEngine();
   const [screen, setScreen] = useState<Screen | null>(null);
@@ -418,7 +379,6 @@ function TakeOverLine({ reason, onFix }: { reason: string; onFix?: () => void })
   return <StuckRow reason={reason} fix="Take over" onPress={onFix && takeOver} />;
 }
 
-/** The card's Screen once the user took over: Take over again after each Hand back. */
 function TakenOver({
   reason,
   screen,
@@ -435,7 +395,6 @@ function TakenOver({
     screen.start();
     return () => screen.stop();
   }, [screen]);
-  // Each Hand back that went through tries the routine again, once.
   const holding = useRef(false);
   useEffect(() => {
     if (holder === "user") holding.current = true;

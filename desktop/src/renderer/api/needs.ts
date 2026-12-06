@@ -1,20 +1,5 @@
-// Needs you (ESO-101, decision D1): one list of everything that needs the user,
-// wherever it was asked, read by the Needs you page, Home, the rail's count and ⌘K so they always
-// say the same thing. Each item is one of three kinds, said from the user's side:
-// - yes: an exact action is ready (an approval card waiting: Send, Book, Post, Pay);
-// - answer: Atlas needs a fact or a choice to keep going (a question, "did it go through?");
-// - unblock: Atlas is stuck on something only the user can do (sign in, connect, take over, try
-//   again, a card whose yes failed, a change its routine proposed).
-// Tells (what Atlas only says) are never here: they never count (D2); they are on What Atlas did
-// (trail/TrailPage.tsx).
-// And by who's waiting, the groups the page draws (D4):
-// - now: Atlas's work is paused on the user (every answer and unblock);
-// - today: a yes proposed today;
-// - whenever: an older yes, or a routine's proposed change to itself.
-// An engine `urgency` on the card (ESO-101's engine ask) will take precedence once it is served.
-// A chat's own cards, questions and stuck waits are never here: chat is the reactive part, and
-// what it waits on is in the chat itself and bold in the rail (the user, 2026-11-06). Needs you is
-// Atlas's own work's: its wake-ups, its round and the user's routines.
+// Needs you: one list of everything that needs the user, read by the Needs you page, Home, the rail
+// and ⌘K.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import type {
@@ -38,8 +23,10 @@ import { liveTasks, type NeedingCard, needingCardsOf, useExecutionCards } from "
 
 export type NeedKind = "yes" | "answer" | "unblock";
 
-/** The approval card open on Needs you or Home now, if one is: "Show me the next one" moves on
- * from it (app/needs). */
+/**
+ * The approval card open on Needs you or Home now, if one is: "Show me the next one" moves on from
+ * it.
+ */
 export const $openNeed = atom<string | null>(null);
 export type NeedWhen = "now" | "today" | "whenever";
 
@@ -54,12 +41,13 @@ export type Need =
       /** A card group's cards, `part` first: one thing to the user, decided
        * with one press. Absent for a card of its own. */
       group?: CardPart[];
-      /** The blocker that holds this failed or waiting card (R70, V17): the key of the lost
-       * connection's own card, whose Reconnect is the one fix for both. A held need is drawn under
-       * its blocker, in no group, and is counted nowhere. */
+      /** The blocker that holds this failed or waiting card: the key of the lost connection's own
+       * card, whose Reconnect is the one fix for both. A held need is counted nowhere. */
       heldBy?: string;
-      /** A card returned to waiting after its yes failed (V18, FIX-SPEC-QUEUE Q3): the reminder
-       * its row says as its second line. */
+      /**
+       * A card returned to waiting after its yes failed: the reminder its row says as its second
+       * line.
+       */
       reminder?: string;
       leaving?: true;
     }
@@ -92,7 +80,6 @@ export const KIND_WORDS: Record<NeedKind, string> = {
   unblock: "Needs you to unblock",
 };
 
-/** The work's one row: its first card that needs the user decides its kind. */
 function workKind(cards: readonly NeedingCard[]): { kind: NeedKind; when: NeedWhen } {
   if (cards.includes("question")) return { kind: "answer", when: "now" };
   if (cards.includes("stuck")) return { kind: "unblock", when: "now" };
@@ -117,17 +104,12 @@ export function chatWaitKind(task: TaskView): NeedKind | null {
   return null;
 }
 
-/** A blocker (R70): Atlas's own card for a lost connection, whose one fix is Reconnect. The engine
- * makes it "the one notice for every run waiting on it" (atlas/store/lost_access.py). */
+/** A blocker: Atlas's own card for a lost connection, whose one fix is Reconnect. */
 export const isBlocker = (need: Need): need is Extract<Need, { from: "work" }> =>
   need.from === "work" &&
   need.work.origin.kind === "connection" &&
   need.work.stuck_fix === "connect";
 
-/** The blocker that holds an approval card, failed or waiting, by its key: the card's lost app is
- * the blocker's connection (Reconnect), by connector and by the engine's connection id, which a
- * tile carries as `id` (a connection's tile is keyed by the connection), as a custom connection
- * does. Two blockers on one connection hold it in neither. */
 function holderOf(
   part: CardPart,
   blockers: readonly Extract<Need, { from: "work" }>[],
@@ -144,10 +126,8 @@ function holderOf(
   return holders.length === 1 ? holders[0]?.key : undefined;
 }
 
-/** The two counts every place says (R70), made here alone: `stops`, what stops Atlas (Now, not
- * held), and `all`, every thing that needs the user once (a held card is part of its blocker).
- * The Needs you line, the Now label, the rail's badge and name, Home's sentence and `All N`, the
- * Dock and ⌘K read it. */
+/** The two counts every place says, made here alone: `stops`, what stops Atlas (Now, not held), and
+ * `all`, every thing that needs the user once (a held card is part of its blocker). */
 export function needCounts(items: readonly Need[]): { stops: number; all: number } {
   let stops = 0;
   let all = 0;
@@ -159,15 +139,13 @@ export function needCounts(items: readonly Need[]): { stops: number; all: number
   return { stops, all };
 }
 
-/** The connections whose loss has its own card in the list (R70): the rail's Connectors badge
- * and the top bar's lost line on Needs you do not say that loss again. */
+/** The connections whose loss has its own card in the list, which no other place says again. */
 export function blockedConnections(items: readonly Need[]): Set<string> {
   return new Set(items.filter(isBlocker).map((need) => need.work.origin.id));
 }
 
-/** Everything that needs the user, from what the window reads: the groups' order, then within a
- * group what holds Atlas up first, then the newest; a held card straight after its blocker (R70).
- * Pure, for the tests. */
+/** Everything that needs the user, from what the window reads: the groups' order, then what holds
+ * Atlas up first, then the newest; a held card straight after its blocker. */
 export function needsOf({
   waiting,
   stuck,
@@ -222,27 +200,21 @@ export function needsOf({
       ...(heldBy && { heldBy }),
     });
   }
-  // A draft whose own work is paused on it holds Atlas up, as a question does: it rings, so it is
-  // Now (task-notifications.ts).
   const parked = new Set(
     works
       .filter((work) => liveTasks(work).some((task) => task.wait_reason === "approval"))
       .map((work) => work.id),
   );
-  // A waiting card its lost connection holds goes only once it is back (V17): it stands under its
-  // blocker, never in a group whose one press would try it.
   const heldWaiting = new Map<CardPart, string>();
   for (const part of waiting) {
     const heldBy = holderOf(part, blockers, connectors, customs);
     if (heldBy) heldWaiting.set(part, heldBy);
   }
-  // A card group is one thing, listed where its newest card would be.
   const groups = cardGroups(waiting.filter((part) => !heldWaiting.has(part)));
   for (const part of waiting) {
     const heldBy = heldWaiting.get(part);
     const group = heldBy ? undefined : groupOf(groups, part);
     if (group && group[0] !== part) continue;
-    // A held card is drawn in its blocker's group, straight under it.
     const blockerWhen = heldBy && blockers.find((blocker) => blocker.key === heldBy)?.when;
     items.push({
       key: `card:${part.card.id}`,
@@ -273,15 +245,11 @@ export function needsOf({
       items.splice(at < 0 ? items.length : at, at < 0 ? 0 : 1, { ...leaving, leaving: true });
   }
   const order = (need: Need) => WHENS.indexOf(need.when) * 10 + (need.kind === "yes" ? 1 : 0);
-  // Within a group, the yes with the most money on it first (a card group by its total), then the
-  // newest.
   const dollars = (need: Need) => needWorth(need)?.usd ?? 0;
-  // Same time, same place every read, so lines never swap as the list refreshes.
   const sorted = items.sort(
     (a, b) =>
       order(a) - order(b) || dollars(b) - dollars(a) || b.at - a.at || a.key.localeCompare(b.key),
   );
-  // Each held card straight after its blocker, held cards among themselves newest first.
   const held = sorted.filter((need) => need.heldBy);
   if (!held.length) return sorted;
   return sorted
@@ -302,8 +270,6 @@ export function needWorths(need: Need): (Worth | undefined)[] {
   return (need.group ?? [need.part]).map((part) => worthOf(part.card));
 }
 
-/** A returned card's reminder (Q3), saying what it waits on while its connection is lost again
- * (Q-R10). */
 function reminderOf(
   part: CardPart,
   connectors: readonly Connector[],
@@ -317,9 +283,7 @@ function reminderOf(
 }
 
 /** Everything that needs the user, read live, with whether both reads have arrived (`loaded`) and
- * whether one of them failed with nothing read before (`failed`). A count or a sentence such as
- * "Nothing needs you" is drawn only once `loaded` (R117, D-b8): a read that failed is not an
- * empty one. */
+ * whether one failed with nothing read before (`failed`): a failed read is not an empty one. */
 export function useNeeds(): {
   /** What needs the user: what every count, sentence, badge and menu reads. */
   items: Need[];
@@ -329,8 +293,7 @@ export function useNeeds(): {
   loaded: boolean;
   failed: boolean;
   /** Once both reads are in: since when the latest refresh has been failing with no read
-   * succeeding (R147), the earlier of the work list's last good read while its refresh fails and
-   * the approval list's first failed refresh; null while both last succeeded. */
+   * succeeding; null while both last succeeded. */
   failingSince: number | null;
   /** Reads both again: what a failed line's Try again runs. */
   retry: () => void;
@@ -344,8 +307,8 @@ export function useNeeds(): {
   const connectors = connectorsRead.data?.connectors;
   const customsRead = useCustomMcp();
   const customs = customsRead.data?.connections;
-  // Read on its own line: a hook inside the list's making keeps React's compiler from keeping the
-  // list between draws, so every rail redraw would redraw the Work menu.
+  // On its own line: read inside the list's making, React's compiler couldn't keep the list between
+  // draws.
   const asked = useStore($whyDismissed);
   const leaving = leavingNeed(asked);
   const shown = needsOf({
@@ -360,13 +323,6 @@ export function useNeeds(): {
   });
   const items = leaving ? shown.filter((need) => !need.leaving) : shown;
   const loaded = state.loaded && read.data !== undefined;
-  // One mechanism for both lines (R2, at the merge): what Needs you holds may be out of date from
-  // the earliest of the work list's last good read while its read fails, the approval list's first
-  // failed refresh, and the moment this window stopped reaching Atlas (main's reach). It "couldn't
-  // read its cards" only on a read that failed while Atlas was reached (R180); out of reach, the
-  // top bar says so and the page keeps what it last had. Cards from the page copy may be out of
-  // date too, from when they were drawn until Atlas sends the list: an Atlas that never answers
-  // this window is never "out of reach since" anything.
   const reached = useReachNow() === "open";
   const outSince = useOutOfReachSince();
   const since = [
@@ -396,7 +352,6 @@ export function needWords(need: Need): { title: string; line: string; detail: st
     return {
       title: need.group ? groupTitle(need.group) : card.row_title || card.heading || card.summary,
       detail: need.group ? null : (card.row_detail ?? null),
-      // Where the yes really happens when it isn't here: a Link purchase is allowed on the phone.
       line:
         need.kind === "unblock"
           ? (card.stopped_on ?? "Its yes didn't go. Nothing was sent.")

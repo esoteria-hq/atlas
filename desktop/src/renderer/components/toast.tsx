@@ -1,11 +1,5 @@
-// Toasts (old Atlas apps/desktop/src/renderer/components/atlas/Toast.tsx; old Atlas ADR-1052 and
-// ADR-2088): one compact notification at the bottom right, fired from anywhere with `toast()`,
-// risen above any box pinned at the window's foot under it (`useToastFloor`) so it covers none of
-// its keys.
-// A new message replaces the one showing, but each keeps its own deadline: replacing the words
-// never cancels another toast's `onExpire`. Undo dismisses at once and runs its action instead.
-// A toast with Undo goes through `toastWithUndo`, which also puts the Undo on ⌘Z's stack
-// (`store/undo.ts`), so a newer toast never makes it unreachable.
+// Toasts: one compact notification at the bottom right, fired from anywhere with `toast()` (ported
+// from old Atlas apps/desktop/src/renderer/components/atlas/Toast.tsx).
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dropUndo, dropUndoSlot, pushUndo } from "../store/undo";
 import { Button } from "./ui/button";
@@ -28,11 +22,13 @@ interface ToastSpec extends ToastOptions {
 }
 
 const listeners = new Set<(spec: ToastSpec) => void>();
-/** The host's press, by toast id: true when that toast was still waiting and its action ran. */
 const pressers = new Set<(id: number) => boolean>();
 let nextId = 1;
 
-/** Fire a toast from anywhere in the main window; returns its id. */
+/**
+ * Fire a toast from anywhere in the main window; returns its id. A newer toast replaces it on
+ * screen
+ * but never cancels its `onExpire`. */
 export function toast(message: string, options: ToastOptions = {}): number {
   const spec = { id: nextId++, message, ...options };
   if (spec.slot) dropUndoSlot(spec.slot);
@@ -67,7 +63,6 @@ export function toastWithUndo(
     until: Date.now() + ms,
     ...(options.slot !== undefined && { slot: options.slot }),
     undo: () => {
-      // As if its button were pressed: the toast goes, its deadline is canceled, it runs once.
       if ([...pressers].some((press) => press(id))) return;
       dropUndo(key);
       undo.run();
@@ -75,15 +70,14 @@ export function toastWithUndo(
   });
 }
 
-/** How long a toast stays when it names no time of its own. */
 const TOAST_MS = 3200;
 
-/** A toast with Undo stays this long: an Undo needs its whole window. */
 export const UNDO_MS = 30_000;
 
-/** The words of a hidden status line (`role="status"`) that go as a toast does: said once, then
- * cleared, so a later change that says nothing there never leaves them standing (a "Restored: …"
- * still found after a Forget, verification 2026-11-07). `say` replaces any words still there. */
+/**
+ * The words of a hidden status line that go as a toast does: said once, then cleared. `say`
+ * replaces
+ * any words still there. */
 export function usePassingStatus(): [string, (words: string) => void] {
   const [said, setSaid] = useState("");
   const timer = useTimer();
@@ -95,7 +89,6 @@ export function usePassingStatus(): [string, (words: string) => void] {
   return [said, say];
 }
 
-/** The boxes pinned at the window's foot that toasts rise above, and who hears when they change. */
 const floors = new Set<HTMLElement>();
 const floorChanges = new Set<() => void>();
 
@@ -114,17 +107,11 @@ export function useToastFloor(ref: RefObject<HTMLElement | null>): void {
   }, [ref]);
 }
 
-/** A toast's gap to the window's foot, or to the box it rises above. */
 const FOOT_GAP = 12;
 const FLOOR_GAP = 8;
-/** Where the toast host sits across the window: this far in from its right edge, this wide at
- * most, and never nearer its left edge than it is to its right. */
 const TOAST_INSET = 16;
 const TOAST_WIDTH = 320;
 
-/** How far above the window's foot a toast sits: over the highest floor under it on screen. A
- * floor beside it (the message box with the side pane open), hidden, or scrolled out of the
- * window holds nothing up. */
 function toastLift(): number {
   const height = window.innerHeight;
   const right = window.innerWidth - TOAST_INSET;
@@ -138,7 +125,6 @@ function toastLift(): number {
   return top < height ? height - top + FLOOR_GAP : FOOT_GAP;
 }
 
-/** The lift, measured while a toast shows and again as the window or a floor changes size. */
 function useToastLift(showing: boolean): number {
   const [lift, setLift] = useState(FOOT_GAP);
   useLayoutEffect(() => {
@@ -176,7 +162,6 @@ export function ToastHost() {
       pending.delete(id);
     };
     const dismiss = (id: number) => {
-      // An earlier deadline can't take down the toast that replaced it.
       if (showing.current?.id !== id) return;
       showing.current = null;
       setItem(null);
@@ -202,7 +187,6 @@ export function ToastHost() {
       dismiss(spec.id);
       spec.action?.onClick();
     };
-    // ⌘Z on a toast's Undo, showing or replaced: it runs as long as its deadline hasn't.
     const pressById = (id: number) => {
       const held = pending.get(id);
       if (!held) return false;
@@ -236,7 +220,6 @@ export function ToastHost() {
       {item && (
         <div
           role="status"
-          // A raised paper line, not a black slab over the page (REDESIGN-R5 15.19, R26).
           className="toast pointer-events-auto flex min-h-11 w-full animate-toast-in motion-reduce:animate-none items-center gap-3 rounded-[10px] bg-paper-2 py-1.5 pr-1.5 pl-4 text-meta text-ink shadow-(--shadow-pop)"
         >
           <span className="min-w-0 text-pretty">{item.message}</span>

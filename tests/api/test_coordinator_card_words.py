@@ -1,8 +1,4 @@
-"""The Coordinator's card words and what it learns the user from: its prompt opens with the
-safety preamble and says each part of a card (heading, text, next move) in the chat's writing
-rules; ShowReport refuses a rewording that breaks them; each report shows what became of the
-last cards from the same routine, so a dismissal is something it can see; and it is told when
-to read the Rolodex."""
+"""The Coordinator's card words and what it learns the user from."""
 
 import time
 from collections.abc import Callable
@@ -41,8 +37,6 @@ def _coordinator_runs(fake_openai: FakeOpenAI) -> list[Json]:
 
 
 def _answers(fake_openai: FakeOpenAI) -> list[str]:
-    """What each of the Coordinator's tool calls gave back, in order: its newest request carries
-    every answer so far."""
     asked = [body for body in fake_openai.side_requests if is_coordinator_call(body)]
     if not asked:
         return []
@@ -104,7 +98,6 @@ def test_show_report_refuses_words_that_break_the_cards_parts_and_keeps_good_one
 def test_each_report_shows_what_the_user_did_with_the_routines_last_card(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """The prompt's "once the user dismisses something" needs the dismissal in front of it."""
     routine_id = _routine(rpc)
     fake_openai.reply(_DRAFTED)
     first = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]

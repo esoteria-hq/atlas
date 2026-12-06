@@ -1,6 +1,5 @@
-"""Secrets for the cloud computer's commands (`store.cloud_secrets`): sealed with the Vault's key,
-listed by name only, replaced and deleted by name, refused when a name is reserved or too much is
-held, and masked wherever Atlas shows text once known."""
+"""Secrets for the cloud computer's commands (`store.cloud_secrets`): sealed with the Vault's
+key, listed by name only, and masked once known."""
 
 import base64
 import sqlite3
@@ -50,8 +49,6 @@ def test_a_saved_secret_is_sealed_listed_by_name_and_given_to_commands(
 def test_a_secret_saved_before_the_length_and_nul_rules_is_left_out_of_commands(
     database: sqlite3.Connection, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The cloud computer refuses a whole command whose secrets break its rules, so one saved
-    before the engine refused them (short, or holding a NUL) is left out, by name in the log."""
     cloud_secrets.save(database, "STRIPE_API_KEY", STRIPE, now=NOW)
     key = sealing_key(database)
     for name, value in (("PIN", "1234"), ("ODD_TOKEN", "abc\0defghijk"), ("BIG", "é" * 16385)):
@@ -67,7 +64,6 @@ def test_a_secret_saved_before_the_length_and_nul_rules_is_left_out_of_commands(
 
 
 def _sealed_as_before(key: bytes, name: str, value: str) -> bytes:
-    """A value sealed as `cloud_secrets` seals one, whatever the rules for saving it then were."""
     nonce = bytes(12)
     return nonce + AESGCM(key).encrypt(nonce, value.encode(), f"cloud-secret:{name}".encode())
 

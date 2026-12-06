@@ -1,22 +1,13 @@
 """Two mends to httpcore 1.0.9's connection pool, so no httpx client in the engine loses a
-connection to a request cut off mid-flight (a deadline around a call, a user's Stop, a run's time
-limit; ESO-419, docs/adr/2026-11-25-the-engine-mends-httpcores-pool-for-cut-off-requests.md).
+connection to a request cut off mid-flight
+(docs/adr/2026-11-25-the-engine-mends-httpcores-pool-for-cut-off-requests.md).
 
-1. httpcore's asyncio locks take a free slot without yielding, as httpcore2 (the OpenAI SDK's copy)
-   takes them. httpcore 1.0.9's lock yields once on the way in, even when free, and a cut-off
-   landing there skips the code that keeps the pool's books: as a new connection's first request
-   starts, the connection stays new for good; as a response closes, it stays in use for good.
-2. A connection no request holds is given back: the pool closes it unless it is idle. httpcore
-   opens a connection for a request and hands it over, and a request cut off before it uses it
-   (queued behind a full pool and woken as a slot frees, or while it closes an expired connection
-   on its way in) leaves the pool with that connection opening for good.
-
-Once every connection in a pool is stuck, each later request waits out its pool timeout. Nothing
-else changes: a request cut off before it is sent is still never sent.
+1. httpcore 1.0.9's asyncio lock yields once on the way in, even when free, and a cut-off landing
+there skips the pool's bookkeeping; the mended lock takes a free slot without yielding.
+2. A connection no request holds is given back: the pool closes it unless it is idle.
 
 The mends reach into httpcore's private names, so they hold for 1.0.9 alone: `pyproject.toml` pins
-it, and any other version stops the engine at import until they are checked against it (or
-removed, once httpcore gives a cut-off request's connection back itself)."""
+it, and any other version stops the engine at import."""
 
 import anyio
 import httpcore

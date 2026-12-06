@@ -1,6 +1,4 @@
-// A fake of what Atlas wrote for the rep, behind the documents sources: it counts today and the
-// week's unread, stacks Home's unread (the newest of each kind), opens a document with its
-// neighbours of the same kind, and keeps what the rep read.
+// A fake of what Atlas wrote for the user, behind the documents sources.
 import type {
   DocKind,
   DocSummary,
@@ -23,11 +21,11 @@ export interface FakeDocument extends Partial<DocSummary> {
 const DAY_MS = 86_400_000;
 
 export class FakeDocuments {
-  /** Every document id the rep stamped read, in order. */
+  /** Every document id the user stamped read, in order. */
   readonly reads: string[] = [];
   /** True makes every read fail, as when Atlas can't be reached. */
   failing = false;
-  /** True says some of the rep's documents couldn't be read, so the list misses some. */
+  /** True says some of the user's documents couldn't be read, so the list misses some. */
   unreadable = false;
   private readonly docs: { summary: DocSummary; sections: ReaderSection[] }[];
 

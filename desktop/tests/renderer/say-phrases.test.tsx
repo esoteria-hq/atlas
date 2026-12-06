@@ -1,8 +1,5 @@
-// Say phrases said over Atlas's window (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md):
-// the words of a phrase showing on the page, said with the Compose key and handed over by main as a
-// press over the window does, do what clicking the phrase does. One that changes something waits
-// out a 5-second Undo where it shows; one that opens, drafts or asks happens at once; a phrase on
-// screen comes before any stand-in word the engine would read. A person's page and the Rolodex.
+// Say phrases said over Atlas's window
+// (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -29,7 +26,6 @@ const DANA = row("Dana Kim", "dana@keelmarine.com", {
   next_step: { who: "user", what: "Send the renewal terms", due: "2026-10-09", lapsed: false },
 });
 
-/** A draft waiting for the rep's yes, to someone else. */
 const DRAFT: ApprovalCard = {
   id: "card-sam",
   session_id: "session-7",
@@ -68,7 +64,6 @@ const DRAFT: ApprovalCard = {
   category: "answer",
 };
 
-/** A call with Marta later today. */
 const CASTELL_CALL: Meeting = {
   id: "castell",
   title: "Castell pricing call",
@@ -78,7 +73,6 @@ const CASTELL_CALL: Meeting = {
   brief: { state: "absent" },
 };
 
-/** Opens the Rolodex and presses someone's face, as the rep would. */
 async function openPerson(engine: FakeEngine, name: string, sources = {}) {
   const page = await openMainWindow({ engine, sources });
   await railTo(page.user, "Rolodex");
@@ -90,7 +84,6 @@ async function openPerson(engine: FakeEngine, name: string, sources = {}) {
   return page;
 }
 
-/** Five seconds and a little: a spoken change's Undo running out. */
 const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
@@ -104,7 +97,6 @@ describe("a phrase said on a person's page", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([DANA]);
     engine.cards.set(DRAFT.id, structuredClone(DRAFT));
-    // Alone, "do it" is the engine's plain word for approve.
     engine.reader.reads("Do it", { verb: "approve" });
     const { say } = await openPerson(engine, "Dana Kim");
     await screen.findByText(/Send the renewal terms, due today\./);
@@ -130,7 +122,6 @@ describe("a phrase said on a person's page", () => {
     await screen.findByText(/Send the renewal terms, due today\./);
 
     await say("Do it, please.");
-    // The words as said, without their closing full stop doubled.
     expect(statuses()).toContain("Heard “Do it, please”. Handing it to Atlas in 5 sUndo");
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await undoRunsOut();
@@ -224,7 +215,6 @@ describe("a phrase said on a person's page", () => {
   });
 });
 
-/** Opens the Rolodex on what the engine's own record holds, as the rep would. */
 async function openRolodexOn(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
   await railTo(page.user, "Rolodex");
@@ -250,7 +240,6 @@ describe("two things showing the same words", () => {
   const PINS = ["test-pin-deal", "test-pin-note"];
   afterEach(() => PINS.forEach((owner) => void hidePhrases(owner)));
 
-  /** Two things on the Rolodex both offer “Pin it”, each counting its own runs. */
   async function twoPins() {
     const page = await openRolodexOn(new FakeEngine());
     const ran = { "test-pin-deal": 0, "test-pin-note": 0 };

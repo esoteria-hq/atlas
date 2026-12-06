@@ -1,7 +1,4 @@
-// The first-three confirm, as built now (FIX-SPEC-PILL-2 P-R204): drawn from the engine's
-// `spoken_confirm` (V7's shape, `{ question, wait_ms }`), on a drafted card only. A click is the
-// yes at once, and never waits; Not now sets aside; it never shows on a click-only or an unasked
-// card. The count is the engine's; nothing here counts.
+// The first-three confirm, as built now.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ApprovalCard,

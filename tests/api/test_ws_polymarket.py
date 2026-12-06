@@ -15,7 +15,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 
 def _events(order: str | None, ascending: str | None) -> list[dict[str, Any]]:
-    """Gamma answers oldest first unless asked to order (docs.polymarket.com, /events)."""
     listed: list[dict[str, Any]] = [
         {
             "id": "12",
@@ -72,8 +71,8 @@ def market_browser(fake_openai: FakeOpenAI):
                     "market": "0x" + "a" * 64,
                     "asset_id": "7001",
                     "timestamp": "1759320000000",
-                    # Polymarket lists bids lowest first and asks highest first: the best
-                    # bid and ask are the last entries (docs.polymarket.com, order books).
+                    # Polymarket lists bids lowest first and asks highest first: the best of each is
+                    # last.
                     "bids": [
                         {"price": "0.01", "size": "500"},
                         {"price": "0.2", "size": "40"},

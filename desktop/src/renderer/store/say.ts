@@ -1,16 +1,5 @@
-// The say registry: the say phrases showing in Atlas's window now, which the rep's words, said with
-// the Compose key, run as a click would (app/shell/heard.ts). The shared hint and the Atlas line's
-// moves register each phrase they show with a click, while it shows (components/say.tsx); an
-// unseen hint registers nothing. Each says what it does said: it goes at once, or it changes or
-// sends after a 5-second Undo shown where the phrase shows. A card's own phrases name their card
-// and keep the lit-card path (store/voice.ts). The shell's phrases, on every screen but a takeover
-// (app/shell/shell-phrases.ts), are each page's name, never a question: a page's own phrase with
-// the same words comes first, and a page's name is also said after a way of going there ("open
-// Approvals", "go to the Rolodex"). Two things showing the same words are never guessed between:
-// said, they are refused (app/shell/heard.ts), and development warns of them; one thing shown twice
-// (a card drawn twice) is one phrase. Words that aren't a phrase exactly are read by the engine
-// against `phrasesToRead()`; a phrase that sends runs from them only when they plainly say to send
-// (`sendsPlainly`).
+// The say registry: the say phrases showing in Atlas's window now, which the user's words run as a
+// click would.
 import { atom } from "nanostores";
 import { UNDO_MS } from "./voice";
 import { keyedTimers } from "../lib/timers";
@@ -30,13 +19,11 @@ export interface SaidAs {
   /** Its words in full where the screen cuts them short ("Who do I know at…?"): what loose words
    * are read against. */
   whole?: string;
-  /** What saying it does, when that isn't its click: where the click waits out an Undo of its own
-   * (Find a time's "Send the invite"), what that Undo runs, so the spoken phrase's Undo is the
-   * only one. */
+  /** What saying it does when that isn't its click, so the spoken phrase's Undo is the only one. */
   spoken?: () => void;
 }
 
-/** A phrase showing now, as the rep's words are matched against it. */
+/** A phrase showing now, as the user's words are matched against it. */
 export interface ShownPhrase {
   /** Who showed it: one hint or one Atlas line. */
   owner: string;
@@ -50,7 +37,6 @@ export interface ShownPhrase {
   card: string | null;
   /** The shell's, on every screen: a page's own phrase with the same words comes first. */
   shell: boolean;
-  /** Its click, as it is now. */
   run: () => void;
   /** What saying it does, after its Undo for a change or a send: its click unless it says
    * otherwise. */
@@ -61,7 +47,7 @@ export interface ShownPhrase {
 export interface Saying {
   key: string;
   owner: string;
-  /** The rep's words, as said ("do it"). */
+  /** The user's words, as said ("do it"). */
   said: string;
   doing: string;
   at: number;
@@ -98,7 +84,6 @@ export function fold(words: string): string {
     .join(" ");
 }
 
-/** By who showed them, in the order they showed. */
 const shown = new Map<string, readonly ShownPhrase[]>();
 const warned = new Set<string>();
 
@@ -131,8 +116,6 @@ export function showShellPhrases(
 
 export const hideShellPhrases = () => void hidePhrases(SHELL);
 
-/** A page's name said with a way of going there before it, and "page" after: "open approvals",
- * "go to the rolodex", "show me my routines", "take me to the settings page". Folded words. */
 const GOING =
   /^(?:(?:open|go to|go|show me|show|take me to|take me|bring up) )?(?:(?:the|my) )?(.+?)(?: page)?$/;
 
@@ -158,10 +141,8 @@ export function phrasesSaid(words: string): ShownPhrase[] {
   return [];
 }
 
-/** What shows a phrase: its card when it is one of a card's words, else who showed it. */
 const thingOf = (phrase: ShownPhrase) => phrase.card ?? phrase.owner;
 
-/** Each thing's phrase once, the one it showed last. */
 const onePerThing = (phrases: readonly ShownPhrase[]) => [
   ...new Map(phrases.map((phrase) => [thingOf(phrase), phrase])).values(),
 ];
@@ -183,8 +164,6 @@ export function shownNow(phrase: ShownPhrase): ShownPhrase | undefined {
   return shown.get(phrase.owner)?.find((now) => fold(now.words) === words);
 }
 
-// Words that plainly say to send, and words that take a send back; the engine's reader keeps the
-// same lists (atlas/harness/app_act_reading.py).
 const SEND_WORDS = new Set(["send", "approve", "approved", "yes"]);
 const TAKEN_BACK = new Set(["no", "not", "dont", "never"]);
 
@@ -208,7 +187,6 @@ function warnTwice(owner: string, phrases: readonly ShownPhrase[]) {
         !other.shell &&
         fold(other.words) === words &&
         thingOf(other) !== thingOf(phrase) &&
-        // Only the lit card shows its words: two cards' together is the light moving between them.
         !(other.card && phrase.card),
     );
     if (twice && !warned.has(words)) {

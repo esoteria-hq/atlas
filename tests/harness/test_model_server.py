@@ -1,7 +1,4 @@
-"""The check of the user's own model server before it is kept (`harness.model_server.check`): the
-address as typed or with `/v1`, whichever serves the model list; the model listed there; one
-small request that calls a tool; the window the server runs the model with, big enough for
-Atlas's instructions; and what the user reads when any of it fails."""
+"""The check of the user's own model server before it is kept (`harness.model_server.check`)."""
 
 from collections.abc import Iterator
 
@@ -144,8 +141,7 @@ async def test_ollama_running_the_model_in_too_small_a_window_says_how_to_raise_
     said = str(refused.value)
     assert "room for 4,096 tokens" in said and f"at least {LEAST_WINDOW:,}" in said
     assert "OLLAMA_CONTEXT_LENGTH=131072" in said
-    # Ollama's FAQ: flash attention lets it keep the window's cache at 8 bits, about half the
-    # memory, which a laptop without a graphics card needs at this size.
+    # Ollama's flash attention keeps the window's cache at 8 bits, about half the memory.
     assert "OLLAMA_FLASH_ATTENTION=1" in said and "OLLAMA_KV_CACHE_TYPE=q8_0" in said
 
 

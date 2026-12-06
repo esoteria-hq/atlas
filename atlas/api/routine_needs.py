@@ -1,7 +1,4 @@
-"""Whether the apps a routine's runs must reach are connected, decided by code rather than by the
-reader's judgment (.scratch/verification-2026-11-03/issues/10-routine-source-check-flaky.md): the
-reader names what the work needs (`routine_reading` `needs`), and a routine that needs an app
-with no connection can't be saved until the user connects it."""
+"""Whether the apps a routine's runs must reach are connected, decided by code."""
 
 import sqlite3
 from typing import cast

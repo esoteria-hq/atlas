@@ -1,10 +1,6 @@
-"""Proof suite, one run per Open item and the Next check as a Wake-up: however Atlas's own work on
-one item starts (an email, a DocuSign email, its Next check), the second waits at pickup while the
-first runs and starts after it, and work on another item runs beside it
-(docs/adr/2026-11-15-one-run-per-open-item.md). A due Next check starts a Wake-up only while
-checks take less than a quarter of the places; proactivity off holds it and an item closed
-meanwhile lets it go; its authority is whose item it is
-(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
+"""Proof suite, one run per Open item and the Next check as a Wake-up
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md,
+docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 from collections.abc import Callable
 from contextlib import closing
@@ -37,7 +33,6 @@ CHECK = "This run follows up Open item"
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round or brief to do.
     return MovableClock(at(3))
 
 
@@ -59,13 +54,8 @@ def is_check_of(item: str) -> Callable[[Body], bool]:
     return lambda body: CHECK in opening(body) and item in opening(body)
 
 
-# One run per Open item, however the work starts.
-
-
 @dataclass(frozen=True)
 class Starts:
-    """Work on the item: an email on a thread, or the item's Next check coming due."""
-
     kind: Literal["email", "check"]
     thread: str = ""
     subject: str = ""
@@ -83,7 +73,6 @@ class OrderCase:
     id: str
     first: Starts
     second: Starts
-    # Whether the second waits at pickup while the first runs.
     held: bool
 
 
@@ -103,8 +92,6 @@ def _requests(fake: FakeOpenAI, matches: Callable[[Body], bool]) -> list[int]:
 
 
 def _status(start: Starts, item: str) -> str | None:
-    """The status of the latest task `start` began, None before it is admitted: an email's by its
-    own subject, since another email on its thread may have started one already."""
     with closing(connect()) as database:
         if start.kind == "check":
             cards = check_cards(item)
@@ -139,7 +126,6 @@ def test_work_on_one_open_item_runs_one_at_a_time(
             start.subject in opening(body) and not (besides and besides in opening(body))
         )
 
-    # The second email's first look reads the whole thread, the first email in it.
     first, second = of(case.first, case.second.subject), of(case.second)
     working = Hold()
     fake_openai.reply(working, "The first change is read.", when=first)
@@ -169,9 +155,6 @@ def test_work_on_one_open_item_runs_one_at_a_time(
         assert max(_requests(fake_openai, first)) < min(_requests(fake_openai, second))
 
 
-# A quarter of the places.
-
-
 @pytest.mark.parametrize(("places", "at_once"), [(8, 2), (4, 1), (12, 3)])
 def test_next_checks_never_take_more_than_a_quarter_of_the_places(
     places: int, at_once: int, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
@@ -180,8 +163,6 @@ def test_next_checks_never_take_more_than_a_quarter_of_the_places(
     paths.config_file().write_text(kept + f"execution:\n  active_tasks: {places}\n")
     items = [an_item(f"due-{n}", f"Deal {n} waits on its contract.") for n in range(at_once + 2)]
     holds = {item: Hold() for item in items}
-    # Due a minute ago, so the clock stays put: a move past a running check's lease (60 s) would
-    # stop it and free its place.
     for item, hold in holds.items():
         fake_openai.reply(hold, "Nothing changed.", when=is_check_of(item))
         strand(item, (clock() - timedelta(minutes=1)).timestamp())
@@ -192,15 +173,11 @@ def test_next_checks_never_take_more_than_a_quarter_of_the_places(
     try:
         until(lambda: len(begun()) == at_once)
         assert quiet_for(0.75, lambda: len(begun()) > at_once)
-        # No row is written for the rest until there is room.
         assert sum(bool(check_rows(i)) for i in items) == at_once
     finally:
         for hold in holds.values():
             hold.release()
     until(lambda: len(begun()) == len(items) and nothing_running(rpc))
-
-
-# Proactivity off, and the item closed while its Next check waits.
 
 
 @pytest.mark.parametrize("meanwhile", ["nothing", "closed", "paused"])
@@ -229,9 +206,6 @@ def test_proactivity_off_holds_a_due_next_check_until_it_is_on(
     else:
         until(lambda: nothing_running(rpc))
         assert quiet_for(0.75, lambda: any(is_check_of(item)(b) for b in fake_openai.requests))
-
-
-# Whose authority a Next check carries.
 
 
 @pytest.mark.parametrize("whose", ["the-users-ask", "atlas-own"])

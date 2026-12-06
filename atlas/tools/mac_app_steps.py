@@ -18,8 +18,8 @@ _APP_STEPS = tuple(
 
 
 def aimed_element(arguments: JsonObject, context: ToolContext) -> JsonObject | None:
-    """The element an app input aims at, as the task's latest read of that app's state named it:
-    the element of that snapshot, else the innermost under the point. None when none did."""
+    """The element an app input aims at, as the task's latest read of that app's state named it: the
+    element of that snapshot, else the innermost under the point. None when none did."""
     for name, said in reversed(answered(context)):
         app = cast(JsonObject, said.get("app") or {})
         if current_name(name) != "ReadComputerAppState" or app.get("pid") != arguments.get("pid"):
@@ -35,7 +35,6 @@ def aimed_element(arguments: JsonObject, context: ToolContext) -> JsonObject | N
 
 
 def _holds(frame: object, arguments: JsonObject) -> bool:
-    """Whether an element's frame holds the canvas point the arguments aim at."""
     try:
         box = cast(JsonObject, frame)
         x, y = float(arguments["x"]), float(arguments["y"])

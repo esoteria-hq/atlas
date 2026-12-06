@@ -1,5 +1,4 @@
-// The rep's sessions: listed in the rail, started from Home's ask box, opened to continue, titled
-// and renamed, found by words in ⌘K, and deleted once the rep confirms.
+// The user's sessions: listed in the rail, started from Home, opened, renamed, found and deleted.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MessageRole } from "../../src/contract/generated";
@@ -8,7 +7,6 @@ import { fakeLayout, scrollPageTo } from "./fake-layout";
 import { engineDoes, openSessionPage, said, sessionCalls, sessionLog } from "./open-session";
 
 const group = () => screen.queryByRole("group", { name: "Chats" });
-/** Each session in the rail, top first. */
 const listed = () =>
   [...(group()?.querySelectorAll("button[aria-label]") ?? [])]
     .map((button) => button.getAttribute("aria-label") ?? "")
@@ -17,10 +15,6 @@ const session = (name: string) => within(group() as HTMLElement).getByRole("butt
 const menuItem = async (title: string, item: "Rename" | "Delete") => {
   const { default: userEvent } = await import("@testing-library/user-event");
   await userEvent.dblClick(screen.getByRole("button", { name: title }));
-  // The double-click's clicks open the chat, and the chat arriving puts focus in the page on its
-  // next frame (keep-place.ts, arrive) if focus is outside it. A person picks from the menu long
-  // after that frame; the helper waits it out too, or a rename field opened before it loses focus
-  // to the page and closes (A-KEYS-42).
   await act(() => new Promise<void>((frame) => requestAnimationFrame(() => frame())));
   await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
@@ -95,7 +89,6 @@ describe("sessions in the rail", () => {
         ["atlas", `Answer ${n}`],
       ]).flat(),
     );
-    // A long chat draws only what is in view: each message says where it stands among them all.
     fakeLayout();
     const { user } = await openSessionPage(engine);
     const first = () => sessionLog().querySelector('article[aria-posinset="1"]');
@@ -103,12 +96,10 @@ describe("sessions in the rail", () => {
 
     await user.click(await screen.findByRole("button", { name: "Question 0" }));
 
-    // Its newest 20 turns, drawn whole.
     await waitFor(() => expect(said().at(-1)).toBe("atlasAnswer 129"));
     expect(said()).toHaveLength(40);
     expect(said()[0]).toBe("youQuestion 110");
     await user.click(earlier() as HTMLElement);
-    // The 100 turns before them came above; the chat is long now.
     await waitFor(() =>
       expect(within(sessionLog()).getByText("Answer 129").closest("article")).toHaveAttribute(
         "aria-setsize",
@@ -156,12 +147,10 @@ describe("sessions in the rail", () => {
     await waitFor(() => expect(said()).toHaveLength(2));
     await user.click(session("Draft the Globex follow-up"));
     await waitFor(() => expect(said()).toEqual(["youDraft the Globex follow-up"]));
-    // A slow server: Acme's history waits until the test lets it go.
     const history = engine.handlers["session.history"];
     const held: (() => void)[] = [];
     engine.handlers["session.history"] = (params, exchange) =>
       void held.push(() => history(params, exchange));
-    // Another computer carried the chat on while the rep was away.
     engine.seed("acme", [
       ["rep", "Did it move?"],
       ["atlas", "It moved to April."],
@@ -210,7 +199,6 @@ describe("sessions in the rail", () => {
         name: "Start a new chat",
       });
     await user.click(newChat());
-    // A slow server: the chat is made only when the test lets it go.
     const create = engine.handlers["session.create"];
     const held: (() => void)[] = [];
     engine.handlers["session.create"] = (params, exchange) =>
@@ -250,8 +238,6 @@ describe("sessions in the rail", () => {
     await waitFor(() => expect(said()).toHaveLength(4));
     expect(said().slice(2)).toEqual(["youDid the renewal move?", "atlas"]);
     await user.type(messageBox(), "And Globex?");
-    // While Atlas answers, what the rep types turns stop back into Send: it would go now, as a
-    // correction.
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
 
     await engineDoes(() => run.delta("It moved "));
@@ -283,7 +269,6 @@ describe("session titles", () => {
     await user.type(messageBox(), "Brief me on Initech before Thursday{Enter}");
     const run = await engine.nextRun();
     await waitFor(() => expect(listed()).toEqual(["New chat"]));
-    // The next read of the list is answered late, with the list as it was when asked.
     const list = engine.handlers["session.list"];
     let answerLate = () => {};
     const asked = new Promise<void>((heard) => {
@@ -359,7 +344,6 @@ describe("session titles", () => {
 
 const searchBox = () => screen.getByRole("combobox", { name: "Search" });
 const results = () => screen.getByRole("listbox", { name: "Results" });
-/** Each session ⌘K found, best first. */
 const found = () =>
   within(results())
     .queryAllByRole("option")
@@ -473,7 +457,6 @@ describe("deleting a session", () => {
     await menuItem("How is Acme doing?", "Delete");
     await user.click(screen.getByRole("button", { name: "Delete chat" }));
 
-    // The toast; the double-click opened the chat too, whose working line is a status of its own.
     expect(
       await screen.findByText(/Atlas couldn't delete this session\. Atlas is still answering/),
     ).toBeInTheDocument();
@@ -481,8 +464,6 @@ describe("deleting a session", () => {
   });
 });
 
-// 2026-11-04 (the developer, as Claude's sidebar): no ⋯ key on a chat; its Rename and Delete open
-// from the row itself, and a long name fades at the edge instead of ending in "…".
 describe("a chat's own menu in the rail", () => {
   async function withAcme() {
     const engine = new FakeEngine();

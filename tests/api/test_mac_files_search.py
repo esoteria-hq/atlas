@@ -1,7 +1,5 @@
 """Chat finds files anywhere on the user's Mac: SearchComputerFiles and ListComputerFolder ask
-the Mac on
-the device line at the moment they run, and say plainly when no Mac can answer
-(.scratch/mac-files/issues/01-chat-finds-files-anywhere-on-the-mac.md)."""
+the Mac on the device line at the moment they run, and say plainly when no Mac can answer."""
 
 import json
 from typing import Any, get_args
@@ -20,7 +18,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 type Json = dict[str, Any]
 
-# 2026-10-08 12:00 UTC.
 WEDNESDAY_NOON = 1_791_460_800.0
 
 PRICING_DECK = {

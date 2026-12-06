@@ -1,6 +1,4 @@
-"""`atlas trace why`: for an email, what Atlas did with it. Each message a mail reader saw and
-passed over says why (spam, the bin, Atlas's own send); a kept one names its Wake-up
-and how it ended; an email with no record says what that means."""
+"""`atlas trace why`: for an email, what Atlas did with it."""
 
 import json
 import time
@@ -33,7 +31,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _atlas_sent(account: str) -> None:
-    """Atlas's own send of `echo-thread-1`, as its approval records it."""
     with closing(db.connect()) as database:
         database.execute(
             "INSERT INTO sessions (id, source, model, started_at, last_activity_at)"
@@ -184,7 +181,6 @@ def test_why_says_why_an_email_waited_was_fenced_or_was_dropped(
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "rep@acme.com")
     wait_calls(rpc, fake_openai, 1)
-    # One Wake-up at a time and room for one more: the third email waits for the queue.
     paths.config_file().write_text("execution:\n  active_tasks: 1\n  queued_tasks: 2\n")
     hold = Hold()
     fake_openai.reply(hold, "The first email needed nothing.")
@@ -236,7 +232,6 @@ def test_why_says_why_an_email_waited_was_fenced_or_was_dropped(
             )
         said(waiting, "waiting: the connection needs reconnecting; waiting until it is")
         with closing(db.connect()) as database:
-            # Reconnected with other permissions: what was admitted under the old ones stops.
             connections.save_connection(
                 database,
                 provider="google",
@@ -247,8 +242,6 @@ def test_why_says_why_an_email_waited_was_fenced_or_was_dropped(
             )
     finally:
         hold.release()
-    # The admitted one was stopped before it ran; the waiting one never became work, or was
-    # admitted as room came and stopped the same way.
     said(admitted, "dropped: the connection's permissions changed")
     said(waiting, "the connection's permissions changed")
 
@@ -301,8 +294,6 @@ def test_a_day_of_proactivity_reads_in_order(
 
 @pytest.mark.parametrize("source", tuple(observations.SOURCES_OF))
 def test_why_and_the_day_answer_for_every_source_they_offer(source: str) -> None:
-    # Live 2026-11-07 `atlas trace why --source round` crashed with KeyError 'round': a Round has
-    # no receivers, so nothing was ever refused at its door.
     with closing(db.connect()) as database:
         assert trace_why.refusal_lines(database, source, 0) == []
 

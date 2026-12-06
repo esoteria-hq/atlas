@@ -1,11 +1,4 @@
-// The day's starters (`starters.today`; .scratch/personal-suggestions/spec.md, decision 6): what an
-// empty new chat offers from the user's day and to try, which Atlas writes ahead. The read never
-// waits on the model; while Atlas writes them it says `preparing`, and the window reads again
-// every few seconds until it doesn't. The engine bounds that: one call goes at a time, a failed
-// one isn't asked again for a minute, and a written one fits the day, so `preparing` ends with
-// the call. When starters are owed but their call waits out an interval (a change of who the user
-// is a few seconds ago, a failed call), the read says `again_in`, and the window reads again then,
-// within `OWED_WITHIN_MS` of the visit. Read again on each visit, as the day's facts move.
+// The day's starters: what an empty new chat offers from the user's day and to try, written ahead.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useOutOfDate } from "../components/out-of-date";
@@ -36,10 +29,8 @@ export const toTryChip = ({ icon, label, starts }: TryStarter): AskChip => ({
   ask: starts,
 });
 
-/** How often the window reads again while Atlas writes the starters; at once under test. */
 const AGAIN_MS = import.meta.env.MODE === "test" ? 50 : 3_000;
 
-/** None written: the pages fall back to their own lines. */
 export const NO_STARTERS: StartersTodayResult = {
   from_day: [],
   to_try: [],
@@ -93,8 +84,7 @@ export function useStarters(): {
 }
 
 /** What Home's door line and an empty Needs you say: the first starter from the user's day, else
- * "What did you do today?" (ESO-159); a starter reported shown once a visit, and `picked` reports
- * it picked by click or by voice (the fixed line reports nothing). */
+ * "What did you do today?"; `picked` reports it picked by click or by voice. */
 export function useDayAsk(): { words: string; picked: (how: SuggestionPickedBy) => void } {
   const first = useStarters().starters.from_day[0];
   const chip = first ? fromDayChip(first) : null;

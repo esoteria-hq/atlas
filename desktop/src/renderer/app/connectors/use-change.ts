@@ -1,6 +1,4 @@
-// A change on this computer or the engine that resolves with what it changed: the panel waits on
-// it and says, in `failed`'s words, if it didn't go. Shared by the Manage panels of the Mac apps
-// and of what else Atlas reaches without a sign-in (`LocalManage`).
+// A change on this computer or the engine that resolves with what it changed, and why it didn't go.
 import { useState } from "react";
 import { attempt } from "../../lib/attempt";
 

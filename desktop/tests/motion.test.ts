@@ -1,13 +1,10 @@
-// No animation in the window runs forever except while Atlas is doing something that moment: one
-// that never stops keeps the Mac's graphics chip drawing for as long as it shows (T3 Code allows
-// none). Something that waits on the user breathes a few times and then holds still.
+// No animation in the window runs forever except while Atlas is doing something that moment.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, "../src");
 
-/** The never-ending animations kept, each while something is happening that moment. */
 const WHILE_WORKING: Record<string, { why: string; only?: RegExp }> = {
   "wave-waking": { why: "the mic opening, about a second" },
   "sheet-dot": { why: "Compose writing, seconds" },
@@ -15,7 +12,6 @@ const WHILE_WORKING: Record<string, { why: string; only?: RegExp }> = {
   "capsule-breathe": { why: "Atlas working", only: /\[data-view="working"\]/ },
 };
 
-/** Tailwind's never-ending classes kept, by file. */
 const CLASSES_WHILE_WORKING: Record<string, string> = {
   "renderer/app/session/CloudComputerEntry.tsx":
     "the entry's dot while Atlas's step on the cloud computer runs, and 2.5 s after",
@@ -33,7 +29,6 @@ const files = (extension: RegExp) =>
     .filter((file) => extension.test(file))
     .map((file) => file.split(sep).join("/"));
 
-/** Each never-ending animation in the source's CSS: its file, keyframes and rule's selectors. */
 function neverEnding(): { file: string; keyframes: string; selectors: string[] }[] {
   return files(/\.css$/).flatMap((file) => {
     const css = readFileSync(join(SRC, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

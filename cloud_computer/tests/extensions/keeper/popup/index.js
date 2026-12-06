@@ -1,7 +1,5 @@
-// Its popup settles as both managers' do. Bitwarden's routes itself: signed out, locked,
-// unlocked. 1Password's (Popup.tsx in 8.12) shows `.loadingConfig` in its #root until its view
-// arrives, marks the page `locked` in every view but Unlocked, and draws the Unlocked view with
-// its `bevel_ripples` symbol.
+// Its popup settles as both managers' do: Bitwarden's routes itself; 1Password 8.12's marks the
+// page `locked` in every view but Unlocked and shows `.loadingConfig` until its view arrives.
 const root = document.getElementById("root");
 document.documentElement.classList.add("locked");
 root.innerHTML = '<div class="loadingConfig"></div>';

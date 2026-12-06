@@ -1,7 +1,5 @@
-// Connectors from the engine (connector.list): the tiles are what this Atlas really offers, on their
-// shelves; Connect and Reconnect sign in through the engine and the sign-in bridge, the Connected
-// tab shows each real connection as whom it reads and when it needs reconnecting, and Remove
-// reaches the engine.
+// Connectors from the engine: the tiles this Atlas really offers, signing in, connections, and
+// Remove.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -51,8 +49,6 @@ describe("Connectors from the engine", () => {
     engine.providers = ["google", "slack"];
     const { user } = await openConnectors(engine);
 
-    // The section keys list All and the kinds with something to add: Pipedrive, Notion and GitHub
-    // take a pasted key where this Atlas can't sign in to them.
     expect(await shownKind()).toBe("All");
     expect(
       within(screen.getByRole("tablist", { name: "Sections" }))
@@ -244,8 +240,6 @@ describe("Connectors from the engine", () => {
     expect(within(drawer).getByText(/such as https:\/\/acme\.app\.n8n\.cloud/)).toBeInTheDocument();
     expect(signIn()).toBeDisabled();
 
-    // The engine refuses an address it won't reach, in its words, and nothing opens; what was
-    // typed stays to fix.
     engine.startRefusal =
       "Atlas can't sign in to n8n at http://acme.app.n8n.cloud: it must start with https://.";
     await user.type(address(), "http://acme.app.n8n.cloud");
@@ -512,8 +506,6 @@ describe("The rep's mailbox", () => {
   });
 });
 
-// Live 2026-10-25 a missing model key failed ~1,450 runs, each its own stuck card, with nothing to
-// say why: the engine now holds the work and says so once.
 describe("the health line when Atlas's AI model can't be called", () => {
   it("says so once, over any connection, with the engine's reason", async () => {
     const engine = new FakeEngine();
@@ -526,14 +518,12 @@ describe("the health line when Atlas's AI model can't be called", () => {
 
     await openMainWindow({ engine });
 
-    // One line in the top bar (R29), its reason said with it.
     const line = (await screen.findByText("Atlas can't reach its AI model.")).closest(
       "[data-bar-line]",
     ) as HTMLElement;
     expect(line).toHaveAttribute("role", "status");
     expect(line).toHaveTextContent("Atlas can't reach its AI model");
     expect(line).toHaveTextContent("That's on our side, not something you did.");
-    // The engine says it in the user's words: no key names (developer, 2026-11-04).
     expect(line).not.toHaveTextContent(/_API_KEY/);
     expect(line).toHaveTextContent("carries on by itself once it's fixed");
   });

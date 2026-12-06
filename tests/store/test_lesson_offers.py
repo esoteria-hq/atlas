@@ -1,6 +1,5 @@
-"""What the Lessons review may offer the user (`store.lesson_offers`): each offer's bar, counted by
-code from the cards the model cited, and the rules over offers made before. No database, model or
-clock."""
+"""What the Lessons review may offer the user (`store.lesson_offers`): each offer's bar, counted
+by code from the cards the model cited, and the rules over offers made before."""
 
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -138,7 +137,6 @@ def test_send_without_asking_names_the_person_after_eight_sent_as_written() -> N
 
 
 def test_send_without_asking_counts_the_sends_to_one_conversation_not_one_name() -> None:
-    """Two people with one name share the rule's words; each DM is its own conversation."""
     lines = [card(n, n + 1, "acted as written") for n in range(8)]
     rule = "Send Slack messages from maya@northwind.io to Priya Rao without a draft card"
     drafts = {

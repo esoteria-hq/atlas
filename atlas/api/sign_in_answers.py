@@ -1,7 +1,4 @@
-"""The user's answer on a sign-in card a run ended on (a Secure Form, a saved login's ask for a new
-website) carries its work on: in a chat the run resumes with the user's words shown and the
-outcome as the model's words; Atlas's own work takes the outcome as its next direction and
-message, and continues."""
+"""The user's answer on a sign-in card a run ended on carries its work on."""
 
 from __future__ import annotations
 
@@ -98,7 +95,6 @@ def carry_on(
 
 
 async def _once_done(done: Callable[[], None], run: Awaitable[None]) -> None:
-    """Call `done` once `run` ends, whatever it did."""
     try:
         await run
     finally:

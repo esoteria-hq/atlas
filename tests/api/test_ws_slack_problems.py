@@ -1,7 +1,4 @@
-"""When Slack can't answer chat: nothing connected, a workspace's token run out on a server with no
-Slack app (set up for the user's own app's token, so nothing refreshes it), a workspace that
-needs reconnecting, Slack's refusals in plain words, a busy Slack waited out, a Slack that never
-answers, and warnings kept out of what the model reads."""
+"""When Slack can't answer chat."""
 
 import json
 from datetime import timedelta
@@ -22,8 +19,7 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.fake_slack import FakeSlack, SlackMember, SlackWorkspace
 from tests.fakes.slack_content import SlackChannel, SlackPost
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 

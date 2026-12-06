@@ -1,7 +1,5 @@
-"""`restart` on each kind of run (`restart.mjs`): a run whose engine the installer set up (a first
-launch, `--installed`) restarts its app as `up` started it, with no key file read and nothing
-written into its profile, and refuses to restart the service's engine; a throwaway run's app
-still gets the key file's model key and the profile's Vault key."""
+"""`restart` on each kind of run (`restart.mjs`): an installed run's app restarts as `up` started
+it, and a throwaway run's still gets its keys."""
 
 import os
 import subprocess

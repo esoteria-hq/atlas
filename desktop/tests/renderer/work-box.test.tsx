@@ -23,7 +23,6 @@ const box = () => {
   return found;
 };
 const startKey = () => within(main()).getByRole("button", { name: /^What to start: / });
-/** What the window asked Atlas, in order. */
 const said = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "prompt.submit" ? [(request.params as { text: string }).text] : [],
@@ -68,7 +67,6 @@ it("sends a chosen starter's words then the user's, and Escape returns the key t
   const engine = engineWith();
   const { user } = await open(engine, "Sales");
   await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
-  // The press started nothing: the starter is the box's key and focus is in the box.
   await waitFor(() => expect(document.activeElement).toBe(box()));
   expect(startKey()).toHaveTextContent("People to sell to");
   expect(box()).toHaveAttribute("placeholder", "Find me …");
@@ -103,7 +101,6 @@ it("chooses an unfinished starter from the start key's menu", async () => {
     .getAllByRole("menuitemradio")
     .map((item) => item.textContent);
   expect(items[0]).toBe("Anything");
-  // Only unfinished starters that can run: never a whole one.
   expect(items).toContain("Why a number moved");
   expect(items).not.toContain("Payments matched to invoices");
   await user.click(within(menu).getByRole("menuitemradio", { name: "Why a number moved" }));
@@ -125,7 +122,6 @@ it("puts a starter that acts in another app in the box, and only Return starts i
   expect(said(engine)).toEqual([]);
   await user.keyboard("{Enter}");
   await waitFor(() => expect(said(engine)).toEqual([sentence]));
-  // Escape on a filled acts starter clears it.
   await railTo(user, "Sales");
   await user.click(await within(main()).findByRole("button", { name: "Quiet big deals chased" }));
   await waitFor(() => expect(box()).toHaveValue(sentence));
@@ -164,7 +160,6 @@ it("waits with its line while Atlas is out of reach", async () => {
 it("draws the start key as wide as its own word, 200 px at most, cut with an ellipsis", async () => {
   const { user } = await open(engineWith(), "Operations");
   await waitFor(() => expect(startKey()).toBeEnabled());
-  // No width held for the longest title: the key is its word and its chevron.
   expect(startKey().style.minWidth).toBe("");
   expect(startKey()).toHaveClass("max-w-[200px]");
   await user.click(
@@ -175,7 +170,6 @@ it("draws the start key as wide as its own word, 200 px at most, cut with an ell
   expect(word).toHaveTextContent("A routine in one sentence");
 });
 
-// Each starter's row wears the mark its tile and chip wear in Start something; Anything the spark.
 it("marks every row of the start key's menu with its starter's glyph", async () => {
   const { user } = await open(engineWith(), "Sales");
   await user.click(startKey());
@@ -196,7 +190,6 @@ it("says what its keys do at rest: Hold, the keys, and say it", async () => {
   await open(engineWith(), "Sales");
   const form = box().closest("form");
   if (!form) throw new Error("the area box is in no form");
-  // The words a screen reader gets stay its own; the printed ones aren't read twice (ESO-381).
   const printed = within(form).getByText("and say it");
   expect(printed).toBeVisible();
   expect(printed).toHaveAttribute("aria-hidden", "true");

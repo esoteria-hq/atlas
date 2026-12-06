@@ -31,13 +31,9 @@ _DATA_SUFFIXES = frozenset(
     }
 )
 _admitted: dict[tuple[str, str, str], str | None] = {}
-# Bundled packages' results by version, kept on disk for the next process: scanning the whole
-# bundled tree took ten seconds of CPU in every new engine and test worker. Only the bundled tree
-# is trusted to them, since whoever can write it can write this code too.
 _kept: dict[str, str | None] | None = None
 _bundled: dict[str, str | None] = {}
 _scanned_bundled = False
-# The most bundled results kept on disk before only the latest listing's are.
 _KEPT_AT_MOST = 4096
 
 
@@ -79,7 +75,6 @@ def keep_bundled(versions: set[str]) -> None:
     results = merged if len(merged) <= _KEPT_AT_MOST else listed
     target = paths.skill_admissions_file()
     try:
-        # Written whole and then moved into place, so a process reading it never sees half.
         descriptor, written = tempfile.mkstemp(dir=target.parent, prefix=target.name)
     except OSError:
         return
@@ -101,7 +96,6 @@ def _kept_results() -> dict[str, str | None]:
 
 
 def _read_kept() -> dict[str, str | None]:
-    """The results kept on disk, if the scanner that made them is this one, byte for byte."""
     try:
         kept: Any = json.loads(paths.skill_admissions_file().read_text())
     except (OSError, ValueError):
@@ -119,15 +113,13 @@ def _read_kept() -> dict[str, str | None]:
 
 
 def _scanner() -> str:
-    """The scan's own identity: its code, its policy, and the Python whose `re` and Unicode
-    tables it runs on. Any change to them leaves every kept result unused."""
     identity = f"{POLICY_VERSION}\0{sys.version}\0{unicodedata.unidata_version}"
     digest = hashlib.sha256(identity.encode())
     try:
         for module in (threats.__file__, instruction_security.__file__, __file__):
             digest.update(b"\0" + Path(module).read_bytes())
     except OSError:
-        return os.urandom(32).hex()  # Code that can't be read is never matched.
+        return os.urandom(32).hex()
     return digest.hexdigest()
 
 

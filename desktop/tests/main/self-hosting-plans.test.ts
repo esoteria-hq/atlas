@@ -206,8 +206,6 @@ describe("checking the user's own programs", () => {
     expect(await check()).toBe("signed-in");
   });
 
-  // Driven 2026-11-30, run 2026-11-30-04-28-07-139: the first check after setting up read a
-  // signed-in Claude Code as signed out; a reload read it signed in.
   it("Claude Code's status reads signed in though it says something else on its error output", async () => {
     const { home: at, bin } = home();
     placeProgram(bin, "claude");

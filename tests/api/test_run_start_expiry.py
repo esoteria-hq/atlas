@@ -1,7 +1,6 @@
-"""The start of a run of Atlas's own work goes 7 days after the run ended, its texts with it unless
-another run or call names them; one that failed or was flagged stays as long as its work, and the
-user's chats keep every start. A whole-run Rerun of a run whose start went says why; a single
-call's Rerun, which reads only the call, still works
+"""The start of a run of Atlas's own work goes 7 days after the run ended, its texts with it
+unless another run or call names them; one that failed or was flagged stays as long as its work,
+and the user's chats keep every start
 (docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
 
 import sqlite3
@@ -46,8 +45,6 @@ def _run(
     ending: runs.Ending = "answered",
     parent: str | None = None,
 ) -> str:
-    """A run that began from a start (memory's words, its history, the tool catalog), made one
-    traced model call and one tool call, and ended `ended_days_ago`; its id."""
     at = NOW - ended_days_ago * DAY
     session_id = uuid.uuid4().hex
     create_session(database, session_id, source=source, model="gpt-6-luna", now=at)
@@ -126,7 +123,6 @@ def _texts_saying(database: sqlite3.Connection, words: str) -> int:
 
 
 def _trace_counts(database: sqlite3.Connection, run_id: str) -> tuple[int, ...]:
-    """How many model calls, tool calls and call texts the run's Trace holds."""
     return tuple(
         int(database.execute(sql, (run_id,)).fetchone()[0])
         for sql in (
@@ -152,15 +148,12 @@ async def test_an_atlas_runs_start_goes_a_week_after_it_ended_and_the_texts_only
         database.execute("SELECT count(*) FROM run_texts WHERE run_id = ?", (old,)).fetchone()[0]
         == 0
     )
-    # The history only its start held goes; memory's words, which its call sent too, stay.
     assert _texts_saying(database, '"content": "Priya wrote about pricing"}]') == 0
     assert _texts_saying(database, SHARED) == 1
-    # Its model and tool calls stay until the work itself expires.
     assert _trace_counts(database, old) == calls
     [call] = traces.calls(database, old)
     assert traces.sent(database, call.id)["instructions"] == SHARED
     assert runs.find(database, old) is not None
-    # Running again finds nothing more to forget.
     assert await _forget_starts(database) == 0
 
 
@@ -242,7 +235,6 @@ async def test_a_run_a_test_sets_rerun_used_keeps_its_start(database: sqlite3.Co
 async def test_a_chat_runs_start_never_goes(database: sqlite3.Connection) -> None:
     chat = _run(database, ended_days_ago=400, source="chat")
     compose = _run(database, ended_days_ago=400, source="compose")
-    # A Subagent's session is a job's, but the chat that assigned it makes its work the user's.
     chat_task = database.execute("SELECT task_id FROM runs WHERE id = ?", (chat,)).fetchone()[0]
     subagent = _run(database, ended_days_ago=400, source="job", parent=chat_task)
 

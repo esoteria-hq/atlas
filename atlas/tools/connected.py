@@ -1,4 +1,4 @@
-"""The run's way to the rep's connections (`atlas.connections`), from its ToolContext."""
+"""The run's way to the user's connections (`atlas.connections`), from its ToolContext."""
 
 from atlas.connections.reach import (
     NotConnected,
@@ -32,7 +32,6 @@ def using(context: ToolContext) -> Using:
 
 
 def _user_said(context: ToolContext) -> tuple[str, ...]:
-    """The user's own directions for the run's work, oldest first, when they asked for it."""
     if context.task is None:
         return ()
     root = tasks.root(context.database, context.task)
@@ -59,8 +58,8 @@ def reach_from(context: ToolContext, account: str | None, kind: str) -> Reach:
 def selected_connection(context: ToolContext, kind: str, identifier: str | None) -> Reach:
     """Select the connection `identifier` names (its id, its line as a refusal lists it, or its
     account, `reach.named_by`), or the only eligible connection when none is named. Ambiguity never
-    guesses, and neither does a name that matches none, though only one is connected: it may
-    mean a workspace that isn't, so the refusal says to leave the name out to use the one there."""
+    guesses, and neither does a name that matches none, though only one is connected: it may mean a
+    workspace that isn't, so the refusal says to leave the name out to use the one there."""
     candidates = acting(context, reachable_from(context, kind))
     if not candidates:
         raise NotConnected(
@@ -92,6 +91,6 @@ def listed(reach: Reach) -> str:
 
 def acting(context: ToolContext, reaches: list[Reach]) -> list[Reach]:
     """Keep only the account whose action permission was checked, when resolving an action's
-    destination. Source-file reads continue to use the run's full authorized connection scope."""
+    destination."""
     selected = context.action_connection_id
     return reaches if selected is None else [r for r in reaches if r.connection.id == selected]

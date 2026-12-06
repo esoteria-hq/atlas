@@ -128,7 +128,7 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
         assert steps.index(checkout) < steps.index(test)
         assert test["run"] == command
         assert not test.get("continue-on-error")
-        if spec is helpers:  # the last of several conformance steps, each passed before it ran
+        if spec is helpers:
             assert steps[-1] is test
             assert not any(step.get("continue-on-error") for step in steps)
         call = spec["on"]["workflow_call"]["outputs"]

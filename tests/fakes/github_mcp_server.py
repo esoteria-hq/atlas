@@ -1,7 +1,7 @@
 """GitHub's hosted MCP server (`https://api.githubcopilot.com/mcp/`), scripted for `FakeGitHub`,
 which hands it every request to that host.
 
-It answers as GitHub's server does (github/github-mcp-server v2.0.3, 2026-10-21): Streamable HTTP,
+It answers as GitHub's server does (github/github-mcp-server v2.0.3): Streamable HTTP,
 JSON-RPC 2.0, `initialize` (answering an `Mcp-Session-Id`), `notifications/initialized`,
 `tools/list` and `tools/call`, for the bearer of a user token GitHub gave (`good_tokens`), else
 HTTP 401. `refuse_next(n)` refuses the next `n` requests' tokens, as GitHub does a token that has

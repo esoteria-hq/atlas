@@ -44,7 +44,6 @@ def test_existing_link_denial_is_current_context_without_repeating_purchase(
     wait_for(lambda: len(fake_openai.requests) == 1)
     looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")
     propose(fake_openai, rpc)
-    # Atlas has read its own purchase record once, so the denial is a change from it.
     looks.wait()
     looks.wait()
     fake_openai.reply("The denied purchase needs no further action.")
@@ -54,6 +53,4 @@ def test_existing_link_denial_is_current_context_without_repeating_purchase(
     assert "current retained evidence" in str(conversation(fake_openai.requests[-1]))
     assert len(fake_link.asked("POST", "/spend_requests")) == 1
     assert fills(fake_cloud_computer) == []
-    # As its own token: "8613" turns up by chance inside the ids and times the model is sent
-    # (CI's shard 6 on PR #381, run 44146635767).
     assert not holds_test_card(str(fake_openai.requests))

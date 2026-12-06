@@ -1,7 +1,4 @@
-// A Drive file's keys wherever the desktop shows a file's keys: the side pane, What Atlas did and a
-// Documents document offer Open in {app} and Download, never Save to Drive; any other published file
-// keeps Save to Drive. Download saves a Drive file as the Office file it is now, under that file's
-// name, and says once when it is the version Atlas made instead.
+// A Drive file's keys wherever a file's keys show: Open in {app} and Download, never Save to Drive.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
@@ -45,7 +42,6 @@ function engineWith(...files: ArtifactView[]) {
   return engine;
 }
 
-/** The Acme chat, its answer naming `files`, with `name`'s preview open in the side pane. */
 async function inThePane(name: string, ...files: ArtifactView[]) {
   const engine = engineWith(...files);
   const media = files.map((file) => `MEDIA:${file.source_path}`).join("\n");
@@ -67,7 +63,6 @@ async function inThePane(name: string, ...files: ArtifactView[]) {
   return { ...page, engine, pane: screen.getByRole("complementary", { name: "Preview" }) };
 }
 
-/** `file` open in What Atlas did. */
 async function inTheTrail(file: ArtifactView, engine = engineWith(file)) {
   const page = await openMainWindow({ engine });
   await searchTo(page.user, "What Atlas did");

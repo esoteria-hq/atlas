@@ -34,9 +34,7 @@ export interface StartupPorts {
   startups: { read(): Startups; started(build: Build): void; couldNotStart(build: Build): void };
   /** Where `build`'s installer is published, or null when it can't be linked. */
   download(build: Build): string | null;
-  /** Shows the window with `html`, opening it when it isn't open. */
   show(html: string): void;
-  /** Hides the main window, which the could-not-start window stands in for. */
   hideMain(): void;
   copy(text: string): void;
   open(url: string): void;
@@ -58,7 +56,6 @@ export interface StartupGuard {
   mounted(): void;
   loadFailed(failure: LoadFailure): void;
   gone(details: GoneDetails): void;
-  /** Main threw while starting. */
   threw(error: unknown): void;
   useUpdates(updates: UpdatesPort): void;
   /** Whether this launch failed to start, and the window stands in for the main window. */
@@ -91,7 +88,6 @@ type Offer =
   | { kind: "none" };
 
 export function startupGuard(ports: StartupPorts): StartupGuard {
-  // Read once at launch: this launch is kept only once it started or failed.
   const { lastStarted } = ports.startups.read();
   const thisBuild = ports.build ? { version: ports.version, commit: ports.build } : null;
   let launch: Launch = { kind: "watching", deaths: [], mounted: false };
@@ -216,7 +212,6 @@ export function startupGuard(ports: StartupPorts): StartupGuard {
 const notMounted = () =>
   `Its page didn't open within ${MOUNT_LIMIT_MS / 1000} seconds. Its script may have failed as it loaded.`;
 
-/** A newer version first, then the last version that started here, else nothing to offer. */
 function offerFor({
   state,
   lastStarted,
@@ -256,7 +251,6 @@ function offerFor({
 const key = ({ action, label, primary }: { action: Action; label: string; primary: boolean }) =>
   `<a class="btn${primary ? " primary" : ""}" href="${ACTION_SCHEME}:${action}">${escapeHtml(label)}</a>`;
 
-/** What the offer says, and its key. */
 function offered(offer: Offer): { words: string; key: string } {
   switch (offer.kind) {
     case "update":
@@ -294,7 +288,6 @@ function offered(offer: Offer): { words: string; key: string } {
   }
 }
 
-/** The colours, light from Atlas's paper and ink, dark the same turned over. */
 const STYLE = `:root{color-scheme:light dark;--page:${PAPER};--card:${PAPER_2};--ink:${INK};--ink-2:${INK_2};--ink-3:${INK_3};--hair:${HAIR_2};--well:${PAPER};--key:${PAPER_2};--key-ink:${INK_2};--yes:${INK};--yes-ink:${PAPER_2}}
 @media (prefers-color-scheme:dark){:root{--page:${INK};--card:#1d1c23;--ink:${PAPER};--ink-2:#c9c7cf;--ink-3:#8e8b97;--hair:rgba(243,242,244,.08);--well:${INK};--key:#2a2931;--key-ink:#e4e3e8;--yes:${PAPER};--yes-ink:${INK}}}
 html{height:100%}
@@ -310,8 +303,6 @@ p{margin:0;max-width:46ch;font-size:13px;color:var(--ink-2)}
 pre{align-self:stretch;max-height:140px;margin:8px 0 0;overflow:auto;text-align:left;background:var(--well);border-radius:12px;padding:10px 12px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink-2);white-space:pre-wrap;word-break:break-word}
 .meta{font-size:12px;color:var(--ink-3)}`;
 
-/** The window's page: the crash card (components/crash.tsx) centred on Atlas's paper, sealed by
- * its policy (no script, nothing loaded from anywhere) and by the window (no preload, no script). */
 function recoveryPage({
   failure,
   offer,

@@ -1,13 +1,8 @@
-// The capsule lab (FIX-SPEC-PILL P0): the real capsule, in a frame placed as main places its
-// window, over a drawn backdrop, driven by window.__lab. Two documents from one page: the top one
-// (`capsule-lab.html`) draws the backdrop and holds the frame; the frame (`#capsule`) is the
-// capsule window, with the lab's stand-ins for main and the microphone. Built by
-// `vite build --config tests/lab/vite.lab.config.ts`, opened from a file; no server.
+// The capsule lab: the real capsule in a frame placed as main places its window.
 import type { CapsuleAction, CapsuleView, CueKind, MicEvent } from "../../src/preload/bridge";
 import { capsuleBounds } from "../../src/shared/capsule-place";
 import { installLab, type LabWindow, mountCapsule } from "./lab-stand-ins";
 
-/** Messages between the top document and the capsule's frame. */
 type ToFrame =
   | { lab: "show"; view: CapsuleView }
   | { lab: "mic"; command: "open" | "close" | "drop" }
@@ -25,10 +20,8 @@ declare global {
   }
 }
 
-/** The capsule window: the stand-ins, then the capsule. */
 function frame(): void {
   const { lab, onSent } = installLab(window);
-  // The frame is the capsule window alone: no backdrop, no frame of its own.
   document.getElementById("backdrop")?.remove();
   document.getElementById("capsule")?.remove();
   const root = document.getElementById("root");
@@ -48,7 +41,6 @@ function frame(): void {
   post({ lab: "ready" });
 }
 
-/** A seeded random, so every capture of a backdrop draws the same pixels. */
 function seeded(seed: number): () => number {
   let state = seed;
   return () => {
@@ -61,7 +53,6 @@ const LOREM =
   "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut " +
   "labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation ullamco ";
 
-/** Draws `name` over the whole top document: nothing on it is a real person's screen. */
 function drawBackdrop(name: Backdrop, width: number, height: number): void {
   const ground = document.getElementById("backdrop") as HTMLDivElement;
   ground.replaceChildren();
@@ -99,7 +90,6 @@ function drawBackdrop(name: Backdrop, width: number, height: number): void {
   pen.scale(scale, scale);
   const random = seeded(name === "photo" ? 11 : 13);
   if (name === "photo") {
-    // Low-frequency colour (big soft blobs), then high-frequency grain.
     pen.fillStyle = "#7b8a6a";
     pen.fillRect(0, 0, width, height);
     for (let i = 0; i < 40; i++) {
@@ -124,7 +114,6 @@ function drawBackdrop(name: Backdrop, width: number, height: number): void {
     pen.putImageData(grain, 0, 0);
     return;
   }
-  // The editor: dark ground, coloured code-like lines.
   pen.fillStyle = "#1e1e24";
   pen.fillRect(0, 0, width, height);
   const inks = ["#c678dd", "#98c379", "#61afef", "#e5c07b", "#abb2bf", "#e06c75", "#56b6c2"];
@@ -142,8 +131,6 @@ function drawBackdrop(name: Backdrop, width: number, height: number): void {
   pen.globalAlpha = 1;
 }
 
-/** The top document: the backdrop, the capsule's frame placed as main places its window, and
- * window.__lab, which drives both. */
 function top(): void {
   const capsule = document.getElementById("capsule") as HTMLIFrameElement;
   const sent: (CapsuleAction | MicEvent)[] = [];
@@ -153,7 +140,6 @@ function top(): void {
   let widest: 420 | 480 | undefined;
   const toFrame = (message: ToFrame) => capsule.contentWindow?.postMessage(message, "*");
 
-  /** As main/capsule.ts's place(): the frame is the work area, the window at its foot. */
   const place = () => {
     const area = { x: 0, y: 0, ...size };
     const bounds = capsuleBounds({ area, height: Math.max(reported, 0) });
@@ -208,14 +194,11 @@ function top(): void {
       backdrop = name;
       drawBackdrop(name, size.width, size.height);
     },
-    /** The frame (the display's work area) the capsule is placed in; the page is sized to it by
-     * the capture script, which sets the viewport. */
     frame: (width: number, height: number) => {
       size = { width, height };
       drawBackdrop(backdrop, width, height);
       place();
     },
-    /** What main tells the renderer of the display's width (P7, P15): the sheet's widest. */
     widest: (px: 420 | 480 | undefined) => {
       widest = px;
     },

@@ -12,7 +12,6 @@ import { ViewInChat } from "../views/ViewCard";
 
 export { MOST_CALLS_PER_CLICK } from "../views/view-keeper";
 
-/** One MCP App card in a chat, once the engine has sent the page it shows. */
 export function McpAppInChat({ shown }: { shown: McpAppShown }) {
   return <ViewInChat shown={shown} />;
 }

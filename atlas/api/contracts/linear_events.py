@@ -11,7 +11,7 @@ class LinearIssueEventData(BaseModel):
     id: UUID
     teamId: UUID
     projectId: UUID | None = None
-    # Who is part of the issue: the Linear app's webhook keeps only the rep's own issues.
+    # Who is part of the issue: the Linear app's webhook keeps only the user's own issues.
     assigneeId: str | None = None
     creatorId: str | None = None
     subscriberIds: list[str] = Field(default_factory=list[str])

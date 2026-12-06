@@ -1,7 +1,5 @@
-"""Slack between Atlas and AutomationBench: Atlas posts every Web API method as a form, where
-AutomationBench takes its reads only as GET; its refusals are sentences where Slack's are codes; a
-search match names its channel by a string where Slack gives an object. Sign-in and Atlas's
-checks of its own member stay on the fake Slack."""
+"""Slack between Atlas and AutomationBench: AutomationBench takes reads only as GET, refuses in
+sentences where Slack gives codes, and names a search match's channel by a string."""
 
 import re
 

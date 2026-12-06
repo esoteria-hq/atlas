@@ -1,7 +1,4 @@
-// What Atlas looked at for a press, named (FIX-SPEC-PILL P17's pure function, with P18's reasons as
-// FIX-SPEC-PILL-2 P-R203 orders them): the page's host or the app's name, never the window's
-// title; and when it did not look, why. A never-look reason outranks every other, so `Allow`
-// never shows where allowing would change nothing.
+// What Atlas looked at for a press, named: the page's host or the app's name.
 import { describe, expect, it } from "vitest";
 import { seenOf, seenRow } from "../../src/main/compose/seen";
 

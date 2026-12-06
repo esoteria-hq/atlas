@@ -1,7 +1,4 @@
-// How the Calendar is set (old Atlas apps/desktop/src/renderer/views/atlas/CalendarScreen.tsx
-// `View`): the month, the chosen day (none picked: today in this month, else its first busy day)
-// and which meeting is open ("none": the rep closed it; none named: the day's default). Remembered
-// for Back. Opened on a meeting, it chooses today with that meeting open.
+// How the Calendar is set: the month, the chosen day and the open meeting, remembered for Back.
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
 import { useNavigator } from "../../store/nav";

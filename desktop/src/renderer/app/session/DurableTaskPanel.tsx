@@ -1,7 +1,4 @@
-// Actual task state, child outcomes and cost tracking from the engine (`useTasks`), on the pages
-// that follow a task outside chat (a meeting); its questions and steps to check are the question
-// cards every page uses. A chat follows its job in ChatTaskProgress.tsx instead. Sharing between tasks is an engineering
-// form, shown in development builds only.
+// A task's state, outcomes and cost, on the pages that follow a task outside chat (a meeting).
 import { answerOf } from "../../api";
 import { use, useState } from "react";
 import { type Screen, ScreenContext } from "../../store/screen";
@@ -21,16 +18,12 @@ import { cn } from "../../lib/utils";
 import { continues, needsTheRep, waitWords } from "../../lib/wait-words";
 import { STUCK_WAITS } from "../../api/executions";
 
-/** Where a task stands, in the rep's words. */
 function standing(task: TaskView): string {
   if (task.status === "running" || task.status === "ready") return "Working";
   if (task.status !== "waiting") return task.status === "completed" ? "Done" : cap(task.status);
   return waitWords(task.wait_reason);
 }
 
-/** A recorded step in the engine's words: what it did, or what it was doing when it may not have
- * finished. A step still started in a task that stopped or failed isn't running any more: the
- * stop or failure cut it off. */
 function recorded(step: TaskStepView, task: TaskView): string {
   if (step.status === "completed") return step.did;
   if (step.status === "started" && task.status === "stopped") return `${step.doing} (stopped)`;
@@ -53,7 +46,6 @@ export function DurableTaskPanel({
   privateProgress?: boolean;
   showResult?: boolean;
   taskId?: string;
-  /** The session's run is going in this window. */
   running?: boolean;
 }) {
   const read = useTasks({ sessionId, taskId, running });
@@ -70,8 +62,6 @@ export function DurableTaskPanel({
       aria-label="Task progress"
       className="flex flex-col gap-2.5 rounded-sheet bg-paper p-4 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
     >
-      {/* Where it stands in words (full ink when it's the rep's turn, breathing while Atlas works),
-          and, for the team only, what it has cost so far. */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <output
           aria-live="polite"
@@ -83,8 +73,6 @@ export function DurableTaskPanel({
         >
           {standing(task)}
         </output>
-        {/* What a run cost is the team's to see (developer mode), not the rep's: the rep's dollars
-            are what the work is worth. */}
         {developer() && (
           <p className="m-0 ml-auto text-faint text-ink-3 tabular-nums">
             Usage and estimates: ${task.spent_usd.toFixed(2)}
@@ -159,7 +147,6 @@ export function DurableTaskPanel({
   );
 }
 
-/** What the task asks the rep: its question, or the steps it couldn't confirm went through. */
 function TaskAsks({ task, refresh }: { task: TaskView; refresh: () => void }) {
   if (task.status !== "waiting") return null;
   if (task.wait_reason === "answer") return <TaskQuestionCard task={task} refresh={refresh} />;
@@ -198,8 +185,6 @@ function TaskSignIn({ task }: { task: TaskView }) {
   );
 }
 
-/** How to sign in for a task, by where Atlas browses as the window's Screen knows it: the cloud
- * computer outside the main window. */
 function SignInHint() {
   const screen = use(ScreenContext);
   return screen ? <SignInHintOn screen={screen} /> : <SignInWords browser="cloud_computer" />;

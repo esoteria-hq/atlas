@@ -30,7 +30,6 @@ class Challenge(_Contract):
 class ParkedField(_Contract):
     label: str
     value: str
-    # An input, which holds one line.
     one_line: bool = False
 
 
@@ -53,13 +52,11 @@ class SendParkedRequest(_Contract):
 
     parked_id: str
     edits: dict[str, str] = {}
-    # The task whose browser parked the page: its own Chrome, where the page waits.
     task_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class ParkedRequest(_Contract):
     parked_id: str
-    # The task whose browser parked the page.
     task_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
@@ -149,8 +146,7 @@ class Page(_Contract):
     download_updates: list[DownloadOutcome] = Field(
         default_factory=list[DownloadOutcome], max_length=20
     )
-    # The time zone the page's Chrome keeps, where its browsing comes out: a time the page shows
-    # is in it, which on the Cloud route need not be the user's. None: the machine's own (UTC).
+    # The time zone the page's Chrome keeps (not always the user's); None: the machine's own, UTC.
     time_zone: str | None = None
     # What the action did to the page; None for a read, or when the probe couldn't tell.
     change: PageChange | None = None
@@ -176,7 +172,6 @@ class BrowserCrop(BrowserObservation):
 
 class Tabs(_Contract):
     tabs: list[Tab]
-    # The page switched to, after a switch.
     page: Page | None = None
 
 

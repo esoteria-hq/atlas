@@ -1,11 +1,7 @@
 """Connecting Xero: any Xero user with access to an organisation signs in to Xero Identity with
-Esoteria's Xero app (OAuth 2.0 with PKCE, the code exchanged with Esoteria's client by HTTP Basic,
-granular scopes for only what Atlas's catalogue reads and changes, `offline_access` and OpenID's),
-and allows Atlas into one organisation on Xero's page. The connection is that organisation (its
-tenant id, from Xero's connections that sign-in made) and who signed in. One sign-in connects one
-organisation: allowing several at once connects none and says to pick one, so each organisation
-is its own connection with its own sign-in. Without Esoteria's app in the key file Xero isn't
-offered; it is on unless the profile switches it off."""
+Esoteria's Xero app (OAuth 2.0 with PKCE, the code exchanged with Esoteria's client by HTTP
+Basic, granular scopes for only what Atlas's catalogue reads and changes, `offline_access` and
+OpenID's), and allows Atlas into one organisation on Xero's page."""
 
 import base64
 from pathlib import Path
@@ -47,8 +43,6 @@ def xero(rpc: Rpc) -> dict[str, object]:
 
 
 def connect(rpc: Rpc, browser: TestClient, fake: FakeXero, *organisations: Organisation) -> str:
-    """Maya signs in to Xero and allows Atlas into `organisations` (Acme's by default): the page
-    the browser comes back to."""
     url = rpc.call("connection.start", {"provider": "xero"})["url"]
     returned = fake.returned(url, MAYA, *(organisations or (ACME,)))
     return browser.get("/oauth/callback", params=returned).text

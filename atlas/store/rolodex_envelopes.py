@@ -1,9 +1,6 @@
-"""The envelopes of the user's mail and the meetings on their calendar, read for the Rolodex
-(.scratch/rolodex-every-person/spec.md): each email's and meeting's who, when, subject and thread,
-never a body, and how far each connection's mail and calendar is read. A part is read back
-once to `reads_back_to`, newest first, then caught up on what is new; a connection made again
-has its gap read back again, to the newest item already kept from it (all the way back when its
-read back hadn't ended)."""
+"""The envelopes of the user's mail and the meetings on their calendar, read for the Rolodex:
+each email's and meeting's who, when, subject and thread, never a body, and how far each
+connection's mail and calendar is read."""
 
 import sqlite3
 from collections.abc import Mapping, Sequence
@@ -21,9 +18,6 @@ _KIND: dict[Part, ItemKind] = {"mail": "email", "calendar": "meeting"}
 
 @dataclass(frozen=True)
 class Item:
-    """One email or meeting: its id, thread (a meeting's series), when, subject, its sender or
-    organizer (and whether that is the user), and everyone on it but the user."""
-
     kind: ItemKind
     item_id: str
     thread: str
@@ -32,17 +26,13 @@ class Item:
     sender: str
     from_user: bool
     people: tuple[tuple[str, str, Role], ...]
-    # An email filed under a tab for what services send (`MailHeaders.services_tab`).
     services_tab: bool = False
-    # A meeting's people's answers to its invitation, by address: accepted, tentative, declined,
-    # or needsAction for one who never answered (`Attendee.response`); an email's have none.
+    # Each address's answer as the calendar gives it: needsAction for one who never answered.
     responses: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True)
 class EnvelopeRead:
-    """How far one connection's mail or calendar is read."""
-
     connection_id: str
     part: Part
     connected_at: float
@@ -62,9 +52,7 @@ def read_of(
     connected_at: float,
     reads_back_to: float,
 ) -> EnvelopeRead:
-    """The part's read, begun when there is none, and begun again for a connection made since:
-    back to the newest item already kept from it once it was read back, else as far back as a
-    first read goes, as what is older was never reached."""
+    """The part's read, begun when there is none, and begun again for a connection made since."""
     found = _row(database, connection_id, part)
     if found is not None and found.connected_at == connected_at:
         return found
@@ -100,8 +88,7 @@ def read_back(
     gone: Sequence[str] = (),
 ) -> None:
     """Keep a page of the read back and where the next starts, together; `done` after the last
-    page, when what is new is next looked at from `now`. `gone`: the ids of meetings cancelled
-    since they were kept, taken away."""
+    page. `gone`: the ids of meetings cancelled since they were kept, taken away."""
     with transaction(database):
         _keep(database, connection_id, items)
         _drop(database, connection_id, gone)
@@ -256,8 +243,6 @@ def _read(row: tuple[object, ...]) -> EnvelopeRead:
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget every envelope kept and how far each connection is read, so the next read begins
-    again from the start: the user's Forget everything."""
     with transaction(database):
         database.execute("DELETE FROM rolodex_item_people")
         database.execute("DELETE FROM rolodex_items")

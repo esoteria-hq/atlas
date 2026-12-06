@@ -1,11 +1,4 @@
-// Settings › This Mac (a Mac's only; its link keeps the tab `permissions`): everything macOS lets
-// Atlas do here, in two groups. Permissions: what onboarding asks for (grant-rows.ts), read when
-// the tab opens, every few seconds and when the user comes back from System Settings, as
-// onboarding reads them. Apps: Contacts, Notes, Mail and Messages, whose Allow switches that app
-// on in Connectors, as its own switch there does, so macOS asks there and then. Each row shows
-// either its ask (Allow, Turn on) or ✓ Allowed with Change, which opens System Settings: only
-// macOS turns a permission off. Opening the tab asks macOS nothing. Open Atlas at login is Voice
-// and keys' (Startup).
+// Settings › This Mac: everything macOS lets Atlas do here, its permissions and its apps.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { GrantKey, MacConnector, MacConnectorState } from "../../../preload/bridge";
@@ -28,7 +21,6 @@ import {
   useGrantChecklist,
 } from "../onboarding";
 
-/** Each permission's one line here: what it lets Atlas do, shorter than onboarding's. */
 const SAYS: Readonly<Record<GrantKey, () => string>> = {
   mic: () => "Hears you when you dictate, talk to Atlas or record a meeting.",
   accessibility: () =>
@@ -41,7 +33,6 @@ const SAYS: Readonly<Record<GrantKey, () => string>> = {
   full_disk_access: () => "Lets Atlas read your texts and look things up in your other apps.",
 };
 
-/** The apps on this Mac whose permission Atlas asks for when they are switched on. */
 const APPS: readonly { connector: MacConnector; anchor: string; title: string; says: string }[] = [
   {
     connector: "mac_contacts",
@@ -88,8 +79,7 @@ export function PermissionsTab() {
   );
 }
 
-/** One of onboarding's permissions: Allowed with Change, or its ask. One refused before opens
- * System Settings instead, since macOS never asks twice. */
+/** One refused before opens System Settings instead: macOS never asks twice. */
 function GrantRowHere({ row, checklist }: { row: GrantRow; checklist: GrantChecklist }) {
   const state = checklist.states?.[row.key];
   const stuck = state !== "granted" && checklist.asked.has(row.key) ? stuckSwitch(row) : null;
@@ -166,7 +156,6 @@ function Allowed({ title, onChange }: { title: string; onChange: () => void }) {
   );
 }
 
-/** Contacts, Notes, Mail and Messages: allowed once switched on with macOS letting Atlas in. */
 function AppRows() {
   const queries = useQueryClient();
   const apps = useQuery({

@@ -1,8 +1,4 @@
-"""What the desktop's file keys read of a Drive file wherever they show it: the side pane's chat
-files, a Routine's card in the Trail and the Documents reader all carry its Drive file, and the
-Documents list keeps it; Download names a legacy file as the Office file it is now; Save to Drive
-of a spreadsheet that isn't a Drive file yet makes it one
-(.scratch/drive-files/issues/08-side-pane-trail-documents-open-in-app.md)."""
+"""What the desktop's file keys read of a Drive file wherever they show it."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -23,7 +19,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_data import FOLDER, GOOGLE_SHEET, DriveFile
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 REP = "rep@example.com"
@@ -81,7 +76,6 @@ def test_download_of_a_legacy_spreadsheet_in_google_is_named_as_the_xlsx_it_is_n
     async def checked(spec: DocumentSpec, source: bytes, *_: object) -> Generated:
         return Generated(content="", verification=Verification(layout="passed"))
 
-    # The file is a stand-in, not a real old Office file: its checks pass here.
     monkeypatch.setattr(document_runtime, "generate", checked)
     connect_google(rpc, browser, fake_google, REP)
     name_cloud_computer()
@@ -108,7 +102,6 @@ def test_save_to_drive_of_a_spreadsheet_that_isn_t_a_drive_file_yet_makes_it_one
 
     saved = rpc.call("artifact.save_to_drive", {"id": made["file"]["id"]})
 
-    # Save to Drive asks for no Google Sheet, so the workbook goes up as it is.
     [sheet] = [
         f
         for f in fake_google.drive(REP).files

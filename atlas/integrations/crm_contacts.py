@@ -1,4 +1,4 @@
-"""Native CRM contact fields retain observed identity and the connected rep as owner."""
+"""Native CRM contact fields retain observed identity and the connected user as owner."""
 
 from collections.abc import Mapping
 from typing import Any

@@ -1,7 +1,5 @@
-"""The Round beside a Comeback starts nothing twice: a Round that starts a Wake-up for a chat's
-item while that item's Comeback runs is told it waits, and nothing starts until the Comeback
-ends; then the Round's Wake-up runs once, and the item's check came back once
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md, spec G8;
+"""The Round beside a Comeback starts nothing twice
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md,
 docs/adr/2026-11-05-the-round-starts-wake-ups.md)."""
 
 from typing import Any
@@ -20,7 +18,6 @@ from tests.waits import quiet_for
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over standing checks; give it one, so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -28,7 +25,6 @@ def a_standing_check() -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 

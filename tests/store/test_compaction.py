@@ -1,6 +1,4 @@
-"""Compacting a profile's database once, with its engine and worker stopped: a database from before
-incremental auto-vacuum is rebuilt with it, giving its free pages back, and is refused when the
-disk has no room for the copy or something still has the database open."""
+"""Compacting a profile's database once, with its engine and worker stopped."""
 
 import os
 import sqlite3
@@ -16,8 +14,6 @@ from atlas.store.db import connect, give_back_free_pages
 
 
 def _old_database_with_free_pages() -> int:
-    """The profile's database as one made before incremental auto-vacuum, with work deleted from
-    it; its size in bytes."""
     with closing(connect()) as database:
         database.execute("PRAGMA auto_vacuum=0")
         database.execute("VACUUM")
@@ -100,7 +96,6 @@ def test_the_copy_reaches_the_disk_before_it_takes_the_databases_place(
     fsync = os.fsync
 
     def recorded(fd: int) -> None:
-        # Each sync, and whether the database is still the old one (not rebuilt) as it runs.
         with closing(sqlite3.connect(database)) as now:
             old = now.execute("PRAGMA auto_vacuum").fetchone()[0] == 0
         synced.append((str(Path(_path_of(fd)).resolve()), old))

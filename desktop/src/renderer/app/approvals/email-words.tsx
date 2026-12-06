@@ -1,10 +1,4 @@
-// An email's words as they will arrive (atlas/integrations/email_format.py draws the same marks
-// into the HTML it sends): paragraphs, line breaks, `- ` bullets, `1. ` numbered lines, **bold**,
-// [words](https://link) as the words, and a bare link short ("northwind.io/resources/guides/…"),
-// each opening in the rep's browser with the whole address on hover; a `# heading` line as a bold
-// line and *italic* as italic, so neither shows as symbols. Under them, the rep's own signature,
-// and for an email of a campaign Atlas runs its footer, as plain lines.
-// Long words wrap inside the card. Nothing in the words becomes markup of its own.
+// An email's words as they will arrive (atlas/integrations/email_format.py draws the same marks).
 import { Fragment, type ReactNode } from "react";
 
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -15,7 +9,6 @@ const ITALIC =
   /(?<![*\w])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![*\w])|(?<![_\w])_(?=[^\s_])([^_\n]+?)(?<=[^\s_])_(?![_\w])/g;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
-/** How long a bare link shows before it is cut with "…". */
 const SHORT = 42;
 
 export function EmailWords({
@@ -41,7 +34,6 @@ export function EmailWords({
   );
 }
 
-/** What every email ends with, under its words: the user's signature, and a campaign's footer. */
 export function SignedOff({ signature, footer }: { signature: string; footer: string }) {
   return (
     <>
@@ -62,8 +54,6 @@ export function SignedOff({ signature, footer }: { signature: string; footer: st
   );
 }
 
-/** One paragraph: its lines of words, and bullet or numbered lines in a row as a list, even under
- * a line of words ("**Agenda**"). */
 function blocks(paragraph: string): ReactNode[] {
   const shown: ReactNode[] = [];
   let words: string[] = [];
@@ -119,7 +109,6 @@ function blocks(paragraph: string): ReactNode[] {
   return shown;
 }
 
-/** One line's words: links with words, bare links shown short, bold. */
 function inline(line: string): ReactNode[] {
   const out: ReactNode[] = [];
   let at = 0;

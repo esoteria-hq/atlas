@@ -1,6 +1,5 @@
-// The two places whose comments promised a check of where focus is now make it (A-HELD-3 (4)
-// (d)): Routines' `focusWhenDrawn` stops once the user put focus somewhere else that is still
-// drawn, and the folded rail's `toComposer` leaves focus that something in the page already took.
+// Routines' `focusWhenDrawn` and the folded rail's `toComposer` check where focus is now before
+// taking it.
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -32,10 +31,7 @@ it("an opened suggestion stops taking focus once the user put it on another row,
   clients.mockRestore();
   await railTo(user, "Routines");
   const offer = await openOffer(user, "Friday pipeline recap");
-  // Focus follows the open on the frame after it is drawn.
   await waitFor(() => expect(offer).toHaveFocus());
-  // The user moves on to the other suggestion's row; then a read lands without it (dismissed
-  // elsewhere), so focus drops to nothing while the open card is still drawn.
   const other = screen.getByRole("button", { name: "Quarter-end chase" });
   act(() => other.focus());
   routines.suggestions = [PIPELINE];
@@ -62,7 +58,6 @@ it("a chat chosen from the folded rail's menu leaves focus something in the page
   const menu = await screen.findByRole("menu", { name: "Chats" });
   await user.keyboard("{ArrowDown}{ArrowDown}");
   fireEvent.keyDown(within(menu).getByRole("menuitem", { name: "Acme" }), { key: "Enter" });
-  // Before the composer's frame, something in the page takes focus: the chat's log.
   const log = sessionLog();
   if (!log.hasAttribute("tabindex")) log.tabIndex = -1;
   act(() => log.focus());

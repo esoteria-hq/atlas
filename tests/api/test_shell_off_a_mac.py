@@ -1,7 +1,5 @@
-"""Shell with the machineId of a computer that isn't a Mac is refused as only a Mac's, never told to
-switch on a Commands tile that computer doesn't have (live DeepSeek run 2026-12-04-12-30-32-2995283
-on Linux called Shell with machineId engine, then the Linux app's, was told both times to switch
-Commands on there, and told the user so)."""
+"""Shell with the machineId of a computer that isn't a Mac is refused as only a Mac's, never told
+to switch on a Commands tile that computer doesn't have."""
 
 import re
 

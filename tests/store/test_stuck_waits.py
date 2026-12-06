@@ -1,8 +1,5 @@
-"""Work an Atlas card owns that pauses on the user (a provider that stays down, a stall, too long
-a context, its step stretch, a Check-in, an allowance used up) makes that card stuck with a
-fix the engine carries out and Atlas's plain reason, never a bare wait the screen would have to
-word (`.scratch/card-system/spec.md` decision 7). A checkpoint it couldn't save is Atlas's own to
-pick up again (`test_resumes.py`), never a stuck card."""
+"""Work an Atlas card owns that pauses on the user makes that card stuck with a fix the engine
+carries out and Atlas's plain reason."""
 
 from contextlib import closing
 

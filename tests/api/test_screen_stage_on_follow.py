@@ -1,8 +1,6 @@
 """A window that follows a chat again (opening it, a reload) hears the cloud computer's stage the
-engine already holds for that chat with `screen.endings`, so its Cloud computer entry says Sleeping,
-or why it can't be used, before the engine's next change: the engine pushes only changes, and only
-to chats it told before. Without its page or task, so it never opens the Screen by itself; nothing
-for a chat the engine hasn't told since it started, whose stage would only be a guess."""
+engine already holds for that chat with `screen.endings`, so its Cloud computer entry says
+Sleeping, or why it can't be used, before the engine's next change."""
 
 import pytest
 
@@ -27,7 +25,6 @@ def named(fake_cloud_computer: FakeCloudComputer) -> None:
 
 
 def browsed(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """A chat whose computerUse helper opened Acme's pricing: its session."""
     session, _ = browse_heard(
         fake_openai, rpc, "Open Acme's pricing", ToolCall("OpenUrl", {"url": PRICING})
     )

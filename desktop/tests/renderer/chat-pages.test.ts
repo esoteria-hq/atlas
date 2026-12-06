@@ -1,5 +1,4 @@
-// The window keeps the newest pages of only the chats the user opened last: older ones let go,
-// here and in the page copy, so memory and the next launch don't grow with every chat opened.
+// The window keeps the newest pages of only the chats the user opened last; older ones let go.
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chatCopies, KEPT_CHAT_PAGES } from "../../src/renderer/api/chat-pages";

@@ -6,9 +6,8 @@ import Foundation
 struct FrontWindow {
     static let maxURLCharacters = 2000
 
-    /// The window the rep is in: the focused standard window, else the first standard one, never
-    /// a minimized one (old Atlas ADR-762). Picking by index lands on Chromium's 33 pt title strip,
-    /// and a minimized window still reports its last on-screen frame.
+    /// The window the user is in: the focused standard window, else the first standard one, never a
+    /// minimized one. Picking by index lands on Chromium's 33 pt title strip.
     let pictured: AXUIElement?
     let frame: CGRect?
     let title: String?
@@ -22,9 +21,10 @@ struct FrontWindow {
         let standard = candidates.filter {
             Accessibility.string($0, kAXSubroleAttribute) == kAXStandardWindowSubrole
         }
+        // A minimized window still reports its last on-screen frame, so it is never pictured.
         pictured = standard.first { !Accessibility.flag($0, kAXMinimizedAttribute) }
         frame = pictured.flatMap(Accessibility.frame)
-        // A minimized window still names what the rep has open; only its picture is withheld.
+        // A minimized window still names what the user has open; only its picture is withheld.
         named = pictured ?? standard.first
         title = named
             .flatMap { Accessibility.string($0, kAXTitleAttribute) }
@@ -44,10 +44,9 @@ struct FrontWindow {
         return done.wait(timeout: .now() + within) == .success ? read.frame : nil
     }
 
-    /// This process's first Accessibility message to an app takes 20 to 70 ms on a loaded Mac
-    /// (measured 2026-11-17; later ones take a few ms, still so 30 s on), longer than `frontmost`
-    /// waits for a window. So the helper sends that first one itself, off the key path: to the
-    /// front app as it starts (`warm(_:within:)`), and to each app as it comes to the front.
+    /// This process's first Accessibility message to an app takes 20 to 70 ms on a loaded Mac, longer
+    /// than `frontmost` waits, so the helper sends it itself, off the key path, as each app comes to the
+    /// front.
     static func warmEachFrontApp() {
         _ = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: nil

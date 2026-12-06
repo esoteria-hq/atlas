@@ -1,6 +1,5 @@
-"""An Outlook calendar change wakes Atlas once for what a person would see changed, as a Google one
-does (`test_calendar_series_changes`): Graph rewriting an event's changeKey wakes nothing, and a
-change to a series wakes Atlas once, not once per occurrence."""
+"""An Outlook calendar change wakes Atlas once for what a person would see changed, as a Google
+one does (`test_calendar_series_changes`)."""
 
 import time
 from contextlib import closing
@@ -83,7 +82,6 @@ def observed() -> list[str]:
 def started_quiet(
     rpc: Rpc, browser: TestClient, microsoft: FakeMicrosoft, model: FakeOpenAI
 ) -> str:
-    """Connected, with the calendar window's first read (which announces nothing) behind it."""
     microsoft.answer(
         "GET",
         "/me/calendarView/delta",

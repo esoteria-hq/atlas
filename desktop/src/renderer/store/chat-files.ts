@@ -1,14 +1,11 @@
-// The files on the rep's message, sent to the engine before its words: each in chunks of at most
-// 1 MiB, the most the engine takes at once, over the window's socket (`message_file.start`,
-// `.write`, `.finish` with its SHA-256), then named by the message (`prompt.submit`'s `file_ids`).
-// A send a dropped connection cuts off carries on from what arrived (`message_file.received`).
+// The files on the user's message, sent to the engine in chunks before its words.
 import { answerOf } from "../api";
 import type { MessageFileView } from "../../contract/generated";
 import { type EngineClient, EngineError } from "../api";
 import { mostBytesOf } from "../app/session/extras-words";
 import { sleep } from "../lib/timers";
 
-/** A file on one of the rep's messages: its id once the engine keeps it. */
+/** A file on one of the user's messages: its id once the engine keeps it. */
 export interface MessageFile {
   id: string | null;
   name: string;
@@ -22,10 +19,7 @@ export interface SentFiles {
   files: MessageFile[];
 }
 
-// The engine's `CHUNK_BYTES` (`atlas/store/message_files.py`): a 200 MB recording is 200 writes.
 const CHUNK_BYTES = 1024 * 1024;
-// How often, and how long apart, a send cut off by a dropped connection tries to carry on: about
-// a minute in all, while the window's socket redials.
 const RESUME_TRIES = 30;
 const RESUME_WAIT_MS = 2_000;
 
@@ -56,7 +50,7 @@ async function sendFile(
 ): Promise<MessageFile> {
   const most = mostBytesOf(file);
   if (file.size > most) throw new Error(`${file.name} is over ${most / (1024 * 1024)} MB.`);
-  // Held whole once, as WebCrypto's SHA-256 takes the whole file; each chunk is a view of it.
+  // WebCrypto's SHA-256 takes the whole file, so it is held whole once; each chunk is a view of it.
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { file_id } = await engine
     .once("message_file.start", {
@@ -76,9 +70,6 @@ async function sendFile(
   );
 }
 
-/** Send the chunk at `offset`; returns how much has arrived. When the connection drops, waits
- * for Atlas to be back and carries on from what arrived (`message_file.received`), so a long
- * recording isn't sent again from the start. Rejects with the engine's refusal. */
 async function sendChunk(
   engine: EngineClient,
   file_id: string,
@@ -99,7 +90,6 @@ async function sendChunk(
   }
 }
 
-/** How much of `file_id` arrived, or `offset` while Atlas still can't be asked. */
 async function arrived(engine: EngineClient, file_id: string, offset: number): Promise<number> {
   try {
     return (await engine.request("message_file.received", { file_id })).received;

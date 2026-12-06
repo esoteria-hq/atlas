@@ -1,11 +1,5 @@
-"""Every action `CodingAgent` keeps, through the chat socket with the
-pretend cloud computer and pretend GitHub: list (this chat's jobs or all, archived ones only when
-asked), find_by_pr, models, repositories, places, get with change counts, a follow-up's mode,
-rename, archive and unarchive, delete only after the user's yes, watch and adopt a job another
-chat launched, list_artifacts, a launch's starting_ref, model and secret_names, the coding agent's
-question coming back for a question card, the runaway notice, the GitHub connect card a launch on
-an unreachable Repository names, and a profile with only a Mac
-(docs/specs/2026-11-11-the-coding-agent-tool.md)."""
+"""Every action `CodingAgent` keeps, through the chat socket with the pretend cloud computer and
+pretend GitHub."""
 
 import base64
 import json
@@ -47,7 +41,6 @@ def _relay() -> None:
 
 
 def _chat(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, call_id: str = "launch") -> str:
-    """A new chat whose first turn makes one CodingAgent call: its session."""
     fake_openai.reply(coding_agent(arguments, call_id))
     fake_openai.reply("On it.")
     session = rpc.call("session.create")["session_id"]
@@ -56,7 +49,6 @@ def _chat(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, call_id: str = "la
 
 
 def _then(fake_openai: FakeOpenAI, rpc: Rpc, session: str, arguments: Json, call_id: str) -> Json:
-    """The chat's next turn makes one CodingAgent call; what it answered."""
     fake_openai.reply(coding_agent(arguments, call_id))
     fake_openai.reply("Done.")
     rpc.submit(session, "Go on.")
@@ -156,7 +148,6 @@ def test_get_says_change_counts_rename_is_verbatim_and_a_steer_reaches_the_runni
     [reply] = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/reply"]
     assert (reply["mode"], reply["text"]) == ("steer", "Keep the old cookie name.")
     assert "steered into its running turn" in steered["message"]
-    # Still the one job, never restarted.
     assert len([r for r in fake_cloud_computer.requests if r.path == "/coding/start"]) == 1
     bad = {"action": "reply", "job_id": job_id, "prompt": "x", "mode": "shout"}
     assert "not one of" in _then(fake_openai, rpc, session, bad, "bad")["error"]
@@ -188,8 +179,6 @@ def _both_told(
     job_id: str,
     summary: str,
 ) -> None:
-    """The job's run ends; the chat it is the run of and the chat watching it are each woken,
-    in whichever order."""
     commit(fake_cloud_computer.coding_checkout(job_id), {"fix.py": summary + "\n"}, "Fix it")
     fake_openai.reply("It's done.")
     fake_openai.reply("It's done.")
@@ -393,7 +382,6 @@ def test_on_a_profile_with_only_a_mac_a_job_runs_on_the_mac_and_get_reads_no_cou
         fake_openai.reply(coding_agent({"action": "get", "job_id": job_id}, "get"))
         fake_openai.reply("Done.")
         rpc.call("prompt.submit", {"session_id": session, "text": "Go on."})
-        # The Mac says how the job stands, as one does while it works: nothing changed yet.
         status = mac.next_ask()
         assert (status["method"], status["params"]) == ("coding.status", {"job_id": job_id})
         mac.answer(status, working(job_id))

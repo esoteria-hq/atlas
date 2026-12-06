@@ -1,11 +1,4 @@
-"""Task-bound Screen ownership and explicit human-step continuation receipts. A hand back that
-names its ask keeps how it ended (`screen.endings`), so the ask's card settles after a reload.
-Whatever it names, it ends the chat's pending hand-over: each website card it holds that the user
-sends themselves keeps the ending, and Atlas checks every page once, woken for it or told so by
-the waiting task the hand back carries on. The hand-over is kept in the profile
-(`store.screen_hand_overs`), so all of this holds after an engine restart too. A window that opens
-a chat again reads its Screen (`screen.state`): who holds the cloud computer, the hand-over its
-Hand back names, and whether a website card waits on it, so Take over or Hand back shows again."""
+"""Task-bound Screen ownership and explicit human-step continuation receipts."""
 
 from __future__ import annotations
 
@@ -77,8 +70,6 @@ def selected_task(
     return task
 
 
-# Atlas's Chrome runs hidden on the user's own computer: Take over shows its browser in a window
-# of its own there, so it has no Screen to stream.
 _NO_STREAM = (
     "Atlas's Chrome runs hidden on this computer and has no Screen to show here: Take over opens "
     "its browser in its own window."
@@ -93,15 +84,12 @@ def _computer(connection: RpcConnection) -> CloudComputer:
 
 
 def _screen_of(connection: RpcConnection, task: tasks.Task | None) -> str | None:
-    """The task whose Screen `task` uses: a computerUse Subagent's is its parent's."""
     return tasks.browser_owner(connection.database, task).id if task else None
 
 
 def _heard_in(
     connection: RpcConnection, session_id: str | None, task: tasks.Task | None
 ) -> str | None:
-    """The session that hears what the Screen is doing: the chat of the task whose Screen it is,
-    so a computerUse Subagent's Take over reaches the orb of the chat the user watches."""
     return tasks.browser_owner(connection.database, task).session_id if task else session_id
 
 
@@ -125,8 +113,6 @@ _DECLINED = (
     "step or find another way. If the task cannot proceed without it, send the user a brief "
     "message saying what is blocked, then stop and wait for their reply."
 )
-# Said on every way back: a helper told of a Skip reported a password box "empty" from its look
-# before the user typed (live run 2026-11-17-07-41-04-32650).
 _LOOK_AGAIN = (
     "Start by looking at the page again (read it, or take a screenshot) to see what they "
     "changed, and say nothing about the page or act on it before that look: what you saw before "
@@ -148,8 +134,7 @@ HANDED_BACK = {
         "the task. If you can't tell, ask the user whether they finished."
     ),
 }
-# A Skip once the user had taken the screen: a Skip worded only as a dismissed request,
-# when told after a Take over read as one never taken (live run 2026-11-16-20-25-09-31054).
+# A Skip once the user had taken the screen, worded so it never reads as a dismissed request.
 SKIPPED_AFTER_TAKING_IT = (
     "The user took the screen, then pressed Skip: they declined the step you asked for, and may "
     f"have changed the page while they held it. {_LOOK_AGAIN} {_DECLINED}"
@@ -174,9 +159,6 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
     computer = _computer(connection)
     heard_in = _heard_in(connection, params.session_id, task)
     screen = _screen_of(connection, task)
-    # A step the user never took the Screen for ends here alone: the cloud
-    # computer's Hand back would only check a page Atlas
-    # never gave up (cloud_computer/tests/test_hand_back_while_atlas_holds.py).
     took_it = _user_holds(connection, computer, heard_in, screen)
     if took_it:
         try:
@@ -189,9 +171,6 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
     now = connection.accounts.clock().timestamp()
     held: tuple[str, ...] = ()
     with transaction(database):
-        # The chat's hand-over ends here, given to this Hand back alone, whatever ask it names
-        # (the desktop names the newest thing that asked for the Screen): of two at once, the
-        # second finds none. Every card it held ends with it, kept under its chat, the cards'.
         if heard_in is not None and (ended := screen_hand_overs.handed_back(database, heard_in)):
             held = ended.asks
             for ask in held:
@@ -202,9 +181,6 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
             and params.ask not in held
             and not _sent_yourself(database, params.ask)
         ):
-            # Kept under the chat that shows the ask's card: a helper job's root is that chat's
-            # task. A card sent yourself that this Hand back didn't end keeps the ending of the
-            # one that did.
             screen_endings.keep(
                 database,
                 tasks.root(database, task).session_id,
@@ -212,7 +188,6 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
                 params.ending,
                 now=now,
             )
-        # Each card the user sent themselves now says how the Hand back ended it.
         connection.accounts.desk.restate(held)
     to_check = chat_wakes.sent_yourself(database, held)
     result = ScreenControlResult(holder="atlas", task_id=task.id if task else None)
@@ -235,8 +210,6 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
             )
             result.continuation = "queued" if admitted else "refused"
         if result.continuation == "queued" and current is not None:
-            # The task it carries on checks the pages the user sent themselves too, so no second
-            # turn starts beside it.
             checks = f" {card_wakes.sent_yourself_too(to_check)}" if to_check else ""
             told = (
                 SKIPPED_AFTER_TAKING_IT
@@ -249,8 +222,6 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
                 f"Hand back returned control for task {current.id}. {told}" + checks,
                 now=now,
             )
-    # Only the hand-over this Hand back ended wakes Atlas, once, to check the pages the user sent
-    # themselves: one already ended, or a card no hand-over holds, wakes nothing.
     if result.continuation == "not_waiting" and to_check:
         chat_wakes.after_sending_it_yourself(
             connection.agent, database, to_check, params.ending, now=now
@@ -262,14 +233,11 @@ async def hand_back(connection: RpcConnection, params: ScreenHandBackParams) -> 
 def _user_holds(
     connection: RpcConnection, computer: CloudComputer, heard_in: str | None, screen: str | None
 ) -> bool:
-    """Whether the user holds the Screen: their Take over kept in the chat's hand-over, or the
-    cloud computer's last word on the task (a demonstration or paused recording gives it them)."""
     handed = screen_hand_overs.of_session(connection.database, heard_in) if heard_in else None
     return (handed is not None and handed.holding) or computer.updates.holder(screen) == "user"
 
 
 def _sent_yourself(database: sqlite3.Connection, ask: str) -> bool:
-    """Whether `ask` is a website card the user chose to send themselves."""
     card = approvals.find_card(database, ask)
     return card is not None and card.problem == screen_hand_overs.DOING_IT_YOURSELF
 

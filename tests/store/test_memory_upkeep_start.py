@@ -32,7 +32,6 @@ def test_an_upgraded_profile_reads_only_what_its_chats_say_from_now(tmp_path: Pa
             "UPDATE messages SET created_at=? WHERE session_id=?",
             (time.time(), today_chat),
         )
-        # Asked of the marks themselves: today's reader reads columns this schema hasn't got yet.
         (past_the_marks,) = database.execute(
             "SELECT COUNT(*) FROM messages m LEFT JOIN memory_upkeep_read r"
             " ON r.session_id = m.session_id WHERE m.id > COALESCE(r.read_to, 0)"
@@ -40,8 +39,6 @@ def test_an_upgraded_profile_reads_only_what_its_chats_say_from_now(tmp_path: Pa
         assert past_the_marks == 3
 
         db.migrate(database)
-        # A chat the upkeep had begun reading keeps its progress, unread words and all, and so
-        # does one written in the last day, which the upkeep hadn't reached yet.
         unread = memory_upkeep.new_messages(database, DISCUSSIONS, budget=40_000, reply_chars=1_000)
         assert {m.session_id for m in unread} == {read_chat, today_chat}
         memory_upkeep.mark_read(database, {m.session_id: m.id for m in unread}, now=time.time())
@@ -54,7 +51,6 @@ def test_an_upgraded_profile_reads_only_what_its_chats_say_from_now(tmp_path: Pa
 
 
 def _old_chat(database: sqlite3.Connection, session: str) -> str:
-    """A chat written in the schema before the memory-upkeep upgrade."""
     database.execute(
         "INSERT INTO sessions(id,source,model,started_at,last_activity_at,message_count)"
         " VALUES(?,'chat','gpt-6-luna',1,1,1)",

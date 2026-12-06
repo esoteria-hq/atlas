@@ -1,10 +1,5 @@
 // What the fake engine's two heaviest first reads leave out when the desktop asks, as the engine
-// does: `execution.list` with `discussion: "newest"` lists each card's newest exchange (the user's
-// last message and what came after it) and how many earlier messages it left out, and with
-// `followups: "live"` each follow-up still going and the newest (atlas/api/executions.py
-// `_listed`); `routine.list` with `run_results: false` empties each run's result, its words in
-// `run_words`, and with `run_words: "start"` only the start of a finished run's
-// (atlas/api/routines.py `shown`), the rest in `routine.run_words`.
+// does.
 import {
   RPC_ERROR_CODES,
   type ExecutionCard,
@@ -17,7 +12,6 @@ import {
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
-/** Where the discussion's newest exchange starts: the user's last message, else its last. */
 function newestExchange(discussion: readonly HistoryMessage[]): number {
   const asked = discussion.flatMap((message, at) => (message.role === "rep" ? [at] : []));
   return asked.at(-1) ?? Math.max(discussion.length - 1, 0);
@@ -44,7 +38,6 @@ export function listedDiscussion(
   };
 }
 
-/** How much of a finished run's words a list asked for their start carries, as the engine's. */
 const START = 280;
 
 /** Every run's words whole: the ones a test gave, else its result, as the engine words a run with

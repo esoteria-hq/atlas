@@ -1,21 +1,5 @@
-"""Renewing a purchase of Atlas mailboxes on a Sales quote (`.scratch/stackless/spec.md`, Atlas
-mailboxes): a week before a placed order's mailboxes end, Atlas offers to keep them for more months
-(`offer`, from the order's own job, `mailbox_ends`), and while they haven't ended the rep can ask
-for that quote again whenever none is waiting (`asked_for`): one they dismissed, or whose Pay
-failed, never keeps them from being renewed. The renewal quote is a `sales.quote` card like
-any other: click-only, Pay held back while it is stale or more than the balance. Its lines are the
-order's Atlas mailboxes for the months the rep chooses (1, 3 or 12 on the card, `with_months`, or
-any number in words, `revised`) and, when those months reach into a year of their domains not yet
-paid for, its Mailbox domains for each such year. The supplier publishes no price check for
-renewing what it sold, so both are priced from the price list's dated entries in effect (config.yaml
-`price_list`: `instantly_mailbox_month`, `instantly_domain_year`), at the rep's price there, never
-by the model. It can be paid until the mailboxes end, unless a price it was priced with changes.
-
-Paying it (`pay`) sets the maximum aside, charges the months and domain years at once (never
-refunded), moves the mailboxes' end on and has the order's job follow the new end, in one write.
-Renewing at the supplier is not asking it anything: Instantly bills Esoteria monthly for the
-mailboxes until they are cancelled, so they stay as long as Atlas doesn't cancel them, which an end
-reached unrenewed does (`mailbox_ends`)."""
+"""Renewing a purchase of Atlas mailboxes on a Sales quote: a week before a placed order's
+mailboxes end, Atlas offers to keep them for more months."""
 
 import math
 import sqlite3
@@ -45,7 +29,6 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import APPROVALS
 
 CANT_PRICE = "Atlas can't price renewing its mailboxes right now: ask again in a few minutes."
-# A renewal quote's card's first line, Atlas's own.
 HEADING = "Renew your Atlas mailboxes"
 WAITS = (
     "A renewal quote for the user's Atlas mailboxes already waits on its card: the user renews them"
@@ -65,9 +48,8 @@ def offer(
     available: int,
     now: float,
 ) -> JsonObject | None:
-    """The renewal quote's payload for the order's mailboxes still the rep's (`live`), kept a
-    month more at today's prices, with the rep's `available` balance; None while the price list
-    prices no mailbox month or domain year today."""
+    """The renewal quote's payload for the order's mailboxes still the user's, a month more at
+    today's prices; None while the price list prices no mailbox month or domain year today."""
     renewing = _priced_at(prices, now)
     if renewing is None:
         return None
@@ -83,13 +65,13 @@ def offer(
 
 
 def with_months(payload: JsonObject, months: object) -> JsonObject:
-    """The renewal quote for `months` instead, at the prices it was made with (the card's months
-    buttons). Raises QuoteRefused for months that are not a whole number, 1 or more."""
+    """The renewal quote for `months` instead, at the prices it was made with. Raises
+    QuoteRefused for months that are not a whole number, 1 or more."""
     return _payload(payload["renewing"], paid_months(months), int(payload["balance"]))
 
 
 def waiting(database: sqlite3.Connection, order_id: str, ends_at: float) -> list[Card]:
-    """The renewal quotes for the order's end `ends_at` still waiting on the rep, or being paid."""
+    """The renewal quotes for the order's end `ends_at` still waiting on the user, or being paid."""
     found = (
         cards.find_card(database, offer.quote_id)
         for offer in atlas_mailbox_renewals.offers_for(database, order_id, ends_at)
@@ -108,13 +90,9 @@ def asked_for(
     prices: config.PriceList | None,
     now: float,
 ) -> list[Card]:
-    """The rep asked to renew their Atlas mailboxes: a fresh renewal quote, a card in their chat
-    beside the step `tool_call_id`, for each purchase whose mailboxes haven't ended and have no
-    renewal quote waiting, priced from the price list as Atlas's own a week out is, for `months`
-    (None: one). Raises QuoteRefused, for the model, when there is none to make: a renewal already
-    waits (`WAITS`), the mailboxes have ended or there are none (`ENDED`), months that aren't a
-    whole number, 1 or more, or
-    the price list prices none today."""
+    """A fresh renewal quote for each purchase whose mailboxes haven't ended and have none
+    waiting, for `months` (None: one). Raises QuoteRefused, for the model, when there is none to
+    make."""
     live = _live(database)
     if not live:
         raise QuoteRefused(ENDED)
@@ -144,9 +122,6 @@ def asked_for(
 
 
 def told_the_model(payload: JsonObject) -> JsonObject:
-    """What the renewal quote's step gives the model: `quoted`, its months and figures as priced
-    now, and `message`, which the step shows the rep too, so it leaves those to the card, whose
-    months change after."""
     renewing = cast(JsonObject, payload["renewing"])
     count, ends = int(renewing["mailboxes"]), day_of(float(renewing["ends_at"]))
     kept = months(int(payload["mailboxes"]["months"]))
@@ -162,7 +137,6 @@ def told_the_model(payload: JsonObject) -> JsonObject:
 
 
 def _live(database: sqlite3.Connection) -> list[tuple[Order, list[AtlasMailbox]]]:
-    """Each placed purchase with mailboxes that haven't ended, and those mailboxes."""
     by_order: dict[str, list[AtlasMailbox]] = {}
     for mailbox in atlas_mailboxes.mailboxes(database):
         if mailbox.state in atlas_mailboxes.LIVE:
@@ -186,9 +160,8 @@ def revised(
     available: int,
     now: float,
 ) -> JsonObject:
-    """The renewal quote as the rep's words changed its plan (`sales_quotes.plan_of`): only its
-    months, priced afresh at today's prices. Raises QuoteRefused, in the rep's words, for any
-    other change, or while Atlas can't price it."""
+    """The renewal quote with only its months changed, priced afresh at today's prices. Raises
+    QuoteRefused, in the user's words, for any other change, or while Atlas can't price it."""
     renewing = cast(JsonObject, payload["renewing"])
     if any(plan.get(step) for step in PLANNED) or plan.get("mailboxes") != renewing["mailboxes"]:
         raise QuoteRefused(
@@ -202,10 +175,9 @@ def revised(
 
 
 def pay(card: Card, using: Using) -> Card:
-    """The rep's Pay and renew on an approved (`sending`) renewal quote, in one write: its maximum
-    set aside, the months and domain years charged inside it, the mailboxes' end moved on (the
-    order's job following the new end) and the card done; or the card failed, nothing set aside,
-    when the balance no longer covers it or the mailboxes ended or were renewed meanwhile."""
+    """The user's Pay on an approved (`sending`) renewal quote, in one write; the card fails,
+    nothing set aside, when the balance no longer covers it or the mailboxes ended or were
+    renewed meanwhile."""
     database, now = using.database, using.clock().timestamp()
     payload = card.payload
     renewing = cast(JsonObject, payload["renewing"])
@@ -249,7 +221,6 @@ def _renewed(
     months: int,
     now: float,
 ) -> Renewal:
-    """Charge the renewal's lines and move the mailboxes' end on, inside the paying write."""
     domains = sorted({mailbox.domain for mailbox in live})
     charged = {step: int(line["most_cost"]) for step, line in lines.items()}
     for amount in charged.values():
@@ -278,13 +249,10 @@ def _renewed(
     return renewal
 
 
-class _NotRenewed(Exception):
-    """The mailboxes can't be renewed by this quote any more; the message says why."""
+class _NotRenewed(Exception): ...
 
 
 def _priced_at(prices: config.PriceList | None, now: float) -> JsonObject | None:
-    """A mailbox month's and a domain year's prices in effect on `now`'s day, as a renewal quote
-    keeps them; None while either has none."""
     today = datetime.fromtimestamp(now, UTC).date()
     mailbox = prices.price(MAILBOX_MONTH, today) if prices else None
     domain = prices.price(DOMAIN_YEAR, today) if prices else None
@@ -307,8 +275,6 @@ def _price(price: config.UnitPrice) -> JsonObject:
 
 
 def _payload(renewing: JsonObject, months: int, balance: int) -> JsonObject:
-    """The renewal quote renewing for `months`: its lines, total, the end it renews to, and the
-    balance it is shown with; payable until the mailboxes end."""
     lines = _lines(renewing, months)
     maximum = sum(int(line["most_cost"]) for line in lines)
     until = months_on(float(renewing["from"]), int(renewing["paid_months"]) + months)
@@ -326,8 +292,6 @@ def _payload(renewing: JsonObject, months: int, balance: int) -> JsonObject:
 
 
 def _lines(renewing: JsonObject, months: int) -> list[JsonObject]:
-    """The mailboxes for `months`, and their domains for each year those months reach into that
-    the months paid so far don't."""
     paid = int(renewing["paid_months"])
     years = math.ceil((paid + months) / 12) - math.ceil(paid / 12)
     prices = cast(JsonObject, renewing["prices"])

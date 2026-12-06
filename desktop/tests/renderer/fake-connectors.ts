@@ -1,8 +1,4 @@
-// A fake of what Atlas can reach, behind the Connectors sources: the connectors by shelf and where
-// each stands, a sign-in the test lands when it chooses (as an account, or none said), a pasted key
-// checked against the one the fake takes, a disconnect, and an Atlas that takes no files directly
-// (else a CSV and LinkedIn's file go to the fake engine: fake-rolodex.ts, fake-linkedin.ts). Every
-// change is recorded and kept, so the page reads it back as it would from Atlas.
+// A fake of what Atlas can reach, behind the Connectors sources; every change is recorded and kept.
 import type { Connector, ConnectorShelf } from "../../src/renderer/api/connectors";
 import type { AtlasSources } from "../../src/renderer/api/sources";
 
@@ -41,7 +37,7 @@ export class FakeConnectors {
     public shelves: ConnectorShelf[] = SHELVES,
   ) {}
 
-  /** The sign-in under way finishes in the rep's browser, as the account given, if any. */
+  /** The sign-in under way finishes in the user's browser, as the account given, if any. */
   land(account: string | null = null) {
     this.landing?.(account);
   }

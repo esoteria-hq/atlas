@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Retired: the hibernation image is no longer built and hibernation stays off
-# (docs/adr/2026-10-29-fast-wake-is-a-firecracker-trial-not-ec2-hibernation.md). Kept, unused.
+# Retired (docs/adr/2026-10-29-fast-wake-is-a-firecracker-trial-not-ec2-hibernation.md).
 # Run on a NEW, EMPTY Ubuntu 22.04 x86_64 image builder before normal provision.sh install.
 set -euo pipefail
 . /etc/os-release
@@ -29,8 +28,7 @@ apt-get update -q
 apt-get install -y ec2-hibinit-agent linux-aws acpid chrony
 printf '%s\n' 'server 169.254.169.123 prefer iburst minpoll 4 maxpoll 4' >/etc/chrony/conf.d/atlas.conf
 systemctl enable chrony
-# AWS's agent honors its persisted enablement semaphore without contacting IMDS. These images
-# are launched only with HibernationOptions.Configured; instance metadata stays disabled.
+# AWS's hibinit agent honors its persisted enablement semaphore without contacting IMDS.
 agent="$(command -v hibinit-agent)"
 grep -q 'hibernation-enabled' "$agent" || { echo 'Unsupported hibinit agent layout' >&2; exit 1; }
 install -d -m 0700 /var/lib/hibinit-agent

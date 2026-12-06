@@ -1,11 +1,4 @@
-// An empty new chat invites the user in (the user's ruling, 2026-11-17, option D of the new-chat
-// prototype): the orb, "What should we work on?" and the key to say it; at most two things from
-// their day, then four things Atlas can do. A press puts its words in the chat's box, unsent
-// (box-handle.ts): the user reads them and sends. Both are the day's starters Atlas wrote ahead
-// (`starters.today`, .scratch/personal-suggestions/spec.md, decision 6) once it has; until then
-// the next meeting that has not started first, then what stops Atlas, and the fixed lines only
-// when none will come (the model off, nothing written and nothing owed), never while Atlas writes
-// or owes them. Where Atlas wrote none from the day, the meeting and the stop stand alone.
+// An empty new chat's invitation; a press puts its words in the chat's box, unsent.
 import { useId } from "react";
 import type { StartersTodayResult } from "../../../contract/generated";
 import { useNeeds, needWords } from "../../api/needs";
@@ -29,15 +22,12 @@ import { useShortWindow } from "../../lib/use-window-height";
 import { useToday } from "../home";
 import { useBoxHandles } from "./box-handle";
 
-/** One thing to start with: its words, which go in the box, and the line under them saying
- * where it came from. */
 export interface Invite {
   icon: IconName;
   words: string;
   line: string;
 }
 
-/** One thing Atlas can do: its name, and the start of the words it puts in the box. */
 export interface CanDo {
   icon: IconName;
   words: string;
@@ -57,7 +47,6 @@ const FALLBACKS: readonly Invite[] = [
   },
 ];
 
-/** Four things Atlas can do, each the start of an ask the user finishes. */
 export const OR_TRY: readonly CanDo[] = [
   { icon: "research", words: "Research a company", starts: "Research " },
   { icon: "mail", words: "Draft an email", starts: "Draft an email to " },
@@ -65,14 +54,12 @@ export const OR_TRY: readonly CanDo[] = [
   { icon: "people", words: "Build a list", starts: "Build a list of " },
 ];
 
-/** What the day holds by rule: the next meeting that has not started and what stops Atlas. */
 interface DayFacts {
   next: { title: string; time: string } | null;
   stops: readonly { title: string }[];
 }
 
-/** The first of `meetings` (today's, in order) that has not started by `now`, as the row by rule
- * names it; null when none is to come. A meeting under way is never "your next meeting". */
+/** The first of today's `meetings` not started by `now`; null when none is to come. */
 export function nextToCome(
   meetings: readonly { title: string; start: string }[],
   now: number,
@@ -81,8 +68,7 @@ export function nextToCome(
   return coming ? { title: coming.title, time: clockOf(new Date(coming.start)) } : null;
 }
 
-/** At most two things from the user's day: their next meeting first, then the first thing that
- * stops Atlas, then `fallbacks` (the two that read their mail and pipeline). */
+/** At most two: the next meeting, then the first thing that stops Atlas, then `fallbacks`. */
 export function dayInvites(
   { next, stops }: DayFacts,
   fallbacks: readonly Invite[] = FALLBACKS,
@@ -104,9 +90,7 @@ export function dayInvites(
   return [...fromDay, ...fallbacks].slice(0, 2);
 }
 
-/** What a new chat offers: the starters Atlas wrote for the day, each part by rule where it has
- * none; the fixed lines only while Atlas has written none and owes none (it isn't writing them and
- * no call waits out an interval), so they never show before Atlas's own. */
+/** The day's written starters; the fixed lines only while Atlas has written none and owes none. */
 export function chatStarters(
   starters: StartersTodayResult,
   day: DayFacts,
@@ -130,7 +114,6 @@ export function NewChatInvite() {
   const headingId = useId();
   const dayId = useId();
   const tryId = useId();
-  // What stops Atlas, as Home's Stopping Atlas counts it: never a card a blocker holds (R70).
   const stops = items
     .filter((need) => need.when === "now" && !need.heldBy)
     .map((need) => ({ title: needWords(need).title }));
@@ -143,8 +126,6 @@ export function NewChatInvite() {
     next: nextToCome(today.left, now),
     stops,
   });
-  // Only what Atlas wrote is reported, shown once a visit and picked by click; never the lines by
-  // rule or the fixed ones.
   const written = new Map(
     [...shown.from_day.map(fromDayChip), ...shown.to_try.map(toTryChip)].map((chip) => [
       chip.ask,
@@ -152,7 +133,6 @@ export function NewChatInvite() {
     ]),
   );
   const pick = usePlaceReports(STARTERS_PLACE, [...written.values()]);
-  // The box takes focus as it takes the words.
   const put = (words: string) => void box?.put(words);
   return (
     <section

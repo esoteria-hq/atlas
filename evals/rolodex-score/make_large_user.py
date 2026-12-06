@@ -13,7 +13,6 @@ from large_user_mail import MEETINGS, NOISE, STORIES, Json, exchange
 
 OUT = Path(__file__).parent / "users" / "noor-largebook.json"
 
-# key, name, domain, kind, how many people there in all (the hand-written ones included)
 COMPANIES = [
     ("corvane", "Corvane", "corvane.com", "partner", 8),
     ("halvard", "Halvard Bank", "halvardbank.com", "partner", 7),
@@ -101,7 +100,6 @@ ROLES = {
     ],
 }
 
-# subject, their message, Noor's reply
 TEMPLATES = {
     "partner": [
         (
@@ -297,7 +295,6 @@ Zamora Zhang Zieliński Achebe Haugland Castellanos Deshmukh Echeverría Feldman
 Ishikawa Jovanović Kiplagat Lacroix Mwangi Nakashima Oyelaran Przybylski Rautio Sandoval Thorsen
 Uzoma Valdivia Whitaker Xiong Yeboah Zubiri""".split()  # noqa: SIM905 - a block of names reads easier than a list
 
-# key: name, address, company key. Every hand-written person, Noor's colleagues among them.
 HAND = {
     "zara": ("Zara Whitfield", "zara@ledgerline.io", "ledgerline"),
     "mateo": ("Mateo Alvarez", "mateo@ledgerline.io", "ledgerline"),
@@ -536,8 +533,6 @@ def ascii_word(text: str) -> str:
 
 
 def generated(rng: random.Random) -> tuple[dict[str, str], list[Json]]:
-    """Everyone not written by hand: each with one exchange with Noor, at a random time in the
-    last year."""
     taken = {name for name, _, _ in HAND.values()}
     hand_at = [company for _, _, company in HAND.values()]
     surnames = rng.sample(LAST, len(LAST))

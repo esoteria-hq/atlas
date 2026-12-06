@@ -21,9 +21,7 @@ type Done = Literal["did it", "asked", "told", "nothing"]
 
 @dataclass(frozen=True)
 class End:
-    """A row's end. `how` says how work that is done ended, and is None for every other ending;
-    `since` is when a waiting row began to wait; `task_id` and `run_id` name the work it started
-    and its last run, for `atlas trace show`."""
+    """A row's end; `how` is None unless its work is done."""
 
     ending: Ending
     why: str = ""
@@ -38,16 +36,12 @@ class End:
         return f"{head}: {self.why}" if self.why else head
 
 
-# What the work asked of the user, by what its wait needs of them (`waits.need`).
 _ASKED: dict[waits.Need, str] = {
     "approval": "a yes on its card",
     "question": "an answer to its question",
     "stuck": "the user's fix on its stuck card",
 }
 
-# How work whose run ended reads, by that run's Run outcome, when neither its wait nor its Results
-# already said: a card the user has (shown, or held for its moment) told them; a quiet end or a
-# refused card told them nothing.
 _BY_OUTCOME: dict[str, tuple[Ending, Done | None, str]] = {
     "card shown": ("done", "told", "its card was shown"),
     "card held": ("done", "told", "its card is held"),
@@ -60,7 +54,6 @@ _BY_OUTCOME: dict[str, tuple[Ending, Done | None, str]] = {
     "failed": ("failed", None, ""),
 }
 
-# The most of a Comeback's message its end repeats.
 _SAID_CHARS = 120
 
 type _Results = Callable[[], dict[str, list[str]]]
@@ -113,10 +106,8 @@ def _row(
             return End("asleep" if woke == 0 else "dropped", closed or "")
         case "admitted":
             if task_id is None and closed:
-                # Its work went with what held it: a Comeback's chat, deleted.
                 return End("dropped", closed)
             if task_id is None:
-                # A promise's settling, kept already admitted: a record with no work of its own.
                 return End("done", "kept as a record, with no work of its own", how="nothing")
             return _worked(database, task_id, now, results)
 
@@ -161,8 +152,6 @@ def _worked(database: sqlite3.Connection, task_id: str, now: float, results: _Re
 
 
 def _comeback_told(database: sqlite3.Connection, task_id: str) -> str:
-    """What a Comeback put in front of the user in its chat: its first words, a card it left
-    there, or both; "" for neither."""
     words = comebacks.said(database, task_id)
     carded = database.execute(
         "SELECT 1 FROM action_reviews WHERE task_id=? LIMIT 1", (task_id,)
@@ -175,7 +164,6 @@ def _comeback_told(database: sqlite3.Connection, task_id: str) -> str:
 
 
 def _first(words: str) -> str:
-    """The first words of a message a Comeback sent, cut at a whole word."""
     line = " ".join(words.split())
     if len(line) <= _SAID_CHARS:
         return line
@@ -183,8 +171,6 @@ def _first(words: str) -> str:
 
 
 def _results(database: sqlite3.Connection) -> dict[str, list[str]]:
-    """The Results each root task's work produced, helpers' included, by that task: what each
-    did, as What Atlas did words it."""
     done: dict[str, list[str]] = {}
     for entry in (*trail_cards.decided_cards(database), *trail_reviewed.receipts(database)):
         if entry.went_without_card and entry.task_id:

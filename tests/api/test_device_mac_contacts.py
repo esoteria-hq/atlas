@@ -49,9 +49,6 @@ def test_mac_contacts_find_asks_the_mac_and_gives_numbers_to_text(
 def test_a_number_without_its_country_is_read_in_the_users_region_not_the_macs(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """A Mac set to the US region, used by someone in India: a contact saved as "98765 43210" is
-    an Indian number, read in the user's region (their time zone's country), whatever an older
-    desktop made of it by the Mac's region."""
     config.save_rep_timezone("Asia/Kolkata")
     in_india = {
         **PRIYA,

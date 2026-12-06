@@ -1,5 +1,4 @@
-// Whether Home has greeted the user on this computer: a per-viewer convenience, kept in
-// localStorage. The one owner of its key (stored-values.json).
+// Whether Home has greeted the user on this computer; the one owner of its stored key.
 import { useState } from "react";
 import { keep, readKept } from "./kept";
 
@@ -12,15 +11,10 @@ export function useGreetedHere(): boolean {
   return greeted;
 }
 
-/** Home has greeted the user here. */
 export function rememberGreeted(): void {
   keep(GREETED, "1");
 }
 
-/** The greeting's draw for this part of the day (R124, D8): chosen when the part begins, or at
- * the first Home of the session, and kept for this window until the part of the day (or the
- * weekday) changes, so two visits a minute apart read the same. `moment` names the part:
- * "evening 2" is Tuesday's evening. */
 let drawn: { moment: string; draw: number } | null = null;
 
 export function greetingDraw(moment: string, choose: () => number = Math.random): number {
@@ -28,7 +22,6 @@ export function greetingDraw(moment: string, choose: () => number = Math.random)
   return drawn.draw;
 }
 
-/** For tests: forget the kept draw. */
 export function forgetGreetingDraw(): void {
   drawn = null;
 }

@@ -12,8 +12,6 @@ from atlas.store.sessions import DisplayMetadata, Message, add_message
 from atlas.store.waits import Wait
 from atlas.tool_names import current_name
 
-# Steps that only read the cloud computer's browser: cut off by a restart, they changed nothing
-# anyone sees, so they are simply read again rather than asked about.
 _READS_ONLY = frozenset(
     {"OpenUrl", "ReadPageElements", "ScrollPage", "GoBack", "ManageBrowserTabs"}
 )
@@ -26,7 +24,6 @@ async def reconcile(
     for call_id, name in step_reconciliation.pending_steps(database, task.id):
         result: dict[str, object] | None = None
         if task.toolset == "financial" and current_name(name) == "SubmitFinancialFindings":
-            # The one step of money research that writes: its findings row says whether it did.
             result = _findings(database, task)
         elif name in _READS_ONLY or task.toolset == "financial":
             result = {"error": "A restart cut this off; it only reads the page, so read it again."}
@@ -44,11 +41,9 @@ async def reconcile(
                 return "command"
             if answer.get("status") == "unknown":
                 return "reconciliation"
-            # The run hears how it ended here, so its following tells it nothing again.
             background_commands.heard(database, command_id, answer)
             result = answer
         else:
-            # A step that proposed a card: the card the task is bound to says how it ended.
             action = database.execute(
                 "SELECT approvals.summary,approvals.status,approvals.problem FROM approvals "
                 "JOIN action_reviews ON action_reviews.card_id=approvals.id "
@@ -95,8 +90,6 @@ async def reconcile(
 
 
 def _findings(database: sqlite3.Connection, task: tasks.Task) -> dict[str, object]:
-    """What a cut-off `SubmitFinancialFindings` did: recorded the findings, so the run hears
-    what the tool says; or nothing, so it submits them again."""
     if financial.submitted(database, task.session_id):
         return {"assessed": True}
     return {
@@ -106,8 +99,6 @@ def _findings(database: sqlite3.Connection, task: tasks.Task) -> dict[str, objec
 
 
 def _started(database: sqlite3.Connection, task: tasks.Task, call_id: str) -> dict[str, object]:
-    """What a `Task` a restart cut off (its wait, most likely) started: the Subagent,
-    still at work, whose result comes as a message; or nothing, so it is started again."""
     child = tasks.delegated(database, task.id + ":" + call_id)
     if child is None:
         return {"error": "A restart cut this off before the Subagent started; start it again."}

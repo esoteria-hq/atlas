@@ -1,4 +1,4 @@
-"""The rep's Gmail in every Compose eval: threads whose subjects and senders nearly collide, so
+"""The user's Gmail in every Compose eval: threads whose subjects and senders nearly collide, so
 picking the one on screen takes reading the screen, not the first search result."""
 
 from tests.fakes.google_data import Mail

@@ -1,7 +1,4 @@
-// Drawing Make's sites shelf and view in a test (FIX-SPEC-CODING-1): the jobs across chats answered
-// by the typed fixture or a refusal, the engine's job work answered from the fixture's summaries
-// (held until a test lets it go, refused, or given more of the work), and a picture's bytes given or
-// refused.
+// Drawing Make's sites shelf and view in a test.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,20 +10,20 @@ import { EngineContext } from "../../src/renderer/api/engine-context";
 import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
 import { createNavigator, type Navigator, NavigatorContext } from "../../src/renderer/store/nav";
 
-// tests/outside_words.json lists more words for the sites; without it, only these.
 const LISTS = join(__dirname, "../../../tests/outside_words.json");
 const LISTED = existsSync(LISTS)
   ? (JSON.parse(readFileSync(LISTS, "utf8")) as { words: { sites: string[] } }).words.sites
   : [];
 
-/** C1-R7's words no string of the sites may say. */
 export const BANNED = new RegExp(
   `\\b(${["coding", "code", "repo", "repository", "branch", "PR", "pull request", "commits?", "merge", "deploy", "live", "host", "claude", "codex", "copilot", ...LISTED].join("|")})\\b`,
   "i",
 );
 
-/** How the engine answers a job's work: `held` until it settles, `refused` for these ids, and
- * `works` for more of a job's work than its summary (its card's fields, its entries, its commits). */
+/**
+ * `held` until it settles, `refused` for these ids, and `works` for more of a job's work than its
+ * summary.
+ */
 export interface JobWork {
   held?: Promise<unknown>;
   refused?: readonly string[];
@@ -36,7 +33,6 @@ export interface JobWork {
   >;
 }
 
-/** The engine's reads, counted: `coding_job.work` answers each job's summary from `summaries`. */
 export function fakeJobEngine(summaries: Record<string, string> = {}, work: JobWork = {}) {
   const reads: string[] = [];
   const engine = {
@@ -67,7 +63,7 @@ export function fakeJobEngine(summaries: Record<string, string> = {}, work: JobW
   return { engine, reads };
 }
 
-/** Sources whose `fileBytes` gives four bytes, or refuses with `bytes` false; reads counted. */
+/** `fileBytes` gives four bytes, or refuses with `bytes` false; reads counted. */
 export function pictureSources(bytes = true) {
   const asked: string[] = [];
   const sources = new Proxy(
@@ -126,8 +122,7 @@ export function drawSites(
   return { ...drawn, reads, client, navigator };
 }
 
-/** Whether anything matching `selector` was ever in `container`, from now on: what is there now and
- * everything added under it since, however briefly. */
+/** Whether anything matching `selector` was ever in `container` from now on, however briefly. */
 export function everDrawn(container: Element, selector: string): () => boolean {
   let seen = container.querySelector(selector) !== null;
   const look = (records: MutationRecord[]) => {
@@ -144,7 +139,6 @@ export function everDrawn(container: Element, selector: string): () => boolean {
   };
 }
 
-/** A promise a test lets go of when it chooses. */
 export function gate(): { held: Promise<void>; release: () => void } {
   let release = () => {};
   const held = new Promise<void>((done) => {

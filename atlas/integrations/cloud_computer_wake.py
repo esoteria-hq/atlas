@@ -54,16 +54,12 @@ class MachineWake:
         self.admission: Callable[[ComputerUsage], None] | None = None
         self.authority: RecoveryAuthority | None = None
         self._woken: list[Callable[[], None]] = []
-        # The early wake under way: asking the broker (`_early`), then following a start it set off.
         self._ahead: asyncio.Task[object] | None = None
         # How often the machine broker was seen starting the cloud computer, counted as a wake
         # first finds it starting: its release changes only across a start.
         self.starts = 0
-        # The state the machine broker's last wake, or status an early wake followed, gave.
         self._state: ComputerLifecycle | None = None
-        # When a presence report last asked the machine broker, and what it answered.
         self._presence: tuple[float, PresenceAnswer] | None = None
-        # How many steps' wakes are following a start to ready now (`_ready`).
         self._readying = 0
 
     @property
@@ -94,8 +90,6 @@ class MachineWake:
             self._tell(session_id, ComputerUpdate(status.state, reason=status.reason or None))
 
     def _start_followed(self) -> ComputerLifecycle | None:
-        """The stage of the start a wake of the engine's own (a step's, or the early wake)
-        follows now; None when none does."""
         under_way = self._readying > 0 or self._waking_ahead()
         return self._state if under_way and self._state in WAKING else None
 
@@ -148,9 +142,6 @@ class MachineWake:
         return answer
 
     def _since(self, last: PresenceAnswer) -> PresenceAnswer:
-        """What a report within a minute of `last` answers, asking nothing: the refusal again,
-        or the one a start `last` followed ended in (the stage the broker last gave), else too
-        soon, the computer awake or a start still under way."""
         if last.action == "refused":
             return last
         ended = _PRESENCE_ANSWERS[self._state] if self._state is not None else None
@@ -165,15 +156,10 @@ class MachineWake:
         return self._awake_at is not None and self._clock() - self._awake_at < 60
 
     async def _early(self, reason: str, session_id: str) -> PresenceAnswer:
-        """The early wake: `ahead`, and a start it sets off told to `session_id` and every
-        session told before, stage by stage until it ends, in the background (`_follow`). What
-        the gate did, logged and never raised: a wake that breaks is refused."""
         under_way = self._state in WAKING
         try:
             waking = await self.ahead(reason)
         except Exception:
-            # `ahead` checks the month's hours before admission, so an allowance refusal here is
-            # rare; whatever it is, a guess never fails the run.
             logger.exception("early wake (%s) didn't start", reason)
             return PresenceAnswer("refused", "unavailable")
         logger.info("early wake (%s): %s", reason, waking.state)
@@ -192,12 +178,6 @@ class MachineWake:
             logger.exception("early wake (%s) lost track of its start", reason)
 
     async def _follow(self, reason: str, session_id: str, waking: Waking) -> None:
-        """Tell `session_id` each stage of the start the early wake set off (`waking`), read from
-        the broker's status, never starting it again, until the start ends: ready, or why it
-        can't wake. A status read that says sleeping has met the machine booted still holding
-        the idle sleep it went to sleep with (the service keeps it on its disk): this wake set
-        the start off, so it releases the hold with one more wake, as a step's wake would. A
-        step's own wake meanwhile tells its own stages as before."""
         told: Waking | None = None
         released = False
         deadline = self._clock() + 600
@@ -320,14 +300,12 @@ class MachineWake:
             self._tell(session_id, ComputerUpdate("ready", reason=waking.reason or None))
 
     def _seen(self, waking: Waking) -> Waking:
-        """`waking`, a start counted when it is the first answer of one."""
         if waking.state in WAKING and self._state not in WAKING:
             self.starts += 1
         self._stage(waking.state)
         return waking
 
     def _stage(self, state: ComputerLifecycle) -> None:
-        """The machine broker said `state`; ready, whoever asked, tells every `when_woken`."""
         self._state = state
         if state == "ready":
             for woken in self._woken:

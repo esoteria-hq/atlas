@@ -1,9 +1,5 @@
-// The desktop's own log on this computer: a line per console call in main and each warning and
-// error a window logs, in $ATLAS_HOME/logs/desktop.log, rotated by size (old Atlas's lesson: a
-// hand-launched app that logged nothing left an evening to rebuild from the system's log). It
-// stays on this computer until the user saves a debug report (debug-report.ts), and is emptied at
-// sign-out, so it is only ever the signed-in user's; credentials are scrubbed before it is written
-// or an error beat leaves.
+// The desktop's own log ($ATLAS_HOME/logs/desktop.log, rotated by size), emptied at sign-out so it
+// is only ever the signed-in user's; credentials are scrubbed before it is written.
 import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { inspect } from "node:util";
@@ -12,7 +8,6 @@ import { atlasHome } from "./atlas-home";
 import { readConnection } from "./connection";
 import { scrubLog } from "./log-redaction";
 
-/** Hears an error line and the window's page that logged it; null for main's own. */
 export type ErrorListener = (text: string, from: WebContents | null) => void;
 
 export interface LogFileOptions {
@@ -33,7 +28,6 @@ const DEFAULTS: LogFileOptions = {
 
 export class LogFile {
   private readonly options: LogFileOptions;
-  /** Told each error line, as it is written, and the window's page that logged it. */
   private readonly errorListeners = new Set<ErrorListener>();
 
   constructor(
@@ -122,7 +116,6 @@ export function startLogFile(): LogFile {
   return log;
 }
 
-/** A window's warnings and errors, to the log too. */
 export function logWindow(log: LogFile, contents: WebContents): void {
   contents.on("console-message", (event) => {
     if (event.level === "warning" || event.level === "error") {

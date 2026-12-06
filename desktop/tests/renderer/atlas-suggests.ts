@@ -1,6 +1,4 @@
-// What Atlas suggests asking on each kind of page in a test (the sources' `suggestAsks`, as
-// `page.suggest` answers): the suggestions given for the page's kind, none for any other, each
-// page asked noted in `asked`.
+// What Atlas suggests asking on each kind of page in a test, each page asked noted in `asked`.
 import type { AskChip, PageRef, SuggestAsks } from "../../src/renderer/api/page-ask";
 
 export function atlasSuggests(byKind: Record<string, readonly AskChip[]>) {

@@ -35,7 +35,6 @@ from tests.waits import quiet_for, until
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -47,20 +46,13 @@ def app_options() -> dict[str, Any]:
 @dataclass(frozen=True)
 class CheckCase:
     id: str
-    # The item's Next check, minutes after 03:00.
     due: int
-    # Each clock move (minutes after 03:00) and whether the check has run by then, counted.
     moves: tuple[tuple[int, int], ...]
-    # What each check run does: quiet, a card, a question, or a failure.
     does: tuple[Literal["quiet", "card", "ask", "fail"], ...] = ("quiet",)
-    # What the user did before the check came due: paused, stopped or closed its item.
     before: str = ""
-    # After the moves: the item's tracking and its Next check, minutes after the last move (None:
-    # none), and the cards on it.
     monitoring: str = "active"
     next_check_in: float | None | Literal["kept"] = "kept"
     cards: int = 0
-    # The item's one stuck card for checks whose failure repeats.
     stuck: int = 0
 
 
@@ -161,7 +153,6 @@ def _check_does(fake: FakeOpenAI, item: str, does: str) -> None:
 
 
 def users_change(fake: FakeOpenAI, rpc: Rpc, item: str, how: str) -> None:
-    """The user, in their chat, closes the item or pauses or stops following it."""
     session = rpc.call("session.create")["session_id"]
     if how == "closed":
         change = {"action": "resolve", "id": item, "resolution": "fulfilled", "evidence": "Paid."}
@@ -182,13 +173,10 @@ def card_on(rpc: Rpc, item: str) -> Json | None:
 
 @pytest.fixture
 def check_passes(monkeypatch: pytest.MonkeyPatch) -> Passes:
-    """The passes that start each due Next check."""
     return Passes(monkeypatch, "atlas.proactive.next_check_wakes.start_due")
 
 
 def settled(check_passes: Passes, rpc: Rpc) -> None:
-    """Two whole passes since the clock moved have had their chance to start a check, and what
-    they started has run: a check started twice shows in the count after."""
     check_passes.wait(more=3)
     until(lambda: nothing_running(rpc))
 
@@ -229,25 +217,16 @@ def test_an_items_next_check_runs_at_its_time(
     stuck = [c for c in on_it if c["origin"]["kind"] == "follow" and c["stuck_fix"] == "try_again"]
     assert len(stuck) == case.stuck, on_it
     assert [c["origin"]["kind"] for c in on_it if c not in stuck] == ["check"] * case.cards, on_it
-    # A check's card goes straight to the user, and its failure retries by itself: no
-    # Coordinator is asked about either.
     assert not any(is_coordinator_call(each) for each in fake_openai.side_requests)
-
-
-# The tidy-up.
 
 
 @dataclass(frozen=True)
 class ActCase:
     id: str
-    # What the check does when it comes due: a result card or a question.
     does: Literal["card", "ask"]
-    # The user's acts on its card, in order: an execution.attention action, `stop` (Stop on its
-    # work) or `bring_back` (What Atlas did's Bring back); one refused ends with `!words`.
     acts: tuple[str, ...]
     runs: int
     monitoring: str
-    # Words the last check's request holds, saying why it ran.
     told: str = ""
 
 
@@ -325,7 +304,6 @@ def test_the_users_acts_on_a_checks_card(
     fake_openai.reply("Nothing has changed; stay quiet.", when=is_check)
     clock.now = start + timedelta(minutes=60)
     card = until(lambda: nothing_running(rpc) and card_on(rpc, item))
-    # The user acts a few minutes after the card came, never in the check's own second.
     clock.now += timedelta(minutes=5)
     for act in case.acts:
         name, _, refused = act.partition("!")
@@ -344,7 +322,6 @@ def test_the_users_acts_on_a_checks_card(
             assert refused and refused in str(error), (act, error)
         else:
             assert not refused, f"{act} was not refused"
-    # The scheduler's next look.
     clock.now += timedelta(minutes=1)
     if case.runs > 1:
         until(lambda: checks_run(fake_openai, item) >= case.runs and nothing_running(rpc))
@@ -356,9 +333,6 @@ def test_the_users_acts_on_a_checks_card(
         last = [body for body in fake_openai.requests if is_check(body)][-1]
         assert case.told in str(last["input"]), str(last["input"])[:3000]
     assert not any(is_coordinator_call(each) for each in fake_openai.side_requests)
-
-
-# A Next check that came while nothing ran: the engine was off.
 
 
 @pytest.mark.parametrize("overdue_hours", [1, 39])
@@ -373,7 +347,6 @@ def test_an_overdue_next_check_starts_a_wake_up_at_the_next_pass_with_no_round(
     strand(item, (clock() - timedelta(hours=overdue_hours)).timestamp())
     fake_openai.reply("Nothing has changed; stay quiet.", when=is_check)
 
-    # 03:01, night: no round comes, and none is needed.
     clock.now += timedelta(minutes=1)
 
     until(lambda: checks_run(fake_openai, item) == 1 and nothing_running(rpc))

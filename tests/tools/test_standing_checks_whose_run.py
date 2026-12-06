@@ -1,6 +1,5 @@
-"""Only the user's own words change their standing checks, as memory: a run someone else's message
-or Atlas itself started (a round, a Wake-up) reads HEARTBEAT.md and never adds or takes a check
-out, so a message it reads can't change what the user asked Atlas to watch."""
+"""Only the user's own words change their standing checks: a run someone else's message or Atlas
+itself started never adds or takes one out."""
 
 import json
 from contextlib import closing

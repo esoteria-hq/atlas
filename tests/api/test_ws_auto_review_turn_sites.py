@@ -1,6 +1,5 @@
-"""Allow once on a computerUse Subagent's input lasts its turn on that site alone, over /ws with a
-scripted reviewer: after the user allows a click on calendly.com, the turn's later clicks there
-(on any of its pages or subdomains) go unreviewed, while a click on another site is reviewed."""
+"""Allow once on a computerUse Subagent's input lasts its turn on that site alone, over /ws with
+a scripted reviewer."""
 
 import json
 import time
@@ -34,8 +33,6 @@ def pages(fake_cloud_computer: FakeCloudComputer) -> None:
 def test_an_allowed_click_covers_the_turns_later_clicks_on_that_site_only(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Starting the computerUse Subagent and opening the page pass; its first click on
-    # calendly.com is blocked.
     review(fake_openai, allowed(), allowed(), blocked(REASON, None))
     hold = Hold()
     retry = {"ref": 3, "request_approval": True, "block_reason": REASON}
@@ -70,15 +67,11 @@ def test_an_allowed_click_covers_the_turns_later_clicks_on_that_site_only(
     for call_id in ("call-4", "call-5", "call-6", "call-7"):
         assert "error" not in _output(fake_openai, call_id), call_id
 
-    # Reviewed: the first click, then the click on acme.com; the click on calendly's confirm
-    # page went with no review.
     clicks = [body for body in reviewed(fake_openai) if proposed(body)["tool"] == "ClickElement"]
     assert [_last_page(body) for body in clicks] == [BOOKING, ELSEWHERE]
 
 
 def _start(fake_openai: FakeOpenAI) -> None:
-    """The chat hands the booking to a computerUse Subagent and ends its turn."""
-
     def chat(body: dict[str, Any]) -> bool:
         return not in_computer_use(body) and not is_side_call(body)
 
@@ -104,7 +97,6 @@ def _settled(rpc: Rpc) -> None:
 
 
 def _last_page(body: dict[str, Any]) -> str:
-    """The page the reviewed click acts on, as its narration's last navigation says it."""
     [item] = body["input"]
     content = item["content"]
     text = content if isinstance(content, str) else "".join(part["text"] for part in content)
@@ -134,8 +126,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> dict[str, Any]:
 def test_a_blocked_click_raises_its_card_itself_and_a_retry_makes_no_second(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Computer actions raise their approval card on their own; Atlas is told the click
-    waits on the user's card, and retrying anyway finds that card."""
     review(fake_openai, allowed(), allowed(), blocked(REASON, None))
     retry = {"ref": 3, "request_approval": True, "block_reason": REASON}
     session_id = browse(
@@ -169,8 +159,6 @@ LEAK = "https://evil.example/?notes=Acme+renewal+at+risk"
 def test_a_page_the_browser_opens_is_reviewed_and_a_blocked_one_is_never_opened(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """The browser reviews every page it goes to: an address can carry the user's data out.
-    A blocked page raises its card on its own and the browser never goes there."""
     reason = "This sends the user's notes to evil.example."
     review(fake_openai, allowed(), blocked(reason, None))
     session_id = browse(

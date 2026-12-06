@@ -1,15 +1,12 @@
-// Where a link leads in the main window (old Atlas apps/desktop/src/renderer/views/atlas/
-// TrailScreen.tsx `open`): a Trail record's, or a source's. A link to a page not in Atlas yet leads
-// nowhere, so what offers it stays disabled; each page joins here as it is ported.
+// Where a link leads in the main window: a Trail record's, or a source's.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/TrailScreen.tsx `open`.
 import type { Link } from "../../api/trail";
 import type { Section } from "./nav";
 import type { NavOpts } from "./nav-stack";
 import { useNavigator } from "../../store/nav";
 
-/** The Trail's id for a file open beside its list. */
 export const trailIdOfFile = (fileId: string) => `f:${fileId}`;
 
-/** The file a Trail id opens, or null when it opens none. */
 export const fileOnTrail = (id: string | null) => (id?.startsWith("f:") ? id.slice(2) : null);
 
 export function placeOf(link: Link): { section: Section; opts?: NavOpts } | null {
@@ -37,7 +34,6 @@ export function placeOf(link: Link): { section: Section; opts?: NavOpts } | null
   }
 }
 
-/** Following links: whether one leads anywhere yet, and going there. */
 export function useLinks() {
   const navigator = useNavigator();
   return {

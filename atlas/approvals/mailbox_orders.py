@@ -1,26 +1,4 @@
-"""Buying a paid Sales quote's Atlas mailboxes, exactly once (`.scratch/stackless/spec.md`, Paying
-and settling). Right after Pay and start sets the quote's maximum aside (`sales_quotes.pay`),
-`order` orders the quote's pre-warmed domains, with the mailboxes made on them, in the rep's
-Atlas-supplied Instantly workspace. Placed: each mailbox is recorded (`store.atlas_mailboxes`),
-ending the months paid for after Pay, its months and domain years charged inside the quote's hold
-at the supplier's price in the same write, once (never past the quote's lines, never refunded when
-the work stops), and its sending account named for the rep, so its emails go out in the rep's
-name; nothing after that write, naming included, turns it back into a lost order. Refused: nothing
-is bought or charged. Its answer lost (cut off, a 5xx): the order is unknown, its quote's hold
-stays (`unsettled`), and each look (`look_again`) reads the workspace's orders: found, it was
-placed; lacking it `ABSENT_LOOKS` looks in a row, a minute apart, it is proven absent and asked
-once more, never ordered twice. That second ask refused (its domains sold: perhaps by the first
-ask, which the orders didn't list yet) is unknown again, looked for as before; proven absent once
-more, it is looked for slowly (`LOOK_SLOWLY_AFTER`), its hold kept, until `LOOKED_FOR` after it
-was first asked, found then (recorded and charged at its quote's price check) or else failed. A
-quote the last process paid without beginning its order is ordered at start the same way
-(`settle_interrupted`), looked for first. The task that paid hears how it went in the card's
-words.
-
-The receipt's mailbox lines and when the mailboxes end are `bought`. Bought mailboxes are getting
-ready until the workspace lists them ready to send (`mailbox_readiness`, first looked at
-`READY_LOOK_AFTER` from placing); a renewal quote's mailbox lines are what it renewed
-(`mailbox_renewals`), and the order's own job follows them to their end (`mailbox_ends`)."""
+"""Buying a paid Sales quote's Atlas mailboxes, exactly once."""
 
 import calendar
 import logging
@@ -45,18 +23,14 @@ from atlas.store.users_name import users_name
 
 logger = logging.getLogger(__name__)
 
-# How long after an answer was lost Atlas looks for the order among the supplier's, in seconds.
+# Seconds after an answer was lost before Atlas looks for the order among the supplier's.
 LOOK_AGAIN_AFTER = 60.0
-# An unknown order is asked of the supplier at most this often in all, and asked again (or given
-# up) only once this many looks in a row, `LOOK_AGAIN_AFTER` apart, lack it among its orders.
 MOST_ASKS = 2
 ABSENT_LOOKS = 3
-# An order asked `MOST_ASKS` times and still not listed is looked for this often, until this long
-# after it was first asked, before it is given up, in seconds.
 LOOK_SLOWLY_AFTER = 15 * 60.0
 LOOKED_FOR = 24 * 3600.0
-# How long after an order is placed, and then how often, its mailboxes' readiness is looked at
-# while any of them is getting ready, in seconds.
+# Seconds after an order is placed, and then between looks, that its mailboxes' readiness is looked
+# at.
 READY_LOOK_AFTER = 60.0
 _LOST = (
     " The mailbox order's answer was lost, so Atlas is checking whether it went through before it"
@@ -70,15 +44,11 @@ _STILL_LOOKING = (
 
 @dataclass(frozen=True)
 class Bought:
-    """What a quote's mailbox order bought: its mailboxes and what they and their domains were
-    charged; for a renewal quote, what it renewed (`renewal`)."""
-
     order: atlas_mailboxes.Order | None
     mailboxes: list[AtlasMailbox]
     renewal: Renewal | None = None
 
     def line(self, step: str, quoted: int) -> JsonObject:
-        """The receipt's line for the quote's Atlas mailboxes or Mailbox domains."""
         renewal = self.renewal
         if step == "mailboxes":
             found = renewal.mailboxes if renewal else len(self.mailboxes)
@@ -121,14 +91,12 @@ def bought(database: sqlite3.Connection, quote_id: str) -> Bought:
 
 
 def unsettled(database: sqlite3.Connection, quote_id: str) -> bool:
-    """Whether the quote's mailbox order is still being asked, or unknown: it can't settle yet."""
     return atlas_mailboxes.unsettled(database, quote_id)
 
 
 def settle_interrupted(database: sqlite3.Connection) -> None:
-    """At start: an order the last process was still asking is unknown, looked for at once; so is
-    the order of each quote it paid (its hold open) whose Atlas mailboxes it never began to order,
-    never asked yet, so it is ordered once it is proven absent."""
+    """At start: an order the last process was still asking, or never began for a quote it paid,
+    is unknown and looked for at once, so it is ordered only once proven absent."""
     atlas_mailboxes.settle_interrupted(database, look_at=0.0)
     workspace = atlas_supplied_connection(database, instantly_orders.PROVIDER)
     for quote_id in atlas_balance.open_holds(database):
@@ -148,9 +116,8 @@ def settle_interrupted(database: sqlite3.Connection) -> None:
 
 
 async def order(card: Card, using: Using) -> Card:
-    """Order the paid (`sent`) quote's Atlas mailboxes, once; the card as it then stands, its
-    words saying how the order went. A card that isn't paid, buys none or ordered already is
-    left as it is."""
+    """Order the paid (`sent`) quote's Atlas mailboxes, once; the card as it then stands. A card
+    that isn't paid, buys none or ordered already is left as it is."""
     part = card.payload.get("mailboxes")
     if card.status != "sent" or not part:
         return card
@@ -172,7 +139,7 @@ async def order(card: Card, using: Using) -> Card:
     try:
         words = await _ask(using, reach, made, now)
     except Exception:
-        # Whatever went wrong, the order may have been placed: it is looked for before any retry.
+        # Whatever went wrong, the supplier may have placed the order.
         logger.exception("ordering Atlas mailboxes for quote %s failed", card.id)
         words = _lost(using, made, now)
     return told(database, card, words)
@@ -180,9 +147,7 @@ async def order(card: Card, using: Using) -> Card:
 
 async def look_again(using: Using) -> None:
     """Look for each unknown order due now among the supplier's orders: found, it was placed;
-    proven absent, ask it again (once), else it failed. One whose look fails is looked for later,
-    as is one whose look lacks it, until enough looks have. An order whose quote's chat was
-    deleted is looked for all the same: only the card's words go with the chat."""
+    proven absent, it is asked again once, else it failed."""
     database, now = using.database, using.clock().timestamp()
     for made in atlas_mailboxes.due(database, now):
         reach = atlas_supplied(using)
@@ -196,7 +161,6 @@ async def look_again(using: Using) -> None:
             _later(using, made, now)
             continue
         except Exception:
-            # The recovery look goes on: the order is looked for again later.
             logger.exception("looking for Atlas mailbox order %s failed", made.id)
             _later(using, made, now)
             continue
@@ -207,9 +171,6 @@ async def look_again(using: Using) -> None:
 async def _looked_for(
     using: Using, reach: Reach, made: atlas_mailboxes.Order, now: float
 ) -> str | None:
-    """How the unknown order turned out, read from the supplier's orders (ours by their domains,
-    each sold once); None while it isn't known yet: its mailboxes not listed yet, or too few looks
-    lacking it to prove it absent."""
     listed = await reach.call(lambda key: instantly_orders.orders(reach.http, key))
     ours = {placed.domain for placed in listed if not placed.cancelled}
     present = [domain for domain in made.domains if domain in ours]
@@ -227,15 +188,13 @@ async def _looked_for(
         again = atlas_mailboxes.ask_again(using.database, made.id)
         return await _ask(using, reach, again, now) if again else None
     if now < made.asked_at + LOOKED_FOR:
-        # Asked as often as it may be and still not listed, it may yet be: the supplier's list
-        # can lag. Looked for slowly meanwhile, its hold kept, before it is given up.
+        # The supplier's list can lag: an order not listed yet may still have been placed.
         atlas_mailboxes.unknown(using.database, made.id, look_at=now + LOOK_SLOWLY_AFTER)
         return _STILL_LOOKING if looks == ABSENT_LOOKS else None
     return _failed(using.database, made, "the order never went through")
 
 
 async def _ask(using: Using, reach: Reach, made: atlas_mailboxes.Order, now: float) -> str:
-    """Place the order with the supplier; the words for how it went."""
     try:
         answer = await reach.call(lambda key: instantly_orders.place(reach.http, key, made.domains))
     except ProviderError as error:
@@ -251,9 +210,7 @@ async def _ask(using: Using, reach: Reach, made: atlas_mailboxes.Order, now: flo
 
 
 def _refused(using: Using, made: atlas_mailboxes.Order, now: float, why: str) -> str:
-    """The supplier refused the order: nothing bought, it failed. Refusing a second ask, though,
-    may be the first ask's doing (its domains sold to it, its order not yet listed): it is unknown
-    again, looked for as before, and fails only once proven absent."""
+    """Refusing a second ask may be the first ask's doing: its domains sold, not yet listed."""
     if made.attempts > 1:
         logger.warning("Atlas mailbox order %s was refused again; looking for it", made.id)
         _later(using, made, now)
@@ -268,15 +225,10 @@ async def _placed(
     mailboxes: list[Mailbox],
     answer: Order | None,
 ) -> str:
-    """Record the mailboxes the order bought and charge them, once, in the same write: at the
-    supplier's price in its `answer` (the price check's, for an order found later), never past
-    the quote's lines; then name them for the rep. The words for it; none for an order recorded
-    placed already, which nothing charges again."""
     database, now = using.database, using.clock().timestamp()
     lines = {str(line["step"]): line for line in _lines_of(database, made)}
     domains = [domain for domain in made.domains if any(m.domain == domain for m in mailboxes)]
-    # Instantly lists an order with no price (api_v2.json's DFYEmailAccountOrder, read
-    # 2026-10-16), so one found later is charged at its quote's check of that exact order.
+    # Instantly lists an order with no price, so one found later is charged at its quote's check.
     mailbox_cost = _cost(
         lines.get("mailboxes"), len(mailboxes), answer.mailbox_month if answer else None
     )
@@ -310,7 +262,6 @@ async def _placed(
                         at=now,
                     )
     except atlas_balance.NotCovered:
-        # Never past the quote: what it can't cover, Esoteria absorbs.
         logger.warning("Atlas mailbox order %s was bought past its quote's hold", made.id)
         placed_now = recorded(0, 0)
     if not placed_now:
@@ -327,9 +278,8 @@ def _bought(mailboxes: int, domains: int, ends_at: float) -> str:
 
 
 async def name_for_rep(using: Using, reach: Reach, mailboxes: list[Mailbox]) -> None:
-    """Each mailbox's sending account carries the rep's name; one the supplier doesn't list yet,
-    or whose naming fails in any way, keeps the name it came with until a look at its readiness
-    names it. Never raises: naming never undoes a purchase."""
+    """Name each mailbox's sending account for the user; one not listed yet, or whose naming fails,
+    keeps its name until a readiness look names it. Never raises."""
     name = users_name(using.database)
     if name is None:
         return
@@ -345,15 +295,12 @@ async def name_for_rep(using: Using, reach: Reach, mailboxes: list[Mailbox]) -> 
             logger.info("couldn't name an Atlas mailbox for the rep yet: %s", error)
             continue
         except Exception:
-            # The mailbox is bought whatever went wrong here: a later look names it.
             logger.exception("naming Atlas mailbox %s for the rep failed", mailbox.address)
             continue
         atlas_mailboxes.named(using.database, mailbox.address)
 
 
 def _lines_of(database: sqlite3.Connection, made: atlas_mailboxes.Order) -> list[JsonObject]:
-    """The quote's lines the order is charged within: kept with it, else (an order begun before
-    they were) its card's; none when neither is left."""
     if made.lines is not None:
         return made.lines
     card = cards.find_card(database, made.quote_id)
@@ -361,9 +308,6 @@ def _lines_of(database: sqlite3.Connection, made: atlas_mailboxes.Order) -> list
 
 
 def _cost(line: JsonObject | None, count: int, supplier_each: int | None) -> int:
-    """What `count` of a checked line cost, for its months or years: the supplier's price each
-    (the line's own when None) with the price list's markup, never past the line's most; nothing
-    without the line, which Esoteria absorbs."""
     if line is None:
         return 0
     markup = int(line["price_each"]) - int(line["supplier_cost_each"])
@@ -372,8 +316,7 @@ def _cost(line: JsonObject | None, count: int, supplier_each: int | None) -> int
 
 
 def months_on(at: float, months: int) -> float:
-    """`months` calendar months after `at` (the 31st on into a shorter month: its last day): when
-    mailboxes paid for `months` from Pay at `at` end."""
+    """`months` calendar months after `at`; a 31st into a shorter month lands on its last day."""
     start = datetime.fromtimestamp(at, UTC)
     year, month = divmod(start.month - 1 + months, 12)
     day = min(start.day, calendar.monthrange(start.year + year, month + 1)[1])
@@ -381,15 +324,11 @@ def months_on(at: float, months: int) -> float:
 
 
 def day_of(at: float) -> str:
-    """The day `at` falls on, as the rep reads it: "November 9, 2026"."""
     moment = datetime.fromtimestamp(at, UTC)
     return f"{moment:%B} {moment.day}, {moment.year}"
 
 
 def _lost(using: Using, made: atlas_mailboxes.Order, now: float) -> str:
-    """The order's answer was lost: it is unknown, looked for later; the words for it. An order
-    no longer in flight (placed, or failed, before whatever went wrong) stays as it is, the words
-    saying how it stands."""
     if _later(using, made, now):
         return _LOST
     standing = atlas_mailboxes.find_order(using.database, made.id)
@@ -401,8 +340,6 @@ def _lost(using: Using, made: atlas_mailboxes.Order, now: float) -> str:
 
 
 def _later(using: Using, made: atlas_mailboxes.Order, now: float) -> bool:
-    """The unknown order is looked for again a while after `now`, when it was asked or looked
-    for; False for one no longer in flight."""
     return atlas_mailboxes.unknown(using.database, made.id, look_at=now + LOOK_AGAIN_AFTER)
 
 
@@ -415,7 +352,6 @@ def _failed(database: sqlite3.Connection, made: atlas_mailboxes.Order, why: str)
 
 
 def told(database: sqlite3.Connection, card: Card, words: str) -> Card:
-    """The paid card's words, which the task that paid reads, with `words` on the end."""
     outcome = card.outcome or {}
     said = f"{outcome.get('said', '')}{words}"
     return cards.keep_outcome(database, card.id, {**outcome, "said": said}) or card

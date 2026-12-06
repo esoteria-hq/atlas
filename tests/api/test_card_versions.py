@@ -151,8 +151,6 @@ def test_not_now_and_bring_back_advance_state_without_changing_reviewed_content(
 def test_set_aside_bring_back_and_dismiss_need_no_revision_on_a_revised_card(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
-    """Needs you's Set aside list sends no revision: putting a card off, bringing it back or
-    dismissing it reads none of its words, so a revised card moves like any other."""
     _, events = propose(fake_openai, rpc, TO_PRIYA)
     card = card_of(events)
     with closing(connect()) as database:
@@ -171,15 +169,10 @@ def test_set_aside_bring_back_and_dismiss_need_no_revision_on_a_revised_card(
 def test_answering_atlas_question_keeps_the_draft_waiting_and_sendable(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
-    """The user's answer gives the turn a new direction but decides nothing about the draft they
-    have in front of them: it still sends exactly as shown
-    (`.scratch/ci-runs-per-pr/issues/20-a-message-keeps-a-waiting-card.md`)."""
     from tests.fakes.fake_openai import ToolCall
 
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply(ToolCall("email_send", TO_PRIYA))
-    # A chat asks with a SendToUser widget, which ends the turn; the user's pick is their next
-    # message.
     fake_openai.reply(ask("Which market?", ["London", "Paris"], call_id="market"))
     reviewed = card_of(rpc.submit(session, "Draft Priya's email and research the market"))
     [question] = [
@@ -208,8 +201,6 @@ def test_answering_atlas_question_keeps_the_draft_waiting_and_sendable(
 def test_a_changed_draft_after_the_answer_replaces_the_one_waiting(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
-    """A draft the user's later direction changed (the answer to Atlas's question) replaces the
-    one still waiting for the same email, rather than waiting beside it."""
     from tests.fakes.fake_openai import ToolCall
 
     session = rpc.call("session.create")["session_id"]
@@ -232,8 +223,6 @@ def test_a_changed_draft_after_the_answer_replaces_the_one_waiting(
 def test_the_same_decision_from_another_window_is_answered_as_the_first(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
-    """Compose and the main window each give a decision its own id: a yes from both is one yes,
-    the second answered with the card the first decided, not refused as already decided."""
     _, events = propose(fake_openai, rpc, TO_PRIYA)
     card = card_of(events)
     yes = {

@@ -1,8 +1,4 @@
-"""The two silence reminders, for a chat turn the user opened: one when the turn began with
-tool calls and no text SendToUser (its start-of-turn acknowledgement reminder), one after several
-tool calls with no SendToUser (its send-to-user silence reminder). Either goes once, as news on the
-newest tool result, and the calls are counted again from it. Helpers, runs nobody watches, hidden
-wakes and a turn after a turn-ending send get neither
+"""The two silence reminders, for a chat turn the user opened
 (docs/adr/2026-11-04-a-silent-turn-is-reminded-to-send.md)."""
 
 import json
@@ -14,19 +10,15 @@ from typing import cast
 from atlas.store.sessions import Message, active_messages
 from atlas.tools.registry import REACT_TO_MESSAGE, SEND_TO_USER, concrete_call
 
-# The thresholds: a reminder goes once more calls than these were made.
 ACK_AFTER = 1
 SEND_AFTER = 6
 
-# The voice memo clause, closing both reminders: a turn the user asked
-# to hear spoken stays silent until its memo (the voice skill, SendToUser's `voice_memo`).
 VOICE_MEMO_SILENCE = (
     "If they asked to hear the answer spoken, do not send an acknowledgement or status update. "
     f"Keep working in silence until the spoken answer is ready, then that first {SEND_TO_USER} is "
     "the memo."
 )
 
-# The start-of-turn acknowledgement reminder.
 START_OF_TURN_ACK = (
     f"You opened this turn by calling tools without first sending to the user, so they are "
     f"watching silence and may think the app froze. Acknowledge them RIGHT NOW by actually "
@@ -38,8 +30,6 @@ START_OF_TURN_ACK = (
     f"{VOICE_MEMO_SILENCE}"
 )
 
-# The send-to-user silence reminder: its opening, its body (the delegation wording when the
-# run can start a Subagent) and its progress-update clause.
 _OPENING = (
     f"You have made several tool calls without a {SEND_TO_USER}, so the user is currently "
     f"watching silence."
@@ -82,11 +72,7 @@ def after_step(connection: sqlite3.Connection, session_id: str, *, delegates: bo
 
 
 def due(history: Sequence[Message], *, delegates: bool) -> str:
-    """The reminder the next call's newest tool result carries, or "" for none. `history` is the
-    session's active messages with their notes; `delegates` says the run can start a Subagent.
-    The turn is read back to its opening: the user's own message opens one the reminders cover;
-    a hidden or Atlas-written message, a summary, a turn-ending send or a reply with no calls
-    before any user message means a turn nobody opened, which they don't."""
+    """The reminder the next call's newest tool result carries, or "" for none."""
     calls, counting, acknowledged = 0, True, False
     for message in reversed(history):
         if message.role == "user":
@@ -118,7 +104,6 @@ def due(history: Sequence[Message], *, delegates: bool) -> str:
 
 
 def _acknowledges(name: str, arguments: str) -> bool:
-    """A text SendToUser, or a reaction: what counts as the turn's acknowledgement."""
     if name == REACT_TO_MESSAGE:
         return True
     if name != SEND_TO_USER:

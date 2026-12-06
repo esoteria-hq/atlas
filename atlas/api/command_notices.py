@@ -1,11 +1,6 @@
 """Following the background commands tasks started on the cloud computer: each one's saved receipt
 is read by its command id until it ends, keeping the line its watch matched and how it ended for
-its run to be told (`store.background_commands`). A receipt is read only while the machine is
-awake, never waking it (a command ends with the machine's time, and its receipt waits on its
-disk). A read that fails, for any reason, is tried again on the next pass, the other commands read
-meanwhile; a command still unread past its time limit and allowance is taken as ended, outcome
-unknown.
-"""
+its run to be told (`store.background_commands`)."""
 
 import logging
 import sqlite3

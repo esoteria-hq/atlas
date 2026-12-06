@@ -1,5 +1,4 @@
-// A list the keyboard walks (components/use-roving-list.ts): one Tab stop, the arrows, Home and
-// End, Return, and type-select.
+// A list the keyboard walks (components/use-roving-list.ts).
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -117,14 +116,12 @@ describe("a list the keyboard walks", () => {
     row("Ada Park").focus();
     await user.keyboard("c");
     expect(row("Cy Rhodes")).toHaveFocus();
-    // A pause starts a new search.
     vi.setSystemTime(Date.now() + 1000);
     await user.keyboard("b");
     expect(row("Ben Ortiz")).toHaveFocus();
     await user.keyboard("b");
     expect(row("Bea Lin")).toHaveFocus();
     vi.setSystemTime(Date.now() + 1000);
-    // Letters typed together narrow to one name.
     await user.keyboard("ad");
     expect(row("Ada Park")).toHaveFocus();
   });

@@ -1,5 +1,4 @@
-// The kit, as a Canvas imports it: `import { Page, Metrics } from "atlas/canvas"`, written here
-// (docs/adr/2026-10-29-canvases-use-our-own-kit.md).
+// The kit a Canvas imports as "atlas/canvas" (docs/adr/2026-10-29-canvases-use-our-own-kit.md).
 export type {
   ChangeEvent,
   CSSProperties,

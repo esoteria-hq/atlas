@@ -112,7 +112,6 @@ def test_a_subagent_waited_for_reports_inside_the_same_run(
     waited = _output(fake_openai, "wait")
     assert (waited["status"], waited["result"]) == ("completed", "Renewal: 1 March.")
     _settled(rpc)
-    # Its result was read in the run, so no message brings it again.
     parent_runs = [body for body in fake_openai.requests if _parent(body)]
     assert len(parent_runs) == 2
 
@@ -160,8 +159,6 @@ def test_checking_a_subagent_shows_its_recent_steps(fake_openai: FakeOpenAI, rpc
 def test_a_running_subagent_is_steered_without_starting_again(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The helper is held mid-step until the chat's turn has ended, so MessageSubagent's wait
-    # for it to read the words always runs out: a fifth of a second, not ten.
     monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0.2)
     cut = Hold()
     fake_openai.reply(_start("Compare Acme's renewals.", "first"), when=_parent)
@@ -195,8 +192,6 @@ def test_a_running_subagent_is_steered_without_starting_again(
 def test_a_helper_busy_on_a_long_step_reads_the_words_at_its_next_without_holding_the_chat(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A helper reads a message only between its steps; one busy on a long step takes it at its
-    next while the chat's turn goes on."""
     monkeypatch.setattr(control, "STUCK_SECONDS", 600.0)
     monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0.2)
     long_step = Hold()
@@ -299,7 +294,6 @@ def test_a_step_a_stop_cut_off_reads_as_stopped_when_checked(
     rpc.submit(session, "When does Acme renew?")
     child.wait_reached()
     [running] = [t for t in rpc.call("task.list")["tasks"] if t["parent_id"]]
-    # The call its run was on when the stop came, recorded as a run records one.
     database = connect()
     found = tasks.find(database, running["id"])
     assert found
@@ -356,7 +350,6 @@ def test_a_queued_subagent_is_steered_when_it_starts(
         if _child(body) and "Research Globex." in prompt_sent(body)
     ]
     assert "From Atlas: Only Globex's pricing." in json.dumps(conversation(globex))
-    # Read once: its history holds the words, its assignment (the Task note's) doesn't.
     assert json.dumps(globex).count("Only Globex's pricing.") == 1
 
 
@@ -401,17 +394,12 @@ def test_a_resumed_subagent_keeps_its_readonly_setting(fake_openai: FakeOpenAI, 
 
 
 def _calls(body: Json) -> dict[str, Json]:
-    """The calls a request carries in its history, by call id."""
     return {item["call_id"]: item for item in conversation(body) if item["type"] == "function_call"}
 
 
 def test_a_chat_stored_with_the_old_subagent_tools_steers_resumes_and_replays_as_named_now(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A chat whose model called the Subagent tools by their old names and arguments (as a
-    session stored before the rename holds them) keeps working."""
-    # The helper is held mid-step until the chat's turn has ended, so MessageSubagent's wait
-    # for it to read the words always runs out: a fifth of a second, not ten.
     monkeypatch.setattr(delegation, "READ_WITHIN_SECONDS", 0.2)
     cut = Hold()
     started = {"subagent_type": "executor", "description": "Renewals"}

@@ -1,8 +1,4 @@
-"""The pages tied to a Rolodex change that still say a figure it replaced: a correction made on
-one page (an amount, a date, a count, in its words or in a deal of its top block) names the linked
-pages still holding the old figure, however each spells it ("40000", "40,000", "40k"), so the run
-brings them in line in the same ask rather than leaving the person's page saying what the
-company's no longer does."""
+"""The pages tied to a Rolodex change that still say a figure it replaced."""
 
 from collections.abc import Mapping
 from typing import Any, TypedDict, cast
@@ -14,7 +10,6 @@ from atlas.store.rolodex_figures import figures as _figures
 from atlas.store.rolodex_figures import value as _value
 from atlas.store.rolodex_top_block import is_page_path, split_page, top_fields
 
-# A deal's fields that state a figure.
 _DEAL_FIGURES = ("amount", "close")
 
 
@@ -49,9 +44,6 @@ def still_said(before: Mapping[str, str], after: Mapping[str, str | None]) -> li
 
 
 def _deal_figures_changed(old: str, new: str) -> set[str]:
-    """The values of a deal's figures (its amount, its close date) the change replaced in the
-    top block, by deal name: a corrected amount is replaced even where the page's words keep
-    the old one as history."""
     before, after = _deals(old), _deals(new)
     gone: set[str] = set()
     for name, deal in before.items():

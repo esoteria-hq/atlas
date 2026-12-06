@@ -54,7 +54,6 @@ def scripted(monkeypatch: pytest.MonkeyPatch, errors: list[BaseException | None]
             await current.stop()
         await original_stop(session)
 
-    # Fault the external SDK lifecycle, keeping Atlas's real readiness/dialog owner intact.
     monkeypatch.setattr(BrowserSession, "start", start)
     monkeypatch.setattr(BrowserSession, "stop", stop)
     return created

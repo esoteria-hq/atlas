@@ -36,8 +36,7 @@ MOST_WORDS = 20
 MOST_MORE_FIXES = 999
 MODEL = "claude-opus-5-5"
 BODY_LIMIT = 600
-# A pull request's kind is its Linear issue's, as a label on it; one without a label is judged
-# from its words (INSTRUCTIONS).
+# A pull request's kind is its label; one without a label is judged from its words (INSTRUCTIONS).
 BUG = "bug"
 KINDS = (BUG, "enhancement")
 

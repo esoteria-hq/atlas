@@ -48,8 +48,6 @@ _RESOURCES = {
     "Preflight",
     "Other",
 }
-# Requests that never hold an action's settling: streams and pings stay open or go unanswered,
-# and pictures, fonts and prefetches change how a page looks, never what it says.
 _UNHELD = {
     "WebSocket",
     "EventSource",
@@ -74,9 +72,6 @@ _CLASSES = {
 
 
 class _Requests:
-    """The tab's requests in flight by id (when each started, and whether it is for a new top
-    document), and when one last started or ended. Ids and times only, never a URL."""
-
     def __init__(self) -> None:
         self._open: dict[str, tuple[float, bool]] = {}
         self._last = 0.0

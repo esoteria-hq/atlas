@@ -1,6 +1,4 @@
-"""Puts what the Trail reads into the store as Atlas's own work would leave it: chats and their
-answers, decided cards with their worth, routine runs, briefs, published files, the Rolodex's
-readings and pages, and memory changes."""
+"""Puts what the Trail reads into the store as Atlas's own work would leave it."""
 
 import sqlite3
 import uuid
@@ -64,7 +62,7 @@ def decided(
     problem: str | None = None,
     link: str | None = None,
 ) -> str:
-    """A card the session proposed and the rep decided by click at `now`; how it ended, and
+    """A card the session proposed and the user decided by click at `now`; how it ended, and
     where what it did can be seen (`link`)."""
     card = approvals.create_card(
         database,

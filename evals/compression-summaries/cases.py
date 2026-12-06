@@ -1,12 +1,10 @@
 """Six made-up long sales sessions, each with facts planted in its older half that a good summary
-keeps word for word: ids, emails, web addresses, amounts, the rep's exact words and open to-dos.
-Nothing here is a real rep's data."""
+keeps word for word: ids, emails, web addresses, amounts, the user's exact words and open to-dos."""
 
 from dataclasses import dataclass
 
 from atlas.store.sessions import Message, ToolCall
 
-# Enough older conversation that compression has something real to summarize.
 _FILLER = "They talked through the usual pilot questions, timelines and who signs off. " * 120
 
 
@@ -29,7 +27,6 @@ def _tool(call_id: str, name: str, output: str) -> list[Message]:
 
 
 def _tail() -> list[Message]:
-    """The recent conversation compression keeps whole."""
     return [m for n in range(6) for m in _turn(f"Recent question {n}?", f"Recent answer {n}.")]
 
 

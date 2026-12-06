@@ -1,7 +1,4 @@
-// Deliver notifications without repeating them after reconnect or on another Device, each saying
-// what its card needs and its heading (an in-window toast when the computer shows none). Clicking
-// opens that card: the one card on Approvals (`card_id`, which Approvals brings into view and
-// focuses), else the chat or page whose work needs the rep.
+// Delivers notifications without repeating them after a reconnect or on another device.
 import type { NotificationTarget } from "../../contract/generated";
 import type { EngineClient } from "../api";
 import type { Navigator } from "../store/nav";
@@ -12,7 +9,6 @@ import { oneTimer } from "../lib/timers";
 import { show } from "../store/voice";
 
 export function taskNotifications(engine: EngineClient, navigator: Navigator): () => void {
-  // The chat's card the notice is about is one the user opened: lit, a spoken yes acts on it.
   const openChat = (target: NotificationTarget) => {
     if (target.card_id) show(target.card_id);
     navigator.go("session", { id: target.session_id });

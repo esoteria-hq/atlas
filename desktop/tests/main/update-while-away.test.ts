@@ -1,5 +1,4 @@
-// A downloaded update installs by itself only while the user is away: the screen locked and the
-// computer idle ten minutes, with nothing of the user's running.
+// A downloaded update installs by itself only while the user is away.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installWhileAway } from "../../src/main/update-while-away";
 

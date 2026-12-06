@@ -1,40 +1,5 @@
 """The user's Codex as a coding job runs it: installed on first use in the home folder at the
-version `codex/package-lock.json` pins (each package checked against the lockfile's checksum; no
-image carries it, as it is about 412 MB that most users never run), run as one live session per
-job (`codex app-server`, JSON-RPC lines on its standard input and output: a thread with the job's
-brief as its developer instructions, never an AGENTS.md written into the user's repository, and a
-turn for each message), and its output read back as the job's receipt and transcript
-(.scratch/coding-agents/issues/01-…, `## Answer`; 09; 23).
-
-A message told while it is idle starts a turn (`turn/start`); one told while a turn works joins
-that turn at its next step, as `turn/start` does on an active turn (`turn/steer` does the same,
-but refuses once the turn has ended, which a steer arriving late would lose). `turn/interrupt`
-stops the running turn and keeps the thread. Images go as `localImage` items, read by Codex from
-the repository's `uploads/`. A follow-up after the job ended takes the thread up again
-(`thread/resume`).
-
-Codex keeps its own state, the user's sign-in among it, in `CODEX_HOME`, a folder in the home
-folder's `.local`, which is one of the folders the cloud computer keeps with the user's
-command-line logins (`cli_logins.HOME_FOLDERS`), the part of them a coding job's commands see
-(`cli_logins.CODING_JOB_FOLDERS`; no other login of the user's): the user signs in there once,
-with the device sign-in `sign_in_command` starts (a link and a one-time code they open on any
-device), and every later job finds it. The service never reads it. A user with no sign-in may
-give an OpenAI API key instead, one of their command secrets (`KEY_VARIABLE`): the command signs
-the app server in with it in memory alone (`account/login/start` with the credential store
-`ephemeral`; the server reads no key from its environment), the line built from the variable by
-the command itself, which then leaves the variable out of Codex's environment (Codex copies its
-environment to `CODEX_HOME/shell_snapshots`), so the key is never written to a file; a kept
-sign-in is preferred over it.
-Either way its model calls go to OpenAI, never through the engine's model relay. The coding
-skills are put in `CODEX_HOME/skills/atlas`, its user skills; none of the user's own settings
-load, and the repository's AGENTS.md does.
-
-Each thread runs with approvals `never` and the sandbox `danger-full-access`: Codex's own sandbox
-(bubblewrap) can't make its namespaces inside the task's sandbox, and where it can it leaves
-`.git` read-only, so a job couldn't commit. The task's sandbox the command runs in is the guard,
-as for Claude Code. Anything Codex still asks of its client is refused, so it carries on and puts
-a question for the user in its last words.
-"""
+version `codex/package-lock.json` pins, run as one live session per job (`codex app-server`)."""
 
 import json
 import re
@@ -56,36 +21,25 @@ from cloud_computer.own_agents import (
 )
 from cloud_computer.own_agents import installed as installed_in
 
-# The lockfile the release carries (`codex/`), installed from only when a user picks Codex.
 PACKAGE = RELEASE / "codex"
 KEY_VARIABLE = "OPENAI_API_KEY"
-# An OpenAI-compatible address the user saved among their secrets, which Codex is pointed at.
 BASE_URL_VARIABLE = "OPENAI_BASE_URL"
-# Where it is installed, in the home folder: one of the folders of the logins a coding job's
-# commands see.
 HOME_FOLDER = cli_logins.CODEX_FOLDER
-# Codex's own state and the user's sign-in: kept with the command-line logins.
 CODEX_HOME = f"$HOME/{HOME_FOLDER}/home"
-# The lines a command writes before Codex's own: no sign-in and no key, or which it uses.
 NOT_SIGNED_IN = {"type": "atlas", "subtype": "not_signed_in"}
 _SIGNED_IN = "signed_in"
-# What a call OpenAI refused looks like in Codex's errors: the key or sign-in was refused.
 _REFUSED = "401 Unauthorized"
-# The words the device sign-in prints when there is nothing to do, or it couldn't install Codex.
 ALREADY_SIGNED_IN = "Codex is already signed in on the cloud computer."
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
-# The ids of the requests the job sends: the thread's, its sign-in by key, each turn's.
 _THREAD = "thread"
 _LOGIN = "login"
 _TURN = "turn-"
-# What Codex is told when it asks its client anything: the job runs it without asking.
 _NOT_ASKED = (
     "Atlas runs you without asking: decide yourself, or end your turn with your question for the"
     " user in your last message."
 )
-# Every thread's settings: no approvals asked, Codex's own sandbox off (the task's is the guard).
+# Codex's own sandbox (bubblewrap) can't nest in the task's, and leaves `.git` read-only.
 _UNASKED = {"approvalPolicy": "never", "sandbox": "danger-full-access"}
-# The handshake the app server takes before any request.
 _HANDSHAKE = (
     {
         "id": "initialize",
@@ -101,9 +55,6 @@ _HANDSHAKE = (
 
 @dataclass(frozen=True)
 class Codex:
-    """The user's Codex as a coding job runs it (`own_agents.Program`), installed as `install`
-    says."""
-
     install: Install = field(default_factory=lambda: Install(PACKAGE))
     agent: ClassVar[str] = "codex"
     name: ClassVar[str] = "Codex"
@@ -133,8 +84,7 @@ class Codex:
         )
         by_key = shlex.quote(json.dumps({"type": "atlas", "subtype": _SIGNED_IN, "by": "key"}))
         no_one = shlex.quote(json.dumps(NOT_SIGNED_IN))
-        # The key is read into a variable of the shell's alone and left out of Codex's
-        # environment, which Codex copies to disk (`$CODEX_HOME/shell_snapshots`).
+        # Codex copies its environment to disk, so the key stays in a shell variable alone.
         signing_in = (
             f'k="${{{KEY_VARIABLE}:-}}"; unset CODEX_API_KEY {KEY_VARIABLE};'
             f' if [ -s "$CODEX_HOME/auth.json" ]; then echo {signed_in}'
@@ -168,9 +118,7 @@ class Codex:
         brief: str,
         model: str | None,
     ) -> list[Line] | None:
-        """The thread's start, once the command has said how Codex signs in and, by key, that
-        sign-in has completed: a thread started while the app server is still signing in fails
-        ("application network permission was revoked")."""
+        """The thread's start once Codex has signed in: one started while signing in fails."""
         if not any(e.get("subtype") == _SIGNED_IN for e in said):
             return None
         if _by_key(said) and not any(e.get("method") == "account/login/completed" for e in said):
@@ -198,6 +146,7 @@ class Codex:
             return None
         given: list[dict[str, Any]] = [{"type": "localImage", "path": each.path} for each in shown]
         given.append({"type": "text", "text": text, "text_elements": []})
+        # On a working turn, turn/start joins it; turn/steer would refuse once the turn ended.
         params = {"threadId": thread, "input": given}
         return [{"id": f"{_TURN}{number}", "method": "turn/start", "params": params}]
 
@@ -252,15 +201,12 @@ class Codex:
         return messages(said)
 
     def installed(self, home: str = "$HOME") -> str:
-        """The pinned version's folder in the home folder."""
         return installed_in(HOME_FOLDER, self.install.version).replace("$HOME", home, 1)
 
 
 def sign_in_command(install: Install) -> str:
-    """The terminal command of the device sign-in: Codex installed when the pinned version isn't,
-    then, unless a sign-in is kept already, `codex login --device-auth`, which prints the address
-    to open and a one-time code (valid 15 minutes) and waits until the user enters it there; the
-    sign-in it gets is kept in `CODEX_HOME`. Its output holds nothing secret."""
+    """The terminal command of the device sign-in (`codex login --device-auth`), installing Codex
+    first when needed; its output holds nothing secret."""
     pinned = Codex(install).installed()
     log = f'"$HOME/{HOME_FOLDER}/install.log"'
     setup = install_or_mark(install, pinned, "codex", output="/dev/null", log=log)
@@ -275,8 +221,6 @@ def sign_in_command(install: Install) -> str:
 
 
 def _login_line() -> str:
-    """Bash printing the sign-in by key, the key escaped for JSON from the shell's `k`, which
-    holds it out of Codex's environment."""
     return (
         'k="${k//\\\\/\\\\\\\\}"; k="${k//\\"/\\\\\\"}";'
         ' printf \'%s\\n\' "{\\"id\\":\\"login\\",\\"method\\":\\"account/login/start\\",'
@@ -285,8 +229,6 @@ def _login_line() -> str:
 
 
 def _home(install: Install) -> str:
-    """Shell making `CODEX_HOME`, its own (0700), keeping its sign-in in a file, with the coding
-    skills put there afresh as its user skills."""
     config = '"$CODEX_HOME/config.toml"'
     store = shlex.quote('cli_auth_credentials_store = "file"\n')
     return (
@@ -349,7 +291,6 @@ def device_sign_in(output: str) -> tuple[str, str] | None:
 
 
 def _answer(said: list[Line], request: str) -> Line | None:
-    """Codex's answer to the job's request `request`."""
     return next(
         (e for e in said if e.get("id") == request and "method" not in e),
         None,
@@ -357,14 +298,12 @@ def _answer(said: list[Line], request: str) -> Line | None:
 
 
 def _thread(said: list[Line]) -> str | None:
-    """The thread Codex answered the job's thread request with."""
     answer = _answer(said, _THREAD)
     thread = cast(dict[str, Any], (answer or {}).get("result") or {}).get("thread")
     return str(cast(dict[str, Any], thread)["id"]) if isinstance(thread, dict) else None
 
 
 def _running(said: list[Line]) -> str | None:
-    """The turn Codex has started and not ended."""
     completed = _completed(said)
     for event in reversed(said):
         if event.get("method") == "turn/started":
@@ -390,7 +329,6 @@ def _said_error(answer: Line) -> str:
 
 
 def _error_of(event: Line) -> str:
-    """The words of an error line: Codex's retries, or a turn that failed."""
     params = cast(dict[str, Any], event.get("params") or {})
     match event.get("method"):
         case "error":
@@ -404,11 +342,6 @@ def _error_of(event: Line) -> str:
 
 @dataclass
 class _Messages:
-    """Codex's events as the coding job's transcript keeps messages (OpenCode's shape:
-    `info.role`, and parts of text, reasoning and tools), so one transcript serves every coding
-    agent. Each of its messages to the user closes an assistant message, so the job's last one is
-    its final report."""
-
     said: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     open: bool = False
 

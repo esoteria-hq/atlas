@@ -1,16 +1,4 @@
-"""The `calendar.offers` job, run by the engine: for each open offer whose email went, it reads the
-thread's replies through the mail connection and, whenever a new one has come, has one side call
-read every reply since the offer (oldest first, with whose agreement the time needs and who may
-choose for the group) and say whether they settle on one of the offered times. Only a clear pick
-(everyone who must agree, or the one deciding for the group) proposes a calendar card on Approvals
-to book it with a call link and the guests; it never books on its own. One booking card per
-offer: once proposed, the offer is no longer followed; an offer is followed for 14 days, and one
-whose email was dismissed or failed ends. Some guests agreeing while the rest haven't answered
-keeps it followed quietly. The side call is recorded in `usage` as task `rolodex`; without a model
-the replies wait unread for one. A reading that settles nothing (a hedge, other times asked for,
-a split, no answer about the times, or one Atlas can't tell) and following that gives up or can't
-go on (a picked time already past, a thread unread for a day, no model, 14 days with no pick)
-make one stuck card for the offer saying what the rep can do (`stuck_cards.raise_card`)."""
+"""The `calendar.offers` job: whether replies to an offer settle on one of its times."""
 
 import json
 import logging
@@ -53,11 +41,8 @@ from atlas.time_zones import time_label
 
 logger = logging.getLogger(__name__)
 
-# Room for the reading with each agreeing reply's words quoted.
 _ANSWER_TOKENS = 1_000
-# The most of one reply sent to the side call.
 _REPLY_CHARS = 4_000
-# How long an offer's thread may fail to read before the rep is told.
 _UNREAD_FOR = 24 * 60 * 60.0
 
 INSTRUCTIONS = (
@@ -97,7 +82,6 @@ type Status = Literal[
     "picked", "partial", "tentative", "other_times", "conflicting", "none", "unclear"
 ]
 STATUSES: tuple[Status, ...] = get_args(Status.__value__)
-# The readings that name a time.
 _NAMING_A_TIME = ("picked", "partial", "tentative")
 
 
@@ -157,7 +141,6 @@ async def follow(using: Using, model: SideModel | None, proposed: Callable[[Card
 async def _follow_one(
     using: Using, model: SideModel | None, offer: Offer, proposed: Callable[[Card], None]
 ) -> str:
-    """What became of the offer this run, as the run's count names it."""
     now = using.clock()
     if now.timestamp() >= offer.expires_at:
         offers.end(using.database, offer.id, "expired")
@@ -257,7 +240,6 @@ def _key(offer: Offer) -> str:
 async def _read(
     using: Using, model: SideModel, offer: Offer, replies: list[MailMessage]
 ) -> Reading:
-    """What every reply since the offer settles, as one side call reads them."""
     times = [f"{n}. {_when(start, end)}" for n, (start, end) in enumerate(offer.blocks, 1)]
     said = "\n\n".join(
         f"From {message.sender} ({message.date}):\n{message.text[:_REPLY_CHARS]}"
@@ -296,9 +278,6 @@ async def _read(
 
 
 def _reading(answer: Json, offer: Offer) -> Reading:
-    """The answer as a reading of the offer: a time out of range or missing where the status
-    needs one is unclear, and a pick that neither everyone who must agree nor the one deciding
-    for the group agreed to is partial, so one guest's yes never books for the rest."""
     status = answer.get("status")
     if status not in STATUSES:
         raise UnreadableAnswer(f"the status {status!r} isn't one of the readings")
@@ -325,13 +304,11 @@ def _reading(answer: Json, offer: Offer) -> Reading:
 
 
 def _address(who: object) -> str:
-    """An address as `must_agree` names it, from a bare address or "Name <address>"."""
     said = str(who or "")
     return (parseaddr(said)[1] or said).strip().lower()
 
 
 def _unsettled(offer: Offer, reading: Reading) -> str:
-    """What the stuck card says of a reading that settles no time."""
     who = listed(offer.guests)
     match reading.status:
         case "tentative":
@@ -368,7 +345,6 @@ def _unsettled(offer: Offer, reading: Reading) -> str:
 
 
 def _booking(offer: Offer, account: str, start: datetime, end: datetime) -> dict[str, object]:
-    """A new event at the picked time, as `EditCalendarEvent` proposes one, with a call link."""
     return {
         "action": "create",
         "calendar_id": account,
@@ -383,7 +359,6 @@ def _booking(offer: Offer, account: str, start: datetime, end: datetime) -> dict
         "location": "",
         "description": "",
         "notify": True,
-        # The zone the card's times are named in, as EditCalendarEvent names it.
         "zone": str(config.rep_timezone() or UTC),
     }
 

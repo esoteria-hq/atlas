@@ -1,7 +1,4 @@
-"""What an owned provider sequence actually heard back: checks follow reply pages and count each
-event once, a reply's stop drift pauses the owned queue, a confirmed bounce invalidates only that
-address for future sending, and a delegated reply keeps its sender apart from the campaign's lead,
-while a missing or ambiguous sender can choose no response or opt-out."""
+"""What an owned provider sequence actually heard back."""
 
 from contextlib import closing
 
@@ -15,7 +12,6 @@ from tests.api.rpc import Rpc
 from tests.fakes.fake_instantly import FakeInstantly
 from tests.fakes.fake_openai import FakeOpenAI
 
-# The owned campaign's sending account (tests/api/owned_campaign.py).
 SENDER = "rep@acme-mail.com"  # allow-word: rep - the address owned_campaign adds
 
 

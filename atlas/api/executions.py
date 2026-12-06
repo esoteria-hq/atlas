@@ -1,7 +1,4 @@
-"""Read retained routine results and admit discussion without reopening the completed occurrence:
-the user's own conversation about one run, reading the Chat surface with the run attached as
-Atlas's, and the routine tools for an explicit request to run it again or change it (on a
-brief's card, the skill tools for a lasting change to that kind of brief)."""
+"""Retained routine results, and the user's own conversation about one run."""
 
 import json
 import sqlite3
@@ -76,25 +73,18 @@ from atlas.store.approvals import Card, find_card
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
-# The most cards Home and Approvals list, counted after the results that faded are dropped.
 _MOST_LISTED = 200
 
 
 @dataclass(frozen=True)
 class _Reads:
-    """What every card's view reads of the whole profile, read once a request however many cards
-    it shows (live 2026-10-26 a list of 119 cards read 4,100 tasks once per card, ~20 s, and the
-    engine was too busy to finish connecting to Google): each task by the root of its work, and
-    the answers and published files."""
-
     by_root: dict[str, list[tasks.Task]]
     answers: list[tuple[Any, ...]]
     files: list[published_files.PublishedFile]
     holds: dict[str, tuple[str | None, ...]]
     # The connections that need reconnecting, by id.
     reconnecting: dict[str, connections.Connection]
-    # The money in play, which the cards' money and their approval cards' read of every benefit
-    # (financial.views): read for each card, a list of 200 took 3 s (ESO-185).
+    # The money in play, read once for every card's money and benefit (`financial.views`).
     in_play: dict[str, financial_accounting.InPlay]
 
 
@@ -104,8 +94,6 @@ def _stuck_need(
     stuck: stuck_cards.Stuck,
     reads: _Reads,
 ) -> str:
-    """The stuck card's need line; a connection Atlas stopped watching says what its Try again
-    does, and why when a reader of it has gone unread for an hour (`store.unread_sources`)."""
     watched = (
         connections.find_connection(database, card.origin_id)
         if card.origin_kind == "connection" and card.origin_id and stuck.fix == "try_again"
@@ -148,8 +136,6 @@ def _reads(database: sqlite3.Connection) -> _Reads:
 
 @dataclass(frozen=True)
 class _Work:
-    """A card's work as its view and its needs-you read it."""
-
     task: tasks.Task
     followups: list[tasks.Task]
     family: set[str]
@@ -190,8 +176,6 @@ def _work(connection: Connection, card: execution_cards.Card, reads: _Reads) -> 
             t.id in family
             and not t.superseded
             and t.status == "waiting"
-            # A wait on approval cards needs the rep only through them (`waiting`), so a card
-            # set aside stops counting.
             and waits.meaning(t.wait_reason) in {"question", "stuck", None}
             for t in members
         )
@@ -207,8 +191,6 @@ _TRACKING: dict[str, OpenItemTracking] = {
 
 
 def _tracking(database: sqlite3.Connection, card: execution_cards.Card) -> OpenItemTracking | None:
-    """How Atlas follows the card's Open item while it is open; None with no open item (closed,
-    or none), so no Pause, Stop or Resume shows."""
     item = open_items.get(database, card.open_item_id) if card.open_item_id else None
     if item is None or item.status != "open":
         return None
@@ -223,8 +205,6 @@ def view(connection: Connection, card: execution_cards.Card) -> ExecutionCard:
 def _views(
     connection: Connection, shown: list[tuple[execution_cards.Card, _Work]], reads: _Reads
 ) -> list[ExecutionCard]:
-    """Each of `shown` as the user sees it, in order: their approval cards viewed together and
-    their money read together, which once per card were most of a look at 200 cards (ESO-185)."""
     reviewed = {
         each.id: each
         for each in cards_viewed(
@@ -259,7 +239,6 @@ def _view(
     money: dict[str, Any] | None,
 ) -> ExecutionCard:
     task, followups, family, stuck = work.task, work.followups, work.family, work.stuck
-    # Each member's root session: the session of the task at the top of its Subagents.
     roots = {
         each.id: top.session_id
         for top in [task, *followups]
@@ -347,7 +326,7 @@ def _view(
 async def list_cards(
     connection: card_attention.DeskConnection, params: ExecutionListParams
 ) -> ExecutionListResult:
-    """The cards on Home and Approvals: none set aside or dismissed, and no result the rep left
+    """The cards on Home and Approvals: none set aside or dismissed, and no result the user left
     untouched past the end of its working day or its own moment (`card_liveness.faded`),
     which What Atlas did keeps; with `set_aside`, only the ones set aside, which Approvals lists
     apart."""
@@ -377,8 +356,6 @@ def cards_listed(connection: Connection, params: ExecutionListParams) -> Executi
             if card.task_id in gone:
                 continue
             work = _work(connection, card, reads)
-            # Home's needs-you (`_work`): an approval card set aside stops counting, so a card
-            # whose only wait is on it fades like any Finding.
             if not card_liveness.faded(
                 connection.database,
                 card,
@@ -394,12 +371,6 @@ def cards_listed(connection: Connection, params: ExecutionListParams) -> Executi
 
 
 def _listed(card: ExecutionCard, params: ExecutionListParams) -> ExecutionCard:
-    """The card as a list carries it: its discussion's words without each reply's steps and
-    cards, which no desktop draws on a card; `execution.get` and the discussion's session keep
-    them, and they were most of what a list of up to 200 cards sent
-    (tests/api/test_first_read_budgets.py). Asked for the newest exchange, only the user's last
-    message and what came after it, which is what the card shows until it opens; asked for the
-    live follow-ups, each still going and the newest, all a card draws of them."""
     whole = card.discussion
     kept = whole[_newest_exchange(whole) :] if params.discussion == "newest" else whole
     followups = _live(card.followups) if params.followups == "live" else card.followups
@@ -414,7 +385,6 @@ def _listed(card: ExecutionCard, params: ExecutionListParams) -> ExecutionCard:
 
 
 def _live(followups: list[TaskView]) -> list[TaskView]:
-    """The follow-ups still going, and the newest, oldest first."""
     return [
         task
         for at, task in enumerate(followups)
@@ -423,7 +393,6 @@ def _live(followups: list[TaskView]) -> list[TaskView]:
 
 
 def _newest_exchange(discussion: list[HistoryMessage]) -> int:
-    """Where the discussion's newest exchange starts: the user's last message, else its last."""
     asked = [at for at, message in enumerate(discussion) if message.role == "rep"]
     return asked[-1] if asked else max(len(discussion) - 1, 0)
 
@@ -484,20 +453,16 @@ async def ask(connection: Connection, params: ExecutionAskParams) -> ExecutionAs
     return ExecutionAskResult(task_id=task.id, session_id=session_id)
 
 
-# How the run asked about ended, as its attachment says.
 _STATUS = {"completed": "finished", "stopped": "stopped", "failed": "failed"}
 
 
 def _the_run(connection: Connection, card: ExecutionCard) -> str:
-    """The run as the discussion names it: its routine (else its card) and when it ran."""
     routine = routines.find(connection.database, card.routine_id) if card.routine_id else None
     at = on_rep_clock(datetime.fromtimestamp(card.scheduled_at, UTC), config.rep_timezone())
     return f"{routine.name if routine else card.title}, run at {at}"
 
 
 def _asking_about(card: ExecutionCard, run: str) -> str:
-    """The discussion's own instructions: the user's question about one run, answered from what
-    came with it; an explicit request to run its routine again or change it is a new request."""
     about = (
         f"The user is asking about one run of a routine: {run}."
         if card.routine_id
@@ -514,9 +479,6 @@ def _asking_about(card: ExecutionCard, run: str) -> str:
 
 
 def _asking_about_a_brief(run: str) -> str:
-    """A brief's discussion's own instructions: the user's question about one brief, answered
-    from what came with it; a lasting change to that kind of brief is the user's own version of its
-    skill, and a change to this brief alone stays in the conversation."""
     return (
         f"The user is asking about one of their briefs: {run}. Its result and files come with "
         "the question as your evidence. Answer from them first, and say what they don't show.\n"
@@ -530,7 +492,6 @@ def _asking_about_a_brief(run: str) -> str:
 
 
 async def _evidence(connection: Connection, card: ExecutionCard) -> tuple[str, list[str]]:
-    """The run's card and its files' text as JSON, and what was left out or cut short."""
     evidence = card.model_dump(mode="json")
     excerpts: list[dict[str, object]] = []
     cut: list[str] = []
@@ -567,9 +528,6 @@ def _financial_fields(
     financial_value: dict[str, Any] | None,
     reviews: list[ApprovalCard],
 ) -> dict[str, Any]:
-    """The work card's money and its tag with the tag's reason: its own research's, else the one
-    Atlas chose for it, else, when it brought no card of its own but drafts for the user's yes,
-    theirs (the first with money, else the first)."""
     category, reason = _tag(card, reviews)
     return dict(
         financial=FinancialView(**financial_value) if financial_value else None,

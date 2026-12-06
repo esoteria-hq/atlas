@@ -50,7 +50,6 @@ PAGES = [
 
 
 def fill() -> None:
-    """Write the pages into the profile's Rolodex (imported here, as the profile is the case's)."""
     from atlas.store.rolodex_pages import write
 
     write(PAGES, by="atlas", why="eval case")

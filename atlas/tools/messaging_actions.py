@@ -10,7 +10,6 @@ from atlas.store import messaging_events
 from atlas.store.left_out import left_out_among, refusal
 from atlas.tools.registry import ToolContext
 
-# Each messaging send, by its provider and action, and the argument naming who it goes to.
 _RECIPIENT = {
     ("twilio", "send_message"): "To",
     ("whatsapp_business", "send_text"): "to",
@@ -22,8 +21,8 @@ def check_recipient(
     context: ToolContext, reach: Reach, action: str, arguments: dict[str, Any]
 ) -> None:
     """Recheck who a message goes to before proposing and executing it: nobody Left out on their
-    Rolodex page, by their number however it is written (or, for WhatsApp, their WhatsApp
-    handle), and for WhatsApp text signed inbound evidence. Raises ProviderError."""
+    Rolodex page, by their number however it is written (or, for WhatsApp, their WhatsApp handle),
+    and for WhatsApp text signed inbound evidence. Raises ProviderError."""
     provider = reach.connection.provider
     if (field := _RECIPIENT.get((provider, action))) is None:
         return

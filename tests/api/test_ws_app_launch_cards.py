@@ -1,8 +1,5 @@
 """Starting a campaign or sequence in an app, or adding people to one that is sending, waits on a
-launch card: `RunAppAction` on one of Hunter's sequence launches proposes an `app.launch` card (the
-app, the action, the sequence and how many people) and returns at once, sending nothing; Approve
-runs that exact call once, without the model, and records what came back; Dismiss sends nothing;
-it can't be edited; a restart never runs it twice; tasks and routines leave it waiting."""
+launch card."""
 
 import json
 import time
@@ -29,8 +26,7 @@ from tests.fakes.mcp_vendors import serve_hunter_tools
 from tests.left_out_pages import left_out
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -47,8 +43,6 @@ ADD_THREE = {
 
 @pytest.fixture
 def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcpVendor:
-    """Rowan's Hunter, connected, its server listing some of Hunter's tools, adding recipients to
-    a sequence among them; its requests start empty after."""
     serve_hunter_tools(fake_hunter)
     fake_hunter.add_tool(
         "Add-Sequence-Recipients",
@@ -61,7 +55,6 @@ def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcp
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, list[Json]]:
-    """A chat run in which the model calls RunAppAction once; the session and its events."""
     fake_openai.reply(ToolCall("RunAppAction", arguments, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
     session_id = rpc.call("session.create")["session_id"]
@@ -69,12 +62,10 @@ def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, li
 
 
 def output_of(fake_openai: FakeOpenAI, call_id: str) -> str:
-    """What the tool call `call_id` gave back to the model, as the latest request sent it."""
     return result_item(fake_openai, call_id)["output"]
 
 
 def tool_output(fake_openai: FakeOpenAI) -> Json:
-    """The tool's own answer to the run's one call, apart from the engine's news on it."""
     return tools_own(result_item(fake_openai, "call-1"))
 
 
@@ -96,7 +87,6 @@ def test_starting_a_sequence_proposes_a_launch_card_and_sends_nothing(
         "called": "sequence",
         "campaign": "42",
         "people": None,
-        # The sequence's own line names it; no raw id line.
         "runs_on": [],
         "outcome": None,
     }
@@ -169,7 +159,6 @@ def test_adding_people_to_a_sequence_counts_them_on_the_card(
 
 
 def started(hunter: FakeMcpVendor) -> list[tuple[str, Json]]:
-    """Each call of a launch Hunter was sent, as (tool, arguments)."""
     launches = ("Start-Sequence", "Add-Sequence-Recipients")
     return [(name, arguments) for name, arguments in hunter.tool_calls if name in launches]
 
@@ -202,9 +191,6 @@ def test_approve_runs_the_exact_call_once_and_records_what_came_back(
 def test_the_user_sees_a_launch_go_as_the_model_hears_it_launched_or_not(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    # The app takes a launch on, so the model hears the app accepted it (`approval_outcomes`):
-    # the user sees it launching and launched, never a bare Allowed, and Didn't launch when the
-    # app refused it, never a bare Failed.
     _, events = propose(fake_openai, rpc, START)
     decide(rpc, card_of(events), "approve")
     went = updates_until_settled(rpc)
@@ -262,7 +248,6 @@ def test_an_address_that_bounced_elsewhere_is_not_enrolled_with_nobody_left_out(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
     with closing(connect()) as database:
-        # The bounce's own campaign event is beside the point here; only the address matters.
         database.execute("PRAGMA foreign_keys=OFF")
         database.execute(
             "INSERT INTO campaign_bounced_addresses VALUES ('anna@werk1.de','elsewhere',1.0)"
@@ -275,7 +260,6 @@ def test_an_address_that_bounced_elsewhere_is_not_enrolled_with_nobody_left_out(
     }
     _, events = propose(fake_openai, rpc, add_anna)
 
-    # Refused before any card: the rep is never offered a launch that can't go.
     assert not any(e["type"] == "approval.request" for e in events)
     assert started(hunter) == []
 
@@ -364,8 +348,7 @@ def test_a_disconnected_hunter_sends_nothing(
 def test_a_chat_task_leaves_the_card_waiting_and_runs_it_only_on_approve(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    """The rep's request carries out most actions at once, but never a launch
-    (docs/adr/2026-10-11-spending-credits-and-launching-a-campaign-still-wait-for-the-rep.md)."""
+    """docs/adr/2026-10-11-spending-credits-and-launching-a-campaign-still-wait-for-the-rep.md"""
     session_id, events = propose(fake_openai, rpc, START)
 
     with closing(connect()) as database:
@@ -386,7 +369,6 @@ def test_a_chat_task_leaves_the_card_waiting_and_runs_it_only_on_approve(
 
 
 def run_until_completed(rpc: Rpc, task_id: str) -> None:
-    """Wait until the task of a routine's run completes."""
     deadline = time.monotonic() + HANG_GUARD
     while rpc.call("execution.get", {"task_id": task_id})["card"]["task"]["status"] != "waiting":
         assert time.monotonic() < deadline
@@ -423,8 +405,6 @@ def test_what_came_back_reaches_the_session_with_its_next_message(
 ) -> None:
     _, events = propose(fake_openai, rpc, START)
 
-    # A chat's held action: its Allow wakes Atlas with what the launch did (`api/chat_wakes.py`),
-    # naming the key the card showed (a launch has no Always allow, so Allow).
     assert card_of(events)["yes_word"] == "Allow"
     fake_openai.reply("It's sending.")
     commit(fake_openai, rpc, events)
@@ -444,12 +424,10 @@ def test_search_says_a_launch_runs_on_a_launch_card(
 
 
 def press(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json) -> Json:
-    """A Compose press in which the model calls `tool` once: what it gave back to the model."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="press-1"))
     fake_openai.reply("Done.")
     rpc.call("compose.submit", {"instruction": "Start my sequence", "screen": {}})
     rpc.events_until_complete()
-    # A press soon after another continues its session, whose earlier calls come first.
     *_, output = (
         item
         for item in conversation(fake_openai.requests[-1])
@@ -465,7 +443,6 @@ def test_compose_neither_offers_nor_runs_a_launch(
     refused = press(fake_openai, rpc, "RunAppAction", START)
 
     assert "Start-Sequence" not in [a["action"] for a in searched["actions"]]
-    # Refused as not run, naming what it would do, with chat as the way to it.
     assert refused["error"].startswith("Not run: Start-Sequence would email people")
     assert "Atlas's chat" in refused["error"]
     assert rpc.call("approval.list")["cards"] == []

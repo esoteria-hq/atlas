@@ -1,6 +1,5 @@
-"""Apollo's clients: Apollo's own kind of work ("apollo": calling one tool on Atlas's allow-list
-on Apollo's MCP server, as the rep), and none of the kinds email, calendars, files, people and
-Slack go through."""
+"""Apollo's clients: calling one tool on Atlas's allow-list on Apollo's MCP server, as the
+user."""
 
 from typing import Any
 

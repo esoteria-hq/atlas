@@ -1,6 +1,4 @@
-// Atlas's own Canvas on Make's opened piece (FIX-SPEC-R6 S34, wired at the join): Point at a part
-// pins the part to Make's box, and the next words go to the piece's chat with it as
-// `canvas_selection`; the box asks the one `Say what to change`.
+// Atlas's own Canvas on Make's opened piece.
 import { screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useCanvasHost } from "../../src/renderer/app/files/canvas-host";
@@ -9,7 +7,6 @@ import { FakeEngine } from "./fake-engine";
 import { openMake, publish, tiles } from "./make-world";
 
 vi.mock("../../src/renderer/app/files/CanvasFrame", () => ({
-  // The frame as its host sees it: what it offers.
   CanvasFrame: () => {
     const host = useCanvasHost();
     return host?.pick ? (

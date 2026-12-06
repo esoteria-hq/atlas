@@ -1,5 +1,4 @@
-// Make's kinds and the ask a piece starts with (FIX-SPEC-R6 S11, and S24's make kinds the desktop
-// does not know).
+// Make's kinds and the ask a piece starts with.
 import { describe, expect, it } from "vitest";
 import {
   ANY,

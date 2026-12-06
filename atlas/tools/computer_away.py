@@ -1,7 +1,6 @@
-"""What a call of a tool on the user's Mac tells the model while the Mac that serves it is asleep
-or gone, in the words of the Task note of a run that starts without it
-(`capabilities.MAC_OFFLINE`): to do the rest of the work without it. Where the engine's own Device
-reads the files, the computer is named as `files_computer` calls it."""
+"""What a call of a tool on the user's Mac tells the model while the Mac that serves it is asleep or
+gone, in the words of the Task note of a run that starts without it (`capabilities.MAC_OFFLINE`): to
+do the rest of the work without it."""
 
 from atlas import files_computer
 

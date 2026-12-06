@@ -39,10 +39,8 @@ type Json = dict[str, Any]
 
 _BASE = "https://gmail.googleapis.com/gmail/v1/users/me"
 
-# Gmail's per-user limit is 250 quota units a second, a moving average; past it Gmail refuses
-# requests as userRateLimitExceeded (https://developers.google.com/workspace/gmail/api/reference/
-# quota). Atlas keeps every request to an account within 200 (`Line.keep_within`), leaving room
-# for the bursts the average allows. Each request costs its method's units below.
+# Gmail's per-user limit is 250 quota units a second, a moving average; Atlas keeps each account
+# within 200 (`Line.keep_within`), leaving room for the bursts the average allows.
 QUOTA = "gmail"
 LIMITS = (Limit(200, 1.0, frozenset({QUOTA})),)
 THREAD_UNITS = 10  # threads.list, threads.get
@@ -74,7 +72,7 @@ READING_HEADERS = (
 _NOT_READ = frozenset({"DRAFT", "CHAT", "SPAM", "TRASH"})
 # Of those, the ones the mailbox filed away rather than nobody writing, and what reading calls them.
 _QUIET = {"SPAM": "spam", "TRASH": "trash"}
-# Messages a thread's newest email received is never one of: the rep's unsent draft (its
+# Messages a thread's newest email received is never one of: the user's unsent draft (its
 # Message-ID reached nobody), and spam and trash.
 _NOT_RECEIVED = frozenset({"DRAFT", "SPAM", "TRASH"})
 # The tabs Gmail files what services send under: updates, social networks' and forums' mail.
@@ -470,8 +468,6 @@ async def _get(http: httpx.AsyncClient, access_token: str, path: str, params: Js
 
 
 def _received(thread: Json) -> list[Json]:
-    """The thread's messages, oldest first, leaving out drafts, spam and trash unless that leaves
-    none."""
     messages: list[Json] = thread.get("messages", [])
     kept = [m for m in messages if not _NOT_RECEIVED & set(m.get("labelIds", []))]
     return kept or messages
@@ -557,7 +553,6 @@ _CALENDAR_TYPES = frozenset({"text/calendar", "application/ics"})
 
 
 def _content_id(part: Json) -> str:
-    """A part's Content-ID without its angle brackets; "" when it has none."""
     headers: list[Json] = part.get("headers", [])
     for header in headers:
         if str(header.get("name", "")).lower() == "content-id":
@@ -569,7 +564,6 @@ _CHARSET = re.compile(r"""charset\s*=\s*["']?([\w.:-]+)""", re.IGNORECASE)
 
 
 def _charset(part: Json) -> str:
-    """The charset a text part is written in, from its Content-Type; UTF-8 when it names none."""
     headers: list[Json] = part.get("headers", [])
     for header in headers:
         named = str(header.get("name", "")).lower() == "content-type"
@@ -579,7 +573,6 @@ def _charset(part: Json) -> str:
 
 
 def _parts(part: Json) -> list[Json]:
-    """The payload's leaf parts, depth first."""
     children: list[Json] = part.get("parts", [])
     if not children:
         return [part]

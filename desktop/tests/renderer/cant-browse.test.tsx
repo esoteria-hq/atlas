@@ -1,6 +1,4 @@
-// ESO-751: a Self-hosted Atlas whose own Chrome can't start says so on the top bar's line on every
-// page, Settings and Home among them, with why, what fixes it and the command to copy; the line
-// goes by itself once the engine names its Chrome working again.
+// A Self-hosted Atlas whose own Chrome can't start says so on the top bar's line on every page.
 import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

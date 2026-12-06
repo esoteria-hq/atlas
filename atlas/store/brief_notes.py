@@ -1,11 +1,5 @@
 """Which meetings get a brief: the switch that leaves out meetings with nobody from outside the
-user's company before a pre- or post-meeting brief starts. Whether a write-up updates the deal in
-the user's CRM: on until the user switches it off
-(docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md). And brief notes, retired 2026-11-04
-(docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md): a lasting change to a brief is the
-user's own version of its skill, the notes kept before move into it at engine start
-(`api.brief_notes_moved`), and no run reads them. The table stays until no kept release writes it.
-Forgetting a note or the switch answers with an undo that puts it back as it was."""
+user's company. Notes retired: docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md."""
 
 import json
 import sqlite3
@@ -20,18 +14,15 @@ from atlas.store.rolodex_people import outside, rep_addresses
 
 type Brief = Literal["morning", "pre", "post"]
 type MeetingBrief = Literal["pre", "post"]
-# Every meeting, or only those with someone from outside the user's company.
 type BriefMeetings = Literal["all", "external"]
 
 BRIEFS: tuple[Brief, ...] = ("morning", "pre", "post")
 MEETING_BRIEFS: tuple[MeetingBrief, ...] = ("pre", "post")
-# What a brief is called where the user reads its notes.
 NAMES: dict[Brief, str] = {
     "morning": "morning brief",
     "pre": "pre-meeting brief",
     "post": "meeting write-up",
 }
-# The most a note held, while notes were kept.
 MOST_NOTES = 20
 MOST_CHARACTERS = 1000
 
@@ -42,13 +33,12 @@ class Note:
     brief: Brief
     text: str
     at: float
-    # The chat the user asked in; None once corrected on What Atlas knows.
     session_id: str | None
     said: Literal["chat", "corrected"]
 
 
 def notes(database: sqlite3.Connection, brief: Brief | None = None) -> list[Note]:
-    """The notes on `brief` (every brief's when None), oldest first."""
+    """Every brief's when `brief` is None, oldest first."""
     rows = database.execute(
         "SELECT id,brief,text,at,session_id,said FROM brief_notes"
         + (" WHERE brief=?" if brief else "")
@@ -65,8 +55,7 @@ def find(database: sqlite3.Connection, note_id: str) -> Note | None:
 def add(
     database: sqlite3.Connection, brief: Brief, text: str, *, session_id: str | None, now: float
 ) -> Note:
-    """Keep a new note on `brief`. Raises ValueError for words a note can't hold or a brief
-    holding MOST_NOTES already."""
+    """Raises ValueError for words a note can't hold or a brief holding MOST_NOTES already."""
     words = _words(text)
     if len(notes(database, brief)) >= MOST_NOTES:
         raise ValueError(
@@ -84,8 +73,7 @@ def edit(
     *,
     session_id: str | None,
 ) -> Note:
-    """Put the note in new words, keeping its place; `session_id` None when the user corrected it
-    on What Atlas knows. Raises ValueError for a note that isn't there."""
+    """Keeps the note's place. Raises ValueError for a note that isn't there."""
     words = _words(text)
     note = find(database, note_id)
     if note is None:
@@ -100,7 +88,7 @@ def edit(
 
 
 def forget(database: sqlite3.Connection, note_id: str) -> str:
-    """Forget the note; its undo. Raises ValueError for a note that isn't there."""
+    """Returns its undo. Raises ValueError for a note that isn't there."""
     note = find(database, note_id)
     if note is None:
         raise ValueError("That brief note isn't there any more.")
@@ -117,7 +105,7 @@ def meetings(database: sqlite3.Connection, brief: MeetingBrief) -> BriefMeetings
 def set_meetings(
     database: sqlite3.Connection, brief: MeetingBrief, which: BriefMeetings, *, now: float
 ) -> str:
-    """Set which meetings get `brief`; the undo that sets it back."""
+    """Returns the undo that sets it back."""
     was = meetings(database, brief)
     with transaction(database):
         database.execute(
@@ -129,13 +117,12 @@ def set_meetings(
 
 
 def updates_crm(database: sqlite3.Connection) -> bool:
-    """Whether a meeting's write-up updates the deal in the user's CRM: on until switched off."""
+    """On until switched off (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md)."""
     row = database.execute("SELECT updates FROM write_up_crm WHERE id=1").fetchone()
     return bool(row[0]) if row else True
 
 
 def set_updates_crm(database: sqlite3.Connection, on: bool, *, now: float) -> None:
-    """Turn a write-up's CRM update on or off."""
     with transaction(database):
         database.execute(
             "INSERT INTO write_up_crm(id,updates,at) VALUES(1,?,?) "
@@ -156,7 +143,6 @@ def undoes(undo: str) -> bool:
 
 
 def restore(database: sqlite3.Connection, undo: str, *, now: float) -> None:
-    """Put back what `undo` took: a forgotten note as it was, or the switch as it stood."""
     parsed = json.loads(undo)
     if "brief_meetings" in parsed:
         switch = parsed["brief_meetings"]
@@ -183,9 +169,7 @@ def restore(database: sqlite3.Connection, undo: str, *, now: float) -> None:
 
 
 def leaves_out(database: sqlite3.Connection, brief: MeetingBrief, attendees: Iterable[str]) -> bool:
-    """Whether the user's switch leaves this meeting without `brief`: they asked for meetings with
-    someone from outside their company only, and everyone else invited is from inside it. A
-    meeting with nobody else invited isn't one of colleagues, so it keeps its brief."""
+    """A meeting with nobody else invited isn't one of colleagues, so it keeps its brief."""
     if meetings(database, brief) != "external":
         return False
     rep = rep_addresses(database)

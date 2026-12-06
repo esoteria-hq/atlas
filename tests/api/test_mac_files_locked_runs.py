@@ -1,10 +1,6 @@
 """While Files is on for the user's Mac but macOS lets Atlas into none of its folders yet, work
 Atlas starts on its own is offered no tool that reads them, and its Task note says why; a chat
-the user started still is, so it can ask for the folders. A Mac coming on line, or saying the
-same switches again, starts one assessment until what is open changes. Live, an assessment and a
-Rolodex reading called ListComputerFolder and SearchComputerFiles 12 times against locked
-folders, and each
-folder press started another assessment (2026-11-17)."""
+the user started still is, so it can ask for the folders."""
 
 from contextlib import closing
 from typing import Any
@@ -39,7 +35,6 @@ def _assessments(rpc: Rpc) -> list[Json]:
 
 
 def _assessed(rpc: Rpc, count: int) -> list[Json]:
-    """The Mac's assessments, once `count` of them have ended."""
     return eventually(
         lambda: _assessments(rpc),
         lambda found: len(found) == count and all(t["status"] == "completed" for t in found),
@@ -110,7 +105,6 @@ def test_the_same_switches_said_again_start_no_new_assessment_until_a_folder_ope
 
 
 def _observed() -> int:
-    """How many times the Mac's coming on line or its switches were kept to be assessed."""
     with closing(connect()) as database:
         return database.execute(
             "SELECT count(*) FROM proactive_observations WHERE source = 'device.ready'"

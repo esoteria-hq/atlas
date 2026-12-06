@@ -188,7 +188,6 @@ internal static class AppWin32
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetApplicationUserModelId(IntPtr hProcess, ref uint applicationUserModelIdLength, StringBuilder? applicationUserModelId);
 
-    /// The window's class name ("Edit", "ApplicationFrameWindow").
     public static string ClassOf(IntPtr window)
     {
         var name = new StringBuilder(256);

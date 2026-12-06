@@ -1,10 +1,5 @@
 """A busy user's year with Atlas, recorded the way the engine records it, for the first-read
-budgets (`test_first_read_budgets.py`): result cards the user discussed at length, waiting cards,
-a year of decided cards and of documents, routines that ran all year, a full Rolodex and long
-chats. Every helper writes through one connection in one transaction, so a year seeds in seconds.
-
-The words are a salesperson's, at the lengths Atlas writes them live (a result of a paragraph or
-two, a reply of a few, a step's output of a few KB)."""
+budgets (`test_first_read_budgets.py`)."""
 
 import hashlib
 import json
@@ -80,7 +75,6 @@ def _session(
 
 
 def _steps(database: sessions.sqlite3.Connection, task: tasks.Task, count: int) -> None:
-    """`count` steps the task ran, each with a few KB of output, as a reading's steps have."""
     for number in range(count):
         call = f"{task.id}-{number}"
         arguments = json.dumps({"query": prose(120, number)})
@@ -92,8 +86,6 @@ def _steps(database: sessions.sqlite3.Connection, task: tasks.Task, count: int) 
 
 
 def _reply(database: sessions.sqlite3.Connection, session_id: str, number: int, now: float) -> None:
-    """One reply of a run that streams its words and steps: three calls (a search, a CRM read and
-    a document it wrote), their few KB of output each, and its answer."""
     calls = [
         ToolCall(f"c{number}-0", "SearchEmail", json.dumps({"query": prose(150, number)})),
         ToolCall(f"c{number}-1", "HubSpotRead", json.dumps({"record": "deal", "id": "18273645"})),

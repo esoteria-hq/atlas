@@ -70,8 +70,7 @@ def test_delivered_event_input_keeps_first_discovery_and_future_checks_private(
         assert "requested report or reminder" in words
         assert "meaningful development" in words and "blocker" in words
     with closing(connect()) as database:
-        # The future check is the item's own Next check, followed privately: no routine runs it
-        # (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md).
+        # No routine runs it (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md).
         assert database.execute(
             "SELECT waiting_on,check_at,status,monitoring FROM open_items "
             "WHERE text='Await customer acceptance.'"

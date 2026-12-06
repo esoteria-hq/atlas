@@ -1,10 +1,4 @@
-"""Reading Xero at once in chat: "has Acme paid?" answered from its sales invoices, contacts found
-by words with what they owe, the organisation, an invoice's payments, and the profit and loss and
-aged receivables reports, every amount in Atlas's money (a record's own currency, else the
-organisation's base currency); every request in the connection's organisation. The actions listed
-are Atlas's own Xero catalogue, and an ask off it or to move money is refused before Xero hears of
-it. Requests keep within Xero's 60 a minute for the organisation across runs; a busy answer is
-waited out as long as Xero asks, and a spent daily allowance is not retried."""
+"""Reading Xero at once in chat."""
 
 from typing import Any
 
@@ -49,7 +43,6 @@ BILL: Json = {**OPEN, "InvoiceID": "1a1a1a1a-0000-4000-8000-000000000003", "Type
 
 @pytest.fixture(autouse=True)
 def esoteria(rpc: Rpc, browser: TestClient, fake_xero: FakeXero) -> FakeXero:
-    """Esoteria's Xero, in New Zealand dollars, billing Acme in Australian dollars."""
     switch_finance(xero=True)
     fake_xero.add_organisation(ESOTERIA)
     fake_xero.add_user(MAYA, ESOTERIA.tenant_id)
@@ -263,7 +256,6 @@ def test_an_ask_off_atlas_xero_list_or_to_move_money_is_refused_before_xero_hear
 def test_reads_across_runs_keep_within_sixty_requests_a_minute_for_the_organisation(
     fake_openai: FakeOpenAI, rpc: Rpc, esoteria: FakeXero, waits: Waits
 ) -> None:
-    # Each contacts search is two requests: the sixty-first waits for the first to be a minute old.
     for _ in range(31):
         read(fake_openai, rpc, "contacts_search", {"query": "acme"})
 

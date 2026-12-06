@@ -1,5 +1,4 @@
-"""The lifecycles of money: a card's money check. Declared as `atlas.store.lifecycles` declares
-the rest, and listed in its `DECLARED`."""
+"""The lifecycles of money: a card's money check."""
 
 from typing import Literal
 
@@ -15,9 +14,7 @@ type FinancialCardGroup = Literal["due"]
 # triggers on approvals, execution_cards, proactive_observations, task_authority and card_worth;
 # `financial.prepared_question`). Only a correction's writer goes through `move`: the rest match
 # the row by its research session (`session_id`) or several rows at once, or write their own
-# `WHERE`. A change queues it again only while it is followed (the `financial_followed` view
-# leaves out stopped, ignored and blocked), from 202611041000; before that, from any state. Each
-# move is here because a writer makes it:
+# `WHERE`.
 FINANCIAL_CARDS = Lifecycle[FinancialCardState, FinancialCardGroup](
     table="financial_cards",
     column="state",
@@ -45,7 +42,6 @@ FINANCIAL_CARDS = Lifecycle[FinancialCardState, FinancialCardGroup](
         "blocked": (),
     },
     groups={
-        # Its research can start (`financial.due`, `start`).
         "due": ("pending", "retry"),
     },
     starts=("pending",),

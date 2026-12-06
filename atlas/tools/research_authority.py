@@ -1,6 +1,5 @@
 """Public research's fences that hold in every run: each provider dispatch rechecks its source is
-still enabled and its connection still there. Every run may use every research tool under the
-same provider gates, LinkedIn's public reads included
+still enabled and its connection still there
 (docs/adr/2026-10-11-public-linkedin-routines-select-exact-api-targets.md)."""
 
 from collections.abc import Callable
@@ -40,7 +39,6 @@ def preflight(name: str, arguments: JsonObject, context: ToolContext) -> None:
         raise AuthorityChanged("This outcome is resolved or its automatic monitoring is inactive.")
 
 
-# The sources switched on for the whole Profile rather than reached through a connection.
 _SWITCHED = frozenset({"hacker_news", "polymarket"})
 
 

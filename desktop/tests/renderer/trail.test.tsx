@@ -1,7 +1,4 @@
-// What Atlas did (old Atlas views/atlas/TrailScreen.tsx, TrailData.ts, TrailRun.tsx), redesigned in
-// round 7 as the statement behind Home's month line: what Atlas did in the rep's name leads each
-// day with its door and its say-so, what it wrote follows a line each, and its housekeeping folds
-// away; the month's doors filter it; Find reaches everything; each record opens where it leads.
+// What Atlas did (ported from old Atlas TrailScreen.tsx), the statement behind Home's month line.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AtlasSources } from "../../src/renderer/api/sources";
@@ -10,7 +7,6 @@ import { type FakeRecord, FakeTrail } from "./fake-trail";
 import { openMainWindow, railTo } from "./open-main-window";
 import { searchTo } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 const NOW = new Date(2026, 9, 9, 9, 30);
 
 const RECORDS: FakeRecord[] = [
@@ -136,22 +132,17 @@ describe("What Atlas did", () => {
         .map((h) => h.textContent),
     ).toEqual(["Today", "Yesterday"]);
     expect(rows()).toEqual([
-      // In your name first, with its say-so, its door and its time in the right-hand column.
       "Sent Elena the Q1 seat numbersOn your yes · ContosoGrow: $12,0007:30 am",
-      // R47: what Atlas wrote shows its title alone; its kind and first sentence are its
-      // description, and the fold its label and count.
       "Two renewals need you before noon6:30 am",
       "Behind the scenes · 1",
       "Sent your team the week's numbersBy your Friday recap routine12:30 pm",
       "Week 41 review11:30 am",
       "Behind the scenes · 1",
     ]);
-    // A day with one dollar row doesn't repeat its figure as a total.
     expect(within(list()).queryByText("In play")).toBeNull();
     expect(
       within(list()).getByRole("button", { name: /^Two renewals need you before noon/ }),
     ).toHaveAccessibleDescription(/^Morning brief · Acme's board meets at 2 pm\., \d{1,2}:\d{2}/);
-    // R45: the label carries no count and is the door to Documents.
     expect(within(list()).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent(
       /^Written for you$/,
     );
@@ -160,8 +151,6 @@ describe("What Atlas did", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
   });
 
-  // R137 (D-c1): a row carries no figure line and no key of its own: its figure is a label at its
-  // right end (dot, book word, figure), as Needs you's rows show theirs; How? is in the receipt.
   it("a priced row's figure is a label at its right end, with no key inside the row", async () => {
     const financial = {
       status: "assessed",
@@ -208,7 +197,6 @@ describe("What Atlas did", () => {
     const title = await within(list()).findByText("Emailed Priya Shah: Acme pilot: pricing");
     const row = title.closest("button") as HTMLElement;
     const figure = within(row).getByText("$40,000");
-    // The figure is a label at the row's right end, never in the title's column.
     expect(title.parentElement?.contains(figure)).toBe(false);
     expect(figure.closest("[data-row-money]")).toHaveTextContent(/Grow\s*\$40,000/);
     expect(row.querySelector("button, [role=button]")).toBeNull();
@@ -275,7 +263,6 @@ describe("What Atlas did", () => {
     expect(screen.queryByRole("article")).toBeNull();
     expect(row).toHaveFocus();
 
-    // Escape closes it too.
     await user.click(row);
     expect(screen.getByRole("article", { name: "Sent Elena the Q1 seat numbers" })).toBeVisible();
     await user.keyboard("{Escape}");
@@ -300,7 +287,6 @@ describe("What Atlas did", () => {
     const grow = await screen.findByRole("button", { name: /^Grow/ });
     expect(grow).toHaveTextContent("$31,200");
 
-    // Grow lists the benefits that make up its figure, in place of the rows.
     await user.click(grow);
     expect(grow).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("region", { name: "What makes up Grow" })).toBeVisible();
@@ -323,7 +309,6 @@ describe("What Atlas did", () => {
   it("Find reaches into the folded housekeeping, and Enter opens the one match", async () => {
     const { user } = await openTrail(new FakeTrail(RECORDS, NOW));
     const find = await screen.findByRole("textbox", { name: "Find in What Atlas did" });
-    // Enter in an empty Find opens nothing.
     await user.type(find, "{Enter}");
     expect(screen.queryByRole("article")).toBeNull();
 
@@ -452,7 +437,6 @@ describe("What Atlas did", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
     expect(screen.queryByRole("complementary", { name: "What Atlas did" })).toBeNull();
-    // The account row, whose menu holds What Atlas did, reads as current (ESO-415).
     const rail = within(screen.getByRole("navigation", { name: "Atlas" }));
     expect(rail.getByRole("button", { name: /account and settings/ })).toHaveAttribute(
       "aria-current",

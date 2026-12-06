@@ -10,13 +10,9 @@ from atlas.store.sessions import SNIPPET_TOKENS
 def matching_chats(
     connection: sqlite3.Connection, query: str, *, limit: int, visible_chats: str
 ) -> dict[str, str]:
-    """The user's chat sessions with a message holding every word of `query`, best match first.
-
-    Words match as typed so far (`search.match_words`), and nothing in the query is read as
-    search syntax. Only public messages are searched; legacy tool output keeps its first 8K
-    characters. Messages an edit replaced are not searched. Each session comes once, with its
-    best match's snippet.
-    """
+    """The user's chat sessions with a message holding every word of `query`, best match first,
+    each once with its best match's snippet. Nothing in `query` is read as search syntax; only
+    public messages no edit replaced are searched."""
     words = match_words(query)
     if not words:
         return {}

@@ -1,7 +1,5 @@
 """The floor under an email, Slack message or text Atlas would send now with no draft card
-(`floor.send_clear`): more than 10 people, an attachment, a link to a private file, a campaign's
-footer, or a message notifying a whole channel keep the card, whatever a rule says; a text goes
-with none only to one person over iMessage, words alone."""
+(`floor.send_clear`)."""
 
 from typing import Any
 
@@ -37,10 +35,6 @@ def test_an_email_reaching_eleven_people_keeps_its_card() -> None:
 
 
 def test_an_entry_that_isnt_exactly_one_address_keeps_its_card() -> None:
-    """The send carries only entries that are each one address (the approval desk refuses any
-    other as it sends), so the floor lets no other go: many people joined in one entry with ","
-    or ";" as a mail app's To box takes them, one person written twice in one, or a name a mail
-    service might widen to a list (a group, an alias)."""
     fifteen = ", ".join(f"Guest {n} <g{n}@acme.com>" for n in range(15))
     for field in ("to", "cc", "bcc"):
         assert not send_clear("email.send", {**EMAIL, field: [fifteen]})
@@ -62,15 +56,12 @@ def test_an_attachment_a_private_file_link_or_a_campaign_footer_keeps_its_card()
 
 
 def test_a_private_file_link_in_an_emails_subject_keeps_its_card() -> None:
-    """The subject goes to every recipient as the body does."""
     subject = "Pricing https://docs.google.com/spreadsheets/d/abc/edit"
     assert not send_clear("email.send", {**EMAIL, "subject": subject})
     assert send_clear("email.send", {**EMAIL, "subject": "Pricing for the pilot"})
 
 
 def test_a_private_file_link_in_the_signature_the_email_carries_keeps_its_card() -> None:
-    """The user's signature, read from their mailbox when the email was written, goes under it
-    to every recipient as the body does."""
     linked = '<p>Sam</p><a href="https://drive.google.com/file/d/price-sheet/view">Prices</a>'
     assert not send_clear("email.send", {**EMAIL, "signature": linked})
     assert send_clear("email.send", {**EMAIL, "signature": "<p>Sam Lee, Esoteria</p>"})
@@ -85,14 +76,12 @@ def test_a_private_file_link_in_the_signature_the_email_carries_keeps_its_card()
         "DOCS.GOOGLE.COM/spreadsheets/d/abc",
         "acme.sharepoint.com/sites/deals/deck.pptx",
         "(see notion.so/acme/pilot-plan)",
-        # A shortened link hides where it goes, which may be a private file.
         "bit.ly/3xYzAb",
         "https://tinyurl.com/pilot-deck",
     ],
 )
 def test_a_private_file_link_however_written_keeps_its_card(link: str) -> None:
-    """Mail apps, Slack and Messages show a bare domain as a link, so a private file's link with
-    no scheme hands on the file as one with it does; a shortened one can't be followed offline."""
+    """Mail apps, Slack and Messages show a bare domain as a link."""
     words = f"The plan: {link}"
     assert not send_clear("email.send", {**EMAIL, "body": words})
     assert not send_clear("email.send", {**EMAIL, "subject": words})
@@ -163,9 +152,7 @@ def test_a_text_to_one_person_over_imessage_with_words_alone_is_clear() -> None:
         {"service": None},
         {"to": None},
         {"text": "The deck: https://docs.google.com/presentation/d/abc/edit"},
-        # Someone with no conversation yet: the Mac may send it over SMS.
         {"chat_id": None},
-        # The Mac matched the person asked for to someone else's conversation.
         {"asked_for": "+525512345678"},
     ],
 )
@@ -176,8 +163,6 @@ def test_a_group_a_file_sms_an_unknown_service_or_a_private_link_keeps_a_texts_c
 
 
 def test_atlas_sharing_a_file_keeps_its_card_whatever_the_user_allows() -> None:
-    """A share changes who has access (`Effects.access_change`): unlike the user's other
-    reviewed writes, no level or rule lets it go without its card."""
     share = {
         "tool": "ShareFile",
         "arguments": {"file_id": "f1", "file_name": "Acme notes.docx", "expires_in_days": 7},
@@ -250,7 +235,6 @@ def test_a_cli_command_that_deletes_or_changes_access_is_not_clear(command: str)
 
 
 def _kept(kind: Any, tool: str) -> Card:
-    """A card kept before its tool was renamed: its payload names the tool as it was then."""
     return Card(
         id="card-1",
         session_id="session-1",
@@ -274,9 +258,6 @@ def _kept(kind: Any, tool: str) -> Card:
 def test_a_card_kept_under_an_old_send_name_is_its_direct_send_to_the_floor_and_permissions() -> (
     None
 ):
-    """A pending card, or an Auto Review block, keeps the tool's name as it was. Read through
-    `tool_names.current_name`, an old send is the direct send it became: its permission level
-    (Off included) is SendEmail's, and the floor never takes it for a write it may let go."""
     for kind in ("auto_review.action", "tool.action"):
         card = _kept(kind, "email_send")
         assert action_permissions.action_of(card) == "SendEmail"

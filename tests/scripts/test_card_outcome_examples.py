@@ -23,7 +23,6 @@ def test_the_examples_cover_every_kind_and_every_state() -> None:
 
 
 def test_a_settled_line_says_its_yes_once() -> None:
-    # Live 2026-11-06 a declined invite's line read "Declined Decline Contoso quarterly review".
     declined = {
         "decided_by": "pressed",
         "kind": "calendar.change",

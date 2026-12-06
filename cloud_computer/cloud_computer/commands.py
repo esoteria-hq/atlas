@@ -1,9 +1,4 @@
-"""Persisted, owner-bound commands that survive a disconnected engine request. A command started
-with a `watch` keeps the first complete output line holding its text in its receipt, so whoever
-reads the receipt later (the engine telling the run) sees it without having watched the output.
-A watch is plain text (`ManagedRunRequest`), each line read once and only its first
-`WATCH_LINE_LONGEST` characters, so watching costs little on the service's event loop whatever
-the command prints."""
+"""Persisted, owner-bound commands that survive a disconnected engine request."""
 
 import asyncio
 import hashlib
@@ -50,8 +45,6 @@ class Commands:
         records.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._active: dict[str, asyncio.Task[None]] = {}
         self._live: dict[str, dict[str, object]] = {}
-        # Each running command's secrets, held in memory only, so every save of its receipt keeps
-        # out a value it printed (`_save`).
         self._hiding: dict[str, dict[str, str]] = {}
 
     @property
@@ -66,13 +59,10 @@ class Commands:
     def start(
         self, request: ManagedRunRequest, *, time_limit: int | None = None, coding_job: bool = False
     ) -> ManagedCommand:
-        """Start the command, or answer its receipt when it was started before. It is killed
-        after `time_limit` seconds, its request's `timeout` unless the service gives a longer one
-        (a coding job's server, `coding_jobs.py`); a `coding_job`'s runs as the executor's
-        `run` says."""
+        """Start the command, or answer its receipt when it was started before; it is killed after
+        `time_limit` seconds, else its request's `timeout`."""
         limit = time_limit or request.timeout
         previous = self._read(request.command_id)
-        # The user's secrets stay out of the receipt, even as a digest (`command_secrets.py`).
         fingerprint = hashlib.sha256(
             request.model_dump_json(exclude={"secrets"}).encode()
         ).hexdigest()
@@ -256,9 +246,6 @@ class Commands:
         return json.loads(file.read_text()) if file.is_file() else None
 
     def _save(self, command_id: str, record: dict[str, object]) -> None:
-        """The receipt saved private to the terminal's user, with the secrets its running command
-        holds out of its output: a command that prints one leaves no copy on disk
-        (`command_secrets.hidden`)."""
         if values := self._hiding.get(command_id, {}).values():
             record = {
                 **record,
@@ -279,24 +266,17 @@ class Commands:
 
     @staticmethod
     def _answer(record: dict[str, object]) -> ManagedCommand:
-        # Receipts saved before `watched` existed have none.
         return ManagedCommand.model_validate(
             {key: record.get(key) for key in ManagedCommand.model_fields}
         )
 
 
-# The most of one output line a watch reads, and keeps as the line it matched.
 WATCH_LINE_LONGEST = 4000
 
 
 class _Watch:
-    """The first complete line of a command's growing output holding any of its watch's texts,
-    in any case. Each line is read once, only its first `WATCH_LINE_LONGEST` characters; the
-    unfinished last line waits for its end, or for the command's (`ended`)."""
-
     def __init__(self, watch: str) -> None:
         self._texts = [each.strip().casefold() for each in watch.split("|") if each.strip()]
-        # Where the first line not yet read starts, and how far a line's end has been looked for.
         self._read = 0
         self._looked = 0
 

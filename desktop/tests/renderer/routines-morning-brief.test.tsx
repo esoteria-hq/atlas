@@ -1,6 +1,4 @@
-// The morning brief's switch and time on Routines: on the Morning brief's own row under Atlas's
-// own, saved as the brief's settings, else a small group at the top; the row says when the brief
-// can't run, when its settings couldn't be read (with Try again) and when changing it waits.
+// The morning brief's switch and time on Routines.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -14,7 +12,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** The Morning brief's row under Atlas's own. */
 async function briefRow(): Promise<HTMLElement> {
   const own = await screen.findByRole("region", { name: "Atlas's own" });
   const row = within(own).getByRole("button", { name: "Morning brief" }).closest("li");
@@ -22,7 +19,6 @@ async function briefRow(): Promise<HTMLElement> {
   return row;
 }
 
-/** What the row shows, not its line for a screen reader, which repeats it hidden. */
 const SHOWN = { ignore: "[hidden], script, style" };
 
 const BRIEF = routine({ id: "brief:morning", name: "Morning brief", builtIn: true });

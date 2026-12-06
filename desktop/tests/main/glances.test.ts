@@ -1,6 +1,4 @@
-// The Glance watcher over a fake helper: it reads only while the Glances switch is on and
-// Accessibility is granted, once after a pause in the user's moves, never what is on the never-read list, and
-// keeps no near-copy of a page it kept lately.
+// The Glance watcher over a fake helper.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Glance } from "../../src/contract/generated";
 import { GlanceTally } from "../../src/main/glances/tally";
@@ -15,9 +13,7 @@ describe("the Glance watcher", () => {
   let tally: GlanceTally;
   let watcher: GlanceWatcher;
   let ids = 0;
-  /** Whether a Compose or Dictate press is under way. */
   let pressing = false;
-  /** The user's accounts on each app they connected, as the engine lists them. */
   let connected: ConnectedAccounts = new Map();
 
   const start = (platform = "darwin") => {
@@ -39,7 +35,6 @@ describe("the Glance watcher", () => {
     });
     return watcher;
   };
-  /** Switched on, and the first read of what's in front done. */
   const running = async () => {
     start().switched(true);
     await vi.advanceTimersByTimeAsync(PAUSE_MS);
@@ -226,7 +221,6 @@ describe("the Glance watcher", () => {
           "gusto.com",
           "mychart.com",
           "accounts.google.com",
-          // Where a signed-in user's own account is shown (a verify run read Google's, 2026-11-05).
           "myaccount.google.com",
           "account.microsoft.com",
         ]),
@@ -298,13 +292,11 @@ describe("the Glance watcher", () => {
       await running();
 
       await vi.advanceTimersByTimeAsync(SAME_PAGE_MS);
-      // 99 words shared of 101: 98%.
       helper.front = page({ text: `${words(0, 99)} other0` });
       await moveAndPause({ event: "click" });
       expect(kept).toHaveLength(1);
 
       await vi.advanceTimersByTimeAsync(SAME_PAGE_MS);
-      // 97 shared of 103: 94%.
       helper.front = page({ text: `${words(0, 97)} other0 other1 other2` });
       await moveAndPause({ event: "click" });
       expect(kept).toHaveLength(2);

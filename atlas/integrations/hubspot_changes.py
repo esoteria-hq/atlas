@@ -1,8 +1,7 @@
-"""What Atlas may change on a HubSpot record when the rep approves it, and how: a deal's stage
+"""What Atlas may change on a HubSpot record when the user approves it, and how: a deal's stage
 (`dealstage`, by the stage's id in the deal's own pipeline), amount, close date and next step
-(`hs_next_step`); a contact's title (`jobtitle`), phone and company (the words on the contact);
-and a note, made on the record with HubSpot's association to it. A record is read for a change as
-reading reads it (`hubspot_records`), with its pipeline and next step besides."""
+(`hs_next_step`); a contact's title (`jobtitle`), phone and company; and a note, made on the record
+with HubSpot's association to it."""
 
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, cast
@@ -98,7 +97,6 @@ def properties(
 
 
 def _on_the_day(day: date, zone: tzinfo) -> datetime:
-    """The middle of the hours that are `day` both in UTC and in `zone`."""
     offset = datetime.combine(day, time(12), zone).utcoffset() or timedelta()
     hours = offset.total_seconds() / 3600
     first, last = max(0.0, -hours), min(24.0, 24.0 - hours)
@@ -106,7 +104,7 @@ def _on_the_day(day: date, zone: tzinfo) -> datetime:
 
 
 def note(record: CrmEditable, words: str, *, rep: str, now: float) -> dict[str, Any]:
-    """The request making a note of `words` on the record, the rep's, at `now`."""
+    """The request making a note of `words` on the record, the user's, at `now`."""
     object = object_of(record.word)
     to = {"associationCategory": "HUBSPOT_DEFINED", "associationTypeId": _NOTE_TO[object.name]}
     return {
@@ -120,5 +118,4 @@ def note(record: CrmEditable, words: str, *, rep: str, now: float) -> dict[str, 
 
 
 def _time(moment: datetime) -> str:
-    """A time as HubSpot writes it in a property: ISO, UTC, milliseconds."""
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")

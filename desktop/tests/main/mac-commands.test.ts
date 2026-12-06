@@ -1,8 +1,4 @@
-// Commands on this Mac: each command runs in zsh inside sandbox-exec's box, in a scratch folder of
-// its own that is gone afterwards, with a clean environment; the box's profile keeps every write
-// in that folder and every place passwords are kept unreadable; nothing runs without the box. The
-// runner itself is tested with real processes; what macOS does with the profile is
-// mac-commands-box.test.ts's, on a Mac.
+// Commands on this Mac, each run in zsh inside sandbox-exec's box.
 import { existsSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +24,6 @@ interface Ran {
   scratchThere: boolean;
 }
 
-/** Commands over a process runner the test answers, each run recorded. */
 function commands(
   reply: Awaited<ReturnType<ProcessRun>> = { output: "hi\n", code: 0, timedOut: false, cut: false },
   { hasSandboxExec = true }: { hasSandboxExec?: boolean } = {},
@@ -185,7 +180,6 @@ describe("the switch", () => {
   });
 });
 
-/** The regexes a profile denies `operation` for, as JavaScript reads them. */
 function denied(profile: string, operation: string): RegExp[] {
   const rule = new RegExp(`^\\(deny ${operation.replace(/\*/g, "\\*")} \\(regex #"(.*)"\\)\\)$`);
   return profile

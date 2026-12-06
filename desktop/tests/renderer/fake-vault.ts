@@ -1,10 +1,5 @@
-// The user's Vault as the engine serves it to Settings › Vault (vault.list, vault.save,
-// vault.update, vault.save_login, vault.update_login, vault.delete): the entries a test seeds or
-// the user adds, kept as the engine keeps them (spaces collapsed, blank list items dropped, a
-// login's sites as origins), each with an id; a login's password is kept apart, for a test to
-// read, and answered by no method; an edit moves an entry's updated_at on; an unreadable entry is
-// listed but only removable; `unavailable` set refuses every method with that reason, as an
-// engine whose key file has no Vault key does.
+// The user's Vault as the engine serves it to Settings › Vault (vault.*), each entry kept as the
+// engine keeps it.
 import type {
   ContactDetails,
   LoginDetails,

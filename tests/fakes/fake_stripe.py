@@ -570,7 +570,6 @@ def _nested(params: dict[str, str]) -> Json:
 
 
 def _rows(value: object) -> list[Json]:
-    """A form's numbered rows (`{"0": {...}, "1": {...}}`) in order."""
     if not isinstance(value, dict):
         return []
     rows = cast(Json, value)

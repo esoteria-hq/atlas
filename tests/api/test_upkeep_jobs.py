@@ -1,9 +1,5 @@
 """The hourly memory upkeep and the weekly skill review as jobs (`api.upkeep_jobs`), each looked
-for by its own worker on a clock the test moves, with no engine started: each runs once an every,
-every run recorded in `job_runs`, and with nothing new asks the model nothing; a pass that fails is
-a failed run, tried again after its backoff; and Forget everything holds the upkeep: no run starts
-while it holds, one begun just as it starts does nothing, one going when it starts is cut off
-and keeps nothing, and the upkeep is due again once it lets go."""
+for by its own worker on a clock the test moves, with no engine started."""
 
 import asyncio
 import json
@@ -71,7 +67,6 @@ def _runs(database: sqlite3.Connection, job_id: str) -> list[jobs.JobRun]:
 
 
 def _the_user_said(database: sqlite3.Connection, words: str) -> None:
-    """A chat the user started, holding their words."""
     database.execute(
         "INSERT INTO sessions(id,source,model,started_at,last_activity_at,message_count)"
         " VALUES('chat','chat','gpt-6-luna',1,1,1)"
@@ -128,7 +123,6 @@ async def test_an_upkeep_pass_the_model_fails_is_a_failed_run_tried_again_after_
 
 
 def _stuck_cards(database: sqlite3.Connection) -> list[tuple[str, str]]:
-    """Each job's stuck card, as its title and reason."""
     rows = database.execute(
         "SELECT c.title, s.reason FROM execution_cards c JOIN stuck_cards s ON s.task_id=c.task_id"
         " WHERE c.origin_kind='follow' AND c.origin_id LIKE 'job:%'"
@@ -199,7 +193,6 @@ async def test_a_run_begun_just_as_forget_everything_starts_does_nothing_and_it_
     claim = jobs.claim_due_job
 
     def claimed_as_forget_everything_starts(*args: Any, **kwargs: Any) -> jobs.Claim | None:
-        # The worker found no Forget everything running, which then starts as it claims.
         monkeypatch.setattr(jobs, "claim_due_job", claim)
         claimed = claim(*args, **kwargs)
         forgetting.enter_context(forget_hold.holding())
@@ -209,7 +202,6 @@ async def test_a_run_begun_just_as_forget_everything_starts_does_nothing_and_it_
     monkeypatch.setattr(jobs, "claim_due_job", claimed_as_forget_everything_starts)
     with forgetting:
         await upkeep.look()
-    # Cut off as Forget everything starts, having asked the model nothing.
     assert [(run.status, run.summary) for run in _runs(database, "memory.upkeep")] == [
         ("cut_off", {})
     ]
@@ -245,7 +237,6 @@ async def test_forget_everything_during_a_run_cuts_it_off_and_the_run_keeps_noth
 
     with forget_hold.holding(), memory_upkeep.cut_off(database, now=now):
         pass
-    # Due again once Forget everything lets go: the next run, after the cut-off one, learns nothing.
     fake_openai.reply({"learnings": []}, when=is_memory_upkeep_call)
     hold.release()
     await looking
@@ -254,7 +245,6 @@ async def test_forget_everything_during_a_run_cuts_it_off_and_the_run_keeps_noth
     assert (cut_off.status, cut_off.error) == ("cut_off", "Forget everything ran during it")
     assert (again.started_at, again.status) == (now, "ok")
     assert entries_on_disk(isolated_home, "USER.md") == []
-    # Forget everything cutting a run off is expected, not an error in the engine's log.
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
@@ -289,7 +279,6 @@ async def test_a_memory_file_holding_text_outside_its_sections_is_waited_out_ski
 
 
 def _glances_read(fake_openai: FakeOpenAI) -> list[list[str]]:
-    """The Glances each of the upkeep's calls was sent, by id."""
     return [
         [shown["id"] for shown in json.loads(call["input"][0]["content"])["glances"]]
         for call in upkeep_calls(fake_openai)
@@ -300,7 +289,6 @@ def _glances_read(fake_openai: FakeOpenAI) -> list[list[str]]:
 async def test_a_backlog_of_glances_past_one_runs_calls_is_carried_on_by_the_next_hours_run(
     fake_openai: FakeOpenAI, clock: MovableClock, database: sqlite3.Connection, upkeep: Worker
 ) -> None:
-    # Two of these pass one call's text: each call reads one.
     long = "x" * (GLANCES_AT_ONCE * 3 // 4)
     backlog = [f"g-{n}" for n in range(GLANCE_CALLS_A_RUN + 1)]
     glances.keep(

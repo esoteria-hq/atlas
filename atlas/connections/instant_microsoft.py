@@ -1,7 +1,5 @@
 """Outlook mail and calendar, OneDrive and Teams telling Atlas of a change: a Graph subscription,
-made with the rep's own sign-in, for each to a route of the profile's own. Teams channels only
-where the company's admin consented to them; the rep's chats always. Graph renews them
-(`graph_event_setup.maintain`)."""
+made with the user's own sign-in, for each to a route of the profile's own."""
 
 import secrets
 from functools import partial
@@ -42,14 +40,13 @@ async def _subscribe(
         1,
         callback,
         0.0,
-        # Atlas sets up only the user's own drive (`/me/drive`).
         own_drive=product == "drive",
     )
     await configure(reach, route, bound)
 
 
 async def remove(reach: Reach, broker: RouteBroker) -> None:
-    """Each subscription deleted at Graph, one that won't go leaving the others deleted."""
+    """One subscription that won't go at Graph leaves the others deleted."""
     await each(
         reach,
         broker,

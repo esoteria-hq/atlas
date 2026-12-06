@@ -1,10 +1,4 @@
-"""Connecting QuickBooks Online: a QuickBooks admin (the rep, or their admin through Send to your
-admin) signs in to Intuit with Esoteria's Intuit app (OAuth 2.0, the code exchanged with Esoteria's
-client by HTTP Basic, the accounting scope and OpenID's, never QuickBooks Payments'), and picks the
-company, whose realmId comes back beside the code. The connection is that company and who signed
-in, as OpenID's userinfo names them; its API is production's, or Intuit's sandbox on a profile set
-to it. Without Esoteria's app in the key file QuickBooks isn't offered; it is off until the profile
-switches it on."""
+"""Connecting QuickBooks Online."""
 
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -41,7 +35,6 @@ def quickbooks(rpc: Rpc) -> dict[str, object]:
 
 
 def connect(rpc: Rpc, browser: TestClient, fake: FakeQuickBooks, user: IntuitUser = MAYA) -> str:
-    """`user` signs in to Intuit and picks Acme: the page the browser comes back to."""
     url = rpc.call("connection.start", {"provider": "quickbooks"})["url"]
     return browser.get("/oauth/callback", params=fake.returned(url, user, ACME)).text
 

@@ -1,8 +1,5 @@
-"""Connection upgrades retain account identities, order, metadata and links across CRM and
-Notion arrival orders, including interruption around the immutable Notion rebuild, and when the
-more apps' rebuild arrives with main's provider rebuilds or after them; reconnecting the same
-account still yields one row; and every provider the code names (the native connectors' entries
-and the apps table's) fits the last rebuild, which the test reads from the migrated table."""
+"""Connection upgrades keep account identities, order, metadata and links, whatever order the
+rebuilds arrive in."""
 
 import shutil
 import sqlite3
@@ -31,8 +28,6 @@ EVERY_PROVIDER = "202610111100_connections_take_every_provider.sql"
 BEFORE_NOTION = "202610111129_keep_crm_accounts_before_notion.sql"
 NOTION = "202610111130_connections_allow_notion.sql"
 
-# The connections table's columns before it kept a connection's settings and notice
-# (202610112351): what a table migrated only part way has, and every later one keeps.
 _THEN = (
     "id, provider, address, account_key, name, scopes, connected_at, workspace_id,"
     " workspace_name, workspace_address, crm_account_id, crm_account_name, crm_account_address,"
@@ -52,7 +47,6 @@ def _saved_then(
     workspace: Workspace | None = None,
     crm: CrmAccount | None = None,
 ) -> Connection:
-    """A connection saved into a table migrated only part way, as the engine saved one then."""
     where = (workspace.id, workspace.name, workspace.address) if workspace else (None,) * 3
     account = (crm.id, crm.name, crm.address, crm.user) if crm else (None,) * 4
     made = uuid.uuid4().hex
@@ -66,7 +60,6 @@ def _saved_then(
 
 
 def _rows(database: sqlite3.Connection) -> list[tuple[Any, ...]]:
-    """Every connection as those columns hold it, in the order the rep made them."""
     return database.execute(
         f"SELECT {_THEN}, state, problem FROM connections ORDER BY rowid"
     ).fetchall()
@@ -86,7 +79,6 @@ def link_crm(
     *,
     now: float,
 ) -> None:
-    """A CRM link as the old Rolodex kept it: the table outlives it until it is dropped."""
     connection_id, crm_object, crm_id, owns, changed = twin
     database.execute(
         "INSERT INTO crm_links (subject, subject_id, connection_id, crm_object, crm_id, rep_owns,"
@@ -96,7 +88,7 @@ def link_crm(
     database.commit()
 
 
-def CrmTwin(*twin: Any) -> tuple[Any, ...]:  # reads as the old record it stands for
+def CrmTwin(*twin: Any) -> tuple[Any, ...]:
     return twin
 
 
@@ -282,7 +274,6 @@ def test_salesforce_and_pipedrive_can_both_connect_once_the_table_takes_pipedriv
             CrmTwin(pipedrive.id, "person", "5101", True, 3.0),
             now=3.0,
         )
-        # The Pipedrive rebuild, the last to run here, still takes Salesforce.
         salesforce = _saved_then(database, provider="salesforce", address="maya@northwind.io",
                                      name="Maya Chen", scopes=(), now=4.0,
                                      key=f"{org.id}:{org.user}", crm=org)  # fmt: skip
@@ -415,7 +406,6 @@ def test_an_interrupted_notion_upgrade_restores_crm_accounts_and_links(
         migrate(database, interrupted)
         assert database.execute("PRAGMA foreign_key_check").fetchall() == []
 
-    # A fresh connection resumes after either committed step, as a restarted engine does.
     with closing(open_database()) as database:
         migrate(database)
         assert _rows(database) == expected
@@ -543,17 +533,14 @@ CAMPAIGN_APPS = "202610112351_connections_take_campaign_apps.sql"
 LINEAR = "202610120001_connections_take_linear.sql"
 MORE_APPS = "202610120100_connections_take_more_apps.sql"
 APP_LAUNCHES = "202610120200_approvals_take_app_launches.sql"
-# The 29 apps of the more-apps spec, by their provider ids (.scratch/more-apps/research.md).
 MORE_APP_IDS = (
     "attio", "close", "folk", "streak", "dayai", "affinity", "activecampaign", "copper",
     "nutshell", "hunter", "prospeo", "rocketreach", "anymailfinder", "findymail", "lusha",
     "leadmagic", "dropcontact", "bouncer", "signalhire", "tomba", "icypeas", "fullenrich",
     "zerobounce", "theirstack", "storeleads", "explorium", "coresignal", "smartlead", "n8n",
 )  # fmt: skip
-# The providers main's rebuilds took before the more apps' (202610120001 to 202610120018).
 MAIN_PROVIDERS = ("linear", "figma", "scrapecreators", "youtube", "x_official", "xquik", "reddit")
 _NW = CrmAccount("4512345", "northwind.io", "", "301")
-# Every provider in the order the table took it, with the CRM account or workspace its row has.
 _TOOK: list[tuple[str, CrmAccount | None, Workspace | None]] = [
     ("google", None, None), ("microsoft", None, None),
     ("slack", None, Workspace("T0NW", "Northwind", "northwind.slack.com")),
@@ -565,9 +552,6 @@ _TOOK: list[tuple[str, CrmAccount | None, Workspace | None]] = [
 
 
 def _one_of_each(database: sqlite3.Connection, *, took: int) -> list[Connection]:
-    """A connection to each of the first `took` providers the table took (the campaign apps from
-    11, main's providers at 18), saved as the engine saved them then, with the GitHub repositories
-    and CRM links that name them."""
     made = [
         _saved_then(database, provider=provider, address="maya@northwind.io", name="Maya",
                     scopes=("s",), now=float(at), key=f"{provider}:maya", crm=crm,
@@ -584,11 +568,6 @@ def _one_of_each(database: sqlite3.Connection, *, took: int) -> list[Connection]
     return made
 
 
-# Where the more apps' rebuild arrives, by what the profile ran before it and how many providers
-# its table took then: in the catch-up that brings the campaign apps, main's providers and the more
-# apps at once; on a profile that took the campaign apps, with main's providers; and on one that
-# ran every migration of main first, its rebuilds and those named after the more apps' among them,
-# so the more apps' arrive alone, later, and name every provider main's last rebuild named.
 _ARRIVALS: dict[str, tuple[Callable[[str], bool], int]] = {
     "with the campaign apps": (lambda name: name < CAMPAIGN_APPS, 8),
     "with main's providers": (lambda name: name < LINEAR, 11),
@@ -670,7 +649,6 @@ def test_a_failed_more_apps_rebuild_leaves_every_connection_as_it_was(tmp_path: 
             migrate(database, failing)
         applied = {name for (name,) in database.execute("SELECT name FROM applied_migrations")}
         kept = _rows(database)
-        # As the table stands then: a later migration adds the column save_connection fills.
         with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
             database.execute(
                 "INSERT INTO connections (id, provider, address, account_key, connected_at)"
@@ -682,7 +660,6 @@ def test_a_failed_more_apps_rebuild_leaves_every_connection_as_it_was(tmp_path: 
 
 
 VENDOR_MCP_APPS = "202610151300_connections_take_vendor_mcp_apps.sql"
-# The 13 apps reached through their own MCP servers (.scratch/vendor-mcp-apps/spec.md).
 VENDOR_MCP_APP_IDS = (
     "atlassian", "asana", "monday", "clickup", "todoist", "airtable", "calendly", "fireflies",
     "intercom", "dropbox", "gamma", "canva", "miro",
@@ -744,8 +721,6 @@ def test_connections_made_before_the_vendor_mcp_apps_keep_everything_and_every_p
 def test_the_connections_tables_check_takes_every_provider_the_code_names(
     migrated_database: Path,
 ) -> None:
-    """A provider the code names (a native connector's entry or an app's) that the last rebuild of
-    the connections table doesn't take fails here, before any connection to it fails to save."""
     with closing(sqlite3.connect(migrated_database)) as database:
         (table,) = database.execute(
             "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'connections'"

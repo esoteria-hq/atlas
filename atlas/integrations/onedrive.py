@@ -1,8 +1,8 @@
 """OneDrive and SharePoint over Microsoft Graph: finding files (Microsoft Search covers both), a
 file's bytes (an Office file's as a PDF too), whether it is still there, and putting files in the
-rep's OneDrive: by path, or into a folder Atlas made and finds again by id (or at the top), kept
+user's OneDrive: by path, or into a folder Atlas made and finds again by id (or at the top), kept
 as they are; new content for one there, if wanted only while it is unchanged (its eTag); an
-item's eTag; whether anyone but the rep can reach an item. A file's or folder's id here is
+item's eTag; whether anyone but the user can reach an item. A file's or folder's id here is
 "<drive id>/<item id>"."""
 
 from typing import Any
@@ -17,7 +17,7 @@ from atlas.integrations.url_parts import segment
 
 type Json = dict[str, Any]
 
-# What a rep calls a kind of file, as Microsoft Search's KQL asks for it.
+# What a user calls a kind of file, as Microsoft Search's KQL asks for it.
 KINDS: dict[str, str] = {
     "document": "(filetype:docx OR filetype:doc)",
     "spreadsheet": "(filetype:xlsx OR filetype:xls OR filetype:csv)",
@@ -114,7 +114,7 @@ def _item(resource: Json, *, folder: bool = False) -> FileItem:
 async def upload(
     http: httpx.AsyncClient, access_token: str, folder: str, name: str, content: bytes
 ) -> str:
-    """`content` as `name` in the rep's OneDrive, in `folder` (made when missing); a name already
+    """`content` as `name` in the user's OneDrive, in `folder` (made when missing); a name already
     there gets a new one rather than being replaced. Its link. Raises ProviderError."""
     response = await http.put(
         f"{GRAPH}/me/drive/root:/{segment(folder)}/{segment(name)}:/content",
@@ -131,7 +131,7 @@ async def upload(
 
 
 async def live_folder(http: httpx.AsyncClient, access_token: str, folder_id: str) -> bool:
-    """Whether the folder `folder_id` is still in the rep's OneDrive, out of the recycle bin,
+    """Whether the folder `folder_id` is still in the user's OneDrive, out of the recycle bin,
     wherever it was moved and whatever it is named now. Raises ProviderError for anything but its
     absence."""
     found = await _live(http, access_token, folder_id)
@@ -139,7 +139,7 @@ async def live_folder(http: httpx.AsyncClient, access_token: str, folder_id: str
 
 
 async def live_file(http: httpx.AsyncClient, access_token: str, file_id: str) -> bool:
-    """Whether the file `file_id` is still in the rep's OneDrive, out of the recycle bin, wherever
+    """Whether the file `file_id` is still in the user's OneDrive, out of the recycle bin, wherever
     it was moved. Raises ProviderError for anything but its absence."""
     return await _live(http, access_token, file_id) is not None
 
@@ -155,7 +155,7 @@ async def _live(http: httpx.AsyncClient, access_token: str, item_id: str) -> Jso
 
 
 async def create_folder(http: httpx.AsyncClient, access_token: str, name: str) -> str:
-    """A new folder `name` at the top of the rep's OneDrive (renamed if one is there); its id.
+    """A new folder `name` at the top of the user's OneDrive (renamed if one is there); its id.
     Raises ProviderError."""
     made = await _call(
         http,
@@ -168,7 +168,7 @@ async def create_folder(http: httpx.AsyncClient, access_token: str, name: str) -
 
 
 async def seen_by_others(http: httpx.AsyncClient, access_token: str, item_id: str) -> bool:
-    """Whether anyone besides the rep can reach the item `item_id`: a permission on it (its own
+    """Whether anyone besides the user can reach the item `item_id`: a permission on it (its own
     or one it inherits) that isn't the owner's, such as a person it is shared with or a sharing
     link. Raises ProviderError."""
     listed = await _call(http, access_token, "GET", f"{_path(item_id)}/permissions")
@@ -178,7 +178,7 @@ async def seen_by_others(http: httpx.AsyncClient, access_token: str, item_id: st
 async def place(
     http: httpx.AsyncClient, access_token: str, folder_id: str | None, name: str, content: bytes
 ) -> FileItem:
-    """`content` as a new file `name` in the folder `folder_id`, or at the top of the rep's
+    """`content` as a new file `name` in the folder `folder_id`, or at the top of the user's
     OneDrive (None), kept as it is; a name already there gets a new one rather than being
     replaced. Raises ProviderError."""
     where = f"{GRAPH}{_path(folder_id)}" if folder_id else f"{GRAPH}/me/drive/root"

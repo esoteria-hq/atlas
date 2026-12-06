@@ -11,7 +11,6 @@ CONTROL = Path("/var/lib/cloud-computer-control")
 
 
 def verify(python: str) -> None:
-    """Use only a synthetic root journal, with the resume timer stopped or namespace isolated."""
     assert os.getuid() == 0 and Path("/etc/cloud-computer/conformance").is_file()
     state = CONTROL / "state.json"
     journal = CONTROL / "resume-attempts.json"

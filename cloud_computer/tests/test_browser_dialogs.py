@@ -17,14 +17,12 @@ from tests.test_working_a_page import open_page, ref_of
 
 @pytest.fixture
 def service(data_dir: Path) -> Iterator[TestClient]:
-    """Functional dialog workflows use the production operation budget."""
     with service_on(data_dir, give_up_after=25) as client:
         yield client
 
 
 @pytest.fixture
 def dismiss_from_screen(monkeypatch: pytest.MonkeyPatch) -> Callable[[TestClient], None]:
-    """Dismiss a real dialog through the browser, as a user would on the Screen."""
     send = CDPClient.send_raw
     clicked_target: tuple[CDPClient, str | None] | None = None
 

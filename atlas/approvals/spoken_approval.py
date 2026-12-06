@@ -11,8 +11,6 @@ from atlas.store import spoken_approvals
 from atlas.store.approvals import Card, LitBy
 from atlas.store.spoken_approvals import Challenge
 
-# On since V7b, once every desktop on main sends `lit`: a spoken yes or dismiss without one, as an
-# older desktop sends it, needs a click. Off, such a decide went as it did before V7.
 SPOKEN_NEEDS_LIT = True
 
 
@@ -36,11 +34,9 @@ def admit(
     confirm_id: str | None,
     now: float,
 ) -> Accepted | ConfirmRequired:
-    """Admit one spoken intent within the ordinary decision's transaction.
-
-    `card` holds validated effective edits. A challenge result must commit before the API
-    refuses. An accepted result's writes commit or roll back with the card and receipt.
-    """
+    """Must run inside the ordinary decision's transaction, with `card` holding validated
+    effective edits. A challenge result must commit before the API refuses; an accepted result's
+    writes commit or roll back with the card and receipt."""
     if lit is None and not SPOKEN_NEEDS_LIT:
         return Accepted()
     if lit is None or click_only(card.kind, card.payload):

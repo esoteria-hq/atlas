@@ -1,6 +1,4 @@
-"""A held card the user decided with Always allow says what it kept from then on: on a card the
-user's permission level held, that action's level, never a rule; an Auto Review card's "Added to
-your Allow rules" is in the card outcome examples (`card_outcome_examples.json`)."""
+"""A held card the user decided with Always allow says what it kept from then on."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -25,7 +23,6 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 def _always_allowed(database: sqlite3.Connection, card: Card) -> Card:
-    """`card` decided with Always allow, as the approval desk does, and gone through."""
     held_actions.always_allow(database, card, now=1)
     approvals.start_sending(database, card.id, card.payload, now=1, by="pressed")
     sent = approvals.finish(database, card.id, "sent")

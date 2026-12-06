@@ -1,7 +1,5 @@
-"""The one-time look over the Open items carried into OPEN_ITEMS.md (.scratch/proactivity/spec.md,
-"The move"): one run keeps only the items that pass the opening rule and closes the rest; then one
-result card lists what it closed, each still in CLOSED_ITEMS.md, where a reply on the card brings
-any back. It happens once a profile."""
+"""The one-time look over the Open items carried into OPEN_ITEMS.md: one run keeps only the items
+that pass the opening rule and closes the rest."""
 
 import json
 import sqlite3
@@ -28,7 +26,6 @@ def started(database: sqlite3.Connection, task_id: str | None, now: float) -> No
 
 
 def instruction(database: sqlite3.Connection) -> str:
-    """What the run reads: the rule, and every open item as one line."""
     lines = [
         f"- {item.id}: {item.text} (done when: {item.done_when}; whose move: {item.waiting_on}; "
         f"people: {', '.join(json.loads(item.people_json)) or 'none'})"

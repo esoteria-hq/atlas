@@ -1,7 +1,5 @@
 """Atlas finds the files it made in the user's other chats: each with the chat it was made in and
-its published id, which every file tool and CopyToCloudComputer take. Sweep prompts G02/G03
-(2026-10-21): a chat couldn't see a file another chat made, and "what files do I have?" answered
-none while dozens existed."""
+its published id, which every file tool and CopyToCloudComputer take."""
 
 from types import SimpleNamespace
 from uuid import UUID

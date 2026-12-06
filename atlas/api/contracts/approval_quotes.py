@@ -1,15 +1,4 @@
-"""A Sales quote on the wire: the Quote card's body, in exact millionths of a dollar.
-
-`ApprovalCard.quote`, on a `sales.quote` card: each line of Atlas-supplied work with how many at
-most, the price each and the most it can cost; for a campaign Atlas runs, what it sends (the rep's
-mailbox, or how many of its Atlas mailboxes, and how many emails each person gets over how long) and
-the footer every email ends with; for Atlas mailboxes, how many and for how many months (the months
-buttons change it: `approval.quote_months`) and, once bought, how many are ready to send; for a
-renewal quote, when the mailboxes it renews end and until when it keeps them; the
-"up to" total; the rep's Atlas balance, what Pay and start sets aside and what it leaves; why Pay is
-held back, if it is (gone stale, more than the balance or no longer covered by it, Atlas's lookups
-paused, or past the rep's share of them this month); and once the quote has settled, its receipt.
-Atlas's suppliers are never named."""
+"""A Sales quote on the wire: the Quote card's body, in exact millionths of a dollar."""
 
 from typing import Literal
 
@@ -41,7 +30,7 @@ class QuoteLine(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     step: QuoteStep
-    # In the rep's words, such as "Find work emails".
+    # In the user's words, such as "Find work emails".
     what: str
     # How many at most, the price of each one found, and the most the line can cost (both 0 for
     # a free step).
@@ -76,7 +65,7 @@ class QuoteReceipt(BaseModel):
     charged_micro_usd: int
     returned_micro_usd: int
     balance_micro_usd: int
-    # The rep pressed Stop, or the task failed: what was found and charged is kept, the rest
+    # The user pressed Stop, or the task failed: what was found and charged is kept, the rest
     # went back.
     stopped: bool
     # Why Atlas's lookups paused before the work finished, in plain words (its data allowance was
@@ -88,15 +77,15 @@ class QuoteReceipt(BaseModel):
 
 class QuoteSending(BaseModel):
     """What a campaign Atlas runs sends: from the rep's own connected mailbox, or from Atlas
-    mailboxes (the ones the quote buys, or those the rep already has), how many emails each person
+    mailboxes (the ones the quote buys, or those the user already has), how many emails each person
     gets, over how many days (0: all on one day)."""
 
     model_config = ConfigDict(extra="forbid")
-    # The rep's own address it sends from; null when Atlas mailboxes send it.
+    # The user's own address it sends from; null when Atlas mailboxes send it.
     mailbox: str | None
-    # How many Atlas mailboxes send it; null when the rep's own does.
+    # How many Atlas mailboxes send it; null when the user's own does.
     atlas_mailboxes: int | None
-    # They are the Atlas mailboxes the rep already has, bought on an earlier quote, not ones this
+    # They are the Atlas mailboxes the user already has, bought on an earlier quote, not ones this
     # quote buys: "From your 4 Atlas mailboxes".
     owned: bool
     emails: int
@@ -136,13 +125,13 @@ class QuoteRenewing(BaseModel):
 class SalesQuote(BaseModel):
     """Atlas's offer to supply this work for at most `maximum_micro_usd`, paid by Pay and start.
 
-    Nothing is set aside or done before the rep presses it, which a spoken approve never does."""
+    Nothing is set aside or done before the user presses it, which a spoken approve never does."""
 
     model_config = ConfigDict(extra="forbid")
     # Who it is for, in one line, such as "The 25 people you listed".
     who: str
     lines: list[QuoteLine]
-    # For a campaign Atlas runs: what it sends, and the lines every email ends with (the rep's
+    # For a campaign Atlas runs: what it sends, and the lines every email ends with (the user's
     # company and business postal address, then the reply-stop line); both null otherwise.
     sending: QuoteSending | None
     footer: str | None
@@ -157,13 +146,13 @@ class SalesQuote(BaseModel):
     maximum_micro_usd: int
     # What Pay and start sets aside from the Atlas balance: the maximum rounded up to the cent.
     set_aside_micro_usd: int
-    # The rep's available Atlas balance (while it waits: now), and what it leaves at least.
+    # The user's available Atlas balance (while it waits: now), and what it leaves at least.
     balance_micro_usd: int
     left_after_micro_usd: int
     # Why Pay is held back, in plain words: the quote has gone stale (a day old, or priced before
     # the price list changed), Atlas's lookups are paused (its data allowance used up), it's more
     # than the balance, the balance has gone down since and no longer covers it, or it could use
-    # more of Atlas's lookups than the rep's share has left this month; null when it can be paid.
+    # more of Atlas's lookups than the user's share has left this month; null when it can be paid.
     held_back: str | None
     # When it goes stale, a day after Atlas priced it (a change in words prices it again), in
     # seconds since the epoch.

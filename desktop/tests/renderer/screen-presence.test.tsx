@@ -1,6 +1,4 @@
-// The desktop tells the engine when the user is about to need a chat's cloud computer (typing in
-// the chat, never clearing the box), once a minute at most; the engine decides whether to wake it.
-// Opening a chat, focusing the window and opening the Screen only watch, so they tell nothing.
+// The desktop tells the engine when the user is about to need a chat's cloud computer.
 import { screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -13,7 +11,6 @@ const presence = (engine: FakeEngine) =>
     .filter((request) => request.method === "computer.presence")
     .map((request) => request.params);
 
-/** A chat whose cloud computer has worked for it, open on its page. */
 async function browsing(engine: FakeEngine) {
   const { user, messageBox } = await openSessionPage(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
@@ -46,7 +43,6 @@ it("clearing the message box is not typing and tells the engine nothing", async 
   const { user, messageBox } = await browsing(engine);
   await user.type(messageBox(), "And the plans");
   const reported = presence(engine).length;
-  // A minute on, the next real typing would tell the engine again.
   vi.setSystemTime(Date.now() + 61_000);
 
   try {
@@ -80,7 +76,6 @@ it("opening a chat, focusing the window or the message box, and opening the Scre
   await user.click(screen.getByRole("button", { name: "Cloud computer" }));
 
   expect(presence(engine)).toEqual([]);
-  // Still a chat whose computer worked: typing in it tells the engine.
   await user.type(messageBox(), "And the plans");
   expect(presence(engine)).toEqual([{ session_id: run.sessionId, intent: "typing" }]);
 });

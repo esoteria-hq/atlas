@@ -1,8 +1,6 @@
 """Salesforce's batch requests, which AutomationBench doesn't simulate: a composite request, a
-composite graph, and a collection of records to create or update. Each is run against the world
-one request at a time, in order, with `@{reference.field}` filled in from earlier answers, and
-answered as Salesforce answers it. AutomationBench can't roll back, so allOrNone only stops the
-rest after a failure."""
+composite graph, and a collection of records to create or update. AutomationBench can't roll back,
+so allOrNone only stops the rest after a failure."""
 
 import json
 import re
@@ -116,7 +114,6 @@ async def _one(
 
 
 def _filled(value: Any, answers: dict[str, Any]) -> Any:
-    """`value` with each `@{reference.field}` replaced by that field of the earlier answer."""
     if isinstance(value, str):
         whole = _REFERENCE.fullmatch(value)
         if whole:

@@ -1,5 +1,4 @@
-// Atlas's paper and ink for what main draws without the renderer's stylesheet (a window's backdrop
-// before its first frame, the could-not-start page): brand v5's tokens, as
+// Atlas's paper and ink for what main draws without the renderer's stylesheet, as
 // renderer/app/main-window.css names them.
 
 /** Chalk: the page behind everything (`--color-paper`). */

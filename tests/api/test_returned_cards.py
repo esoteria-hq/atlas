@@ -1,6 +1,4 @@
-"""A send its connection turned back, because the connection needs reconnecting, waits again: never
-failed, never sent on the old yes, its yes refused until the user reconnects, then sent once on a
-fresh one (a draft that rolls back to editable on a sign-in)."""
+"""A send its connection turned back, because the connection needs reconnecting, waits again."""
 
 from contextlib import closing
 from typing import Any
@@ -49,7 +47,6 @@ def posted(fake_slack: FakeSlack) -> list[str]:
 
 
 def ended(rpc: Rpc, card: Json) -> Json:
-    """The card once its send has ended, however it ended."""
     return until(lambda: (now := listed(rpc, card["id"]))["status"] != "sending" and now)
 
 
@@ -79,7 +76,6 @@ def test_a_send_slack_signed_atlas_out_of_waits_again_marked_with_its_connection
     assert (back["problem"], back["stuck"]) == (None, False)
     assert slack(rpc)["state"] == "needs_reconnect"
     assert posted(fake_slack) == []
-    # A send that waits again settles nothing, so the chat is not woken over it.
     assert len(fake_openai.requests) == asked
 
 
@@ -138,7 +134,6 @@ def test_after_reconnecting_a_fresh_yes_sends_it_once(
 
     assert (slack(rpc)["id"], slack(rpc)["state"]) == (lost, "connected")
     assert posted(fake_slack) == []
-    # Connecting answers the chat's Connect card and wakes nothing: the fresh yes sends it.
     until(
         lambda: (
             [

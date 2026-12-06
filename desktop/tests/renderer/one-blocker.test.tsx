@@ -1,6 +1,4 @@
-// R70: one lost connection is one blocker. The engine raises its own card for the loss (the one
-// notice for every run waiting on it); a post whose send failed through that connection is held
-// under it, one indent in, never counted as a stop. Every count says one.
+// One lost connection is one blocker.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -40,7 +38,6 @@ const POST: ApprovalCard = {
   },
 };
 
-/** A run with Slack lost, its own Stuck card, the failed post, and two drafts waiting today. */
 function lostSlack({ blocker = true } = {}) {
   const engine = new FakeEngine();
   const slack = engine.connectSlack(ACCOUNT, "Dana", {
@@ -92,14 +89,11 @@ describe("one lost connection is one blocker", () => {
     });
     expect(held).toHaveTextContent(/^Post in #deals.*Didn't send$/);
     expect(held.closest("li")).toHaveClass("pl-9");
-    // Its kind's own mark, never the pause mark.
     expect(held.querySelector("[data-icon='pause'], .icon-pause")).toBeNull();
-    // The kind's words stay in the rows' descriptions, never drawn.
     const drawn = screen
       .queryAllByText(/Needs you to unblock|Its yes didn't go/)
       .filter((each) => !each.closest("[hidden]"));
     expect(drawn).toEqual([]);
-    // The rail: one badge, on Needs you; Connectors keeps its words for a screen reader only.
     const nav = await rail();
     expect(
       within(nav).getByRole("button", { name: "Needs you, 1 stopping Atlas, 3 in all" }),
@@ -108,7 +102,6 @@ describe("one lost connection is one blocker", () => {
     const connectors = within(menu).getByRole("menuitem", { name: /^Connectors, 1 needs you$/ });
     expect(connectors.querySelector("[data-rail-badge]")).toBeNull();
     await page.user.keyboard("{Escape}");
-    // The top bar does not say the loss on Needs you; the card does.
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
   });
 
@@ -122,19 +115,14 @@ describe("one lost connection is one blocker", () => {
     expect(label.parentElement).toHaveClass("text-ink", "font-medium");
     expect(label.parentElement?.querySelector("svg")).not.toBeNull();
     expect(await screen.findByText("Atlas is stopped on 1 thing.")).toBeVisible();
-    // R80: Home's Stopping Atlas lists the loss with its key, so the top bar does not say it too.
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
-    // On a page that does not list it, the top bar says it, and its key names the app where the
-    // words give way.
     await railTo(page.user, "Calendar");
     const line = await screen.findByRole("status", { name: "Atlas's health" });
     expect(line).toHaveTextContent("Atlas lost access to Slack.");
     const key = within(line).getByRole("button", { name: "Reconnect Slack" });
     expect(key).toHaveAttribute("title", "Atlas lost access to Slack.");
-    // The app's name is in the key, drawn under 1100 px only (live, MEASURE-R5).
     expect(key).toHaveTextContent(/^Reconnect Slack$/);
     expect(key.querySelector("span")).toHaveClass("hidden", "max-[1099px]:inline");
-    // Connectors says the loss in its line and on its tile: not in the top bar (R80).
     await railTo(page.user, /^Connectors/);
     await screen.findByRole("heading", { level: 1, name: /^Connectors/ });
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
@@ -172,7 +160,6 @@ describe("one lost connection is one blocker", () => {
 
   it("with 700 approvals and a list that answers late, Needs you says nothing until it has both reads (R92)", async () => {
     const engine = lostSlack();
-    // The stress profile: 697 settled cards beside the failed post and two drafts.
     for (let i = 0; i < 697; i++)
       engine.cards.set(`done-${i}`, {
         ...structuredClone(PRICING_DRAFT),
@@ -191,7 +178,6 @@ describe("one lost connection is one blocker", () => {
     const page = await openMainWindow({ engine });
     await railTo(page.user, /^Needs you/);
     await waitFor(() => expect(late.length).toBeGreaterThan(0));
-    // The work list is in, the approval list is not: no count, no lit card, no rows.
     expect(screen.queryByText(/^Atlas is stopped on/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Now" })).toBeNull();
     expect(document.querySelector("main .dotlight")).toBeNull();
@@ -218,16 +204,13 @@ describe("one lost connection is one blocker", () => {
     const drawn = () =>
       [...document.querySelectorAll("[data-card-say]")].length +
       (cue()?.closest(".hidden") ? 0 : 1);
-    // Arrival: the stopped card is lit and prints its words; the page's cue gives way.
     await waitFor(() => expect(document.querySelector("[data-card-say]")).not.toBeNull());
     expect(drawn()).toBe(1);
-    // Escape inside the card: it is a row again, and the page's cue is the one.
     const inCard = now.querySelector<HTMLElement>("[data-need] section");
     inCard?.focus();
     await page.user.keyboard("{Escape}");
     await waitFor(() => expect(document.querySelector("[data-card-say]")).toBeNull());
     expect(drawn()).toBe(1);
-    // Return on its row: the card's words again, and only them.
     const row = now.querySelector<HTMLElement>("[data-need-row^='work:']");
     expect(row).not.toBeNull();
     row?.focus();
@@ -241,19 +224,16 @@ describe("one lost connection is one blocker", () => {
     await railTo(page.user, /^Needs you/);
     const card = await screen.findByRole("region", { name: "Slack stopped letting Atlas in" });
     await waitFor(() => expect(card.closest(".dotlight")).not.toBeNull());
-    // No outline round a lit card that holds focus, except under forced colours or more contrast.
     expect(card).toHaveClass(
       "focus-visible:outline-none",
       "forced-colors:focus-visible:outline-2",
       "contrast-more:focus-visible:outline-2",
     );
-    // Details sits at the foot's left on the cue's line, not on a line of its own.
     const details = within(card).getByRole("button", { name: "Details" });
     const say = card.querySelector("[data-card-say]");
     const foot = details.closest(".flex-wrap.justify-between");
     expect(foot).not.toBeNull();
     expect(foot?.contains(say)).toBe(true);
-    // Its folded words open over the keys.
     await page.user.click(details);
     expect(within(card).getByText("Slack no longer accepts Atlas's sign-in.")).toBeVisible();
   });

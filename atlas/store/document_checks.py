@@ -1,5 +1,4 @@
-"""Retained checks and bounded immutable PDF previews for Published file versions; a version
-whose pages were drawn without being checked keeps `null` checks, which read as none."""
+"""Retained checks and bounded immutable PDF previews for Published file versions."""
 
 import hashlib
 import json
@@ -71,7 +70,6 @@ def preview(database: sqlite3.Connection, file_id: str) -> tuple[bytes, str]:
     if not row or not row[0]:
         raise ValueError("A rendered preview is unavailable. Download the original to open it.")
     target = paths.published_dir() / f"{file_id}.{row[0]}.pdf"
-    # Accept the original preview path for retained files from an older release.
     if not target.exists():
         target = paths.published_dir() / (file_id + ".pdf")
     descriptor = no_follow.open_file(target, os.O_RDONLY)

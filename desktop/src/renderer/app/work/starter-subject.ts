@@ -1,12 +1,4 @@
-// A start's true subject (FIX-SPEC-VISUAL V-R5, V-R8; RULINGS-AREAS S-36): what a start is about in
-// this user's own work today, drawn before its kind's drawing. From this table only, never derived
-// any other way, and only from real reads: with no such person or meeting there is no subject and
-// the tile falls to the next rule down (the drawing alone).
-// - `Who to answer first`, `What still needs your answer`: up to three Rolodex people who wait on
-//   the user (`waiting_on_user`), as faces, two at most (see `MOST_SUBJECT_FACES`).
-// - `A plan for a call`: the next meeting today with someone from outside the user's team, as its
-//   time.
-// A tile with a subject names it on its line in words (ESO-168, `subjectLines`).
+// A start's true subject: what a start is about in the user's own work today, from this table only.
 import type { RolodexPageEntry } from "../../../contract/generated";
 import type { Meeting } from "../../api/meetings";
 import { clockOf } from "../../lib/time";
@@ -15,14 +7,11 @@ import { firstNameOf, nameOf } from "../rolodex";
 import { meetingsToday } from "./board/meetings";
 import { forMeeting, waitOnYou } from "./work-words";
 
-/** The most faces a subject shows: two whole 24 px faces, side by side (W-2), beside the 22 px
- * glyph; the table's three would overlap or cut it. */
 export const MOST_SUBJECT_FACES = 2;
 
 export type Subject =
   { kind: "faces"; names: readonly string[] } | { kind: "time"; time: string; title: string };
 
-/** The table: which starters have a subject, and of what kind. */
 export const SUBJECT_OF: Readonly<Record<string, Subject["kind"]>> = {
   "sales-inbox": "faces",
   "email-management": "faces",
@@ -57,8 +46,7 @@ export function subjectOf(starterId: string, reads: SubjectReads): Subject | nul
   return null;
 }
 
-/** The lines that name `subject` on its tile, longest first: its people by their whole names, as
- * the Rolodex spells them, then by their first when no two share one; its meeting by its name. */
+/** Lines naming `subject` on its tile, longest first: whole names, then first names when unique. */
 export function subjectLines(subject: Subject): string[] {
   if (subject.kind === "time") return [forMeeting(subject.title)];
   const whole = subject.names.map((name) =>

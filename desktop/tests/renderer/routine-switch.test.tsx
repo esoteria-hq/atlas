@@ -1,5 +1,4 @@
-// A routine that can't run again says Finished or Ended instead of off and offers no Resume; every
-// change Atlas refuses says Atlas's own reason, and Run now's every answer is a sentence.
+// A routine that can't run again says Finished or Ended instead of off and offers no Resume.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { RoutineView } from "../../src/contract/generated";
@@ -53,7 +52,6 @@ it("a one-off that ran says Finished, offers no Resume, and switching it on says
     }),
   );
   const { user } = await openRoutines(engine);
-  // R49: a row; its ended word at the right end, its line said to a screen reader.
   const name = await screen.findByRole("button", { name: "Renewal nudge" });
   const card = name.closest("li") as HTMLElement;
   expect(name).toHaveTextContent("OnceFinished");

@@ -1,8 +1,5 @@
-"""GitHub telling Atlas of a change: the GitHub App's one webhook serves every account that
-installed it, and the route broker routes the App's installations this user's sign-in reaches to a
-route of the profile's own, confirmed with their own sign-in. Asked again at every start, so an
-installation added since is routed too; the route stays the same. The profile keeps only the
-Repositories the user picked (`api.github_events`)."""
+"""GitHub telling Atlas of a change: the route broker routes the GitHub App's installations this
+user's sign-in reaches to a route of the profile's own."""
 
 import logging
 import secrets

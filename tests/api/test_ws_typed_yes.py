@@ -1,8 +1,5 @@
-"""The user's "send it" while a draft card waits counts as pressing Send ("'Send it' while
-the card is showing counts as pressing Send"), over /ws with a scripted reviewer: Atlas's send now
-of exactly the waiting email or reply goes through Auto Review and, allowed, carries out that card
-once, decided by the user's typed yes; a different message leaves the card waiting, and so does a
-card the floor keeps for the user's click."""
+"""The user's "send it" while a draft card waits counts as pressing Send ("'Send it' while the
+card is showing counts as pressing Send"), over /ws with a scripted reviewer."""
 
 import json
 import time
@@ -46,8 +43,6 @@ def _turn(
 def _drafted_then_said(
     fake_openai: FakeOpenAI, rpc: Rpc, drafted: Json, sent: Json
 ) -> tuple[Json, list[Json]]:
-    """Atlas drafts `drafted` on its card; the user says "Send it" and Atlas sends `sent` now:
-    the draft card, and the second turn's events."""
     session = rpc.call("session.create")["session_id"]
     events = _turn(fake_openai, rpc, session, "Draft a follow-up", ToolCall("email_send", drafted))
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
@@ -73,8 +68,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def _settled(rpc: Rpc, card_id: str) -> Json:
-    """The card once it no longer waits or is being sent, or as it stands once `HANG_GUARD`
-    passed."""
     end = time.monotonic() + HANG_GUARD
     card = _card(rpc, card_id)
     while card["status"] in ("pending", "sending") and time.monotonic() < end:
@@ -101,7 +94,6 @@ def test_send_it_sends_exactly_the_waiting_draft_once_on_the_users_typed_yes(
     done = _card(rpc, card["id"])
     assert (done["status"], done["decided_by"]) == ("sent", "typed")
     assert "approval_id" not in _output(fake_openai, "send-1")
-    # A chat reply is no record; the email went with no figure, so it is an answer.
     [record] = rpc.call("trail.list", {"kind": "did"})["records"]
     assert record["answer"]
     assert record["by"] == {"kind": "typed", "name": None}

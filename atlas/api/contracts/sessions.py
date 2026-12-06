@@ -92,7 +92,7 @@ class SessionResumeResult(BaseModel):
 
 class CanvasSelection(BaseModel):
     """The part of an open Canvas the user clicked before typing
-    (.scratch/files-and-documents/issues/18): the Canvas's file, the kit block's place in its
+    (`canvas_selection`): the Canvas's file, the kit block's place in its
     source (`line:column`), its name, a row of it when they clicked one, and the words it showed."""
 
     model_config = ConfigDict(extra="forbid")
@@ -114,7 +114,7 @@ class PromptSubmitParams(BaseModel):
     # The desktop's own id for this message: sent again under it (after a dropped connection),
     # the message is not run again and the answer is the first one; prompt.status asks by it.
     client_message_id: str | None = Field(default=None, min_length=1, max_length=100)
-    # An id from session.history: that rep message and every message after it leave the
+    # An id from session.history: that user message and every message after it leave the
     # conversation (kept, never sent or shown again) before the text is submitted.
     truncate_before_message_id: int | None = None
     # Must be true with truncate_before_message_id, so no send drops history by accident.
@@ -149,7 +149,7 @@ class PromptSubmitResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: SubmitStatus
-    # The rep's message as stored, under the id session.history lists it by; messages before it
+    # The user's message as stored, under the id session.history lists it by; messages before it
     # keep their ids.
     message_id: int
 

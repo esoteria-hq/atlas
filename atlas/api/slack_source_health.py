@@ -1,4 +1,4 @@
-"""Whether Slack tells Atlas of new messages: set up when the rep connected (the route broker), so
+"""Whether Slack tells Atlas of new messages: set up when the user connected (the route broker), so
 a change routine can rely on it before the first message arrives."""
 
 import sqlite3

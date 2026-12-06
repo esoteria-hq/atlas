@@ -1,7 +1,5 @@
 """The memory upkeep and the skill review become jobs (`memory.upkeep`, `skill.review`) with the
-profile's last check carried over: one that checked ten minutes before the upgrade runs neither
-again until its every is up, its check recorded as the job's first run; one that never checked,
-or whose check a crashed Forget everything left held, is due at once."""
+profile's last check carried over."""
 
 import math
 import shutil
@@ -22,7 +20,6 @@ NOW = 1_800_000_000.0
 
 @pytest.fixture
 def before_upgrade(tmp_path: Path) -> Iterator[sqlite3.Connection]:
-    """A profile's database as the release before left it."""
     before = tmp_path / "before-upkeep-jobs"
     before.mkdir()
     for migration in MIGRATIONS.glob("*.sql"):

@@ -1,9 +1,4 @@
-"""Which computers a Rolodex reading lists the user's changed documents on, while a Mac app and
-the engine's own Device both read Files (`files_computer.both`): each by its machineId, since
-ListChangedComputerDocuments with none asks only the computer used last, and every one before the
-reading logs how far it read, so no computer's documents are skipped. A Mac alone, or the engine's
-computer alone, has one computer and these words say nothing. And whether the Mac's documents can
-be read now, which a reading records so one begun while the Mac was away owes them."""
+"""Which computers a Rolodex reading lists the user's changed documents on."""
 
 import sqlite3
 

@@ -90,7 +90,6 @@ def test_granola_starts_switched_on_and_gong_stays_off_until_an_admin_switches_e
 def test_the_catalog_says_which_apps_atlas_checks_for_notes_after_meetings(
     custom_rpc: Rpc,
 ) -> None:
-    # The Connect dialog tells the user Atlas checks these after meetings it didn't record.
     catalog = custom_rpc.call("mcp.catalog")["presets"]
     assert {p["id"] for p in catalog if p["checks_meeting_notes"]} == {"granola"}
     assert next(p for p in catalog if p["id"] == "render")["checks_meeting_notes"] is False
@@ -131,7 +130,6 @@ def test_a_local_engine_connects_granola_with_a_client_it_registers_itself(
         )["connection"]
 
     assert (saved["preset_id"], saved["state"]) == ("granola", "connected")
-    # Registered by the engine at its own return address: no client Esoteria's server describes.
     [registered] = vendor.registrations
     assert registered.body["redirect_uris"] == [parse_qs(urlsplit(url).query)["redirect_uri"][0]]
     assert vendor.descriptions_read == []

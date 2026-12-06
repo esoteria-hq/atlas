@@ -1,8 +1,5 @@
-// Connectors, connected apps (old Atlas views/atlas/ConnectorsScreen.tsx, ConnectorsConnected.tsx,
-// ConnectorsSheet.tsx `ManageSheet` and `DisconnectSheet`, ConnectorsPanelsDrops.tsx,
-// paper/held-disconnect.ts, paper/shell/health-line.tsx and connectors-need.ts): the Connected tab,
-// what needs the rep first with Reconnect; Manage, as whom it reads and the way out, a disconnect
-// held thirty seconds with Undo; the files a rep hands Atlas; and the rail's needs-you count.
+// Connectors' connected apps: what needs the user first, Manage, a held disconnect, files, the
+// rail's count.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,7 +65,6 @@ describe("Connectors: connected apps", () => {
   it("lists what needs you first, then each app that reads, as cards whose descriptions say when and as whom", async () => {
     const { user } = await openConnectors();
     await screen.findByRole("region", { name: "Connected" });
-    // From rest, one ArrowDown enters the cards at the first (R54).
     (document.activeElement as HTMLElement | null)?.blur();
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement).toBe(tile("HubSpot, needs you"));
@@ -78,7 +74,6 @@ describe("Connectors: connected apps", () => {
         .getAllByRole("article")
         .map((a) => a.getAttribute("aria-label")),
     ).toEqual(["HubSpot, needs you", "Google", "Gong"]);
-    // The line counts; the lost app's banner carries its Reconnect.
     expect(screen.getByText("3 connected, and 1 needs you.")).toBeInTheDocument();
     expect(
       within(screen.getByRole("region", { name: "HubSpot stopped working" })).getByRole("button", {
@@ -95,7 +90,6 @@ describe("Connectors: connected apps", () => {
     );
     expect(tile("Gong")).toHaveAccessibleDescription(/^read 9:10 am · /);
 
-    // Where a connected app's work lands is in its panel: the Calendar for the mailbox.
     await user.click(within(tile("Gong")).getByRole("button", { name: "Manage Gong" }));
     expect(
       within(screen.getByRole("dialog", { name: "Gong" })).queryByRole("button", { name: /^Open/ }),
@@ -116,9 +110,7 @@ describe("Connectors: connected apps", () => {
     const keys = document.querySelectorAll('main [data-variant="primary"]');
     expect(keys).toHaveLength(1);
     expect(within(lost).getByRole("button", { name: "Reconnect HubSpot" })).toBe(keys[0]);
-    // It wears the plug the Needs you card's Reconnect wears.
     expect(keys[0]?.querySelector('[data-icon="plug"]')).not.toBeNull();
-    // The lost card's Manage stays a paper key.
     expect(
       within(tile("HubSpot, needs you")).getByRole("button", { name: "Manage HubSpot" }),
     ).toHaveAttribute("data-variant", "quiet");
@@ -181,7 +173,6 @@ describe("Connectors: connected apps", () => {
     );
   });
 
-  // Live 2026-10-22 a lost Slack sat over every page until the user reconnected it.
   it("the health line's × puts that problem away, and it shows again once fixed and lost anew", async () => {
     const fake = new FakeConnectors([GOOGLE, HUBSPOT]);
     let lost: HealthAlert | null = {
@@ -198,14 +189,12 @@ describe("Connectors: connected apps", () => {
     await user.click(within(line).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
 
-    // Away for good: Atlas opened again still keeps it away.
     cleanup();
     await openMainWindow({ sources: { ...fake.sources, health: async () => lost } });
     await screen.findByRole("navigation", { name: "Atlas" });
     await act(async () => undefined);
     expect(screen.queryByRole("status", { name: "Atlas's health" })).toBeNull();
 
-    // Fixed, then lost again: told again.
     cleanup();
     const was = lost;
     lost = null;
@@ -228,7 +217,6 @@ describe("Connectors: connected apps", () => {
     expect(within(drawer).getByText("dana@whitfieldfreight.com")).toBeInTheDocument();
     expect(within(drawer).queryByText(/can't be disconnected/)).toBeNull();
 
-    // The connect drawer's promise holds: the one mailbox disconnects too, saying what stops.
     await user.click(within(drawer).getByRole("button", { name: "Disconnect" }));
     const confirm = screen.getByRole("dialog", { name: "Disconnect Google?" });
     expect(
@@ -324,7 +312,6 @@ describe("Connectors: connected apps", () => {
     const { user } = await openConnectors(new FakeConnectors([GOOGLE, SLACK]), {}, engine);
     const ways = await screen.findByRole("region", { name: "Other ways in" });
 
-    // The picker would hide it; a file dragged onto the box isn't filtered.
     await userEvent
       .setup({ applyAccept: false })
       .upload(
@@ -341,7 +328,6 @@ describe("Connectors: connected apps", () => {
     const toRolodex = await screen.findByRole("button", {
       name: "Open the Rolodex: hubspot.csv: Atlas is reading 9 rows into your Rolodex: they'll show on its pages once read",
     });
-    // What it read is in the list of files handed in, and is the CSV row's second line (R50).
     expect(
       within(within(ways).getByRole("list", { name: "Files you handed Atlas" })).getByText(
         "Atlas is reading 9 rows into your Rolodex: they'll show on its pages once read.",
@@ -449,7 +435,6 @@ describe("Connectors: connected apps", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Connected" })).toBeNull();
-    // The files the user can hand Atlas stay at the page's foot (ESO-429).
     expect(screen.getByRole("region", { name: "Other ways in" })).toBeInTheDocument();
   });
 
@@ -563,7 +548,6 @@ describe("the page line and banners for a lost connection", () => {
   });
 
   it("a lost card says it needs reconnecting once, its description only what Atlas can't read", async () => {
-    // The engine's lost connection arrives with the note "needs reconnecting" (engine-connectors).
     const lost = {
       ...SLACK,
       status: "need" as const,

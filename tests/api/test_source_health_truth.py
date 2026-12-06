@@ -1,6 +1,4 @@
-"""Settings never says an app is monitoring when nothing is listening: an expired Google channel,
-a binding that tells Atlas nothing, Outlook mail with nothing set up to tell Atlas, a failing
-Outlook meeting wake, a Mac source with nothing watching it."""
+"""Settings never says an app is monitoring when nothing is listening."""
 
 from contextlib import closing
 

@@ -1,6 +1,4 @@
-"""Deal pages and Topic pages over /ws as the app reads them: each on a list of its own beside
-People and Companies, a deal page read with its stage, amount and close from its company's entry
-(their one home), and a topic page with its people and companies
+"""Deal pages and Topic pages over /ws as the app reads them
 (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
 from typing import Any

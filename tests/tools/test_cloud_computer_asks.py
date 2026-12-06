@@ -1,6 +1,5 @@
-"""Asking the run's cloud computer: an ask only a whole cloud computer answers (its commands,
-files, repositories, feeds and coding jobs) is never sent to Atlas's Chrome, which only browses,
-but refused in words; a browser ask reaches it with no storage or move-in first."""
+"""Asking the run's cloud computer: an ask only a whole cloud computer answers is never sent to
+Atlas's Chrome, but refused in words."""
 
 import asyncio
 import sqlite3

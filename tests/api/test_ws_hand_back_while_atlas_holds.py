@@ -1,9 +1,4 @@
-"""A Hand back on a step the user never took the Screen for: Skip, I'm done or closing the Screen
-ends the step and
-resumes Atlas with that ending's words, and asks nothing of the cloud computer, whose own Hand
-back would check a page Atlas never handed over. Once the user holds the Screen, their Hand back
-goes to the cloud computer as before, its page check included. Its steps are a helper's own
-hand-over, as a profile may keep one from before the chat alone asked (`helpers_hand_over`)."""
+"""A Hand back on a step the user never took the Screen for."""
 
 import json
 import time
@@ -24,8 +19,6 @@ FILLED = (
     "This page contains filled credential or payment fields. "
     "Use Take over to handle private input, then explicitly Hand back."
 )
-# The Skip prompt, with the look again after every way back between its two parts
-# (`screen_control._LOOK_AGAIN`).
 SKIP_WORDS = (
     "The user dismissed your request for the screen without doing the step you asked for. ",
     "Treat it as declined: do not assume the step happened, and do not immediately request the "
@@ -44,8 +37,6 @@ def _chat(body: Json) -> bool:
 
 
 def _waiting_helper(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A computerUse helper that asked the user to take over on a page holding a password Atlas
-    didn't type, waiting for them; the page refuses the cloud computer's Hand back."""
     name_cloud_computer()
     task = ToolCall(
         "Task",
@@ -71,7 +62,6 @@ def _waiting_helper(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
 
 
 def _chat_session(rpc: Rpc) -> str:
-    """The chat whose Screen the helper uses, which keeps the step's hand-over and ending."""
     return next(t for t in rpc.call("task.list")["tasks"] if not t["parent_id"])["session_id"]
 
 
@@ -152,7 +142,6 @@ def test_once_the_user_holds_the_screen_their_hand_back_still_has_the_page_check
 def test_a_skip_after_the_user_took_the_screen_gives_it_back_unchecked_and_resumes_atlas(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Skip ends the hand-over and checks no page, whoever holds the screen."""
     helper = _waiting_helper(fake_openai, rpc)
     rpc.call("screen.take_over", {"session_id": helper["session_id"], "task_id": helper["id"]})
     fake_openai.reply("Status: blocked\nThe user declined the step.", when=_helper)

@@ -1,9 +1,4 @@
-// What each kind of card says, checked against what it does: a meeting update says what it
-// changes and who it takes off, an all-day event its days, a decline of someone else's meeting
-// that it tells only them, and a cancel has no editor; a money-app change shows the money; a
-// website's one-line field edits as one line; a cost card past the balance holds its Pay back; a
-// Link purchase points to Link for a spoken yes; a done CRM change says what of it didn't happen; a
-// launch done stops promising; a tool's write shows what it runs on, in words.
+// What each kind of card says, checked against what it does.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -54,7 +49,6 @@ const MEETING = {
   response: null,
 };
 
-/** The Approvals page showing `cards`; the one named `summary`. */
 async function shown(cards: ApprovalCard[]) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
@@ -90,7 +84,6 @@ describe("a calendar card", () => {
     expect(update).toHaveTextContent("Renamed to Pilot review, final");
     expect(update).not.toHaveTextContent("Change to a meeting");
     expect(update).toHaveTextContent(/When .* → .*/);
-    // The old time is struck through before the new one.
     expect(update.querySelector("s")).toHaveTextContent(/Oct 15|Oct 16/);
     expect(update).toHaveTextContent("Taken off raj@acme.com");
     expect(update).toHaveTextContent("Where none (was Room 4)");
@@ -170,7 +163,6 @@ describe("a calendar card", () => {
         calendar: {
           ...MEETING,
           title: "Welcome",
-          // 9:15 meant Pacific, read on a New York computer (live 2026-10-24).
           start: "2026-11-02T14:15:00Z",
           end: "2026-11-02T14:45:00Z",
           zone: "America/New_York",
@@ -220,7 +212,6 @@ describe("a calendar card", () => {
     expect(within(decline).getByRole("heading", { name: "Decline Vendor sync" })).toBeVisible();
     expect(decline).not.toHaveTextContent("Decline meeting (its organizer is told)");
     expect(within(decline).queryByRole("button", { name: "Edit" })).toBeNull();
-    // A click on its words opens no editor.
     await user.click(within(decline).getByText("priya@acme.com"));
     expect(within(decline).queryByRole("textbox")).toBeNull();
   });
@@ -299,7 +290,6 @@ describe("a money card", () => {
 
     expect(memo).toHaveTextContent("Money $184.50");
     expect(memo).not.toHaveTextContent("until you press Save memo");
-    // A line with nothing in it isn't shown.
     expect(memo).not.toHaveTextContent("Memo now");
     expect(within(memo).getAllByText("Set the memo on NOBU MALIBU")).toHaveLength(1);
   });
@@ -388,7 +378,6 @@ describe("a website card", () => {
       },
     ]);
     const inmail = cardNamed("InMail to Rosa");
-    // No Edit key: a click on its words opens its editor.
     expect(within(inmail).queryByRole("button", { name: "Edit" })).toBeNull();
     await user.click(within(inmail).getByText("Hi Rosa"));
 
@@ -422,7 +411,6 @@ describe("a card's yes", () => {
   });
 });
 
-/** A tool's write, as the engine draws it from its call. */
 const write = (fields: Partial<ApprovalCard>): ApprovalCard => ({
   ...BASE,
   kind: "tool.action",

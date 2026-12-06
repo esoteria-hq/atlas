@@ -173,8 +173,8 @@ def test_a_google_sheet_reads_as_csv_per_sheet_or_one_sheet_when_asked(
         ),
         (PPTX, pptx_with("Enterprise price is $40 per seat")),
     ],
-    # Office files are zips stamped with the time they're built: named by type, every parallel
-    # worker collects the same tests.
+    # Office files are zips stamped with the time they're built, so xdist's workers need fixed
+    # names.
     ids=["pdf", "docx", "xlsx", "pptx"],
 )
 def test_pdf_and_office_files_read_as_text(

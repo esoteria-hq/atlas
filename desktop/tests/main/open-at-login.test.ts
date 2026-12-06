@@ -10,7 +10,6 @@ import { hold } from "./held-file";
 
 type Settings = { openAtLogin?: boolean; args?: string[] };
 
-/** The system's record of login items, as Electron's `app` reads and writes it. */
 function fakeSystem(wasOpenedAtLogin = false) {
   const writes: Settings[] = [];
   let on = false;

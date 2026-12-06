@@ -2,10 +2,6 @@
 
 The user also keeps or dismisses a line Atlas heard from someone else, forgets a line everywhere
 (keeping a "don't relearn" marker) and removes a marker.
-
-A line is named by its point id from memory.overview, or by its file and its words as
-memory.files shows them. A change memory refuses answers MEMORY_REFUSED, its message the page's
-refusal (`changed`, `full`, `outside`, `oneSentence`) or, for anything else, why in words.
 """
 
 from typing import Literal

@@ -1,6 +1,4 @@
-"""Forget everything stops the engine's background loops while it runs: a loop that read the
-user's data and awaits (the apps' admission asking the Decision model about an email) is cut off
-there and keeps nothing, and every loop starts again once Forget everything has finished
+"""Forget everything stops the engine's background loops while it runs
 (docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 from contextlib import closing
@@ -24,14 +22,11 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold
 from tests.fakes.fake_typesafe import FakeTypeSafe
 from tests.fakes.google_data import Mail
 
-# What the email the admission was deciding on asked.
 ASKED = "Could you send the Halvorsen quote by Thursday"
 
 
 @dataclass
 class HeldDecisions(FakeTypeSafe):
-    """The Decision model, waiting on `hold` (once) before it answers."""
-
     hold: Hold | None = None
 
     async def decide(
@@ -85,8 +80,6 @@ def test_an_email_the_admission_was_deciding_on_as_forget_everything_ran_is_kept
 
     rpc.call("rep.forget")  # allow-word: rep - the method's name
     deciding.release()
-    # A second email reaches the Decision model only once the admission's pass that read the
-    # first has ended, whatever it kept.
     asked = len(decision_model.states)
     _email(fake_google, clock, "lunch-thread", "Lunch next week?")
     gmail_tells_atlas(account, clock)

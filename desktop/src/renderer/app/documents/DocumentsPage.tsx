@@ -1,7 +1,4 @@
-// The Documents page (old Atlas apps/desktop/src/renderer/views/atlas/DocumentsScreen.tsx; old
-// Atlas ADR-1858): every document Atlas writes for the rep, and one open in the reader when the
-// page is on a document. Not in the rail: Home stays lit while the rep is here. Opening a
-// document stamps it read, so every list says so at once.
+// The Documents page: every document Atlas writes for the user, and one open in the reader.
 import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
 import { useDocument, useDocuments, useMarkRead } from "../../api/documents";
@@ -31,17 +28,12 @@ function AllDocuments() {
   const documents = useDocuments();
   const retry = () => void documents.refetch();
   const list = documents.data;
-  // R110: a read that failed says so only when there is nothing to show: a list it had stays, and
-  // a read that failed earlier (Home's, behind a busy engine) shows the skeleton while it is read
-  // again on arrival, never a bare error over a read still under way.
   const [opened] = useState(() => Date.now());
   const stale = documents.isFetching && documents.errorUpdatedAt < opened;
   const failedRead = documents.isError && !list && !stale;
 
   const tryAgain = [{ label: "Try again", run: retry }];
-  // A line that says Atlas couldn't read offers Try again alone, not the example (N1).
   const failed = { ...documentsListAsk(list), example: undefined };
-  // A failed read and an empty list each say so once, in the body (R29): no line above them.
   const empty = !!list && list.documents.length === 0 && !list.unreadable;
   const line =
     failedRead || empty ? undefined : list?.unreadable ? (
@@ -60,7 +52,6 @@ function AllDocuments() {
     );
 
   return (
-    // The line says what today held and what's unread; counts above it said it twice (round 8).
     <Page title="Documents" icon="doc" measure="read" line={line}>
       {failedRead ? (
         <ReadFailed what="your documents" busy={documents.isFetching} onRetry={retry} />
@@ -84,15 +75,11 @@ function OneDocument({ id }: { id: string }) {
   const navigator = useNavigator();
   const document = useDocument(id);
   const open = document.data;
-  // A document goes back to where it was opened from (Rule B.4): opened from Home, its crumb is
-  // Home, so Escape and the crumb land on the Home row that opened it (Rule C.6); from anywhere
-  // else, Documents. Earlier and Later replace the step, so they keep where it was opened from.
   const fromHome = useStore(navigator.$nav).history.at(-1)?.section === "home";
   const title = open ? open.document.title : "Document";
   useScreenMeta({
     crumbs: fromHome ? [["Home", ["home"]], [title]] : [["Documents", ["documents"]], [title]],
   });
-  // A file document's words are its preview's, not its sections': the page's ask reads them too.
   const fileWords = useFileText(open?.document.file ?? null);
   const markRead = useMarkRead().mutate;
   const unread = open ? open.document.readAt === null : false;
@@ -101,8 +88,6 @@ function OneDocument({ id }: { id: string }) {
   }, [unread, id, markRead]);
 
   return (
-    // Brand v5: an open document's own title is the page's heading; the collection's name is in
-    // the breadcrumb, never larger than the document.
     <Page title="Documents" measure="read" ownTitle={!!open} docked={!!open}>
       {document.isError ? (
         <ReadFailed
@@ -133,7 +118,6 @@ function OneDocument({ id }: { id: string }) {
         <PageAsk
           key={open.document.id}
           spec={documentAsk(open, fileWords.data?.text)}
-          // The box keeps to the page's 760 px reading column, as a person's does (R23).
           kept={`document-page:${open.document.id}`}
           keep={`document:${open.document.id}`}
         />

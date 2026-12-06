@@ -1,5 +1,5 @@
-"""`atlas model-balance`: what is left on the account of the API the configured model runs on, read
-from DeepSeek's balance endpoint (api-docs.deepseek.com/api/get-user-balance), never its key."""
+"""`atlas model-balance`: what is left on the account of the API the configured model runs on,
+read from DeepSeek's balance endpoint."""
 
 import json
 

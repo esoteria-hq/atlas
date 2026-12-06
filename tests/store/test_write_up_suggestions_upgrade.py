@@ -35,7 +35,6 @@ def test_parts_read_before_suggestions_have_none_rather_than_empty(tmp_path: Pat
 
 
 def old_parts(connection: sqlite3.Connection) -> None:
-    """A meeting written up and read into parts before the suggestions were kept."""
     with db.transaction(connection):
         connection.execute(
             "INSERT INTO sessions(id,source,model,started_at,last_activity_at)"

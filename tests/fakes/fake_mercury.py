@@ -1,7 +1,7 @@
 """Scripted fake of Mercury's MCP server and its sign-in (`fake_finance_mcp`'s machinery).
 
-Mercury answers as its server's live metadata did (read 2026-10-12, `.scratch/finance-connections/
-catalogue.md`): the MCP server at `https://mcp.mercury.com/mcp`, whose protected-resource metadata
+Mercury answers as its server's live metadata did:
+the MCP server at `https://mcp.mercury.com/mcp`, whose protected-resource metadata
 is only at the host's root; its issuer `https://mcp.mercury.com/`, written with a trailing slash;
 authorize, token and registration endpoints on the same host, and no revocation endpoint. Each
 user is in one Mercury organization (`org_id`, `org_name`), which `getOrganization` answers in the

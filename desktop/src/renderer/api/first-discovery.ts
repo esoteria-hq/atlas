@@ -14,7 +14,6 @@ export const firstDiscoveryQuery = (engine: EngineClient) =>
     queryKey: KEY,
     queryFn: () => engine.request("discovery.status", {}),
     ...kept,
-    // Excluded and empty are final; every other state can still change.
     refetchInterval: (query) =>
       ["excluded", "empty"].includes(query.state.data?.state ?? "") ? false : 2000,
   });
@@ -39,8 +38,6 @@ export function discoveryWords(state: DiscoveryStatus | undefined): string | nul
       return "Connect your email and Atlas starts looking.";
     case "investigating":
       return "Atlas is reading your recent conversations.";
-    // Once it's done, Home says nothing of it beyond the card the rep hasn't seen yet: the rep
-    // decided 2026-10-20 that a finished check doesn't stay on Home.
     case "ready":
       return (state.findings ?? []).some((finding) => finding.seen_at === null)
         ? "Atlas found work in your recent conversations."

@@ -1,7 +1,4 @@
-"""Atlas saves a file to the rep's Mac when the rep asks: CopyFromCloudComputer sends a file from
-the cloud computer to the Mac its machineId names a chunk at a time, into Downloads unless the
-rep says where, and says where it went
-(.scratch/mac-files/issues/05-atlas-saves-files-to-the-mac.md)."""
+"""Atlas saves a file to the user's Mac when the user asks."""
 
 import base64
 import json
@@ -21,7 +18,6 @@ type Json = dict[str, Any]
 
 
 def take_chunks(mac: FakeMac, *, saved_as: str, trashed: list[str] | None = None) -> list[Json]:
-    """Answer every files.write ask until the one that ends the file; returns what was asked."""
     asks: list[Json] = []
     while True:
         ask = mac.next_ask()
@@ -125,7 +121,6 @@ def test_copying_needs_the_file_on_the_cloud_computer(
 def test_a_call_by_the_old_name_and_its_device_id_still_saves_words(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # A stored session or skill may still name mac_file_save, with its words and its device_id.
     arguments = {"name": "Acme call.md", "text": "Pilot in November.", "device_id": "mac-1"}
     with mac_on_the_line(client, "mac_files") as mac:
         start_run(fake_openai, rpc, "mac_file_save", arguments)

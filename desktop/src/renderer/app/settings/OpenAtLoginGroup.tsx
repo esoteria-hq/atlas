@@ -1,10 +1,7 @@
-// Voice and keys' Startup group: Open Atlas at login, whether Atlas starts when the user signs in
-// to this computer (`window.atlas.openAtLogin`, main/open-at-login.ts), its one place in Settings.
-// It hides at the website, in development and in a test profile, where nothing is set.
+// Voice and keys' Startup group: Open Atlas at login, its one place in Settings.
 import { Switch } from "../../components/ui/switch";
 import { Group, Row, ROWS, useKeptSwitch } from "./settings-parts";
 
-/** Whether Atlas starts when the user signs in to this computer, as the system has it now. */
 export function OpenAtLoginGroup() {
   const login = useKeptSwitch("open-at-login", window.atlas.openAtLogin);
   if (!login) return null;

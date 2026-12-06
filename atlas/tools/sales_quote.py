@@ -1,14 +1,5 @@
 """`ProposeSalesQuote` (chat and a routine's run): Atlas offers to do a piece of sales work itself,
-on a Quote card (`approvals.sales_quotes`). The model gives the plan, who it is for and each step
-with how many at most, and for a campaign Atlas runs what it sends (which of the user's connected
-mailboxes, or with none named the Atlas mailboxes the quote buys, else those the user already has,
-bought on an earlier quote; how many emails each person gets over how many days); the engine prices
-it from the server's price list, so a figure in the call is never used, and adds the footer from the
-user's business address, asking for that once when it has none (`SaveBusinessAddress`). Atlas
-mailboxes (how many, for how many months) are priced by the supplier's price check of the exact
-order (`mailbox_quotes.offer`), where they are switched on. Nothing is set aside, looked up or
-bought before the rep's Pay and start; once they press it, the task carries on by itself. Offered
-only where Atlas's own lookups are switched on (`blitz.lookups_configured`)."""
+on a Quote card (`approvals.sales_quotes`)."""
 
 import json
 from typing import cast
@@ -43,8 +34,6 @@ from atlas.tools.registry import Effects, JsonObject, ToolContext, register, too
 from atlas.tools.toolsets import GET_DYNAMIC_TOOLS
 
 UNAVAILABLE = "Atlas's own lookups aren't switched on for this user, so there's nothing to quote."
-# What each step does, said to the model, and what it finds with the tool that does it once the
-# rep pays (Research and writing has no tool: it's Atlas's own work).
 _DOING: dict[str, tuple[str, str, str | None]] = {
     "companies": ("finding up to {most:,} companies", "the companies", "FindProspectCompanies"),
     "people": ("finding up to {most:,} people", "the people", "FindProspects"),
@@ -103,9 +92,6 @@ async def sales_quote(args: JsonObject, context: ToolContext) -> str:
 
 
 def _plan(args: JsonObject, *, mailboxes: bool) -> list[tuple[str, int]] | str:
-    """Each step and how many at most, as the model wrote them; anything else in a line (a price,
-    a total) is left out. None at all is a plan only for a quote of `mailboxes`. Why not, for the
-    model, when the plan can't be quoted."""
     most_allowed = config.prospects().max_per_list
     written = args.get("lines")
     plan: list[tuple[str, int]] = []
@@ -127,8 +113,6 @@ def _plan(args: JsonObject, *, mailboxes: bool) -> list[tuple[str, int]] | str:
 async def _mailboxes(
     asked: object, context: ToolContext, prices: config.PriceList, now: float
 ) -> JsonObject | None:
-    """The quote's Atlas mailboxes, priced by the price check of the exact order; None for a
-    quote that buys none. Raises QuoteRefused, for the model."""
     if asked is None:
         return None
     fields = cast(JsonObject, asked) if isinstance(asked, dict) else {}
@@ -138,11 +122,6 @@ async def _mailboxes(
 
 
 def _sending(given: object, context: ToolContext, *, buys_mailboxes: bool) -> JsonObject | None:
-    """What the campaign the quote runs sends, from one of the rep's connected mailboxes, or with
-    no mailbox named from the Atlas mailboxes the quote buys, else from those the rep already has
-    that haven't ended; None for a quote that sends nothing. Raises QuoteRefused, for the model,
-    for a mailbox the rep hasn't connected, Atlas mailboxes the rep neither has nor buys, or
-    counts a campaign plan can't hold."""
     if given is None:
         return None
     fields = cast(JsonObject, given) if isinstance(given, dict) else {}
@@ -178,11 +157,6 @@ def _sending(given: object, context: ToolContext, *, buys_mailboxes: bool) -> Js
 
 
 def _proposed(payload: JsonObject, paying: PayingNow) -> JsonObject:
-    """What the call gives the model: `quoted`, the plan as priced now (with why Pay is held back,
-    when it is), `after_payment` for the model, and `message`, which the step above the card shows
-    the rep too, so it says
-    nothing the card owns: the months and figures change on the card (its months, Change in
-    words), and the step's words never do."""
     lines: list[str] = []
     finding: list[str] = []
     bought = cast(JsonObject, payload.get("mailboxes") or {})
@@ -209,7 +183,6 @@ def _proposed(payload: JsonObject, paying: PayingNow) -> JsonObject:
 
 
 def _once_paid(finding: list[str], sends: JsonObject | None) -> str:
-    """What this task does once the rep pays, for the model."""
     if not finding:
         return " Once the user pays, Atlas buys the mailboxes and this task carries on."
     listed = ", ".join(finding[:-1]) + " and " + finding[-1] if len(finding) > 1 else finding[0]

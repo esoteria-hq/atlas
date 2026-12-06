@@ -1,5 +1,4 @@
-// Every card of Atlas's own work has the same parts in the same places: its heading, what happened,
-// a result's suggested next step on its own "Your move" line, then what it rests on under "Why".
+// Every card of Atlas's own work has the same parts in the same places.
 import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -57,7 +56,6 @@ it("a stuck card says what its fix lets Atlas finish under its heading, then wha
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   const card = within(await shownCard("Check the Acme deal before Priya's follow-up goes"));
-  // The reason is the paused card's one line under its heading (issues/05 of home-today-output).
   const happened = card.getByText("I drafted the follow-up to Priya.");
   before(card.getByText(/Connect HubSpot and I.ll check the deal/), happened);
 });
@@ -95,8 +93,6 @@ it("a question on Atlas's own card says what happened above it", async () => {
   expect(card.queryByText(/An earlier result/)).toBeNull();
 });
 
-/** Two questions of Atlas's work waiting on the user: one whose work reaches a $40,000 deal, one
- * with no figure behind it. */
 function twoQuestions(engine: FakeEngine) {
   const ask = (id: string, title: string, extra: object) => {
     atlasWork(
@@ -137,11 +133,8 @@ function twoQuestions(engine: FakeEngine) {
     });
 }
 
-/** A question card's top line, which its tag ends as every card on Needs you's does (it names
- * where the work came from, so not "Question"). */
 const tagOf = (card: HTMLElement) => card.querySelector("[data-card-top]")?.textContent ?? "";
 
-/** The grey Answer a card says outside its keys. */
 const answerTags = (card: HTMLElement) =>
   within(card)
     .queryAllByText("Answer")

@@ -96,7 +96,6 @@ async def add(connection: RpcConnection, params: RoutineSuggestionParams) -> Rou
         RoutineSaveParams(
             name=template.name,
             instruction=template.instruction,
-            # What the suggestion's card said it does, said again as a sentence.
             description=template.what[:1].upper() + template.what[1:] + ".",
             trigger=ScheduleTrigger(kind="schedule", cron=template.schedule),
         ),

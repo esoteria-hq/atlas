@@ -18,13 +18,10 @@ from atlas.store.db import connect, transaction
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.clock import MovableClock
 
-# The test clock's 15:00 UTC on 9 October is 11:00 in New York; its next 8am is noon UTC on the
-# 10th.
 _NEXT_MORNING = datetime(2026, 10, 10, 12, 0, tzinfo=UTC).timestamp()
 
 
 def result_card(at: datetime, title: str = "Acme's renewal moved to Friday") -> str:
-    """An Atlas card whose own work finished with a result to know, on Home since `at`."""
     now = at.timestamp()
     with closing(connect()) as database, transaction(database):
         session = uuid.uuid4().hex
@@ -171,7 +168,6 @@ def test_dismissing_a_question_card_stops_the_work_waiting_for_the_answer(
 def test_dismissing_a_stuck_card_stops_the_work_waiting_on_the_rep(
     rpc: Rpc, clock: MovableClock, wait: str
 ) -> None:
-    # A stuck card has no Stop: its Dismiss is the rep's stop, a sign-in's as much as any other.
     card = result_card(clock.now)
     with closing(connect()) as database, transaction(database):
         database.execute("UPDATE tasks SET status='waiting',wait_reason=? WHERE id=?", (wait, card))
@@ -187,7 +183,6 @@ def test_dismissing_a_stuck_card_stops_the_work_waiting_on_the_rep(
 def test_a_card_whose_work_its_dismiss_stopped_isnt_brought_back_and_says_why(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    """Brought back, it would show nowhere: its work is stopped and holds nothing to show."""
     asking = result_card(clock.now)
     with closing(connect()) as database, transaction(database):
         database.execute(
@@ -291,7 +286,6 @@ def test_a_dismissed_card_that_becomes_stuck_comes_back_and_tells_the_rep(
 
 
 def _chat_question(at: datetime) -> str:
-    """A chat's run waiting for the rep's answer to its question, with its notice."""
     now = at.timestamp()
     with closing(connect()) as database:
         with transaction(database):
@@ -346,8 +340,6 @@ def test_a_chats_question_set_aside_waits_until_eight_and_its_notice_settles(
 def test_bring_it_back_now_undoes_not_now_on_a_card_and_on_a_chats_question(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Live 2026-10-20 a set-aside card was gone from Approvals and Home until 8am, and a set-aside
-    # question in a chat had no way back.
     config.save_rep_timezone("America/New_York")
     card = result_card(clock.now)
     attend(rpc, {"task_id": card, "action": "not_now"})
@@ -366,8 +358,6 @@ def test_bring_it_back_now_undoes_not_now_on_a_card_and_on_a_chats_question(
 
 
 def test_a_dismissed_card_isnt_brought_back(rpc: Rpc, clock: MovableClock) -> None:
-    # Code review of PR 103: Bring it back now said yes on a card dismissed meanwhile (from
-    # another window), so "Atlas couldn't bring it back." never showed.
     config.save_rep_timezone("America/New_York")
     card = result_card(clock.now)
     attend(rpc, {"task_id": card, "action": "not_now"})

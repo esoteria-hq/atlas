@@ -1,9 +1,4 @@
-// The fake engine's approval cards (fake-engine.ts builds on it): the cards it keeps, how each
-// ends (sent, failed, what an app or Instantly said), and the approval.* methods that list,
-// decide and read them, as the engine answers them: a decision taken once (a spoken yes never
-// sends a click-only card; the rep's edits applied, a card's files kept at the positions that
-// stay), a reply's original and thread, a card file's bytes, words, sheets and drawn picture,
-// and a website card's picture.
+// The fake engine's approval cards: the cards it keeps, how each ends, and the approval.* methods.
 import {
   CARD_REFUSALS,
   RPC_ERROR_CODES,
@@ -36,7 +31,6 @@ export interface Exchange<M extends RpcMethod> {
   refuse(error: RpcFailure["error"]): void;
 }
 
-/** How the engine answers one method. */
 export type Handler<M extends RpcMethod> = (
   params: RpcMethods[M]["params"],
   exchange: Exchange<M>,
@@ -56,7 +50,6 @@ type CardMethod =
   | "approval.card_file_picture"
   | "approval.picture";
 
-/** The part of a card an outcome lands on. */
 type OutcomePart = "spend" | "app_action" | "app_launch" | "finance" | "campaign";
 
 export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
@@ -103,7 +96,7 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       ? { ...value, outcome: engineOutcome(value, this.kept.get(value.id) ?? NOTHING_KEPT) }
       : value;
 
-  /** Not now, Dismiss and Bring back on the rep's cards (fake-card-attention.ts). */
+  /** Not now, Dismiss and Bring back on the user's cards (fake-card-attention.ts). */
   abstract readonly attention: FakeCardAttention;
 
   /** A draft's Allow these recipients was added to Allow automatically once `card`'s send went,
@@ -117,7 +110,7 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     payload: EventPayloads[T],
   ): void;
 
-  /** A card waits for the rep, proposed in `card.session_id` (a Compose press, a chat): the
+  /** A card waits for the user, proposed in `card.session_id` (a Compose press, a chat): the
    * engine keeps it and tells every socket. */
   waiting(card: ApprovalCard): void {
     this.cards.set(card.id, structuredClone(card));
@@ -145,7 +138,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     );
   }
 
-  /** Why the engine refuses `params` on the waiting `card`, as it would; null when it takes it. */
   private decideRefusal(
     card: ApprovalCard,
     params: RpcMethods["approval.decide"]["params"],
@@ -158,13 +150,10 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       };
     if (card.status !== "pending" || decision === "try_again")
       return { code: RPC_ERROR_CODES.ALREADY_DECIDED, message: alreadyDecided(card) };
-    // As the engine: a spoken yes never sends a click-only card.
     if (decision === "approve" && by === "spoken" && card.click_only)
       return { code: RPC_ERROR_CODES.NEEDS_A_CLICK, message: CARD_REFUSALS.needsAClick };
-    // As the engine: a card that spends goes only with this computer's passkey's signature.
     const unsigned = decision === "approve" ? this.passkeys.refusal(card, params.passkey) : null;
     if (unsigned) return unsigned;
-    // As the engine: Allow these recipients rides only with a pressed Send on a card offering it.
     if (!params.allow_recipients) return null;
     if (by !== "pressed")
       return { code: RPC_ERROR_CODES.NEEDS_A_CLICK, message: CARD_REFUSALS.needsAClick };
@@ -176,8 +165,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     return null;
   }
 
-  /** The user's edits on `card` as the engine applies them: a website card's fields, a CRM card's
-   * new values and note, any other card's fields, and the files that stay. */
   private applyEdits(card: ApprovalCard, edits: ApprovalEdits | null | undefined): void {
     const changes = Object.fromEntries(
       Object.entries(edits ?? {}).filter(
@@ -212,9 +199,7 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
   ): void {
     const card = this.cards.get(id);
     if (!card) throw new Error(`no card ${id}`);
-    // As the engine: a card that failed with nothing gone stays in front of the rep, stuck.
     Object.assign(card, { status, problem, link, stuck: status === "failed" });
-    // As the engine: the rule a draft's Send carried is added once it went, dropped otherwise.
     if (card.draft_rule_outcome === "on_send" && status !== "sending") {
       if (status === "sent") this.keepAllowRule(card);
       card.draft_rule_outcome = status === "sent" ? "added" : "not_sent";
@@ -341,7 +326,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       answer({
         cards: [...this.cards.values()]
           .filter((card) => {
-            // A stuck card waits for the user as a pending one does, and is set aside alike.
             const waits = card.status === "pending" || (card.status === "failed" && !!card.stuck);
             if (set_aside) return waits && FakeCardAttention.aside(card);
             if (FakeCardAttention.aside(card)) return false;
@@ -380,7 +364,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `No approval card '${approval_id}'.`,
         });
-      // As the engine: a card that didn't go is tried again as approved, or dismissed, still failed.
       if (card.status === "failed" && card.stuck && decision !== "approve") {
         if (decision === "try_again") {
           const unsigned = this.passkeys.refusal(card, params.passkey);
@@ -392,8 +375,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
         answer({ card: structuredClone(card) });
         return this.updated(card);
       }
-      // As the engine: an expired chat card's rule saved for next time, by a click alone; nothing
-      // runs, the card stays expired.
       if (decision === "always_allow_next_time") {
         if (by !== "pressed")
           return refuse({
@@ -412,33 +393,23 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       const refusal = this.decideRefusal(card, params);
       if (refusal) {
         refuse(refusal);
-        // As the engine: a decision on a version the window no longer showed, refused, is followed
-        // by the card as it stands, so the window shows the new version with no reload.
         if (refusal.message === CARD_REFUSALS.changed)
           this.publish(card.session_id, "approval.update", { card: structuredClone(card) });
         return;
       }
-      // As the engine: Allow these recipients rides with the Send until it settles.
       if (params.allow_recipients) card.draft_rule_outcome = "on_send";
       if (decision === "not_now") return answer({ card: this.attention.notNow(card) });
       if (decision === "back_now") return answer({ card: this.attention.backNow(card) });
       this.applyEdits(card, edits);
-      // As the engine: an Auto Review card's Always allow runs it as Allow once does.
       card.status = decision === "approve" || decision === "always_allow" ? "sending" : "dismissed";
       card.decided_at = Date.now() / 1000;
-      // As the engine: every decision keeps who made it, by a click unless said otherwise, so a
-      // held card the user denied reads Denied, not withdrawn by Atlas; sending a website's page
-      // themselves (`site_sends`) is a no of theirs too.
       card.decided_by = by ?? "pressed";
       if (decision === "dismiss") this.attention.dismissedApproval(card);
       if (decision === "do_it_myself") this.handOvers.set(card.session_id, card.id);
       answer({ card: structuredClone(card) });
       this.updated(card);
     },
-    // As the engine: a card group's one press decides each card still waiting in the first card's
-    // group, and leaves the rest as they were, saying why.
     "approval.decide_all": ({ cards, decision }, { answer, refuse }) => {
-      // As the contract: one press carries at most 50 cards.
       if (cards.length > 50)
         return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Too many cards." });
       const group = this.cards.get(cards[0]?.approval_id ?? "")?.group;
@@ -466,7 +437,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       }
       answer({ cards: decided, left });
     },
-    // As the engine: a reply card's original, its pictures only when asked.
     "approval.original": ({ approval_id, message_id, pictures, quoted }, { answer, refuse }) => {
       const original =
         this.originals.get(message_id ? `${approval_id}:${message_id}` : approval_id) ??
@@ -535,9 +505,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     },
   };
 
-  /** As the engine: an email's, a Slack message's or a text's files at the positions that stay,
-   * in its order. */
-  /** Every socket hears the card as it stands now, as approval.update. */
   private updated(card: ApprovalCard): void {
     card.state_revision = (card.state_revision ?? 1) + 1;
     this.publish(card.session_id, "approval.update", { card: structuredClone(card) });
@@ -568,7 +535,6 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
   }
 }
 
-/** An approval card on its way out: the one wire value with a yes word, a status and a chat. */
 function isCardOnTheWire(value: unknown): value is OutcomeCard & { id: string } {
   return (
     typeof value === "object" &&

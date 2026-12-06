@@ -1,8 +1,4 @@
-// The side pane beside a session's chat (Hermes's preview pane; Claude's artifact panel): one item
-// at a time, a switcher of what the rep opened in this session, Expand (the pane takes the page)
-// and Close. A file shows its preview with Download and Save to Drive, a Drive file Open in {app}
-// instead (DriveFileKey.tsx); the Screen shows the cloud computer fitted to the pane, Take over or
-// Hand back, and Teach a task; a coding job shows its own work as it goes (CodingJobView.tsx).
+// The side pane beside a session's chat: one item at a time, with a switcher, Expand and Close.
 import { useStore } from "@nanostores/react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useFile } from "../../api/files";
@@ -40,7 +36,6 @@ import { PaneDivider } from "./PaneDivider";
 import { placeWords, ScreenBody, ScreenTeaching, waitsForRep } from "../screen";
 import { useChatStores } from "../session/chat-context";
 
-/** The pane's width, for the layout to read as a CSS variable. */
 const paneWidth = (px: number): CSSProperties & { "--pane-width": string } => ({
   "--pane-width": `${px}px`,
 });
@@ -50,8 +45,6 @@ export function SidePane({
   light = null,
 }: {
   sessionId: string | null;
-  /** The pane's light: "rest" in Full with nothing waiting (S30), "working" while Atlas works on
-   * the view or Canvas it shows with nothing lit (S31). */
   light?: "rest" | "working" | null;
 }) {
   const pane = useSidePane();
@@ -73,13 +66,11 @@ export function SidePane({
       style={width && !here.expanded ? paneWidth(width) : undefined}
       className={cn(
         "flex min-h-0 min-w-0 flex-col border-l border-hair bg-paper-2 outline-none",
-        // Full: the pane takes the page above the box, which stays (S30).
         here.expanded
           ? "relative w-full flex-1 border-l-0"
           : "relative w-[var(--pane-width,50%)] min-w-[360px] flex-none",
         light && "dotlight",
         light === "working" && "dotlight-working",
-        // A small window: the pane takes the page and the chat waits behind Back to chat.
         "max-[900px]:w-full max-[900px]:min-w-0 max-[900px]:border-l-0",
       )}
     >
@@ -120,7 +111,6 @@ export function SidePane({
         </DropdownMenu>
         <div className="ml-auto flex flex-none items-center gap-1">
           <div ref={setTools} className="flex items-center empty:hidden" />
-          {/* A view beside shows only Expand and Close: nothing of it is Atlas's to download. */}
           {onScreen ? <ScreenKeys /> : showing.kind === "file" && <FileKeys file={showing} />}
           {!onView && <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-hair" />}
           <Button
@@ -158,7 +148,6 @@ export function SidePane({
   );
 }
 
-/** What the pane is called, and its icon, by what it shows; a view is called by its app. */
 const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view">, string> = {
   file: "Preview",
   screen: "Screen",
@@ -174,7 +163,6 @@ const PANE_ICON: Record<PaneItem["kind"], IconName> = {
 function FilePreview({ id }: { id: string }) {
   const file = useFile(id);
   const sharing = useStore($sharingNext) === id;
-  // Asked once: closed and opened again, the file shows alone.
   useEffect(
     () => () => {
       if ($sharingNext.get() === id) $sharingNext.set(null);
@@ -185,9 +173,6 @@ function FilePreview({ id }: { id: string }) {
   const fills =
     !!file.data && (isCanvas(file.data) || (file.data.retained && isWebPage(file.data)));
   return (
-    // Pages fill the pane and scroll themselves; a web page or a Canvas fills it edge to edge, its
-    // own page (the user, 2026-11-06: the grey around it was wasted room); anything else scrolls
-    // in a padded well.
     <div
       className={cn(
         "flex min-h-0 flex-1 flex-col overflow-auto bg-well",
@@ -220,8 +205,6 @@ function FileKeys({ file }: { file: PaneFile }) {
   );
 }
 
-/** A file the rep sent, or one a card sends: theirs already, so only Download (it isn't Atlas's
- * to save to Drive), of the file itself, never the picture the engine draws of a HEIC or TIFF. */
 function SentFileKeys({ file }: { file: PaneFile }) {
   const sources = useSources();
   const [busy, setBusy] = useState(false);
@@ -238,8 +221,6 @@ function SentFileKeys({ file }: { file: PaneFile }) {
   );
 }
 
-/** A file on the rep's Mac stays on it: Open in its own app, or Show in Finder; at the website,
- * which has no Mac of its own, Download, read from the Mac that has it. */
 function MacFileKeys({ path, name }: { path: string; name: string }) {
   const mac = useSources().macFiles;
   const open = async (how: "app" | "finder") => {
@@ -269,9 +250,6 @@ function MacFileKeys({ path, name }: { path: string; name: string }) {
   );
 }
 
-/** A file Atlas made: Download, which puts it in the user's Downloads, or a Drive file's own key.
- * Share and Save to Drive stay on the Documents page; the pane keeps to reading and downloading
- * (developer, 2026-11-04). */
 function MadeFileKeys({ file }: { file: PaneFile }) {
   const sources = useSources();
   const opened = useFile(file.id).data;
@@ -297,7 +275,6 @@ function MadeFileKeys({ file }: { file: PaneFile }) {
   );
 }
 
-/** The newest reply in the open session: the one the Screen's state and steps belong to. */
 function useNewestReply(): Reply | null {
   const messages = useStore(useChatStores().chat.$chat).messages;
   const last = messages.at(-1);
@@ -309,7 +286,6 @@ function ScreenKeys() {
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
   const holder = state.holder;
-  // Taking over because Atlas asked (a sign-in, a code) makes Hand back carry its task on.
   const asked = waitsForRep(state, useNewestReply());
   return (
     <>

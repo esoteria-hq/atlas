@@ -1,29 +1,5 @@
 """The Vault: the user's saved contact details and website logins, each entry sealed whole with
-AES-256-GCM under a key derived from `ATLAS_VAULT_KEY` in the server's key file, never under
-anything the profile's own disk holds, so the database and its copies keep only ciphertext
-(docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md). Every profile on the server shares
-that key, so each profile's Vault derives its own from it with the Vault's random id
-(`vault_key`): an entry copied into another profile's Vault never opens there. A sealed entry is
-also bound to its id and kind, so one can't be moved onto another row. The Vault keeps a value
-sealed with its key: a server key that doesn't open it (changed since) makes the whole Vault
-unavailable, refusing every save rather than splitting it between two keys, until the old key is
-back or the Vault is empty. Without the key the Vault is unavailable, never a store of plain text.
-One entry that won't open (spoiled, or copied in) is set apart as unreadable (`unreadable`), for
-the user to remove in Settings › Vault, while the rest keep working. A login's password leaves
-here only for a private fill (`login`): no method shows it to anyone, the user included.
-Every password the Vault seals, holds or opens is masked in everything
-Atlas reads or keeps (`credential_values.remember`), and the engine masks every saved one as it
-starts (`mask_saved_passwords`), so a page or email echoing one shows the model `[REDACTED]`.
-
-A login the Vault generated at a sign-up names the chat signing up with it (`signing_up_in`)
-until the sign-up went through (`sign_up_went_through`, or the user editing it in Settings); only
-then may that chat replace its password (`replace_generated_password`), when the page rejected it
-before the account existed.
-
-A different password the user typed into a Secure Form for a saved login is held beside it
-(`hold_new_password`) and replaces the saved one only once the chat that typed it says the sign-in
-with it worked (`new_password_worked`), so a mistyped password never costs the user the one that
-works. The user editing the login in Settings drops what was held."""
+AES-256-GCM (docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md)."""
 
 import base64
 import binascii
@@ -53,8 +29,6 @@ from atlas.vault_entries import (
     holds_saved_detail,
 )
 
-# Why memory keeps none of some new lines: one repeats a detail the Vault holds, or the Vault holds
-# entries it can't open now, so nothing can be checked against them (`memory_refusal`).
 type MemoryRefusal = Literal["inTheVault", "vaultShut"]
 
 logger = logging.getLogger(__name__)
@@ -62,17 +36,12 @@ logger = logging.getLogger(__name__)
 KEY_NAME = "ATLAS_VAULT_KEY"
 _NONCE = 12
 _COLUMNS = "id, kind, sealed, created_at, updated_at, signing_up_in"
-# What the Vault's key check holds, sealed with the Vault's key.
 _KEY_CHECK = b"atlas vault key check"
-# What the user reads when the Vault can't be opened, never the server's insides
-# (desktop/AGENTS.md, User-facing words); the cause goes to the log.
 _NOT_SET_UP = "Your Vault isn't available yet on your Atlas. Esoteria is setting it up."
 _CANT_OPEN = (
     "Your Vault can't be opened right now. Your saved details are safe; Esoteria has to fix it on "
     "Atlas's side."
 )
-# The same on a self-hosted Atlas, whose key file is the user's own (scripts/install.sh adds a key
-# when it has none).
 _NOT_SET_UP_HERE = (
     "Your Vault isn't set up on this computer yet. Run Atlas's install command again and it sets "
     "one up."
@@ -91,17 +60,13 @@ def _cant_open() -> str:
     return _CANT_OPEN_HERE if config.self_hosted() else _CANT_OPEN
 
 
-# The log's words for a key that isn't the one the Vault was sealed with.
 _NOT_ITS_KEY = f"{KEY_NAME} isn't the one the Vault was sealed with"
-# How long a password typed for a saved login waits for its sign-in to be said to work.
 _HELD_SECONDS = 24 * 60 * 60
 
 
 class VaultUnavailable(Exception):
-    """The Vault can't be opened: the key file holds no Vault key, or not the one it was sealed
-    with. The message is the user's words; `cause`, the server's detail, is logged as it is
-    raised: a server not set up yet (no key) as a warning, since every Vault read says it and work
-    carries on; a key that can't open it as an error."""
+    """The Vault can't be opened. The message is the user's words; `cause`, the server's detail,
+    is logged as it is raised."""
 
     def __init__(self, said: str, *, cause: str) -> None:
         super().__init__(said)
@@ -110,21 +75,16 @@ class VaultUnavailable(Exception):
         log("the Vault can't be opened: %s", cause)
 
 
-class NoSuchEntry(LookupError):
-    """No entry of the kind asked for has that id."""
+class NoSuchEntry(LookupError): ...
 
 
-class EntryUnreadable(NoSuchEntry):
-    """The entry is there but won't open with the Vault's key: only removing it is left."""
+class EntryUnreadable(NoSuchEntry): ...
 
 
-class NoNewPassword(LookupError):
-    """No password typed into a Secure Form in this chat is held for that login."""
+class NoNewPassword(LookupError): ...
 
 
-class NotReplaceable(Exception):
-    """The login's password isn't one the Vault generated for a sign-up still under way in this
-    chat, so only the user changes it, in Settings › Vault."""
+class NotReplaceable(Exception): ...
 
 
 @dataclass(frozen=True)
@@ -136,14 +96,11 @@ class VaultEntry:
     details: ContactDetails | LoginDetails
     created_at: float
     updated_at: float
-    # The chat signing up with this generated login, until the sign-up went through.
     signing_up_in: str | None = None
 
 
 @dataclass(frozen=True)
 class UnreadableEntry:
-    """An entry that won't open with the Vault's key: what is known of it without opening it."""
-
     id: str
     kind: VaultKind
     created_at: float
@@ -151,9 +108,8 @@ class UnreadableEntry:
 
 
 def available() -> bool:
-    """Whether the Vault can be offered: the key file holds a Vault key and it opens this
-    profile's Vault (or the Vault is empty). Only reads, so it never waits for the write lock the
-    engine holds while it freezes a prompt; the key check is made at the Vault's first use."""
+    """Whether the Vault can be offered. Only reads, so it never waits for the write lock the
+    engine holds while it freezes a prompt."""
     try:
         server_key = _server_key()
     except VaultUnavailable:
@@ -167,7 +123,6 @@ def available() -> bool:
                 return True
             return not holds_sealed(database)
     except sqlite3.Error:
-        # A database not migrated yet has no Vault to check against.
         return True
 
 
@@ -239,9 +194,8 @@ def change_contact(
     *,
     now: float,
 ) -> VaultEntry:
-    """The contact entry `entry_id` changed: by a ContactChange, only the fields it fills in; by
-    whole ContactDetails (Settings › Vault), replaced, so a field may be cleared. Raises
-    NoSuchEntry, VaultUnavailable, and ValueError when the change would leave no detail."""
+    """A ContactChange changes only the fields it fills in; whole ContactDetails replace the
+    entry. Raises NoSuchEntry, VaultUnavailable, and ValueError when it would leave no detail."""
     key = _key(database)
     with transaction(database):
         saved = _entry(database, key, entry_id, "contact")
@@ -260,10 +214,8 @@ def change_login(
     *,
     now: float,
 ) -> VaultEntry:
-    """The login `entry_id` changed: by a LoginChange (the model's), only its nickname and hint;
-    by whole LoginDetails (Settings › Vault, or what the user typed into a Secure Form), replaced,
-    keeping who made it, and any sign-up with it taken as gone through. Raises NoSuchEntry and
-    VaultUnavailable."""
+    """A LoginChange changes only the nickname and hint; whole LoginDetails replace the login and
+    take any sign-up with it as gone through. Raises NoSuchEntry and VaultUnavailable."""
     key = _key(database)
     with transaction(database):
         saved = _entry(database, key, entry_id, "login")
@@ -278,9 +230,8 @@ def change_login(
 def add_login_site(
     database: sqlite3.Connection, entry_id: str, origin: str, *, now: float
 ) -> VaultEntry:
-    """The login `entry_id` also saved for `origin`, on the user's Allow on its saved-login row,
-    keeping all else (a sign-up under way, a password held for a sign-in). Raises NoSuchEntry,
-    VaultUnavailable, and ValueError when the login holds as many sites as it can."""
+    """Raises NoSuchEntry, VaultUnavailable, and ValueError when the login holds as many sites as
+    it can."""
     key = _key(database)
     with transaction(database):
         saved = _entry(database, key, entry_id, "login")
@@ -301,9 +252,8 @@ def replace_generated_password(
     session_id: str,
     now: float,
 ) -> VaultEntry:
-    """The generated login `entry_id` with a new `password`, for a sign-up the chat `session_id`
-    is still making with it. Raises NotReplaceable for any other login, NoSuchEntry and
-    VaultUnavailable."""
+    """Only for a sign-up the chat `session_id` is still making with the login. Raises
+    NotReplaceable for any other login, NoSuchEntry and VaultUnavailable."""
     key = _key(database)
     with transaction(database):
         saved = _entry(database, key, entry_id, "login")
@@ -314,8 +264,8 @@ def replace_generated_password(
 
 
 def sign_up_went_through(database: sqlite3.Connection, entry_id: str, *, now: float) -> VaultEntry:
-    """The sign-up with the login `entry_id` made the account: its password is the user's to
-    change from now on. Raises NoSuchEntry and VaultUnavailable."""
+    """From now on the login's password is the user's to change. Raises NoSuchEntry and
+    VaultUnavailable."""
     key = _key(database)
     with transaction(database):
         saved = _entry(database, key, entry_id, "login")
@@ -330,9 +280,8 @@ def hold_new_password(
     session_id: str,
     now: float,
 ) -> None:
-    """Hold `password`, typed into a Secure Form in the chat `session_id`, for the saved login
-    `entry_id` until that chat's sign-in with it is said to work; the saved password stays the
-    one fills use meanwhile. Raises NoSuchEntry and VaultUnavailable."""
+    """Hold `password` until the chat's sign-in with it is said to work; fills use the saved one
+    meanwhile. Raises NoSuchEntry and VaultUnavailable."""
     key = _key(database)
     remember(password.get_secret_value())
     with transaction(database):
@@ -355,9 +304,8 @@ def hold_new_password(
 def new_password_worked(
     database: sqlite3.Connection, entry_id: str, *, session_id: str, now: float
 ) -> VaultEntry:
-    """The sign-in with the password the chat `session_id` typed for the login `entry_id` worked:
-    it replaces the saved one. Raises NoNewPassword when that chat holds none for it (or held it
-    over a day ago), NoSuchEntry and VaultUnavailable."""
+    """The held password replaces the saved one. Raises NoNewPassword when the chat holds none
+    for the login (or held it over a day ago), NoSuchEntry and VaultUnavailable."""
     key = _key(database)
     with transaction(database):
         row = database.execute(
@@ -384,8 +332,6 @@ def new_password_worked(
 def new_passwords_held_in(
     database: sqlite3.Connection, session_id: str, *, now: float
 ) -> list[str]:
-    """The logins the chat `session_id` holds a typed password for, still waiting on its
-    sign-in."""
     rows = database.execute(
         "SELECT entry_id FROM vault_new_passwords WHERE session_id = ? AND held_at >= ? "
         "ORDER BY held_at",
@@ -417,9 +363,7 @@ def delete(database: sqlite3.Connection, entry_id: str, *, kind: VaultKind | Non
 
 
 def saved_details(database: sqlite3.Connection) -> list[str] | None:
-    """Every address, phone and email and every login's password the Vault holds: what memory
-    never repeats. None when the Vault holds entries it can't open now, so nothing can be checked
-    against them; an empty list when it holds none."""
+    """Every detail and password the Vault holds; None when it holds entries it can't open now."""
     try:
         return [
             detail
@@ -435,10 +379,7 @@ def saved_details(database: sqlite3.Connection) -> list[str] | None:
 
 
 def memory_refusal(database: sqlite3.Connection, written: list[str]) -> MemoryRefusal | None:
-    """Why memory keeps none of the new lines `written`, or None when it may keep them all: memory
-    never repeats a detail `saved_details` gives, and keeps nothing while those can't be read.
-    Every write checks it: UpdateMemory and the memory writer (`memory.store.change_for_rep`,
-    handed it as its `kept_out`)."""
+    """Why memory keeps none of the new lines `written`; None when it may keep them all."""
     if not any(written):
         return None
     saved = saved_details(database)
@@ -473,21 +414,15 @@ def _replaced(
 
 
 def _key(database: sqlite3.Connection) -> bytes:
-    """This profile's Vault key, derived from the server's. Raises VaultUnavailable."""
     return _vault_key(database, _server_key())
 
 
 def sealing_key(database: sqlite3.Connection) -> bytes:
-    """The Vault's key, for a store sealed beside the Vault (`cloud_secrets`), which opens and
-    stays shut with it. Raises VaultUnavailable."""
+    """The Vault's key, for a store sealed beside the Vault. Raises VaultUnavailable."""
     return _key(database)
 
 
 def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
-    """The Vault's key from `server_key` and the Vault's id, its key check made with the Vault's
-    first use, or made again for an empty Vault the key no longer opens. Raises VaultUnavailable
-    when the Vault holds entries and the key doesn't open its check. Entries sealed before the
-    Vault had a check (this branch before it shipped) stay, unreadable."""
     row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
     if row is not None:
         key = _derived(server_key, str(row[0]))
@@ -502,7 +437,6 @@ def _vault_key(database: sqlite3.Connection, server_key: bytes) -> bytes:
     with transaction(database):
         current = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
         if current != row:
-            # Another connection made the check since this one read it: open with that one.
             return _vault_key(database, server_key)
         if row is not None and holds_sealed(database):
             raise VaultUnavailable(_cant_open(), cause=_NOT_ITS_KEY)
@@ -545,7 +479,6 @@ def opens(key_text: str, database: sqlite3.Connection) -> bool:
     )
 
 
-# What is sealed with the Vault's key: each table, and which of its rows hold something sealed.
 _SEALED_IN = (
     ("vault_entries", "1"),
     ("cloud_secrets", "1"),
@@ -583,8 +516,7 @@ def _server_key() -> bytes:
 
 
 def mask_saved_passwords(database: sqlite3.Connection) -> None:
-    """Mask every saved password that opens, as the engine starts; a Vault that isn't available
-    has none to mask."""
+    """Mask every saved password that opens; a Vault that isn't available has none to mask."""
     with suppress(VaultUnavailable):
         entries(database)
 
@@ -612,8 +544,6 @@ def _seal(key: bytes, entry: VaultEntry) -> bytes:
 
 
 def _opened(key: bytes, row: tuple[object, ...]) -> VaultEntry:
-    """The entry `row` holds. Raises EntryUnreadable for one that won't open with `key` or isn't
-    an entry once opened."""
     entry_id, kind, sealed, created_at, updated_at, signing_up_in = row
     model = LoginDetails if kind == "login" else ContactDetails
     try:

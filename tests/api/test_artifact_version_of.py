@@ -1,6 +1,6 @@
 """Each save of a Doc and each version of a Canvas is a published file of its own, so a list of
 files names the Doc or Canvas each one is a version of (`version_of`), for Make's gallery to show
-it once (ESO-162: eight tiles of one Doc, each with its newest text)."""
+it once."""
 
 from datetime import UTC, datetime, timedelta
 

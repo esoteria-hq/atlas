@@ -1,11 +1,5 @@
-// The files a coding job on this Mac is handed with a turn (the engine's `attachments`),
-// put where the cloud computer puts them
-// (cloud_computer/cloud_computer/coding_files.py): in the job's repository under `uploads/`, never
-// over a file there, which its git is told to leave out through the app's own list of what its
-// commits leave out (`EXCLUDES`, never the repository's `info/exclude`, which a side copy of a
-// Project folder shares with the user's checkout), and listed in the turn's prompt. Nothing
-// lands outside the repository: a name is only ever a plain file name there, and no folder on the
-// way may be a link (a cloned repository or its coding agent may have put one there).
+// The files a coding job on this Mac is handed with a turn, put where the cloud computer puts them
+// (cloud_computer/cloud_computer/coding_files.py): under `uploads/`, never through a link.
 import {
   closeSync,
   constants,
@@ -21,7 +15,6 @@ import { ARTIFACTS } from "./progress";
 
 export const UPLOADS = "uploads";
 
-/** The pictures a coding agent is shown as images, by their file's extension. */
 export const IMAGE_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -35,7 +28,6 @@ export const IMAGE_TYPES: Record<string, string> = {
  * too many alike. */
 export class NotHanded extends Error {}
 
-/** An attachment in the repository: its path there, and whether it is a picture. */
 export interface Handed {
   path: string;
   image: boolean;
@@ -59,7 +51,6 @@ export function deliver(
   });
 }
 
-/** `prompt` with the attachments it came with listed for the coding agent. */
 export function told(prompt: string, handed: Handed[]): string {
   if (handed.length === 0) return prompt;
   const listed = handed
@@ -104,7 +95,6 @@ export function leaveOut(file: string, lines: string[]): void {
   }
 }
 
-/** The last part of `name`, with no leading dots or control characters. */
 function plainName(name: string): string {
   const last = name.split(/[/\\]/).pop() ?? "";
   // eslint-disable-next-line no-control-regex -- control characters are what it removes
@@ -112,7 +102,6 @@ function plainName(name: string): string {
   return plain || "file";
 }
 
-/** `content` as a new file in `folder`, named `name` or, when that is taken, `name-2` on. */
 function newFile(folder: string, name: string, content: Buffer): string {
   const dot = name.lastIndexOf(".");
   const [stem, suffix] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];

@@ -1,23 +1,5 @@
-"""A cost card whose work is an app action (`app.action`): spending the rep's credits by running one
-action of an app of the apps table exactly as the receipt shows it, after scoped Stacked
-authorization or the applicable review.
-Its payload holds
-the app (`app_id` and its name), the action, the `arguments` it runs on, the estimate
-(`estimated_credits`, None when the app's sheet has no figure; `up_to` when the app charges only
-when it finds something; `cost_in_words` where the sheet says the cost in words instead) and the
-balance when Atlas proposed it. Nothing on it can be edited.
-
-Executing one never calls the model and never retries: the action is run once through the card's
-connection, with the argument saying the rep agreed to spend set true where the app's actions take
-one (SignalHire's `spend_credits_confirmed`, which no call Atlas makes on its own carries), and
-the outcome keeps what the app answered (its start when long, the whole saved in the session's
-saved results for Atlas to read), the credits spent as the balance dropped across the run (when
-the app's sheet names a balance read) and the balance after: for an app with no free read of it
-(Coresignal), what the action's own answer says, with the credits spent unknown, as the drop
-from an earlier answer's balance counts whatever else ran on the account since. A refusal fails
-the card in the app's words; a call cut off, or failing on the app's side (a 5xx), ends it
-`unknown`, since the app may have run it and spent.
-"""
+"""A cost card whose work is an app action (`app.action`): spending the user's credits by running
+one action of an app of the apps table exactly as the receipt shows it."""
 
 import logging
 import sqlite3
@@ -38,13 +20,10 @@ from atlas.store.approvals import Card, JsonObject
 
 logger = logging.getLogger(__name__)
 
-# The work of a cost card that runs an app action, as its payload names it.
 WORK = "app.action"
 
 
 def warnings(payload: JsonObject) -> list[str]:
-    """What the rep should know before approving: what it costs in the app's words, or an
-    estimate Atlas can't make; a balance the app wouldn't say, or an "up to" estimate over it."""
     app, said = str(payload["app"]), list[str]()
     in_words = payload.get("cost_in_words")
     estimate, balance = payload.get("estimated_credits"), payload.get("balance")
@@ -71,15 +50,14 @@ def warnings(payload: JsonObject) -> list[str]:
 
 
 def approved(payload: JsonObject, edits: JsonObject) -> JsonObject:
-    """The card as the rep approved it: exactly as proposed. Raises ValueError, in the rep's
-    words, for any edit."""
+    """The card exactly as proposed. Raises ValueError, in the user's words, for any edit."""
     if edits:
         raise ValueError("Nothing on this card can be changed: ask Atlas again instead.")
     return payload
 
 
 async def run(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
-    """Run the card's app action through `reach`, once. Never raises for the app's sake."""
+    """Run the card's app action once. Never raises for the app's failures."""
     payload = card.payload
     named, action = str(payload["app"]), str(payload["action"])
     original_guard = reach.using.before_request
@@ -104,8 +82,7 @@ async def run(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
     if app is None:
         problem = f"Atlas no longer reaches {named}, so no credits were spent."
         return Spent("failed", _outcome(problem, None, None, None), problem)
-    # A balance an answer said at an earlier action is no start to count this one's spend from:
-    # the drop since holds whatever else ran on the account (a search in chat, use elsewhere).
+    # An earlier answer's balance is no start: the drop since holds the account's other use.
     before = None if as_of_last_approved(app, action) else await credits_left(reach, app, action)
     arguments = dict(payload["arguments"])
     if app.confirms_spending is not None:
@@ -132,8 +109,6 @@ async def run(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
 async def _after(
     reach: Reach, app: App, action: str, answer: dict[str, Any] | None
 ) -> float | None:
-    """The balance after the action: read again, or, for an app with no free read of it, what the
-    action's own answer says (None without one: a refusal or a call cut off says nothing)."""
     if not as_of_last_approved(app, action):
         return await credits_left(reach, app, action)
     return None if answer is None else credits_in(app, answer)
@@ -155,7 +130,6 @@ def _outcome(
 
 
 def _spent(before: float | None, after: float | None) -> float | None:
-    """The credits spent as the balance dropped; None when either balance is unknown."""
     if before is None or after is None:
         return None
     return round(max(before - after, 0.0), 4)

@@ -1,6 +1,4 @@
-// What Atlas is watching, at Routines' foot under Atlas's own (REDESIGN-R5 12; it sat beside What
-// Atlas did's heading, issue 76, after the side panel it replaced): the connected apps Atlas reads, each with the products it watches there, and how
-// many routines are on, from source health (`source.list`) rather than sign-in alone.
+// What Atlas is watching: the connected apps Atlas reads and how many routines are on.
 import { useQuery } from "@tanstack/react-query";
 import type { SourceHealth, SourceListResult } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
@@ -11,14 +9,9 @@ import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { cap } from "../../lib/words";
 import { cn } from "../../lib/utils";
 
-/** "a, b and c". */
 const andList = (words: readonly string[]) =>
   words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 
-/** Whether Atlas watches this product of a connected app: not switched off or paused, and one of
- * the products its app tells Atlas of changes in, or, for an app that tells of none, the app
- * itself, which Atlas reads on its rounds. A product only read while Atlas works (Google
- * Contacts) isn't watched. */
 function watched(source: SourceHealth, sources: SourceListResult): boolean {
   if (source.state === "unavailable" || source.state === "paused") return false;
   const declared =
@@ -28,8 +21,6 @@ function watched(source: SourceHealth, sources: SourceListResult): boolean {
 
 type Named = Pick<Connector, "id" | "name"> & { connector?: string | null };
 
-/** An app's name: its connection's tile, else its connector's; else, for one product (a Mac's
- * iMessage), that product. */
 function appName(source: SourceHealth, products: number, connectors: readonly Named[]): string {
   const connection = connectors.find((c) => c.id === source.connection_id);
   const tile =
@@ -40,8 +31,6 @@ function appName(source: SourceHealth, products: number, connectors: readonly Na
   return products === 1 ? source.product : cap(source.provider);
 }
 
-/** Each connected app by name, with the products watched there unless the product is the app:
- * "Google: Gmail and Calendar", "HubSpot", "iMessage". */
 function byApp(sources: readonly SourceHealth[], connectors: readonly Named[]): string[] {
   const apps = new Map<string, SourceHealth[]>();
   for (const source of sources) {
@@ -57,13 +46,9 @@ function byApp(sources: readonly SourceHealth[], connectors: readonly Named[]): 
   });
 }
 
-/** What Atlas is watching, in a line: "Watching Google: Gmail and Calendar · 4 routines on".
- * Never that nothing is watched while an app is connected: a paused or unreachable one says so. */
-/** The products Atlas is watching now: watched and reachable. */
 const readingNow = (sources: SourceListResult) =>
   sources.connections.filter((s) => watched(s, sources) && s.state !== "interrupted");
 
-/** Whether Atlas is watching anything now, which its live dot shows. */
 export const isWatching = (sources: SourceListResult) => readingNow(sources).length > 0;
 
 export function watchingSaid(
@@ -91,8 +76,6 @@ export function watchingSaid(
   return said.filter(Boolean).join(" · ");
 }
 
-/** What Atlas watches, as a line. `appsOnly` (Routines, R49): drawn only when its words name an app
- * Atlas watches or cannot reach, without the routines count the page's own rows already show. */
 export function Watching({
   className,
   appsOnly = false,
@@ -106,7 +89,6 @@ export function Watching({
   const read = useQuery({
     queryKey: ["source-health"],
     queryFn: () => engine.request("source.list", {}),
-    // Kept, so Routines opens with its line rather than drawing it a moment later.
     ...kept,
     refetchInterval: 15_000,
   });

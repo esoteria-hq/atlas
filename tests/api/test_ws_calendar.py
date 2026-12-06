@@ -40,7 +40,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 def run_tool(
     fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json
 ) -> tuple[Json, list[Json]]:
-    """A chat run in which the model calls `name` once: its output and the run's events."""
     fake_openai.reply(ToolCall(name, arguments, call_id="call-1"))
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]
@@ -116,16 +115,12 @@ def test_calendar_events_lists_the_days_events_in_the_reps_timezone(
         }
     ]
     assert result["message"] == "Found 1 event."
-    # Each day named with its weekday, so the model never works one out (ESO-282).
     assert result["weekdays"] == {"2026-10-09": "Friday"}
 
 
 def test_a_long_listing_reaches_the_model_as_its_start_and_where_the_whole_is_saved(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # A connector result over 40,000 bytes goes to a file, and its path, size and lines are
-    # sent; live 2026-11-05..10 listings up to 79K went
-    # whole and were sent again every step.
     fake_google.calendar(REP).add(  # allow-word: rep - the file's account constant
         *(
             Event(
@@ -177,7 +172,6 @@ def test_a_calendar_with_more_events_than_atlas_lists_says_some_are_missing(
     fake_openai.reply("Done.")
     rpc.submit(rpc.call("session.create")["session_id"], "What's on Friday?")
 
-    # Over 40,000 bytes, the model gets its start and where the whole is saved; the whole says it.
     with closing(connect()) as database:
         (stored,) = database.execute(
             "SELECT content FROM messages WHERE tool_call_id='list'"
@@ -205,8 +199,6 @@ TEAM = "team@group.calendar.google.com"
 
 
 def lists_others_calendars(fake_google: FakeGoogle) -> None:
-    """The rep's list holds a coworker's calendar they may only read, then their team's, which
-    they write to and Google gives on the list's second page."""
     fake_google.calendar(REP).lists("dana@example.com", "Dana", "reader")  # allow-word: rep
     fake_google.calendar(REP).lists(TEAM, "Team", "writer")
     fake_google.calendar("dana@example.com").add(Event("d1", "Dana's 1:1", utc(9, 17), utc(9, 18)))
@@ -320,7 +312,6 @@ def test_free_time_spans_the_whole_window_as_google_gives_no_working_hours(
         {"start": "2026-10-09T17:00:00", "end": "2026-10-10T10:00:00", "duration_minutes": 60},
     )
 
-    # No fixed working day is guessed: the window asked for is the window searched.
     assert result["free"] == [
         {"start": "2026-10-09T17:00:00-04:00", "end": "2026-10-10T10:00:00-04:00"}
     ]
@@ -333,7 +324,6 @@ def test_free_time_spans_the_whole_window_as_google_gives_no_working_hours(
 def test_a_meeting_with_guests_nobody_asked_for_is_proposed_as_a_card_and_booked_on_approve(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # Auto Review holds it (`test_ws_sends_now.py`: one the user asked for goes after review).
     hold_what_reaches_people(fake_openai)
     _result, events = run_tool(
         fake_openai,
@@ -484,7 +474,6 @@ def test_cancelling_a_meeting_with_guests_executes_when_requested(
 def test_cancelling_a_meeting_with_no_guests_names_nobody(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # Live 2026-10-20 the card read "Cancel Atlas key test D, Tue Oct 20, 4:52 PM, for ".
     fake_google.calendar(REP).add(Event("e3", "Key test", utc(14, 10), utc(14, 11)))
 
     result, _ = run_tool(
@@ -663,9 +652,7 @@ def test_taking_every_guest_off_a_meeting_executes_when_requested(
 def test_an_invite_card_shows_the_users_day_around_the_meeting(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    """The calendar invite, "drafted with the user's day around it"
-    (`docs/specs/2026-10-30-details-on-draft-cards.md`): the day's other meetings, in the
-    user's zone; none of another day."""
+    """The user's day around it (docs/specs/2026-10-30-details-on-draft-cards.md)."""
     fake_google.calendar(REP).add(
         Event("e1", "Pipeline review", utc(13, 14), utc(13, 14, 30)),
         Event("e2", "Northwind demo", utc(13, 20), utc(13, 21)),

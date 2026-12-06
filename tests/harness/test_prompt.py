@@ -1,10 +1,5 @@
-"""The main instructions as the runs that read them get them (a card's discussion, a brief's, and
-first discovery): which sections each gets and in what order, the sections that name a tool only
-when the session has it, and "the user", never "the rep" (allow-word: rep). Every prompt here is
-a real run's, built from its kind with the tools a session of it pins (`run_kinds.built`): the
-other runs' own words
-are checked on the prompts they read. Compose reads v2's shared rules instead
-(tests/api/test_ws_compose_talks.py)."""
+"""The main instructions as the runs that read them get them: which sections each gets, in what
+order, and "the user", never "the rep" (allow-word: rep)."""
 
 import re
 from collections.abc import Collection
@@ -29,7 +24,6 @@ from tests.harness.memory_files import remember
 from tests.harness.run_kinds import built, kind, manifest_of, own_tools
 
 STARTED = datetime(2026, 10, 16, 9, 30, tzinfo=UTC)
-# Every run these tests read, as the API starts it: trigger, toolset, surface and type.
 RUNS: dict[str, tuple[Trigger, str, Surface | None, str | None]] = {
     "discussion": ("job", "discussion", "chat", None),
     "brief_discussion": ("job", "brief_discussion", "chat", None),
@@ -46,15 +40,12 @@ RUNS: dict[str, tuple[Trigger, str, Surface | None, str | None]] = {
     "financial": ("job", "financial", "financial", "financial"),
     "executor": ("job", "child", None, "executor"),
 }
-# The runs that read the main instructions (`prompt._main`), each with the section it ends on.
 MAIN_RUNS = {
     "discussion": "# Chat",
     "brief_discussion": "# Chat",
     "first_discovery": "# First useful discovery",
 }
-# Who Atlas is, in the chat's words, as every run says it.
 IDENTITY = "## Who you are\nYou are Atlas, a warm, concise desktop assistant."
-# Every surface's shared sections; a subagent's leave out its own work's worth and initiative.
 OWN_WORK = ["# What the work is worth", "# Acting before you're asked"]
 SHARED_BEFORE = [
     "# Rules that always hold",
@@ -129,7 +120,6 @@ def section(text: str, heading: str) -> str:
 
 
 def paragraph(text: str, marker: str) -> str:
-    """The one paragraph (between blank lines) that says `marker`."""
     [found] = [part for part in text.split("\n\n") if marker in part]
     return found
 
@@ -139,12 +129,10 @@ def test_each_run_gets_the_shared_sections_then_its_own_then_skills(run: str) ->
     text = prompt(run)
 
     assert text.startswith(IDENTITY)
-    # A run that delegates is told so beside how the work is done; first discovery has no Task.
     shared = list(SHARED_BEFORE)
     if run != "first_discovery":
         shared.insert(shared.index("# Doing the work") + 1, "# Delegating and multitasking")
     assert headings(text) == [*shared, MAIN_RUNS[run], "# Skills"]
-    # Then its session context, the day it started first; no model named.
     _, context = session_context.split(text)
     assert context.startswith(session_context.OPEN)
     assert context.split("\n\n")[2].startswith("Conversation started: ")
@@ -224,8 +212,6 @@ ACTING = "# Acting before you're asked"
 
 
 def test_first_discovery_keeps_atlas_own_initiative() -> None:
-    # The one run on the main instructions that isn't in a chat reads the initiative the chat's
-    # own discussion replaces (`chat_prompt.INITIATIVE`).
     acting = section(prompt("first_discovery"), ACTING)
 
     assert "Work expansively in private; interrupt sparingly." in acting
@@ -257,7 +243,6 @@ ROUTINE = "# Running a routine"
 
 
 def test_an_open_items_check_is_never_asked_for_a_figure() -> None:
-    # The routine surface's words, which only an Open item's check reads.
     routine = v2_section(prompt("open_item_check"), ROUTINE)
 
     assert "door" not in routine and "figure" not in routine
@@ -325,7 +310,6 @@ def test_chat_identity_replaces_the_next_step_offer_with_useful_preparation() ->
 
 @pytest.mark.parametrize("run", list(MAIN_RUNS))
 def test_spoken_requests_say_names_and_figures_can_be_misheard(run: str) -> None:
-    # A fact the model weighs, not a rule: nothing tells it to always re-check.
     spoken = next(line for line in section(prompt(run), RULES).splitlines() if "are spoken" in line)
 
     assert "can mishear names and figures" in spoken
@@ -372,7 +356,6 @@ def test_each_run_preserves_named_app_destinations_and_downloadable_files(run: s
     for destination in ("Google Docs", "Google Sheets", "Google Slides"):
         assert destination in routes
     assert "don't substitute a local office app" in routes
-    # Live 2026-11-03 a requested Google Doc was made at the top of My Drive by Google's API.
     assert "A new one goes in the user's Atlas folder" in routes
     assert "downloadable file" in routes
     assert "doesn't require a web-app sign-in" in routes
@@ -432,7 +415,6 @@ def test_the_send_rules_are_said_only_to_a_session_that_can_send() -> None:
 def test_a_blocked_send_waits_on_its_draft_card_and_is_not_retried() -> None:
     sending = section(prompt(), "# Never send email or messages unasked")
 
-    # The block's own notice says the draft card already waits (auto_review_gate.DRAFT_WAITS).
     assert "waits for the user on its draft card with the block's reason" in sending
     assert "don't retry the send or make another card for it" in sending
     assert "retry the exact same call with request_approval" not in sending
@@ -447,7 +429,6 @@ def test_after_a_block_atlas_asks_once_says_why_and_never_routes_around_it() -> 
     assert "Don't route around a block." in approvals
     assert "encoded, reworded or split version of the action" in approvals
     assert "Auto Review letting an action go is not the user's approval" in approvals
-    # Deny holds until the user's next message, not for good (spec Q15).
     assert "the user's answer until their next message" in approvals
 
 
@@ -517,7 +498,6 @@ def test_a_subagent_gets_the_helper_prompt_and_none_of_the_main_instructions() -
         "## Time",
         "## Your cloud computer",
     ]
-    # Of the main instructions it keeps only how to find tools and read the Task note.
     shared = [heading for heading in headings(text) if heading in SHARED_BEFORE]
     assert shared == ["# Finding tools", "# The task note"]
     assert "The user lives in Europe/Berlin" in text
@@ -550,7 +530,6 @@ def test_the_coordinator_reads_v2s_sections_and_none_of_the_main_instructions() 
     ]
     assert not [heading for heading in headings(text) if heading in SHARED_BEFORE]
     assert "The user lives in Europe/Berlin" in text
-    # A decider's prompt, far short of the chat's: about 21,700 characters, Code changes included.
     assert len(text) < 23000
 
 
@@ -572,7 +551,6 @@ def test_a_chat_hands_past_two_rounds_of_tool_calls_to_an_executor_and_keeps_it_
 
 @pytest.mark.parametrize("run", ["discussion", "routine_run"])
 def test_a_run_that_hands_its_browsing_on_is_told_never_to_drive_the_browser(run: str) -> None:
-    # Only a cloud computer's browser is looked at (ReadPageElements) and handed on.
     name_cloud_computer()
     text = prompt(run, cloud_computer=True)
     delegating = (
@@ -583,7 +561,6 @@ def test_a_run_that_hands_its_browsing_on_is_told_never_to_drive_the_browser(run
 
     assert "you never click, type or scroll there yourself" in delegating
     assert "every browser and desktop step goes to a computerUse Subagent" in delegating
-    # The site guide a page's work follows goes into computerUse's prompt, its snippet pasted.
     assert "Dispatch snippet into the Subagent's prompt as written" in delegating
 
 
@@ -632,8 +609,6 @@ def test_usercomputeruse_gets_the_users_computer_and_its_confirmation_policy() -
 
 
 def _rep_words(text: str) -> list[str]:
-    """Every "rep" the model would read, the skills' descriptions and the steering marker
-    included."""
     return re.findall(r"\breps?\b", text, re.IGNORECASE)
 
 
@@ -677,7 +652,6 @@ WHERE_THINGS_GO = "# Where things go"
 def test_every_run_that_keeps_things_reads_where_things_go(run: str) -> None:
     where = section(prompt(run), WHERE_THINGS_GO)
 
-    # The chat's memory rules, read word for word (`chat_sections`).
     assert "true of the user and their world until it is contradicted" in where
     assert "USER.md" in where and "MEMORY.md" in where
     assert "only for this reply stay in the conversation" in where
@@ -724,7 +698,6 @@ def test_the_users_own_run_catches_a_page_up_and_any_other_leaves_a_note() -> No
 
     assert "bring the page up to date with UpdateRolodex" in chat
     assert "LeaveRolodexNote" not in chat
-    # A Wake-up changes no page: what it found, the user's word too, goes in a note.
     assert "goes in a Rolodex note with LeaveRolodexNote" in woken
     assert "UpdateRolodex" not in woken
     assert "the next reading brings the page up to date" in woken
@@ -829,7 +802,6 @@ def test_finding_tools_needs_get_dynamic_tools() -> None:
             narrowed_to=manifest_of(subagent_type),
         )
 
-    # A userComputerUse Subagent's type gives it no tool search (`subagent_types`).
     assert "# Finding tools" not in headings(narrowed("userComputerUse"))
     assert "# Finding tools" in headings(narrowed("executor"))
 
@@ -842,7 +814,6 @@ def test_a_message_sent_while_atlas_works_needs_no_note_of_its_own() -> None:
 
 
 def test_a_discussion_names_its_files_on_media_lines_with_a_cloud_computer() -> None:
-    # The user's chat attaches files to its messages (tests/harness/test_chat_v2_prompt.py).
     assert "MEDIA" not in prompt()
     name_cloud_computer()
     assert "One MEDIA line per file" in section(prompt(cloud_computer=True), "# Chat")
@@ -868,17 +839,14 @@ def test_memory_stores_put_the_user_profile_first_with_no_snapshot_label(
     text = prompt()
 
     assert text.index("- **Name:** Dana.") < text.index("- Sells Atlas Cloud.")
-    # In the session context, after the day it started.
     assert text.index("Conversation started:") < text.index("- **Name:** Dana.")
     assert "- Sells Atlas Cloud." in session_context.split(text)[1]
-    # A skill may be named for a snapshot (competitor-site-snapshot); the memory isn't labelled one.
     assert "snapshot" not in text.replace(section(text, "# Skills"), "").lower().replace(
         "ReadPageElements", ""
     )
 
 
 def test_no_version_label_reaches_the_model() -> None:
-    # A skill's description may say "revision:" in its own words; no section is labelled so.
     text = prompt().replace(section(prompt(), "# Skills"), "")
 
     for label in ("revision:", "policy:", "Memory snapshot"):
@@ -936,7 +904,6 @@ def test_changed_stores_come_with_their_time_the_user_profile_first(isolated_hom
 
 
 SKILLS = "# Skills"
-# Each load-first rule by the skill it names (.scratch/skills-upgrade/issues/16-*.md).
 LOAD_FIRST = {
     "site": "check your skills for that site's `site-<site>` guide",
     "unblock-research": "load the `unblock-research` skill with Skill first",
@@ -946,7 +913,6 @@ LOAD_FIRST = {
     "skill-authoring": "load the `skill-authoring` skill with Skill first",
     "sign-in": "load the `sign-in` skill with Skill first",
 }
-# The rules for working a page, which a run that hands its browsing to computerUse lacks.
 ON_THE_PAGE = {"site", "sign-in"}
 
 
@@ -958,9 +924,7 @@ def _rules_in(text: str) -> set[str]:
 @pytest.mark.parametrize(
     "run,expected",
     [
-        # Only the user's own conversation saves a skill.
         ("discussion", set(LOAD_FIRST) - ON_THE_PAGE),
-        # First discovery sets up no routine and saves no skill.
         (
             "first_discovery",
             set(LOAD_FIRST) - ON_THE_PAGE - {"writing-routines", "skill-authoring"},
@@ -985,7 +949,6 @@ def test_a_subagent_never_saves_a_skill_so_gets_no_skill_authoring_rule() -> Non
     assert "skill-authoring" not in _rules_in(prompt("executor"))
 
 
-# What a run the user's own words didn't start is told of memory: its saves wait in Heard.
 HEARD_HERE = "In this run what you learn waits in Heard, not yet kept"
 
 
@@ -998,15 +961,12 @@ def test_a_run_the_user_didnt_start_is_told_its_saves_wait_in_heard(run: str) ->
 
 
 def test_a_card_discussion_the_user_started_saves_to_memory_itself() -> None:
-    # As `api.executions` starts one: a job of the discussion toolset, read in the chat surface.
     assert HEARD_HERE not in prompt()
 
 
 def test_the_chat_and_atlas_s_own_runs_read_one_copy_of_the_memory_rules() -> None:
     from atlas.harness import chat_sections as v2
 
-    # Each rule is written once (chat_sections) and read word for word by the chat's Memory
-    # section and by a Wake-up's, so the two can't drift apart.
     shared = [
         v2.NOT_A_LOG,
         v2.SAVE_AND_CORRECT,
@@ -1018,5 +978,4 @@ def test_the_chat_and_atlas_s_own_runs_read_one_copy_of_the_memory_rules() -> No
     wake_up = prompt("wake_up")
     for rule in shared:
         assert rule in chat, rule
-        # Nobody reads a Wake-up's replies, so it mentions no save (`chat_sections.memory`).
         assert rule.replace(v2.MENTION_THE_SAVE, "") in wake_up, rule

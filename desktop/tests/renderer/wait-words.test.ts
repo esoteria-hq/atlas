@@ -1,5 +1,4 @@
-// A waiting task in the rep's words: Atlas's own waits read as working, every wait the rep can act
-// on has words, and no wait code ever reaches the screen.
+// A waiting task in the user's words.
 import { describe, expect, it } from "vitest";
 import { WAIT_MEANINGS } from "../../src/contract/generated";
 import { waitWords } from "../../src/renderer/lib/wait-words";

@@ -1,6 +1,4 @@
-// The edges the preload builds window.atlas from (preload/edge.ts): every file under
-// preload/edges/ reads, and a mistake in the catalog fails as a window loads, in words that name
-// both files and the fix.
+// The edges the preload builds window.atlas from (preload/edge.ts).
 import { describe, expect, it, vi } from "vitest";
 import { isRecord } from "../../src/shared/narrow";
 import {
@@ -43,8 +41,6 @@ it("every file under preload/edges/ declares its edges, each channel once", () =
   expect(new Set(edges.map((each) => each.name)).size).toBe(edges.length);
 });
 
-/** Why each member an edge file builds isn't on window.atlas: its edge isn't exported, so the
- * preload, which builds from each file's exports, never sees it. */
 function unexported(path: string, source: string, module: unknown): string[] {
   const exported = new Set(
     Object.values(module ?? {}).flatMap((each: unknown) =>

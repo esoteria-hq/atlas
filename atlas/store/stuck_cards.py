@@ -13,13 +13,9 @@ from atlas import apps, config
 from atlas.store import connections, execution_cards, notifications, routine_states
 from atlas.store.db import transaction
 
-# Connect opens the stuck card's connector; Take over hands the rep the cloud computer; Try again
-# runs the work again.
 type Fix = Literal["connect", "take_over", "try_again"]
 FIXES: tuple[Fix, ...] = ("connect", "take_over", "try_again")
 
-# What Atlas does when no fix would get the work going: a card the user can do nothing with isn't
-# stuck (live 2026-10-24, `.scratch/open-item-owner/issues/03-stuck-only-with-a-fix.md`).
 NO_FIX = (
     "Choose another fix only if it would get the work going. When none would, the work isn't "
     "stuck: publish what it got done as a result, with no stuck_reason, or finish quietly."
@@ -35,9 +31,7 @@ FENCED = (
 class Stuck:
     reason: str
     fix: Fix
-    # The connector Connect opens; None for any other fix.
     connector: str | None = None
-    # Atlas wrote it, with what happened as the card's message; False when the engine raised it.
     said: bool = False
 
 
@@ -52,10 +46,8 @@ def stuck(
     said: bool = False,
 ) -> bool:
     """Mark the Atlas card owning `task_id`'s work stuck for `reason` with its `fix`: it surfaces
-    and notifies once, again only for a new reason. `said`: the card's message is Atlas's words
-    for this stuck card, which leave with it once it is fixed or stopped. False, changing nothing,
-    when no Atlas card owns the work or it is the rep's own discussion of one (that chat shows
-    what happened)."""
+    and notifies once, again only for a new reason. False, changing nothing, when no Atlas card
+    owns the work or it is the user's own discussion of one."""
     from atlas.store import execution_attention
 
     card_id = execution_cards.owning_card(database, task_id, discussions=False)
@@ -90,9 +82,9 @@ def mark(
     by: str | None = None,
     said: bool = False,
 ) -> None:
-    """Keep the card's stuck reason and fix, telling no one: for the engine's own stuck cards,
-    which tell the rep themselves (`watched_stuck_cards.stick`). `by` is the work that got stuck,
-    the card's own unless a helper's."""
+    """Keep the card's stuck reason and fix, telling no one, for the engine's own stuck cards
+    (`watched_stuck_cards.stick`). `by` is the work that got stuck, the card's own unless a
+    helper's."""
     database.execute(
         "INSERT INTO stuck_cards(task_id,stuck_task_id,reason,fix,stuck_at,connector,said) "
         "VALUES(?,?,?,?,?,?,?) ON CONFLICT(task_id) DO UPDATE SET "
@@ -122,10 +114,8 @@ def refusal(
     *,
     has_computer: bool,
 ) -> str | None:
-    """Why the engine can't carry out `fix` on the card, in words for the model; None when it
-    can. Connect needs a connector the rep can connect, Take over the rep's cloud computer, Apply
-    a routine change this card's own work proposed and still waits on. Each refusal ends with
-    `NO_FIX`."""
+    """Why the engine can't carry out `fix` on the card, in words for the model, ending with
+    `NO_FIX`; None when it can."""
     why = _why_not(database, card_id, fix, connector, has_computer=has_computer)
     return f"{why} {NO_FIX}" if why else None
 
@@ -153,16 +143,14 @@ def _why_not(
 
 
 def carries_on(database: sqlite3.Connection, card_id: str) -> bool:
-    """Whether Try again can run the card's work again: not once the rep stopped its routine,
-    or its routine passed its deadline (`task.continue` refuses both), unless this run is the one
-    that stopped it (`routine_states.run_fence`)."""
+    """Whether Try again can run the card's work again: not once the user stopped its routine or
+    it passed its deadline, unless this run is the one that stopped it."""
     return routine_states.run_fence(database, card_id) != "stopped"
 
 
 def ended(database: sqlite3.Connection, card_id: str, why: str, now: float) -> None:
-    """Work no fix can carry on reaches the rep as a result saying it ended before it finished,
-    `why` in a sentence, and what it got done: Atlas's words on the card, else its last
-    checkpoint; never a stuck card, never a notice."""
+    """Work no fix can carry on reaches the user as a result saying it ended before it finished,
+    `why` in a sentence, and what it got done; never a stuck card, never a notice."""
     from atlas.store import checkpoints, coordinator_reports
 
     card = execution_cards.find(database, card_id)
@@ -193,7 +181,6 @@ def ended(database: sqlite3.Connection, card_id: str, why: str, now: float) -> N
 
 
 def stuck_work(database: sqlite3.Connection, card_id: str) -> str:
-    """The work that got the card stuck: its own, or one of its helpers'."""
     row = database.execute(
         "SELECT stuck_task_id FROM stuck_cards WHERE task_id=?", (card_id,)
     ).fetchone()
@@ -203,7 +190,7 @@ def stuck_work(database: sqlite3.Connection, card_id: str) -> str:
 def connector_refusal(
     database: sqlite3.Connection, connector: object, *, in_chat: bool = False
 ) -> str | None:
-    """Why the rep can't connect `connector`, in words for the model; None for a connector the
+    """Why the user can't connect `connector`, in words for the model; None for a connector the
     Connectors page has (a provider id, switched on) that isn't already connected and working.
     `in_chat`: asked for a chat's Connect card, which has no stuck card's Try again to offer."""
     if not isinstance(connector, str) or not connector:
@@ -213,8 +200,6 @@ def connector_refusal(
         or apps.switched_off(connector)
         or not config.finance_switched_on(connector)
     ):
-        # Words for the model alone, so the rep's step shows none of them (`shown_summary` drops
-        # a sentence naming a tool): live 2026-10-20 "You can't connect 'mac'…" showed in a chat.
         return (
             f"AskToConnect takes a connector the Connectors page has and {connector!r} isn't "
             "one, so offer the user only what Atlas can do."
@@ -236,9 +221,8 @@ def holds(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def clear(database: sqlite3.Connection, task_ids: list[str]) -> None:
-    """The rep took the work on again (Try again) or stopped it: no card stays stuck by it, and
-    the words Atlas wrote for a stuck card leave with it (the work's next message, if any, is
-    its result)."""
+    """The user took the work on again (Try again) or stopped it: no card stays stuck by it, and
+    the words Atlas wrote for a stuck card leave with it."""
     marks = ",".join("?" for _ in task_ids)
     with transaction(database):
         database.execute(
@@ -282,7 +266,7 @@ def blocker(database: sqlite3.Connection, task_id: str) -> str | None:
 
 
 def shown(database: sqlite3.Connection, task_id: str) -> bool:
-    """True when the Atlas card owning this work is already in front of the rep."""
+    """True when the Atlas card owning this work is already in front of the user."""
     card_id = execution_cards.owning_card(database, task_id, discussions=False)
     card = execution_cards.find(database, card_id) if card_id else None
     return bool(card and card.visible)
@@ -299,11 +283,9 @@ def raise_card(
     connector: str | None = None,
     open_item_id: str | None = None,
 ) -> str:
-    """A stuck card for work with no run of its own (an offer Atlas follows, a promise, a job,
-    an Open item past its deadline, which the card belongs to), one for each `key` while it stays
-    stuck: a later reason for the same key changes that card. Its Try again follows that thing
-    again (`stuck_fixes.again`; an Open item's runs Atlas on the card's words). A key the rep
-    stopped raises nothing until it goes well (`stopped`). Returns the card's id."""
+    """A stuck card for work with no run of its own, one for each `key` while it stays stuck: a
+    later reason for the same key changes that card. A key the user stopped raises nothing until
+    it goes well (`stopped`). Returns the card's id."""
     from atlas.store import sessions, tasks
 
     with transaction(database):
@@ -355,8 +337,7 @@ def raised(database: sqlite3.Connection, key: str) -> str | None:
 
 def asking_to_connect(database: sqlite3.Connection, connector: str, *, besides: str) -> str | None:
     """The card, by task, already in front of the user asking them to connect `connector`, other
-    than `besides`: one missing connection is one card, never an ask on every item it blocks
-    (.scratch/proactivity/spec.md)."""
+    than `besides`."""
     row = database.execute(
         "SELECT s.task_id FROM stuck_cards s JOIN execution_cards c ON c.task_id=s.task_id "
         "LEFT JOIN execution_attention a ON a.task_id=s.task_id WHERE s.fix='connect' "
@@ -367,8 +348,8 @@ def asking_to_connect(database: sqlite3.Connection, connector: str, *, besides: 
 
 
 def withdraw(database: sqlite3.Connection, key: str) -> None:
-    """The work `key` names goes again by itself: its stuck card leaves, notification and all, and a
-    Stop the rep gave it no longer holds."""
+    """The work `key` names goes again by itself: its stuck card leaves, notification and all, and
+    a Stop the user gave it no longer holds."""
     with transaction(database):
         database.execute("DELETE FROM stopped_checks WHERE key=?", (key,))
         for (card_id,) in database.execute(
@@ -381,9 +362,9 @@ def withdraw(database: sqlite3.Connection, key: str) -> None:
 
 
 def stopped(database: sqlite3.Connection, task_ids: list[str], now: float) -> None:
-    """The rep stopped this work: no card stays stuck by it, and each card it kept stuck leaves
-    their view, notifications settled; a card with no run of its own also stops following its thing,
-    raising no stuck card for it until it goes well again (`withdraw`)."""
+    """The user stopped this work: no card stays stuck by it, and each card it kept stuck leaves
+    their view, notifications settled; a card with no run of its own raises no stuck card for its
+    thing until it goes well again (`withdraw`)."""
     marks = ",".join("?" for _ in task_ids)
     with transaction(database):
         for card_id, origin, key in database.execute(

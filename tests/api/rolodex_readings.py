@@ -1,7 +1,4 @@
-"""What the Rolodex readings' tests share: a reading's and its check's role headings, a CRM
-connected for one to read, the readings begun and ended (once their changes are in the Rolodex),
-waiting for one or for a look at mail to end, the log heading a run writes, and Priya's mail and
-page, which the hourly and first-fill readings hand on."""
+"""What the Rolodex readings' tests share."""
 
 import time
 from collections.abc import Callable
@@ -21,7 +18,6 @@ from tests.fakes.google_data import Mail
 from tests.waits import HANG_GUARD
 
 ROLE = "# Keeping the Rolodex"
-# A check's own role heading, which a reading's prompt never holds.
 CHECK_ROLE = "# Checking a Rolodex reading"
 HELD = "held"
 _FINISHED = TASKS.group("finished")
@@ -40,7 +36,6 @@ def connect_crm(address: str, at: float = 1.0) -> None:
         database.commit()
 
 
-# A source a reading reads back itself (a CRM with no reading client of Atlas's).
 DANA = "attio dana@example.com"
 DONE_WHAT = f"{DANA}: done, back to 2023-10-09"
 

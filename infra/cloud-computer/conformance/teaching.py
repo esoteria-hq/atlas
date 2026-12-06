@@ -10,9 +10,6 @@ from typing import Any
 
 
 def verify_teaching(ask: Callable[..., tuple[int, dict[str, Any]]], key: str) -> None:
-    """A demonstration excludes automation, records the task's screen as real video, logs the
-    browser's pages, publishes both to ~/teach-sessions on Stop and deletes them on Discard,
-    which leaves the user holding the task (`verify_discard_keeps_control`)."""
     identity = f"teaching-{time.time_ns()}"
     owner = {"session_id": identity, "task_id": identity, "trigger": "chat", "epoch": 1}
     request = {"id": identity, "task_id": identity, "epoch": 1}
@@ -71,8 +68,6 @@ def verify_teaching(ask: Callable[..., tuple[int, dict[str, Any]]], key: str) ->
 
 
 def verify_discard_keeps_control(ask: Callable[..., tuple[int, dict[str, Any]]], key: str) -> None:
-    """Discard while recording deletes the video and leaves the user holding the task;
-    the engine's restart delete (`give_back`) gives it back to Atlas."""
     identity = f"discard-{time.time_ns()}"
     owner = {"session_id": identity, "task_id": identity, "trigger": "chat", "epoch": 1}
     ask("/tasks/claim", owner, key, expect=200)

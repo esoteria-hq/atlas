@@ -1,6 +1,5 @@
-// Settings' Billing, as Claude's is: the Plan and its price, the next payment, the card and the
-// newest invoices Stripe holds, and Stripe's own page opened at one step (change the card, see
-// every invoice, cancel). And the Mac app offered on the website once one is published.
+// Settings' Billing: the Plan and its price, the next payment, the card, the invoices and Stripe's
+// page.
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AccountView, BillingView, PlanView } from "../../src/contract/generated";
@@ -8,11 +7,7 @@ import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, settingsTo, signIn } from "./open-main-window";
 
-// The Plan's dates are instants, not calendar days: Stripe's current_period_end and an invoice's
-// created are Unix times, and the app prints each as the day it is where the user is (api/plan.ts
-// dayOf). The zone is pinned to New York and each instant falls in the evening there, after
-// midnight UTC, so a formatter that read them in UTC would print the next day and fail on every
-// machine, not only on one behind UTC.
+// Stripe's times are instants; pinned to New York's evening, a day read in UTC prints the next day.
 const ZONE = process.env.TZ;
 beforeAll(() => {
   process.env.TZ = "America/New_York";
@@ -25,8 +20,8 @@ afterAll(() => {
 const PAID: PlanView = {
   plan: "ok",
   kind: "paid",
-  until: Date.UTC(2026, 10, 20, 2, 41, 7) / 1000, // 19 November, 9:41 pm in New York
-  since: Date.UTC(2026, 9, 20, 1, 41, 7) / 1000, // 19 October, 9:41 pm in New York
+  until: Date.UTC(2026, 10, 20, 2, 41, 7) / 1000,
+  since: Date.UTC(2026, 9, 20, 1, 41, 7) / 1000,
   kept_until: null,
   ended_at: null,
   renews: true,
@@ -219,7 +214,6 @@ describe("Settings' Billing", () => {
       bridge: { account: account.bridge },
       platform: "web",
     });
-    // The Mac app opens the website at `/?card=1#billing`, which opens Billing.
     await settingsTo(opened.user, "Billing");
 
     expect(await screen.findByRole("dialog", { name: "Update your card" })).toBeVisible();

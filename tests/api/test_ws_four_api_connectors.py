@@ -102,7 +102,6 @@ class FourApis:
 
 
 def four_providers(vendor: FourApis) -> Providers:
-    """Scripted HTTP boundary shared by socket tests and the disposable desktop fixture."""
     http = httpx.AsyncClient(transport=httpx.MockTransport(vendor.answer))
     return Providers(
         *(
@@ -351,7 +350,6 @@ def test_zoho_never_connects_or_sends_a_token_to_an_unselected_domain(
 
 
 def connect_zoho(rpc: Rpc, browser: TestClient, vendor: FourApis, provider: str) -> None:
-    """Connect the fixture account through the public regional consent/callback flow."""
     vendor.token_domain = (
         "https://desk.zoho.eu" if provider == "zoho_desk" else "https://www.zohoapis.eu"
     )

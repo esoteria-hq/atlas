@@ -1,7 +1,4 @@
-"""The Atlas folder in the user's Drive and new versions of the files in it: the folder is made
-once, found by its id after a rename or move, shared by files placed at the same moment and replaced
-once trashed; a new version never writes over an edit the user makes while Atlas saves, and one of a
-sheet the user shared since is a separate private sheet."""
+"""The Atlas folder in the user's Drive and new versions of the files in it."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,7 +21,6 @@ from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.google_data import DriveFile
 from tests.waits import HANG_GUARD, until
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 
@@ -64,8 +60,6 @@ def test_files_placed_at_the_same_moment_share_one_atlas_folder(
     hold.wait_reached()
     rpc.call("prompt.submit", {"session_id": second, "text": "Make the renewals sheet"})
     assert both_made.wait(HANG_GUARD)
-    # The second run reaches the Atlas folder while the first is still making it: it waits behind
-    # the first, or asks for a folder of its own.
     until(lambda: turned_away[0] or len(folders_asked(fake_google)) >= 2)
     hold.release()
     finished: set[str] = set()
@@ -103,8 +97,8 @@ def test_a_new_version_never_writes_over_an_edit_the_rep_makes_while_atlas_saves
         sheet.sheets["Deals"][1].append("Call Priya")
         sheet.modified = "2026-10-21T09:30:00.000Z"
 
-    # Drive can't refuse a save once the file changed, so an edit between Atlas's last look and
-    # its upload would be written over: Atlas never replaces a Google file's content.
+    # Drive can't refuse a save once the file changed, so Atlas never replaces a Google file's
+    # content.
     fake_google.drive_writes.replacing = rep_types
     fake_openai.reply(ToolCall("WriteDocument", PIPELINE, call_id="made"))
     fake_openai.reply(ToolCall("WriteDocument", CORRECTED, call_id="remade"))

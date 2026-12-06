@@ -1,9 +1,4 @@
-"""The common reader through its public functions, with real small files: data, code and web
-pages known by their ending when the media type is generic or wrong, a notebook's cells and an
-email file's header, words and attachments' names
-(.scratch/working-files/issues/07-more-kinds-of-file-are-read.md), and a PDF's scanned pages
-named and rendered for a look
-(.scratch/working-files/issues/09-scanned-pages-are-read-by-looking.md)."""
+"""The common reader through its public functions, with real small files."""
 
 import io
 from pathlib import Path
@@ -155,8 +150,6 @@ def test_a_msg_with_html_words_reads_them_as_text_and_leaves_out_a_date_it_never
 
 
 def stamped(scan: bytes, stamp: str) -> bytes:
-    """The scan's page with `stamp` written on it as text, as a scanner or fax stamps a page
-    number or a date."""
     writer = pypdf.PdfWriter(clone_from=io.BytesIO(scan))
     writer.pages[0].merge_page(pypdf.PdfReader(io.BytesIO(pdf_with(stamp))).pages[0])
     out = io.BytesIO()
@@ -177,7 +170,6 @@ def test_a_pdfs_scanned_pages_are_those_with_no_text_or_only_a_stamp_beside_a_pi
     read = file_text.extract(pdf, file_text.PDF)
 
     assert read.scanned == (2, 3, 5)
-    # The LLM wiki can't look, so a page with no text at all still leaves the reading incomplete.
     assert (read.status, read.problem) == (
         "incomplete",
         "PDF pages 2, 5 are scanned: ReadMessageFile, Read or ReadConnectedFile"

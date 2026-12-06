@@ -1,7 +1,4 @@
-// The fake engine's methods about the user's account and computers, as the engine answers them:
-// who they are (rep.get, rep.rename), their export and forget, their clock, a file read from
-// their Mac through the engine (mac_file.read) and a computer forgotten. What these read and
-// change stays on the engine (`rep`, `memory`, `clocks`, `macFiles`, its stored sessions).
+// The fake engine's methods about the user's account and computers, as the engine answers them.
 import { RPC_ERROR_CODES, type MailProvider } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 import type { FakeStoredSessions } from "./fake-stored-sessions";
@@ -15,20 +12,17 @@ type AccountMethod =
   | "mac_file.read"
   | "rep.forget_device";
 
-/** The account's methods over `engine`'s fields and its stored sessions. */
 export function accountHandlers(
   engine: FakeEngine,
   stored: FakeStoredSessions,
 ): Pick<FakeEngine["handlers"], AccountMethod> {
   return {
     "rep.get": (_params, { answer }) => {
-      // As the engine's: the mailbox is the first Google or Microsoft connection.
       const mail = engine.connections.find(
         (c): c is typeof c & { provider: MailProvider } =>
           c.provider === "google" || c.provider === "microsoft",
       );
       const mailbox = mail && { provider: mail.provider, address: mail.address };
-      // As the engine's: every connection's address is the user's.
       const addresses = new Set([
         ...engine.rep.addresses,
         ...engine.connections.map((c) => c.address.toLowerCase()),

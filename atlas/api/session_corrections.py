@@ -34,7 +34,6 @@ def hand_over(
     run is stopping."""
 
     def stored(message_id: int) -> None:
-        # Called by the run as it stores the message, in that transaction.
         message_files.attach(connection, files, message_id)
         if client_message_id is not None:
             sent = (session.id, client_message_id)
@@ -70,7 +69,6 @@ async def taken(
             )
             connection.accounts.desk.recheck_task(task.id)
     try:
-        # Shielded: a client that leaves stops waiting, but the run still takes or refuses it.
         message_id = await asyncio.shield(correction.taken)
     except CorrectionRefused as refused:
         raise RpcError(RpcErrorCode.SESSION_BUSY, str(refused)) from refused

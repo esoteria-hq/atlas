@@ -1,6 +1,5 @@
-"""WS /screen: the Screen, the rep's cloud computer live, relayed to the cloud computer's own
-Screen socket with the ticket `screen.open` gave. Bytes both ways, untouched here: the cloud
-computer decides what of the rep's input reaches its screen (only once they take over)."""
+"""WS /screen: the Screen, the user's cloud computer live, relayed to the cloud computer's own
+Screen socket with the ticket `screen.open` gave."""
 
 import asyncio
 import contextlib
@@ -60,6 +59,5 @@ async def _pump(viewer: WebSocket, link: ScreenLink) -> None:
             with contextlib.suppress(asyncio.CancelledError, ScreenClosed, WebSocketDisconnect):
                 await pump
         await link.close()
-        # The viewer's window may already be gone (Hand back closes it): nothing to close then.
         with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await viewer.close()

@@ -49,8 +49,6 @@ def learns_your_voice() -> bool:
 
 
 def _voice_learned(fake_openai: FakeOpenAI, calls: int = 1) -> str:
-    """The voice on disk once the learning call number `calls` has landed; fails after
-    `HANG_GUARD`."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         made = [r for r in fake_openai.side_requests if is_your_voice_call(r)]
@@ -63,8 +61,6 @@ def _voice_learned(fake_openai: FakeOpenAI, calls: int = 1) -> str:
 
 
 def _voice_relearned(fake_openai: FakeOpenAI, reads: str, calls: int = 2) -> None:
-    """Wait up to `HANG_GUARD` for learning call number `calls` to leave the voice reading
-    `reads`, as a voice learned before it may read until the new one is saved."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline and _voice_learned(fake_openai, calls) != reads:
         time.sleep(0.01)
@@ -81,7 +77,6 @@ def _press(rpc: Rpc, fake_openai: FakeOpenAI, instruction: str) -> None:
 def connected(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """Gmail with one thread holding the rep's reply, connected; the first voice learned."""
     fake_google.mailbox(ACCOUNT).add(THEIRS, MINE)
     fake_openai.reply(LEARNED, when=is_your_voice_call)
     connect_google(rpc, browser, fake_google, ACCOUNT)
@@ -141,7 +136,6 @@ def _voice_calls(fake_openai: FakeOpenAI) -> list[dict[str, Any]]:
 
 
 def _sent_to_learner(fake_openai: FakeOpenAI, call: int) -> str:
-    """What learning call number `call` (from 1) sent the model."""
     return conversation(_voice_calls(fake_openai)[call - 1])[0]["content"]
 
 
@@ -305,8 +299,6 @@ def test_the_same_words_sent_again_are_read_as_one_email(
 def test_a_press_while_forget_everything_runs_learns_nothing_and_the_first_after_it_learns(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    """Learning begun by a press while Forget everything runs would read the drafts it is
-    deleting and save a voice after it: the voice is learned by the first press after."""
     clock.now += timedelta(days=31)
     asked_while_free: list[bool] = []
 
@@ -331,8 +323,6 @@ def test_a_press_while_forget_everything_runs_learns_nothing_and_the_first_after
 def test_a_learning_going_when_forget_everything_runs_saves_no_voice_after_it(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    """A learning that read the drafts before Forget everything deleted them, waiting on its
-    model meanwhile, keeps nothing once the model answers."""
     clock.now += timedelta(days=31)
     answering = Hold()
     fake_openai.reply(

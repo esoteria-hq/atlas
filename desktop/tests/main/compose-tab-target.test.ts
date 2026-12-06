@@ -1,9 +1,4 @@
-// Acting back (FIX-SPEC-PILL P21): Tab only where there is somewhere to type. On a Mac an answer is
-// insertable only with the capture's `target`, the helper's proof of a field; when the engine says
-// an answer is not text to type (`to_type: false`, engine ask 44) it never is. Never silent:
-// typing reaches the user's app only through Tab, nothing under main/compose clicks or types in
-// the user's app by itself, and a card is decided only by a click or a word on a card the press
-// drafted.
+// Acting back: Tab only where there is somewhere to type.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

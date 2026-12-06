@@ -1,9 +1,7 @@
 """The rep's Account as the gateway answers it, not the engine: `GET /account`, and signing its
 Devices out (`POST /account/devices/<id>/sign-out`, `POST /account/sign-out-others`, `POST
 /account/sign-out` for the Device asking); and the desktop app's own key, traded for the one-time
-code its sign-in through the browser brought back (`POST /desktop/token`). The gateway may not
-import `atlas.api`, so it answers plain JSON these models check (`tests/gateway/test_account.py`,
-`test_desktop_sign_in.py`)."""
+code its sign-in through the browser brought back (`POST /desktop/token`)."""
 
 from typing import Literal
 
@@ -19,7 +17,7 @@ class AccountDevice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     kind: AccountDeviceKind
-    # What the rep sees it called: "Chrome on a Mac", or the desktop's computer name.
+    # What the user sees it called: "Chrome on a Mac", or the desktop's computer name.
     label: str
     # Unix seconds.
     signed_in_at: float

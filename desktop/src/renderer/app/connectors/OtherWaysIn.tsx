@@ -1,9 +1,5 @@
-// Other ways in (old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx `DropTile`
-// and its "Other ways in" section; old Atlas ADR-1174, ADR-1766): files the rep hands Atlas
-// directly, a CSV of people from any CRM export and LinkedIn's download of their connections. None
-// is a connection: each hands Atlas one file, once, and says what Atlas read from it. A box takes a
-// click (its file picker) or a file dropped on it. Only the files this Atlas takes have a box; one
-// that takes none shows no section.
+// Other ways in: files the user hands Atlas directly, each once.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx `DropTile`.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useRef, useState } from "react";
@@ -38,7 +34,6 @@ export function OtherWaysIn() {
   const [howTo, setHowTo] = useState(false);
   const howId = useId();
   if (!ways || (!ways.csv && !ways.linkedIn)) return null;
-  // What the last contacts file read, in the CSV row's second line.
   const lastSaid = handed.find((h) => !/linkedin/i.test(h.name))?.said ?? null;
   const { linkedIn } = ways;
   const box = (kind: DropKind) => ({
@@ -48,8 +43,6 @@ export function OtherWaysIn() {
   });
   return (
     <Section label="Other ways in" anchor="files">
-      {/* R50: two-line rows, R2's row with no mark tile; what a handed file read is the second
-          line; LinkedIn's how-to waits behind its own key. */}
       <HomeRows>
         {ways.csv && (
           <DropRow
@@ -102,7 +95,6 @@ export function OtherWaysIn() {
       {handed.length > 0 && (
         <ul aria-label="Files you handed Atlas" className="m-0 flex list-none flex-col p-0">
           {handed.map((h, i) => (
-            // Newest first, keyed by place: the same file can be handed over twice.
             <li key={i} className="flex items-center gap-3 border-b border-hair-2 py-2.5">
               <span className="grid size-[30px] flex-none place-items-center rounded-[10px] bg-paper-3 text-ink-2">
                 <Icon name="people" size="s" />
@@ -122,8 +114,6 @@ export function OtherWaysIn() {
   );
 }
 
-/** Takes a file to Atlas: refused before it goes if it isn't one the box reads, then what Atlas
- * read from it, in a toast that leads to the Rolodex. */
 function useTake(log: (handed: Handed) => void) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -141,7 +131,6 @@ function useTake(log: (handed: Handed) => void) {
         if ("refused" in r) return toast(`${f.name}: ${r.refused}`);
         log({ name: f.name, at, said: linkedInLine(r) });
         void queries.invalidateQueries({ queryKey: WAYS_IN_KEY });
-        // Nothing landed: say why, never "are in".
         if (!linkedInLanded(r)) return toast(`${f.name}: ${linkedInLine(r)}`);
         toast(`Your LinkedIn connections are handed in. ${linkedInLine(r)}`, { action: toRolodex });
         void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
@@ -150,7 +139,6 @@ function useTake(log: (handed: Handed) => void) {
       const r = await sources.addFromCsv(f);
       if ("refused" in r) return toast(`${f.name}: ${r.refused}`);
       log({ name: f.name, at, said: csvLine(r) });
-      // Nothing to read: say why.
       if (!csvLanded(r)) return toast(`${f.name}: ${csvLine(r)}`);
       toast(`${f.name}: ${csvLine(r)}`, { action: toRolodex });
       void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
@@ -160,8 +148,6 @@ function useTake(log: (handed: Handed) => void) {
   };
 }
 
-/** A drop box as a row: a click (or Return, Space) opens the file picker; a file dropped on it is
- * taken, and while one is over it the row is raised. */
 function DropRow({
   title,
   accept,

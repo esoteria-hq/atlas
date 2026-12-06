@@ -1,8 +1,4 @@
-// What the rep can say (brand v5, voice first): the rep's own Compose key, held or tapped as they
-// chose, and the words that work right here, quoted, so speaking is visibly the way to act and the
-// mouse the fallback. Each phrase is also a key that does the same thing, for a rep who'd rather
-// click. Every phrase with a click is in the say registry while it shows (store/say.ts), so saying
-// it does what clicking it does; a spoken change waits out its Undo here, in the undo bar's look.
+// What the user can say: their Compose key and the words that work right here, each also a key.
 import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useComposeKey } from "../lib/compose-key";
@@ -21,7 +17,6 @@ import { Button } from "./ui/button";
 import { Keycap } from "./ui/keycap";
 import { after } from "../lib/timers";
 
-/** The rep's Compose key as keycaps: ⌥ Space. */
 export function ComposeKeycaps() {
   return (
     <>
@@ -37,8 +32,8 @@ export interface Sayable extends SaidAs {
   words: string;
   /** What saying them does, when clicked instead. Without one, the phrase is only shown. */
   run?: () => void;
-  /** Words whose click only starts them, opening where to type them ("Every Friday at 4, list the
-   * deals that went quiet"): said, they are the rep's own words, so they are no say phrase. */
+  /** Words whose click only starts them, opening where to type them: said, they are the user's own
+   * words, so they are no say phrase. */
   example?: boolean;
 }
 
@@ -51,7 +46,6 @@ export function useSaid(phrases: readonly Sayable[], card?: string): readonly Sa
   useEffect(() => {
     latest.current = phrases;
   });
-  // What they say, registered again only when that changes.
   const shape = JSON.stringify(phrases.filter(isSaid).map((one) => [declared(one), !!one.spoken]));
   useEffect(() => {
     const now = (words: string) => latest.current.find((one) => one.words === words);
@@ -74,10 +68,8 @@ export function useSaid(phrases: readonly Sayable[], card?: string): readonly Sa
   return useStore($saying).filter((saying) => saying.owner === owner);
 }
 
-/** A phrase with a click that is no example: one said as clicked. */
 const isSaid = (phrase: Sayable) => !!phrase.run && !phrase.example;
 
-/** What a phrase says of itself, its clicks aside. */
 const declared = ({ words, effect, doing, clickOnly, whole }: Sayable) => ({
   words,
   effect,
@@ -103,7 +95,6 @@ export function UndoBar({
 }) {
   const [now, setNow] = useState(() => Math.max(at, Date.now()));
   const end = wait === null ? null : at + wait;
-  // One render per shown second: the next tick lands where the whole seconds left change.
   useEffect(() => {
     if (end === null) return;
     const remaining = end - Date.now();
@@ -158,12 +149,9 @@ export function SayingBars({
   );
 }
 
-/** "Hold ⌥ Space and say "Approve", "Make it shorter" or "Not now"" ("Tap" for a tapped key), the
- * one grammar every hint keeps. `lead`: words before the key ("Or ask Atlas:"), which then reads
- * "Or ask Atlas: hold ⌥ Space and say ..."; unset or "", the hint starts at "Hold".
- * `unseen`: it keeps its room but shows nothing and can't be reached, so showing it later moves
- * nothing around it (an unlit card's hint); nothing in it can be said.
- * `card`: the card these are the words of, which keep the lit-card path. */
+/** "Hold ⌥ Space and say “Approve” or “Not now”", the one grammar every hint keeps. `lead`: words
+ * before the key. `unseen`: keeps its room but shows nothing and can't be reached or said. `card`:
+ * the card these are the words of. */
 export function SayHint({
   say,
   lead,
@@ -192,7 +180,6 @@ export function SayHint({
         className,
       )}
     >
-      {/* With no key that reaches Atlas, the words stand alone: each still a click. */}
       {key ? (
         <>
           <span data-say-lead="">{lead ? `${lead} ${key.how.toLowerCase()}` : key.how}</span>
@@ -207,8 +194,6 @@ export function SayHint({
       {say.map((s, i) => (
         <Fragment key={s.words}>
           {i > 0 && i === say.length - 1 && <span aria-hidden="true">or</span>}
-          {/* One item with its comma, so the gap falls after the comma, not before it; the
-              comma stays out of the phrase's own button. */}
           <span className="whitespace-nowrap">
             {s.run ? (
               <button

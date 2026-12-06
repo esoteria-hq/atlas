@@ -1,5 +1,4 @@
-// Chat activity, elapsed thinking time and expandable tool steps with running or finished marks;
-// with several steps, how many are done and how long they have taken, never a total it can't know.
+// Chat activity: thinking time and expandable tool steps, how many are done and how long they took.
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
@@ -7,7 +6,6 @@ import { cn } from "../../lib/utils";
 import type { StepState, StepView } from "./steps";
 import { every } from "../../lib/timers";
 
-/** How each state looks: its mark on the line and in the list, and the words a screen reader hears. */
 const LOOKS: Record<
   StepState,
   { line: "orb" | "check" | "cross" | null; list: "ring" | "check" | "cross"; said: string }
@@ -21,8 +19,6 @@ const LOOKS: Record<
 export function StepLine({ steps }: { steps: StepView[] }) {
   const [open, setOpen] = useState(false);
   const began = useBegan(steps);
-  // The step it is on, else the last that did the rep's work (Atlas's own place-keeping is never
-  // the headline), else the last it finished.
   const finishedSteps = steps.filter((step) => step.state !== "now");
   const head =
     steps.find((step) => step.state === "now") ??
@@ -63,8 +59,6 @@ export function StepLine({ steps }: { steps: StepView[] }) {
         <Icon name={open ? "down" : "chev"} size="xs" />
       </button>
       {open && (
-        // Every step under the first: its mark in the same box as the line's, so marks and words
-        // stand in two straight columns from the line down.
         <ol className="mt-1.5 mb-0.5 flex list-none flex-col gap-1.5 p-0">
           {steps.map((step) => (
             <li
@@ -93,16 +87,12 @@ export function StepLine({ steps }: { steps: StepView[] }) {
   );
 }
 
-/** How long Atlas has been thinking, once it is long enough to notice: "· 40 s", "· 2 min". */
 function ThinkingFor({ since }: { since: number }) {
   const now = useNow(true);
   const said = lasted((now - since) / 1_000);
   return said && <span className="flex-none text-faint text-ink-3">{` · ${said}`}</span>;
 }
 
-/** "3 steps done · 2 min" while Atlas works, "5 steps · 4 min" once it's done: the steps it
- * finished and how long since the first began (to the last one's end once done). A job's total is
- * never known ahead, so none is shown (a line read "22 of 23" and kept growing, live 2026-10-24). */
 function StepCount({
   done,
   working,
@@ -111,9 +101,7 @@ function StepCount({
 }: {
   done: number;
   working: boolean;
-  /** When the first step began (or, when its start wasn't seen, ended), in Unix seconds. */
   began: number | null;
-  /** When the last step ended, in Unix seconds. */
   ended: number | null;
 }) {
   const now = useNow(working);
@@ -132,7 +120,6 @@ export function lasted(seconds: number): string | null {
   return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)} min`;
 }
 
-/** This computer's clock in milliseconds, read again every second while `ticking`. */
 function useNow(ticking: boolean): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -142,8 +129,6 @@ function useNow(ticking: boolean): number {
   return now;
 }
 
-/** The earliest time any of the steps was stamped with, kept as they change: a running step's
- * time is when it began and becomes its end once it's done, so the first start seen stays. */
 function useBegan(steps: StepView[]): number | null {
   const first = stampsOf(steps).reduce<number | null>(
     (earliest, at) => (earliest === null || at < earliest ? at : earliest),
@@ -154,7 +139,6 @@ function useBegan(steps: StepView[]): number | null {
   return began === null || (first !== null && first < began) ? first : began;
 }
 
-/** When the last step ended (or the running one began), in Unix seconds. */
 function lastAt(steps: StepView[]): number | null {
   const stamped = stampsOf(steps);
   return stamped.length ? Math.max(...stamped) : null;
@@ -163,7 +147,6 @@ function lastAt(steps: StepView[]): number | null {
 const stampsOf = (steps: StepView[]) =>
   steps.flatMap((step) => (typeof step.at === "number" ? [step.at] : []));
 
-/** A finished step's mark: an ink disc with a check. */
 function Check() {
   return (
     <span
@@ -176,7 +159,6 @@ function Check() {
   );
 }
 
-/** A failed step's mark: a hollow ring with a cross, quieter than a check. */
 function Cross() {
   return (
     <span
@@ -189,8 +171,6 @@ function Cross() {
   );
 }
 
-/** A step's words (plum while it runs), the provider it waits on, and its state for a screen
- * reader. */
 function StepWords({ step, className }: { step: StepView; className?: string }) {
   return (
     <>

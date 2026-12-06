@@ -25,19 +25,14 @@ from atlas.text_security import redact
 
 logger = logging.getLogger(__name__)
 
-# OpenAI's error code for a request whose input doesn't fit the model's context window, and the
-# words Kimi's error (platform.kimi.ai/docs/api/errors.md), DeepSeek's and Ollama's and llama.cpp's
-# ("request (52067 tokens) exceeds the available context size (4096 tokens)", 2026-12-03) say it
-# with.
+# OpenAI's code, and the words Kimi's, DeepSeek's, Ollama's and llama.cpp's errors say it with.
 _CONTEXT_LENGTH_EXCEEDED = "context_length_exceeded"
 _INPUT_TOO_LONG = (
     "input token length too long",
     "maximum context length",
     "exceeds the available context size",
 )
-# What the user is told when the API's account has no credit left (HTTP 402).
 _OUT_OF_CREDIT = "Atlas's AI service is out of credit. That's on our side, not something you did."
-# What the user is told of a reply that ended before it was finished.
 _CUT_OFF = "Atlas's reply was cut off before it finished."
 
 
@@ -90,7 +85,6 @@ def model_error(
             status=status,
         )
     if status in (401, 403) and not api.key_name:
-        # The user's own key (`own_model`), which names no key on the server.
         logger.warning("%s refused the user's key with %d", api.name, status)
         return ModelNotSetUp(
             plainly(status), cause=f"{api.name} refused the user's key", status=status
@@ -109,13 +103,11 @@ def missing_key(api: ModelApi) -> str:
 
 
 def _refuses_summaries(body: dict[str, Any], error: openai.APIError) -> bool:
-    """OpenAI refused the call's reasoning summaries: it asked for them and the error says so."""
     said = f"{getattr(error, 'param', '') or ''} {_detail(error)}".lower()
     return "summary" in body["reasoning"] and "summar" in said
 
 
 NOT_SET_UP = "Atlas's model isn't set up on its server yet. " + ON_OUR_SIDE
-# A call with no key where no gateway names a Plan: the engine is the user's own, so is the fix.
 NO_KEY_YET = (
     "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT"
     " subscription, in Settings › Model."
@@ -149,7 +141,6 @@ _TOO_LONG = (
 
 
 def _overflows(error: openai.APIError) -> bool:
-    """The API refused the call for input larger than the model's context window."""
     detail = _detail(error).lower()
     return error.code == _CONTEXT_LENGTH_EXCEEDED or any(
         words in detail for words in _INPUT_TOO_LONG

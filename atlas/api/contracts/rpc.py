@@ -17,7 +17,7 @@ class RpcErrorCode(IntEnum):
     SESSION_BUSY = 4009
     # An approval card is decided once; a second decision is refused.
     ALREADY_DECIDED = 4010
-    # A spoken approve on a card that waits for the rep's click; nothing changed.
+    # A spoken approve on a card that waits for the user's click; nothing changed.
     NEEDS_A_CLICK = 4011
     # A pressed approve on a card that spends, without the passkey's signature; nothing changed.
     NEEDS_A_PASSKEY = 4012

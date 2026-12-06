@@ -1,7 +1,5 @@
-// What the user was shown and picked of a page's suggestions, reported to Atlas
-// (.scratch/personal-suggestions/spec.md, decision 8): the labels a place shows, once a visit and
-// only while it shows some (a chip already asked and hidden is not shown), and the one picked, by
-// click or by voice, before it is asked. A report that fails changes nothing on the page.
+// What the user was shown and picked of a page's suggestions, reported to Atlas; a failed report
+// changes nothing.
 import { useEffect, useRef } from "react";
 import type { SuggestionPickedBy, SuggestionPlace } from "../../contract/generated";
 import { type AskChip, type PageRef, placeOf } from "./page-ask";

@@ -1,9 +1,6 @@
-"""A document worker's memory cap holds the same work on a machine of any size: what a program the
-engine starts reserves doesn't grow with the machine's cores (ESO-298). Unbounded, numpy's
-OpenBLAS, which the workbook, Word and slide readers load, reserved about 50 MB a core, so a worker
-needed a 512 MB cap on 8 cores and 2 GB on 32; and LibreOffice's threads, one per core, each took a
-malloc arena, so recalculating a workbook needed 0.9 GB on 8 cores and 1.5 GB on 32. Each test runs
-under a cap its work fits in on any machine, which eight cores' reservations alone spend."""
+"""A document worker's memory cap holds the same work on a machine of any size: what a program it
+starts reserves doesn't grow with the cores. Unbounded, numpy's OpenBLAS reserves about 50 MB a
+core, and LibreOffice's threads, one per core, each take a malloc arena."""
 
 import asyncio
 import base64

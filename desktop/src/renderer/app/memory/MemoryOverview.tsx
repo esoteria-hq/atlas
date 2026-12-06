@@ -1,12 +1,4 @@
-// Memory, the short overview (old Atlas apps/desktop/src/renderer/views/atlas/MemoryOverview.tsx;
-// old Atlas ADR-2098): what Atlas keeps in mind about the user, short on purpose. Three panels, You
-// and how you work, What Atlas remembers and Your briefs (which meetings get one, and any brief note kept
-// before a lasting change became the user's own skill),
-// each a few lines from across where they're kept (Show all for the rest); a line pressed says where it came from; Edit and Remove on each, Undo in its place, and Forget
-// on a line of the memory files (everywhere, keeping a "don't relearn" marker, listed at the end). Find
-// looks through both. A box at the end keeps a new line in either; a question typed there is
-// asked about Memory and answered on the page, or starts a chat where page asks aren't answered.
-// Everything Atlas knows opens every file a section at a time.
+// Memory, the short overview: what Atlas keeps in mind about the user, short on purpose.
 import { useId, useState } from "react";
 import { type MemoryPoint, type PointKind, useMemoryOverview } from "../../api/memory";
 import { Icon, type IconName } from "../../components/icon";
@@ -35,18 +27,14 @@ import { useMemoryQuestion } from "./use-memory-ask";
 import { citeOf } from "./memory-words";
 import { type Removed, useOverviewChanges } from "./use-overview-changes";
 
-// The first panel gathers Everything's About you, Context, Preferences and Your voice, so it isn't
-// called About you, one of them.
 const GROUPS = [
   ["you", "You and how you work"],
   ["remembered", "What Atlas remembers"],
   ["briefs", "Your briefs"],
 ] as const;
 type Group = (typeof GROUPS)[number][0];
-/** Where the box at the end keeps a new line: a brief's note is asked for in chat. */
 type KeptIn = Exclude<Group, "briefs">;
 
-/** What each kind of memory is called, its mark, and how long its words can be. */
 const KIND: Record<PointKind, { label: string; icon: IconName; max: number }> = {
   about: { label: "About you", icon: "people", max: 1200 },
   context: { label: "Context", icon: "book", max: 400 },
@@ -59,7 +47,6 @@ const KIND: Record<PointKind, { label: string; icon: IconName; max: number }> = 
 };
 const labelOf = (p: MemoryPoint) => KIND[p.kind].label;
 
-/** What each group holds: its label's title and accessible description, never printed (R88). */
 const HOLDS: Record<Group, string> = {
   you: "Tell Atlas something about you or how you like things done.",
   remembered: "Facts about your work and life will appear here as Atlas learns them.",
@@ -67,11 +54,9 @@ const HOLDS: Record<Group, string> = {
     "Ask Atlas in chat which meetings get a brief, like “skip my internal meetings”, and it shows here.",
 };
 
-/** How many lines a panel shows before Show all. */
 const SHORT = 6;
 const WEEK_MS = 7 * 86_400_000;
 
-/** A short panel that stands for all of it: a line from each kind in turn. */
 function preview(list: readonly MemoryPoint[]): MemoryPoint[] {
   const kinds = new Map<PointKind, MemoryPoint[]>();
   for (const p of list) kinds.set(p.kind, [...(kinds.get(p.kind) ?? []), p]);
@@ -102,9 +87,7 @@ export function MemoryOverview() {
   const asking = usePageAsk(spec.page);
   const question = useMemoryQuestion(asking);
   const notice = "m-0 text-ink-3";
-  // Read, and nothing in any section (nor a line forgotten on this visit with its Undo).
   const nothing = !!read.data && points.length === 0 && changes.gone.length === 0;
-  // One list the arrows walk (R88): every line's words, Show all and Everything Atlas knows.
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
@@ -140,12 +123,9 @@ export function MemoryOverview() {
           {changes.error}
         </p>
       )}
-      {/* R102: with nothing learned yet, one line says so; no empty section is drawn. */}
       {nothing && (
         <p className="m-0 text-row text-ink-2">Atlas hasn&apos;t learned anything yet.</p>
       )}
-      {/* The one search field (R24, R88): its glass on the left; drawn once there is a memory to
-          find (R102). */}
       {points.length > 0 && (
         <fieldset disabled={changes.edit !== null} className="m-0 min-w-0 border-0 p-0">
           <SearchField
@@ -175,8 +155,6 @@ export function MemoryOverview() {
         ))}
         <RememberBox changes={changes} onAsk={question} />
         <DontRelearn />
-        {/* A quiet row with its chevron, as Documents' "How long documents stay" (R88); not
-            drawn while Atlas has learned nothing (R102). */}
         <div hidden={nothing}>
           <QuietRow
             disabled={changes.edit !== null}
@@ -190,8 +168,6 @@ export function MemoryOverview() {
   );
 }
 
-/** A fold row on the page (R99): 44 px, `text-meta`, a stop the arrows reach; its chevron when it
- * opens in place (`expanded`), its arrow when it goes elsewhere. */
 function QuietRow({
   onClick,
   disabled,
@@ -216,8 +192,6 @@ function QuietRow({
   );
 }
 
-/** You and how you work, or What Atlas remembers: a short list of its lines, the ones forgotten on this visit
- * with their Undo, and Show all. */
 function Panel({
   label,
   group,
@@ -243,11 +217,9 @@ function Panel({
   );
   const shown = all || finding ? list : preview(list);
   const holds = useId();
-  // R102 (bar 13.5): a section with nothing in it is not drawn.
   const gone = changes.gone.some((g) => g.point.group === group);
   if (read && !loading && !gone && !points.some((p) => p.group === group)) return null;
   return (
-    // A section on the page (R88): its label, then rows parted by a hairline. No box, no outline.
     <section aria-label={label} aria-describedby={holds} className="flex flex-col gap-3">
       <SectionLabel>
         <span title={HOLDS[group]}>{label}</span>
@@ -300,9 +272,6 @@ function Panel({
   );
 }
 
-/** A row on the page (R2, R64): the hairline sits inside it, above its words, and steps aside
- * while the row is raised as the keyboard's place; the raise grows 12 px each side of the words
- * and moves nothing. */
 const ROW = cn(
   "group/point relative rounded-[10px] [&+li>div]:border-t",
   "[:root[data-keyboard]_&:has([data-roving]:focus-visible)]:z-[1] [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:-mx-3 [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:bg-paper-2 [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:px-3 [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:[box-shadow:var(--shadow-raise)]",
@@ -310,7 +279,6 @@ const ROW = cn(
 );
 const ROW_INNER = "border-hair-2 py-3";
 
-/** One memory: its words (pressed, where it came from), Edit, Remove and Forget, and its editor. */
 function PointRow({
   point,
   section,
@@ -319,10 +287,8 @@ function PointRow({
   changes,
 }: {
   point: MemoryPoint;
-  /** The panel it sits in: its kind isn't said again when it's the same words. */
   section: string;
   open: boolean;
-  /** Where it came from shown, or not. */
   onOpen: (on: boolean) => void;
   changes: ReturnType<typeof useOverviewChanges>;
 }) {
@@ -334,8 +300,6 @@ function PointRow({
   const editing = changes.edit?.point.id === point.id;
   const resting = changes.busy || offline || changes.edit !== null;
   return (
-    // Brand v5: the words are the row. No icon per line (they meant nothing a reader could use);
-    // Edit, Remove and Forget wait until the row is pointed at or focused; new is said in words.
     <li className={ROW}>
       <div
         className={cn(
@@ -343,7 +307,6 @@ function PointRow({
           "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-[650px]:grid-cols-[minmax(0,1fr)]",
         )}
       >
-        {/* New this week is said in words under it, never a dot. */}
         <div className="min-w-0">
           <button
             type="button"
@@ -355,7 +318,6 @@ function PointRow({
             {point.shown}
             {fresh && <span className="sr-only"> (new this week)</span>}
           </button>
-          {/* Where it came from, always (the mother test: a reader should see why Atlas thinks it). */}
           <div className="mt-0.5 flex flex-wrap gap-x-2 text-faint text-ink-3">
             {[
               labelOf(point) !== section ? <span key="kind">{labelOf(point)}</span> : null,
@@ -394,11 +356,7 @@ function PointRow({
             />
           )}
         </div>
-        {/* Edit, Remove and Forget wait until the row is pointed at or focused (round 8 sweep: a Forget on
-          every line at rest read as a list to delete from); always there on a narrow window and while
-          Forget asks (main's fade, on the keys' wrapper). */}
         <div className="flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within/point:opacity-100 group-hover/point:opacity-100 has-[[role=group]]:opacity-100 max-[650px]:opacity-100">
-          {/* A switch has no words to edit: Remove turns it off. */}
           {point.kind !== "brief_meetings" && (
             <Button
               variant="ghost"
@@ -413,7 +371,6 @@ function PointRow({
               Edit
             </Button>
           )}
-          {/* R26: a no is ghost text in the third ink, ink when touched. */}
           <Button
             variant="decline"
             size="sm"
@@ -430,7 +387,6 @@ function PointRow({
   );
 }
 
-/** A memory forgotten on this visit: its words struck, and Undo. */
 function GoneRow({
   forgotten,
   changes,
@@ -451,7 +407,6 @@ function GoneRow({
   );
 }
 
-/** Keep a new line in About you or in what Atlas remembers; a question is asked instead. */
 function RememberBox({
   changes,
   onAsk,
@@ -470,8 +425,6 @@ function RememberBox({
   const typed = text.trim() !== "";
   const kept = GROUPS.find(([g]) => g === where)?.[1] ?? "";
   return (
-    // One raised field in Routines' say box look (R88): the words, where they are kept as a menu
-    // key, then Remember, a ghost key until there is something to keep.
     <form
       onSubmit={(event) => {
         event.preventDefault();
@@ -480,7 +433,6 @@ function RememberBox({
       className="flex min-h-[64px] items-center gap-2 rounded-[16px] bg-paper-2 py-2 pr-3 pl-4 shadow-(--shadow-ask) transition-shadow duration-200 max-[650px]:flex-wrap field-raise"
     >
       <input
-        // The page's one act when it has no list: ArrowDown from rest lands here (Rule C.2).
         data-page-act=""
         aria-label="Tell Atlas something to remember"
         placeholder="Tell Atlas something to remember"
@@ -530,8 +482,6 @@ function RememberBox({
   );
 }
 
-/** The memory being edited dropped out of the list (it changed elsewhere): its words, kept, to
- * finish. */
 function Detached({ changes }: { changes: ReturnType<typeof useOverviewChanges> }) {
   const edit = changes.edit;
   if (!edit) return null;

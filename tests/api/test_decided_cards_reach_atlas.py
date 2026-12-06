@@ -1,4 +1,4 @@
-"""What the rep did with a card Atlas brought reaches the work that resumes: an edited send's
+"""What the user did with a card Atlas brought reaches the work that resumes: an edited send's
 final words and its Open item, a dismissal with the item still open; Not now changes nothing."""
 
 import json
@@ -38,8 +38,6 @@ def app_options() -> dict[str, Any]:
 def prepared(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> tuple[Json, Json, str]:
-    """Atlas's own look at a new connection, waiting on the email to Priya it prepared for an
-    Open item: its Atlas card, the email's card and the item's id."""
     item = an_open_item("priya-pricing", "Send Priya the pricing.")
     fake_openai.reply(ToolCall("email_send", DRAFT))
     told = {
@@ -63,7 +61,6 @@ def prepared(
 
 
 def decided_card(fake_openai: FakeOpenAI, card_id: str) -> Json:
-    """The email card as the latest run request's Task note tells it, once it was decided."""
     for body in reversed(fake_openai.requests):
         try:
             cards = task_state(body)["action_cards"]

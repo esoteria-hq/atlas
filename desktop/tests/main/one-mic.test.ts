@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type GestureAction, KeyGesture } from "../../src/main/hotkeys";
 import { composeHears, dictateHears } from "../../src/main/one-mic";
 
-/** Dictate's take controller, recording the actions it got. */
 function dictateTake() {
   const actions: GestureAction[] = [];
   return {
@@ -13,7 +12,6 @@ function dictateTake() {
   };
 }
 
-/** Compose's controller as the one-mic rules see it. */
 function compose(state: { listeningNow?: boolean; active?: boolean } = {}) {
   const actions: GestureAction[] = [];
   return {

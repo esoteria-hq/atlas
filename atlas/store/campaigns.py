@@ -279,8 +279,8 @@ def stop_tasks(database: sqlite3.Connection, task_ids: list[str], *, now: float)
 def pause_for_safety(
     database: sqlite3.Connection, campaign_id: str, task_id: str, *, now: float
 ) -> Campaign | None:
-    """A check that finds an unsafe queue pauses it without owning the campaign: pausing only
-    reduces work, as Stop does, so a waiting or uncertain task never keeps the queue running."""
+    """Pauses without owning the campaign: pausing only reduces work, so a waiting or uncertain
+    task never keeps the queue running."""
     with transaction(database):
         found = find(database, campaign_id)
         if found is None or found.status in CAMPAIGNS.group("paused_or_stopped"):
@@ -290,9 +290,8 @@ def pause_for_safety(
 
 
 def finish_if_done(database: sqlite3.Connection, campaign_id: str, *, now: float) -> bool:
-    """Mark a draft or running campaign completed once nothing is left to send or prepare, so
-    its task no longer offers to stop it; whether it did. A completed campaign still records its
-    replies and CRM activity, and new outreach in its plan reopens it (`revise`)."""
+    """Returns whether it did. A completed campaign still records replies and CRM activity; new
+    outreach in its plan reopens it (`revise`)."""
     with transaction(database):
         row = database.execute(
             "SELECT c.status,r.plan_json FROM campaigns c JOIN campaign_revisions r "

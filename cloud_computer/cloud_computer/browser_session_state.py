@@ -42,9 +42,7 @@ async def set_pages_state(
     state: Literal["frozen", "active"],
     open_tabs: Callable[[], Awaitable[list[tuple[str, TargetInfo]]]],
 ) -> None:
-    """Freeze or thaw every open tab through Chrome's page lifecycle: a frozen page runs no
-    scripts and draws nothing until it is thawed, and thawing brings the task's tab back to
-    the front. Best effort for each tab, and bounded."""
+    """Freeze or thaw every open tab through Chrome's page lifecycle, best effort and bounded."""
     if session is None:
         return
     with contextlib.suppress(Exception):
@@ -61,9 +59,8 @@ async def set_pages_state(
 
 
 async def shown_again(session: BrowserSession, target_id: str) -> None:
-    """A thawed page runs as if hidden (timers once a second, nothing drawn) even in front;
-    only its window being shown again makes it visible (measured on the cloud computer's
-    own Chromium, 2026-10-21), so its window is minimized and restored."""
+    """Chrome runs a thawed page as hidden even in front until its window is shown again, so the
+    window is minimized and restored."""
     send = session.cdp_client.send
     window = (await send.Browser.getWindowForTarget(params={"targetId": target_id}))["windowId"]
     await send.Browser.setWindowBounds(

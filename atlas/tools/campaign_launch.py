@@ -1,11 +1,4 @@
-"""Prepare and launch an owned Instantly sequence from exact current personalized draft records.
-
-A campaign Atlas runs from Atlas mailboxes (its quote's, or the rep's own its quote names:
-`store.stackless_campaigns`) is made and launched in the rep's Atlas-supplied workspace, and only
-once every one of those mailboxes is ready to send (`approvals.mailbox_readiness`): until then
-nothing is made and its task waits for them; what it answers never names the workspace's
-supplier. Every campaign Atlas runs carries the footer in its Instantly campaign body, from the
-rep's business address, which no draft can write or remove."""
+"""Prepare and launch an owned Instantly sequence from exact current personalized draft records."""
 
 import json
 import logging
@@ -44,7 +37,6 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
     answer = await _launch(args, context)
     campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
     if campaign and stackless_campaigns.from_atlas_mailboxes(context.database, campaign):
-        # Made in Atlas's own workspace: the answer never names its supplier.
         return unnamed(answer)
     return answer
 
@@ -199,9 +191,6 @@ async def _create(
 
 
 def _sender(campaign: Campaign, context: ToolContext) -> Reach:
-    """The workspace the campaign is made in: for a campaign Atlas runs from its quote's Atlas
-    mailboxes, the rep's Atlas-supplied workspace they were bought in; else the rep's Instantly
-    its plan selected. Raises ValueError when it isn't connected."""
     funded = stackless_campaigns.from_atlas_mailboxes(context.database, campaign)
     try:
         if funded is not None:
@@ -212,17 +201,12 @@ def _sender(campaign: Campaign, context: ToolContext) -> Reach:
 
 
 async def _getting_ready(campaign: Campaign, reach: Reach, context: ToolContext) -> str | None:
-    """For a campaign Atlas runs from its quote's Atlas mailboxes, the answer while they are
-    getting ready to send, its task then waiting for them (it carries on once every one is);
-    None once every one is ready, and for any other campaign. Raises ValueError when the
-    workspace can't be read."""
     funded = stackless_campaigns.from_atlas_mailboxes(context.database, campaign)
     if funded is None:
         return None
     try:
         readiness = await mailbox_readiness.readied(using(context), reach, funded.atlas_mailboxes)
     except (ProviderError, httpx.HTTPError) as error:
-        # The supplier's own words name it and speak of reconnecting what only Esoteria can.
         logger.warning("couldn't read the Atlas mailboxes' readiness: %s", error)
         raise ValueError(
             "Atlas couldn't check that its mailboxes are ready to send: its mailbox partner didn't"
@@ -299,9 +283,6 @@ def provider_preparation(
 
 
 def _footer(campaign: Campaign, context: ToolContext) -> str:
-    """What every email's body ends with in the Instantly campaign: for a campaign Atlas runs,
-    a blank line then the footer from the rep's business address; nothing for a Stacked one.
-    Raises ValueError, sending nothing, for a campaign Atlas runs once the address is gone."""
     if stackless_campaigns.funding(context.database, campaign) is None:
         return ""
     address = business_address()

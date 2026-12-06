@@ -21,12 +21,10 @@ type ShowRow = Callable[[SavedLoginRow], None]
 
 _show: ShowRow | None = None
 
-# What the model is told to do when the user didn't allow a login on a new website.
 OTHER_WAYS = (
     f"Offer the Secure Form ({REQUEST_USER_FORM}) for the user to type the login into the page, "
     f"or Take over ({BROWSER_ASK_USER})."
 )
-# A row that failed with no words from the cloud computer.
 _NOT_FOUND = "Atlas couldn't find that field on the page."
 STOPPED_FILLING = "Stopped before it finished."
 
@@ -64,8 +62,8 @@ async def fill_showing(
     now: Callable[[], float],
 ) -> PrivateFillReceipt:
     """Type `fills` into the page on the row's origin while the filling row shows, then settle it:
-    filled when every field was, else failed with the first miss's words. Raises
-    CloudComputerError (the row failed with its words); a cancel leaves it failed too."""
+    filled when every field was, else failed with the first miss's words. Raises CloudComputerError
+    (the row failed with its words); a cancel leaves it failed too."""
     show(row)
     try:
         receipt = await computer.private.fill(fills, origin=row.origin, asker=asker)

@@ -1,7 +1,6 @@
 """A campaign operation that waits on its card ends with that card: a card the user dismisses
-leaves no operation waiting for good, so the campaign can finish and its next correction is taken
-(`campaign_progress.finished`; .scratch/dune-lockdown/issues/08-a-dismissed-card-leaves-its-
-campaign-operation-waiting.md)."""
+leaves no operation waiting for good, so the campaign can finish and its next correction is
+taken."""
 
 import asyncio
 import sqlite3

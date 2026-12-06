@@ -1,10 +1,4 @@
-"""RunAppAction, the shared call into the rep's connected apps of the apps table: a free read runs
-at once and gives back the app's answer, a change the rep asked for (a free change the app's sheet
-lists, or on a CRM any action it doesn't list) runs at once, but never in Compose, nor in a
-subagent a Compose press starts; what the app never offers is refused in words with nothing sent
-(what spends credits waits on a cost card: `test_ws_app_cost_cards.py`; what launches, on a launch
-card: `test_ws_app_launch_cards.py`); the app's refusals, limits and a lost sign-in come back in
-words; with several connections to the app, the call asks which."""
+"""RunAppAction, the shared call into the user's connected apps of the apps table."""
 
 import json
 import time
@@ -31,8 +25,6 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
 
 @pytest.fixture
 def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcpVendor:
-    """Priya's Hunter, connected, its server listing some of Hunter's tools; its requests start
-    empty after."""
     serve_hunter_tools(fake_hunter)
     connect_app(rpc, browser, fake_hunter, PRIYA)
     fake_hunter.requests.clear()
@@ -273,12 +265,10 @@ def test_a_lost_hunter_sign_in_marks_the_connection_to_reconnect(
 
 
 def press(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json) -> Json:
-    """A Compose press in which the model calls `tool` once: what it gave back to the model."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="press-1"))
     fake_openai.reply("Done.")
     rpc.call("compose.submit", {"instruction": "Save Anna as a lead", "screen": {}})
     rpc.events_until_complete()
-    # A press soon after another continues its session, whose earlier calls come first.
     *_, output = (
         item
         for item in conversation(fake_openai.requests[-1])
@@ -304,8 +294,6 @@ def test_a_free_change_the_user_asked_for_runs_at_once(
 def test_a_change_card_reads_a_record_by_the_name_the_apps_own_read_gives_it(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    """The work never read lead 9, so the card reads it once through Hunter's free Get-Lead;
-    the call stays exactly as it runs."""
     hunter.add_tool(
         "Get-Lead",
         {"data": {"id": 9, "email": "anna@werk1.de", "first_name": "Anna", "last_name": "Weber"}},
@@ -331,7 +319,6 @@ def test_a_change_card_reads_a_record_by_the_name_the_apps_own_read_gives_it(
             "trigger": {"kind": "schedule", "cron": "0 9 * * 1"},
         },
     )["routine"]["id"]
-    # The user keeps Hunter's lead updates on their cards, so the change waits on its card.
     hunters = [c for c in rpc.call("connection.list")["connections"] if c["provider"] == "hunter"]
     rpc.call(
         "permission_levels.set",
@@ -358,7 +345,6 @@ def test_compose_runs_a_free_read_and_refuses_a_change_in_words(
     change = press(fake_openai, rpc, "RunAppAction", CREATE_ANNA)
 
     assert read["response"] == {"data": {"total": 81, "personal_emails": 3, "generic_emails": 5}}
-    # Refused as not run, naming what it would do, with chat as the way to it.
     assert change["error"].startswith("Not run: Create-Lead would change something in Hunter")
     assert "Atlas's chat" in change["error"]
     assert hunter.tool_calls == [("Email-Count", {})]
@@ -367,8 +353,6 @@ def test_compose_runs_a_free_read_and_refuses_a_change_in_words(
 def test_a_compose_press_starts_no_subagent(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    # A press does its own work (toolsets._DELEGATES): a Task call is refused, and nothing a
-    # Subagent could change happens.
     fake_openai.reply(
         ToolCall(
             "Task",
@@ -411,8 +395,6 @@ def test_compose_searches_only_what_reads(
 
 @pytest.fixture
 def hunter_as_a_crm(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Hunter's entry on the CRM shelf, where an action its sheet doesn't list changes something
-    rather than spending credits, as a CRM's do."""
     moved = tuple(replace(app, shelf="crm") if app.id == "hunter" else app for app in apps.APPS)
     monkeypatch.setattr(apps, "APPS", moved)
 

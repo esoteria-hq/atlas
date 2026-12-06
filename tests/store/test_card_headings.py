@@ -70,7 +70,6 @@ def test_what_cant_be_tidied_is_refused(written: object) -> None:
         "Reply to Priya to lock in the $30k pilot",
         "Renew Globex at $12.5k",
         "Renew Globex at $12,500",
-        # Rounded as written: 12.5k is about $13k.
         "Renew Globex at $13k",
     ],
 )
@@ -92,7 +91,6 @@ def test_a_dollar_figure_written_nowhere_refuses_the_heading(written: str) -> No
 
 
 def test_a_cards_numbers_never_vouch_for_a_dollar_figure() -> None:
-    # A $1,299.00 purchase keeps its amount in cents, its pay button's number and a balance.
     payload = {
         "amount": {"amount_minor": 129900, "display": "$1,299.00", "currency": "USD"},
         "pay_with": 42,

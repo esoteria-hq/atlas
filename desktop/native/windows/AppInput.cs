@@ -17,8 +17,6 @@ internal static class AppInput
     private const int HitVisited = 3000;
     private static readonly TimeSpan HitTime = TimeSpan.FromSeconds(2);
     private static readonly CacheRequest HitRequest = HitBounds();
-    /// The element each app's last click, press or app-type used: where app-type writes and app-key
-    /// posts when the request names none.
     private static readonly Dictionary<int, AutomationElement> Used = new();
 
     /// A single left click an element answers is a UI Automation press (`ax_press`: Invoke, else
@@ -126,7 +124,6 @@ internal static class AppInput
 
     public static void UsedField(int pid, AutomationElement field) => Used[pid] = field;
 
-    /// The element an aim names; null for a point.
     public static AutomationElement? Element(int pid, Aim aim) =>
         aim is Aim.Element element ? AppSnapshots.Element(pid, element.Snapshot, element.Id) : null;
 
@@ -173,7 +170,6 @@ internal static class AppInput
         return current;
     }
 
-    /// The element pressed, or null when a click can't be a press.
     private static AutomationElement? Press(int pid, AutomationElement element, AppMouseButton button)
     {
         if (button != AppMouseButton.Left || Editable(element)) return null;
@@ -191,7 +187,6 @@ internal static class AppInput
         return null;
     }
 
-    /// A field a click focuses rather than presses.
     private static bool Editable(AutomationElement element)
     {
         var current = element.Current;
@@ -201,7 +196,6 @@ internal static class AppInput
             && !value.Current.IsReadOnly;
     }
 
-    /// The element and its nearest ancestors, stopping below the window.
     private static List<AutomationElement> Lineage(AutomationElement element)
     {
         var chain = new List<AutomationElement> { element };

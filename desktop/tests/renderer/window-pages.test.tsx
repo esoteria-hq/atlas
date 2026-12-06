@@ -1,7 +1,4 @@
-// The main window's pages are found by the build: each folder's `page.ts` names the pages it draws,
-// and the window checks them as it loads, every mistake failing with words that name the fix. (An
-// id a file gives its pages but not `Places`, the other way round, or a place that isn't a page
-// fails tsc instead; a place given another id's page fails tests/skills/test_ui_map.py.)
+// The main window's pages are found by the build.
 import { cleanup, render, screen } from "@testing-library/react";
 import { Suspense } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -21,14 +18,13 @@ describe("the window's own pages", () => {
       expect(pageView(section)).toBeTypeOf("function");
   });
 
-  // The component itself, not a lazy wrapper: these draw with the window's first frame.
   it("keep Home and Needs you in the first chunk, drawn as they are", () => {
     expect(pageView("home")).toBe(HomeScreen);
     expect(pageView("approvals")).toBe(ApprovalsPage);
   });
 
-  // ESO-484: a page clicked before the idle loads reached it drew nothing for 300 ms (React holds
-  // a Suspense fallback that long), measured on the Rolodex and Routines just after launch.
+  // React holds a Suspense fallback 300 ms, so a page clicked before its code loaded drew nothing
+  // that long.
   it("draw a lazy page at once once its code was asked for ahead", async () => {
     const Rolodex = lazyPage(async () => () => <p>Everyone</p>);
     await loadPageAhead(Rolodex);
@@ -44,8 +40,6 @@ describe("the window's own pages", () => {
     cleanup();
   });
 
-  // ESO-484: Routines clicked 22 ms after the window drew stayed blank 300 ms (run
-  // 2026-11-25-14-22-47-35): its code waited for the window to be idle.
   it("load the pages given first right after the window's first frame, idle or not", async () => {
     vi.stubGlobal("requestIdleCallback", () => 0);
     vi.stubGlobal("cancelIdleCallback", () => undefined);

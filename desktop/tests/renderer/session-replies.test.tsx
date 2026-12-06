@@ -1,5 +1,4 @@
-// The Session page: sending a message and seeing the messages Atlas sends, never its steps
-// (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md), and keeping the connection up.
+// The Session page (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { version } from "../../package.json";
@@ -19,7 +18,6 @@ import {
 const CLAUDE_SIGNED_OUT =
   "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.";
 
-/** A self-hosted Atlas whose chats run on the user's Claude subscription. */
 function onClaude(engine: FakeEngine): void {
   engine.modelKey.noKeyFile();
   engine.modelKey.view = {
@@ -35,7 +33,6 @@ function onClaude(engine: FakeEngine): void {
   };
 }
 
-/** Atlas's messages in the open chat, each its own bubble, in order. */
 const atlasMessages = (): HTMLElement[] =>
   Array.from(sessionLog().querySelectorAll<HTMLElement>('[data-message="atlas"]'));
 
@@ -48,7 +45,6 @@ describe("the Session page's replies", () => {
     const run = await engine.nextRun();
     const log = within(sessionLog());
     expect(log.getByText("How is Acme doing?")).toBeInTheDocument();
-    // While Atlas works the orb moves under its reply; no words of its own yet.
     expect(log.getByRole("status", { name: "Atlas is working" })).toBeInTheDocument();
     expect(messageBox()).toHaveValue("");
 
@@ -63,14 +59,12 @@ describe("the Session page's replies", () => {
       "Found the renewal terms; checking the date next.",
       "Acme renews in March.",
     ]);
-    // The answer's words are sent once: the run's ending names its last message, never again.
     expect(log.getAllByText(/Acme renews in/)).toHaveLength(1);
     expect(log.queryByRole("status", { name: "Atlas is working" })).not.toBeInTheDocument();
     expect(run.prompt).toBe("How is Acme doing?");
   });
 
   it("no tool step, thought or step count shows in the chat while Atlas works", async () => {
-    // The chat shows none of Atlas's work: only its messages, and the orb while it works.
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "Set up a Friday recap{Enter}");
@@ -109,7 +103,6 @@ describe("the Session page's replies", () => {
     vi.useRealTimers();
   });
 
-  // The user, 2026-11-06: its card stands on its own, never in the grey box words sit in.
   it("a file Atlas sends arrives as its card on its own, outside any box of words", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
@@ -173,8 +166,6 @@ describe("the Session page's replies", () => {
     expect(reply.getByText("atlas sync --all", { selector: "pre code" })).toBeInTheDocument();
     expect(document.querySelector("script")).toBeNull();
     expect(reply.queryByText(/raw html/)).not.toBeInTheDocument();
-    // A remote image would load (and tell its sender the rep read it); it stays a link instead.
-    // (The only pictures on screen are the rail's own brand, shipped with the app, never fetched.)
     expect(sessionLog().querySelector("img")).toBeNull();
     expect(document.querySelector('img[src^="http"]')).toBeNull();
     expect(reply.getByRole("link", { name: "pipeline chart" })).toHaveAttribute(
@@ -274,7 +265,6 @@ describe("the Session page's replies", () => {
       }),
     );
 
-    // Said once Settings › Model's read says what that page offers here.
     expect(await within(sessionLog()).findByRole("alert")).toHaveTextContent(
       /^Atlas needs your AI key to answer this\. Add it in Settings › Model\.$/,
     );
@@ -422,7 +412,6 @@ describe("the Session page's replies", () => {
     await user.type(messageBox(), "Hi{Enter}");
     const first = await engine.nextRun();
 
-    // Typed while Atlas answers (the stop key turns back into Send), and sent once it has finished.
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     await user.type(messageBox(), "And Globex?");
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
@@ -488,8 +477,6 @@ describe("the Session page's replies", () => {
     await wait(59_999);
     expect(engine.sockets).toHaveLength(1);
     await wait(1);
-    // R191 (merge B2): the window says Reconnecting only after 2 s out of reach, so a reconnect
-    // inside a second shows no line at all; the dropped socket is what shows it went.
     expect(engine.sockets[0]?.readyState).toBe(FakeSocket.CLOSED);
     expect(screen.queryByRole("status", { name: "Reconnecting" })).not.toBeInTheDocument();
 

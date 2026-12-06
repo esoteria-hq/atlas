@@ -1,5 +1,4 @@
-// The Mac clipboard's text, read for the main window alone as the user pastes into their cloud
-// computer's Screen in Take over.
+// The Mac clipboard's text, read for the main window alone as the user pastes into Take over.
 import { describe, expect, it, vi } from "vitest";
 import { clipboardTextFor, writeClipboardTextFor } from "../../src/main/clipboard-text";
 

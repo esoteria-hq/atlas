@@ -126,7 +126,6 @@ describe("the helper client", () => {
       error: "helper_missing",
     });
 
-    // A replacement first restores the desired keys, then answers later requests.
     vi.advanceTimersByTime(1_000);
     current().reply({ ok: true });
     expect(client.keysArmed).toBe(true);

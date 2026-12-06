@@ -1,8 +1,6 @@
 """A login the service typed itself can be submitted: while the only filled protected fields on a
 page are ones a private fill typed (recorded by tab and element, never by an attribute the page
-could set), the page reads with those values hidden and its own Sign in button can be clicked. A
-picture still refuses, and so does any page where another field holds a value; the values reach
-no answer, log line or file."""
+could set), the page reads with those values hidden and its own Sign in button can be clicked."""
 
 import logging
 from collections.abc import Iterator
@@ -29,7 +27,6 @@ PASSWORD = "correct-horse-battery-9"
 def logged(
     pages: str, data_dir: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TestClient]:
-    """The service with every log line kept, Chrome's protocol frames included and whole."""
     for logger in (None, "websockets.client", "cdp_use.client"):
         caplog.set_level(logging.DEBUG, logger=logger)
     monkeypatch.setattr(Frame, "MAX_LOG_SIZE", 1_000_000)
@@ -82,7 +79,6 @@ def fill_login(service: TestClient, pages: str, page: Json) -> Json:
 
 
 def click(service: TestClient, button: int) -> tuple[Any, Any]:
-    """The engine's way to click: the button's evidence, then the click bound to it."""
     evidence = service.post("/browser/evidence", json={**OWNER, "ref": button})
     if evidence.status_code != 200:
         return evidence, evidence

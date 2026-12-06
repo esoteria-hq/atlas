@@ -1,12 +1,5 @@
-"""The user's own model key on the way out: whose key a profile's model call goes out on
-(`model_keys.use`), the transport that carries it on the user's (the Responses API's for OpenAI,
-DeepSeek and Kimi, with each API's own differences; the Messages API's for Anthropic and
-OpenRouter; generateContent's for Gemini, `model_providers`), what the user is told when the key
-is missing or refused, and the one cheap call that checks a key as it is saved
-(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md).
-
-A call on the user's key costs Esoteria nothing, so it is priced at nothing: its tokens are kept,
-its cost is the user's provider's to bill."""
+"""The user's own model key on the way out
+(docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import logging
 import sqlite3
@@ -35,12 +28,10 @@ if TYPE_CHECKING:
     from atlas.harness.messages_transport import MessagesTransport
     from atlas.harness.openai_transport import ModelRequest, OpenAITransport, StreamPart
 
-    # The transport a call on the user's key goes out on, by the provider's API.
     type OwnTransport = OpenAITransport | MessagesTransport | GenerateContentTransport
 
 logger = logging.getLogger(__name__)
 
-# What a call on the user's own key costs Esoteria.
 NOTHING = Price(
     input=Decimal(0),
     cached=Decimal(0),
@@ -50,11 +41,8 @@ NOTHING = Price(
     long_context_input=Decimal(1),
     long_context_output=Decimal(1),
 )
-# Settings › Model, where the user saves their key, as the user's words name it.
 SETTINGS = "Settings › Model"
 _ANTHROPIC_VERSION = "2023-06-01"
-# The HTTP every call on the user's key and every key check goes through; None: the network.
-# Only tests and the scripted own-key fixture set it.
 _http: list[httpx2.AsyncBaseTransport | None] = [None]
 
 
@@ -68,10 +56,8 @@ def http() -> httpx2.AsyncBaseTransport | None:
     return _http[0]
 
 
-# What goes as the key to a model server the user gave none for: the OpenAI client sends one, and
-# a server that asks for none ignores it.
+# The OpenAI client always sends a key; a server that asks for none ignores it.
 NO_KEY = "no-key"
-# Said in place of a picture to a model that can't take one, and when Atlas would look at one.
 CANT_SEE = (
     "The model Atlas runs on can't take pictures, so Atlas can't see this. To let Atlas look at"
     " pictures and web pages, choose a model that takes them in Settings › Model."
@@ -127,7 +113,6 @@ WONT_OPEN = (
     f"Your plan runs on your own AI key, and Atlas can't open the one saved. Save it again in"
     f" {SETTINGS}."
 )
-# The statuses of a provider refusing the key itself: not signed in, or not allowed.
 REFUSED = (401, 403)
 
 
@@ -177,7 +162,6 @@ class OwnModel:
             opened = model_keys.opened(self._database)
             if opened is None:
                 if plan != "own-key":
-                    # Atlas's own key stands in, as for a refused key on this Plan.
                     return None
                 raise YourKeyNeeded(WONT_OPEN, cause="the profile's own model key won't open")
             self._made = (made, _transport(opened, self._profile, self._database, self._clock))
@@ -209,15 +193,12 @@ class OwnModel:
                     f" key in {SETTINGS}."
                 )
             elif error.status == 429:
-                # A model the provider's free tier doesn't include: its words name it.
                 said = str(error)
             else:
                 said = (
                     f"{chosen.shown} wouldn't take a call on your key. Try again later, or save"
                     f" another key in {SETTINGS}."
                 )
-            # Where Atlas's key can't stand in the run waits on the user; else the next call goes
-            # out on Atlas's key instead.
             stands_in = model_keys.atlas_stands_in(
                 model_keys.plan(self._database), atlas_key=self._atlas_key
             )
@@ -320,8 +301,6 @@ def sent(chosen: Provider, model: str, request: "ModelRequest", profile: str) ->
 
 
 def _server_says(error: ModelError, server: ServerModel) -> ModelError | None:
-    """What a call the user's own model server failed raises in its place, said of their server;
-    None to raise it as it is: an overflow (compression's), an output cut off, a busy server."""
     if isinstance(error, ModelTooSlow):
         status: int | None = 408
     elif type(error) is ModelError:
@@ -335,8 +314,6 @@ def _server_says(error: ModelError, server: ServerModel) -> ModelError | None:
     return ModelError(said.format(address=address), status=status, retryable=retryable)
 
 
-# What the user reads when their own model server fails a call, by its status, and whether Atlas
-# tries again; `{address}` is the server's.
 _SERVER_SAYS: dict[int | None, tuple[str, bool]] = {
     None: (
         "Atlas couldn't reach your model server at {address}. Check it's still running; Atlas"

@@ -33,7 +33,6 @@ const ASKING = (sessionId: string): Omit<SavedLoginRow, "asked_at"> => ({
   state: "asking",
 });
 
-/** The user asks; Atlas's run fills a saved login (`row`) in its browser_fill step. */
 async function filling(engine: FakeEngine, row = FILLING) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Sign in to Acme for me{Enter}");

@@ -1,6 +1,4 @@
-/* The capsule (old Atlas styles/pill.css; ADR-345, ADR-1790): a void bar 36px tall with a lit rim,
-   as wide as what is on it: the orb, a little space and the 14-bar wave, or one line of words.
-   Values from capsule-tokens.css. Keep comments ASCII. */
+/* The capsule: a void bar 36px tall with a lit rim, as wide as its content. Keep comments ASCII. */
 
 html.capsule-shell,
 html.capsule-shell body {
@@ -10,10 +8,7 @@ html.capsule-shell body {
   font-synthesis: none;
 }
 
-/* The window is sized to what shows (main/capsule.ts) and holds the shadows and the light inside
-   it (old Atlas ADR-1523; P32): 38px of glass under the capsule, so its shadow fades instead of
-   ending in a line, and 40px over the top, so the light is never cut. Capsule.tsx reports the same
-   room. The glass passes clicks through to the app behind (P-R206). */
+/* Room for the light (40px over) and the shadow (38px under), as Capsule.tsx's ROOM_PX. */
 html.capsule-shell #root {
   width: 100vw;
   height: 100vh;
@@ -25,10 +20,6 @@ html.capsule-shell #root {
   box-sizing: border-box;
 }
 
-/* The stack stands at its content's own height whatever the window's, laid out from the foot: a
-   stack taller than its window for a frame or two (a line just written, before main grows the
-   window) runs up into the light's room over it, never squeezing the sheet (Capsule.tsx's
-   height report). */
 .capsule-stack {
   flex: none;
   display: flex;
@@ -38,11 +29,7 @@ html.capsule-shell #root {
   gap: 10px;
 }
 
-/* Parked (old Atlas ADR-1426, ADR-1754): nothing is drawn, so the first frame of every show is
-   empty, and nothing moves; the orb holds its frame through its own `paused`. */
-/* Going to rest the stack fades (a bead whose press was spoiled before it began leaves this way,
-   CAPSULE_FADE_MS 100); coming back it is there at once, its view's own entrance doing the rest. */
-/* The capsule's one live region (P14): read by a screen reader, never seen. */
+/* Going to rest the stack fades over CAPSULE_FADE_MS (100ms). */
 .capsule-said {
   position: absolute;
   width: 1px;
@@ -63,16 +50,11 @@ html.capsule-shell #root {
   animation-play-state: paused !important;
 }
 
-/* The void bar with a lit rim (D3: solid, never see-through): an inner chalk hairline all round
-   and a brighter top edge, so its boundary holds over a black app; a tight contact shadow only, as
-   a wide one would wash over the halo's dots. */
 .capsule {
   --bar-count: 14; /* BAR_COUNT in wave.ts */
   --bar-w: 3px;
   --bar-gap: 3px;
   --wave-w: calc(var(--bar-count) * var(--bar-w) + (var(--bar-count) - 1) * var(--bar-gap));
-  /* The closed length the capsule unfurls from and furls to: the orb between equal paddings,
-     48px against a 36px height, so it stays a small capsule and never a circle. */
   --mark-pad: 13px;
   --closed-w: calc(var(--mark-pad) * 2 + 22px);
   position: relative;
@@ -93,7 +75,6 @@ html.capsule-shell #root {
     0 3px 10px rgba(9, 9, 13, 0.28);
 }
 
-/* The orb's slot, and the done check drawn over it (exit.css). */
 .capsule-mark {
   position: relative;
   flex: none;
@@ -107,7 +88,6 @@ html.capsule-shell #root {
   height: 22px;
 }
 
-/* The lane is what narrows and widens on the open and the exit, so it clips the bars. */
 .capsule-lane {
   flex: none;
   width: var(--wave-w);
@@ -133,16 +113,10 @@ html.capsule-shell #root {
   transition: height 45ms linear;
 }
 
-/* From release on the mic is down, so the wave rests flat and dim and the orb alone says what
-   Atlas is doing. */
 .capsule:not([data-view="listening"]) .capsule-bar {
   opacity: 0.3;
 }
 
-/* The mic isn't up yet (old Atlas's late mic): the capsule shows at the press, but the mic can take
-   seconds to open, and a resting wave looks like a quiet room. So the wave stays down and breathes
-   once a second until the mic is live. The breath is the lane's, never per bar: a staggered wave
-   would claim a mic that isn't there. */
 .capsule[data-mic="opening"] .capsule-bar {
   opacity: 0.3;
 }
@@ -161,8 +135,6 @@ html.capsule-shell #root {
   }
 }
 
-/* The line (FIX-SPEC-PILL P3): while Atlas works its Status line sits in the bar, one row, up to
-   288px (the bar stays 380 or under with its esc keycap), cut at its end; its measured width eases from one line to the next. */
 .capsule-line {
   position: relative;
   flex: none;
@@ -182,8 +154,6 @@ html.capsule-shell #root {
   text-overflow: ellipsis;
 }
 
-/* What Atlas heard (P10): quieter than a Status line, and cut at its start so the last words
-   show (the box runs right to left; the words inside stay left to right). */
 .capsule-line[data-heard] {
   font-weight: 400;
   color: rgba(237, 235, 240, 0.66);
@@ -197,13 +167,11 @@ html.capsule-shell #root {
   text-align: left;
 }
 
-/* The gesture on the first presses (P11): beside the wave, quiet. */
 .capsule-line[data-teach] {
   font-weight: 400;
   color: rgba(237, 235, 240, 0.66);
 }
 
-/* A notice that names the key: how, its keycaps, the rest, on one row. */
 .capsule-named-key {
   display: inline-flex;
   align-items: center;
@@ -215,7 +183,6 @@ html.capsule-shell #root {
   animation: none;
 }
 
-/* The measuring mirror: the words on one row in the line's own type, never seen. */
 .capsule-mirror {
   position: fixed;
   top: -9999px;
@@ -231,7 +198,6 @@ html.capsule-shell #root {
   content: attr(data-line);
 }
 
-/* A keycap in the bar: the `esc` that stops work, the keys a notice names. */
 .capsule-cap {
   flex: none;
   display: inline-flex;
@@ -253,8 +219,6 @@ html.capsule-shell #root {
   }
 }
 
-/* A notice (old Atlas ADR-333, ADR-1923) is read whole: up to 380px and as many lines as it takes,
-   the orb on its first line. One line is the same 36px bar. */
 .capsule[data-view="notice"] {
   width: auto;
   max-width: 380px;
@@ -274,7 +238,6 @@ html.capsule-shell #root {
   overflow-wrap: anywhere;
 }
 
-/* A notice's one key (P8): 24px tall inside the 36px bar, its press taking 28px. */
 .capsule-key {
   position: relative;
   flex: none;
@@ -313,7 +276,6 @@ html.capsule-shell #root {
   .capsule-cap {
     animation: none;
   }
-  /* The waking capsule keeps its down wave and loses only the breath. */
   .capsule[data-mic="opening"] .capsule-wave {
     animation: none;
     opacity: 0.45;

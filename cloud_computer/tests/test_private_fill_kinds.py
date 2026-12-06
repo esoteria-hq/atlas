@@ -1,7 +1,6 @@
 """Each private value goes only into its kind of field: a password only into a field that hides
 it, and no other secret into a search box or a text area, whose words a page shows or sends on; a
-field that doesn't fit is refused with its reason and nothing is typed. Only a single one-time
-code presses Enter itself."""
+field that doesn't fit is refused with its reason and nothing is typed."""
 
 from fastapi.testclient import TestClient
 

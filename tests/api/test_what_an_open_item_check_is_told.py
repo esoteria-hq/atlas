@@ -1,5 +1,4 @@
-"""What an Open item's Next check is told when it comes due: an ordinary Wake-up's prompt, its first
-message Atlas's own words naming the item, why it is due and what to do by whose move it is
+"""What an Open item's Next check is told when it comes due
 (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 from datetime import UTC, datetime
@@ -13,7 +12,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
 from tests.outside_words import outside_words
 
-# The run section of a check routine's run of the release before.
 OLD_RUN = "\n## Open item check\n"
 
 

@@ -1,14 +1,12 @@
-"""What Atlas is thinking about before its next step reaches the app as a short line: the headings
-of the reasoning summaries OpenAI streams, in the user's words (live 2026-10-21 a step line read
-"Working out the next step." through minutes of thinking)."""
+"""What Atlas is thinking about before its next step reaches the app as a short line: the
+headings of the reasoning summaries OpenAI streams, in the user's words."""
 
 import pytest
 
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Reasoning
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 

@@ -1,4 +1,4 @@
-"""Requested public TikTok research through the rep's selected ScrapeCreators connection."""
+"""Requested public TikTok research through the user's selected ScrapeCreators connection."""
 
 import json
 

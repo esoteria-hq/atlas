@@ -45,8 +45,6 @@ def task_status(rpc: Rpc, task_id: str) -> str:
 
 
 def financial_assessments_ended(rpc: Rpc) -> None:
-    """Wait out the cards' financial assessments: each starts on its own once its card's
-    preparation ends, and one ending between two reads of a card changes it."""
     deadline = time.monotonic() + HANG_GUARD
     while any(
         card["financial"] and card["financial"]["status"] in {"pending", "researching"}
@@ -110,7 +108,6 @@ def test_a_card_shows_its_own_draft_and_links_its_own_file_but_not_anothers(
     card = rpc.call("execution.get", {"task_id": task["id"]})["card"]
     assert card["reviews"] == rpc.call("approval.list")["cards"]
     assert [review["id"] for review in card["reviews"]] == [draft["id"]]
-    # Once Atlas chose the work's Grow, Save or Answer, the work's cards carry it.
     assert (draft["category"], card["reviews"][0]["category"]) == ("answer", "grow")
     assert card["prepared_files"] == [mine]
     assert [file["id"] for file in card["files"]] == [mine]

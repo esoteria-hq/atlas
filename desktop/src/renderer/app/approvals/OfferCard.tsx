@@ -1,7 +1,4 @@
-// A Lessons offer card's body (the weekly Lessons review, or the one-time Eager offer): where its yes
-// writes and the exact words it adds, takes out or sets. What Atlas noticed leads the card as its
-// heading. Its yes (Stop bringing, Allow without asking, Remove it, Set to Eager) is the only thing
-// that changes anything; Dismiss keeps things as they are. It takes no edits.
+// A Lessons offer card's body: where its yes writes and the exact words it adds, takes out or sets.
 import type { LessonsOffer } from "../../../contract/generated";
 import { Lines, QUIET } from "./card-parts";
 
@@ -12,7 +9,6 @@ const WHERE: Readonly<Record<LessonsOffer["changes"], string>> = {
   level: "What Atlas brings you",
 };
 
-/** What the press did, said plainly once it went. */
 function doneLine(offer: LessonsOffer): string {
   switch (offer.offer) {
     case "stop_bringing":
@@ -30,7 +26,6 @@ function doneLine(offer: LessonsOffer): string {
   }
 }
 
-/** What the card says before its press. */
 const beforeLine = (offer: LessonsOffer) =>
   offer.offer === "set_eager"
     ? "Nothing changes until you press it. Your Preference leaves, since the level says it."

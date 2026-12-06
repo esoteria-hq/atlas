@@ -15,20 +15,15 @@ import httpx
 
 type Json = dict[str, Any]
 
-# Where atlas-bench is cloned, beside this checkout, unless the run names another checkout.
 BENCH_REPO = Path.home() / "code" / "atlas-bench"
 
 
 @dataclass(frozen=True)
 class Task:
-    """One loaded task: the user's request, the moment it is asked at, the apps its world holds,
-    and whose mailbox it is."""
-
     domain: str
     example_id: int
     name: str
-    # AutomationBench's system prompt: house rules its checks assume (list only what was acted on,
-    # don't ask). Atlas has its own system prompt, so the eval may pass these on in the request.
+    # AutomationBench's house rules its checks assume (list only what was acted on, don't ask).
     rules: str
     request: str
     now: datetime
@@ -38,9 +33,6 @@ class Task:
 
 @dataclass(frozen=True)
 class Asked:
-    """One API call in AutomationBench's terms: the URL without its query, the query as a dict
-    (a repeated key as a list), the body as JSON."""
-
     method: str
     url: str
     params: Json
@@ -48,8 +40,6 @@ class Asked:
 
 
 class Simulation(Protocol):
-    """What a run needs of the world: its answers to Atlas's calls, and its checks at the end."""
-
     def fetch(self, asked: Asked) -> str: ...
 
     def score(self) -> Json: ...
@@ -75,7 +65,6 @@ class World:
         return list(self._post("/tasks", {"domains": domains}))
 
     def load(self, domain: str, example_id: int) -> Task:
-        """Make the task's world the one every later call reads and changes, fresh."""
         loaded = self._post("/load", {"domain": domain, "example_id": example_id})
         return Task(
             domain,
@@ -103,9 +92,7 @@ class World:
 
 @contextmanager
 def started(bench_repo: Path) -> Generator[World]:
-    """The server from the atlas-bench checkout at `bench_repo`, in its own project, for as long as
-    the block runs. Its first start installs the pinned AutomationBench (a minute or two); loading
-    the tasks takes about a minute more."""
+    """The server from the atlas-bench checkout at `bench_repo`, for as long as the block runs."""
     project = bench_repo / "worlds" / "automationbench"
     if not (project / "world_server.py").is_file():
         raise FileNotFoundError(

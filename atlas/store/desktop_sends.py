@@ -1,7 +1,5 @@
 """What the user's desktops sent their server for the developer to read: the crash reports
-`atlas.api.desktop_uploads` keeps, and the logs an older Atlas kept when the user sent them.
-Either can hold the user's words (a window error quoting what they typed, a coding job's output),
-so Forget everything deletes both folders' files."""
+`atlas.api.desktop_uploads` keeps, and the logs an older Atlas kept when the user sent them."""
 
 from pathlib import Path
 
@@ -10,7 +8,6 @@ from atlas.store.forgetting import Phase, Step
 
 
 def forget() -> None:
-    """Delete every file in the desktops' crash report and log folders; the folders stay."""
     for folder in (paths.desktop_crashes_dir(), paths.desktop_logs_dir()):
         _empty(folder)
 

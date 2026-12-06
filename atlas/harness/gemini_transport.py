@@ -1,9 +1,5 @@
 """Gemini's own API for the two video Subagent types, which run on Gemini
-(docs/specs/2026-11-01-subagents.md): Gemini doesn't take Responses API requests, so its one call,
-the instructions, the history and any video or picture sent with a message, goes to its
-`generateContent`. A video Subagent has no tools, so a call is one reply of text. Each call is
-traced as an OpenAI call is (`traces.begin`, `traces.ended`), its video kept only as its media type,
-size and fingerprint, and held against the spending cap (`allowances.reserve`)."""
+(docs/specs/2026-11-01-subagents.md)."""
 
 import json
 import logging
@@ -51,7 +47,6 @@ class GeminiTransport(OpenAITransport):
     """`OpenAITransport`'s calls, billing, spending cap, Traces and errors, through Gemini's
     `generateContent` with the key file's `key` (None: every call fails, saying it isn't set up)."""
 
-    # One request, silent while the model watches the video: never told of events, so never stuck.
     reports_events = False
 
     def __init__(
@@ -79,7 +74,6 @@ class GeminiTransport(OpenAITransport):
             reservation = allowances.reserve(self.estimated_cost(request), profile=self._database)
         except allowances.AllowanceExceeded as error:
             raise ModelError(str(error)) from error
-        # Nothing is charged until the call is sent: a break before it lets go of the hold.
         text, usage, first_token, actual, traced = "", Usage(), None, 0.0, None
         ending: traces.CallStatus = "cut"
         failure: tuple[int | None, str | None, str] | None = None
@@ -139,10 +133,6 @@ class GeminiTransport(OpenAITransport):
             )
 
     def _used(self, answer: dict[str, Any], taken: datetime) -> Usage:
-        """What the call used, as Gemini reported it (`usageMetadata`): its prompt count holds the
-        cached tokens, and it counts its thinking (`thoughtsTokenCount`) apart from the answer
-        (`candidatesTokenCount`) and bills both as output, so output is their sum, the thinking
-        among it as `Usage` counts reasoning."""
         reported: dict[str, Any] = answer.get("usageMetadata") or {}
         cached = int(reported.get("cachedContentTokenCount", 0))
         thoughts = int(reported.get("thoughtsTokenCount", 0))
@@ -157,10 +147,7 @@ class GeminiTransport(OpenAITransport):
 
 
 def _recorded(body: dict[str, Any], model: str, scope: str) -> dict[str, Any]:
-    """What the call's Trace keeps of `body`, in the shape every Trace has (`traces.begin`): its
-    system instruction as `instructions` and its contents, each as sent, as `input`. `scope` is
-    whose call it was, `<profile>:<cache_scope>`: an OpenAI call sends it as its prompt cache key,
-    which Gemini doesn't take, so it isn't sent (`run_marks` reads it)."""
+    """The call as its Trace keeps it; `scope` isn't sent, as Gemini takes no prompt cache key."""
     return {
         "model": model,
         "instructions": body["systemInstruction"]["parts"][0]["text"],
@@ -171,7 +158,6 @@ def _recorded(body: dict[str, Any], model: str, scope: str) -> dict[str, Any]:
 
 
 def _refused(response: httpx.Response) -> tuple[int | None, str | None, str]:
-    """A refused call's status, Gemini's code for why (`INVALID_ARGUMENT`) and its message."""
     try:
         answered: Any = response.json()
     except ValueError:
@@ -196,7 +182,7 @@ def _content(message: Message) -> dict[str, Any]:
     sent = redact(message.content if message.api_content is None else message.api_content)
     parts: list[dict[str, Any]] = [{"text": sent}] if sent else []
     parts += [
-        # A YouTube link Gemini fetches itself (.scratch/files-and-documents/issues/10).
+        # A YouTube link Gemini fetches itself.
         {"file_data": {"file_uri": picture.data}}
         if picture.media_type == YOUTUBE_LINK
         else {"inline_data": {"mime_type": picture.media_type, "data": picture.data}}
@@ -206,7 +192,6 @@ def _content(message: Message) -> dict[str, Any]:
 
 
 def _text(answer: dict[str, Any]) -> str | None:
-    """The reply's words, every part of its first candidate; None for a reply with none."""
     candidates = cast(list[dict[str, Any]], answer.get("candidates") or [])
     if not candidates:
         logger.warning("Gemini gave no answer: %s", _feedback(answer))
@@ -217,5 +202,4 @@ def _text(answer: dict[str, Any]) -> str | None:
 
 
 def _feedback(answer: dict[str, Any]) -> str:
-    """Why Gemini gave no answer, as it said (`promptFeedback`: a block reason)."""
     return json.dumps(answer.get("promptFeedback") or {})

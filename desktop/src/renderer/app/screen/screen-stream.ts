@@ -1,7 +1,4 @@
-// Drawing a cloud computer's screen into an element: a passive ticket (`screen.open`, never waking
-// the machine), the engine's /screen socket and noVNC, drawn again 2 s after the stream drops.
-// The Screen's own view says so on `screen.$drawing`, so a card's preview mirrors it instead of
-// opening a second stream.
+// Drawing a cloud computer's screen into an element through the engine's /screen socket and noVNC.
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { type EngineClient, reason } from "../../api";
 import type { Screen } from "../../store/screen";
@@ -11,17 +8,13 @@ import { oneTimer } from "../../lib/timers";
 
 const RECONNECT_MS = 2_000;
 
-/** noVNC loads only once a Screen is drawn, so a user who never opens one never pays for it. */
 const loadScreenView = () => import("./screen-view");
 
-/** What `openStream` hands its drawing: the screen's socket, and noVNC to draw it with. */
 interface Opened {
   socket: Awaited<ReturnType<EngineClient["screenSocket"]>>;
   openScreenView: typeof openScreenView;
 }
 
-/** Opens a passive ticket's socket to one cloud computer's screen and loads noVNC, then `draw`s;
- * rejects with whatever failed, the drawing included. */
 async function openStream(
   engine: EngineClient,
   { sessionId, taskId }: { sessionId: string | null; taskId: string | null },
@@ -37,9 +30,8 @@ async function openStream(
   draw({ socket, openScreenView });
 }
 
-/** Draws `of`'s cloud computer into `target` while `active`; `shared` for the Screen's own view.
- * `onView` (stable across renders) hears each view as it opens. Returns why it couldn't draw,
- * until it does, and the view drawing now. */
+/** `onView` must be stable across renders. Returns why it couldn't draw, until it does, and the
+ * view drawing now. */
 export function useScreenStream(
   engine: EngineClient,
   screen: Screen,

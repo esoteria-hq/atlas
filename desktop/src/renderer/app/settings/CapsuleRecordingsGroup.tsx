@@ -1,6 +1,4 @@
-// Voice and keys' Capsule group: Show the capsule in recordings, off by default, the
-// user's to turn on for a demo or a tester's video (`window.atlas.capsuleRecordings`,
-// main/capsule-recordings.ts). It hides at the website, which has no capsule.
+// Voice and keys' Capsule group: Show the capsule in recordings, off by default.
 import { Switch } from "../../components/ui/switch";
 import { Group, Row, ROWS, useKeptSwitch } from "./settings-parts";
 

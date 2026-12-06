@@ -1,6 +1,4 @@
-// The keys watched: a tap that can't arm says why (logged, told to every window, once on the
-// capsule), Dictate moves to a backup chord meanwhile and back to fn once the tap arms, and the
-// globe key's other job is named (old Atlas FnDoorNotice.tsx, main/hotkey.ts, main/fn-usage.ts).
+// The keys watched: a tap that can't arm says why, and Dictate moves to a backup chord meanwhile.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KeyWatch } from "../../src/main/keys";
 import type { HelperReply } from "../../src/main/helper/protocol";
@@ -93,7 +91,6 @@ describe("the keys watched", () => {
     });
     expect(held).toEqual(["Alt+Shift+Space"]);
     expect(told.at(-1)?.trouble).toBe("accessibility_denied");
-    // Never the capsule, unasked (FIX-SPEC-PILL P13): logged, and said in Settings › Keys.
     expect(shown).toEqual([]);
     expect(logged).toEqual([
       "Atlas's keys aren't armed: accessibility_denied",
@@ -144,7 +141,6 @@ describe("the keys watched", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     expect(shown).toEqual([]);
     expect(afterTwo).toBeGreaterThan(atFirst);
-    // Each new reason is logged; the same one again isn't.
     expect(logged.filter((line) => line.startsWith("Atlas's keys aren't armed"))).toEqual([
       "Atlas's keys aren't armed: helper_exited",
       "Atlas's keys aren't armed: helper_timeout",

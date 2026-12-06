@@ -29,7 +29,6 @@ def test_a_deleted_file_goes_to_the_trash(
     call = proposed(review_asked)
     assert (call["tool"], call["arguments"]) == ("DeleteFile", {"path": "~/uploads/old leads.csv"})
     assert call["account"] == "the cloud computer"
-    # A delete in Atlas's own workspace is its working, never a line on What Atlas did.
     assert [r for r in rpc.call("trail.list", {"kind": "did"})["records"] if not r["answer"]] == []
 
 

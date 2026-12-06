@@ -1,5 +1,4 @@
-// R105: the brand retires green (esoteria-brand v5); done is the brand's done treatment, ink on
-// chalk. One token carries it to the `Sent` pill, an allowed permission's chip and every done mark.
+// Done is the brand's ink-on-chalk treatment, carried by one token to every done mark; no green.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

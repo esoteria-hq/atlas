@@ -1,7 +1,4 @@
-"""Asking about a Rolodex page or a document: the page, the question, and its kept answers.
-
-A meeting's page asks through `meeting.ask` (contracts/meetings.py); these take the same shapes.
-"""
+"""Asking about a Rolodex page or a document: the page, the question, and its kept answers."""
 
 from typing import Literal
 

@@ -20,15 +20,11 @@ from atlas.store.db import transaction
 
 type Kind = Literal["pdf", "office", "text", "markdown", "image", "video", "canvas", "doc", "other"]
 
-# What a Canvas's published file is named after its title: its source, a module of Atlas's kit.
 CANVAS = ".canvas.tsx"
-# What a Doc's published file is named after its title: its Markdown as Atlas wrote it. Only
-# `doc_write` makes a Doc (`publish(doc=True)`); any other file of this name is Markdown.
 DOC = ".doc.md"
 
 
 def is_canvas(name: str) -> bool:
-    """Whether a file of this name is a Canvas's source; its row's kind says the same."""
     return name.lower().endswith(CANVAS)
 
 
@@ -41,17 +37,12 @@ def title_of(name: str) -> str:
     return Path(name).stem or name
 
 
-# A task's folder written in full: its own (`/data/tasks/<digest>/work/…`, once its
-# `OLD_TASK_FOLDER` is cut) or the sandbox's mount (`/work/…`). Any other absolute path is left
-# as it is, for the cloud computer to refuse.
 _FULL_PATH = re.compile(r"^/((?:work|downloads|projects)/.+)$")
 
 
 def normal_path(path: str, *, folder: str | None = None) -> str:
     """A cloud computer path in the one spelling a published file records (`~/…`, or an old
-    task's `work/…` and `downloads/…`, which the cloud computer finds for that task): no `./`,
-    no doubled or trailing slashes, the home folder's machine path as `~`, an old task folder's
-    full path from that folder on, and, given the task's `folder` in the home folder, a path
+    task's `work/…` and `downloads/…`); given the task's `folder` in the home folder, a path
     relative to it from `~/` on."""
     spelled = as_shown(re.sub(r"/{2,}", "/", path.strip()))
     while spelled.startswith("./"):
@@ -81,29 +72,18 @@ class PublishedFile:
     size: int
     digest: str
     created_at: float
-    # Where on the cloud computer it was published from (`work/…`), when known.
     source_path: str | None = None
-    # The file this one is a hidden version of: the PDF of an Office file's pages, or the Office
-    # file an email attached of its Drive file as it was then.
     copy_of: str | None = None
     pdf_copy_id: str | None = None
 
 
-# Every column, then the id of the file's PDF copy, if it has one (its other hidden versions are
-# the Office files an email attached of its Drive file, `connections.drive_attachments`).
 _COLUMNS = (
     "f.*, (SELECT c.id FROM published_files c WHERE c.copy_of=f.id AND c.kind='pdf' "
     "ORDER BY c.created_at DESC LIMIT 1)"
 )
 _SELECT = f"SELECT {_COLUMNS} FROM published_files f"
 _FIELDS = len(fields(PublishedFile))
-# Most of the files a list of made documents reads, newest first.
 _MOST_MADE = 500
-# Each file's work (`work(file_id,session_id)`), every file's or the one id bound twice: up from the
-# task that published it through the Subagents it was made under (`tasks.parent_id`) to the root
-# task, and from the user's discussion of a card (`execution.ask`, a session of its own) to that
-# card's task. The work's session is where the chat, the routine's run or Atlas's own work is
-# found; a file its root task published is its own session's, as is one whose task is gone.
 _ROOT_WORK = (
     "WITH RECURSIVE up(file_id,id,parent_id,session_id) AS ("
     "SELECT f.id,f.task_id,t.parent_id,f.session_id FROM published_files f "
@@ -150,9 +130,7 @@ def list_files(
 
 def root_sessions(database: sqlite3.Connection, file_id: str | None = None) -> dict[str, str]:
     """Each file's root session, every file's or just `file_id`'s: the session of the task at the
-    top of the Subagents it was made under (`_ROOT_WORK`'s walk up `tasks.parent_id`), so a file a
-    chat and its Subagents each saved under one name is one file's saves. A discussion of a card
-    is its own root here, the chat the user typed in, where Documents files it under the card."""
+    top of the Subagents it was made under; a discussion of a card is its own root."""
     rows = database.execute(
         _ROOT_WORK + "SELECT file_id,session_id FROM up WHERE parent_id IS NULL "
         "OR NOT EXISTS (SELECT 1 FROM tasks p WHERE p.id=up.parent_id)",
@@ -163,29 +141,17 @@ def root_sessions(database: sqlite3.Connection, file_id: str | None = None) -> d
 
 @dataclass(frozen=True)
 class Made:
-    """A file Atlas made where the user can find it again: in one of their chats, by a run of one
-    of their routines or by work Atlas started on its own, or under one of those by a Subagent or
-    the user's discussion of its card."""
-
     file: PublishedFile
-    # Where it was made, as the user knows it: the chat's name, or the routine's.
     made_in: str
-    # The retained file's insertion order, shared across chats and routine runs.
     publication_order: int
-    # A routine's report: the routine, and the run that made it.
     routine_id: str | None = None
     run_task_id: str | None = None
-    # The session of the work it belongs to: the chat it was made in, even by a Subagent.
     session_id: str | None = None
 
 
 def delivered(database: sqlite3.Connection) -> dict[str, float | None]:
-    """The files that reached the user, each with when it was sent: one a chat sent them
-    (SendToUser attached it) or a background run's result linked (its card's prepared files,
-    no send time). The rest were made on the way and stay their work's own, scratch work
-    kept in the task's workspace and only what is delivered copied. A deck's
-    storyboard is never one, sent or not: it is the work asking whether its plan works, a step on
-    the way to the deck (`document_sources.storyboards`)."""
+    """The files that reached the user, each with when it was sent (None for one a background
+    run's result linked); a deck's storyboard is never one."""
     linked: dict[str, float | None] = {
         str(row[0]): None
         for row in database.execute(
@@ -200,11 +166,9 @@ def delivered(database: sqlite3.Connection) -> dict[str, float | None]:
 def made_in_chats(
     database: sqlite3.Connection, file_id: str | None = None, *, delivered_only: bool = False
 ) -> list[Made]:
-    """The files Atlas made in the user's chats (a Subagent's among them), newest first: only the
-    newest of a name in one chat, never a PDF copy, or just `file_id` when given. With
-    `delivered_only`, only the files that reached the user: `delivered`, or a Doc or Canvas the
-    chat's own work made, whose card shows in the chat as it is made. Which kinds are documents is
-    the caller's."""
+    """The files Atlas made in the user's chats, newest first: only the newest of a name in one
+    chat, never a PDF copy, or just `file_id` when given; with `delivered_only`, only the files
+    that reached the user. Which kinds are documents is the caller's."""
     rows = database.execute(
         _ROOT_WORK + f"SELECT {_COLUMNS}, COALESCE(sessions.title, ''), sessions.id, f.rowid "
         "FROM work w JOIN published_files f ON f.id=w.file_id "
@@ -242,11 +206,10 @@ def made_by_routines(
     placed_only: bool = False,
     delivered_only: bool = False,
 ) -> list[Made]:
-    """The files the user's routines' runs made (their Subagents' and the user's discussions of
-    their cards among them), newest first: only the newest of a name from one routine, never a PDF
-    copy or a brief's run, or just `file_id` when given. With `placed_only`, choose the newest
-    version actually placed in Drive, ignoring private rebuilds; with `delivered_only`, only the
-    files that reached the user (`delivered`)."""
+    """The files the user's routines' runs made, newest first: only the newest of a name from one
+    routine, never a PDF copy or a brief's run, or just `file_id` when given. With `placed_only`,
+    the newest version placed in Drive; with `delivered_only`, only the files that reached the
+    user."""
     rows = database.execute(
         _ROOT_WORK + f"SELECT {_COLUMNS}, r.name, r.id, rr.task_id, f.rowid, w.session_id "
         "FROM work w JOIN published_files f ON f.id=w.file_id "
@@ -278,11 +241,9 @@ def made_by_routines(
 def made_by_atlas(
     database: sqlite3.Connection, file_id: str | None = None, *, delivered_only: bool = False
 ) -> list[Made]:
-    """The files work Atlas started on its own made (a change it noticed, a new connection's
-    look: its card names no routine), outside the user's chats, its Subagents' and the user's
-    discussions of its card among them, newest first: only the newest of a name from one piece of
-    work, never a PDF copy, or just `file_id` when given; with `delivered_only`, only the files
-    that reached the user (`delivered`). Each is named for its card's heading."""
+    """The files work Atlas started on its own made, newest first: only the newest of a name from
+    one piece of work, never a PDF copy, or just `file_id` when given; with `delivered_only`, only
+    the files that reached the user."""
     rows = database.execute(
         _ROOT_WORK + f"SELECT {_COLUMNS}, c.title, c.task_id, f.rowid, w.session_id "
         "FROM work w JOIN published_files f ON f.id=w.file_id "
@@ -311,14 +272,11 @@ def made_by_atlas(
 
 
 def _reached(database: sqlite3.Connection, rows: list[Any]) -> list[Any]:
-    """The rows (each a file's columns first) whose file reached the user (`delivered`)."""
     reached = delivered(database)
     return [row for row in rows if row[0] in reached]
 
 
 def _newest_of_a_name(placed: list[tuple[str, Made]]) -> list[Made]:
-    """`placed` (newest first, each with where it was made) keeping the first of each name in each
-    place: a remade file stands for the ones it replaced."""
     seen: set[tuple[str, str]] = set()
     kept: list[Made] = []
     for place, made in placed:
@@ -349,14 +307,9 @@ def publish(
     doc: bool = False,
     on_a_reply: bool = True,
 ) -> PublishedFile:
-    """Atomically admit a version; no session cascade owns the retained bytes. Its bytes never
-    change, except a Doc's (`doc`, which only `doc_write` publishes): each Doc save rewrites all
-    its files to the newest text (`rewrite_doc`). The same task publishing the same name and
-    bytes from the same place again gets the version it already has; from another place, a
-    version of its own, since a message's file is found by the path it attached (a coding job's
-    copy in Downloads went as the job's own file, and its tile said it isn't available). It is
-    shown on the task's reply unless `on_a_reply` is False (a file the server keeps for a link,
-    such as a coding job's screenshot in its pull request)."""
+    """Atomically admit a version whose bytes never change, except a Doc's (`rewrite_doc`). The
+    same task publishing the same name and bytes from the same place again gets the version it
+    already has. It is shown on the task's reply unless `on_a_reply` is False."""
     policy = config.cloud_capabilities()
     actual = hashlib.sha256(content).hexdigest()
     if actual != digest:
@@ -441,8 +394,6 @@ def file_kind(suffix: str) -> Kind:
     return "other"
 
 
-# What a preview shows as words: text, data and code as written, a web page's words, and the words
-# the common reader makes of a notebook or an email file.
 _TEXT = {
     *(".txt", ".csv", ".tsv", ".log", ".svg"),
     *file_kinds.DATA,
@@ -488,9 +439,8 @@ def earlier_versions(database: sqlite3.Connection, file: PublishedFile) -> list[
 
 
 def rewrite_doc(database: sqlite3.Connection, file_id: str, content: bytes) -> None:
-    """A Doc's file takes the Doc as it is now (`docs.carry_to_files`): the one kind whose kept
-    bytes change, so a share, an attachment or a Drive save of its card sends the newest version.
-    Its rendered previews go with the old bytes. Anything but a Doc's file is left as it is."""
+    """A Doc's file takes the Doc as it is now; its rendered previews go with the old bytes.
+    Anything but a Doc's file is left as it is."""
     file = find(database, file_id)
     digest = hashlib.sha256(content).hexdigest()
     if file is None or file.kind != "doc" or file.digest == digest:
@@ -504,7 +454,6 @@ def rewrite_doc(database: sqlite3.Connection, file_id: str, content: bytes) -> N
             stream.flush()
             os.fsync(stream.fileno())
         with transaction(database):
-            # The row first: a swap that fails rolls it back with nothing changed.
             database.execute(
                 "UPDATE published_files SET size=?, digest=? WHERE id=?",
                 (len(content), digest, file_id),
@@ -520,11 +469,8 @@ def rewrite_doc(database: sqlite3.Connection, file_id: str, content: bytes) -> N
 def hand_over(
     database: sqlite3.Connection, file_id: str, *, task_id: str, session_id: str
 ) -> PublishedFile:
-    """The file a helper made, handed to the task that delivers it (`task_id` in `session_id`, a
-    chat's), as a helper's files are the parent's to send: from now it is that chat's,
-    shown in the reply being written now (the one after the user's latest message: a chat's task
-    can span several of their messages, such as an answer to its question), with its bytes,
-    checks and source unchanged. A file already in that session stays as it is."""
+    """Hand the file a helper made to the task that delivers it (`task_id` in `session_id`), shown
+    in the reply being written now; a file already in that session stays as it is."""
     with transaction(database):
         file = find(database, file_id)
         if file is None:
@@ -546,16 +492,15 @@ def hand_over(
 
 
 def made_by_a_helper(database: sqlite3.Connection, file: PublishedFile) -> bool:
-    """Whether `file` is still a working file of a helper the main agent started with Task (its
-    task's toolset `child`): the user sees it only once the parent hands it over."""
+    """Whether `file` is still a helper's working file, which the user sees only once the parent
+    hands it over."""
     row = database.execute("SELECT toolset FROM tasks WHERE id=?", (file.task_id,)).fetchone()
     return bool(row) and row[0] == "child"
 
 
 def mark_sent(database: sqlite3.Connection, file_ids: list[str], now: float) -> None:
-    """Record that a chat sent the user each of `file_ids` (SendToUser attached it): each is a
-    finished file (`finished`), but for a deck's storyboard, which stays a step of the work and is
-    recorded only as sent. Sending one again keeps its first time."""
+    """Record that a chat sent the user each of `file_ids`; sending one again keeps its first
+    time."""
     with transaction(database):
         database.executemany(
             "INSERT OR IGNORE INTO sent_files (file_id, sent_at) VALUES (?, ?)",
@@ -564,11 +509,8 @@ def mark_sent(database: sqlite3.Connection, file_ids: list[str], now: float) -> 
 
 
 def finished(database: sqlite3.Connection, files: list[PublishedFile]) -> list[PublishedFile]:
-    """`files` (newest first) without the working copies made on the way to a finished one (issue
-    76): where a task sent the user any of its files, only the ones it sent; where it sent none
-    (work before sends were recorded, a routine's report), the newest of each name, as a remade
-    file stands for the ones it replaced. A deck's storyboard is never finished, sent or not: it
-    is a step on the way to the deck (`delivered`)."""
+    """`files` (newest first) without the working copies made on the way to a finished one: where
+    a task sent the user any of its files, only those; else the newest of each name."""
     plans = document_sources.storyboards(database)
     files = [file for file in files if file.id not in plans]
     sent = {str(row[0]) for row in database.execute("SELECT file_id FROM sent_files")}

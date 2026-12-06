@@ -1,6 +1,5 @@
-// A Linux window carries no menu bar: Electron gives every window its own File, Edit, View and
-// Window menus unless the app says otherwise, and the Mac's menu bar is the Mac's alone. Windows
-// keeps the menus it has.
+// A Linux window carries no menu bar.
+// Electron gives every window File, Edit, View and Window menus unless the app says otherwise.
 import { describe, expect, it, vi } from "vitest";
 
 const menu = vi.hoisted(() => ({ set: [] as unknown[] }));

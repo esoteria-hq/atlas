@@ -1,7 +1,7 @@
 """Granola's hosted MCP server as `FakeMcpVendor` serves it, with the user's meeting notes: its MCP
 address `https://mcp.granola.ai/mcp`, its protected-resource metadata at that host's root, and its
 sign-in server at mcp-auth.granola.ai, which registers public clients (`/oauth2/register`) and reads
-client descriptions too, as Granola's public metadata said on 2026-11-09. Its tools list the user's
+client descriptions too, as Granola's public metadata says. Its tools list the user's
 meetings and give one meeting's notes and transcript, read-only, from the meetings it holds when
 asked."""
 

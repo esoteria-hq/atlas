@@ -24,7 +24,6 @@ from atlas.tools import proactive_result
 from atlas.tools.connected import selected_connection
 from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
 
-# How long the conversation's reads may take before the finding is left for another candidate.
 _READ_WITHIN_S = 30
 
 
@@ -111,7 +110,6 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
 
 
 def _unavailable(error: Exception) -> str:
-    """What went wrong reading the evidence; a timeout says so (it carries no words of its own)."""
     if isinstance(error, TimeoutError) and not str(error):
         return f"Reading the conversation took longer than {_READ_WITHIN_S} seconds."
     return str(error)
@@ -120,10 +118,6 @@ def _unavailable(error: Exception) -> str:
 async def _evidence(
     reach: Reach, context: ToolContext, batch: discovery.Batch, args: JsonObject
 ) -> _Evidence | str:
-    """The cited conversation and message as they are now, put right where the citation is near
-    enough: the message's own conversation for a thread outside the batch, any conversation of
-    the mailbox's month first discovery reads, the message of the thread that says the quote, and
-    the quote in its message's own spacing. Otherwise a refusal's words, naming the batch."""
     put_right: list[str] = []
     thread_id, message_id = str(args["thread_id"]), str(args["message_id"])
     header = await mail_reading.message(reach, message_id)
@@ -184,7 +178,6 @@ def _batch_words(batch: discovery.Batch) -> str:
 def _changed(
     context: ToolContext, account: str, batch: discovery.Batch, thread: MailThread
 ) -> str | None:
-    """The refusal's words when the conversation changed since this batch read it."""
     signature = mail_evidence.fingerprint(thread)
     previous = context.database.execute(
         "SELECT read_signature FROM discovery_threads WHERE connection_id=? AND thread_id=?",
@@ -207,7 +200,6 @@ def _changed(
 
 
 def _said_back(result: str, put_right: list[str]) -> str:
-    """The card's result, with what was put right in the citation, so the model learns it."""
     answered = json.loads(result)
     if not put_right or not isinstance(answered, dict) or "error" in answered:
         return result
@@ -242,7 +234,6 @@ def _deliver(
             )
         result = proactive_result.publish(forwarded, context)
         if "error" in json.loads(result):
-            # Keep evidence retryable without consuming one of the successful deliveries.
             discovery.unpublish(context.database, finding.identity)
         return result
 
@@ -255,7 +246,6 @@ def _qualifies(
     received: float,
     addresses: list[str],
 ) -> str | None:
-    # The user's unsent drafts are nobody's words yet: neither a request answered nor a promise.
     sent = thread.sent()
     message = next(m for m in sent if m.message_id == message_id)
     own_addresses = {address.lower() for address in addresses}
@@ -348,7 +338,6 @@ def _outcome_refusal(
                 "The Open item must retain this exact conversation as evidence: name it on the "
                 f"item's Sources line ({thread})."
             )
-        # This run's own item, about a conversation just read again and quoted: it keeps it.
         source = {"source": "mail.thread", "connection_id": batch.connection_id, "resource": thread}
         try:
             open_items.change(

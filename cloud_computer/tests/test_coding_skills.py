@@ -38,8 +38,7 @@ OTHER_AGENTS_TOOLS = (
 
 
 def _frontmatter(text: str) -> dict[str, str]:
-    """`name` plain and `description` as a double-quoted string: YAML that OpenCode's parser reads
-    the same way, whatever the description holds."""
+    """`name` plain and `description` double-quoted: YAML OpenCode's parser reads the same way."""
     assert text.startswith("---\n")
     block, _, body = text[4:].partition("\n---\n")
     assert body.strip()

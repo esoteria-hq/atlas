@@ -1,6 +1,4 @@
-"""`atlas trace list` and `atlas trace timeline` in a window of time (`--since`, `--until`): only
-that window's runs, oldest first, its failures, toolsets and side calls, what lies past the limit,
-and an `--until` not after `--since` refused."""
+"""`atlas trace list` and `atlas trace timeline` in a window of time (`--since`, `--until`)."""
 
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +11,6 @@ from tests.trace_command_cases import dana as dana
 def test_trace_list_until_leaves_out_the_side_calls_made_after_it(
     fake_openai: FakeOpenAI, isolated_home: Path
 ) -> None:
-    # The side call is stamped by the transport's own clock, the real time.
     write_up_read(fake_openai)
 
     an_hour_ago = datetime.fromtimestamp(datetime.now(UTC).timestamp() - 3600, UTC)

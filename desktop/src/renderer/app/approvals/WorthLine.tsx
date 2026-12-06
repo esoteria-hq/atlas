@@ -37,7 +37,6 @@ export function WorthLine({ worth }: { worth: Worth }) {
             {open ? "Hide" : "How?"}
           </button>
         )}
-        {/* Open, How? is a layer (R138): Escape folds it first, focus back on How?. */}
         {open && <FoldLayer onClose={() => setOpen(false)} back={how} />}
       </p>
       {open && <WorthHow worth={worth} />}

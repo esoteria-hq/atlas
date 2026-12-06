@@ -1,8 +1,6 @@
 // iMessage on this Mac, read from Messages' own database (~/Library/Messages/chat.db) at the moment
-// the engine asks (old Atlas apps/desktop/src/main/messages-reader.ts, without its copies): opened
-// read-only through Node's own SQLite with bound parameters, iMessage and SMS alike, reactions and
-// system rows left out, a text's words from `text` or else its attributedBody. Atlas.app needs
-// Full Disk Access for it; a database it can't open says so.
+// the engine asks (old Atlas apps/desktop/src/main/messages-reader.ts): read-only, with bound
+// parameters; Atlas.app needs Full Disk Access for it.
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -97,7 +95,6 @@ const LATEST =
   "SELECT MAX(message_date) / 1000000000 AS latest FROM chat_message_join WHERE chat_id = ?";
 
 interface Row {
-  /** A whole read's columns; null otherwise. */
   whole: Whole | null;
   text: string | null;
   body: Uint8Array | null;
@@ -110,8 +107,6 @@ interface Row {
   id: number;
 }
 
-/** A text's row as `texts` selects it (read whole: with its whole columns), or none for a row in
- * another shape. */
 const rowOf =
   (whole: boolean) =>
   (row: Record<string, unknown>): Row[] => {
@@ -138,7 +133,7 @@ function plainRowOf(row: Record<string, unknown>): Omit<Row, "whole">[] {
 }
 
 /** A conversation in Messages: its id, guid (a group's address to send to), the service it uses,
- * its name as the rep reads it and everyone in it besides the rep. */
+ * its name as the user reads it and everyone in it besides the user. */
 export interface Chat {
   chatId: string;
   guid: string;
@@ -195,10 +190,8 @@ export function imessages(ports: MessagesPorts): MessagesHandlers {
                 ports.home ?? "",
               )
             : null;
-          // A full page goes on after its last text; one stopped short, after what it looked at.
           const next =
             scanned.matches.length > limit ? (shown.at(-1)?.row ?? null) : scanned.stopped;
-          // Searched from the window's start, unless it stopped at its most texts first.
           const reached = scanned.stopped
             ? scanned.stopped.ms
             : after
@@ -272,8 +265,6 @@ interface Shown {
   chats?: { people: string[] }[];
 }
 
-/** `result` with the Mac's Contacts name for each handle it shows (senders, people, those who
- * reacted and those mentioned), when asked `full` and Contacts knows any. */
 async function named<T extends Shown>(
   ports: MessagesPorts,
   full: boolean | undefined,
@@ -326,7 +317,6 @@ export function reading<T>(ports: { open(): DatabaseSync }, read: (db: DatabaseS
   }
 }
 
-/** A text's place in its conversation: its time as Messages keeps it, then its row. */
 function writeCursor(row: Row): string {
   return Buffer.from(JSON.stringify([row.date, row.id])).toString("base64url");
 }
@@ -350,7 +340,6 @@ function readCursor(cursor: string): [bigint, number] {
   throw new DeviceRefused("bad_request", "That cursor isn't one Messages on this Mac gave.");
 }
 
-/** A moment as Messages' `date` column counts it. */
 export function apple(unixMs: number): bigint {
   return BigInt(Math.round(unixMs - APPLE_EPOCH_MS)) * 1_000_000n;
 }
@@ -429,8 +418,6 @@ function textOf(
   };
 }
 
-/** A text's row from `person`, or from the user in a conversation `person` is in: told from its
- * row alone, before its words are decoded. */
 function isWith(row: Row, chats: Map<string, Chat>, person: string): boolean {
   if (!row.from_me) return sameHandle(row.handle ?? "", person);
   const people = chats.get(String(row.chat_id))?.people ?? [];
@@ -473,9 +460,6 @@ interface Scan {
   chats: Map<string, Chat>;
 }
 
-/** Looks through texts newest first from `place` (else `to`), a batch at a time, until one more
- * than a page matches, every text is looked at, or `scanRows` were: the matches, and where it
- * stopped when that was before the oldest text. */
 function scan(
   db: DatabaseSync,
   ports: MessagesPorts,
@@ -497,7 +481,6 @@ function scan(
     const rows = batch.flatMap(rowOf(whole !== null));
     looked += batch.length;
     for (const row of rows) {
-      // Someone else's text is passed over before its words are decoded, the slow part.
       if (person && !isWith(row, chats, person)) continue;
       const text = textOf(row, chats);
       const said = plainQuotes((text?.text ?? "").toLowerCase());

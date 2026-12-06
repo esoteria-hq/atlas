@@ -1,8 +1,6 @@
 """Settings › Vault over /ws (ws.HANDLERS takes them from VAULT_ANSWERS): the user's Vault
 entries listed, added, edited whole and removed (`store.vault`); a login's password is never
-answered, only replaced. A Vault this Atlas can't open (no key in the key file, or another key)
-is refused as unavailable, never shown empty; one entry that won't open is listed as unreadable,
-for the user to remove. Nothing here logs a value."""
+answered, only replaced."""
 
 from __future__ import annotations
 

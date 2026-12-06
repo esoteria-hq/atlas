@@ -1,6 +1,4 @@
-// Make (FIX-SPEC-R6 S11 to S15; REDESIGN-R6 5): the title, the make box holding focus on arrival,
-// then what Atlas made. While a piece is made the page reads the published files every 3 s (only
-// while the window shows and Make is the page) and once more when the make's task ends.
+// Make: the title, the make box holding focus on arrival, then what Atlas made.
 import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -52,7 +50,6 @@ import { MAKE_READS, type MakeReads, useBrandKit, useServedKinds } from "./serve
 import { type Piece, piecesFrom, waitingMakes } from "./pieces";
 import { sendToPiece, startPiece } from "./start-piece";
 
-/** Words that only a click does on Make (S14, PO safety): said, they are refused. */
 const CLICK_ONLY_WORDS = [
   MAKE_WORDS.remove,
   MAKE_WORDS.removeForGood,
@@ -61,7 +58,6 @@ const CLICK_ONLY_WORDS = [
 ];
 const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive|teach)\b/i;
 
-/** How often the gallery is read while a piece is being made. */
 export const MAKING_EVERY_MS = 3_000;
 
 export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
@@ -71,7 +67,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const offline = useStore(useReach().$reach) === "offline";
   const modelOff = useModelOff();
   const now = useNow(60_000);
-  // N-5 condition 2: `Tool` is listed only when the profile has its skill, enabled, unbroken.
   const toolOffered = (useSkills().data ?? []).some(
     (skill) => skill.name === TOOL_SKILL && skill.enabled === true && skill.problem === null,
   );
@@ -90,19 +85,15 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const published = read.data?.files ?? [];
   const pieces = piecesFrom(published, madeHere);
   const waiting = waitingMakes(madeHere, published);
-  // Makes whose task ended with no file: an answer now, no longer being made.
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set());
-  // Makes whose chat waits on the user's answer or yes: neither made nor ended until they give it.
   const asking = useSessionsWaitingOnUser(
     waiting.flatMap((made) => (made.session && !made.failed ? [made.session] : [])),
   );
   const making = waiting.filter(
     (made) => !made.failed && !ended.has(made.id) && !(made.session && asking.has(made.session)),
   );
-  // The opened piece is the page's kept place (KEEPS_ITS_PLACE), not the URL (S13).
   const navigator = useNavigator();
   const openId = useStore(navigator.$nav).view?.piece || null;
-  // C1-R6: a project's site view holds Make's place as a piece does (Builder B draws it).
   const siteId = useStore(navigator.$nav).view?.site || null;
   const site = useSite(siteId);
   const opened = openId ? (pieces.find((piece) => piece.id === openId) ?? null) : null;
@@ -112,7 +103,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       ? selected
       : (opened?.versions[0]?.id ?? null);
   const shownFile = opened?.versions.find((one) => one.id === shownId) ?? null;
-  // The open piece or site is no step of the history: the bar's Back closes it, as the × does.
   const make = areaLabel("make");
   const openFace = opened?.versions[0];
   useScreenMeta(
@@ -122,22 +112,16 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         ? { crumbs: [[make], [siteId]], back: () => closeSite(siteId) }
         : { crumbs: [[make]] },
   );
-  // A change asked of the open piece: its chat, and how many versions it had then.
   const [changing, setChanging] = useState<{ session: string; count: number } | null>(null);
-  // The part of the open Canvas the user pointed at (S34): pinned to the box, sent with the next
-  // words as `canvas_selection`, then let go.
   const [picked, setPicked] = useState<CanvasSelection | null>(null);
   const change = useChangeWatch(changing?.session ?? null);
   if (changing && opened && opened.versions.length > changing.count) {
-    // The new version arrived: it is the one shown.
     setChanging(null);
     setSelected(opened.versions[0]?.id ?? null);
   } else if (changing && change === "ended") setChanging(null);
   const scrollAt = useRef(0);
   const galleryRead: GalleryRead = read.isError ? "failed" : read.isPending ? "loading" : "ready";
 
-  // Make is the one page besides a chat whose field holds focus at rest (S11), and picked again in
-  // the rail it takes it back there, as a chat's composer does (`nav.opened`).
   const reopened = useStore(navigator.$nav).opened;
   useEffect(() => {
     const active = document.activeElement;
@@ -146,7 +130,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     field.current?.focus({ preventScroll: true });
   }, [reopened]);
 
-  // Quiet when unseen: read every 3 s only while something is made and the window shows.
   const { refetch } = read;
   const reading = making.length > 0 || !!changing;
   useEffect(() => {
@@ -156,7 +139,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   }, [reading, refetch]);
 
-  // A make that ended with nothing is let go when the user leaves the page (S12).
   const leaving = useRef<{ ended: ReadonlySet<string>; waiting: readonly MadeHere[] }>({
     ended,
     waiting,
@@ -178,7 +160,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     setEnded((was) => new Set([...was, id]));
   };
 
-  /** C1-R6: words said in a site view go to its newest job's chat, as a follow-up from the chat. */
   const changeSite = (text: string): boolean => {
     const job = site ? newestOf(site) : null;
     if (!job || !sendToPiece({ engine }, job.session_id, text.trim(), () => undefined))
@@ -190,9 +171,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const start = () => {
     if (opened) return changeOpened();
     if (site) return changeSite(words);
-    // C1-R2: `Tool` starts a chat with its sentence and the words, and goes there. A tool is built
-    // by a job that publishes no piece, so no making tile and no made-here record. Starting sends
-    // nothing to anyone and posts nothing anywhere (N-5 condition 3).
     if (sentenceKind(kind)) {
       if (!startSession(chat, navigator, askOf(kind, words))) return;
       setWords("");
@@ -208,8 +186,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     references.clear();
   };
 
-  // Words said over the window that are no phrase go to Make (S14): to the open piece's chat, else
-  // they start a piece of any kind. A click alone deletes, saves to a drive or teaches.
   useConversationTarget("page", (said) => {
     if (CLICK_ONLY.test(said.trim())) return { refused: MAKE_WORDS.needsAClick };
     if (offline || modelOff) return false;
@@ -255,7 +231,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       : []),
   ]);
 
-  /** Teach puts the start of the ask in the box, kind Anything, for the user to finish (S15). */
   const teach = () => {
     setKind(ANY);
     setWords(MAKE_WORDS.teachStarts);
@@ -267,7 +242,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   };
 
-  /** Try again puts the same words back in the box; it never sends. */
   const tryAgain = (made: MadeHere) => {
     setKind(kindById(made.kind, kinds));
     setRatio(RATIOS.find((one) => one === made.ratio) ?? DEFAULT_RATIO);
@@ -275,7 +249,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     field.current?.focus();
   };
 
-  /** The words go to the open piece's chat; about an older version, they name it first. */
   const changeOpened = () => {
     const face = opened?.versions[0];
     const shown = opened?.versions.find((one) => one.id === shownId);
@@ -287,7 +260,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     setPicked(null);
   };
 
-  /** A reply key in the open Canvas: its words go to the piece's chat, as words said do (S34). */
   const replyFromCanvas = (text: string) => {
     const face = opened?.versions[0];
     if (!opened || !face) return;
@@ -302,7 +274,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     navigator.remember({ piece: piece.id });
   };
 
-  /** Back to the gallery at the same place, with focus and the raise on `focusId`'s tile. */
   const close = (focusId: string | null = openId) => {
     navigator.remember({ piece: "" });
     setChanging(null);
@@ -313,8 +284,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         ? document.querySelector<HTMLElement>(`[data-piece="${CSS.escape(focusId)}"]`)
         : null;
       tile?.focus({ preventScroll: true });
-      // F6: the gallery's place is set after focus lands, and held one frame more, so a tile out of
-      // view there is focused where it is and the gallery does not move to it.
       const place = () => {
         if (main && main.scrollTop !== scrollAt.current) main.scrollTop = scrollAt.current;
       };
@@ -323,7 +292,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   };
 
-  /** Back to the gallery with focus on the project's tile. */
   const closeSite = (name: string) => {
     navigator.remember({ site: "" });
     nextFrame(() =>
@@ -400,13 +368,11 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           onTryAgain={tryAgain}
         />
       )}
-      {/* The brand kit's read is the engine's (V35): until it lands, the Teach row. */}
       {!opened && !siteId && <YourLook kit={kit} onTeach={teach} disabled={offline || modelOff} />}
     </Page>
   );
 }
 
-/** The page's line while a piece is made: the orb at work beside one sentence. */
 function MakingLine({ text }: { text: string }) {
   return (
     <div className="flex min-h-12 items-center gap-3" role="status">
@@ -418,8 +384,6 @@ function MakingLine({ text }: { text: string }) {
   );
 }
 
-/** How a change asked of an open piece goes: its chat's task, read every second while it does;
- * "ended" once the task was seen working and has stopped. */
 function useChangeWatch(session: string | null): "none" | "working" | "ended" {
   const tasks = useTasks({ sessionId: session, running: !!session });
   const all = tasks.data?.tasks ?? [];

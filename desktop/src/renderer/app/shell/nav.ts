@@ -7,15 +7,12 @@ import type { IconName } from "../../components/icon";
 import type { PageView } from "../window-pages";
 import { AREAS, type Area, BUSINESS, DRAWN } from "../work/areas";
 
-/** Every place the window can go, each added by the `page.ts` that draws it, so a new page edits
- * no list here (`app/window-pages.ts`):
- * `declare module "../shell/nav" { interface Places { calendar: typeof pages.calendar } }`.
- * The index holds every place to a page, so tsc fails one added as anything else in its file. */
+/** Every place the window can go, each added by the `page.ts` that draws it:
+ * `declare module "../shell/nav" { interface Places { calendar: typeof pages.calendar } }`. */
 export interface Places {
   [id: string]: PageView;
 }
 
-/** The ids the files add, without the index. */
 export type Section = keyof {
   [K in keyof Places as string extends K ? never : number extends K ? never : K]: Places[K];
 };
@@ -26,7 +23,6 @@ export interface Destination {
   icon: IconName;
 }
 
-/** The rail's first group, the day: Home and Needs you. */
 export const DAY: readonly Destination[] = [
   { section: "home", label: "Home", icon: "home" },
   { section: "approvals", label: "Needs you", icon: "yes" },
@@ -48,7 +44,6 @@ export const WORK: readonly Destination[] = [
   ...DRAWN.filter((area) => !BUSINESS.includes(area)),
 ].map(areaPlace);
 
-/** The rail's records, under the Work row: the user's own. */
 export const RECORDS: readonly Destination[] = [
   { section: "calendar", label: "Calendar", icon: "cal" },
   { section: "rolodex", label: "Rolodex", icon: "people" },
@@ -60,9 +55,10 @@ export const RECORDS: readonly Destination[] = [
  * rail. */
 export const PAGES: readonly Destination[] = [...DAY, WORK_PAGE, ...WORK, ...RECORDS];
 
-/** The Go keys (S3, R158): fixed by the table's order over every area, drawn or not, so a key
- * never moves when an area is drawn. Index 0 to 9 is ⌘1 to ⌘9, then ⌘0. An area that is not
- * drawn keeps its key and has no item: its key does nothing. */
+/**
+ * The Go keys, fixed over every area, drawn or not, so a key never moves: index 0 to 9 is ⌘1 to ⌘9,
+ * then ⌘0.
+ */
 export const GO_KEYS: readonly { section: Section; key: string; drawn: boolean }[] = [
   ...DAY.map((page) => ({ section: page.section, drawn: true })),
   ...AREAS.map((area) => ({ section: area.id, drawn: area.rail })),
@@ -71,7 +67,6 @@ export const GO_KEYS: readonly { section: Section; key: string; drawn: boolean }
   .slice(0, 10)
   .map((place, i) => ({ ...place, key: String((i + 1) % 10) }));
 
-/** The View menu's Go items (S3): each drawn page with its rail word and its fixed key. */
 export const GO_MENU: readonly GoItem[] = GO_KEYS.flatMap((place) => {
   const page = PAGES.find((each) => each.section === place.section);
   const { section } = place;
@@ -80,15 +75,12 @@ export const GO_MENU: readonly GoItem[] = GO_KEYS.flatMap((place) => {
     : [];
 });
 
-/** The account row's menu, under the account line: What Atlas did, Connectors and Settings, the
- * pages the user opens less often than the rail's, kept off its rows so the chats have its room. */
 export const ACCOUNT_MENU: readonly Destination[] = [
   { section: "trail", label: "What Atlas did", icon: "layers" },
   { section: "connectors", label: "Connectors", icon: "plug" },
   { section: "settings", label: "Settings", icon: "gear" },
 ];
 
-/** Pages not in the rail that ⌘K goes to. */
 export const ELSEWHERE: readonly Destination[] = [
   { section: "documents", label: "Documents", icon: "doc" },
   { section: "memory", label: "What Atlas knows", icon: "book" },
@@ -97,7 +89,6 @@ export const ELSEWHERE: readonly Destination[] = [
 /** Every page ⌘K can go to, rail or not. It holds no area whose `rail` is false (R158). */
 export const EVERY_PAGE: readonly Destination[] = [...PAGES, ...ACCOUNT_MENU, ...ELSEWHERE];
 
-/** Screens not in the rail, by the word their crumbs use. */
 const OFF_RAIL: Partial<Record<Section, string>> = {
   approvals: "Needs you",
   session: "Session",
@@ -125,11 +116,9 @@ export const TAKEOVERS: readonly Section[] = [
   "connectElsewhere",
 ];
 
-/** Pages that keep their place (the tab, what was typed in Find, focus) while the user opens and
- * closes something inside them; every other page starts afresh on each visit. */
+/** Pages that keep their place while the user opens and closes something inside them. */
 export const KEEPS_ITS_PLACE: readonly Section[] = ["trail", "settings", "make"];
 
-/** A screen reached from a rail page lights that page in the rail. */
 export const RAIL_PARENT: Partial<Record<Section, Section>> = {
   documents: "home",
   memory: "settings",
@@ -140,7 +129,6 @@ export const RAIL_PARENT: Partial<Record<Section, Section>> = {
   topic: "rolodex",
 };
 
-/** The product's word for a screen, as crumbs say it. */
 export function sectionLabel(section: Section): string {
   const page = EVERY_PAGE.find((d) => d.section === section);
   return page?.label ?? OFF_RAIL[section] ?? section;

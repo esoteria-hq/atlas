@@ -1,5 +1,5 @@
-"""The rail's mark for a session whose job waits on a helper job: the helper's wait on the rep is
-the session's."""
+"""The rail's mark for a session whose job waits on a helper job: the helper's wait on the user
+is the session's."""
 
 import sqlite3
 from contextlib import closing
@@ -36,7 +36,6 @@ def test_a_job_waiting_on_a_helper_that_waits_on_the_rep_needs_the_rep() -> None
 
 
 def test_a_chat_whose_only_waiting_card_is_set_aside_needs_nothing_until_it_comes_back() -> None:
-    # Live 2026-10-20 a chat read "needs you" with its one card set aside with Not now.
     from atlas.store import approval_attention, approvals
 
     with closing(connect()) as database:
@@ -59,7 +58,6 @@ def test_a_chat_whose_only_waiting_card_is_set_aside_needs_nothing_until_it_come
 
         approval_attention.set_aside(database, card.id, until=10_000)
         assert chat_turns.marks(database, now=5) == {}
-        # Its morning came: it needs the rep again, before anything wakes it.
         assert chat_turns.marks(database, now=10_000) == {"one": "needs_you"}
 
         approval_attention.back_now(database, card.id, 5)
@@ -67,7 +65,6 @@ def test_a_chat_whose_only_waiting_card_is_set_aside_needs_nothing_until_it_come
 
 
 def test_a_chat_whose_question_is_set_aside_needs_nothing_until_its_morning() -> None:
-    # Live 2026-10-20 a chat kept "needs you" after its question was set aside with Not now.
     from atlas.store import execution_attention
 
     with closing(connect()) as database:

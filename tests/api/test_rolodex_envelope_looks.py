@@ -1,7 +1,4 @@
-"""What the envelope reader keeps across connecting again and long gaps: a read back cut short by
-connecting again still reaches three years back; a meeting held while nothing looked for over a
-week is still kept; a look reads only what came since the last; and a meeting the user declined
-is no meeting with its guests."""
+"""What the envelope reader keeps across connecting again and long gaps."""
 
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -50,8 +47,6 @@ def test_connecting_again_before_the_read_back_ends_still_reads_the_older_mail(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The account connected again (a product ticked, a sign-in renewed) while its mail is still
-    read back: the read back goes on to three years back, not to the newest email kept."""
     start = datetime(2026, 10, 8, 0, 0, tzinfo=UTC)
     fake_google.mailbox("dana@example.com").add(
         *(
@@ -67,14 +62,13 @@ def test_connecting_again_before_the_read_back_ends_still_reads_the_older_mail(
     )
     passes = envelope_passes(monkeypatch)
     connect_google(rpc, browser, fake_google, "dana@example.com")
-    # The first page of 100 is kept; Gmail's quota (600 a minute) holds the next for 10 seconds.
+    # Gmail's quota (600 a minute) holds the next page for 10 seconds.
     wait_until(lambda: rows("SELECT count(*) FROM rolodex_items") == [(100,)])
 
     clock.now += timedelta(seconds=1)
     connect_google(rpc, browser, fake_google, "dana@example.com")
     assert rows(MAIL_READ_BACK) == [(0,)]
 
-    # The read back begins again from the newest page, which holds the next one in turn.
     clock.now += timedelta(minutes=1)
     passes.wait()
     clock.now += timedelta(minutes=1)
@@ -96,7 +90,7 @@ def test_a_meeting_held_while_nothing_looked_for_ten_days_is_kept(
         Event("demo", "Demo with Priya", held, held + timedelta(hours=1), attendees=guests)
     )
 
-    later = datetime(2026, 10, 19, 3, 0, tzinfo=UTC)  # ten days on, nothing looked meanwhile
+    later = datetime(2026, 10, 19, 3, 0, tzinfo=UTC)
     clock.now = later
 
     wait_until(lambda: looked_at_least(later))
@@ -106,8 +100,6 @@ def test_a_meeting_held_while_nothing_looked_for_ten_days_is_kept(
 def test_a_look_with_nothing_new_reads_no_old_mail_again(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
-    """A mailbox whose recent mail is all bulk: each look (every 15 minutes) reads from the last
-    look, not from the newest email kept, a month back."""
     mail_from_priya(fake_google, NOW - timedelta(days=40))
     fake_google.mailbox("dana@example.com").add(
         *(
@@ -169,7 +161,6 @@ def test_the_guests_of_a_meeting_the_user_declined_are_no_one_to_read(
 def test_a_guest_the_calendar_names_is_kept_by_name(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    """Seen live 2026-11-16: Rahul, on the invitation alone, was filed under his address."""
     fake_google.calendar("dana@example.com").add(
         Event(
             "review",

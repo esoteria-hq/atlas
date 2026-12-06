@@ -1,4 +1,4 @@
-"""Fresh rep direction is accepted during sign-in without handing the private Screen back."""
+"""Fresh user direction is accepted during sign-in without handing the private Screen back."""
 
 import time
 
@@ -51,7 +51,6 @@ def test_rep_can_correct_a_sign_in_wait_without_releasing_private_control(
     assert task["id"] == waiting["id"]
     said = [body for body in fake_openai.requests if chat(body)][-1]
     assert "Use public information instead" in str(conversation(said))
-    # The chat asked for the Screen: its own task is the one held.
     assert (
         fake_cloud_computer.controls.holder_of(waiting["id"]) == "rep"
     )  # allow-word: rep - its word

@@ -189,7 +189,6 @@ it("leaves an interrupted take alone when its saved details are in another shape
   }
 });
 
-/** An outbox whose registration and audio upload the test decides, with recordings already saved. */
 async function saved(ids: string[]) {
   const directory = await mkdtemp(join(tmpdir(), "atlas-meeting-line-"));
   const register = vi.fn<(server: unknown, params: { recording_id: string }) => Promise<unknown>>(

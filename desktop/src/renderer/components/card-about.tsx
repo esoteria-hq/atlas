@@ -1,5 +1,4 @@
-// A card's about line: where an Atlas card's work came from, in a few words, with Open to its app
-// item in its app.
+// A card's about line: where an Atlas card's work came from, with Open to its app item in its app.
 import type { ReactNode } from "react";
 import type {
   CardAbout,
@@ -13,13 +12,8 @@ import type {
 export type CardFrom = Pick<ExecutionCard, "about" | "origin"> &
   Partial<Pick<ExecutionCard, "estimate">>;
 
-/** What a card's about line reads: where it came from, and what started its work when that is
- * known. */
 export type AboutOf = { about?: CardAbout | null; origin?: ExecutionOrigin };
 
-/** Where work of each origin came from, in a few words, when neither its routine nor its app item
- * names it: every origin says something, so no Atlas card's top line is a lone icon (live
- * 2026-11-07, Atlas's own check). A new origin fails the typecheck until it has its words. */
 const ORIGIN_WORDS: Record<ExecutionOriginKind, string> = {
   routine: "A routine",
   rep: "Your ask", // allow-word: rep (the stored origin kind)
@@ -29,10 +23,8 @@ const ORIGIN_WORDS: Record<ExecutionOriginKind, string> = {
   connection: "Your apps",
 };
 
-/** The about line's words, the one builder both its forms read: where the card came from, in a
- * few words, never a sentence (live 2026-10-22: an issue's whole title ran the line off the card).
- * The user's routine by its name; the app item by its app and short reference ("Linear · ESO-92"),
- * with Open, its whole title on hover; else its origin's words (`ORIGIN_WORDS`). */
+/** The about line's words, which both its forms read: a few words, never a sentence; the user's
+ * routine by its name, the app item by its app and short reference, else its origin's words. */
 export function aboutSaid(about?: CardAbout | null, origin?: ExecutionOriginKind) {
   const routine = about?.routine ? `${about.routine} routine` : null;
   const item = about?.item;
@@ -44,7 +36,6 @@ export function aboutSaid(about?: CardAbout | null, origin?: ExecutionOriginKind
     : null;
 }
 
-/** Where an Atlas card's work came from, with Open to its app item in its app. */
 export function aboutLine(about?: CardAbout | null, origin?: ExecutionOriginKind): ReactNode {
   const said = aboutSaid(about, origin);
   if (!said) return null;
@@ -60,7 +51,6 @@ export function aboutLine(about?: CardAbout | null, origin?: ExecutionOriginKind
         </span>
       )}
       {link && (
-        // Main opens it in its app or the user's browser (windows.ts), never in this window.
         <a
           href={link}
           target="_blank"
@@ -75,9 +65,8 @@ export function aboutLine(about?: CardAbout | null, origin?: ExecutionOriginKind
   );
 }
 
-/** A row opened in place (Home's Today's output) keeps its card's way to the app item the work came
- * from: the about line, said again only when it carries that item's Open; the row says it in words
- * alone. */
+/** A row opened in place keeps its card's way to the app item: the about line, only when it carries
+ * that item's Open. */
 export function CardAboutOpen({ from }: { from: CardFrom }) {
   const said = aboutSaid(from.about, from.origin.kind);
   if (!said?.link) return null;

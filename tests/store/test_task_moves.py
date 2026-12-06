@@ -1,6 +1,5 @@
-"""A task moves only as its declared lifecycle allows (`lifecycles.TASKS`): work the user stopped,
-or that finished, never comes back by a write that didn't look where it stood, and work held for
-its budget belongs to no run (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md)."""
+"""A task moves only as its declared lifecycle allows (`lifecycles.TASKS`,
+docs/adr/2026-11-10-every-lifecycle-is-declared-once.md)."""
 
 import sqlite3
 from collections.abc import Callable, Generator
@@ -39,7 +38,6 @@ def test_work_the_user_stopped_while_it_started_stays_stopped_when_starting_fail
     with closing(connect()) as database:
         task = card_work(database)
         tasks.stop(database, task.id, now=2)
-        # Start-up recovery's start raised after an await the Stop landed during.
         tasks.fail(database, task.id, _COULDNT_START, now=3)
         after = _now(database, task.id)
         assert (after.status, after.stop_requested) == ("stopped", True)
@@ -113,7 +111,6 @@ def _out_of_youtube_quota(database: sqlite3.Connection) -> None:
         "retention_policy: atlas_default\n    retention_review: fixture-only\n    "
         "search_day: 1\n    other_day: 10\n    task_requests: 5\n"
     )
-    # At 120, past the run's minute of lease (`card_work`): it is between turns.
     youtube_quota.reserve(database, "atlas-test", "search", 120)
     youtube_quota.reserve(database, "atlas-test", "search", 120)
 
@@ -130,7 +127,6 @@ def test_work_held_for_its_budget_belongs_to_no_run(
     spend: Callable[[sqlite3.Connection], None], wait: str
 ) -> None:
     with closing(connect()) as database:
-        # Its run's lease has run out, so it is between turns (`task_suspension.suspend_family`).
         task = card_work(database)
         with _spending_for(database, task), pytest.raises(allowances.AllowanceExceeded):
             spend(database)
@@ -138,9 +134,7 @@ def test_work_held_for_its_budget_belongs_to_no_run(
         assert (held.status, held.wait_reason) == ("waiting", wait)
         assert (held.owner, held.lease_until) == (None, 0)
         assert held.epoch > task.epoch
-        # Its card still says why it paused, as the run's end said it before.
         assert stuck_cards.find(database, task.id) is not None
-        # The run that met the budget no longer owns the work: its end changes nothing.
         tasks.finish(database, task, "completed", now=4, result="Done.")
         assert _now(database, task.id).status == "waiting"
 
@@ -149,7 +143,6 @@ def test_work_held_for_its_budget_belongs_to_no_run(
 def test_a_run_that_ends_after_the_user_stopped_its_work_leaves_it_stopped(ending: str) -> None:
     with closing(connect()) as database:
         task = card_work(database)
-        # The user's Stop lands while the run awaits (a source read, a reconciliation).
         tasks.stop(database, task.id, now=2)
         tasks.finish(database, task, cast(tasks.TaskStatus, ending), now=3, result="Late.")
         after = _now(database, task.id)

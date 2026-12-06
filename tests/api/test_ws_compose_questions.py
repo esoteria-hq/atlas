@@ -1,4 +1,4 @@
-"""Asking back over /ws: a Compose run that can't tell what the rep means asks, and stops there."""
+"""Asking back over /ws: a Compose run that can't tell what the user means asks, and stops there."""
 
 from contextlib import closing
 
@@ -43,7 +43,6 @@ def test_a_run_that_asks_sends_the_questions_and_makes_no_further_model_call(
 
     events = _press(rpc, "reply to Priya")
 
-    # The capsule hears no words as they stream and no steps: the questions, then the ending.
     assert [event["type"] for event in events] == [
         "status_line.set",
         "questions.asked",
@@ -120,7 +119,6 @@ def test_questions_out_of_shape_are_refused_and_the_run_goes_on(
     assert len(fake_openai.requests) == 2
 
 
-# A question is always a card of options (`api/question_notes.py`): no text or file kind.
 @pytest.mark.parametrize(
     ("asked", "kind"),
     [({"question": "Which year?", "options": ["2026", "2027"]}, "choice")],
@@ -148,7 +146,6 @@ def test_compose_and_chat_offer_durable_clarification(fake_openai: FakeOpenAI, r
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
     pressed, chatted = ([tool["name"] for tool in r["tools"]] for r in fake_openai.requests)
-    # Compose asks in its conversation; a chat asks with SendToUser's widget.
     assert "AskUserQuestion" in pressed
     assert "AskUserQuestion" not in chatted and "SendToUser" in chatted
 

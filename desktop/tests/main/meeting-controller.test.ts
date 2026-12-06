@@ -1,4 +1,4 @@
-// A calendar reminder or detected call offers recording; only the rep's positive choice captures.
+// A calendar reminder or detected call offers recording; only the user's positive choice captures.
 import { describe, expect, it, vi } from "vitest";
 import { MeetingController, type MeetingPorts } from "../../src/main/meetings/controller";
 import { RecorderStopUnconfirmed } from "../../src/main/meetings/stop-recorder";
@@ -6,9 +6,7 @@ import type { CaptureWarning } from "../../src/main/meetings/capture";
 import type { Meeting } from "../../src/contract/generated";
 import { micNeeded, recordingFrom } from "../../src/shared/meeting-words";
 
-/** What a recording refused for the microphone says, on this computer. */
 const MIC = micNeeded(process.platform);
-/** What a recording that started says, on this computer. */
 const RECORDING = recordingFrom(process.platform);
 
 const call: Meeting = {
@@ -65,7 +63,7 @@ describe("meeting recording", () => {
     expect(ports.capture).not.toHaveBeenCalled();
     await controller.answer(false);
     controller.tick([call], "google-meet");
-    expect(ports.show).toHaveBeenCalledTimes(2); // offer, hidden
+    expect(ports.show).toHaveBeenCalledTimes(2);
     expect(ports.capture).not.toHaveBeenCalled();
   });
   it("joins and records only on consent, then finalizes exactly once on Stop", async () => {
@@ -92,13 +90,12 @@ describe("meeting recording", () => {
   });
   it("a reminder that ran out unanswered asks once more as the meeting starts (live-test-fixes 25)", async () => {
     const { controller, ports, move } = rig();
-    // Two minutes ahead, as the reminder comes.
     const soon = { ...call, start: "2026-10-10T09:01:00Z" };
     controller.tick([soon], null);
     expect(controller.offer?.meeting?.id).toBe("buyer");
     move(61_000);
     controller.tick([soon], null);
-    expect(controller.offer).toBeNull(); // ran out, and not again before the start
+    expect(controller.offer).toBeNull();
     move(30_000);
     controller.tick([soon], null);
     expect(controller.offer).toBeNull();
@@ -112,7 +109,7 @@ describe("meeting recording", () => {
     controller.tick([soon], null);
     move(60_000);
     controller.tick([soon], null);
-    expect(controller.offer).toBeNull(); // the second running out is Not now
+    expect(controller.offer).toBeNull();
     expect(ports.capture).not.toHaveBeenCalled();
   });
   it("a meeting cancelled after its reminder ran out isn't asked about again", () => {
@@ -221,7 +218,6 @@ it("respects Stop after a manual recording adopts a detected call", async () => 
 });
 
 describe("what the rep sees of a recording", () => {
-  /** What the capsule was left resting on: a check-in (by its hours), or null to close. */
   const rests = (ports: MeetingPorts) =>
     vi
       .mocked(ports.rest)
@@ -235,7 +231,6 @@ describe("what the rep sees of a recording", () => {
       .mocked(ports.show)
       .mock.calls.flatMap(([view]) => (view.kind === "notice" ? [view.text] : []));
 
-  /** A take the test ends itself, and whose save it decides. */
   function liveTake(on: ReturnType<typeof rig>, saved = true) {
     let end: () => void = () => undefined;
     let warn: (warning: "mic_silent" | "capture_stalled") => void = () => undefined;

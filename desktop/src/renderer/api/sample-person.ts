@@ -1,5 +1,4 @@
-// Sample reminders on people for development (see sample.ts), which last until a reload: they come
-// with proactivity. The records and every change on them are the engine's (person.*, label.*).
+// Sample reminders on people for development (see sample.ts), lasting until a reload.
 import type { PersonReminder, ReminderAsk } from "./person";
 
 const dayOf = (days: number) => {

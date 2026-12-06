@@ -1,4 +1,4 @@
-"""Bounded workflow choices retain exact captured identities behind unique rep-facing labels."""
+"""Bounded workflow choices retain exact captured identities behind unique user-facing labels."""
 
 import json
 import sqlite3

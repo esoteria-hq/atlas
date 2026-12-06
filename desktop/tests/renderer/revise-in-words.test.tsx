@@ -1,7 +1,4 @@
-// Changing a draft in words (brand v5 ticket 05): "make it shorter" spoken over Atlas, or the lit
-// card's hint clicked, asks the engine to rewrite the card (approval.revise); the card says what
-// was heard while Atlas works, then shows the new version, still waiting, with Undo
-// (approval.revise_undo). Nothing is ever sent by a change in words.
+// Changing a draft in words.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -53,8 +50,6 @@ const EMAIL: ApprovalCard = {
 
 const byId = (id: string) => WAITING.find((card) => card.id === id) as ApprovalCard;
 
-/** Opens Approvals with these cards waiting; `say` is the rep saying `words` over the window,
- * which the engine reads as the change `change`. */
 async function openWith(cards: ApprovalCard[]) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
@@ -115,8 +110,6 @@ describe("a change in words", () => {
     expect(engine.decisions).toMatchObject([]);
   });
 
-  // Live 2026-10-22 the user chose no key for a change in words: the card's say line, whose
-  // “Make it shorter” and “Change it” were clicks, is gone, and saying it is the way.
   it("offers no click for a change in words; the card's keys are its own", async () => {
     const { card } = await openWith([EMAIL]);
     expect(within(card).queryByRole("button", { name: /Make it shorter|Change it/ })).toBeNull();

@@ -281,8 +281,6 @@ def _listed(
 
 
 def _cards(profile: trace_profiles.Profile, *, days: int, now: float) -> str:
-    """The profile's Cards log over the last `days` days, in its user's time zone (UTC for
-    another profile's, as the rest of `atlas trace` reads)."""
     zone = (None if profile.other else config.rep_timezone()) or UTC
     lines = cards_log.lines(profile.database, now - days * cards_log.DAY, now + 1)
     head = f"# Cards log: the last {cards_log_view.days(days)}, times in {zone}\n\n"
@@ -294,9 +292,6 @@ _EVALS = Path(__file__).resolve().parents[1] / "evals"
 
 
 def _misses(profile: trace_profiles.Profile, args: argparse.Namespace, *, now: datetime) -> str:
-    """The profile's misses over the last `--days` days, written as noise-eval cases to `--out`;
-    nothing is written when there is none. trace_misses reads the Decision model's words, which
-    load the engine's tools, so only this command loads it."""
     from atlas import trace_misses
 
     zone = (None if profile.other else config.rep_timezone()) or UTC
@@ -317,7 +312,6 @@ def _misses(profile: trace_profiles.Profile, args: argparse.Namespace, *, now: d
 
 
 def _at_least_one(text: str) -> int:
-    """A `--limit`: a whole number, 1 or more."""
     try:
         limit = int(text)
     except ValueError:

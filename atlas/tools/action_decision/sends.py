@@ -31,7 +31,6 @@ from atlas.tools.registry import (
     tools_where,
 )
 
-# A text's draft card, which no account's Drafts off skips (`text_allowances`).
 TEXT = "imessage.send"
 
 
@@ -55,7 +54,6 @@ def _makes_drafts(tool: Declaration) -> bool:
     return tool.drafts is not None
 
 
-# Comments on what other people see: a Linear issue, a Figma file.
 _COMMENTS = frozenset({"CreateLinearComment", "CreateFigmaComment"})
 
 
@@ -76,8 +74,6 @@ def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False)
         or levels.needs_approval(context)
     ):
         return False
-    # A website send is always held for review at dispatch (`action_context`), so only the other
-    # cards read whether this call must be reviewed.
     if kind != "browser.send" and levels.waits_on_its_card(context):
         return False
     if kind in draft_sends():
@@ -156,11 +152,8 @@ def later_user_direction(card: Card, context: ToolContext) -> bool:
 
 
 def changed_draft_needs_review(card: Card, context: ToolContext, allowed: Allowed) -> bool:
-    """An ordinary direct send cannot turn a different waiting draft into permission.
-
-    The user's explicit send policy and a decided action retain their existing precedence.
-    Call only after the ordinary action decision's authorization, never instead of its floor.
-    """
+    """An ordinary direct send cannot turn a different waiting draft into permission. Call only
+    after the ordinary action decision's authorization, never instead of its floor."""
     if not sent_directly(card.kind, context) or context.run.decided_card:
         return False
     if allowed.by in {"rule", "always_allow", "allowed_once"} or _drafts_off(card, context):
@@ -180,8 +173,8 @@ def changed_draft_needs_review(card: Card, context: ToolContext, allowed: Allowe
 
 def reaches_people(card: Card) -> bool:
     """Whether `card` is one whose action reaches people: a draft card (an email, Slack message or
-    text), a website send, an invitation telling guests, or a comment on a shared issue or file.
-    A block or a retry brings the user that card itself, never an Auto Review card."""
+    text), a website send, an invitation telling guests, or a comment on a shared issue or file. A
+    block or a retry brings the user that card itself, never an Auto Review card."""
     return (
         card.kind in direct_sends()
         or card.kind == "browser.send"
@@ -190,7 +183,6 @@ def reaches_people(card: Card) -> bool:
 
 
 def _text_allowed(payload: JsonObject, context: ToolContext) -> bool:
-    """Whether the user's text settings let a floor-cleared text go without a card."""
     to = payload.get("to")
     return text_allowances.without_asking(context.database) or (
         isinstance(to, str) and text_allowances.allowed(context.database, to)

@@ -1,7 +1,4 @@
-"""The user makes the Round's work theirs, kept on the work: Try again, Resume or Bring back on a
-Round item's check (`next_checks.run_now`, `resume`) and their answer in one of its checks make
-the item's later checks theirs; their edit of a routine the Round set up lets its runs read money
-apps and changes nothing else of it; their Run now reads
+"""The user makes the Round's work theirs, kept on the work
 (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import sqlite3
@@ -33,7 +30,7 @@ def test_the_users_press_or_answer_on_a_round_items_check_makes_its_later_checks
     check = check_fires(database, item_id, wake_up)
     assert round_started.by_the_round(database, check)
 
-    if press == "try again":  # Bring back on a stopped card runs the same look now.
+    if press == "try again":
         next_checks.run_now(database, item_id, "The user pressed Try again.", NOW)
     elif press == "resume":
         database.execute("UPDATE open_items SET monitoring='paused' WHERE id=?", (item_id,))
@@ -80,13 +77,10 @@ def test_editing_a_round_routine_changes_nothing_else_of_it(database: sqlite3.Co
     round_started.routine_adopted(database, routine.id)
     run = ran(database, routine, "scheduled:1")
 
-    # Its origin and the task it continues stay Atlas's, so its runs keep Auto Review's "Atlas
-    # started this" posture (`Run.atlas_own`) ...
     assert routines.made_by(database, routine.id) == made
     assert made is not None and made.origin == "atlas_initiated"
     assert made.continues_task_id == wake_up.id
     assert execution_cards.atlas_initiated(database, run.id)
-    # ... and it still stops when its Open item closes.
     item = open_items.get(database, item_id)
     assert item is not None
     paid = replace(item, status="fulfilled")

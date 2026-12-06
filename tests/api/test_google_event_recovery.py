@@ -33,8 +33,6 @@ def result(model: FakeOpenAI, title: str, evidence: str) -> None:
                 "open_item": an_open_item("item: " + title, title),
             },
         ),
-        # The Coordinator reads each change's words too (issue 05 of the 2026-11-03 verification),
-        # so the result is the looking run's, never the Coordinator's.
         when=lambda request: (
             evidence in str(request.get("input")) and not is_coordinator_call(request)
         ),

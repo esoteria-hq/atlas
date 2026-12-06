@@ -58,17 +58,13 @@ class VisualInputs:
         try:
             return await self._run(action, attempt=attempt)
         finally:
-            # Even a lost initial hover reply consumes this input attempt's authority.
             self._pixels.clear()
 
     async def click(
         self, request: BrowserPixelRequest, fence: int, validate: Callable[[], None]
     ) -> Page:
-        """Consume one checked visual receipt, dispatch once and observe page/tab/transfer outcomes.
-
-        Rich pointer variants retain original node identity through each press. Scope/control
-        checks precede input; release drains even when the caller is cancelled repeatedly.
-        """
+        """Consume one checked visual receipt, dispatch once and observe page/tab/transfer outcomes;
+        release drains even when the caller is cancelled repeatedly."""
         before = {row.id for row in self._transfers.status().downloads if row.state == "completed"}
         downloads: list[DownloadOutcome] = []
         new_tabs: list[Tab] = []
@@ -203,11 +199,7 @@ class VisualInputs:
         self, request: BrowserGestureRequest, fence: int, validate: Callable[[], None]
     ) -> Page:
         """Consume one complete checked path and release before any outcome/cancellation returns.
-
-        Picture checks precede pressing; expected canvas/slider updates may then change pixels.
-        Every subsequent point retains its root/document, privacy, semantics and authority.
-        Partial or lost effects require inspection, never automatic replay.
-        """
+        Partial or lost effects require inspection, never automatic replay."""
         epoch = self._control_epoch()
         before = {row.id for row in self._transfers.status().downloads if row.state == "completed"}
 

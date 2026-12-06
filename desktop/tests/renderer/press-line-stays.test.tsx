@@ -1,7 +1,4 @@
-// R206 (WALK-B1, W2): a press that failed while Atlas was out of reach said so on its card,
-// "Atlas can't be reached.", and kept saying it beside the bar's offline line and the title row's
-// out-of-date line: the loss said three times. The press's own line now stays 6 s, or until the
-// bar shows the offline line, whichever comes first. Any other line a card answers with stays.
+// A press that failed while Atlas was out of reach says so once, not beside the bar's offline line.
 import { act, render, screen } from "@testing-library/react";
 import { atom } from "nanostores";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -18,7 +15,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A card's problem line, in a window whose reach is `$reach`. */
 function drawLine(words: string, $reach = atom<Reach>("reconnecting")) {
   render(
     <ReachContext
@@ -58,8 +54,6 @@ it("never draws it under a bar already saying Atlas is offline", () => {
   expect(line()).toBeNull();
 });
 
-// A card's decision that never left this window (PR #314) says it in its own words, past tense:
-// it is the same lost press, so it leaves on the same clock.
 it("lets a decision's never-sent line go on the same clock", async () => {
   drawLine(NOT_SENT);
   expect(line()).toHaveTextContent(NOT_SENT);

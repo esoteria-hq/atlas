@@ -1,7 +1,5 @@
-"""Researching companies in Clay with the rep's research function, which spends the rep's credits:
-a list's rows put together by company (each company researched once), Clay's balance, a run of
-up to 100 companies started, and its progress and results read
-(.scratch/campaign-connectors/issues/09-find-out-what-clays-api-needs.md)."""
+"""Researching companies in Clay with the user's research function, which spends the user's
+credits."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -13,31 +11,23 @@ from atlas.integrations.errors import ProviderError
 from atlas.integrations.json_shapes import json_list, json_object
 from atlas.store.prospects import ProspectRow
 
-# The most companies one run takes.
 PER_RUN = 100
 
 
 @dataclass(frozen=True)
 class Company:
-    """One company to research, as Clay is asked about it (`item`: Atlas's id for it in a run),
-    and the list's rows at it, which all take its answer."""
-
     item: str
     name: str
     domain: str
     rows: tuple[int, ...]
 
     def asked(self, question: str) -> dict[str, Any]:
-        """The run's item for this company: the research function's three inputs."""
         inputs = {"company_name": self.name, "company_domain": self.domain, "question": question}
         return {"id": self.item, "inputs": inputs}
 
 
 @dataclass(frozen=True)
 class Researched:
-    """What Clay said of one company: its outputs (`answer`, `why`, `source`) when it was
-    researched, else Clay's message for why not."""
-
     item: str
     outputs: dict[str, str] | None
     problem: str = ""
@@ -45,9 +35,6 @@ class Researched:
 
 @dataclass(frozen=True)
 class RunState:
-    """Where a run stands: still running, done with each company's result, or ended in a way
-    Atlas doesn't know (`status` as Clay said it)."""
-
     status: Literal["running", "complete", "other"]
     said: str = ""
     results: tuple[Researched, ...] = ()
@@ -55,15 +42,13 @@ class RunState:
 
 @dataclass(frozen=True)
 class Balance:
-    """The workspace's data credits left, and its actions left when its plan counts them."""
-
     credits: float
     actions: float | None
 
 
 def companies(rows: Sequence[ProspectRow]) -> tuple[list[Company], int]:
-    """`rows` put together by company, in the order their first row comes: by web address, else
-    by name, ignoring case. Also how many rows name no company at all, so can't be researched."""
+    """In the order each company's first row comes, by web address, else by name, ignoring case;
+    also how many rows name no company at all."""
     by_key: dict[str, list[ProspectRow]] = {}
     nameless = 0
     for row in rows:
@@ -87,8 +72,8 @@ def companies(rows: Sequence[ProspectRow]) -> tuple[list[Company], int]:
 
 
 async def balance(reach: Reach) -> Balance:
-    """The rep's Clay balance (free to read). Raises ProviderError (`not_allowed` for a member
-    Clay doesn't show the balance to), httpx errors when Clay doesn't answer."""
+    """Free to read. Raises ProviderError (`not_allowed` for a member Clay doesn't show the
+    balance to), or httpx errors when Clay doesn't answer."""
     answer = await reach.clay().request(reach, "GET", "/credits/balance")
     credits, actions = (
         _number(answer.get("balance")),
@@ -102,9 +87,8 @@ async def balance(reach: Reach) -> Balance:
 async def start_run(
     reach: Reach, function_id: str, question: str, researching: Sequence[Company]
 ) -> str:
-    """Start the rep's research function on up to PER_RUN companies; Clay's id for the run. It
-    spends the rep's credits. Raises ProviderError (Clay refused: nothing ran), httpx errors when
-    Clay doesn't answer: then it may have started, so it is never tried again."""
+    """Spends the user's credits. Raises ProviderError when Clay refused (nothing ran), or httpx
+    errors when Clay doesn't answer: then it may have started, so it is never tried again."""
     if not 1 <= len(researching) <= PER_RUN:
         raise ValueError(f"A Clay run takes 1 to {PER_RUN} companies.")
     body = {"items": [company.asked(question) for company in researching]}
@@ -118,9 +102,8 @@ async def start_run(
 
 
 async def run_state(reach: Reach, run_id: str) -> RunState:
-    """Where Clay's run `run_id` stands, every page of its results read once it is done.
-    Raises ProviderError (also for results that never end: an empty page pointing on, or a
-    cursor already followed), httpx errors when Clay doesn't answer."""
+    """Raises ProviderError (also for results that never end: an empty page pointing on, or a
+    cursor already followed), or httpx errors when Clay doesn't answer."""
     path = f"/routines/run/{run_id}/results"
     results: list[Researched] = []
     cursor: str | None = None

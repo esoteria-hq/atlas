@@ -1,7 +1,4 @@
-// A card the user's own Ask first rule paused (`.scratch/card-parity/issues/05-paused-by-your-rule.md`):
-// every kind shows the rule in a rule box with Edit rule, which opens Settings → Auto-review at
-// that rule; its decline key reads Not now and still sends `dismiss`; it offers no Always allow.
-// Words from the design page.
+// A card the user's own Ask first rule paused.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -167,7 +164,6 @@ const KINDS = [
   ["a website send", WEBSITE],
 ] as const;
 
-/** `card` raised in a chat, as the engine places it. */
 async function inChat(card: ApprovalCard, engine = new FakeEngine()) {
   const page = await openMainWindow({ engine, sources: new FakeSettings().sources });
   await page.user.type(messageBox(), "Follow up with Dana{Enter}");
@@ -184,7 +180,6 @@ async function inChat(card: ApprovalCard, engine = new FakeEngine()) {
   return { ...page, engine, card: shown };
 }
 
-/** `card` waiting on Needs you, as Approvals and Home show it. */
 async function onApprovals(card: ApprovalCard) {
   const engine = new FakeEngine();
   engine.cards.set(card.id, { ...structuredClone(card), place: "approvals" });
@@ -228,7 +223,6 @@ describe("a paused card's Not now, once settled in a chat", () => {
     await user.click(within(card).getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(engine.decisions.at(-1)?.decision).toBe("dismiss"));
 
-    // As the engine settles a pressed dismiss.
     const decided = engine.cards.get("card-1");
     if (!decided) throw new Error("the engine holds no card-1");
     await engineDoes(() => {
@@ -288,7 +282,6 @@ describe("Edit rule", () => {
       engine.cards.set(HELD.id, { ...structuredClone(HELD), place: "approvals" });
       const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
       if (readBefore) {
-        // The rules then show at once when Edit rule opens Settings.
         await settingsTo(user, "Auto-review");
         await screen.findByRole("table", { name: "Your rules" });
       }

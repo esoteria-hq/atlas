@@ -31,13 +31,11 @@ def test_a_card_withdrawn_before_the_upgrade_keeps_why_after_it(tmp_path: Path) 
         problems = {
             "expired": EXPIRED.format(tool="crm_change"),
             "mac": UNANSWERED_ON_THE_MAC,
-            # The release before's words; today's name the user's computer.
             "app": "The request to use Numbers on the user's Mac went unanswered, so nothing ran.",
             "cancelled": INTERRUPTED.format(tool="crm_change"),
             "withdrawn": "Atlas stopped this work.",
             "expired after": EXPIRED.format(tool="crm_change"),
         }
-        # Written as the release before wrote them, without today's columns.
         made = {
             name: create_legacy_card(
                 database,
@@ -55,7 +53,6 @@ def test_a_card_withdrawn_before_the_upgrade_keeps_why_after_it(tmp_path: Path) 
         for name, problem in problems.items():
             dismiss_legacy_card(database, made[name].id, now=2, problem=problem)
         dismiss_legacy_card(database, made["denied"].id, now=2, by="pressed")
-        # As the release before kept an expiry: when, with no wait.
         expire = "INSERT OR IGNORE INTO card_expiries (card_id, expired_at) VALUES (?, 2)"
         for name in ("expired", "mac", "app"):
             database.execute(expire, (made[name].id,))

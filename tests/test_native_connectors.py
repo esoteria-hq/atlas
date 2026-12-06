@@ -1,6 +1,5 @@
-"""The native connectors' entries agree with what reads them: the wire names each one, and each app
-of the apps table, by how it connects; and a native connector that signs in with no sign-in, or
-has no clients, fails as the engine starts, naming it."""
+"""The native connectors' entries agree with what reads them, and a broken one fails as the
+engine starts, naming it."""
 
 import importlib
 from dataclasses import replace

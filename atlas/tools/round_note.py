@@ -1,8 +1,5 @@
 """The `WriteRoundNote` tool: how a round ends, leaving what it went over and anything for the next
-round, which opens with it. The apps it names as gone over (among those the round's first message
-listed) keep the round's start as their last look by a round; one the message didn't list is left
-out with a warning naming it, the note kept. The note kept names the Open items the round
-started a Wake-up for, from the starts themselves rather than the model's recall."""
+round, which opens with it."""
 
 import json
 from typing import cast
@@ -68,7 +65,6 @@ def round_note(args: JsonObject, context: ToolContext) -> str:
     )
     with transaction(context.database):
         rounds.note(context.database, found.task_id, text, context.clock().timestamp())
-        # Since the round began reading: what came in while it read is new to the next round.
         for connection_id, product in dict.fromkeys(kept):
             last_looked.looked(context.database, connection_id, product, "round", found.started_at)
     answer: dict[str, object] = {"noted": True, "wake_ups_started_for": started}
@@ -81,8 +77,6 @@ def round_note(args: JsonObject, context: ToolContext) -> str:
 
 
 def _named(apps: object) -> list[tuple[str, str]]:
-    """The (connection_id, product) pairs `apps` names; an entry that isn't one is named by what
-    it holds, so it is left out like any app the round didn't list."""
     if not isinstance(apps, list):
         return [("", str(apps))]
     named: list[tuple[str, str]] = []

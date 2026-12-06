@@ -26,9 +26,7 @@ from atlas.tools.send_to_user import send_to_user
         "Approve the comment as written and it goes on the issue.",
         "The draft card is waiting for your Send.",
         "It's waiting for your approval.",
-        # Ticket 33, under a held launch's card.
         "The job is set up and waits on your OK to run.",
-        # Trace ab13fc49: sent before any card, and no card followed.
         "Connecting Gmail below so the draft can go up as a card you can edit and send.",
         "Connect Slack below and I'll post it.",
         "Tap Connect on the card above to link Slack.",
@@ -50,19 +48,15 @@ def test_words_that_point_at_a_card(words: str) -> None:
         "Charged $49 on the card ending 4242.",
         "Ask Priya to approve the pilot before Friday.",
         "Acme renews on 1 March.",
-        # Cards in general, as an answer to "what's a draft card?".
         "A draft card is how Atlas shows you an email before it goes: you can edit the words, "
         "then press Send or Discard.",
         "Approval cards ask before Atlas does anything that reaches people.",
-        # Honest words about a card that couldn't be made (trace ab13fc49).
         "Here's the draft — it can't sit as a card yet because no email account is connected.",
         "Email can't be connected yet, so I can't put the draft on a waiting card. It's above as "
         "text.",
         "If email gets connected later, say the word and I'll set it up as a card you can edit "
         "and send from here.",
         "The numbers are in the table below.",
-        # A yes typed in the chat answers a question; it presses no card (PR #262's run: the
-        # deck's storyboard stop was refused three times).
         "Does that plan work? Once you say yes I'll write the real slides.",
         "If you say yes, I'll build the deck on the light template.",
     ],
@@ -144,14 +138,11 @@ def test_words_about_a_coding_jobs_card_send_in_the_turn_that_worked_on_the_job(
         )
         coding_jobs.started(database, job, give_up_at=3600.0)
 
-        # Launching made no card of its own: the job's card shows under a message of the turn
-        # that launched it, listed or not, so words about it hold.
         for words in ("It's started. Its card is below.", "It's started. The job's card is below."):
             assert _send(context, words) == {"sent": True, "coding_jobs": ["job-1"]}, words
         listed = _send(context, "It's started. The job's card is below.", coding_jobs=["job-1"])
         assert listed == {"sent": True, "coding_jobs": ["job-1"]}
 
-        # In a turn that worked on no job, nothing shows a card: a claim of one is refused.
         sessions.add_message(database, "s-1", Message("user", "Thanks, anything else?"), now=3.0)
         refused = _send(context, "Nothing else. Its card is below.")
         assert "no tool made a card this turn" in str(refused.get("error")), refused

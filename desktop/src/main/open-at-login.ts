@@ -1,9 +1,5 @@
-// Open at login: Atlas starts when the user signs in to this computer, so the device line (the
-// Mac's apps, Files, commands and route) and meeting detection run before anyone opens Atlas.
-// An installed Atlas switches it on once, at its first start, and never again, so a user who
-// turned it off (Settings, or the system's own Login Items) stays off. A start at login opens no
-// window: Atlas waits in the menu bar or tray. Development and a test profile leave the computer's
-// login items alone.
+// Open at login: an installed Atlas switches it on once, at its first start, and never again, so a
+// user who turned it off stays off; a start at login opens no window.
 import { readOpenAtLoginSet, writeOpenAtLoginSet } from "./desktop-state";
 import { openAtLoginEdge } from "../preload/edges/open-at-login";
 import { answer } from "./answer";
@@ -11,7 +7,6 @@ import { answer } from "./answer";
 /** What Windows starts Atlas with at login, the only way a start there can be told apart. */
 export const OPENED_AT_LOGIN = "--opened-at-login";
 
-/** The system's login items, as Electron's `app` reads and writes them. */
 export interface LoginItems {
   getLoginItemSettings(options?: { args?: string[] }): {
     openAtLogin: boolean;
@@ -27,7 +22,6 @@ export interface OpenAtLogin {
   read(): boolean | null;
   /** Turns it on or off: what it is now, or null where it can't. */
   set(on: boolean): boolean | null;
-  /** Whether this start came from the user signing in to the computer. */
   openedAtLogin(): boolean;
 }
 
@@ -64,7 +58,6 @@ export function openAtLogin(ports: {
   };
 }
 
-/** window.atlas.openAtLogin (preload/edges/open-at-login.ts). */
 export function answerOpenAtLogin(login: OpenAtLogin): void {
   answer(openAtLoginEdge, {
     read: () => login.read(),

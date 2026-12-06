@@ -88,7 +88,6 @@ def test_an_atlas_cards_stamped_send_that_broke_shows_atlas_checking_not_stuck(
     async def breaks(*_args: object) -> str:
         raise RuntimeError("a bug in Atlas")
 
-    # It breaks once the email carries its card stamp, as it is handed to Gmail.
     monkeypatch.setattr("atlas.connections.mail.send", breaks)
     mailbox = "rep@acme.com"
     fake_openai.reply(
@@ -116,7 +115,6 @@ def test_an_atlas_cards_stamped_send_that_broke_shows_atlas_checking_not_stuck(
         assert time.monotonic() < deadline
         time.sleep(0.02)
 
-    # Atlas is looking in Sent, and it could still land: the card says so, and nothing is stuck.
     card = rpc.call("execution.get", {"task_id": cards[0]["id"]})["card"]
     [review] = card["reviews"]
     assert (review["status"], review["checking"], review["problem"]) == ("unknown", True, None)

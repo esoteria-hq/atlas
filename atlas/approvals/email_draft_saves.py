@@ -15,7 +15,6 @@ from atlas.store import action_reviews, email_draft_saves
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES
 
-# The mailbox a provider's account keeps its Drafts in, as the user knows it.
 _MAILBOXES = {"google": "Gmail", "microsoft": "Outlook"}
 
 

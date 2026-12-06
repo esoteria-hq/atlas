@@ -1,6 +1,4 @@
-// The seal on a view's page (FIX-SPEC-R6 S36), so a later change fails loudly: the policy main
-// serves an app page under, for a fixed pair of origin lists, is exactly this, and it shuts
-// frames, forms, base addresses and WebRTC.
+// The seal on a view's page, so a later change fails loudly.
 import { describe, expect, it } from "vitest";
 import { SealedPages } from "../../src/main/sealed-pages";
 

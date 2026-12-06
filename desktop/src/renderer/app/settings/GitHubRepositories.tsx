@@ -1,4 +1,4 @@
-// Repository access is selected by the rep through typed Server methods.
+// Repository access is selected by the user through typed Server methods.
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EngineClient } from "../../api";

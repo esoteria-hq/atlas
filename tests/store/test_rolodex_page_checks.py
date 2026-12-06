@@ -1,6 +1,5 @@
-"""The checks the page writer holds a page's own words to, through the page store's public
-functions: every page carries its Uncertainties line, and a quote a page adds is found in the
-source note its line cites (.scratch/atlas-memory/spec.md, The Rolodex)."""
+"""The checks the page writer holds a page's own words to: every page carries its Uncertainties
+line, and a quote is found in the note it cites."""
 
 from pathlib import Path
 
@@ -31,7 +30,6 @@ def _page(body: str) -> str:
 
 
 def _before_the_rule(path: str, text: str) -> None:
-    """A page as a folder kept it before every page carried an Uncertainties line."""
     folder = rolodex_pages.ensure_folder()
     with rolodex_pages.one_change_at_a_time():
         file = folder / path
@@ -337,8 +335,6 @@ def test_a_folder_holding_the_rules_shipped_before_the_tools_were_renamed_names_
 
 
 def test_a_folder_holding_the_rules_shipped_before_names_and_relationships_were_said() -> None:
-    """Live 2026-11-03 research collaborators were filed as Partners, and people named in their
-    threads kept their address for a name."""
     fixture = Path(__file__).parent / "fixtures" / "rolodex_rules_shipped_2026-11-03.md"
     _before_the_rule(RULES, fixture.read_text(encoding="utf-8"))
 
@@ -365,8 +361,6 @@ def test_a_folder_holding_the_rules_shipped_before_notes_kept_where_in_a_top_blo
 
 
 def test_a_folder_holding_the_rules_shipped_before_own_addresses_gets_the_own_heading() -> None:
-    """Live 2026-11-07 the reading ruled the user's second address theirs only in words, so it was
-    read again every hour and the first fill never finished."""
     fixture = Path(__file__).parent / "fixtures" / "rolodex_rules_shipped_2026-11-07.md"
     _before_the_rule(RULES, fixture.read_text(encoding="utf-8"))
 

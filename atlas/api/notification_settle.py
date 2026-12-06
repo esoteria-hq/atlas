@@ -84,7 +84,6 @@ class NotificationSettle:
             )
 
     def _finish(self, now: float) -> bool:
-        """Release completed batches; retry a failure once, never leaving notices held forever."""
         database, working = self._database, False
         rows = database.execute(
             "SELECT DISTINCT t.id,t.status,t.wait_reason,t.created_at FROM task_notifications n "

@@ -1,5 +1,4 @@
-// Atlas at work under its reply: the orb always has moving dots beside it, alone while Atlas has
-// nothing to say, and after its words (in place of a still "…") when it says what it is doing.
+// Atlas at work under its reply.
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StatusLine } from "../../src/renderer/app/session/StatusLine";

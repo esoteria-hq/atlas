@@ -1,5 +1,5 @@
-// Files on a card's question from Atlas's own work: sent with the answer, after a reload too,
-// taken back before it goes, and offered only when the question asks for a file.
+// Files on a card's question from Atlas's own work: sent with the answer, kept over a reload, taken
+// back.
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

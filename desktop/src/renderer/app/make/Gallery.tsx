@@ -1,8 +1,4 @@
-// What Atlas made (FIX-SPEC-R6 S12; REDESIGN-R6 5.2): R24's one segmented control (All, Pictures,
-// Decks, then More), Today and Earlier, and the grid: 200 px columns that fill the wide frame (3
-// across at 1024, 4 at 1280, 5 at 1440), one roving grid across the shelves that ArrowDown from
-// the box enters. Making tiles lead it. With more than 60 pieces, Earlier is by month and the one
-// search field shows. When the engine says the space is nearly full, one line and Manage.
+// What Atlas made: the kind control, Today and Earlier, and the grid of pieces.
 import { useEffect, useState } from "react";
 import { Empty, ReadFailed, SectionLabel, SKELETON_AFTER_MS, Tabs } from "../../components/page";
 import { SearchField } from "../../components/ui/search-field";
@@ -43,9 +39,7 @@ export function Gallery({
   read: GalleryRead;
   onRetry: () => void;
   pieces: readonly Piece[];
-  /** Makes with no file yet, newest first. */
   waiting: readonly MadeHere[];
-  /** The engine says the file space is nearly full. */
   warning: boolean;
   now: number;
   onOpen: (piece: Piece) => void;
@@ -55,7 +49,6 @@ export function Gallery({
   const [filter, setFilter] = useState<Filter>("all");
   const [find, setFind] = useState("");
   const [manage, setManage] = useState(false);
-  // The makes that were waiting at the last draw: one that became a piece opens into its place.
   const waitingIds = waiting.map((made) => made.id).join(" ");
   const [lastWaiting, setLastWaiting] = useState(waitingIds);
   const [arrived, setArrived] = useState<ReadonlySet<string>>(new Set());
@@ -65,8 +58,6 @@ export function Gallery({
     setLastWaiting(waitingIds);
   }
   const { ref: gridRef, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ columns: true });
-  // One thing once on the page (Fable's ruling 3): while `Sites and apps` is drawn, a file a job
-  // saved is on its site and left out of Make's own shelves; matched by the file's id only.
   const siteFiles = useSiteFiles();
   const pieces = siteFiles
     ? allPieces.filter((piece) => !piece.versions.some((file) => siteFiles.has(file.id)))
@@ -85,7 +76,6 @@ export function Gallery({
   if (!pieces.length && !waiting.length)
     return (
       <div className="flex flex-col gap-6">
-        {/* A user with sites and no pieces still finds them (FIX-SPEC-CODING-1 C1-R4). */}
         <SitesShelf now={now} />
         <Empty inline title={MAKE_WORDS.empty} />
       </div>
@@ -129,7 +119,6 @@ export function Gallery({
             ))}
           </ul>
         )}
-        {/* Sites and apps (FIX-SPEC-CODING-1 C1-R4): above the first shelf, in the same grid. */}
         <SitesShelf now={now} />
         {shelves.map((shelf) => (
           <section key={shelf.label} className="flex flex-col gap-3" aria-label={shelf.label}>
@@ -166,7 +155,6 @@ export function Gallery({
   );
 }
 
-/** Loading, after 300 ms: four 4:3 tiles, breathing. */
 function LoadingTiles() {
   const [shown, setShown] = useState(false);
   useEffect(() => after(SKELETON_AFTER_MS, () => setShown(true)), []);

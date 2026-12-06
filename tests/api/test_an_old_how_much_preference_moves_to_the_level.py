@@ -1,10 +1,5 @@
 """A Preference saved before general asks were refused (`memory.how_much`) moves to the level as
-the engine starts: a general "bring me less" sets Balanced to Quiet and leaves the user's own
-Quiet or Eager as it is, leaves Preferences, and What Atlas did says so once as something Atlas
-learned, never an action, however often the engine starts. A Preference naming a kind stays, and
-so does a general ask for more (live round 2, 2026-11-19: a general "bring less" Preference made
-the Decision model put a buyer's mail to sleep): Atlas offers it once as Eager, and nothing
-changes until the user's yes."""
+the engine starts."""
 
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -19,13 +14,11 @@ from tests.api.slack_cards import decide, updates_until_settled
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Live DeepSeek saved these for "bring me less stuff" before such a save was refused.
 GENERAL = (
     "Wants less brought to them: raise only what clearly needs their attention and leave the "
     "rest out, rather than sweeping up everything it notices."
 )
 PODCASTS = "Doesn't want to hear about podcast invitations."
-# A general ask for more, which Quiet would turn upside down.
 MORE = "Wants Atlas to be more proactive and flag more on its own."
 WHERE = "Settings › What Atlas brings you"
 
@@ -44,8 +37,6 @@ def _saved(*preferences: str) -> None:
 
 
 def _moved(rpc: Rpc) -> list[Json]:
-    """What Atlas did's lines saying a Preference moved to the level, each with its words in full
-    (`said`): learned, opening Settings' What Atlas brings you, and never an action."""
     page = rpc.call("trail.list")
     assert page["today"]["did"] == 0, "moving a Preference to the level is no action"
     assert rpc.call("trail.list", {"kind": "did"})["records"] == []

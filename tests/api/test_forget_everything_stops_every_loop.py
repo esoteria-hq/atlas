@@ -1,11 +1,5 @@
-"""While Forget everything runs, none of the engine's own background work runs: with all of it
-started (every concern `atlas serve` runs, the apps' watch and first discovery), a meeting
-recording's transcript and a Rolodex page's overview in flight, the only engine coroutines alive
-partway through are the request
-asking for Forget everything, the sockets', and the supervisor of each loop, waiting for Forget
-everything to finish. A loop or a one-off task started any other way (a bare task, outside
-`BackgroundLoops` and its `one_offs`) would go on reading and keep what it read; this fails naming
-it (docs/adr/2026-11-09-forget-everything-holds-new-work.md,
+"""While Forget everything runs, none of the engine's own background work runs
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md,
 docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 import asyncio
@@ -48,9 +42,6 @@ Uncertainties: none.
 
 ENGINE = str(Path(atlas.__file__).parent)
 
-# The engine's coroutines that may be alive while Forget everything runs, by their file in the
-# engine and qualified name: the supervisor of each loop, waiting for it to finish, and the
-# socket answering its request.
 ALLOWED = {
     ("api/background_loops.py", "BackgroundLoops._supervise"),
     ("api/ws.py", "websocket_router.<locals>.websocket"),
@@ -61,7 +52,6 @@ ALLOWED = {
 
 @pytest.fixture
 def app_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    # The engine's own Device reads files from HOME: an empty stand-in, never the developer's.
     monkeypatch.setenv("HOME", str(tmp_path / "stand-in-home"))
     return {
         "observe_sources": True,
@@ -73,8 +63,6 @@ def app_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, An
 
 
 class _Transcribing(FakeMeetingTranscriber):
-    """A transcript that is still being made whenever anyone looks."""
-
     async def transcribe(
         self,
         audio: Path,
@@ -95,8 +83,6 @@ def meeting_transcriber() -> FakeMeetingTranscriber:
 
 @pytest.fixture
 def running(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The engine's own coroutines alive partway through Forget everything, each by where it
-    waits, once it has run."""
     alive: list[str] = []
 
     async def look(_forgetting: Forgetting) -> None:
@@ -126,7 +112,6 @@ def test_no_background_work_of_the_engine_runs_while_forget_everything_does(
     meeting_transcriber: FakeMeetingTranscriber,
     running: list[str],
 ) -> None:
-    # A page read asks for its overview, whose call waits partway.
     write([Change(PAGE, RAJ)], by="atlas", why="reading")
     overview = Hold()
     fake_openai.reply(
@@ -154,6 +139,5 @@ def test_no_background_work_of_the_engine_runs_while_forget_everything_does(
     rpc.call("rep.forget")  # allow-word: rep - the method's name
 
     assert running == []
-    # The transcript, cut off, is made again from what Forget everything left.
     until(lambda: len(meeting_transcriber.calls) == 2)
     overview.release()

@@ -1,6 +1,5 @@
 """The cloud computer's cost checkpoint: seconds the broker reports again unmoved write nothing,
-so a sleeping computer leaves the database as it was (the page watcher reads every page again
-once it changes, ESO-601)."""
+so a sleeping computer leaves the database as it was."""
 
 from contextlib import closing
 

@@ -12,7 +12,6 @@ from pydantic import BaseModel
 
 from atlas.api import contracts
 
-# The signed external provider envelopes, by name: Gmail's Pub/Sub, Graph, Linear, Slack and Meta.
 PROVIDER_ENVELOPES = frozenset(
     {
         "google_events.GmailNotice",
@@ -52,7 +51,6 @@ def contract_models() -> Iterator[type[BaseModel]]:
 def _models_in(
     annotation: object, aliases: frozenset[int] = frozenset()
 ) -> Iterator[type[BaseModel]]:
-    """The models a field's type holds: itself, a list's or a dict's, a union's, a `type X`'s."""
     if inspect.isclass(annotation) and issubclass(annotation, BaseModel):
         yield annotation
     for argument in typing.get_args(annotation):
@@ -63,7 +61,6 @@ def _models_in(
 
 
 def reachable() -> set[type[BaseModel]]:
-    """Every model in `contracts/`, and every model their fields hold, wherever it is defined."""
     seen: set[type[BaseModel]] = set()
     waiting = list(contract_models())
     while waiting:

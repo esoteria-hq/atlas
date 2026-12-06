@@ -1,8 +1,5 @@
-"""A profile holding every state its secret requests, money checks, compaction attempts and
-demonstrations were ever written in (those no longer written among them) upgrades to the CHECKs
-that close them: every row is kept as it was, the indexes, triggers and views that read the tables
-still work, and a state no release wrote is refused
-(.scratch/state-machines/issues/15-unchecked-state-columns.md)."""
+"""A profile holding every state those columns were ever written in upgrades to the CHECKs that
+close them, every row kept as it was."""
 
 import shutil
 import sqlite3
@@ -15,9 +12,7 @@ from atlas.store.db import MIGRATIONS, migrate, open_database
 
 UPGRADE = "202611101500_state_columns_are_checked.sql"
 
-# Every value a release wrote, read off the writers and their history.
 SECRET_REQUEST_STATES = ("waiting", "saved", "declined", "ended")
-# `ignored` is also what 202611041000 set a status card's check to.
 FINANCIAL_CARD_STATES = (
     "pending",
     "retry",
@@ -27,7 +22,6 @@ FINANCIAL_CARD_STATES = (
     "stopped",
     "blocked",
 )
-# `tidied` was written on 2026-10-15 only (1750a7419 to 9eb01e36d).
 COMPACTION_OUTCOMES = (
     "started",
     "failed",
@@ -38,7 +32,6 @@ COMPACTION_OUTCOMES = (
     "pruned",
     "tidied",
 )
-# The last four are from when a demonstration became a draft skill Atlas saved.
 DEMONSTRATION_STATES = (
     "recording",
     "captured",
@@ -73,17 +66,13 @@ def test_every_state_ever_written_upgrades_with_its_rows_triggers_and_views(
         assert migrate(database) == [UPGRADE]
 
         assert {table: _rows(database, table) for table in TABLES} == rows
-        # Their indexes and trigger made again as they were; the view and other tables' triggers
-        # untouched.
         assert _schema_besides_the_tables(database) == others
-        # The money checks the change queue follows: not stopped, ignored or blocked.
         followed = {key for (key,) in database.execute("SELECT card_key FROM financial_followed")}
         assert followed == {
             f"execution:{state}"
             for state in FINANCIAL_CARD_STATES
             if state not in ("stopped", "ignored", "blocked")
         }
-        # A money check's state change is still queued for the desktop.
         database.execute("DELETE FROM financial_changes")
         database.execute(
             "UPDATE financial_cards SET state='researching' WHERE card_key='execution:pending'"
@@ -147,8 +136,6 @@ def _rows(database: sqlite3.Connection, table: str) -> list[tuple[object, ...]]:
 
 
 def _schema_besides_the_tables(database: sqlite3.Connection) -> set[tuple[str, str, str]]:
-    """Every index, trigger and view, those of the rebuilt tables included, and every other
-    table, as SQL."""
     return {
         (kind, name, sql)
         for kind, name, sql in database.execute(

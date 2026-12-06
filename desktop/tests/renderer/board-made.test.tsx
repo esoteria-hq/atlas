@@ -123,7 +123,6 @@ describe("Made", () => {
     ];
     expect(new Set(ids).size).toBe(ids.length);
     expect(shelves.made.map((p) => p.id).sort()).toEqual(["brief", "deck", "pic", "sheet"]);
-    // Marketing draws no `Lists`: its sheet is a List tile among the pieces, its row left out (S-23).
     expect(shelves.lists).toEqual([]);
     expect(shelves.reads.map((d) => d.id).sort()).toEqual(["loose", "plan-doc"]);
   });

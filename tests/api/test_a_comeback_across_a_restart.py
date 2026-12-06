@@ -1,6 +1,4 @@
-"""A Comeback across an engine restart runs once: a check that came due while the engine was off
-starts one Comeback at the first pass after, and one admitted before the engine stopped, not yet
-picked up, is picked up by the next engine and runs once
+"""A Comeback across an engine restart runs once
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from collections.abc import Generator

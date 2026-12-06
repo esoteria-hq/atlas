@@ -1,20 +1,8 @@
-"""BlitzAPI on Esoteria's key, behind Atlas's own lookups (the Stackless approach,
-docs/adr/2026-10-15-stackless-uses-blitz-for-data-and-instantly-for-mailboxes.md): companies by
-company search (`POST /v2/search/companies`) or by who is hiring (`POST
-/v2/company/tam-by-jobs`), people by people search (`POST /v2/search/people`) or the employee
-finder (`POST /v2/search/employee-finder`), each a page at a time (`blitz_search` holds what they
-ask and answer), and a person's work email (`POST /v2/enrichment/email`) or US phone (`POST
-/v2/enrichment/phone`) from their LinkedIn profile.
-
-Each answer says how many records Blitz counted (`fair_usage.records_used`: a search's results,
-a lookup's find; a search finding nothing and a miss count none) and its request id, which are
-what the rep is charged and the charge's reference. The rep never hears Blitz's name: every
-refusal is a `BlitzError` in words about Atlas's data partner. A call cut off, or failing on
-Blitz's side, is `unknown`: it may have counted, so it is never charged, and asking again changes
-nothing but the cost. Blitz's 429 says how long to wait (`wait`: its Retry-After, or the 60 seconds
-Blitz documents); its 402 says the key's record allowance is used up (`used_up`). Neither counted
-anything. The key is Esoteria's, one for every Profile: each keeps to its Blitz share, the rate
-by `rate_limit` over `Blitz.sent`, its records a month in `approvals.blitz_share`.
+"""BlitzAPI on Esoteria's key, behind Atlas's own lookups
+(docs/adr/2026-10-15-stackless-uses-blitz-for-data-and-instantly-for-mailboxes.md): company and
+people searches a page at a time (`blitz_search`), and a person's work email or US phone from their
+LinkedIn profile. The user never hears Blitz's name. A call cut off, or failing on Blitz's side, is
+`unknown`: it may have counted, so it is never charged.
 """
 
 import asyncio
@@ -54,10 +42,9 @@ BUSY_WAIT = 60.0
 
 
 class BlitzError(Exception):
-    """Blitz refused or didn't answer; the message says so for the rep, never naming Blitz.
+    """Blitz refused or didn't answer; the message says so for the user, never naming Blitz.
     `unknown`: it may have counted the call, so it is never charged. `wait`: Blitz is busy (its
-    429) and asks Atlas to wait that many seconds before asking again. `used_up`: the key's record
-    allowance is used up (its 402)."""
+    429). `used_up`: the key's record allowance is used up (its 402)."""
 
     def __init__(
         self,
@@ -204,8 +191,6 @@ class Blitz:
             raise BlitzError(refused.said) from None
 
     async def _post(self, path: str, body: Body) -> Body:
-        """Blitz's answer. Raises _Unprocessable for a 422 (the input refused, nothing run or
-        counted), BlitzError for any other refusal or no answer."""
         answer = await self._request("POST", path, body)
         if not isinstance(answer, dict):
             raise BlitzError(_NO_ANSWER, unknown=True)
@@ -248,16 +233,12 @@ class Blitz:
 
 
 class _Unprocessable(Exception):
-    """Blitz's 422: it took nothing of the request, so ran and counted nothing."""
-
     def __init__(self, said: str) -> None:
         super().__init__(said)
         self.said = said
 
 
 def _unprocessable(response: httpx.Response) -> str:
-    """A 422's fields and what was wrong with each, for the model to fix its search; never more
-    than a few lines, and never Blitz's own name."""
     try:
         answer: object = response.json()
     except ValueError:
@@ -289,8 +270,6 @@ def _page[T](answer: Body, found: list[T], *, next_page: str | None = None) -> P
 
 
 def _usage(answer: Body, found: int) -> tuple[int, str | None]:
-    """The records Blitz counted for an answer (what it found, when it doesn't say), and its
-    request id."""
     usage = answer.get("fair_usage")
     usage = cast(Body, usage) if isinstance(usage, dict) else {}
     records = usage.get("records_used")

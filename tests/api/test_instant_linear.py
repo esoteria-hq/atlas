@@ -1,5 +1,6 @@
-"""Linear tells Atlas of a change through the Linear app's one webhook: connecting Linear routes the
-rep's organization to a route of their own, and the profile keeps only issues they are part of."""
+"""Linear tells Atlas of a change through the Linear app's one webhook: connecting Linear routes
+the user's organization to a route of their own, and the profile keeps only issues they are part
+of."""
 
 import hashlib
 import hmac
@@ -73,7 +74,6 @@ def test_connecting_linear_routes_the_reps_organization_and_keeps_only_their_iss
     [asked] = route_broker.ops("linear")
     route = asked["route"]
     assert (bound.ambient, bound.team_id, bound.member_id) == (True, "", "user-rep")
-    # Set up as the rep connected, before any issue changes.
     [health] = [h for h in rpc.call("source.list")["connections"] if h["provider"] == "linear"]
     assert health["state"] == "monitoring", health["reason"]
 
@@ -119,8 +119,6 @@ def test_an_account_another_profile_holds_is_named_on_its_connection_until_it_is
     fake_openai: FakeOpenAI,
     route_broker: FakeRouteBroker,
 ) -> None:
-    """On 2026-10-22 a second profile connected the same Slack member: the server refused its
-    notices, said so only in a log, and the user never heard of a single change."""
     route_broker.refuse = "That Linear member already reaches another profile."
     route_broker.held_elsewhere = True
     fake_openai.reply("Connection assessed privately.")

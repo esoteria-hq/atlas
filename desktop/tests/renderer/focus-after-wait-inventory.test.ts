@@ -60,7 +60,6 @@ const FILES = sources(ROOT).map((path) => ({
   lines: code(readFileSync(path, "utf8")).split("\n"),
 }));
 
-/** Every line in the renderer that matches `pattern`, as "file: the line", one per call. */
 function calls(pattern: RegExp): string[] {
   return FILES.flatMap(({ name, lines }) =>
     lines.flatMap((line) =>
@@ -69,29 +68,20 @@ function calls(pattern: RegExp): string[] {
   ).sort();
 }
 
-/** After a wait, behind the rule: `focusFree` (or keep-place's own `free()`) is checked on the
- * call's line or in the twelve lines above it. */
 const RULE = "after a wait, by the rule";
-/** `showFocus`: a shown focus given by code. Every caller is named in `SHOWN_CALLS` with its kind. */
 const SHOWN = "the shown focus (showFocus); each caller is named in SHOWN_CALLS";
 const PRESS = "in the user's own key or click handler, or a layer's close, with no wait between";
 const FRAME = "one or two frames after the user's own press (A-HELD-3 (5): accepted)";
 const STATE = "on a state change the user's own press made, or on mount";
 const TAKEOVER = "the too-old notice takes over the window as it mounts, on purpose";
-// 10.21 G6, as the steward restated it: the fold key is a different element folded and open, so when
-// the fold changes while it holds focus (by its press, the menu's command or the window's width),
-// focus goes to the key in its new place as that key draws, with no wait; never otherwise.
 const FOLD_KEY = "the fold key's own focus, kept as the key moves on a fold (10.21 G6)";
-// Measured 2026-11-14 in the browser preview at 1280x800 on 367 records of What Atlas did: 20
-// presses of Home and End, 12 to 23 ms from the key to the row's focus, under the 100 ms that
-// would put it on the rule (A-HELD-3 (4) (e)); accepted.
 const LONG_LIST =
   "Home or End in a long list: after its scroll lands, then a frame (measured, accepted)";
 
-/** Every call of `showFocus`, one per call. A shown focus given after a wait (a come-back's row
- * drawn late) checks the rule, as any focus after a wait does (`RULE`). One given a single frame
- * after the user's own key is the `FRAME` kind and checks nothing (10.13 ruling 3, 10.18): it sits
- * in a key handler, in one `nextFrame`, with no other wait between the key and the call. */
+/**
+ * Every call of `showFocus`: one after a wait checks the rule; one a frame after the user's own key
+ * is `FRAME`.
+ */
 const SHOWN_CALLS: readonly (readonly [string, string, typeof RULE | typeof FRAME])[] = [
   ["app/calendar/MonthGrid.tsx", "if (day instanceof HTMLElement) showFocus(day);", FRAME],
   ["app/shell/keep-place.ts", "if (shown) showFocus(row);", RULE],
@@ -108,7 +98,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/cards/DismissReasons.tsx", 'node.querySelector<HTMLElement>("button")?.focus();', RULE],
   ["app/calendar/CalendarPage.tsx", "createKey.current?.focus();", PRESS],
   ["app/calendar/CalendarPage.tsx", "rail.current?.focus({ preventScroll: true });", FRAME],
-  // A search's Show: the connected card it names, in the click's own handler.
   ["app/connectors/ConnectedList.tsx", "card.focus({ preventScroll: true });", PRESS],
   [
     "app/home/AskBox.tsx",
@@ -150,7 +139,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/page-ask/LineAsk.tsx", "if (shown) field.current?.focus({ preventScroll: true });", STATE],
   ["app/page-ask/LineAsk.tsx", "key.current?.focus({ preventScroll: true });", STATE],
   ["app/page-ask/PageAnswers.tsx", "if (busy) field.current?.focus();", PRESS],
-  // A Rolodex page's Show N more: the first row it showed, drawn at once (flushSync) in its click.
   [
     "app/person/PageFacts.tsx",
     "(rovingRows(list).find((row) => !before.includes(row)) ?? after)?.focus();",
@@ -257,8 +245,9 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ],
 ];
 
-/** The `autoFocus` props: each mounts on the user's own press (`audit/FOCUS-AFTER-WAIT.md`
- * appendix B), so none can take focus after a read. */
+/**
+ * The `autoFocus` props: each mounts on the user's own press, so none can take focus after a read.
+ */
 const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/approvals/card-revision.tsx", "What should change?, on Change it in words"],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
@@ -296,7 +285,6 @@ function checkedAt(file: string, call: (line: string) => boolean): boolean {
     at.every((index) =>
       lines
         .slice(Math.max(0, index - 12), index + 1)
-        // Naming the check is not making it: keep-place's `const free = () => focusFree(main)`.
         .some((line) => /focusFree\(|\bfree\(\)/.test(line) && !/\bconst free = /.test(line)),
     )
   );
@@ -309,18 +297,14 @@ it("every call listed as after a wait checks the rule at that call", () => {
   expect(unchecked).toEqual([]);
 });
 
-// A shown focus is given after a wait too (a come-back's row drawn late), so the rule is checked
-// where it is called. Restated (10.18): that holds for a shown focus after a wait. One given one
-// frame after the user's own key (the month's move by a key) is FRAME, as a plain focus there is.
-// Every call of `showFocus` is found in the renderer and must be named in SHOWN_CALLS.
 const isShown = (line: string) => /\bshowFocus\(/.test(line) && !/function showFocus\(/.test(line);
 const OTHER_WAIT =
   /\bawait\b|\bafter\(|\bsetTimeout\(|\bwhenIdle\(|\.then\(|\buse(Layout)?Effect\(|\brequestAnimationFrame\(/;
 
-/** Whether every line of `file` whose code is `call` runs one frame after the user's own key: a
- * key handler opens in the twelve lines above it, exactly one `nextFrame(` stands between that
- * handler's opening and the call, on the call's line or in the three above it, and no other wait
- * stands between; false when no line is. */
+/**
+ * Whether every line of `file` whose code is `call` sits one `nextFrame(` after a key handler
+ * opens,
+ * with no other wait between; false when no line is. */
 function oneFrameAfterKey(file: string, call: string): boolean {
   const lines = FILES.find((each) => each.name === file)?.lines ?? [];
   const at = lines.flatMap((line, index) => (line.trim() === call ? [index] : []));

@@ -1,7 +1,6 @@
 """Which of the calls the model made in one step run at the same time: runs of calls that only read
 the web, each with nothing of its own to share (Hermes's `_plan_tool_batch_segments` and
-`_PARALLEL_SAFE_TOOLS`, `agent/tool_dispatch_helpers.py`). Every other call runs alone, so what
-changes anything keeps the order the model called it in, and nothing crosses it."""
+`_PARALLEL_SAFE_TOOLS`, `agent/tool_dispatch_helpers.py`)."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Sequence
@@ -11,8 +10,6 @@ from typing import cast
 from atlas.store.sessions import ToolCall
 from atlas.tools.registry import concrete_call
 
-# Reads with no state of their own: each call asks the provider afresh, and a long page it keeps
-# is saved under its own name.
 TOGETHER = frozenset({"WebSearch", "WebFetch"})
 
 
@@ -41,9 +38,9 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
 
 
 async def together[Event](streams: Sequence[AsyncGenerator[Event]]) -> AsyncGenerator[Event]:
-    """Each call's events, run at the same time and passed on as they come. Closing this stream,
-    or cancelling whatever iterates it, closes every call still running; a call that raises
-    raises here once the others have ended."""
+    """Each call's events, run at the same time and passed on as they come. Closing this stream, or
+    cancelling whatever iterates it, closes every call still running; a call that raises raises here
+    once the others have ended."""
     done = object()
     events: asyncio.Queue[Event | object] = asyncio.Queue()
 

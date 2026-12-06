@@ -1,4 +1,4 @@
-"""compose.app_act over /ws: the rep's words over Atlas's own window read as a verb on its lit
+"""compose.app_act over /ws: the user's words over Atlas's own window read as a verb on its lit
 card, or none, so the press runs as an ordinary Compose press
 (docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md)."""
 
@@ -59,7 +59,6 @@ def test_the_obvious_phrases_are_read_without_asking_the_model(
         ("Book it", "Book"),
         ("Decline", "Decline"),
         ("add to note", "Add to note"),
-        # A returned card's key: its yes word, then "now" (V18).
         ("Post now", "Post"),
         ("post it now", "Post"),
     ],

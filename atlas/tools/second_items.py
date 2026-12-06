@@ -29,10 +29,9 @@ def found_first(database: sqlite3.Connection, shared: document.SharesASource, no
 def made_meanwhile(
     database: sqlite3.Connection, meanwhile: document.MadeMeanwhile, now: float
 ) -> str:
-    """The refusal of a new item while other work made or changed open ones since this work
-    started: each as it reads now, to write onto when it is the same thing, and how to add the
-    new one when it isn't. Its result names no item, so this run waits for no one until it
-    writes onto one."""
+    """The refusal of a new item while other work made or changed open ones since this work started:
+    each as it reads now, to write onto when it is the same thing, and how to add the new one when
+    it isn't."""
     found = [
         f"Item {item.id} is at version {item.revision} and reads:\n\n"
         f"{open_items_file.block_of(database, item.id, now=now)}"

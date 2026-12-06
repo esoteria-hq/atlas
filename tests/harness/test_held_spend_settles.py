@@ -1,6 +1,4 @@
-"""A model call's spending, held before it is sent, is let go of however the call ends: one that
-breaks after the hold and before it is sent (its Trace couldn't be begun) was never charged, so
-its hold settles at nothing rather than counting against the cap until the next start."""
+"""A model call's spending, held before it is sent, is let go of however the call ends."""
 
 import sqlite3
 from contextlib import closing

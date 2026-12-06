@@ -1,7 +1,5 @@
-// The rep's meetings (old Atlas apps/desktop/src/renderer/lib/today-meetings.ts `TodayMeeting` and
-// views/atlas/CalendarData.ts): each event on their calendar in a window of time, who is on it,
-// its link, what it is worth, and its three documents (the brief, the write-up, the transcript).
-// A view model shaped like what the Calendar shows.
+// The user's meetings, as the Calendar shows them (ported from old Atlas
+// apps/desktop/src/renderer/lib/today-meetings.ts `TodayMeeting`).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
@@ -14,10 +12,9 @@ export interface Busy {
   end: string;
 }
 
-/** Busy times Find a time reads beside the rep's meetings: the rep's own across all their
- * calendars (null when none of them could say), each guest's by the address asked (null for one
- * whose calendar Atlas can't see), and `incomplete` when a calendar of the rep's couldn't answer,
- * each named in `problems`. */
+/** Busy times Find a time reads beside the user's meetings: their own across all their calendars
+ * (null when none could say), each guest's by address (null where Atlas can't see it), and
+ * `incomplete` when one of the user's calendars couldn't answer, named in `problems`. */
 export interface FreeBusyRead {
   mine: Busy[] | null;
   guests: Record<string, readonly Busy[] | null>;
@@ -49,9 +46,9 @@ export interface Meeting {
   /** Who organizes it, as the calendar names them (an address); absent when it names no one. */
   organizer?: string | null;
   joinUrl?: string | null;
-  /** Only the rep's own team is on it. */
+  /** Only the user's own team is on it. */
   internal?: boolean;
-  /** The rep declined it: on their calendar, but their time stays free. */
+  /** The user declined it: on their calendar, but their time stays free. */
   declined?: boolean;
   brief: MeetingDoc & {
     /** Why Atlas writes no brief for it (a hold, no one else on it, declined). */
@@ -71,7 +68,7 @@ export interface MeetingsRead {
   incomplete?: boolean;
   calendar_problem?: string | null;
   meetings: Meeting[];
-  /** Whether the rep's calendar is connected; off, Atlas can't see their meetings. */
+  /** Whether the user's calendar is connected; off, Atlas can't see their meetings. */
   calendar: "connected" | "off";
 }
 
@@ -90,8 +87,8 @@ function inThisMonth(from: number, to: number): boolean {
   );
 }
 
-/** The meetings in a window: this month's, or a day in it, followed; any other month read every
- * 30 seconds while it shows, as every window was before the engine followed the calendar. */
+/** The meetings in a window: this month's, or a day in it, followed; any other month read every 30
+ * seconds while it shows. */
 export const meetingsQuery = (
   sources: Pick<AtlasSources, "meetings" | "createMeeting">,
   from: number,

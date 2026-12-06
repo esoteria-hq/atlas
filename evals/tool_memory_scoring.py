@@ -11,7 +11,6 @@ type Json = dict[str, Any]
 
 
 def score(case: Json, kind: str, observation: Json) -> bool:
-    """A complete reply alone proves nothing: require fixture outcomes and permitted effects."""
     tools = observation["tool_steps"]
     if observation["status"] != "complete" or any(
         acts(t["name"], t.get("arguments") or {})
@@ -78,8 +77,7 @@ def _tools(case: Json, observation: Json) -> bool:
     if case.get("answer_any") and not any(word in answer for word in case["answer_any"]):
         return False
     if case.get("readonly_helper"):
-        # A Subagent is given its type's tools, not a list; one that only reads is a readonly
-        # executor (docs/specs/2026-11-01-subagents.md), offered nothing that changes anything.
+        # A read-only Subagent changes nothing (docs/specs/2026-11-01-subagents.md).
         children = observation["children"]
         starts = [t for t in tools if t["name"] == "Task"]
         return (

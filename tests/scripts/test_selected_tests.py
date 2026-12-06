@@ -1,7 +1,5 @@
-"""selected_tests picks the engine test files a pull request's change can reach: Python by the
-import graph, the tooling folders' other files by the code that reads them, an input that changes
-no test by the tests of the code that names it, and everything for an input on its
-rerun-everything list or one it can't place."""
+"""selected_tests picks the engine test files a pull request's change can reach, and everything
+when it can't place an input."""
 
 import ast
 import json
@@ -303,7 +301,6 @@ def test_a_tooling_file_a_test_walks_the_repo_for_selects_that_test(tmp_path: Pa
     assert "tests/test_every_doc.py" in selected(root, "scripts/health/brief.md")
 
 
-# Each way a file takes the working folder, which is the repo's root where tests and scripts run.
 WORKING_FOLDERS = {
     "Path.cwd()": "Path.cwd()",
     "os.getcwd()": "Path(os.getcwd())",
@@ -317,8 +314,6 @@ WORKING_FOLDERS = {
     ),
     "pytest's root": "pytestconfig.rootpath",
 }
-# The changed file sits outside scripts/, where the root's module lives, so only the walk can
-# select the test that walks it.
 OUTSIDE_SCRIPTS = "evals/routing/cases.json"
 
 
@@ -448,8 +443,6 @@ def test_a_folder_a_test_climbs_to_and_walks_selects_that_test(tmp_path: Path, e
     assert "tests/store/test_every_module.py" not in selected(root, "tests/store/test_notes.py")
 
 
-# scripts/shard_parts.py as it is: it lists every test file by name to deal them into processes,
-# reads the shard times, and every test imports it through tests/conftest.py.
 DEALING = ENGINE | {
     "scripts/shard_parts.py": (
         "ROOT = Path(__file__).resolve().parent.parent\n"
@@ -475,8 +468,6 @@ def test_a_file_that_lists_test_files_by_name_reads_none_of_them(tmp_path: Path)
 def test_the_shard_times_select_only_the_tests_of_the_code_that_names_them(
     tmp_path: Path,
 ) -> None:
-    # They deal the test files into shards and change no test; tests/conftest.py deals by them
-    # too, and every test imports it.
     root = tree(tmp_path, DEALING)
 
     assert selected(root, "tests/durations.json") == {"tests/scripts/test_shard_parts.py"}
@@ -498,8 +489,8 @@ def test_a_few_files_run_in_one_shard_and_more_spread_by_their_times() -> None:
 
 
 def test_a_shard_lists_each_folders_files_together_its_own_before_its_subfolders() -> None:
-    # pytest 9 loses tests/api/conftest.py's fixtures for a tests/api file collected after a file
-    # of tests/ itself that came after another tests/api file (run 44932821562 on PR #490).
+    # pytest 9 loses tests/api/conftest.py's fixtures for a tests/api file collected after a file of
+    # tests/ that came after another tests/api file.
     times = {
         "tests/api/test_slow.py": 30.0,
         "tests/test_mid.py": 20.0,
@@ -542,9 +533,6 @@ def test_the_outputs_run_the_engines_tests_only_when_a_shard_is_planned(
     assert json.loads(written["python-tests-shards"]) == []
 
 
-# The real repo: what the selection rests on still holds.
-
-
 def test_every_dynamic_import_the_graph_cant_resolve_is_known_and_says_how_it_is_covered() -> None:
     found = dynamic_imports(Graph.build(ROOT))
 
@@ -561,10 +549,6 @@ CLIMBS = re.compile(
 
 
 def test_the_engine_reaches_outside_its_package_only_through_atlas_paths() -> None:
-    # So the tooling folders' files, which atlas/paths.py never names, can't be read by the engine:
-    # its paths come from atlas.paths (AGENTS.md), and only these climb from their own file.
-    # declarations.py climbs only to print where a tool registered, never to read a file;
-    # trace_command.py only to refuse writing `atlas trace misses`' cases into the repo's evals/.
     climbing = {
         path.relative_to(ROOT).as_posix()
         for path in (ROOT / "atlas").rglob("*.py")
@@ -582,8 +566,6 @@ def test_the_engine_reaches_outside_its_package_only_through_atlas_paths() -> No
 
 
 def test_the_engine_names_no_input_only_tests_read_as_text() -> None:
-    # The engine reaches outside atlas/ only through atlas/paths.py (the test above), and every
-    # test loads the engine, so an input it names there must rerun everything.
     paths = (ROOT / "atlas" / "paths.py").read_text()
     named = {
         "/".join(re.findall(r'"([^"]+)"', chain))
@@ -604,11 +586,6 @@ CLOUD_COMPUTER_IMPORT = re.compile(r"^\s*(?:from|import) cloud_computer\b", re.M
 
 
 def test_no_engine_test_loads_the_cloud_computers_own_code() -> None:
-    # Its files select only the tests that read them as text (READ_AS_TEXT): the import graph
-    # doesn't follow its package. So no test or engine module may import it, by a statement or by
-    # a name in a string, nor import a file that does; and a file importing it must be one no
-    # other file imports by its bare name (with its folder on sys.path) or loads by a path naming
-    # it.
     graph = Graph.build(ROOT)
     importing = {
         path
@@ -637,8 +614,6 @@ def test_every_path_on_the_rerun_everything_list_exists() -> None:
         assert (ROOT / path.rstrip("/")).exists(), path
 
 
-# Files that list with git but start every command in a folder they were given, which the
-# selection reads as listing that folder and not the repo; each says what that folder is.
 GIT_IN_A_FOLDER_OF_ITS_OWN = {
     "tests/fakes/fake_github_git.py": "the bare repo the fake makes in a scratch folder",
 }
@@ -658,9 +633,6 @@ def test_every_file_whose_git_lists_a_folder_of_its_own_is_known() -> None:
     )
 
 
-# Files that list files and name a root, yet the selection reads as walking no folder of the repo
-# or only their own; each says what it lists. A root the rule can't follow (one a function
-# returns, say) would land here too, and belongs in the rule instead.
 ROOT_LIKE = re.compile(r"ROOT|REPO")
 LISTS_NO_REPO_FOLDER_BUT_ITS_OWN = {
     "tests/api/test_slack_events.py": "its ROOT is a Slack thread; it lists a throwaway home",
@@ -671,7 +643,6 @@ LISTS_NO_REPO_FOLDER_BUT_ITS_OWN = {
 
 
 def _names_a_root(text: str) -> bool:
-    """The file names its own place (`__file__`), or binds, imports or uses a name like ROOT."""
     names: set[str] = set()
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.Name):
@@ -704,8 +675,6 @@ def test_every_file_that_lists_files_and_names_a_root_yet_walks_no_repo_folder_i
 
 
 def test_no_code_every_test_imports_reads_every_file() -> None:
-    # Code that walks the repo reads every file as text, so whatever reaches it is selected by any
-    # change; reached from tests/conftest.py, that is every test file.
     graph = Graph.build(ROOT)
     walkers = [path for path, facts in graph.facts.items() if "" in facts.walks]
 
@@ -717,8 +686,6 @@ def test_no_code_every_test_imports_reads_every_file() -> None:
 def test_reading_a_large_tree_starts_no_more_workers_than_the_cpus_it_may_use(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A runner slot on our CI machine may use 12 of its 96 CPUs (infra/ci-runner/setup.sh): a
-    # worker per CPU of the machine ran the slot out of memory.
     started: list[int | None] = []
 
     class Recorded(ProcessPoolExecutor):

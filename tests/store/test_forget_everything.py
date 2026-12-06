@@ -1,7 +1,5 @@
 """Forget everything in the store (`store.forget_everything`), with the Agent's part done the way
-the store alone can: a session deleted with its files, a routine marked deleted. Every table
-filled, then each checked against its fate (`store.forget_everything_tables`); the runner's
-phases and what it hands the Agent; and what a few stores keep, each as the user sees it."""
+the store alone can: a session deleted with its files, a routine marked deleted."""
 
 import asyncio
 import datetime
@@ -48,8 +46,6 @@ NOW = 1_800_000_000.0
 
 
 class Deleting:
-    """`Stopping` without an Agent: what each session and routine handed to it was, in order."""
-
     def __init__(self, database: sqlite3.Connection) -> None:
         self._database = database
         self.sessions: list[str] = []
@@ -77,12 +73,10 @@ def forget(database: sqlite3.Connection, stopping: Deleting | None = None) -> Fo
     )
 
 
-# Every row hangs from the one session, which is the user's chat.
 THE_USERS_CHAT: every_table.Overrides = {
     "sessions": {"source": "chat"},
     "tasks": {"parent_id": None},
 }
-# Every row hangs from a session Forget everything keeps: a job's, whose task is no Wake-up's.
 A_KEPT_SESSION: every_table.Overrides = {
     "sessions": {"source": "job"},
     "tasks": {"parent_id": None, "trigger": "job"},
@@ -92,8 +86,6 @@ A_KEPT_SESSION: every_table.Overrides = {
 
 
 def _filled(database: sqlite3.Connection, overrides: every_table.Overrides) -> dict[str, int]:
-    """Every table filled, then forgotten; how many rows each would hold had only the sessions
-    Forget everything named gone (and routine memory, without which they can't)."""
     every_table.fill(database, overrides)
     with closing(sqlite3.connect(":memory:")) as alone:
         database.backup(alone)
@@ -101,7 +93,6 @@ def _filled(database: sqlite3.Connection, overrides: every_table.Overrides) -> d
         assert [t for t, n in every_table.counts(alone).items() if n == 0] == [], "not filled"
         stopping = Deleting(database)
         forget(database, stopping)
-        # What holds a session's task goes first, as it does in Forget everything.
         before = Forgetting(alone, Deleting(alone), NOW, datetime.date(2027, 1, 15), "default")
         for step in runner.steps(Phase.BEFORE_THE_SESSIONS):
             step.run(before)
@@ -143,8 +134,6 @@ def test_what_goes_with_the_users_chat_goes(database: sqlite3.Connection) -> Non
 
 
 def test_other_work_runs_between_the_sessions_it_forgets(database: sqlite3.Connection) -> None:
-    # ESO-213: 30,000 chats held the engine for 200 s, so the window heard no answer to its
-    # heartbeat for 60 s and gave up on Forget everything while it went on.
     for number in range(3):
         stored.create_session(database, f"chat-{number}", source="chat", model="m", now=NOW)
     stopping = Deleting(database)
@@ -266,7 +255,6 @@ def test_forget_everything_forgets_what_the_user_dictated(database: sqlite3.Conn
 def test_forget_everything_deletes_the_logs_and_crash_reports_the_users_desktops_sent(
     database: sqlite3.Connection,
 ) -> None:
-    # Window errors in a sent log can quote what the user typed; a crash report, what was on screen.
     for folder, name in (
         (paths.desktop_logs_dir(), "20261116T090000000000Z-1a2b3c4d-0.1.6.log.gz"),
         (paths.desktop_crashes_dir(), "20261116T090000000000Z-1a2b3c4d-0.1.6.dmp"),
@@ -289,7 +277,6 @@ def _session(database: sqlite3.Connection, session_id: str, source: stored.Sourc
 
 
 def _asked_in(database: sqlite3.Connection, session_id: str) -> str:
-    """A secret, a demonstration and a dismissed card, each asked for in `session_id`."""
     secret_requests.ask(
         database,
         session_id=session_id,
@@ -341,7 +328,6 @@ def test_nothing_a_forgotten_session_asked_for_stays_behind_it(
 
     assert {
         "secret requests": _left(database, "secret_requests"),
-        # Each keeps its id, state and task, so its recording on the cloud computer still goes.
         "demonstrations": database.execute(
             "SELECT session_id,goal,detail,evidence FROM demonstrations ORDER BY session_id"
         ).fetchall(),

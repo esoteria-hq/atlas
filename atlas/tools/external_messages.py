@@ -1,11 +1,5 @@
-"""DraftExternalMessage, one draft card for every email, Slack message and text that
-leaves under the user's name (`.scratch/atlas-harness-v2/spec.md`, Tools; THIRD_PARTY_NOTICES.md).
-`platform` picks the channel, and the call takes that channel's own fields, as its direct send
-takes them (SendEmail, SendSlackMessage, SendIMessage): the card is the one those make, which
-DraftExternalMessage always leaves waiting for the user's Send, unless the account has Drafts off
-(`action_decision.sends`). In a chat with no app connected for the platform, the call puts up that
-app's Connect card instead, or, where several offered apps fit and the user named none, names them
-for the model to ask which (`missing_app`)."""
+"""DraftExternalMessage, one draft card for every email, Slack message and text that leaves under
+the user's name."""
 
 from collections.abc import Awaitable, Callable
 
@@ -22,13 +16,11 @@ from atlas.tools.slack_send import SLACK_FIELDS, propose_slack_message
 
 type _Propose = Callable[[JsonObject, ToolContext], Awaitable[str]]
 
-# Each platform's fields and the card it makes, as its direct send takes and makes them.
 _PLATFORMS: dict[str, tuple[JsonObject, _Propose]] = {
     "email": (EMAIL_FIELDS, propose_email),
     "slack": (SLACK_FIELDS, propose_slack_message),
     "imessage": (TEXT_FIELDS, propose_text),
 }
-# Which platforms take each field, for its description.
 _TAKEN_BY = {
     field: [platform for platform, (fields, _) in _PLATFORMS.items() if field in fields]
     for fields, _ in _PLATFORMS.values()
@@ -77,12 +69,10 @@ class _AsItsSend:
         send = DIRECT_SEND_ON.get(platform) if isinstance(platform, str) else None
         if send is None:
             return []
-        # The fields its send's card is proposed from (`draft_external_message`).
         return await call_actions(send, _given(args), context)
 
 
 def _replies_in(args: JsonObject, found: object) -> str | None:
-    """The thread the draft's reply goes in, as its platform's send names it; none for a text."""
     replies_in = {"email": tool_effects.replies_in, "slack": slack_send.replies_in}.get(
         str(args.get(PLATFORM))
     )
@@ -94,7 +84,6 @@ def _given(args: JsonObject) -> JsonObject:
 
 
 def _field(name: str, spec: JsonObject) -> JsonObject:
-    """`spec` as DraftExternalMessage takes it: its description says which platforms take it."""
     platforms = _TAKEN_BY[name]
     if len(platforms) == len(_PLATFORMS):
         return spec
@@ -103,7 +92,6 @@ def _field(name: str, spec: JsonObject) -> JsonObject:
 
 
 def _fields() -> JsonObject:
-    """Every platform's fields; body and attachments, which all take, described for each."""
     merged: JsonObject = {}
     for fields, _ in _PLATFORMS.values():
         for name, spec in fields.items():
@@ -120,7 +108,6 @@ def _fields() -> JsonObject:
     return merged
 
 
-# What the model is told DraftExternalMessage does and takes.
 _SCHEMA: JsonObject = {
     "description": (
         "Draft an email, Slack message or text for the user to review as an editable draft card"
@@ -175,7 +162,6 @@ register(
     step=Step(("draft", "a message"), about=step_words.drafted),
     effects=Effects(scope_checked=True, makes_card=True, acts=True, in_thread=_replies_in),
     target=_AsItsSend(),
-    # A draft through an app that isn't connected puts up its Connect card, which ends the run.
     ends_run=lambda call: call.ok and missing_app.made_a_connect_card(call.result),
     hands_on=("attachments",),
 )

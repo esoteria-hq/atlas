@@ -1,7 +1,4 @@
-// A card's More key (REDESIGN-R5 P6, FIX-SPEC-R5 R4): a card's foot shows at most three keys (put it
-// off, refuse it, do it); every other choice sits behind this one key, first in the foot, opening a
-// menu of plain rows in the order given. Built on the menu a draft's Needs approval uses
-// (components/ui/dropdown-menu, Radix): Escape closes it and focus returns to the key.
+// A card's More key: every choice past the foot's three keys, in a menu.
 import { Icon } from "./icon";
 import { Button } from "./ui/button";
 import {

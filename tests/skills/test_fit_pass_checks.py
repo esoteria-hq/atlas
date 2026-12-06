@@ -1,6 +1,5 @@
-"""The import checks the fit pass leans on (`.scratch/skills-fit-atlas/spec.md`): a can't-do line
-never names something Atlas has, an `installed` answer reads `connected`, and two copies of one
-imported skill never ship together."""
+"""The import checks the fit pass leans on: can't-do lines, `installed` answers and duplicate
+skills."""
 
 import json
 from pathlib import Path
@@ -12,7 +11,6 @@ from tests.skills.import_checks import bundle_problems, has_capability, problems
 
 
 def _package(root: Path, body: str) -> Path:
-    """An imported package in `root` that follows every rule but what `body` adds."""
     folder = root / "fit"
     folder.mkdir()
     (folder / "SKILL.md").write_text(f"---\nname: fit\ndescription: A process\n---\n{body}")
@@ -87,7 +85,6 @@ def test_what_atlas_has_never_overlaps_the_fixed_list_and_names_real_routes() ->
         "Pay cards",
         "deleting a skill the user made",
     }
-    # Every capability still in the fixed list is one Atlas really lacks.
     assert {c: has_capability(c) for c in rules()["capabilities"] if has_capability(c)} == {}
     assert {name: has_capability(name) for name in has} == {name: name for name in has}
     assert {
@@ -115,10 +112,8 @@ def test_the_fixed_list_holds_the_gaps_the_audits_found() -> None:
         "saved cards",
     } <= set(rules()["capabilities"])
     assert "webhook triggers" not in rules()["capabilities"]
-    # Voice memos and connected voice apps shipped (2026-11-03 verification, issue 72).
     assert "text-to-speech" in rules()["capabilities_atlas_has"]
-    # The Vault shipped (docs/specs/2026-10-29-sign-in-skills.md);
-    # only its cards, which it never holds, stay a gap.
+    # The Vault shipped (docs/specs/2026-10-29-sign-in-skills.md).
     assert "the password vault" not in rules()["capabilities"]
 
 

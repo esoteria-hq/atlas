@@ -1,6 +1,4 @@
-"""Which cards keep their money in play: a draft counts while it may still go or has gone
-(waiting, sending, sent, unknown, failed with Try again), and stops once the user dismissed it or
-Atlas withdrew it, as does an Atlas card the user dismissed (`financial_accounting.in_play`,
+"""Which cards keep their money in play (`financial_accounting.in_play`,
 docs/adr/2026-10-25-a-draft-and-the-work-that-prepared-it-count-once.md)."""
 
 import sqlite3
@@ -35,14 +33,12 @@ _IN_PLAY = [{"book": "grow", "currency": "USD", "amount_cents": 74_000_000}]
 
 
 def _money(database: sqlite3.Connection) -> tuple[list[dict[str, Any]], int]:
-    """Home's in-play totals, and what What makes it up adds to."""
     summary = financial.summary(database, month_of("2026-10", now=NOW, zone=UTC))
     behind = sum(o["remaining_cents"] or 0 for o in summary["outcomes"])
     return summary["in_play"], behind
 
 
 def _draft(database: sqlite3.Connection) -> str:
-    """A waiting draft that puts the Halvard quote in play; its card id."""
     key = prepare(database, order="Halvard quote", body=f"Ingrid, {QUOTE}")
     apply(database, key, halvard("Halvard quote"))
     assert _money(database) == (_IN_PLAY, 74_000_000)
@@ -161,7 +157,6 @@ def test_an_atlas_card_the_user_dismissed_puts_nothing_in_play() -> None:
 
 
 def _work(database: sqlite3.Connection) -> int:
-    """How much SQLite's machine ran to read what is in play, in thousands of its steps."""
     steps = 0
 
     def counted() -> int:
@@ -184,8 +179,6 @@ def _benefits(database: sqlite3.Connection, start: int, count: int) -> None:
 
 
 def test_what_is_in_play_reads_in_time_that_grows_with_the_benefits_not_their_square() -> None:
-    # Live 2026-11-11 a profile of 1,740 researched cards read it in a second, every card list and
-    # money read among them, as each benefit looked through every card for its own.
     with closing(connect()) as database:
         _benefits(database, 0, 150)
         before = _work(database)

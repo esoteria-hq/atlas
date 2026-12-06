@@ -1,6 +1,4 @@
-// The orb while Atlas is behind another app: an idle orb settles, its light
-// easing to rest over about 300 ms, then asks for no more frames; focus moves it again at once; a
-// state doing something (working) keeps moving. And the capsule's answer follows Reduce Motion live.
+// The orb while Atlas is behind another app.
 import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useReveal } from "../../src/renderer/app/capsule/reveal";
@@ -14,7 +12,6 @@ beforeEach(() => {
     toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"],
   });
   painted = 0;
-  // A 2D context that only counts frames: the real engine draws on it.
   HTMLCanvasElement.prototype.getContext = (() => ({
     clearRect: () => painted++,
     beginPath: () => undefined,
@@ -52,10 +49,10 @@ describe("the orb while Atlas is behind another app", () => {
     expect(paintsOver(500)).toBeGreaterThan(20);
 
     blur();
-    expect(paintsOver(250)).toBeGreaterThan(10); // easing to rest, not cut
+    expect(paintsOver(250)).toBeGreaterThan(10);
     frames(200);
     expect(paintsOver(1000)).toBe(0);
-    expect(vi.getTimerCount()).toBe(0); // no animation frame waiting
+    expect(vi.getTimerCount()).toBe(0);
 
     focus();
     expect(paintsOver(100)).toBeGreaterThan(4);
@@ -68,7 +65,7 @@ describe("the orb while Atlas is behind another app", () => {
     expect(paintsOver(1000)).toBeGreaterThan(50);
 
     rerender(<Orb size={30} state="idle" />);
-    frames(1200); // the state's 0.7 s blend finishes, the light settles
+    frames(1200);
     expect(paintsOver(1000)).toBe(0);
   });
 

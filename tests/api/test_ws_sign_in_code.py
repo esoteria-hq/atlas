@@ -1,9 +1,4 @@
-"""A sign-in's emailed code or link through the chat socket: EnterSignInCode reads the newest email
-from the site of the page in front that arrived after this sign-in sent it, in the user's
-connected Gmail or Outlook, and fills the code straight into the page or opens the link; the code
-reaches no model message, event, log line or file under ATLAS_HOME, nothing else in the email is
-acted on, and when no mailbox has it after looking again the run is told to send a one-field
-Secure Form (docs/specs/2026-10-29-cloud-computer.md, Sign-in order)."""
+"""A sign-in's emailed code or link through the chat socket."""
 
 import json
 import logging
@@ -38,7 +33,6 @@ VERIFY_PAGE = (
     "[7]<input id=code autocomplete=one-time-code />Verification code\n[8]<button />Verify"
 )
 CODE = "482913"
-# The receiving mailbox's own word that the site sent a message, as each puts it, topmost.
 GMAIL_SIGNED = {
     "Authentication-Results": "mx.google.com;\r\n       dkim=pass "
     "header.i=@acme-widgets.example header.s=s1 header.b=Xy;\r\n       spf=pass "
@@ -51,8 +45,7 @@ OUTLOOK_SIGNED = {
     "header.d=mail.acme-widgets.example;dmarc=pass action=none "
     "header.from=mail.acme-widgets.example;compauth=pass reason=100"
 }
-# The test clock's time (`tests/api/conftest.py`), which the chat's task starts at, in
-# milliseconds since the epoch, as Gmail dates mail.
+# In milliseconds since the epoch, as Gmail dates mail.
 STARTED_MS = 1_791_558_000_000
 
 
@@ -70,15 +63,12 @@ def _chat(body: Json) -> bool:
 def _navigate(
     fake_openai: FakeOpenAI, arguments: Json | Callable[[Json], Json], call_id: str
 ) -> None:
-    """Open the task's page through computerUse; private sign-in tools stay in chat."""
     script_browser_step(fake_openai, ToolCall("OpenUrl", arguments, call_id=call_id))
 
 
 def _signs_in(
     fake_openai: FakeOpenAI, rpc: Rpc, *calls: tuple[str, Json | Callable[[Json], Json]]
 ) -> tuple[list[Json], list[Json]]:
-    """A chat asking to sign in to Acme, where the model opens the verify page and makes `calls`
-    in turn: what each answered, and every event the chat streamed."""
     _navigate(fake_openai, {"url": VERIFY}, "open")
     for number, (name, arguments) in enumerate(calls):
         if name == "OpenUrl":
@@ -387,8 +377,6 @@ def test_an_older_code_from_before_this_sign_in_step_is_never_filled(
     fake_cloud_computer: FakeCloudComputer,
     clock: MovableClock,
 ) -> None:
-    # A code from an earlier try, after this work started but before the step that sends the
-    # new one: it must not be typed while the new one is on its way.
     connect_google(rpc, browser, fake_google, GMAIL)
     fake_google.mailbox(GMAIL).add(
         Mail(
@@ -402,7 +390,6 @@ def test_an_older_code_from_before_this_sign_in_step_is_never_filled(
     )
 
     def later(_: Json) -> Json:
-        # Half a minute into the work, the page's step sends the new code.
         clock.now += timedelta(seconds=30)
         fake_cloud_computer.now += 30
         return {"url": VERIFY}
@@ -424,7 +411,6 @@ def test_an_older_code_from_before_this_sign_in_step_is_never_filled(
         "mx.google.com; dkim=fail header.i=@acme-widgets.example; spf=softfail "
         "smtp.mailfrom=bulk@attacker.test; dmarc=fail (p=NONE) header.from=acme-widgets.example",
         "mx.google.com; dkim=pass header.i=@attacker.test; dmarc=pass header.from=attacker.test",
-        # An empty header: the fake mailbox otherwise adds a passing one for the From address.
         "",
     ],
     ids=["failed", "another domain signed", "none"],
@@ -437,7 +423,6 @@ def test_an_email_the_mailbox_didnt_verify_the_site_sent_is_never_used(
     fake_google: FakeGoogle,
     fake_cloud_computer: FakeCloudComputer,
 ) -> None:
-    # The From header says Acme, but only the receiving mailbox's own verdict counts.
     connect_google(rpc, browser, fake_google, GMAIL)
     fake_google.mailbox(GMAIL).add(
         Mail(

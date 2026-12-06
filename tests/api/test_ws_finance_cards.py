@@ -1,9 +1,4 @@
-"""Changing the rep's money apps on a Finance card (`finance.write`): `ProposeFinanceChange` reads
-the record the change touches, proposes a card showing the account, the record and the change, and
-returns at once with Brex unchanged; Dismiss changes nothing; Approve reads the record again and,
-while the card still holds, makes the change once, even across a restart; a record gone or changed
-meanwhile stops it in words; Brex failing on its side mid-change ends it unknown, a refusal fails it
-in Brex's words; a chat task or a routine leaves the card waiting for the rep
+"""Changing the user's money apps on a Finance card (`finance.write`)
 (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md)."""
 
 import json
@@ -45,8 +40,6 @@ WRITES = ("update_expense_memo", "replace_attendees_for_card_expense")
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, **given: Any) -> tuple[str, list[Json]]:
-    """A chat run in which the model calls ProposeFinanceChange once for Brex's memo_set (with
-    `given` besides); the session and its events."""
     fake_openai.reply(
         ToolCall(
             "ProposeFinanceChange",
@@ -147,14 +140,11 @@ def test_approve_reads_the_expense_again_then_sets_the_memo_once(
         ("get_expense_by_id", {"expense_id": "ex-1"}, PRIYA.email),
         ("update_expense_memo", MEMO, PRIYA.email),
     ]
-    # The yes ran the stored action alone: Atlas hears of it with the user's next message.
-    # Atlas is asked nothing but the reply its wake wants (`api/chat_wakes.py`).
     with pytest.raises(RpcError, match="already approved"):
         decide(rpc, card, "approve")
     assert len(writes(fake_brex)) == 1
     fake_openai.reply("The memo is set.")
     rpc.submit(session_id, "Did the memo go on?")
-    # A chat card that spends money: its outcome woke Atlas (`api/chat_wakes.py`).
     told = woken_told(fake_openai.requests)
     assert "The user pressed Approve on your card to spend" in told
     assert "Brex made the change." in told
@@ -174,7 +164,6 @@ def test_an_edit_is_refused_since_a_finance_card_has_none(
 
 
 def approved(fake_openai: FakeOpenAI, rpc: Rpc, events: list[Json]) -> Json:
-    """The rep approves the card `events` proposed: the card as it settled."""
     decide(rpc, card_of(events), "approve")
     return updates_until_settled(rpc)[-1]
 
@@ -297,7 +286,6 @@ def test_a_change_cut_off_by_a_restart_is_unknown_and_never_made_again(
 def test_a_chat_task_leaves_the_finance_card_waiting_for_the_rep(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_brex: FakeBrex
 ) -> None:
-    """The rep's request carries out most actions at once, but never a finance change."""
     connected(rpc, browser, fake_brex)
 
     session_id, events = propose(fake_openai, rpc)
@@ -363,7 +351,6 @@ def test_the_model_is_told_every_finance_change_waits_for_the_rep(
     propose(fake_openai, rpc)
 
     sent = fake_openai.requests[0]
-    # v2's Autonomy: what can't be undone is asked first; the change's own card waits for the user.
     assert (
         "a wrong guess has real consequences: deleting, sending messages, submitting forms, "
         in (prompt_sent(sent))

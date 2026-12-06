@@ -1,6 +1,5 @@
-"""Forgetting in a chat keeps what was forgotten out of every later write, not only a person:
-a company page, a line, and a page the user said to stop keeping each leave a mark the page
-tools respect until the user's own word asks for it again, while a merge leaves none."""
+"""Forgetting in a chat keeps what was forgotten out of every later write, until the user's own
+word asks for it again."""
 
 from contextlib import closing
 

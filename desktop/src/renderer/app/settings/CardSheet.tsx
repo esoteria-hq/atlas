@@ -1,6 +1,6 @@
-// Billing's Update your card: Stripe's card box (window.atlas.account.cardBox) in a sheet on
-// Atlas's own page, where the card number goes to Stripe and never to Atlas
-// (docs/adr/2026-10-21-the-card-box-is-stripes-own-frame.md); Save card makes it the Plan's.
+// Billing's Update your card: Stripe's card box in a sheet, where the card number goes to Stripe
+// and
+// never to Atlas (docs/adr/2026-10-21-the-card-box-is-stripes-own-frame.md).
 import { useEffect, useState } from "react";
 import type { CardBox } from "../../../preload/bridge";
 import { dayOf } from "../../api/plan";
@@ -14,7 +14,6 @@ export function CardSheet({
   onSaved,
 }: {
   until: number | null;
-  /** A renewal's payment failed: saving pays what's owed with the new card. */
   owed: boolean;
   onClose: () => void;
   onSaved: () => void;

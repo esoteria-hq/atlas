@@ -1,24 +1,16 @@
-// Twelve projects in the demo world, typed as the engine's job cards (FIX-SPEC-CODING-1): the
-// preview's `?scene=sites` and `?scene=site-view` and the tests draw the shelf and the view from
-// these, because the engine cannot list jobs across chats yet (V79) and no seed for a finished job
-// exists (V40 g). Never read by the app itself. Every word here is held to C1-R7's list.
+// Twelve projects in the demo world, typed as the engine's job cards, for the preview and the
+// tests.
 import type { CodingJobCard, CodingJobEntry, CodingJobState } from "../../../../contract/generated";
 
-/** A job's summary in the engine's words, for the projects whose newest finished job has one. */
 export interface SiteFixture {
   cards: CodingJobCard[];
   summaries: Record<string, string>;
-  /** What a job was asked and said, with its steps, for the job whose row the view opens (C4-3). */
   entries: Record<string, CodingJobEntry[]>;
-  /** The pictures the jobs saved, by file id: the name of the demo screen each one is. */
   pictures: Record<string, string>;
 }
 
 const HOUR = 3600;
 
-/** Northwind's twelve projects (the demo company of the screens in audit/visual/demo-sites/). The
- * first row, newest first: one under way, one waiting for a yes, one done with a picture, one that
- * could not finish; never more than two under way at once, as the engine allows. */
 export function sitesFixture(nowSeconds: number): SiteFixture {
   const cards: CodingJobCard[] = [];
   const summaries: Record<string, string> = {};
@@ -67,7 +59,6 @@ export function sitesFixture(nowSeconds: number): SiteFixture {
     pull_request: { url: `https://example.invalid/northwind/${n}`, state },
   });
 
-  // The first row.
   job("Ops dashboard", "Tasks closed per day, by day", "done", 30, {
     ...changed(4),
     artifacts: screen("ops-dashboard"),
@@ -78,8 +69,6 @@ export function sitesFixture(nowSeconds: number): SiteFixture {
     ...asked("open", 12),
     artifacts: screen("pricing-page"),
   });
-  // The work the view's opened row shows: three files touched, as its row says, and the plans in its
-  // picture. No summary: its last words are its summary.
   const step = (tool: string, title: string) => ({ tool, status: "completed", title });
   entries[plans.id] = [
     {
@@ -98,7 +87,6 @@ export function sitesFixture(nowSeconds: number): SiteFixture {
       ],
     },
   ];
-  // The pricing page's earlier changes, so its view has a history to read.
   job("Pricing page", "Prices in US dollars, and what a year saves", "done", 20, {
     ...changed(1),
     ...asked("merged", 10),
@@ -117,7 +105,6 @@ export function sitesFixture(nowSeconds: number): SiteFixture {
     artifacts: screen("landing-hero"),
   });
   job("Meeting notes", "Notes from each call, by account", "failed", 2);
-  // The rest, newest first.
   job("Weekly numbers", "This week's sign-ups against last week's", "starting", 3);
   job("Signup form", "Ask for the team's size", "done", 5, {
     ...changed(2),

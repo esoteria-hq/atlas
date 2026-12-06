@@ -1,6 +1,4 @@
-"""GET /health: the running version, and whether each of the engine's background loops is going.
-A loop that fails is started again after a wait, and health says so meanwhile; one that stops
-finishing passes reads stalled
+"""GET /health: the running version, and whether each of the engine's background loops is going
 (docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md)."""
 
 import asyncio
@@ -95,9 +93,6 @@ def test_health_lists_each_background_loop_running_once_the_engine_is_up(
 
 
 class _LinearEvents:
-    """The Linear events loop in place of the real one: it fails as it starts while `failing`,
-    then finishes a pass each time `passes` is set."""
-
     def __init__(self, failing: int, error: BaseException | None = None) -> None:
         self.failing = failing
         self.error = error or RuntimeError("a bug in Atlas")
@@ -127,7 +122,7 @@ def app_options(linear_events: _LinearEvents, monkeypatch: pytest.MonkeyPatch) -
 
 def _loop(client: TestClient, name: str) -> tuple[bool, Json]:
     health = client.get("/health")
-    assert health.status_code == 200  # never a refusal: the desktop reads one as signed out
+    assert health.status_code == 200
     loops = {loop["name"]: loop for loop in health.json()["loops"]}
     return health.json()["ok"], loops[name]
 
@@ -170,9 +165,7 @@ def test_a_loop_that_failed_once_runs_again_and_health_is_ok_again(
 def test_a_loop_ended_by_a_cancellation_nobody_asked_for_is_started_again_not_dropped(
     client: TestClient, linear_events: _LinearEvents
 ) -> None:
-    """A cancelled call deep inside a loop (a timeout's, a closed client's) ends it with
-    CancelledError though the engine never stopped it: it is a failure like any other, and
-    health keeps showing the loop."""
+    """A timeout's or a closed client's CancelledError can end a loop the engine never stopped."""
     _until(lambda: _loop(client, "linear_events")[1]["state"] == "running")
     ok, loop = _loop(client, "linear_events")
 
@@ -202,8 +195,6 @@ _WATCHING_APPS = {"source_production", "source_admission", "stuck_connections"}
 
 
 class _StuckConnections:
-    """The check for stuck connections in place of the real one: it hangs, or returns at once."""
-
     def __init__(self, returns: bool) -> None:
         self.returns = returns
 
@@ -258,7 +249,6 @@ def test_following_the_rolodex_is_a_loop_on_health_started_again_when_a_look_fai
     answered = False
 
     def head() -> str | None:
-        # The follower's first look once the list is answered: the pages' folder is being written.
         if answered and next(looks) == 0:
             raise OSError("index.lock exists")
         return None

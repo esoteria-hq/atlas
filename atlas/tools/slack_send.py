@@ -1,12 +1,5 @@
 """A Slack message as the user, for DraftExternalMessage's Slack draft card
-(`tools.external_messages`) and `SendSlackMessage`: to a channel, a thread, a person (a DM) or a few
-people (a group DM), with any files in the file shape, pinned through file sources before any card,
-proposed as a `slack.send` card in the workspace the conversation is in, naming the message a
-top-level one in a DM answers (`replying_to`); a DM or group DM to anyone Left out on their Rolodex
-page is refused before the card. Nothing is posted until the user approves it, unless
-SendSlackMessage (or the account's drafts off) sends it now (`action_decision.sends`); sent now
-exactly as a draft card in this chat waits, that card goes, on the user's typed yes
-(`tools.typed_yes`)."""
+(`tools.external_messages`) and `SendSlackMessage`."""
 
 import json
 from typing import Any, cast
@@ -39,7 +32,7 @@ from atlas.tools.registry import (
 )
 from atlas.tools.slack_results import Refused, answer_or_why, in_link, located, nobody, why_not
 
-# Slack opens a group DM with at most 8 people besides the rep.
+# Slack opens a group DM with at most 8 people besides the user.
 _MOST_PEOPLE = 8
 
 
@@ -88,12 +81,6 @@ async def propose_slack_message(args: JsonObject, context: ToolContext) -> str:
 
 
 def _answered_in_dm(context: ToolContext, reach: Reach, payload: JsonObject) -> JsonObject | None:
-    """The message a top-level message in a DM (or group DM) answers: the newest Atlas was told of
-    there that someone else wrote (`observations.newest_slack_message`), as a text answers the
-    newest text from someone else, so a second send of the same words answering it is a repeat
-    (`send_repeats`) and one answering a newer message is not. None in a thread, which names what
-    it answers; in a channel, where a post answers no one message; in a DM not opened yet; and
-    where Atlas was told of no message."""
     destination = cast(JsonObject, payload["destination"])
     channel = destination.get("channel_id")
     if (
@@ -109,8 +96,6 @@ def _answered_in_dm(context: ToolContext, reach: Reach, payload: JsonObject) -> 
 async def _proposed(
     args: JsonObject, context: ToolContext, words: str
 ) -> tuple[Reach, slack_sends.Proposed, list[JsonObject]]:
-    """The workspace the message goes from, its `slack.send` payload with who it reaches, and the
-    files it shares. Raises Refused, CantPost, NotConnected, Unclear and ProviderError."""
     found = await DESTINATION.of(args, context)
     if found is None:
         raise NotConnected(NO_SLACK)
@@ -123,9 +108,6 @@ async def _proposed(
 
 
 def _written_to(reach: Reach, place: Place | Unopened, made: slack_sends.Proposed) -> list[str]:
-    """Whom a DM or group DM writes to, for Left out: the addresses Slack gives them, and a new
-    DM's people and a DM's other person by their Slack handle (`slack:<workspace>/<member>`).
-    None for a channel, where a post is no message to anyone in it."""
     workspace = reach.connection.workspace.id if reach.connection.workspace else ""
     if isinstance(place, Unopened):
         members = [(person.team or workspace, person.member_id) for person in place.people]
@@ -137,8 +119,6 @@ def _written_to(reach: Reach, place: Place | Unopened, made: slack_sends.Propose
 
 
 async def _destination(args: JsonObject, context: ToolContext) -> Found[Place | Unopened] | None:
-    """The workspace the message goes from and where in it (`destination`), among the user's
-    workspaces; None when none is connected."""
     reaches = acting(context, reachable_from(context, "slack"))
     if not reaches:
         return None
@@ -154,7 +134,6 @@ def replies_in(args: JsonObject, found: object) -> str | None:
     return None
 
 
-# The message's workspace and conversation, found once: its level applies there and it goes there.
 DESTINATION = Target(
     _destination,
     lambda error: why_not(error, Refused, CantPost, NotConnected, Unclear, CutShort),
@@ -162,10 +141,10 @@ DESTINATION = Target(
 
 
 async def destination(args: JsonObject, reaches: list[Reach]) -> tuple[Reach, Place | Unopened]:
-    """The workspace the message goes from and where in it: a link's thread in the link's
-    workspace; a channel in the one workspace it is in; people in the workspace named, else the
-    rep's first, in the DM or group DM they have or one to open after Approve. Raises Refused,
-    CantPost, NotConnected, Unclear and ProviderError."""
+    """The workspace the message goes from and where in it: a link's thread in the link's workspace;
+    a channel in the one workspace it is in; people in the workspace named, else the user's first,
+    in the DM or group DM they have or one to open after Approve. Raises Refused, CantPost,
+    NotConnected, Unclear and ProviderError."""
     channel, link = text(args, "channel"), text(args, "link")
     people = addresses(args, "people")
     given = [
@@ -195,10 +174,6 @@ async def destination(args: JsonObject, reaches: list[Reach]) -> tuple[Reach, Pl
 
 
 async def _files(context: ToolContext, reach: Reach, given: object) -> list[JsonObject]:
-    """Each file the arguments name, pinned by file sources as the card will name it: a Slack
-    file is looked for in the message's workspace first. Raises Refused, before any card, for a
-    file that can't be named, and for files over what one message shares, as far as their sizes
-    are known (a Doc's PDF is weighed when it is made, at Send)."""
     if not isinstance(given, list) or not given:
         return []
     if len(cast(list[object], given)) > slack_shares.MOST_FILES:
@@ -216,8 +191,6 @@ async def _files(context: ToolContext, reach: Reach, given: object) -> list[Json
     return found
 
 
-# A Slack message's fields, as SendSlackMessage and DraftExternalMessage's Slack take them: where it
-# goes is one of channel, people or link.
 SLACK_FIELDS: JsonObject = {
     "channel": {
         "type": "string",
@@ -260,7 +233,6 @@ SLACK_FIELDS: JsonObject = {
     },
 }
 
-# The direct send through the connector, in SendEmail's words (THIRD_PARTY_NOTICES.md).
 _SEND_SCHEMA: JsonObject = {
     "description": (
         "Post a Slack message as the user, with no draft card: in a channel, as a reply in a"
@@ -290,8 +262,6 @@ register(
     namespace="slack",
     step=Step(("send", "a Slack message"), about=step_words.sent_slack_message),
     status="working",
-    # Sent now, with no draft card (`action_decision.sends`): Auto Review checks it as its card
-    # runs, and DraftExternalMessage's card going now, with the account's Drafts off, as this send.
     effects=Effects(
         scope_checked=True,
         makes_card=True,

@@ -21,9 +21,8 @@ CODE = (
 )
 NOTEBOOKS: Mapping[str, str] = {".ipynb": "application/x-ipynb+json"}
 EMAIL_FILES: Mapping[str, str] = {".eml": "message/rfc822", ".msg": "application/vnd.ms-outlook"}
-# The formats people still send, read since issue 06 of files-and-documents: old Office files and
-# Apple's iWork files (converted by LibreOffice, or an iWork file's own preview), RTF and
-# OpenDocument, zip archives, calendar invites and contact cards.
+# The formats people still send: old Office and iWork files, RTF, OpenDocument, zips, invites,
+# cards.
 OLD_OFFICE: Mapping[str, str] = {
     ".doc": "application/msword",
     ".ppt": "application/vnd.ms-powerpoint",

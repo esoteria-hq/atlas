@@ -1,5 +1,4 @@
-// A press's first moments (V15): the capsule goes to the display of the window the user works in,
-// as the helper says where it is at key-down, and the bead's timing starts at the key itself.
+// A press's first moments: the capsule goes to the display of the window the user works in.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type GestureAction, KeyGesture } from "../../src/main/hotkeys";
 import { routeKeyEvent } from "../../src/main/keys";

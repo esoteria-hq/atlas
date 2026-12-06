@@ -23,12 +23,7 @@ from atlas.tools.discovery import bridge_definitions
 from atlas.tools.toolsets import TOOLSETS, tools_in
 from tests.harness.run_kinds import kind
 
-# "rep", "reps" and "rep's" as words: `ask_user`, "reply", "report" and "represent" never match,
-# nor workout-planning's exercise term "reps in reserve", nor a quoted "rep" that is text to search
-# for (monday-morning-briefing finds a board's owner column by a title containing "rep").
 REP = re.compile(r"(?<!\")\brep(?:s|['’]s)?\b(?! in reserve)(?!\")", re.IGNORECASE)
-# "their computer" or "their PC" for the user's: the step can't turn "their" into "your". (Their
-# Mac predates the rule, in the Mac-only tools.)
 THEIR_COMPUTER = re.compile(r"\b[Tt]heir (?:computer|PC)\b")
 WRONG_WORDS = (REP, THEIR_COMPUTER)  # allow-word: rep
 STARTED = datetime(2026, 10, 16, 9, 30, tzinfo=UTC)
@@ -44,7 +39,6 @@ def _said(text: str) -> list[str]:
 
 
 def _descriptions(value: Any) -> Iterator[str]:
-    """Every description in a tool definition, its parameters' at any depth included."""
     if isinstance(value, dict):
         for key, inner in cast(dict[str, object], value).items():
             if key == "description" and isinstance(inner, str):
@@ -58,8 +52,6 @@ def _descriptions(value: Any) -> Iterator[str]:
 
 @pytest.fixture
 def every_tool_configured(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A tool whose configuration is missing here (an API key, a server) is left out of a
-    # toolset's definitions; the words it would be offered with are checked all the same.
     for name, tool in list(declarations._TOOLS.items()):  # pyright: ignore[reportPrivateUsage] - the test reads every registered tool
         monkeypatch.setitem(
             declarations._TOOLS,  # pyright: ignore[reportPrivateUsage] - the test reads every registered tool
@@ -85,8 +77,6 @@ def test_no_tool_definition_says_rep(toolset: str) -> None:
 def _prompt(trigger: Trigger, toolset: str, **given: Any) -> str:
     run = kind(toolset, subagent=given.pop("subagent", False))
     return build_system_prompt(
-        # A routine's and a brief's run read the main instructions here, as before they read the
-        # chat's (.scratch/run-kinds/issues/08).
         kind=run if run.subagent else dataclasses.replace(run, subagent_type=None),
         trigger=trigger,
         model="gpt-6-luna",
@@ -122,7 +112,6 @@ def test_no_system_prompt_says_rep(surface: str, isolated_home: Path) -> None:
 
     text = _prompt(trigger, toolset, **given)
 
-    # Compose's skills are listed in its <agent_skills> block alone.
     assert ("<agent_skills>" if surface == "compose" else "# Skills") in text
     assert _said(text) == [], FIX
 
@@ -134,8 +123,6 @@ def test_the_rolodex_readings_prompt_never_says_rep(isolated_home: Path) -> None
     assert _said(text) == [], FIX
 
 
-# The runs nobody watches that read a prompt of their own, each with a heading only it has, so the
-# test knows which prompt it read.
 BACKGROUND: dict[str, tuple[Trigger, str, dict[str, Any], str]] = {
     "coordinator": ("job", "coordinator", {"surface": "coordinator"}, "## Deciding"),
     "round": ("round", "round", {"surface": "coordinator"}, "## Doing rounds"),

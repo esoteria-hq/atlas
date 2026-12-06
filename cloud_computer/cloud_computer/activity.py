@@ -66,8 +66,7 @@ class Activity:
     def prepare_sleep(self, idle_for: float, *, held: bool, generation: int) -> bool:
         """Close admission only if no use arrived during the broker's active-work check.
 
-        Persist before returning so a service restart cannot admit work behind an EC2 stop.
-        An existing hold is idempotent; only the broker's resume releases it.
+        Persists before returning, so a service restart cannot admit work behind an EC2 stop.
         """
         if self._sleeping:
             return True

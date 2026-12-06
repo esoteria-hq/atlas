@@ -17,14 +17,10 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 @pytest.fixture(autouse=True)
 def cloud_computer() -> None:
-    """The profile names its cloud computer, which reads feeds (Atlas's Chrome reads none)."""
     name_cloud_computer()
 
 
 def _call(called: str, feed: str) -> tuple[str, dict[str, Any]]:
-    """The model's call reading `feed`, naming the tool as `called` says: as it is now, by its old
-    name (a stored session's history, a skill's words), or by its old name through the discovery
-    bridge. Each reads the feed."""
     arguments = {"feed_id": feed}
     return {
         "by its name": ("ReadFeed", arguments),
@@ -102,7 +98,6 @@ def test_added_feed_reads_only_through_the_typed_cloud_route(
         assert requests == []
         result = run_tool(fake_openai, rpc, *_call(called, feed))
         assert result["entries"][0]["id"] == "urn:launch:1"
-        # In a chat each entry is a headline card the model shows by its id.
         assert len(result["entries"][0]["card"]) == 5
         assert "list its id in SendToUser cards" in result["cards"]
         assert result["provider"] == "Isolated public feed reader"

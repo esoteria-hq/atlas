@@ -1,6 +1,4 @@
-// A waiting card says how long it is good for only when its time is real (V62): the moment its
-// work set, or its Open item's deadline. The end of
-// the working day every card has is never said.
+// A waiting card says how long it is good for only when its time is real.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -68,7 +66,6 @@ async function shown(card: ApprovalCard) {
   return screen.getByRole("region", { name: cardOf(card.summary) });
 }
 
-// Wed 18 Nov 2026, 13:00 UTC.
 const NOW = Date.UTC(2026, 10, 18, 13, 0);
 const AT = (hours: number) => (NOW + hours * 3_600_000) / 1000;
 

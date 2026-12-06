@@ -1,11 +1,6 @@
 """USER.md and MEMORY.md in their layout: the sections each holds in their fixed order, a file's
 text read into lines and written back, and the rules every save keeps
 (docs/adr/2026-10-30-memory-is-two-files.md).
-
-USER.md is the user's card (Name, What to call them, Timezone, Notes), then ## Context. MEMORY.md
-is ## Facts, ## How you sell and ## Preferences. One fact per bullet line. A line may end with its
-evidence as an HTML comment (`- Lives in Delhi. <!-- on=… learning=… -->`,
-`atlas.memory.evidence`), kept as written; the model reads it in words, its ids left out.
 """
 
 import re
@@ -61,8 +56,7 @@ RULES: dict[Section, SectionRule] = {rule.key: rule for rule in SECTIONS}
 DEFAULT_SECTION: dict[Target, Section] = {"user": "notes", "memory": "facts"}
 CHAR_LIMIT = 4_000
 
-# How you sell's fields in the order the page asks them, each with the label its line starts with
-# ("What we sell: …"). generated.ts carries them to the desktop.
+# How you sell's fields in the page's order, each with its line's label (carried to generated.ts).
 SELLING_LABELS: dict[str, str] = {
     "what_we_sell": "What we sell",
     "who_buys": "Who buys it",
@@ -78,12 +72,10 @@ SELLING_LABELS: dict[str, str] = {
     "objections": "Objections and our answers",
     "why_us": "Why they choose us",
 }
-# The label old USER.md entries about how the user likes Atlas to work started with; retired,
-# since Preferences is their section.
+# The label old USER.md entries about how the user likes Atlas to work started with.
 RETIRED_PREFERS = "Prefers"
 
 _TITLE: dict[Target, str] = {"user": "# USER.md", "memory": "# MEMORY.md"}
-# The guidance lines, kept as the template shows them.
 _USER_GUIDANCE = (
     "_What you know about the person you're helping. Build this up over time, and don't assume "
     "what they haven't told you._"
@@ -172,8 +164,6 @@ def parse(target: Target, raw: str) -> Parsed:
             continue
         nested = _NESTED.match(raw_line)
         if in_card and section == "notes" and nested:
-            # Before the card's fields: a note may itself start "**Role:** …", which only an
-            # unindented line makes a field.
             lines.append(_line(RULES["notes"], nested.group(1)))
             continue
         if in_card and (field := _FIELD.match(stripped)):
@@ -359,7 +349,6 @@ def value_of(text: str) -> str:
 
 
 def _words_of(line: Line) -> str:
-    """A line's words as its bullet shows them: a card field's after its label."""
     return value_of(line.text) if RULES[line.section].single else line.text
 
 
@@ -382,7 +371,6 @@ def _is_template(stripped: str) -> bool:
 
 
 def _breaks_a_line(words: str) -> str | None:
-    """Why `words` can't be one bullet line, or None."""
     if not words:
         return "Content cannot be empty."
     # Any break `parse` splits at, U+2028 included, or a line could plant another section.

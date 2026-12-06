@@ -146,7 +146,6 @@ def test_verified_receipt_runs_once_and_bad_or_stale_events_never_run(
 ) -> None:
     routine = setup(rpc, browser, isolated_home)
     assert post(browser, body(), signature="bad").status_code == 401
-    # Signed but stale, or from another organization: received with 200 and never run.
     for unused in (body(when=time.time() - 1000), body("another-org")):
         answer = post(browser, unused, delivery="unused")
         assert answer.status_code == 200 and answer.json()["accepted"] is False

@@ -1,7 +1,4 @@
-"""Scanned pages, read by looking: a PDF page with no text of its own (a signed contract, a faxed
-order) is rendered and read by a look asking for its text, its words marked as read from a
-picture, up to 20 scanned pages a read, the rest counted with how to read on
-(.scratch/working-files/issues/09-scanned-pages-are-read-by-looking.md)."""
+"""Scanned pages, read by looking."""
 
 import json
 from pathlib import Path
@@ -27,7 +24,6 @@ WHOLE = 1024 * 1024
 
 
 def sent_in_chat(rpc: Rpc, fake_openai: FakeOpenAI, name: str, content: bytes) -> tuple[str, str]:
-    """A session and the id of the PDF the rep sent in it."""
     session = rpc.call("session.create")["session_id"]
     file_id = upload(rpc, session, name, content, PDF, WHOLE)
     fake_openai.reply("Got it.")
@@ -36,7 +32,6 @@ def sent_in_chat(rpc: Rpc, fake_openai: FakeOpenAI, name: str, content: bytes) -
 
 
 def read_in_chat(rpc: Rpc, fake_openai: FakeOpenAI, session: str, read: Json) -> Json:
-    """What ReadMessageFile gave the model, called with `read`."""
     call_id = f"read-{len(fake_openai.requests)}"
     fake_openai.reply(ToolCall("ReadMessageFile", read, call_id=call_id))
     fake_openai.reply("Read.")

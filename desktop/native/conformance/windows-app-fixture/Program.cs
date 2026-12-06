@@ -1,9 +1,6 @@
 // A throwaway app for the Windows app-* conformance checks: a field, a password, a button, a long text, behind every other window.
-//
-// It never activates: its window opens without taking the foreground and goes to the bottom of
-// the z-order, so the checks drive an app in the background the way Atlas does, out of the user's
-// way. A label shows the long text's first visible line, so a check can see it scroll. It prints
-// "ready" once its window is up and quits when stdin closes.
+// It never activates, so the checks drive an app in the background as Atlas does; it prints "ready"
+// once its window is up and quits when stdin closes.
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;

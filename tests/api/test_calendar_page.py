@@ -78,7 +78,6 @@ def test_only_meetings_the_rep_accepted_or_organizes_are_accepted(
 ) -> None:
     start = datetime(2026, 10, 10, 9, tzinfo=UTC)
     end = datetime(2026, 10, 10, 10, tzinfo=UTC)
-    # The rep's answer to each invite, in Google's words and in Graph's.
     invites = {
         "Yes call": ("accepted", "accepted"),
         "Maybe call": ("tentative", "tentativelyAccepted"),
@@ -239,7 +238,6 @@ def test_an_invite_sent_from_find_a_time_is_on_what_atlas_did(
     browser: TestClient,
     fake_google: FakeGoogle,
 ) -> None:
-    # Live 2026-10-20 an invite that reached a guest left no record.
     connect_google(rpc, browser, fake_google, "rep@example.com")
     meeting = rpc.call(
         "calendar.create",

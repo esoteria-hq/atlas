@@ -1,5 +1,4 @@
-// Apple Notes on this Mac: fixed JXA scripts run through osascript with the rep's words only as
-// arguments, their answers shaped for the device line, and Notes' errors in the rep's words.
+// Apple Notes on this Mac through fixed JXA scripts, the user's words passed only as arguments.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +9,6 @@ import { answerer, DeviceRefused } from "../../src/main/device/asks";
 import { appleNotes, noteHtml, NOTES_SCRIPTS } from "../../src/main/apple-notes/notes";
 import type { ScriptRun } from "../../src/main/osascript";
 
-/** osascript as a test answers it: each run recorded, its reply scripted. */
 function osascript(reply: (args: string[]) => { code: number; stdout: string; stderr: string }) {
   const runs: string[][] = [];
   const run: ScriptRun = async (args) => {
@@ -30,9 +28,7 @@ interface InNotes {
 
 type Whose = { _and: Whose[] } | { _or: Whose[] } | Record<string, { _contains: string }>;
 
-/** The search script run as osascript would (`args` as it was given them), against Notes holding
- * `inNotes` in one iCloud folder: `whose` matches `_contains` ignoring case only, as Notes does, so
- * an apostrophe is the one written. */
+/** Notes' `whose` matches `_contains` ignoring case only, so an apostrophe is the one written. */
 function searchInNotes(inNotes: InNotes[], args: string[]): unknown {
   const account = { class: () => "account", name: () => "iCloud" };
   const folder = { class: () => "folder", name: () => "Notes", shared: () => false };

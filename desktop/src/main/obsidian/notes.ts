@@ -82,7 +82,6 @@ async function search(
     last = path;
     try {
       const text = (await readNote(root, path, ports)).text;
-      // Folding quotes keeps every character's place, so a match's place is one in `text` too.
       const haystack = plainQuotes(`${path}\n${text}`.toLowerCase());
       if (!terms.every((term) => haystack.includes(term))) continue;
       const at = Math.max(0, plainQuotes(text.toLowerCase()).indexOf(terms[0] ?? "") - 60);

@@ -1,8 +1,6 @@
 """The chat's v2 prompt as its artifact lays it out: its sections' headings in order, and the
 old prompt's words it no longer has."""
 
-# v2's sections, in order, with Atlas's own from Memory to Routines and briefs; the Connector
-# custom instructions come once the user saves one.
 V2_SECTIONS = [
     "## Who you are",
     "## How a turn works",
@@ -30,7 +28,6 @@ V2_SECTIONS = [
     "## Your cloud computer's desktop",
 ]
 
-# The chat's sections before v2: SOUL.md's identity and the main instructions' headings.
 OLD = [
     "You're Atlas, a proactive agent built by Esoteria.",
     "# Rules that always hold",

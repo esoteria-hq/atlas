@@ -1,7 +1,4 @@
-"""A waiting card says when it leaves Needs you only when its time is real (V62): the moment its
-work set ("before the 16:00 slot") or its Open item's deadline, as time left shows only on an
-offer with a real limit ("Price good for {duration}"); the end of the user's working day, which
-every card has, is never said."""
+"""A waiting card says when it leaves Needs you only when its time is real."""
 
 from contextlib import closing
 from datetime import timedelta
@@ -16,7 +13,6 @@ from tests.fakes.clock import MovableClock
 
 
 def _ends(rpc: Rpc, card: str, draft: str) -> tuple[Any, Any]:
-    """The end the work's card and its waiting draft each carry."""
     work = rpc.call("execution.get", {"task_id": card})["card"]
     [shown] = [each for each in rpc.call("approval.list")["cards"] if each["id"] == draft]
     return work["ends"], shown["ends"]

@@ -1,7 +1,5 @@
-"""A message about a part of a Canvas as the model reads it
-(.scratch/files-and-documents/issues/18): the user's words, then a `canvas_selection` block naming
-the Canvas, the kit block's place in its source and the words it showed, each value quoted so none
-reads as an instruction. The canvas skill says what to do with it."""
+"""A message about a part of a Canvas as the model reads it, each value quoted so none reads as an
+instruction."""
 
 import json
 import sqlite3

@@ -24,10 +24,8 @@ DATA = Path("/data")
 
 
 def restore(plan: RestorePlan) -> None:
-    """Root applies current authority to an offline disk once per operation, before guest boot.
-
-    Validation or reconciliation failure leaves services stopped and the machine held.
-    """
+    """Root applies current authority to an offline disk once per operation, before guest boot;
+    a validation or reconciliation failure leaves services stopped and the machine held."""
     if os.getuid() != 0:
         raise PermissionError("Only root restores a data disk")
     if APPLIED.is_file() and APPLIED.read_text() == plan.operation_id:
@@ -36,8 +34,6 @@ def restore(plan: RestorePlan) -> None:
     for name in ("task-leases", "site-holds", "sign-ins"):
         if any(path.is_symlink() for path in (DATA / name).glob("*")):
             raise ValueError("Restore metadata cannot contain symbolic links")
-    # Commands write the CLI logins as they please, so a link there is theirs: it is left as it
-    # is and never followed (ownership below changes the link itself), not a reason to refuse.
     for link in (path for path in (DATA / "cli-logins").glob("*") if path.is_symlink()):
         print(f"Left the symbolic link {link.name} in the CLI logins as it is", file=sys.stderr)
     for unit in ("cloud-computer", "cloud-computer-terminal", "cloud-computer-control"):
@@ -63,7 +59,6 @@ def restore(plan: RestorePlan) -> None:
             task_ids=list(identities),
         ).model_dump_json(),
     )
-    # Service-owned state retains its UID; root-owned fence state is never writable by a guest.
     for name in (
         "idle-sleep",
         "machine-recovery.json",

@@ -1,8 +1,5 @@
 """A routine's description: what it does said to the user, the only words the app shows of it
-besides its name and timing, apart from the instruction its runs follow
-(.scratch/verification-2026-11-03/issues/73-routine-cards-in-the-users-words.md). Atlas writes it
-when it saves a routine, again with each changed instruction, and the side model writes one once
-for a routine that has none."""
+besides its name and timing, apart from the instruction its runs follow."""
 
 import json
 from collections.abc import Iterator
@@ -35,7 +32,6 @@ DESCRIBED = (
     "Picks out the unread emails from real people in your Gmail and sums each up in a line. "
     "Stays quiet when there's nothing new."
 )
-# The side model never answers this one's description (the fake refuses an unscripted call).
 STUCK = "Every morning check the Acme renewal and tell Rowan where it stands."
 PIPELINE = {
     "name": "Monday pipeline",
@@ -67,8 +63,6 @@ def _save(database: Any, routine_id: str, instruction: str) -> None:
 
 @pytest.fixture
 def saved_without_one(fake_openai: FakeOpenAI) -> Iterator[None]:
-    """Routines saved before routines had descriptions: a digest, a check whose description the
-    side model never writes, a deleted routine and the built-in briefs."""
     with closing(connect()) as database:
         brief_execution.ensure(database, 0)
         _save(database, "digest", DIGEST)
@@ -84,7 +78,6 @@ def saved_without_one(fake_openai: FakeOpenAI) -> Iterator[None]:
 
 @pytest.fixture
 def app_options(saved_without_one: None, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """The engine starts on routines with no description, looking for them often."""
     monkeypatch.setattr(routine_descriptions, "LOOK_EVERY", 0.05)
     return {"run_briefs": False}
 
@@ -99,7 +92,6 @@ def test_a_routine_saved_without_one_gets_its_description_written_once_from_its_
     digest = until(lambda: (r := _listed(rpc)["digest"])["description"] and r)
 
     assert digest["description"] == DESCRIBED
-    # The instruction its runs follow stays as it was, and so does the routine's revision.
     assert (digest["instruction"], digest["revision"]) == (DIGEST, 1)
     asked = next(body for body in _descriptions(fake_openai) if DIGEST in json.dumps(body["input"]))
     assert asked["text"]["format"]["name"] == "routine_description"
@@ -109,7 +101,6 @@ def test_a_routine_saved_without_one_gets_its_description_written_once_from_its_
     passes.wait()
     after = _listed(rpc)
     assert sum(DIGEST in json.dumps(body["input"]) for body in _descriptions(fake_openai)) == 1
-    # Built-in briefs keep their own words, and a deleted routine is left as it is.
     assert all(r["description"] is None for k, r in after.items() if k.startswith("brief:"))
     assert after["gone"]["description"] is None
     assert not any("deleted" in json.dumps(body["input"]) for body in _descriptions(fake_openai))
@@ -147,7 +138,6 @@ def test_a_description_written_from_an_instruction_since_changed_is_not_kept(
 
 
 def results(fake_openai: FakeOpenAI, tool: str) -> list[dict[str, Any]]:
-    """What each call of `tool` answered the model, in the order it was called."""
     calls: dict[str, str] = {}
     answered: dict[str, dict[str, Any]] = {}
     for request in fake_openai.requests:
@@ -192,11 +182,9 @@ def test_atlas_saves_the_description_with_the_routine_and_writes_both_again_on_a
             },
         )
     )
-    # A rename leaves the description as it is: the instruction it describes stayed.
     fake_openai.reply(
         ToolCall("UpdateRoutine", {"action": "update", "id": saved["id"], "name": "Pipeline"})
     )
-    # A changed instruction given no description clears the one that described the old one.
     fake_openai.reply(
         ToolCall(
             "UpdateRoutine",
@@ -276,7 +264,6 @@ def test_each_run_is_shown_in_its_own_words_its_card_heading_and_what_it_deliver
     task_id = rpc.call("routine.run", {"routine_id": saved["id"]})["task_id"]
     ran = until(lambda: (r := _listed(rpc)[saved["id"]])["runs"][0]["status"] == "completed" and r)
 
-    # A card that still has only the routine's name gives no heading; its words are the result.
     assert ran["run_words"][task_id] == {
         "heading": None,
         "text": "Three deals went quiet: Acme, Globex and Initech.",
@@ -296,7 +283,6 @@ def test_each_run_is_shown_in_its_own_words_its_card_heading_and_what_it_deliver
 
 @pytest.fixture
 def allowance_used_up() -> None:
-    """The free week's Model allowance used up before the engine starts."""
     config.save_model_allowance(used_up=True)
 
 

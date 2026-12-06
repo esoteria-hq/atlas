@@ -88,7 +88,6 @@ def test_a_reply_that_assigns_subagents_ends_normally_and_the_chat_reads_idle(
 def test_a_helpers_result_reaches_the_user_after_atlas_said_a_helper_is_on_it(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The turn ended on its send; the helper finishing wakes Atlas again with no new message.
     child = Hold()
     fake_openai.reply(_assign("Find Acme's renewal date"), when=_parent)
     fake_openai.reply(
@@ -115,9 +114,6 @@ def test_a_helpers_result_reaches_the_user_after_atlas_said_a_helper_is_on_it(
 def test_a_helper_that_finished_before_atlas_heard_it_started_is_not_promised_a_wake_up(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The renewal helper finishes while the turn's other call still runs (the notice helper, run
-    # in the foreground), so the Task's result already carries its report and nothing will wake
-    # Atlas for it: it is told the report, never that a helper is still on it.
     noticing = Hold()
     fake_openai.reply(
         _assign("Find Initech's renewal date", "renewal"),
@@ -277,7 +273,6 @@ def test_a_message_sent_during_a_batch_report_still_gets_the_results_told(
     answer = correct_while_held(rpc, session, "Meanwhile, what is 12 times 12?", reporting, handed)
     rpc.events_until_complete(session_id=session)
 
-    # The report's call finished first; the run then read the question before its next call.
     assert answer["status"] == "steered"
 
     assert "finished subagent findings" in task_note(_parent_requests(fake_openai)[-1]).lower()

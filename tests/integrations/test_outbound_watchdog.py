@@ -1,8 +1,5 @@
-"""The outbound watchdog: it tells systemd the engine is alive while it can reach out through the
-providers' shared client, keeps telling it through a short failure or an outage the whole server
-shares, and once only this process has failed past its grace writes every stack to the journal,
-names how long, and has systemd restart it
-(docs/adr/2026-11-25-an-atlas-that-cant-reach-out-restarts.md)."""
+"""The outbound watchdog tells systemd the engine is alive while it can reach out, and has it
+restarted once it can't (docs/adr/2026-11-25-an-atlas-that-cant-reach-out-restarts.md)."""
 
 import asyncio
 import logging
@@ -40,8 +37,6 @@ def anyio_backend() -> str:
 
 
 class Outbound:
-    """Whether the shared client and a fresh connection reach the address, as a test sets them."""
-
     def __init__(self) -> None:
         self.shared_fails: str | None = None
         self.fresh_fails: str | None = None
@@ -75,7 +70,6 @@ class Watched:
         self.dumps += 1
 
     async def checks_for(self, seconds: float) -> None:
-        """A check now, then one every `every` seconds, `seconds` on from the first."""
         start = self.clock()
         while True:
             await self.watchdog.check()
@@ -273,9 +267,6 @@ def certificates() -> Iterator[str]:
 
 
 class BlackHole:
-    """A local server that takes every connection and never answers: a proxy or host that
-    swallows requests."""
-
     def __init__(self) -> None:
         self.listening = socket.socket()
         self.listening.bind(("127.0.0.1", 0))

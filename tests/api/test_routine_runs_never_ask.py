@@ -1,7 +1,6 @@
 """A routine of the user's settles what it needs when it is made, so its runs never ask: a run
 goes on with its best guess, or is stuck, and changes its own routine itself when its setup keeps
-failing. A Connection assessment of a newly connected app never asks either; Atlas's other event
-and check work may (`test_atlas_card_contract.py`)."""
+failing."""
 
 import time
 from typing import Any

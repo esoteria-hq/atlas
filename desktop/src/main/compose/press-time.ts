@@ -1,14 +1,11 @@
-// When the key went down for the press now going (or verify-atlas's say, which is a press the
-// user started), for its timings: compose.pressed carries it, and the speech count counts it
-// (FIX-SPEC-QUEUE Q2). A press's time is used once, so a later ask that is no new press (an
-// answer to Atlas's questions) never reuses it, and a press the window handled leaves none.
+// When the key went down for the press now going, for its timings: used once, so a later ask that
+// is no new press never reuses it.
 import type { PressOutcome } from "../../preload/bridge";
 import type { Beat } from "../beats";
 
 export class PressTime {
   private at: number | undefined;
 
-  /** The key went down (or verify-atlas said words) now. */
   start(): void {
     this.at = Date.now();
   }

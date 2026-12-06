@@ -1,6 +1,5 @@
-"""A change to the Rolodex is written whole or not at all: whatever of it can't be kept (a delete
-of a file that isn't there, half of a character, a name too long for a file, a why git can't hold)
-is refused in the checks, in words the model acts on, before any of its files is on disk."""
+"""A change to the Rolodex is written whole or not at all, refused in the checks before any of
+its files is on disk."""
 
 import pytest
 

@@ -1,6 +1,5 @@
-"""A run gives our CI machine every engine test shard, and names it the machine for ci.yml's other
-Linux checks, while the machine is up, however long its line; none when it is down; anything
-wrong leaves the plan using GitHub-hosted runners."""
+"""A run gives our CI machine the engine test shards and ci.yml's other Linux checks while it is
+up, and GitHub's runners otherwise."""
 
 import json
 import time
@@ -110,8 +109,6 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def api(answers: dict[str, Any], asked: list[tuple[str, str]], delay: float = 0.0) -> Get:
-    """GitHub answering each path by its first matching prefix: a list is answered in turn."""
-
     def get(path: str, token: str) -> dict[str, Any]:
         asked.append((path, token))
         time.sleep(delay)
@@ -277,7 +274,6 @@ def test_a_machine_that_is_down_leaves_every_shard_on_github(
 def test_a_read_that_times_out_is_asked_again_and_the_run_still_takes_the_machine(
     ci: Path,
 ) -> None:
-    # Run 46247174739 (29 Nov) sent every shard to Blacksmith on one slow read.
     asked: list[tuple[str, str]] = []
     slow_once = [TimeoutError("The read operation timed out"), GITHUB["/actions/runners"]]
 

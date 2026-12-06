@@ -14,7 +14,7 @@ class ApprovalReviseParams(Keyed):
 
     approval_id: str
     expected_revision: int | None = Field(default=None, ge=1)
-    # The change, in the rep's words, spoken or typed: "make it shorter", "say Thursday instead".
+    # The change, in the user's words, spoken or typed: "make it shorter", "say Thursday instead".
     words: str = Field(min_length=1, max_length=2000)
     # The fields the user changed on the card and hasn't sent, as approval.decide takes them: the
     # change is made over them, and the new version keeps them, as a card's edits travel

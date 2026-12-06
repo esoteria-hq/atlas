@@ -47,7 +47,6 @@ def _id_of(public_key: bytes) -> str:
 
 
 def _package(*, tamper: bool = False) -> tuple[bytes, str, bytes]:
-    """A CRX3 package signed as the Chrome Web Store's are, its ID and its publisher's key."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public = key.public_key().public_bytes(
         serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo

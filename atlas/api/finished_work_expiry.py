@@ -1,9 +1,6 @@
-"""Atlas's own finished work expiring, a loop beside the recovery loop: each pass forgets the
-sessions `finished_work.expired` names as the user's Delete does a chat (`task_cleanup.
-forget_session`), a few at a time so a long backlog never holds the write lock for long, and the
-starts of its runs past `finished_work.START_KEEP_DAYS` (`traces.forget_starts`), then gives the
-pages they held back to the disk (`db.give_back_free_pages`)
-(docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
+"""Atlas's own finished work expiring, a loop beside the recovery loop.
+
+See docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md."""
 
 import asyncio
 import logging
@@ -87,7 +84,6 @@ async def forget_starts(
 
 
 async def _give_back_space(database: sqlite3.Connection) -> None:
-    """The free pages back to the disk a few at a time, other work let in between."""
     more = True
     while more:
         more = give_back_free_pages(database, pages=FREE_PAGES_AT_ONCE)

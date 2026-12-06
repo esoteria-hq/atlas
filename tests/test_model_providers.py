@@ -1,6 +1,4 @@
-"""The address of the user's own model server as they type it (`model_providers.server_address`):
-http or https only, never a sign-in or a query in it, kept without a trailing slash, and plain
-http to another computer flagged so the user is warned."""
+"""The address of the user's own model server as they type it (`model_providers.server_address`)."""
 
 import pytest
 

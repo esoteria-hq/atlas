@@ -1,10 +1,6 @@
 """Deepgram's batch Listen API: a whole recording sent once, heard by Nova-3 with each word's time
-and speaker (docs/adr/2026-10-09-deepgram-speech-to-text-through-the-server.md). `listen` is the
-one request, which meetings make for their stereo recordings (`atlas.voice.meeting_stt`);
-`transcribe` hears one file the user sent as a single channel, its voices numbered as they first
-speak. Every request sends `mip_opt_out`, so Deepgram never trains on Atlas audio. Every session
-of Deepgram listening, these and the live takes (`atlas.voice.deepgram_stt`), leaves one log line
-as it ends (`log_listened`)."""
+and speaker (docs/adr/2026-10-09-deepgram-speech-to-text-through-the-server.md). Every request sends
+`mip_opt_out`, so Deepgram never trains on Atlas audio."""
 
 import asyncio
 import logging
@@ -110,8 +106,6 @@ def log_listened(listened: Listened) -> None:
 
 
 class _Counted:
-    """Audio passed on as it is read, counting its bytes."""
-
     def __init__(self, audio: AsyncIterable[bytes]) -> None:
         self._audio = audio
         self.bytes = 0
@@ -123,7 +117,6 @@ class _Counted:
 
 
 def _words(body: Json) -> int:
-    """How many words Deepgram heard across every channel of its answer."""
     return sum(
         len(alternatives[0].get("words", []))
         for channel in body.get("results", {}).get("channels", [])
@@ -185,7 +178,6 @@ class Deepgram:
             closed = "cancelled"
             raise
         except BaseException as error:
-            # The audio couldn't be read while it was sent (OSError), or the answer wasn't JSON.
             closed = ", ".join(filter(None, (closed, f"error {type(error).__name__}")))
             raise
         finally:
@@ -256,7 +248,6 @@ def transcript_from(body: Json) -> Transcript:
     words: list[Json] = alternatives[0].get("words", []) if alternatives else []
     numbers: dict[int, str] = {}
     turns: list[Turn] = []
-    # When the last word heard ended.
     end = 0.0
     for word in words:
         voice = int(word.get("speaker", 0))

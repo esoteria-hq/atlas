@@ -1,15 +1,8 @@
-"""Mercury, through its own MCP server, signing in as the rep (`finance_mcp`), reads only: Atlas's
-catalogue of Mercury's tools, the allow-list (`.scratch/finance-connections/catalogue.md`,
-Mercury), and whose account a sign-in is (`getOrganization`). Atlas asks Mercury for `read` and
-`offline_access` alone, never a scope that requests money or changes anything, and its catalogue
-holds no change: Mercury is read-only, and nothing that moves money is ever in it.
-
-Mercury has no "who am I" tool, so a Mercury connection is its organization: keyed by the
-organization's id, named by its legal name, with no address. Mercury names its MCP tools by its
-REST operation ids and publishes no MCP argument schemas, so each argument here is Atlas's own,
-sent as the REST endpoint names it (`account_id` as `accountId`); amounts are whole dollars
-(`25000.5`) in its REST answers, shown as USD money. Ticket 14's live test checks the arguments,
-the organization's shape and the amounts against a signed-in Mercury.
+"""Mercury, through its own MCP server, signing in as the user (`finance_mcp`), reads only: Atlas's
+catalogue of Mercury's tools, the allow-list, and whose account a sign-in is (`getOrganization`).
+Atlas asks for `read` and `offline_access` alone. Mercury has no "who am I" tool, so a connection is
+its organization; it publishes no MCP argument schemas, so each argument is named as its REST
+endpoint names it, and amounts are whole dollars.
 """
 
 from typing import Any
@@ -122,7 +115,6 @@ CATALOGUE = Catalogue(
 
 
 async def _who(mercury: FinanceMcp, http: httpx.AsyncClient, access_token: str) -> Account:
-    """Whose Mercury it is: the organization, keyed by its id. Raises OAuthError."""
     try:
         answer = await mercury.call(http, access_token, "organization", {})
     except (ProviderError, httpx.HTTPError) as error:

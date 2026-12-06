@@ -1,10 +1,4 @@
-"""The check of the user's own model server before Atlas keeps it, in Settings › Model: which of
-the address with `/v1` or without it serves the model list, `/v1` asked first (the idea of Hermes
-Agent's endpoint test, which tries both), that the model is on it, one small Responses API call
-with a tool, and the window the server runs the model with, read where the server says it:
-Ollama's `/api/ps` once that call loaded the model, no larger than the window `/api/show` says
-it was trained for; vLLM's `max_model_len` in its list; llama.cpp's `/props`. Whatever fails is
-said in the user's words with how to fix it
+"""The check of the user's own model server before Atlas keeps it, in Settings › Model
 (docs/adr/2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md)."""
 
 import asyncio
@@ -19,21 +13,13 @@ from atlas.model_providers import ServerAddress, ServerModel, server_address
 
 logger = logging.getLogger(__name__)
 
-# The chat's instructions and tools on its first call, measured with `atlas prompt` on
-# 2026-12-03 (231,395 characters; 52,067 tokens by qwen3's own count).
 INSTRUCTIONS_TOKENS = 58_000
-# The least window that holds them with a call's answer and reasoning room (32,000 tokens,
-# `loop.RUN_ANSWER_TOKENS` and `openai_transport.REASONING_HEADROOM_TOKENS`) and a short chat.
 LEAST_WINDOW = 96 * 1024
-# The window the user is told to set: Ollama's names for sizes are powers of two.
+# Ollama names window sizes in powers of two.
 GOOD_WINDOW = 131_072
-# Ollama keeps a window's cache at 16 bits unless told otherwise: qwen3:4b's at 96K is about
-# 14 GB. Flash attention lets it keep the cache at 8 bits, about half the memory with little loss
-# (Ollama's FAQ, docs.ollama.com/faq, "How can I enable Flash Attention?" and "How can I set the
-# quantization type for the K/V cache?", read 2026-12-05).
+# Flash attention lets Ollama keep its cache at 8 bits, about half the memory
+# (docs.ollama.com/faq).
 OLLAMA_LESS_MEMORY = "OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0"
-# How long one read of the server may take; the small call may take longer, as a model the
-# server hasn't loaded loads first, and on a computer without a graphics card that takes minutes.
 _ASK_SECONDS = 15.0
 _CALL_SECONDS = 180.0
 _PING = {
@@ -71,7 +57,6 @@ class _Answer(BaseModel):
 
 class _Listed(_Answer):
     id: str
-    # vLLM's window for the model.
     max_model_len: int | None = None
 
 
@@ -202,8 +187,6 @@ def notes(model: str, server: ServerModel) -> list[str]:
 async def _models(
     client: httpx2.AsyncClient, address: ServerAddress, headers: dict[str, str]
 ) -> tuple[str, list[_Listed]]:
-    """The address that lists the server's models, and the list: under `/v1` first, where
-    Ollama, LM Studio, llama.cpp and vLLM all serve their Responses API."""
     root = address.url.removesuffix("/v1")
     answered = False
     for base in (f"{root}/v1", root):
@@ -253,8 +236,6 @@ def _listed_has(model: str, listed: list[_Listed], *, ollama: bool) -> None:
 async def _calls_a_tool(
     client: httpx2.AsyncClient, base: str, model: str, headers: dict[str, str]
 ) -> bool:
-    """Whether the model answers a small call with a tool call; a model the server says takes
-    no tools is asked again without, to show it answers at all."""
     body: dict[str, Any] = {
         "model": model,
         "store": False,
@@ -312,7 +293,6 @@ async def _window(
     *,
     ollama: bool,
 ) -> int | None:
-    """The tokens the server runs `model` with, where it says."""
     if ollama:
         running = await _read(client, "GET", f"{root}/api/ps", _Ps)
         loaded = next(
@@ -365,7 +345,6 @@ async def _read[Read: _Answer](
     shape: type[Read],
     body: dict[str, Any] | None = None,
 ) -> Read | None:
-    """What the server answers at `url`, read as `shape`; None when it doesn't answer so."""
     try:
         answer = await client.request(method, url, json=body)
     except httpx2.HTTPError:

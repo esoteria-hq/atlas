@@ -10,7 +10,6 @@ Group=cc-browser
 SupplementaryGroups=cc-shared
 UMask=0007
 Environment=HOME=/var/lib/cc-browser
-# Chrome draws on the screen, which the rep watches and takes over on the Screen.
 Environment=DISPLAY=:1 XAUTHORITY=/run/cloud-computer-screen/Xauthority
 ExecStartPre=+/opt/cloud-computer/infra/verify-hibernation.sh
 ExecStartPre=+/opt/cloud-computer/current/.venv/bin/python -m cloud_computer.guard_start

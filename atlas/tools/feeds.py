@@ -1,5 +1,5 @@
 """`ReadFeed`: a feed the user added, read through isolated transport, preserving successful
-evidence. In a chat each entry with a link carries its headline card's id (`info_card_ids`)."""
+evidence."""
 
 import json
 from typing import Any
@@ -67,7 +67,6 @@ async def read(args: JsonObject, context: ToolContext) -> str:
 
 
 def _entry(entry: dict[str, Any]) -> tuple[str, str, float | None] | None:
-    """A feed's entry as a headline: its title, its link and when it was published."""
     title, url = entry.get("title"), entry.get("url")
     if not isinstance(title, str) or not title.strip() or not isinstance(url, str):
         return None

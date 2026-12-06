@@ -1,8 +1,4 @@
-// A meeting's Brief tab (old Atlas apps/desktop/src/renderer/views/atlas/MeetingDocs.tsx `BriefDoc`,
-// `OnTheInvite`): what the invite says (where, and the organizer's own words), then the brief Atlas
-// wrote, its sections and what it read (the meeting's own invite aside, as it is this page), as
-// Documents shows them; before there is one, when Atlas writes it and from whose threads, or
-// that it couldn't, with Try again.
+// A meeting's Brief tab: what the invite says, then the brief Atlas wrote and what it read.
 import { useEffect } from "react";
 import { clockAt } from "../../../shared/clock-words";
 import { type SourceRecord, useDocument, useMarkRead } from "../../api/documents";
@@ -17,8 +13,6 @@ import { countOf, type DocRow, guestsOf, lineOf, ONE_BY_ONE, startOf, type Who }
 import { SectionWords, Sources } from "../documents";
 import { Facts } from "../person";
 
-/** Whose threads a brief is written from: each guest by first name, or past a few, the ones the
- * guest line names and how many others. */
 function threadsWith(who: readonly Who[]): string {
   const guests = guestsOf(who);
   if (countOf(guests) > ONE_BY_ONE) {
@@ -29,7 +23,6 @@ function threadsWith(who: readonly Who[]): string {
   return firsts.length ? andList(firsts) : "them";
 }
 
-/** Where it happens and the organizer's own words, once; nothing when the invite says neither. */
 export function OnTheInvite({ view }: { view: MeetingView }) {
   if (!view.location && !view.agenda) return null;
   return (
@@ -102,7 +95,6 @@ function TryBriefAgain({ meetingId, onChanged }: { meetingId: string; onChanged:
   );
 }
 
-/** The brief as Atlas wrote it: its sections, then what it read. */
 export function BriefDocument({ id, meetingId }: { id: string; meetingId: string }) {
   const read = useDocument(id);
   const navigator = useNavigator();
@@ -122,7 +114,6 @@ export function BriefDocument({ id, meetingId }: { id: string; meetingId: string
   const records = (doc.sources?.records ?? []).filter((record) => !here(record));
   return (
     <>
-      {/* The brief's body is the user's content, not Atlas's own words (R133). */}
       <div data-content="" className="contents">
         {sections.map((section) => (
           <SectionWords

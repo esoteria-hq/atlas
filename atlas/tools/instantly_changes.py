@@ -1,11 +1,5 @@
 """Which changes `RunInstantlyMethod` makes in Instantly, enforced here and never left to the
-prompt: editing and pausing a campaign Atlas made (`store.made_campaigns`), and adding leads to
-one that isn't sending, prepare approval cards; launching one, and adding leads to one that is
-sending (or may be), go to the rep as an `instantly.send` card (`Sends`). Any change to a campaign
-Atlas didn't make, and every other change, are refused. An edit keeps what makes a campaign Atlas's
-(its name, its sending accounts the workspace's own, stop-on-reply as the rep set it, no status);
-leads added always skip anyone already in the workspace, never include someone the rep left
-out, and never spend Instantly's credits on verifying them."""
+prompt."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -21,13 +15,11 @@ from atlas.integrations.api_catalogue import Method
 from atlas.store.made_campaigns import made_campaign
 from atlas.tools.registry import JsonObject, ToolContext
 
-# The changes that may prepare approval cards, and when, for search's results.
 APPLY_WHEN = {
     "patchCampaign": "the campaign is one Atlas made and it isn't sending",
     "pauseCampaign": "the campaign is one Atlas made",
     "bulkAddLeads": "campaign_id is a campaign Atlas made and it isn't sending",
 }
-# Keys that would start a campaign sending, refused anywhere in an edit.
 _STARTS = {"status", "activate", "active", "is_active"}
 
 
@@ -37,8 +29,8 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Sends:
-    """The change would start the campaign emailing people, so it waits for the rep's Launch:
-    launching it (`body` None), or adding `body`'s leads, without those the rep left out (their
+    """The change would start the campaign emailing people, so it waits for the user's Launch:
+    launching it (`body` None), or adding `body`'s leads, without those the user left out (their
     emails, `left_out`), to it while it is sending."""
 
     campaign_id: str
@@ -49,7 +41,7 @@ class Sends:
 @dataclass(frozen=True)
 class Change:
     """The change as it goes to Instantly, and the leads left out of it (their emails) because
-    the rep left them out."""
+    the user left them out."""
 
     body: JsonObject | None
     left_out: list[str]
@@ -62,7 +54,7 @@ async def allowed(
     parameters: JsonObject,
     body: JsonObject,
 ) -> Change | Sends:
-    """The permitted change `method` would prepare for the rep's yes, or a sending change for
+    """The permitted change `method` would prepare for the user's yes, or a sending change for
     Launch. Raises Refused, ProviderError, httpx errors (reading the campaign or the sending
     accounts)."""
     if method.id == "createCampaign":
@@ -91,7 +83,6 @@ async def allowed(
         return Sends(campaign_id, None, [])
     if method.id == "pauseCampaign":
         return Change(None, [])
-    # What a waiting launch card shows is what Launch launches, so it stays as shown.
     waiting = waiting_launch(context.database, reach.connection.id, campaign_id)
     if waiting is not None:
         raise Refused(
@@ -127,7 +118,6 @@ def _campaign_id(method: Method, parameters: JsonObject, body: JsonObject) -> st
 
 
 def _takes_only(method: Method, body: JsonObject) -> None:
-    """Raises Refused when `body` holds a field the method's body doesn't list."""
     unknown = sorted(set(body) - set(method.body or {}))
     if unknown:
         raise Refused(f"{method.id} doesn't take {', '.join(unknown)}.")
@@ -149,8 +139,6 @@ def _check_edit(method: Method, body: JsonObject) -> None:
 
 
 def _anywhere(value: object, wanted: Callable[[str, object], bool]) -> bool:
-    """Whether any key with its value anywhere in `value`, in objects and lists within, is
-    `wanted`."""
     if isinstance(value, dict):
         given = cast(dict[str, Any], value)
         return any(wanted(k, v) or _anywhere(v, wanted) for k, v in given.items())
@@ -172,7 +160,6 @@ async def _check_accounts(reach: Reach, body: JsonObject) -> None:
 
 
 async def _not_sending(reach: Reach, campaign_id: str, why: str) -> None:
-    """Raises Refused, saying `why`, when the campaign is sending (or might be)."""
     name, status = await campaign_status(reach, campaign_id)
     if status not in NOT_SENDING:
         raise Refused(f"{name} is {status_words(status)}: {why}")
@@ -181,9 +168,8 @@ async def _not_sending(reach: Reach, campaign_id: str, why: str) -> None:
 def _leads(
     context: ToolContext, method: Method, body: JsonObject
 ) -> tuple[list[JsonObject], list[str]]:
-    """The leads to add, without anyone the rep left out, and those left out's emails."""
     _takes_only(method, body)
-    # Any value Instantly might read as yes ("true", 1), wherever it is put.
+    # Instantly may read any truthy value ("true", 1) as yes, wherever it is put.
     if _anywhere(body, lambda key, value: key == "verify_leads_on_import" and bool(value)):
         raise Refused(
             "Verifying emails on import spends Instantly credits, which needs the user's yes"

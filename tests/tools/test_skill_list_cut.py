@@ -1,7 +1,5 @@
-"""An over-budget skill list cuts its descriptions as `description_cut` does and ends with a
-line saying so, or with the omitted line alone when skills were left out, the line counting
-against the list's room; a cut list still reads back as listing every skill unchanged, while a
-description changed since still shows."""
+"""An over-budget skill list cuts its descriptions as `description_cut` does and ends with a line
+saying so."""
 
 from typing import Any
 
@@ -22,7 +20,6 @@ def _size(lines: list[str]) -> int:
     return sum(len(line) + 1 for line in lines)
 
 
-# Room for every description cut to about 150 characters, and for a line under the list.
 ABOUT_150 = _size(HEADS) + 7 * 152 + 130
 
 
@@ -73,7 +70,6 @@ def test_a_list_that_leaves_skills_out_ends_with_the_omitted_line_alone() -> Non
 
 def test_names_alone_and_the_line_past_the_room_leave_a_skill_out() -> None:
     own = [_skill("my-way", "How I like this done.", "personal")]
-    # Room for every name beside the omitted line, but not beside the longer line about cutting.
     room = _size([*HEADS, "- my-way"]) + len(OMITTED) + 1
 
     lines = skill_list([*SKILLS, *own], room=room)
@@ -82,7 +78,6 @@ def test_names_alone_and_the_line_past_the_room_leave_a_skill_out() -> None:
 
 
 def test_built_in_skills_past_the_room_are_named_with_the_line_about_cutting() -> None:
-    # Built-in skills are never left out, so none was omitted: their descriptions were dropped.
     assert skill_list(SKILLS, room=10) == [*HEADS, SHORTENED]
 
 

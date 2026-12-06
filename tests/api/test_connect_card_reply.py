@@ -12,8 +12,6 @@ from atlas.store.db import connect
 
 
 class _EndingSession:
-    """A chat whose run ends before it takes a correction."""
-
     def __init__(self) -> None:
         self.running = True
         self.started: list[str] = []

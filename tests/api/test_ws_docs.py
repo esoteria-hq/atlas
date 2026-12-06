@@ -1,6 +1,4 @@
-"""Docs: a Markdown document the user and Atlas both edit beside the chat
-(.scratch/live-pages/issues/04). Every save is a version, and a save made
-from an older version is refused rather than written over the newer one, for either of them."""
+"""Docs: a Markdown document the user and Atlas both edit beside the chat."""
 
 from fastapi.testclient import TestClient
 
@@ -78,8 +76,6 @@ def test_atlas_lists_its_docs_and_an_update_needs_the_version_it_read(
 def test_a_shared_doc_downloads_with_the_user_s_newest_edit(
     fake_openai: FakeOpenAI, rpc: Rpc, hosted_rpc: Rpc, browser: TestClient
 ) -> None:
-    """A Doc's card is the file Atlas wrote; sharing it, attaching it or saving it to Drive takes
-    the Doc as it is now, the user's edit included."""
     written = _write(fake_openai, rpc, {"title": "Acme account plan", "body": PLAN})
     edited = PLAN + "\nLegal review takes three weeks.\n"
     rpc.call("doc.save", {"file_id": written["file"]["id"], "body": edited, "version": 1})
@@ -96,7 +92,6 @@ def test_a_shared_doc_downloads_with_the_user_s_newest_edit(
 def test_a_file_named_like_a_doc_that_doc_write_didn_t_make_stays_markdown(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Only doc_write makes a Doc; a cloud computer file called notes.doc.md opens as Markdown."""
     import hashlib
     from contextlib import closing
 

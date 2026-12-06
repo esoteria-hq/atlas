@@ -36,9 +36,8 @@ async function makeTwoVersions(engine: FakeEngine) {
     session_id: run.sessionId,
     created_at: now - 10,
   });
-  // The window learns of new files only by its own read every 3 s while a piece is made (push is
-  // engine ask 5a, V31). The clock is driven to that read; waiting on the wall clock
-  // raced it against waitFor's own 3 s and failed when the read landed a few ms late.
+  // Driven by the clock: on the wall clock the window's 3 s read raced waitFor's own 3 s and
+  // failed.
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS + 100));
   return { ...window, run };
 }
@@ -56,7 +55,6 @@ it("opens a tile in place and Escape brings focus back to that tile", async () =
   expect(tiles()).toHaveLength(0);
   expect(makeBox).toThrow();
   expect(screen.getByRole("textbox", { name: "Say what to change" })).toBeVisible();
-  // One version: no column.
   expect(screen.queryByRole("region", { name: "Versions" })).toBeNull();
   expect(opened()?.querySelector(".dotlight")).toBeNull();
   expect(within(details()).getByText("Dunes.png")).toBeVisible();
@@ -66,7 +64,6 @@ it("opens a tile in place and Escape brings focus back to that tile", async () =
   expect(
     screen.getByLabelText("Say what to change", { selector: "[data-card-say]" }),
   ).toHaveTextContent(/and say it$/);
-  // R5's three-key foot: More and Download, the one black key.
   const keys = within(opened() as HTMLElement)
     .getAllByRole("button")
     .filter((key) => key.closest(".flex.flex-none"));
@@ -83,7 +80,6 @@ it("shows the top bar's Back on an open piece, and Back stays on Make, back on t
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
   publish(engine, { name: "Dunes.png" });
-  // Make was reached from Home, so a Back that walked the history would leave Make for Home.
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(2));
   const bar = screen.getByRole("navigation", { name: "Breadcrumb" });

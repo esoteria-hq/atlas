@@ -1,9 +1,6 @@
-// The zone this computer's clock is in, read fresh each time and watched while Atlas runs: an app's
-// own Intl keeps the zone it launched in, so a Mac that sleeps in Kolkata and wakes in London would
-// go on saying Kolkata until relaunched. A Mac reads where /etc/localtime points, which macOS moves
-// with the clock; anywhere else, or when that can't be read, a new process's Intl says: a utility
-// process's, since a release's fuses forbid running Electron as Node
-// (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md).
+// The zone this computer's clock is in, read fresh each time: an app's own Intl keeps the zone it
+// launched in, and a release's fuses forbid running Electron as Node, so a utility process reads it
+// (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md; allow-word: rep).
 import { readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { utilityProcess } from "electron";
@@ -16,7 +13,6 @@ export interface ZoneReading {
   freshIntl(): Promise<string | null>;
 }
 
-/** How often the zone is read while Atlas runs, besides each time the computer wakes. */
 const EVERY_MS = 5 * 60_000;
 
 const ON_THIS_COMPUTER: ZoneReading = {
@@ -55,9 +51,7 @@ export async function readTimeZone(
 }
 
 export interface ZoneWatch {
-  /** The zone last read; null until one is. */
   current(): string | null;
-  /** Read it again now (the computer woke). */
   check(): Promise<void>;
   stop(): void;
 }

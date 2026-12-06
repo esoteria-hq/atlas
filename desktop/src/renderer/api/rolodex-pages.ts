@@ -1,9 +1,5 @@
-// The Rolodex's pages from the engine (.scratch/rolodex-wiki/spec.md, The app): the list a screen
-// at a time, one tab's rows with every tab's count, how far the first fill has read and who is
-// within reach, a Find's pages, and a board's first rows of a list (rolodex.pages), one
-// page whole (rolodex.page, by its path or by a handle on it), a source note (rolodex.source), a
-// page's History (rolodex.history, fifty changes at a time) and undoing one change (rolodex.undo). Every read is under
-// PEOPLE_KEY, so rolodex.changed reads it again.
+// The Rolodex's pages from the engine: the list, Find, a page whole, a source note, History and
+// undo.
 import { answerOf } from "../../shared/engine-client";
 import {
   infiniteQueryOptions,
@@ -68,16 +64,11 @@ export function rolodexPageSources(engine: EngineClient): Pick<AtlasSources, Rol
   };
 }
 
-/** How many rows the Rolodex reads at a time, and how many of Within reach it shows first. */
 export const LIST_PAGE = 50;
 export const REACH_SHOWN = 4;
-/** The most pages a Find answers. */
 export const FIND_MOST = 200;
 
-/** One list's rows, `LIST_PAGE` at a time in the list's order, the first read with Within reach's
- * first few; each read with every list's count and how far the first fill has read. */
 export function useRolodexList(tab: ListTab) {
-  // Another tab keeps the rows on screen until its own come.
   return useInfiniteQuery({
     ...rolodexListQuery(useSources(), tab),
     placeholderData: keepPreviousData,
@@ -185,7 +176,6 @@ export function useSourceNote(path: string | null) {
   });
 }
 
-/** How many changes History reads at a time: the newest, then each Show older changes. */
 export const HISTORY_PAGE = 50;
 
 /** A page's changes, newest first, read `HISTORY_PAGE` at a time. */

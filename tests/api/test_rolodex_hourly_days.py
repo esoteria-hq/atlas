@@ -1,6 +1,4 @@
-"""The Rolodex's hourly reading (.scratch/atlas-memory/spec.md, The Rolodex): the first reading at
-or after the reading time is the day's, which reads Slack even when nothing else is new; and a
-reading that failed, the day's or an hour's, ticks no one off and is read again the next hour."""
+"""The Rolodex's hourly reading."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -148,7 +146,6 @@ def test_a_reading_that_failed_ticks_no_one_off_and_the_next_hour_reads_them(
     wait_until(lambda: ended("nightly") == ["failed"])
     wait_until(lambda: not to_read()[0][3])
 
-    # Her page was there before and the reading never got to her mail: no try counted either.
     assert to_read() == [("priya@northwind.com", None, 0, 0)]
 
     fake_openai.reply(READ_PRIYA)

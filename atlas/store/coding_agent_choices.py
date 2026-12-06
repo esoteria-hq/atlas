@@ -1,9 +1,5 @@
 """The user's word on their own coding agents (Claude Code, Codex), told to Atlas in a chat: where
-each runs (the cloud computer, or their Mac, asked the first time a job names it and changed when
-they say so) and which coding agent does a job that names none ("always use my Claude Code", until
-they say otherwise). Nothing said: Atlas's coding agent, and the place still to be asked. There is
-no settings page for it (.scratch/coding-agents/spec.md, Out of Scope); only `CodingAgent`
-writes here, on the user's word."""
+each runs and which coding agent does a job that names none."""
 
 import sqlite3
 from dataclasses import dataclass, field
@@ -15,8 +11,6 @@ from atlas.store.db import transaction
 
 @dataclass(frozen=True)
 class Choices:
-    """The coding agent a job that names none goes to, and where each of the user's own runs."""
-
     default: CodingAgentName = ATLAS
     places: dict[str, Place] = field(default_factory=dict[str, Place])
 
@@ -51,7 +45,6 @@ def make_default(database: sqlite3.Connection, agent: CodingAgentName, *, now: f
 def remember_place(
     database: sqlite3.Connection, agent: UsersAgent, place: Place, *, now: float
 ) -> None:
-    """The user's `agent` runs on `place` until they say otherwise."""
     with transaction(database):
         database.execute(
             "INSERT INTO coding_agent_choices(agent, place, chosen_at) VALUES(?, ?, ?)"

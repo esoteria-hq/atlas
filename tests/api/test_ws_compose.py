@@ -1,4 +1,4 @@
-"""Compose over /ws: a press runs on the rep's words and the screen in their Compose session."""
+"""Compose over /ws: a press runs on the user's words and the screen in their Compose session."""
 
 import re
 from contextlib import closing
@@ -26,7 +26,6 @@ GMAIL = {
 
 
 def _press(rpc: Rpc, instruction: str, screen: Json | None = None) -> tuple[Json, list[Json]]:
-    """One Compose press: its answer, then its events through message.complete."""
     accepted = rpc.call("compose.submit", {"instruction": instruction, "screen": screen or GMAIL})
     return accepted, rpc.events_until_complete()
 
@@ -67,7 +66,6 @@ def test_a_press_shows_atlas_answer_alone_without_titling_the_session(
         "epoch": accepted["epoch"],
         "latest_seq": 0,
     }
-    # The capsule shows the result directly: no words as they stream.
     assert [(event["type"], event["session_id"]) for event in events] == [
         ("message.complete", session_id),
     ]
@@ -113,7 +111,6 @@ def test_a_press_within_3_hours_continues_the_session_and_a_later_one_starts_ane
 
     assert warmer["session_id"] == first["session_id"]
     assert later["session_id"] != first["session_id"]
-    # The follow-up read the earlier press and its answer; the new session starts empty.
     assert [item["content"] for item in conversation(fake_openai.requests[1])][1] == (
         "Thursday works for me."
     )
@@ -154,7 +151,6 @@ def test_over_long_screen_fields_are_trimmed_never_refused(
     sent = conversation(fake_openai.requests[0])[-1]["content"]
     assert f'Screen: Notes — "{"T" * 500}" — https://x.io/{"u" * 1987} (' in sent
     assert f'"""\n{"S" * 8000}\n"""' in sent
-    # The model is told the highlight it reads is only its first part.
     assert "Highlighted text, cut to its first part: the selection was longer" in sent
 
 
@@ -179,8 +175,6 @@ def test_a_press_while_atlas_still_works_is_refused_and_stop_ends_the_run(
 def test_a_press_runs_with_the_compose_surface_and_chat_tools_plus_asking_back(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Chat's tools but the ones that change prospect lists, put one into a campaign, or change
-    Instantly, which only chat does: Compose gets Instantly's reads."""
     fake_openai.reply("Hi.")
     fake_openai.reply("Hi.")
     accepted, _ = _press(rpc, "what is this person asking for?")
@@ -191,12 +185,6 @@ def test_a_press_runs_with_the_compose_surface_and_chat_tools_plus_asking_back(
     assert "## Compose\n" in prompt_sent(pressed)
     assert "## How a turn works\n" not in prompt_sent(pressed)
     assert "## How a turn works\n" in prompt_sent(chatted)
-    # Chat's own tools for the Rolodex (the rep's word on someone, a CRM change), the changes to
-    # prospect lists and campaigns, Instantly's method search, whose methods only chat can call,
-    # reading the files sent with a chat message, a
-    # finance change on a Finance card, opening or changing files on the rep's Mac or uploading
-    # to a drive, a chat's Connect card and info cards, reading finished work to repeat as a
-    # routine, and a note on a built-in brief, aside.
     chat_only = {
         "AskToConnect",
         "ShowInfoCards",
@@ -219,16 +207,11 @@ def test_a_press_runs_with_the_compose_surface_and_chat_tools_plus_asking_back(
         "SearchInstantlyMethods",
         "RunInstantlyMethod",
         "ProposeFinanceChange",
-        # Only the user's own chat saves a skill (toolsets.own_conversation).
         "UpdateSkill",
-        # Compose's result is its final reply, which the capsule shows: it sends no message,
-        # reaction or Status line of its own.
         "SendToUser",
         "ReactToMessage",
         "SetStatus",
     }
-    # Compose asks back with AskUserQuestion; a chat asks with SendToUser's widget. A chat sends
-    # only its 21 always-sent tools and finds the rest in its catalog.
     pressed_names = {tool["name"] for tool in pressed["tools"]}
     assert "AskUserQuestion" in pressed_names
     assert pressed_names - {"AskUserQuestion"} <= _permitted(chat)
@@ -253,16 +236,12 @@ def test_a_press_is_told_to_write_only_the_text_and_to_read_the_open_thread_firs
 
     pressed, chatted = (prompt_sent(request) for request in fake_openai.requests)
     for rule in [
-        # Old Atlas's insert-text contract (ADR-608, ADR-759): Tab inserts the answer verbatim.
         "your whole answer is that text, ready to type",
         'a change to your last draft such as "warmer"',
         'This key always means "write or do something"',
-        # Answers may use markdown; what Tab types is written plain.
         "Markdown renders here",
         "so use plain text without Markdown",
-        # The open email's thread is read when the answer depends on it.
         "read the thread (SearchEmailThreads, then ReadEmailThread)",
-        # Writing isn't sending: a send waits on its card.
         "Writing isn't sending.",
         "prepare the card and say it's waiting for their click",
     ]:
@@ -312,7 +291,6 @@ def test_compose_can_resume_and_replay_without_becoming_a_chat(
 
 
 def _answer_saved(fake_openai: FakeOpenAI) -> list[str]:
-    """The press's earlier answers as the next press's request carries them."""
     return [
         item["content"]
         for item in conversation(fake_openai.requests[-1])

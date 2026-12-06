@@ -1,5 +1,5 @@
 """Routine proposals, retired: no code reads or writes the table, which still holds old
-proposals' routine definitions until a migration drops it. Forget everything empties it."""
+proposals' routine definitions until a migration drops it."""
 
 import sqlite3
 

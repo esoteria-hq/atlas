@@ -1,9 +1,5 @@
-// window.atlas.whereAtlasRuns (preload/edges/where-atlas-runs.ts): which computer the app's Atlas
-// runs on, and switching it, for Settings › Where Atlas runs and Welcome
-// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md). A
-// connect code (`atlas connect`, atlas/connect_command.py) is checked against the Atlas it names
-// (its /health takes the key, its floor takes this app) before client.json changes; this computer's
-// own client.json is set aside in client-here.json meanwhile and put back by Use this Mac. Nothing
+// Which computer the app's Atlas runs on, and switching it
+// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md). Nothing
 // here moves or deletes the user's data on either computer: only which one the app connects to.
 import { clientHeaders, DESKTOP_VERSION, isDesktopVersion } from "../shared/client-version";
 import { isRecord, readJson } from "../shared/narrow";
@@ -30,7 +26,6 @@ const CODE_PREFIX = "atlas1_";
 const CHECK_TIMEOUT_MS = 5_000;
 
 export interface WhereAtlasRunsPorts {
-  /** client.json: the Atlas the app connects to. */
   readonly clientFile: string;
   /** client-here.json: this computer's own client.json while the app uses another computer's
    * (`atlas.paths.client_here_file`). */
@@ -65,8 +60,6 @@ export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
 
-  /** Whether the Atlas at `server` works for this app with its key: null when it does, else why
-   * not; with the name of its computer when it says one. */
   const check = async (
     server: Connection,
   ): Promise<{ refused: ConnectRefusal } | { refused: null; computer: string | null }> => {
@@ -132,7 +125,6 @@ export function whereAtlasRuns(ports: WhereAtlasRunsPorts) {
   };
 }
 
-/** Answers window.atlas.whereAtlasRuns. */
 export function answerWhereAtlasRuns(): void {
   const runs = whereAtlasRuns({
     clientFile: CLIENT_FILE,

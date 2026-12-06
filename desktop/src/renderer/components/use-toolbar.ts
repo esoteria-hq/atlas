@@ -1,7 +1,4 @@
-// A row of keys that is one Tab stop (WAI-ARIA toolbar; REDESIGN-R5 15.25, FIX-SPEC-R5 R28): Tab
-// reaches the toolbar once, on the key last used (the first at rest), and ←/→, Home and End move
-// between its keys. A disabled or hidden key is skipped. Used for a chat message's keys, so Tab
-// crosses a message in one stop.
+// A row of keys that is one Tab stop (a WAI-ARIA toolbar): ←/→, Home and End move between its keys.
 import { type KeyboardEvent, useEffect, useRef } from "react";
 
 const keysIn = (bar: HTMLElement): HTMLButtonElement[] =>
@@ -12,7 +9,6 @@ const keysIn = (bar: HTMLElement): HTMLButtonElement[] =>
       getComputedStyle(key).visibility !== "hidden",
   );
 
-/** One key takes Tab; the rest are reached by the arrows. */
 function settle(bar: HTMLElement, current?: HTMLElement | null) {
   const keys = keysIn(bar);
   const stop = keys.find((key) => key === current) ?? keys[0];
@@ -22,7 +18,6 @@ function settle(bar: HTMLElement, current?: HTMLElement | null) {
 
 export function useToolbar<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  // After every render, so a key that becomes usable (a message the engine now has) joins.
   useEffect(() => {
     if (ref.current) settle(ref.current, ref.current.querySelector<HTMLElement>('[tabindex="0"]'));
   });

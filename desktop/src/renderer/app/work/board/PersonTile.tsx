@@ -1,9 +1,4 @@
-// A person shown as themselves (FIX-SPEC-AREAS 4.2): their face (the Rolodex's own initials in a
-// ring), their name, their title and company as their Rolodex page has them, and a foot row: at the
-// left what the Rolodex says is waiting (`You owe N`, its tab's own words, or who wrote last), else
-// their last touch, at the right their open deal in the Rolodex's own money words, ink and tabular
-// (A-R16: a deal is not a book's figure). It opens their page. The same tile draws a vendor, a
-// person or a company, on Operations.
+// A person shown as themselves: face, name, role and what waits between you; it opens their page.
 import type { RolodexPageEntry } from "../../../api/rolodex-pages";
 import { fmtAmount, initials, touchWords } from "../../rolodex";
 import { PERSON } from "./board-words";
@@ -16,11 +11,9 @@ export function waitingWords(entry: Pick<RolodexPageEntry, "user_owes" | "waitin
   return null;
 }
 
-/** A person's open deal as money words: "$48,000"; null for none. */
 export const dealWords = (entry: Pick<RolodexPageEntry, "open_deal">) =>
   entry.open_deal ? fmtAmount(entry.open_deal.amount, entry.open_deal.currency) : null;
 
-/** Their title and company, as their page has them: "VP Sales · Ramp". */
 export const roleLine = (entry: Pick<RolodexPageEntry, "title" | "company_name">) =>
   [entry.title, entry.company_name].filter(Boolean).join(" · ") || null;
 
@@ -49,7 +42,6 @@ export function PersonTile({
       face
       id={entry.path}
       label={entry.name}
-      // Nothing hover-only (V-R3): the last touch is said in the description whenever it is raised.
       description={[role, touch, waiting, deal].filter(Boolean).join(", ")}
       {...(touchAtRest ? {} : { caption: touch })}
       onOpen={onOpen}

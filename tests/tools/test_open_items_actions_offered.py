@@ -1,7 +1,5 @@
 """UpdateOpenItems offers the model only its file actions, each of which goes through the block's
-checks: read, write (the item's whole block), close, search_closed and withdraw_card. The store's
-own row actions (add, edit, advance, resolve, search, get), which write and close turn into inside
-the code, are never offered, so an item is never saved without its seven lines."""
+checks: read, write (the item's whole block), close, search_closed and withdraw_card."""
 
 from atlas.tools.registry import assemble_tools
 

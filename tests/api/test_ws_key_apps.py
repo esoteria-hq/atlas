@@ -1,9 +1,6 @@
-"""The apps of the apps table the rep connects with a key they paste (Nutshell, Icypeas and
+"""The apps of the apps table the user connects with a key they paste (Nutshell, Icypeas and
 Coresignal), through the chat socket against a fake REST vendor serving each app's committed
-catalogue: each tile says where its key is; Atlas tests a key with the free read its entry names,
-keeps it only in the key file once that works, and refuses one the app refuses in the app's own
-words, keeping nothing; Nutshell's login email travels with its key; each key goes as its app takes
-it."""
+catalogue."""
 
 import base64
 import json
@@ -30,13 +27,11 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="4242")
 
 
 def add_key(rpc: Rpc, connector: str, key: str, **settings: str) -> Json:
-    """Paste `key` in the connector's drawer, with `settings` beside it, and press Connect."""
     given = {"connector": connector, "key": key, "settings": settings}
     return rpc.call("connection.add_key", given)
 
 
 def listed(rpc: Rpc, connector: str) -> Json:
-    """The connector as the Connectors list has it."""
     return next(c for c in rpc.call("connector.list")["connectors"] if c["id"] == connector)
 
 
@@ -63,7 +58,6 @@ def test_a_good_coresignal_key_connects_after_one_free_search_and_is_kept_only_i
         "",
     )
     assert connection["state"] == "connected"
-    # A search costs Coresignal's credits nothing.
     assert coresignal.calls == [
         ApiCall("search_base_job_query", {}, {"items_per_page": "1"}, {"query": {"match_all": {}}})
     ]
@@ -203,7 +197,6 @@ def test_nutshells_tile_asks_its_login_email_beside_its_key(rpc: Rpc) -> None:
 
 @pytest.fixture
 def icypeas(rpc: Rpc, fake_api_apps: dict[str, FakeRestVendor]) -> FakeRestVendor:
-    """Priya's Icypeas, connected with her key; its requests start empty after."""
     fake = fake_api_apps["icypeas"]
     fake.give_key(ICYPEAS_KEY, PRIYA)
     add_key(rpc, "icypeas", ICYPEAS_KEY)
@@ -213,7 +206,6 @@ def icypeas(rpc: Rpc, fake_api_apps: dict[str, FakeRestVendor]) -> FakeRestVendo
 
 
 def proposed(fake_openai: FakeOpenAI, rpc: Rpc, app: str, action: str, arguments: Json) -> Json:
-    """The card a chat run proposes when the model calls `action` of `app` with `arguments`."""
     rpc.settle_review_turns()
     call = {"app": app, "action": action, "arguments": arguments}
     fake_openai.reply(ToolCall("RunAppAction", call, call_id="call-1"))
@@ -261,15 +253,13 @@ def test_an_icypeas_people_or_company_search_is_held_to_a_hundred_rows_before_it
     assert {"name": "Pagination", "value": json.dumps(held)} in card["app_action"]["runs_on"]
     assert card["app_action"]["estimated_credits"] == pytest.approx(0.02 * held["size"])
     assert card["app_action"]["up_to"] is True
-    # Icypeas's credits are read with the rep's login email, which a key doesn't tell Atlas.
+    # Icypeas's credits are read with the user's login email, which a key doesn't tell Atlas.
     assert card["app_action"]["balance"] is None
     assert icypeas.called(action) == []
 
 
 @pytest.fixture
 def coresignal(rpc: Rpc, fake_api_apps: dict[str, FakeRestVendor]) -> FakeRestVendor:
-    """Priya's Coresignal, connected with her key, 300 of its credits used; its requests start
-    empty after."""
     fake = fake_api_apps["coresignal"]
     fake.give_key(CORESIGNAL_KEY, PRIYA)
     add_key(rpc, "coresignal", CORESIGNAL_KEY)
@@ -361,7 +351,7 @@ def test_a_search_the_rep_ran_since_isnt_counted_as_the_next_approved_actions_sp
     coresignal.answer("search_base_companies", [101, 102])
     coresignal.charge("read_multi_source_company", 20)
     # Coresignal deducts credits for a successful search too
-    # (docs.coresignal.com/api-introduction/credits), which runs without a card.
+    # (docs.coresignal.com/api-introduction/credits).
     coresignal.charge("search_base_companies", 20)
     first = proposed(
         fake_openai, rpc, "coresignal", "read_multi_source_company", {"company_id": 42}
@@ -376,7 +366,6 @@ def test_a_search_the_rep_ran_since_isnt_counted_as_the_next_approved_actions_sp
     updates = updates_until_settled(rpc)
 
     outcome = updates[-1]["app_action"]["outcome"]
-    # The drop from the last approved answer's 11,680 is 40: the search's 20 and this read's.
     assert outcome["credits_spent"] is None
     assert "Coresignal didn't say how many credits were spent" in outcome["said"]
     assert outcome["balance"] == CORESIGNAL_CREDITS - 360
@@ -401,7 +390,6 @@ def test_after_an_approved_action_that_said_no_balance_coresignals_balance_is_un
 
     card = proposed(fake_openai, rpc, "coresignal", "read_multi_source_company", {"company_id": 9})
 
-    # The cut-off read may have spent: 11,680 from before it is no longer the balance.
     assert card["app_action"]["balance"] is None
     assert card["app_action"]["warnings"] == [
         "Coresignal didn't say how many credits you have left."
@@ -410,7 +398,6 @@ def test_after_an_approved_action_that_said_no_balance_coresignals_balance_is_un
 
 @pytest.fixture
 def nutshell(rpc: Rpc, fake_api_apps: dict[str, FakeRestVendor]) -> FakeRestVendor:
-    """Priya's Nutshell, connected with her key and login email; its requests start empty after."""
     fake = fake_api_apps["nutshell"]
     fake.give_key(NUTSHELL_KEY, PRIYA)
     add_key(rpc, "nutshell", NUTSHELL_KEY, email="priya@acme.com")

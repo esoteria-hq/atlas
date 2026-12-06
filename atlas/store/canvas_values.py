@@ -1,13 +1,9 @@
-"""What a Canvas's live sources last held (`atlas.tools.canvas_sources`): each source's value by
-Canvas and source id, with the declaration it was kept for, when it came and, after a read that
-failed, why; and when the Canvas last read its connectors, so it reads them at most every few
-seconds."""
+"""What a Canvas's live sources last held: each source's value by Canvas and source id."""
 
 import json
 import sqlite3
 from dataclasses import dataclass
 
-# A value as JSON holds it (`atlas.tools.canvas_sources.Json`); the store doesn't read its shape.
 type Json = object
 
 
@@ -16,7 +12,6 @@ class Kept:
     value: Json
     as_of: float
     error: str | None
-    # The source's declaration the value was kept for (`canvas_sources.declaration`).
     declared: str
 
 
@@ -36,7 +31,6 @@ def put(
     now: float,
     declared: str,
 ) -> None:
-    """`value` is the source, as `declared`, at its newest, as of `now`."""
     database.execute(
         "INSERT INTO canvas_source_values(canvas_id,source_id,value,as_of,error,declared) "
         "VALUES(?,?,?,?,NULL,?) ON CONFLICT(canvas_id,source_id) DO UPDATE SET "
@@ -53,8 +47,7 @@ def failed(
     snapshot: Json,
     declared: str,
 ) -> None:
-    """The source's read, as `declared`, failed: its last value for that declaration stays (its
-    snapshot when it had none), with why."""
+    """Its last value for that declaration stays (its snapshot when it had none), with why."""
     database.execute(
         "INSERT INTO canvas_source_values(canvas_id,source_id,value,as_of,error,declared) "
         "VALUES(?,?,?,0,?,?) ON CONFLICT(canvas_id,source_id) DO UPDATE SET "

@@ -100,7 +100,6 @@ def _marked(
     fields.pop("draft")
     fields.pop("authentication")
     fields["sender_check"] = sender_check(message, account)
-    # A picture's bytes can't be JSON, and the card reads the look from the mailbox itself.
     fields.pop("html")
     fields.pop("inside")
     calendar = fields.pop("calendar")

@@ -1,6 +1,5 @@
-"""The user's Auto Review rules as the store keeps them: none for a new profile, each rule in its
-list (Allow automatically or Ask first) with where it came from, added, edited and removed, 20 at
-most in each list, and still there after the database is opened again."""
+"""The user's Auto Review rules as the store keeps them: each list's rules with where they came
+from, 20 at most in each."""
 
 import sqlite3
 from contextlib import closing
@@ -76,8 +75,6 @@ def test_adding_the_same_rule_twice_keeps_one(database: sqlite3.Connection) -> N
 
 
 def test_a_rule_differing_only_in_capitals_is_the_same_rule(database: sqlite3.Connection) -> None:
-    """Rules match whatever their capitals, so a second one in other capitals would be a twin
-    that takes a place in the list and that the user would have to remove twice."""
     words = "Send emails from maya@northwind.io to Dana@Northwind.io without a draft card"
     first = rules.add_rule(database, words, "allow_automatically", "draft_card", now=1.0)
     again = rules.add_rule(database, words.lower(), "allow_automatically", "card", now=2.0)
@@ -217,7 +214,6 @@ def test_rules_survive_opening_the_database_again(database: sqlite3.Connection) 
 def test_a_rule_an_older_release_saved_says_where_its_words_came_from_by_its_source(
     database: sqlite3.Connection,
 ) -> None:
-    """A release before `text_source` writes none; its rule reads as its source implies."""
     database.execute(
         "INSERT INTO auto_review_rules (id, text, kind, source, created_at)"
         " VALUES ('r1', 'Email Sam without asking', 'allow_automatically', 'card', 1.0)"

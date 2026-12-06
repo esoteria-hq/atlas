@@ -1,12 +1,7 @@
 """draft-quality: is what a Compose press writes only the text Tab would type, plain, whole, and
-saying what the rep asked for?
+saying what the user asked for?
 
-Run from the repo root: `PYTHONPATH=. uv run python evals/draft-quality/run.py`, with
-each model's key set (DEEPSEEK_API_KEY for deepseek-flash, OPENAI_API_KEY for gpt-6-luna);
-`--model` (repeatable) picks the models, by default the production model and a weaker one. Each
-model's results are written to results/<date>-<model>.json. A case of several presses scores the
-last one, so a revision must come back as the whole new text; a case with a
-`voice` starts from that learned voice, so the same reply is scored with and without one.
+Run from the repo root: `PYTHONPATH=. uv run python evals/draft-quality/run.py`.
 """
 
 import json

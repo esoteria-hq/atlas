@@ -1,7 +1,5 @@
 """A forget leaves every page it keeps a page: one whose top block still passes its check, so it
-stays in the Rolodex's list, is found by its handles and stays Left out. An overview holding the
-forgotten words goes whole, a group left with no member goes as a forgotten page does, and a
-forget that would leave a page unreadable is refused before it changes anything."""
+stays in the Rolodex's list, is found by its handles and stays Left out."""
 
 import subprocess
 
@@ -186,9 +184,7 @@ def test_what_needs_the_forgotten_words_goes_whole_and_its_page_still_reads() ->
 
 
 def test_a_forget_keeps_another_files_carriage_returns() -> None:
-    # Fix brief 2026-11-16 (item 3): the forget read files with read_text, which drops "\r", so
-    # a note it scrubbed lost every "\r\n" and its version no longer matched git's.
-    # A write now keeps `\n` alone; the page holds "\r\n" as a release before that wrote it.
+    # read_text drops "\r", so a scrubbed note's "\r\n" would no longer match git's.
     said = "- VP Sales.\r\n- Tom Reed is out.\r\n- Signs by Friday.\r\n"
     priya = _person("Priya Shah", "priya@northwind.com").replace("- VP Sales.\n", said)
     write([Change("people/tom-reed.md", TOM), Change(PRIYA, priya)], by="atlas", why="reading")
@@ -212,8 +208,7 @@ def test_a_forget_keeps_another_files_carriage_returns() -> None:
 
 
 def test_a_forget_keeps_another_pages_fields_as_written() -> None:
-    # Fix brief 2026-11-16 (item 2): another page's top block was read with yaml.safe_load, so
-    # `other_names: [007]` came back [7] and `+14155550100` lost its plus.
+    # yaml.safe_load reads `[007]` as [7] and drops a phone number's plus.
     extra = "other_names: [007]\ntitle: Tom Reed's deputy\n"
     priya = _person("Priya Shah", "priya@northwind.com, +14155550100", extra)
 
@@ -236,8 +231,6 @@ BRIGHTWATER = (
 def test_a_page_the_forget_finds_nothing_on_keeps_its_version_and_its_top_block_as_written() -> (
     None
 ):
-    # Live 2026-11-16: forgetting "expo" wrote every page's top block again: `title: null` and
-    # `left_out: null` gone, `handles: [sam@…]` made a list of lines.
     sam = _person("Sam Lee", "sam@verification.example", "title: null\nleft_out: null\n")
     write(
         [Change(PRIYA, sam), Change("companies/brightwater.md", BRIGHTWATER)],

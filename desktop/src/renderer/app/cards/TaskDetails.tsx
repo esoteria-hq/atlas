@@ -1,6 +1,4 @@
-// The work's recorded task state under an Atlas card, folded away, for the team only (developer
-// mode, main/developer.ts): what it cost and how it went, without the form that shares files with
-// another task. The rep never sees it.
+// The work's recorded task state under an Atlas card, folded away, for developer mode only.
 import type { ExecutionCard } from "../../../contract/generated";
 import { DurableTaskPanel } from "../session/DurableTaskPanel";
 

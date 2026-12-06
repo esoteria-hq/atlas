@@ -1,6 +1,4 @@
-// Versions of one file in a chat: Atlas sends a file, later a newer version of it under the same
-// name (a deck's storyboard, then the finished deck). Each card opens exactly the version it
-// stands for, and the side pane, showing a file, moves to the newer version Atlas sends of it.
+// Versions of one file in a chat: each card opens its own version, and the pane follows the newest.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
@@ -12,7 +10,6 @@ import { NOTES, openPane, paneShows } from "./file-cards-world";
 const PLAN = "Storyboard: one line for each slide";
 const DECK = "The finished deck, every slide written";
 
-/** The deck's storyboard and its finished version: one name, published one after the other. */
 const STORYBOARD: ArtifactView = {
   ...NOTES,
   id: "deck-storyboard",
@@ -32,8 +29,6 @@ const FINISHED: ArtifactView = {
   created_at: 1791697200,
 };
 
-/** Atlas publishes `file` with `words` for its bytes; the engine lists a session's files newest
- * first, so it goes ahead of those published before it. */
 function publish(engine: FakeEngine, sessionId: string, file: ArtifactView, words: string) {
   const earlier = [...engine.publishedFiles.entries()];
   engine.publishedFiles.clear();
@@ -43,7 +38,6 @@ function publish(engine: FakeEngine, sessionId: string, file: ArtifactView, word
 }
 
 const cardsNamed = (name: string) => within(sessionLog()).getAllByRole("group", { name });
-/** The deck's card in the chat's `nth` answer that sent it (0 first). */
 function deckCard(nth: number): HTMLElement {
   const found = cardsNamed("Acme deck.md")[nth];
   if (!found) throw new Error(`no card ${nth} for the deck`);
@@ -52,8 +46,6 @@ function deckCard(nth: number): HTMLElement {
 const pressOpen = (cardOf: HTMLElement) =>
   within(cardOf).getByRole("button", { name: "Open preview" });
 
-/** A chat where Atlas sent the storyboard by its id, the user answered it, and Atlas sent the
- * finished deck the same way, each run finishing live. */
 async function storyboardThenDeck() {
   const engine = new FakeEngine();
   const { user, messageBox } = await openSessionPage(engine);
@@ -82,7 +74,6 @@ describe("versions of one file", () => {
 
     await waitFor(() => expect(within(openPane()).getByText(DECK)).toBeInTheDocument());
     expect(within(openPane()).queryByText(PLAN)).not.toBeInTheDocument();
-    // The switcher keeps one line for the file, now its newer version.
     await user.click(paneShows());
     expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
   });
@@ -147,7 +138,6 @@ describe("versions of one file", () => {
       run.send("", { type: "attachment", attachment: { path: "work/Acme deck.md", alt: "" } }),
     );
 
-    // Still at work: the card is the new version's before the answer finishes.
     await waitFor(() => expect(cardsNamed("Acme deck.md")).toHaveLength(2));
     await user.click(await within(deckCard(1)).findByRole("button", { name: "Open preview" }));
     await waitFor(() => expect(within(openPane()).getByText(DECK)).toBeInTheDocument());

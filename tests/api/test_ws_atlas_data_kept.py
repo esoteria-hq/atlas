@@ -1,6 +1,4 @@
-"""What a paid data answer keeps, reusable without another supplier call: full profiles beyond the
-preview, people as a native list with their known email or phone, exclusions that block later spend,
-and results still readable after the buying chat is deleted."""
+"""What a paid data answer keeps, reusable without another supplier call."""
 
 import json
 from contextlib import closing

@@ -55,7 +55,6 @@ import { STOP_BRINGING, useCardAttention } from "./use-card-attention";
 import { useCardRequest } from "./use-card-request";
 import "../screen/screen.css";
 
-/** The fix a stuck card offers: the engine's, or Continue for a check-in or a held budget. */
 export type Fix = StuckFix | "continue";
 
 const FIX_WORD: Record<Fix, string> = {
@@ -65,20 +64,14 @@ const FIX_WORD: Record<Fix, string> = {
   continue: "Continue",
 };
 
-/** What the top line calls a card waiting on each fix (never "Paused", which its pill says): what
- * the user is asked for. Every fix has words, so the line is never a lone icon (live 2026-11-07). */
 const FIX_KIND: Record<Exclude<Fix, "connect">, string> = {
   take_over: "Sign-in",
   try_again: "Retry",
   continue: "Check-in",
 };
 
-/** The app a card stuck on custom connections names: no app's tile holds them. */
 const CUSTOM = "custom_mcp";
 
-/** What the card's top line calls it: what the user does. An app they have a connection to (or
- * whose own connection raised the card, or a custom connection that is lost) is reconnected, one
- * never connected is connected; any other fix by its own words (`FIX_KIND`). */
 function useKind(work: ExecutionCard, fix: Fix): string {
   const connectors = useConnectors().data?.connectors;
   const customs = useCustomMcp().data?.connections ?? [];
@@ -92,9 +85,6 @@ function useKind(work: ExecutionCard, fix: Fix): string {
   return had ? CARD_KIND.reconnect : CARD_KIND.connect;
 }
 
-/** What a stuck card's Connect opens on Connectors: for a lost connection's own card, that
- * connection (one of two accounts of an app, or a custom connection); for a card stuck on custom
- * connections, the lost one when only one is; else its app's tile. */
 function connectsTo(
   work: ExecutionCard,
   customs: readonly McpConnectionView[],
@@ -113,15 +103,9 @@ export function StuckCard({
   fix,
 }: {
   work: ExecutionCard;
-  /** The task stuck: the work's own for its stuck card, else the follow-up's or helper's that
-   * waits. */
   task: TaskView;
-  /** What happened before the work got stuck, in Atlas's words: its own stuck card's only. */
   happened?: string | null;
-  /** Why the work can't go on, or what the fix lets Atlas finish, in Atlas's words; for a sign-in,
-   * worded by where Atlas browses. */
   reason: string | ((place: PlaceWords) => string);
-  /** Every stuck card has one: the engine's, or Continue on a task's own pause. */
   fix: Fix;
 }) {
   const attention = useCardAttention(work);
@@ -131,21 +115,12 @@ export function StuckCard({
   const place = placeWords(browser);
   const reason = typeof given === "function" ? given(place) : given;
   const paused = { tone: "stopped", word: CARD_KIND.stuck, why: reason } as const;
-  // Its first line says what Atlas needs and why, which its main key does; the reason and what
-  // happened fold under Details (store.stuck_needs; live 2026-11-07 four paragraphs led).
   const need = reason === work.stuck_reason ? (work.stuck_need ?? reason) : reason;
   const folded = need === reason ? null : reason;
-  // While the rep holds the cloud computer, its Screen's Hand back is the card's next step.
   const holding = holder === "user";
-  // Opened by the user (a row, "Show me"), it holds the light as a picked card does (R75); by
-  // arrival, CardFrame lights it itself.
   const picked = useStore($target) === task.id;
-  // The printed word is the main key's word (R71): "Reconnect" on a key labelled Reconnect, "Show
-  // Atlas's browser" on Take over's key with Atlas's Chrome.
   const fixWord = fix === "connect" ? kind : fix === "take_over" ? place.takeOver : FIX_WORD[fix];
   const runFix = () => act.run(fix);
-  // The older word stays heard, unprinted, with the same run: nobody who says "Connect" to a
-  // Reconnect key, or "Take over" to Show Atlas's browser, is ignored.
   useSaid(
     (fix === "connect" || fix === "take_over") && fixWord !== FIX_WORD[fix]
       ? [{ words: FIX_WORD[fix], run: runFix, doing: fixWord }]
@@ -162,7 +137,6 @@ export function StuckCard({
       <CardHeading>{work.title}</CardHeading>
       <CardWhy state={{ ...paused, why: need }} />
       {(folded || happened) && (
-        // Details sits at the foot's left, before the cue, as on an approval card (R83).
         <CardFolded>
           {folded && <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{folded}</p>}
           {happened && <Markdown text={withoutMedia(happened)} />}
@@ -170,7 +144,6 @@ export function StuckCard({
       )}
       {fix === "take_over" && <ScreenPane engine={act.engine} screen={act.screen} />}
       <TaskDetails work={work} />
-      {/* Said as clicked (ESO-101): its fix and Not now, so voice reaches every kind of card. */}
       <CardFoot
         lit
         say={[
@@ -190,7 +163,6 @@ export function StuckCard({
         <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.notNow}>
           Not now
         </Button>
-        {/* Stop says what it does here: Atlas stops this work (the user, 2026-11-06). */}
         <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.dismiss}>
           Stop
         </Button>
@@ -208,12 +180,8 @@ export function StuckCard({
   );
 }
 
-/** Each stuck card's own Screen by its task, kept while the user holds the computer so the card can
- * close and open again without losing it. */
 const HELD = new Map<string, Screen>();
 
-/** Carrying out a fix; the card's own Screen for Take over (a protected sign-in belongs
- * to its own card only). */
 function useFix(work: ExecutionCard, task: TaskView) {
   const engine = useEngine();
   const nav = useNavigator();
@@ -230,8 +198,6 @@ function useFix(work: ExecutionCard, task: TaskView) {
     HELD.set(task.id, screen);
     screen.follow(task.session_id);
     return () => {
-      // A computer the user holds stays theirs when the card closes (Needs you shows one card
-      // open at a time): opening the card again shows it with its Hand back.
       if (screen.$screen.get().holder === "user") return;
       HELD.delete(task.id);
       screen.follow(null);

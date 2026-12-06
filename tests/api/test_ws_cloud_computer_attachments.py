@@ -1,5 +1,5 @@
-"""A file on the cloud computer goes out as an email's attachment: the email card names it with its
-size, and the file is fetched from the cloud computer only when the rep approves."""
+"""A file on the cloud computer goes out as an email's attachment: the email card names it with
+its size, and the file is fetched from the cloud computer only when the user approves."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,8 +15,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 

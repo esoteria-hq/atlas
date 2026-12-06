@@ -1,8 +1,6 @@
-"""A Comeback reads LESSONS.md and the bar the user set, as every run of work Atlas started itself
-does, but its item is the user's request, so it isn't Atlas's own work and no card tool it is
-offered takes `quiet`. What it is told about bringing a card quietly follows what it is offered:
-the lessons, what they may do for it (skip a marginal card) and Quiet's bar, with no word of
-setting quiet (.scratch/proactivity-lessons/spec.md, How Atlas reads the lessons)."""
+"""A Comeback reads LESSONS.md and the bar the user set, as every run of work Atlas started
+itself does, but its item is the user's request, so it isn't Atlas's own work and no card tool it
+is offered takes `quiet`."""
 
 import json
 from datetime import timedelta

@@ -1,7 +1,5 @@
-"""A Wake-up and an Open item's check are told that the runs an item's Work so far line names are
-there to open with ReadTranscript before redoing their work: guidance, said only where the tool
-is, and never in the user's chat, whose prompt stays the same
-(.scratch/acts-ahead/issues/03-an-item-points-to-the-work-done-on-it.md)."""
+"""A Wake-up and an Open item's check are told to open the runs an item's Work so far line names
+with ReadTranscript before redoing them."""
 
 import pytest
 

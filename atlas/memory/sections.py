@@ -10,7 +10,7 @@ from atlas.memory.layout import SELLING_LABELS, Line, Section
 
 __all__ = ["SELLING_LABELS"]
 
-# The page's file a line shows in. Facts keeps the wire name "business" it had as Your business.
+# The page's file a line shows in; Facts keeps the wire name "business".
 type PageFile = Literal["about", "context", "business", "selling", "preferences"]
 PAGE_FILE: dict[Section, PageFile] = {
     "name": "about",
@@ -23,7 +23,6 @@ PAGE_FILE: dict[Section, PageFile] = {
     "preferences": "preferences",
 }
 
-# A voice line's list mark, which the page doesn't show.
 _MARK = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 
 

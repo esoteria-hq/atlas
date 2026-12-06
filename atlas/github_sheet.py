@@ -1,17 +1,7 @@
 """GitHub as the shared app tools reach it: GitHub's own MCP server on the user's one GitHub
-sign-in, and what each of its tools may do (`.scratch/github-mcp/spec.md`). Reads run at once;
-issues, labels and Work branches are changes the request authorizes; what other people see waits
-on its exact card; a merge runs only in work the user asked for, once its checks pass
-(`connections.github_mcp`), and one with no checks at all only when the user named it and said to
-merge it anyway (`merges_anyway`); anything else, and any tool GitHub adds that this sheet doesn't
-name, is never run. Atlas never writes a Repository's files itself: any change to them, however
-small, goes through a coding job, since no inline tool commits files, and a branch
-for a job to start from (`create_branch`) is the one exception.
-
-Every call names only Repositories the user picked: by its `owner` and `repo`, or, for a search,
-by the `repo:` qualifiers of its query. Atlas makes a branch only as a Work branch (`atlas/…`,
-never the Repository's default branch) and opens a pull request only from one. A tool that does
-several things by its `method` runs only the methods named here."""
+sign-in, and what each of its tools may do. Every call names only Repositories the user picked;
+Atlas makes a branch only as a Work branch (`atlas/…`) and never writes a Repository's files
+itself, which is a coding job's work."""
 
 import re
 from collections.abc import Mapping, Sequence
@@ -66,9 +56,7 @@ _A_CODING_JOBS = (
     "any change to a Repository's files, however small, goes through a coding job (CodingAgent"
     " launch), which opens its pull request. Hand the change to one."
 )
-# A merge goes without a card when the user asked for it, on its approval card otherwise, never in
-# work nobody asked for (`asked_only`), and only once GitHub's checks pass
-# (docs/adr/2026-11-07-atlas-merges-a-pull-request-when-its-checks-pass.md).
+# docs/adr/2026-11-07-atlas-merges-a-pull-request-when-its-checks-pass.md
 MERGE = "merge_pull_request"
 _CHANGES = (
     "issue_write",

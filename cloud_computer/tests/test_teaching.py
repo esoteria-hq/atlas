@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from cloud_computer.contracts import TeachingCapture
     from cloud_computer.teaching import Teaching
 
-# A task the user is demonstrating, and the cloud computer's own word for the user.
 TASK = "teach"
 USER = "rep"  # allow-word: rep - the cloud computer's word
 
@@ -53,7 +52,6 @@ def _teaching(tmp_path: Path) -> "Teaching":
 
 
 def _finished(teaching: "Teaching", identity: str, *, playable: bool) -> dict[str, object]:
-    """A recording `identity` ended, its video playable or not."""
     from cloud_computer.teaching import VIDEO
 
     folder = teaching._folder(identity)  # pyright: ignore[reportPrivateUsage] - the test reads where teaching keeps what it learned
@@ -155,8 +153,6 @@ def test_a_full_disk_refuses_teaching_before_it_takes_the_screen(
 
 
 def _with_browsers(tmp_path: Path) -> "tuple[Browsers, Teaching]":
-    """Teaching beside the task's control, as the service builds both from its data folder at
-    start; built again on the same folder, it is the service after a restart."""
     from cloud_computer.browsers import Browsers
     from cloud_computer.teaching import Teaching
 
@@ -175,8 +171,6 @@ def _with_browsers(tmp_path: Path) -> "tuple[Browsers, Teaching]":
 
 
 def _recording(teaching: "Teaching", browsers: "Browsers", identity: str = "demo") -> Path:
-    """A demonstration of TASK still recording, the user given the task as its start gives it,
-    its video under way; its folder."""
     import asyncio
     import json
 
@@ -207,8 +201,6 @@ def _recording(teaching: "Teaching", browsers: "Browsers", identity: str = "demo
 
 
 async def _recorder(folder: Path) -> None:
-    """Stands in for the running recorder: cancelled, it saves the recording cut off and
-    playable, as `Teaching._record` does when the service stops it."""
     import asyncio
     import json
 
@@ -277,7 +269,6 @@ def test_a_take_over_the_user_pressed_during_a_demonstration_outlasts_the_restar
     browsers, teaching = _with_browsers(tmp_path)
     _recording(teaching, browsers)
     control = browsers.control(TASK)
-    # The user's own Hand back, then their own Take over, before the recorder noticed either.
     asyncio.run(control.hand_back_safely())
     asyncio.run(control.take_over_safely())
 
@@ -290,8 +281,6 @@ def test_a_take_over_the_user_pressed_during_a_demonstration_outlasts_the_restar
 def _discarded_while_recording(
     teaching: "Teaching", folder: Path, *, give_back: bool = False
 ) -> None:
-    """Deletes the demonstration still recording at `folder`, its recorder running: the user's
-    Discard, or with `give_back` the engine's restart dropping the one it cut off."""
     import asyncio
 
     from cloud_computer.contracts import TeachingRequest
@@ -319,7 +308,6 @@ def test_discarding_a_demonstration_still_recording_deletes_it_and_the_user_keep
 
     assert _status(teaching).status == "cancelled"
     assert sorted(p.name for p in folder.iterdir()) == ["state.json"]
-    # Discard: the user keeps the Screen until their Hand back.
     after = browsers.control(TASK)
     assert (after.holder, after.epoch) == (USER, epoch)
     assert _with_browsers(tmp_path)[0].control(TASK).holder == USER
@@ -349,7 +337,6 @@ def test_deleting_a_finished_demonstration_leaves_the_user_holding_its_task(
     browsers, teaching = _with_browsers(tmp_path)
     folder = _recording(teaching, browsers)
     state = folder / "state.json"
-    # Stop recording ended it; the user keeps the task until their Hand back.
     state.write_text(json.dumps({**json.loads(state.read_text()), "status": "captured"}))
 
     asyncio.run(teaching.delete(TeachingRequest(id="demo", task_id=TASK, epoch=1)))
@@ -361,8 +348,6 @@ def test_deleting_a_finished_demonstration_leaves_the_user_holding_its_task(
 def test_a_demonstration_gives_the_user_the_fields_atlas_privately_filled(
     tmp_path: Path, monkeypatch: "pytest.MonkeyPatch"
 ) -> None:
-    """As at Take over: a password the user types over Atlas's fill during the demonstration is
-    never admitted as Atlas's own, even once the engine's restart gives the task back unchecked."""
     import asyncio
     from collections.abc import AsyncGenerator
     from contextlib import asynccontextmanager

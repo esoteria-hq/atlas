@@ -1,6 +1,5 @@
 """The lifecycles of a campaign: the campaign itself, the receipts of what its operations did,
-the CRM record each of its events keeps, and a provider pause of one of its revisions. Declared
-as `atlas.store.lifecycles` declares the rest, and listed in its `DECLARED`."""
+the CRM record each of its events keeps, and a provider pause of one of its revisions."""
 
 from typing import Literal, Never
 
@@ -30,14 +29,12 @@ CAMPAIGNS = Lifecycle[CampaignStatus, CampaignGroup](
         "stopped": (),
     },
     groups={
-        # Its outreach may go on: neither paused, stopped nor completed.
         "going": ("draft", "running"),
         "not_going": ("paused", "stopped", "completed"),
         "paused_or_stopped": ("paused", "stopped"),
         "stopped_or_completed": ("stopped", "completed"),
     },
     starts=("draft",),
-    # A draft waits on the user's launch and a paused campaign on their Resume, owed by nobody.
     rests=("draft", "paused", "stopped", "completed"),
     literals=("atlas.store.campaign_lifecycles.CampaignStatus",),
 )
@@ -64,15 +61,11 @@ CAMPAIGN_OPERATIONS = Lifecycle[CampaignOperationStatus, CampaignOperationGroup]
         "completed": (),
     },
     groups={
-        # Its effect isn't known yet: going, waiting on a card, or uncertain.
         "unresolved": ("started", "waiting", "uncertain"),
         "not_completed": ("started", "waiting", "uncertain", "failed"),
-        # A CRM contact write a fresh read may show done: failed, uncertain, or left started.
         "to_reconcile": ("failed", "uncertain", "started"),
     },
     starts=("started",),
-    # Started owes its call's end. Waiting waits on its card's yes; a fresh read may still settle
-    # the rest.
     rests=("waiting", "completed", "failed", "uncertain"),
     literals=("atlas.store.campaign_lifecycles.CampaignOperationStatus",),
 )
@@ -93,7 +86,6 @@ CAMPAIGN_CRM_EVENTS = Lifecycle[CampaignOperationStatus, Never](
     },
     groups={},
     starts=("started", "completed", "failed", "uncertain", "waiting"),
-    # As its operation's.
     rests=("waiting", "completed", "failed", "uncertain"),
     literals=("atlas.store.campaign_lifecycles.CampaignOperationStatus",),
 )

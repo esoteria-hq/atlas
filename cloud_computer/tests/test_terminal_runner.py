@@ -22,7 +22,6 @@ from tests.conftest import ASKER, KEY
 
 @pytest.fixture
 def runner(tmp_path: Path) -> Iterator[Path]:
-    """A `terminal-runner` of its own; its socket."""
     # A Unix socket's path must be short; the test's own folder can be too long on a Mac.
     socket = Path(tempfile.mkdtemp(dir="/tmp")) / "terminal.sock"
     work = tmp_path / "work"
@@ -122,7 +121,6 @@ def test_stop_reaches_the_terminal_runner(runner_service: TestClient) -> None:
 def test_the_terminal_runner_says_which_tasks_have_a_command_running(
     runner_service: TestClient, runner: Path
 ) -> None:
-    """An idle task browser closes only while none of its task's commands or apps runs."""
     owner = {"session_id": "busy", "trigger": "chat", "task_id": "busy-task"}
     started = runner_service.post(
         "/terminal/start",

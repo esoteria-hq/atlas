@@ -35,7 +35,6 @@ def test_a_requested_model_is_claude_codes_model_flag() -> None:
     assert "--model" not in unnamed
 
 
-# Codex said it is signed in with the sign-in kept on the machine.
 SIGNED_IN = [{"type": "atlas", "subtype": "signed_in", "by": "sign_in"}]
 
 

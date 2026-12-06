@@ -1,6 +1,4 @@
-"""What the Drive placing tests share (tests/api/test_drive_files_placing_*.py): the user's Drive
-and the files in it by kind, the spreadsheets Atlas makes, a workbook's bytes, pages drawn for the
-look, and the hooks that make a file twice or refuse the folder's lock."""
+"""What the Drive placing tests share (tests/api/test_drive_files_placing_*.py)."""
 
 import base64
 import io
@@ -24,7 +22,6 @@ PIPELINE: dict[str, Any] = {
     "google_format": True,
     "sheets": [{"name": "Deals", "rows": [["Account", "Amount"], ["Acme", 120]]}],
 }
-# The same sheet with Acme's amount corrected: a new version within the same work.
 CORRECTED: dict[str, Any] = {
     **PIPELINE,
     "sheets": [{"name": "Deals", "rows": [["Account", "Amount"], ["Acme", 150]]}],

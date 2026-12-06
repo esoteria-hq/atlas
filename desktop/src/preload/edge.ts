@@ -1,21 +1,10 @@
-// What a window and main say to each other, one feature to a file. Each file under preload/edges/
-// adds its members to window.atlas's shape (AtlasBridge, by declaration merging into bridge.ts),
-// exports their edges (which channel carries each part of a member) and names, in its first lines,
-// the main module that answers them. The preload builds window.atlas from every edge Vite finds
-// there (preload/index.ts); main answers with `answer(edge, { member: handler })` and tells a
-// window with `tell(contents, edge's event, value)` (main/answer.ts), both held by tsc to the
-// member. Only those two use Electron's IPC (lint/config.mjs). Why one file per feature:
-// docs/adr/2026-11-14-the-desktop-bridge-is-one-edge-file-per-feature.md.
+// What a window and main say to each other, one feature to a file under preload/edges/
+// (docs/adr/2026-11-14-the-desktop-bridge-is-one-edge-file-per-feature.md).
 //
 // A new call: its member in the feature's file, its channel in the edge (`invoke("atlas:x", 1)`,
 // with the call's count of arguments) and its handler in that feature's answer() in main. A new
 // feature: a file here and a main module answering it, which main's start calls (main/index.ts).
-// Either changes window.atlas, so tests/main/window-atlas-pin.test.ts asks to be re-recorded. A
-// mistake fails in words naming the fix: tsc at the edge, tests/main/edge-catalog.test.ts, and
-// main as it starts, which names any call nothing answers.
-//
-// This file and preload/edges/ build into the renderer's program too (as types): they reach
-// Electron only through the Pipe the preload hands a custom part (lint/config.mjs).
+// Either changes window.atlas, so tests/main/window-atlas-pin.test.ts asks to be re-recorded.
 import type { AtlasBridge } from "./bridge";
 import { isRecord } from "../shared/narrow";
 
@@ -51,12 +40,9 @@ export type Send<F = unknown, N extends number = number> = Call<"send", F, N>;
 export type Sync<T = unknown> = Channel<"sync", () => T>;
 /** `webContents.send` → `ipcRenderer.on`: `F` is the listener, `(value) => void`. */
 export type Event<F = unknown> = Channel<"event", F>;
-/** Any one channel, by its kind. */
 export type AnyChannel = Invoke | Send | Sync | Event;
 
-/** How many arguments `F` declares, its optional ones too: none when it isn't a call. */
 type Count<F> = F extends (...args: infer A) => unknown ? Required<A>["length"] : 0;
-/** The count a channel's constructor is given: none for a call of no arguments. */
 type CountGiven<N> = [N] extends [0] ? [] : [arity: N];
 
 /** A call's channel, `invoke("atlas:x")`; one that takes arguments says how many,
@@ -91,7 +77,6 @@ export interface Pipe {
   readonly platform: string;
   invoke<F>(channel: Invoke<F>, ...args: ArgsOf<F>): Promise<AnswerOf<F>>;
   send<F>(channel: Send<F>, ...args: ArgsOf<F>): void;
-  /** What main gave, to narrow. */
   sendSync(channel: Sync): unknown;
   /** Each value main tells on `channel`; returns the unsubscribe. */
   on<F>(channel: Event<F>, listener: (value: HeardOf<F>) => void): () => void;
@@ -115,7 +100,6 @@ type Absent = typeof absent;
  * in turn; anything else (a call answered at once, a value) only by hand. An optional member may be
  * absent. tsc holds each to M, so a channel of the wrong kind or a member with none fails. */
 export type Part<M> = Custom<M> | Wired<NonNullable<M>> | (undefined extends M ? Absent : never);
-/** What a call that answers nothing returns. */
 type Nothing = ReturnType<() => void>;
 export type Wired<M> = [M] extends [(...args: infer A) => infer R]
   ? [R] extends [Promise<unknown>]
@@ -135,7 +119,6 @@ export type Wired<M> = [M] extends [(...args: infer A) => infer R]
  * answers each by that name. */
 export type Channels = Readonly<Record<string, Channel>>;
 
-/** One member of window.atlas and the channels that carry it. */
 export interface Edge<
   N extends keyof AtlasBridge = keyof AtlasBridge,
   P = unknown,
@@ -160,7 +143,6 @@ export function edge(name: keyof AtlasBridge, part: unknown, channels: Channels 
 
 const EDGES = "preload/edges";
 
-/** Where a channel's name lives in Electron: a name is used once in each place. */
 const PLACE = {
   invoke: "as an invoke",
   send: "for main to hear (a send or a sync)",
@@ -258,7 +240,6 @@ function built(part: unknown, pipe: Pipe): unknown {
   return member;
 }
 
-/** The arguments a call declares, out of those it was given (Call, arity). */
 function declared(call: Call, args: readonly unknown[]): unknown[] {
   return Array.from({ length: call.arity }, (_, at) => args[at]);
 }

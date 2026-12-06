@@ -1,7 +1,6 @@
 """SearchGlances and ReadGlance: what the user looked at on their Mac, found by words, day and app
 and read whole from the Glances kept on their server (`atlas.store.glances`), as SearchPastChats
-reads chats: no model call. Times go to the model on the user's clock; a Glance is what apps and
-pages showed, other people's words among them, so every result carries the untrusted label."""
+reads chats: no model call."""
 
 import json
 import re
@@ -18,7 +17,6 @@ from atlas.tools.step_verbs import Verb
 from atlas.tools.untrusted import FROM_OTHERS
 
 _DEFAULT_LIMIT, _MAX_LIMIT = 10, 25
-# A match's snippet, enough to tell one page from another.
 _SNIPPET_CHARS = 300
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -30,7 +28,6 @@ def search_glances(args: JsonObject, context: ToolContext) -> str:
     query = text(args, "query")
     expression = match_expression(query or "")
     zone = rep_timezone() or UTC
-    # A query of no words (only punctuation) matches nothing, rather than listing every Glance.
     found = (
         []
         if query and not expression
@@ -92,7 +89,6 @@ def read_glance(args: JsonObject, context: ToolContext) -> str:
 
 
 def _days(args: JsonObject) -> tuple[str | None, str | None] | str:
-    """The first and last day searched (either may be open), or what was wrong with them."""
     day = text(args, "day")
     first, last = (day, day) if day else (text(args, "from_day"), text(args, "to_day"))
     for given in (first, last):
@@ -148,8 +144,6 @@ _READ: JsonObject = {
 
 
 def _on_the_computer(verb: Verb, rest: str) -> Step:
-    """A step on the user's computer, named as `files_computer` calls it: a Mac, or off one the
-    computer or PC Atlas runs on."""
     return Step((verb, f"{rest} Mac"), about=lambda _: (verb, f"{rest} {files_computer.word()}"))
 
 
@@ -157,7 +151,6 @@ register(
     "SearchGlances",
     _SEARCH,
     search_glances,
-    # A Mac or Windows app records Glances; with neither, there are none to search.
     check_fn=files_computer.an_app_records_glances,
     namespace="atlas",
     step=_on_the_computer("search", "what you looked at on your"),

@@ -1,10 +1,7 @@
 """compose-finds-thread: with an email open on screen, does a Compose press read that email's
 thread, among others that share its subject or sender, and ask when nothing tells them apart?
 
-Run from the repo root: `PYTHONPATH=. uv run python evals/compose-finds-thread/run.py`, with
-each model's key set (DEEPSEEK_API_KEY for deepseek-flash, OPENAI_API_KEY for gpt-6-luna);
-`--model` (repeatable) picks the models, by default the production model and a weaker one. Each
-model's results are written to results/<date>-<model>.json.
+Run from the repo root: `PYTHONPATH=. uv run python evals/compose-finds-thread/run.py`.
 """
 
 import base64

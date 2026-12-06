@@ -11,7 +11,6 @@ from atlas.store.db import connect
 from tests.api.cloud_computers import name_cloud_computer
 
 STARTED = datetime(2026, 10, 23, 9, 0, tzinfo=UTC)
-# Said only by the standard Doing the work, never by the chat family's.
 STANDARD_WORK = "Produce what was asked for"
 
 
@@ -88,8 +87,6 @@ def test_a_chat_is_frozen_with_its_task_folder_once_the_profile_has_a_cloud_comp
 
         named, unnamed = _frozen_chat(database, "named"), _frozen_chat(database, "unnamed")
 
-    # Your cloud computer names the chat's folder where Shell starts; until it has one, the
-    # folder is this task's.
     assert "Shell starts in this task's folder, ~/chats/Acme renewal/, in /data/home" in named
     assert "Shell starts in this task's folder in /data/home (shown as ~)" in unnamed
     assert "<task>" not in named
@@ -103,7 +100,6 @@ def test_a_chat_without_a_cloud_computer_is_told_no_home_folder() -> None:
 
         prompt = _frozen_chat(database, "plain")
 
-    # No folder of its own where there is no cloud computer to hold one: it is told it has none.
     assert "This Atlas has no cloud computer yet" in prompt
     assert "Shell starts in this task's folder" not in prompt
     assert "<task>" not in prompt
@@ -117,7 +113,6 @@ def test_a_job_works_at_the_top_of_the_home_folder() -> None:
         )
 
         assert task_folders.folder_of(database, "nightly", now=STARTED) == "~"
-        # A routine's run, as the scheduler starts one: it reads the chat's prompt.
         prompt, _ = frozen_prompt.frozen(
             database,
             "nightly",
@@ -135,9 +130,6 @@ def test_a_job_works_at_the_top_of_the_home_folder() -> None:
 
 
 def _pin_by_old_names(database: sqlite3.Connection, session_id: str) -> None:
-    """Pin the session's tools as a release before each rename did: the Subagent tools as
-    subagent_start, subagent_status, subagent_message and subagent_stop, and ReadFeed as
-    feed_read."""
     from atlas.store.frozen_prompts import (
         freeze_tool_catalog,
         freeze_tools,

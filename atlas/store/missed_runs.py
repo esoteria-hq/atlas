@@ -1,8 +1,5 @@
-"""A routine's run that never happened (its catch-up window passed, or too much other work was
-waiting) reaches the rep as one result card for the routine, saying which run and why: a later
-one replaces its words, never stacks a second card, and, being a result, never notifies
-(`.scratch/card-system/spec.md` decisions 1 and 12). A run skipped because the routine's previous
-one is still going or stuck leaves nothing: that run's own card is in front of the rep."""
+"""A routine's run that never happened reaches the user as one result card for the routine, saying
+which run and why."""
 
 import sqlite3
 import uuid
@@ -13,14 +10,13 @@ from atlas.store import execution_cards, sessions, task_states, tasks
 from atlas.store.db import transaction
 from atlas.store.routines import Routine
 
-# Why a run didn't happen, in the card's words.
 LATE = "Atlas wasn't running in time to start it"
 FULL = "too much other work was waiting"
 
 
 def tell(database: sqlite3.Connection, routine: Routine, slot: float, why: str, now: float) -> str:
-    """The routine's missed-run card says the run at `slot` didn't happen and `why`, back on Home
-    (one the rep dismissed or set aside included). Returns the card's id."""
+    """Brings the card back on Home, one the user dismissed or set aside included; returns its
+    id."""
     when = datetime.fromtimestamp(slot, ZoneInfo(routine.timezone))
     title = f"{routine.name} didn't run"
     at = f"{when.hour % 12 or 12}:{when:%M} {'am' if when.hour < 12 else 'pm'}"

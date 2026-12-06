@@ -1,11 +1,8 @@
-// A figure as the user reads it, in main and the renderer alike: in its own currency ("$22,500",
-// "€12,000", "9,500 XDR"), or a plain number for a figure the user said with no currency
-// ("30,000"), which the engine sets in the deal's own currency or asks which (approval.value).
+// A figure as the user reads it, in its own currency or as a plain number, in main and the
+// renderer.
 
 const whole = (amount: number) => Math.round(amount).toLocaleString("en-US");
 
-/** A currency's own sign, as Intl knows it ("$", "€", "₹"), or null where it has none but its code
- * (XDR): never a sign written in by hand (R33). */
 function signOf(currency: string): string | null {
   try {
     const sign = new Intl.NumberFormat("en-US", {
@@ -21,13 +18,11 @@ function signOf(currency: string): string | null {
   }
 }
 
-/** "$22,500", "€12,000", "₹1,234,567", "9,500 XDR": each figure in its own currency. */
 export function money({ amount, currency }: { amount: number; currency: string }): string {
   const sign = signOf(currency);
   return sign ? `${sign}${whole(amount)}` : `${whole(amount)} ${currency}`;
 }
 
-/** The rep's spoken figure: in its currency when they named one, else the number alone. */
 export const spokenFigure = (amount: number, currency: string | null): string =>
   currency ? money({ amount, currency }) : whole(amount);
 
@@ -74,8 +69,8 @@ function fractionDigits(currency: string): number {
 /** The profile's own currency, whose figure leads a list of several. */
 export const OWN_CURRENCY = "USD";
 
-/** One order for figures in several currencies, on every page (R90): the profile's own currency
- * first, then the others by their code's alphabet. */
+/** One order for figures in several currencies, on every page: the profile's own currency first,
+ * then the others by their code's alphabet. */
 export function byCurrency<T>(figures: readonly T[], currencyOf: (figure: T) => string): T[] {
   return [...figures].sort((a, b) => {
     const x = currencyOf(a);
@@ -87,8 +82,8 @@ export function byCurrency<T>(figures: readonly T[], currencyOf: (figure: T) => 
   });
 }
 
-/** Figures in several currencies read as a list (R90): one alone, two joined by "and", three or
- * more as English writes a list ("$1,323,067.89, €12,000, and ₹250,000"). Never added. */
+/** Figures in several currencies as a list: two joined by "and", three or more as English writes
+ * a list ("$1,323,067.89, €12,000, and ₹250,000"). Never added. */
 export function figureList(parts: readonly string[]): string {
   if (parts.length <= 2) return parts.join(" and ");
   return new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(parts);

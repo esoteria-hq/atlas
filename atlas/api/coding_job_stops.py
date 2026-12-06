@@ -1,13 +1,4 @@
-"""The Stop each coding job of a stopped task owes where it runs (`store.coding_jobs.stops_due`),
-sent straight through its own driver: on the cloud computer `/coding/cancel` as the task it runs as,
-which needs no claim of that stopped task (`cloud_computer_coding`), and on the user's Mac
-`coding.stop` to the Device it runs on. Every way a task stops leaves its jobs owing one: the
-chat's Stop, the task's Stop, a launch the user stopped while it waited, and a task the engine
-stops itself (recovery, a brief past its time, a deleted chat). The presses send them at once; the
-upkeep pass sends what is left each time it runs. A deleted chat's job on a Mac keeps its Stop
-after its row is gone (`owed_mac_coding_stops`), since that Mac may be away. A cloud computer
-asleep, a Mac away or a send that fails is tried on the next pass, and never wakes the cloud
-computer: a job can't run on a sleeping one."""
+"""The Stop each coding job of a stopped task owes, sent through its own driver."""
 
 import logging
 import sqlite3
@@ -24,8 +15,6 @@ from atlas.store.coding_jobs import Job
 
 logger = logging.getLogger(__name__)
 
-# The jobs whose Stop is on its way now: a press and the upkeep pass both send, and the Mac may
-# take its time, so another send waits for this one to land or fail rather than ask again.
 _SENDING: set[str] = set()
 
 
@@ -73,8 +62,6 @@ async def send(
 async def _on_the_cloud_computer(
     database: sqlite3.Connection, computer: CloudComputer | None, job: Job
 ) -> bool:
-    """Whether the cloud computer ended the job (or has no such job); never asked of Atlas's
-    Chrome, which runs no coding jobs."""
     whole = whole_cloud_computer(computer)
     if whole is None:
         return False
@@ -90,7 +77,6 @@ async def _on_the_cloud_computer(
 
 
 async def _on_the_mac(devices: Devices | None, job_id: str, device_id: str | None) -> bool:
-    """Whether the job's Mac ended it (or no longer has it)."""
     if devices is None:
         return False
     try:

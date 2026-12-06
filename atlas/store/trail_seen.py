@@ -1,14 +1,12 @@
-"""Which Trail rows the rep has seen on What Atlas did: a row is raised until read, and anything
-older than a week counts as seen, so a new Atlas never raises its whole past."""
+"""Which Trail rows the user has seen on What Atlas did: anything older than a week counts as
+seen."""
 
 import sqlite3
 from collections.abc import Iterable
 
 from atlas.store.db import transaction
 
-# Older than this, a row counts as seen whether or not the rep read it.
 SEEN_AFTER = 7 * 24 * 60 * 60.0
-# A seen mark outlives the week by a day, then goes: its row counts as seen by age by then.
 _KEEP = SEEN_AFTER + 24 * 60 * 60.0
 
 

@@ -70,9 +70,6 @@ def describe(
     if failed:
         return Health("interrupted", couldnt_reach(product, failed), latest, 0)
     if not bindings:
-        # Nothing was set up to tell Atlas of a change (a run on the user's own computer, or a
-        # setup that never happened; one that failed says why, `instant_sources`), so no line
-        # promises Atlas will. Not a fault to fix (no stuck card): Atlas reads it as it goes.
         mail = source_positions.find(database, account.id, "mail") if product == "Outlook" else None
         return Health("none", not_set_up(product), mail.last_observed_at if mail else None, 0)
     if any(bound.subscription_id and bound.expires_at <= now for _route, bound in bindings):
@@ -96,7 +93,6 @@ def describe(
     return Health("monitoring", said + _ELSEWHERE.get(product, ""), latest, 0)
 
 
-# What Atlas listens to in Teams is the chats and meetings it was set to; it reads the rest itself.
 _ELSEWHERE = {
     "Teams": " Other chats and channels, Atlas reads while it works.",
     "Transcripts": " Other meetings' transcripts, Atlas reads while it works.",

@@ -11,7 +11,6 @@ import { openMainWindow, railTo } from "./open-main-window";
 afterEach(() => vi.useRealTimers());
 
 it("sends the exact edited draft at once, with no Undo window", async () => {
-  // A card Atlas proposed would wait out this Undo; an approval card's yes never does.
   setPressUndoMs(5_000);
   onTestFinished(() => setPressUndoMs(0));
   const engine = new FakeEngine();
@@ -44,8 +43,6 @@ it("sends an edited email with the one click on Send: its words stay put while i
   await page.user.type(shown.getByRole("textbox", { name: "Body" }), "Edited, then sent.");
   const send = shown.getByRole("button", { name: /^Send/ });
 
-  // The press takes the focus off the words; nothing moves under the pointer until it lets go,
-  // so the click lands on Send (live 2026-11-02: the words shrank and the click missed).
   await page.user.pointer({ keys: "[MouseLeft>]", target: send });
   expect(shown.getByRole("textbox", { name: "Body" })).not.toHaveAttribute("aria-readonly");
   await page.user.pointer({ keys: "[/MouseLeft]", target: send });
@@ -78,7 +75,6 @@ it("sends the version the user saw, and a newer one is refused instead of sent",
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
   const region = await screen.findByRole("region", { name: original.summary });
-  // The engine's card changed, and the window hasn't heard yet.
   const next = structuredClone(original);
   next.content_revision = 8;
   if (!next.email) throw new Error("This fixture must contain an email.");
@@ -172,7 +168,6 @@ it("a draft carried over from an earlier launch goes once its edits are sent", a
   await first.user.clear(shown.getByRole("textbox", { name: "Body" }));
   await first.user.type(shown.getByRole("textbox", { name: "Body" }), "Words from before.");
   cleanup();
-  // Atlas restarted: each launch edits as an editor of its own, so the saved draft is another's.
   const kept = draftKeys(PRICING_DRAFT.id);
   expect(kept).toHaveLength(1);
   const [before = ""] = kept;
@@ -201,7 +196,6 @@ it("a draft carried over from an earlier launch goes once its edits are sent", a
   expect(draftKeys(PRICING_DRAFT.id)).toEqual([]);
 });
 
-/** The card drafts this computer keeps for card `id`, one per editor. */
 function draftKeys(id: string): string[] {
   return Object.keys(localStorage).filter((key) => key.startsWith(`atlas.card-draft.${id}`));
 }
@@ -264,24 +258,20 @@ it("R95: 200 decided cards draw as three rows and one fold, a sending one above 
       id: `receipt-${index}`,
       heading: `Receipt ${index}`,
       proposed_at: index + 2,
-      // Decided in the last minutes, newest last: Needs you keeps the recent ones.
       decided_at: Date.now() / 1000 - (200 - index),
       status: "dismissed" as const,
     });
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
   const region = await screen.findByRole("region", { name: "Action updates" });
-  // The label carries the count, in the one label style.
   expect(region.querySelector("h2")).toHaveTextContent(/Action updates\s*·?\s*201/);
   const rows = () => [...region.querySelectorAll<HTMLElement>("li[data-receipt]")];
-  // The sending one first, then the three newest settled.
   expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual([
     "Send still running",
     "Receipt 199",
     "Receipt 198",
     "Receipt 197",
   ]);
-  // Rows: no box, no shadow, no radius; a settled state is a word, not a pill.
   for (const row of rows()) {
     expect(row.className).not.toMatch(/shadow|rounded|bg-paper/);
     expect(row.firstElementChild).toHaveClass("min-h-11");
@@ -292,7 +282,6 @@ it("R95: 200 decided cards draw as three rows and one fold, a sending one above 
   const fold = within(region).getByRole("button", { name: /197 more/ });
   expect(fold.closest("li")).toHaveAttribute("data-fold-row");
   await page.user.click(fold);
-  // Opened in place, capped at fifty settled, then the way to the rest.
   expect(rows()).toHaveLength(51);
   expect(
     within(region).getByRole("button", { name: /See all in What Atlas did/ }),
@@ -499,7 +488,6 @@ it.each([
     const page = await openMainWindow({ engine });
     await railTo(page.user, /^Needs you/);
     const updates = within(await screen.findByRole("region", { name: "Action updates" }));
-    // The engine's words: who accepted it, delivery not yet verified.
     expect(updates.getByText(engine.outcome(card.id).why ?? "")).toBeInTheDocument();
     expect(updates.queryByText(new RegExp(receipt))).not.toBeInTheDocument();
     expect(updates.queryByText("Completed")).not.toBeInTheDocument();

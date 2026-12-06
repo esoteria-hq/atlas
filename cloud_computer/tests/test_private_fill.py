@@ -80,11 +80,9 @@ def test_a_saved_login_is_typed_by_value_and_the_form_is_left_unsent(
 def logged(
     pages: str, data_dir: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TestClient]:
-    """The service with every log line kept, Chrome's protocol frames included and whole."""
     for logger in (None, "websockets.client", "cdp_use.client"):
         caplog.set_level(logging.DEBUG, logger=logger)
     monkeypatch.setattr(Frame, "MAX_LOG_SIZE", 1_000_000)
-    # Logging every protocol frame slows Chrome's answers past the tests' usual patience.
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),
@@ -125,7 +123,6 @@ def test_a_filled_password_is_in_no_answer_log_line_snapshot_picture_or_file(
     )
     assert title(service) == "email wrong, password right"
     assert receipt["fields"][0]["status"] == "filled"
-    # The service typed it: the page reads with it hidden; a picture still refuses.
     assert [read.status_code for read in reads] == [200, 409, 200]
     assert refused.status_code == 422
     lines = [

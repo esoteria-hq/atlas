@@ -1,19 +1,5 @@
-"""A send on a website waits for the rep's yes
+"""A send on a website waits for the user's yes
 (docs/adr/2026-10-10-a-browser-send-is-parked-until-the-rep-approves.md).
-
-Atlas fills the page, then parks it instead of clicking its send button: the button and every
-text field around it (its form, or the page) are marked in the page, their words recorded with a
-picture, and Atlas carries on in a fresh tab while the parked one is left alone. On Approve the
-rep's edits are typed in, every recorded field must hold exactly the card's words, and only then
-is the button clicked. A page that changed meanwhile is not sent; one that reloaded or closed has
-expired. A plain click, pixel click, key press or typed line break that would press a button
-reading like a send (`sends`, over what `PRESSES` reads of each control the input presses) is
-refused, and the browser's evidence of the target says so (`sends`), so the engine brings that
-input's card instead of making it. A key whose target sits in a frame from another site, which
-can't be read, is refused too. A safety net, since code can't always tell which click reaches a
-person: a control that says nothing in words (a canvas, a bare picture) is not caught.
-
-The page's parts are read through open shadow roots and frames from the same site, as one page.
 """
 
 import json
@@ -23,13 +9,7 @@ from typing import cast
 
 from cloud_computer.browser_errors import MustPropose
 
-# What a button that sends, posts, pays, books or changes something for others says. A word
-# counts anywhere in a label; a verb that is also a common noun ("Address book", "Pull request")
-# only when it starts a line of the label, as a command does; a phrase as written. "Check out"
-# counts only as a whole command ("Check out", "Proceed to check out"), not as an invitation
-# to read ("Check out our blog"). A word that is also a noun still counts ("Book details"):
-# a needless card is cheaper than a booking nobody approved.
-# A commitment the user makes counts too; which labels pass and why: the ADR's Since (2026-10-29).
+# Which labels count as a send, and why: this file's ADR, Since (2026-10-29).
 _SEND_WORDS = (
     "send",
     "submit",
@@ -107,22 +87,16 @@ _UNSEEN = (
     "ProposeElementClick, so the user approves it first."
 )
 
-# What an element (`el`) says, as a button's label: its accessible label, its tooltip, its text and
-# its value, every one of them, so a send button can't hide behind an icon.
 _SAYS = """[el.getAttribute("aria-label"),
     ...(el.getAttribute("aria-labelledby") || "").split(/\\s+/).filter(Boolean)
       .map((id) => el.getRootNode().getElementById(id)).filter(Boolean).map((e) => e.innerText),
     el.getAttribute("title"), el.innerText, el.value]
     .filter((said) => typeof said === "string" && said.trim()).map((said) => said.trim())"""
 
-# The element holding `e`: its parent, else its shadow root's host, else, at the top of a frame's
-# document, the frame's element in the page around it; null at the top of the page.
 _UP = """(e) => e.parentElement || (e.parentNode && e.parentNode.host)
   || (e.parentNode === e.ownerDocument && (e.ownerDocument.defaultView || {}).frameElement)
   || null"""
 
-# The element keys pressed on `el` go to: down through the focused element of an open shadow root
-# or of a frame from the same site; undefined when focus is in a frame from another site.
 _FOCUSED_IN = """(el) => {
   for (;;) {
     if (el && el.shadowRoot && el.shadowRoot.activeElement) {
@@ -138,7 +112,6 @@ _FOCUSED_IN = """(el) => {
   }
 }"""
 
-# The form `el` belongs to, through shadow roots and frames from the same site; null for none.
 _FORM_OF = (
     """(el) => {
   if (el.form) return el.form;
@@ -149,15 +122,7 @@ _FORM_OF = (
 }"""
 )
 
-# The controls an input on `el` presses, as elements; null when that can't be seen. A click (no
-# `key`) presses the button or link `el` is in, else `el` itself; a field one types or chooses in,
-# a click only focuses. A `key` ("enter", "space" or "other", `pressed_key`) presses: a focused
-# control itself, with Enter or Space. With Enter on a field: a one-line field's form's default
-# button (what the browser clicks on Enter there), any control of the form a box that holds lines
-# or edits text sits in (where the page's own script decides what Enter does, as a chat box
-# sends), and, outside any form, the controls nearest the field: those of the closest element
-# around it that holds any, as a chat box's Send sits beside it while a document editor's nearest
-# are its toolbar's. Focus in a frame from another site (undefined) can't be seen.
+# Enter in a one-line field clicks its form's default button: the browser's implicit submission.
 _PRESSED = (
     """(el, key) => {
   const up = """
@@ -193,7 +158,6 @@ _PRESSED = (
 }"""
 )
 
-# Run on the button (`this`): mark it as the parked page's, and answer what it says.
 MARK_BUTTON = (
     """function (id) {
   const el = this;
@@ -204,7 +168,6 @@ MARK_BUTTON = (
 }"""
 )
 
-# Run on any element (`this`): everything it says, as a JSON list, for `sends`.
 LABELS = (
     """function () {
   const el = this;
@@ -214,9 +177,6 @@ LABELS = (
 }"""
 )
 
-# Run on an input's target (`this`; for a `key`, where keys go from it, `_FOCUSED_IN`): what each
-# control the input presses says, as a JSON list of lists (null when that can't be seen), for
-# `pressed_send`.
 PRESSES = (
     """function (key) {
   const target = key ? ("""
@@ -231,8 +191,6 @@ PRESSES = (
 }"""
 )
 
-# Run on an input's target as `PRESSES` is: mark the control at `index` of those the input
-# presses as the parked page's button, and answer what it says ("" when there is none now).
 MARK_PRESSED = (
     """function (key, index, id) {
   const target = key ? ("""
@@ -247,8 +205,6 @@ MARK_PRESSED = (
 }"""
 )
 
-# The page's document and, inside it, every open shadow root and frame document from the same
-# site, in page order.
 _ROOTS = """() => {
   const roots = [];
   const visit = (root) => {
@@ -266,7 +222,6 @@ _ROOTS = """() => {
   return roots;
 }"""
 
-# Run in the page: the first element anywhere in it (`_ROOTS`) matching `selector`, else null.
 FIND = (
     """(selector) => {
   for (const root of ("""
@@ -279,8 +234,6 @@ FIND = (
 }"""
 )
 
-# Run in the page: mark and read every text field around the parked button (its form, or the
-# page), in page order, each with the label the rep sees beside it.
 RECORD_FIELDS = (
     """(id) => {
   const button = ("""
@@ -320,9 +273,7 @@ RECORD_FIELDS = (
 }"""
 )
 
-# Put `words` in field `el` as words, never as key presses, so a line break is never an Enter that
-# sends the page before Atlas checks it. Input and textarea take the value through their own
-# setter (as a framework watching them reads it); an editable box takes it as inserted text.
+# The native value setter, which frameworks watching a field read; never key presses (Enter).
 _PUT = """(el, words) => {
   const view = el.ownerDocument.defaultView;
   el.focus();
@@ -342,8 +293,6 @@ _PUT = """(el, words) => {
   return "true";
 }"""
 
-# Run in the page: put the rep's words in one parked field (`_PUT`). "true", or "gone" when the
-# field isn't on the page any more.
 PUT_WORDS = (
     """(marker, words) => {
   const el = ("""
@@ -355,8 +304,6 @@ PUT_WORDS = (
 }"""
 )
 
-# Run on a field (`this`): put the words Atlas was typing in it (`_PUT`), so the line break that
-# would have sent them is never pressed. "true", or "false" when it isn't a field.
 PUT_TYPED = (
     """function (words) {
   const el = this;
@@ -367,9 +314,6 @@ PUT_TYPED = (
 }"""
 )
 
-# Run in the page: the words of the last line shown that names its total ("Total due today
-# $1,296.00"), which follows any subtotal; "" when none does. A line is the closest element
-# around the total's label that also holds a figure.
 READ_TOTAL = (
     """() => {
   const names = /\\b(total|amount due|balance due|due today)\\b/i;
@@ -398,8 +342,6 @@ READ_TOTAL = (
 )
 
 
-# Run in the page: the parked fields' words now, whether the button is still there, what it says
-# (as `MARK_BUTTON` read it), and the page's total line (`READ_TOTAL`).
 READ_FIELDS = (
     """(id) => {
   const roots = ("""
@@ -432,9 +374,7 @@ def sends(label: str) -> bool:
 
 def pressed_key(keys: str) -> str:
     """What pressing `keys` presses on the focused element, read as browser-use's SendKeysEvent
-    reads them (one key, a `+`-joined combination, or words typed key by key, where a line break
-    is Enter): "enter" when any of it is Enter, with or without modifiers; else "space" when any
-    of it is Space; else "other". The `key` `PRESSES` takes."""
+    reads them: "enter", "space" or "other"."""
     main = keys.rsplit("+", 1)[-1].strip().lower() if keys != "+" else "+"
     if "\n" in keys or "\r" in keys or main in _ENTER_KEYS:
         return "enter"
@@ -452,7 +392,6 @@ def typed_key(text: str) -> str:
 
 
 def labels_in(found: str) -> list[str]:
-    """What `LABELS` found an element says."""
     return [str(each) for each in cast(list[object], json.loads(found))]
 
 
@@ -486,7 +425,6 @@ class Field:
     label: str
     value: str
     marker: str
-    # An input, which holds one line: a line break in it is refused.
     one_line: bool = False
 
 
@@ -499,7 +437,6 @@ class ParkedPage:
     button: str
     fields: list[Field]
     parked_at: float
-    # The page's total line as parked; "" when it named none, so nothing is compared.
     total: str = ""
 
 

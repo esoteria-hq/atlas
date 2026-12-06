@@ -1,15 +1,5 @@
-"""Connections: linked Google and Microsoft accounts, Slack and Notion workspaces, Linear and
-Figma accounts, CRMs, the Apollo, Instantly and Clay accounts a campaign uses, the public research
-sources (ScrapeCreators, YouTube, X, Xquik, Reddit), the rep's accounts in the apps of the apps
-table, and the rep's finance apps, each with its settings (answers the rep gave when connecting it)
-and a notice from its last connect. Tokens and keys live elsewhere. One connection is Atlas's own,
-not the rep's: the Profile's Atlas-supplied Instantly workspace in Esoteria's account
-(`atlas_supplied`), which the operator sets; `list_connections` never lists it, so nothing the rep
-sees or uses reaches it, and a rep's own Instantly connection stays apart from it.
-
-Functions take the profile's database as `database`, as `ToolContext` names it, since a
-connection here always means one of the rep's accounts.
-"""
+"""Connections: linked Google and Microsoft accounts, Slack and Notion workspaces, CRMs and the
+user's other apps, each with its settings and a notice from its last connect."""
 
 import json
 import sqlite3
@@ -30,40 +20,30 @@ from atlas.workspace import Workspace
 class Connection:
     id: str
     provider: str
-    # Lowercase. Workspace email for Slack/Notion; the rep’s email for a CRM.
+    # Lowercase. Workspace email for Slack/Notion; the user's email for a CRM.
     address: str
     name: str
-    # The scopes the account granted.
     scopes: tuple[str, ...]
     state: ConnectionState
-    # Why it needs reconnecting, in the rep's words.
     problem: str | None
     connected_at: float
     # The Slack or Notion workspace; None for any other provider.
     workspace: Workspace | None = None
-    # A CRM's account and the rep's user there, or QuickBooks' company or Xero's organisation and
-    # who signed in; None for any other provider.
+    # A CRM's account, or QuickBooks' company or Xero's organisation; None for other providers.
     crm: CrmAccount | None = None
-    # Answers the rep gave when connecting it, by setting id (Instantly's `crm_recording`).
     settings: dict[str, str] = field(default_factory=dict[str, str])
-    # What the rep should know of it while it works, from its last connect (Clay's research
-    # function Atlas couldn't find); None when nothing.
     notice: str | None = None
     # Stable provider identity used for quota/admission, independent of editable settings.
     account_key: str = ""
-    # Who signed in to make it through an admin link, as the provider reports them
-    # (finance@acme.com); None when the rep made it.
+    # Who signed in through an admin link, as the provider reports them; None when the user did.
     connected_by: str | None = None
-    # Atlas's own connection, not the rep's (the Atlas-supplied Instantly workspace).
     atlas_supplied: bool = False
 
     @property
     def described(self) -> str:
-        """The address with its Slack/Notion workspace or CRM account
-        ("maya@northwind.io in HubSpot (northwind.io)"); for an account with no address
-        (Instantly's workspace), its name at the provider; for one with neither (an app that
-        doesn't say who signed in), the user's account there ("Your Streak account"); a custom
-        connection, by the name the user gave it ("Company CRM")."""
+        """The address with its Slack/Notion workspace or CRM account ("maya@northwind.io in
+        HubSpot (northwind.io)"); with no address, its name at the provider, else the user's
+        account there; a custom connection by the name the user gave it."""
         if self.workspace:
             return f"{self.address or self.name} in {self.workspace.name}"
         if self.crm:
@@ -85,7 +65,6 @@ class Connection:
 
     @property
     def custom(self) -> bool:
-        """A custom connection: an MCP server the user added and named on Connectors."""
         return self.provider == "custom_mcp"
 
     @property
@@ -108,9 +87,6 @@ class Connection:
         return f"a {self.provider} connection{where}"
 
 
-# Each provider a connection can be with, by the name the user knows it by: the native
-# connectors' (`atlas.native_connectors`), then the apps table's; the connections table's provider
-# check names every one (`tests/store/test_connections.py` reads it).
 PROVIDER_NAMES = {
     **{connector.id: connector.name for connector in NATIVE_CONNECTORS},
     **{app.id: app.name for app in APPS},
@@ -140,14 +116,8 @@ def save_connection(
     atlas_supplied: bool = False,
 ) -> Connection:
     """Connect the account, or update it when it is already connected: one row per provider and
-    account `key` (the address unless given; workspace and member for Slack or Notion; account
-    and user for a CRM; in Apollo, the team and user; in Instantly, the workspace; in Clay, the
-    workspace and user; in an app of the apps table, the fields its entry names, or empty for one
-    that doesn't say who signed in, so it has one, the rep's own address first for an app at it,
-    so it has one at each). A connection saved again is connected, whatever was wrong with it
-    before, keeps its settings and takes this connect's `notice` and `connected_by` (an admin who
-    signed in through an admin link; None when the rep connected it). An `atlas_supplied` one is
-    Atlas's own, kept apart from the rep's by its `key`."""
+    account `key` (the address unless given). A connection saved again is connected, keeps its
+    settings and takes this connect's `notice` and `connected_by`."""
     account_key = key if key is not None else address.lower()
     where = (workspace.id, workspace.name, workspace.address) if workspace else (None, None, None)
     crm_columns = (crm.id, crm.name, crm.address, crm.user) if crm else (None, None, None, None)
@@ -188,7 +158,7 @@ def save_connection(
 
 
 def list_connections(database: sqlite3.Connection) -> list[Connection]:
-    """Every connection of the rep's, in the order they first made them; the first is their
+    """Every connection of the user's, in the order they first made them; the first is their
     default. Never an Atlas-supplied one."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM connections WHERE atlas_supplied = 0 ORDER BY rowid"
@@ -197,7 +167,7 @@ def list_connections(database: sqlite3.Connection) -> list[Connection]:
 
 
 def all_connected(database: sqlite3.Connection, provider: str) -> bool:
-    """True when the rep has an account of `provider` and none of them needs reconnecting."""
+    """True when the user has an account of `provider` and none of them needs reconnecting."""
     states = {each.state for each in list_connections(database) if each.provider == provider}
     return states == {"connected"}
 
@@ -243,10 +213,9 @@ def find_connection(database: sqlite3.Connection, connection_id: str) -> Connect
 def mark_needs_reconnect(
     database: sqlite3.Connection, seen: Connection | None, problem: str
 ) -> bool:
-    """The provider no longer accepts the sign-in of `seen`, the connection as the call it refused
-    read it; `problem` says so for the user. False, changing nothing, when the account was
-    connected again since or removed (or `seen` is None, gone already): the refusal was of the
-    sign-in that connect replaced. Connecting the account again clears it."""
+    """The provider no longer accepts the sign-in of `seen`, the connection as the refused call
+    read it. False, changing nothing, when the account was connected again since or removed, or
+    `seen` is None. Connecting the account again clears it."""
     if seen is None:
         return False
     with transaction(database):

@@ -1,8 +1,6 @@
 """A card that tells the user its Open item is over closes that item as it is published
 (PublishResultCard's `closes_item`), since publishing ends the run and no close can come after
-it. Live runs 2026-11-15-19-19-48-5244 and 2026-11-15-20-14-43-79265: each card said PR #512's
-merge ended the watch, and the item stayed open until its Next check. News that ends an item and
-joins its card tells that card's work to close it the same way."""
+it."""
 
 import time
 from contextlib import closing
@@ -94,8 +92,6 @@ def test_news_that_ends_the_item_lets_the_cards_work_close_it_with_its_card(
 def test_news_never_joins_a_card_of_an_item_this_work_closed(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    """Live run 2026-11-15-21-10-20-66436: the merge's Wake-up closed the watch, then gave the
-    merge to the CI card's work, which couldn't publish on the closed item and reopened it."""
     ambient(rpc, browser)
     fake_openai.reply(ToolCall("UpdateOpenItems", file_call(TRACKED)))
     fake_openai.reply(ToolCall("PublishResultCard", on_its_item(RESULT)))
@@ -119,8 +115,6 @@ def test_news_never_joins_a_card_of_an_item_this_work_closed(
 def test_a_card_whose_item_closed_while_news_reached_it_says_how_it_ended(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    """News joined just before another close still reaches the card's work: its card already
-    belongs to the item, so it says how the item ended with no reopening."""
     ambient(rpc, browser)
     fake_openai.reply(ToolCall("UpdateOpenItems", file_call(TRACKED)))
     fake_openai.reply(ToolCall("PublishResultCard", on_its_item(RESULT)))

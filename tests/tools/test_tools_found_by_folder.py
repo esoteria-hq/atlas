@@ -1,6 +1,5 @@
-"""The tools package imports every module in its folder, so a new tool is a new file; a module
-that fails to import, a name two tools register, or a tool file in a subfolder start never
-imports stops the start with the files to fix."""
+"""The tools package imports every module in its folder, so a new tool is a new file, and a
+broken one stops the start naming the files to fix."""
 
 import os
 import subprocess
@@ -12,8 +11,6 @@ import pytest
 import atlas.tools
 from atlas.tools.registry import JsonObject, ToolContext, register, registered_names, unregister
 
-# Loads atlas.tools in a fresh interpreter with one more folder on its path, as if the folder's
-# files were in atlas/tools/, and prints how the start ended and whether the new tool registered.
 _START = """
 import importlib.util, sys
 spec = importlib.util.find_spec("atlas.tools")

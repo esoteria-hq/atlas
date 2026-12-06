@@ -1,6 +1,4 @@
-"""In a chat the user sees only what Atlas sends with SendToUser: each send is a message of its own,
-a file arrives attached, end_turn ends the turn, and Atlas's steps, reasoning and other words stay
-in its Trace. A turn that ends on words it never sent delivers them anyway, and its Trace says so
+"""In a chat the user sees only what Atlas sends with SendToUser
 (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
 
 from contextlib import closing
@@ -21,7 +19,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Reasoning, ToolCall, conversation, prompt_sent
 
-# Event types that would show the user Atlas's work rather than its messages.
 _WORK = {"message.delta", "message.retract", "tool.start", "tool.complete", "reasoning.thought"}
 
 
@@ -34,7 +31,6 @@ def sent(events: list[Json]) -> list[Json]:
 
 
 def shown(rpc: Rpc, session_id: str) -> list[str]:
-    """What the reopened chat shows of Atlas's replies: their messages' words."""
     replies = rpc.call("session.history", {"session_id": session_id})["messages"]
     return [
         part["content"]
@@ -86,7 +82,6 @@ def test_a_turn_shows_the_acknowledgement_a_milestone_and_the_result_as_separate
     assert "Private" not in str(events) and "Weighing" not in str(events)
     complete = events[-1]["payload"]
     assert (complete["status"], complete["text"]) == ("complete", "Acme renews on **1 March**.")
-    # end_turn ended the turn: no model call after the last send.
     assert len(fake_openai.requests) == 4
     assert _marks(session).get("unsent_answer") is None
 
@@ -115,8 +110,6 @@ def test_the_reopened_chat_shows_the_same_messages_and_nothing_private(
 def test_a_chat_runs_ending_names_the_calls_its_reply_holds_as_a_reopened_chat_does(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Its steps never reach the window that follows it live, so their calls come with its ending:
-    a helper's Take over card stays under the reply whose call started it."""
     fake_openai.reply(send("Looking now."))
     fake_openai.reply(ToolCall("SearchPastChats", {"query": "Acme"}, call_id="look"))
     fake_openai.reply(send("Acme renews on 1 March.", end_turn=True))
@@ -162,7 +155,6 @@ def test_words_after_work_its_messages_never_reported_are_delivered(
     fake_openai.reply(send("Checking now."))
     fake_openai.reply(ToolCall("SearchPastChats", {"query": "Acme"}))
     fake_openai.reply("Acme renews on 1 March.")
-    # Told the words reached nobody, the model writes nothing more: the fallback still sends them.
     fake_openai.reply("")
     session = rpc.call("session.create")["session_id"]
 
@@ -191,7 +183,6 @@ def test_words_that_only_repeat_the_last_message_stay_private(
 def test_words_repeating_a_message_sent_before_the_model_failed_are_not_sent_again(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # The model failed after the send, so the task yielded and a later run carried the turn on.
     fake_openai.reply(send("Acme renews on 1 March."))
     fake_openai.fail(503)
     fake_openai.reply("Acme renews on 1 March.")
@@ -227,7 +218,6 @@ def test_words_after_a_message_sent_before_the_model_failed_stay_private(
 def test_words_repeating_a_message_sent_before_the_model_was_held_are_not_sent_again(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Out of credit, the task waits for the model and goes on by itself once it can be called.
     fake_openai.reply(send("Acme renews on 1 March."))
     fake_openai.fail(402, message="Insufficient Balance")
     fake_openai.reply("Acme renews on 1 March.")
@@ -246,8 +236,6 @@ def test_words_repeating_a_message_sent_before_the_model_was_held_are_not_sent_a
 def test_words_repeating_a_message_sent_before_the_model_api_gave_out_are_not_sent_again(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Its one try used up, the chat pauses on the user; Try again carries the turn on with no new
-    # message from them.
     paths.config_file().write_text("execution:\n  model_api_attempts: 1\n")
     fake_openai.reply(send("Acme renews on 1 March."))
     fake_openai.fail(503)
@@ -346,7 +334,6 @@ def test_words_after_atlas_updates_its_own_records_stay_private(
     fake_openai.reply(open_items_write())
     fake_openai.reply(todos(("sasha", "completed")))
     fake_openai.reply("No changes needed there, both are already tracked as open.")
-    # Told nobody saw it, the model ends quietly: it was a note to itself.
     fake_openai.reply("")
     session = rpc.call("session.create")["session_id"]
 
@@ -415,8 +402,6 @@ def test_a_stall_notice_sent_live_is_what_the_reopened_chat_shows(
 def test_a_task_stalling_again_after_continue_tells_the_user_again(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Continue writes no message from the user, so the second pause's notice is word for word
-    # the first's, in what reads as the same turn.
     search = ("SearchPastChats", {"query": "unfindable-acme"})
     for number in range(7):
         fake_openai.reply(ToolCall(*search, call_id=f"call-{number}"))
@@ -436,8 +421,6 @@ def test_a_task_stalling_again_after_continue_tells_the_user_again(
 def test_a_task_stalling_again_after_continue_and_a_checkpoint_tells_the_user_again(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The run after the checkpoint carries the turn on, which Continue never reopened, so it
-    # reads back the first pause's notice; a stall notice is sent all the same.
     paths.config_file().write_text("execution:\n  iterations: 8\n")
     search = ("SearchPastChats", {"query": "unfindable-acme"})
     for number in range(7):
@@ -594,7 +577,6 @@ OUTLINE = (
     "28% to 21%. Slide 3, where the $1.1M went: the deal table. Slide 4, the fix plan: weekly "
     "deal reviews and earlier legal engagement."
 )
-# The same outline sent again in one turn, a few words changed (PR #262's third run).
 OUTLINE_AGAIN = (
     OUTLINE.replace("should land", "lands")
     .replace("how big the miss is", "the size of the miss")
@@ -632,8 +614,6 @@ def test_a_short_update_like_an_earlier_one_still_goes(fake_openai: FakeOpenAI, 
 def test_a_short_message_the_same_as_one_sent_this_turn_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # "Laying out the three slides now — I'll send the deck as soon as it's built." went twice in
-    # one turn, a few steps apart (a deck run, 2026-11-10): under the near-copy check's length.
     update = "Laying out the three slides now — I'll send the deck as soon as it's built."
     fake_openai.reply(send(update))
     fake_openai.reply(
@@ -650,8 +630,6 @@ def test_a_short_message_the_same_as_one_sent_this_turn_is_refused(
 def test_a_file_changed_since_it_was_sent_goes_again_as_it_is_now(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # A cloud computer file sent, changed and sent again in one turn went out as its first version:
-    # SendToUser took the path as already published. Now the file is read at each send.
     name_cloud_computer()
     path = "file:///data/home/chats/Acme/notes.txt"
     fake_cloud_computer.file("~/chats/Acme/notes.txt", b"First draft.")
@@ -670,5 +648,4 @@ def test_a_file_changed_since_it_was_sent_goes_again_as_it_is_now(
 
     files = rpc.call("artifact.list", {"session_id": session})["files"]
     sizes = sorted(file["size"] for file in files if file["name"] == "notes.txt")
-    # Each content once: the unchanged third send reuses the second version.
     assert sizes == [len(b"First draft."), len(b"Second draft.")]

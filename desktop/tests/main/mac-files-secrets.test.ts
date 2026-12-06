@@ -1,7 +1,4 @@
-// Where keys and sign-ins are kept is off-limits to Files on this Mac at any depth, as on the
-// engine's own Device (atlas/devices/local_folders.py): a project's .ssh or .aws, a copy of an old
-// home folder among the user's documents, reached by name or through a link. The names both share
-// are one list, atlas/devices/off_limits.json.
+// Where keys and sign-ins are kept is off-limits to Files on this Mac at any depth.
 import { mkdirSync, readdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -36,8 +33,6 @@ const LOOK_ALIKES = [
   "~/Documents/dotfiles/.zshrc",
 ];
 
-/** A Mac whose documents hold secret places below the home folder, beside names like them, each
- * file holding the word "zebra". */
 function macWithSecrets(): TestMac {
   const mac = new TestMac();
   for (const path of [...SECRETS, ...LOOK_ALIKES]) mac.put(path, "zebra");
@@ -212,7 +207,6 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
   });
 });
 
-/** Every file under `folder`, as an index of all of it would hold. */
 function everyFile(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile() && statSync(join(entry.parentPath, entry.name)).isFile())

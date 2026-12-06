@@ -1,13 +1,5 @@
 """`FillSentValue`: type a password, code or username the user sent in this chat into its field on
-the site they sent it for (the sign-in
-order's first step, `sign_in_order.SIGN_IN_ORDER`). The cloud computer refuses the model's own
-typing into a credential field, so the value goes through its private fill instead: a password only
-into a password field, on the page's origin, checked again there; only a receipt per field comes
-back. The engine first finds every value in the user's own words in this chat, so a value a page,
-email or tool wrote is never typed as theirs, and only the user's own chat fills one
-(`users_chat.in_users_chat`). Every secret it typed is masked from then on in everything Atlas
-reads or keeps (`credential_values.remember`): the model reads the user's message with it blanked
-(docs/guides/tools/vault.md)."""
+the site they sent it for (the sign-in order's first step, `sign_in_order.SIGN_IN_ORDER`)."""
 
 import json
 import sqlite3
@@ -55,7 +47,6 @@ _NOT_SENT = (
     "typed. Only a value the user sent in this chat goes in this way; ask with "
     f"{REQUEST_USER_FORM}."
 )
-# The user's own words in the chat: not Atlas's carried in, nor a compression summary.
 _USERS_WORDS = (
     "SELECT content FROM messages WHERE session_id=? AND role='user' AND active=1 AND summary=0 "
     "AND NOT COALESCE(json_extract(display_metadata,'$.from_atlas'),0)"
@@ -176,7 +167,6 @@ def _all_sent(database: sqlite3.Connection, session_id: str, fields: list[SentFi
 
 
 def _told(receipt: PrivateFillReceipt) -> JsonObject:
-    """Each field's status by its place in the call, never a value."""
     fields = [
         {"field": each.id, "status": each.status}
         | ({"reason": each.reason, "detail": each.detail} if each.status != "filled" else {})
@@ -207,7 +197,6 @@ register(
     namespace="cloud-computer",
     step=("fill", "in what you sent"),
     status="signing_in",
-    # The user's own value typed into the site they named.
     effects=Effects(
         auto_review=AsItRuns(
             "types a password or code the user sent in this chat into the website they sent it "

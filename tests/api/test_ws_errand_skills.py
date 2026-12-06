@@ -18,11 +18,8 @@ def test_purchases_loads_by_name_with_the_vault_and_no_wallet_atlas_lacks(
     assert "A Link purchase goes through `RequestCardPurchase`" in told
     for capability in ("saved cards", "a spend log"):
         assert f"Atlas can't do this step yet: {capability}" in told, capability
-    # Atlas has no X Money or Shop Pay, so nothing of them is left to read as live (2026-11-04).
     assert "X Money" not in loaded["description"] + told
     assert "Shop Pay" not in told
-    # The Vault shipped: checkout contact details come from it and the user's own card goes in
-    # through the Secure Form, while a card kept in the Vault stays a gap (it holds none).
     assert "Atlas can't do this step yet: the password vault" not in told
     assert "call ListVaultEntries before you ask the user for one" in told
     assert "in the Vault (EditVaultEntry or SaveVaultEntry) without asking first" in told

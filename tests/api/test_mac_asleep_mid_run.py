@@ -1,8 +1,4 @@
-"""A Mac that goes to sleep while a run is under way: each Mac tool call that can't reach it tells
-the model to do the rest of the work without the Mac, as the Task note of a run that started
-without it does (`capabilities.MAC_OFFLINE`), while the step the user sees keeps its own words.
-The reminder says the same: "The user's computer is offline, so local egress through it is
-paused"."""
+"""A Mac that goes to sleep while a run is under way."""
 
 from typing import Any
 
@@ -13,7 +9,7 @@ from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 
-# Observed through the step events a run without SendToUser streams.
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 type Json = dict[str, Any]

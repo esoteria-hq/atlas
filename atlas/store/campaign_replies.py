@@ -107,9 +107,6 @@ def _opted_out(
     *,
     now: float,
 ) -> None:
-    """Leave the person who asked to stop out for good: their Rolodex page (made when they have
-    none), and with it their name at their company as the campaign found them, so a later
-    campaign that finds them by name drops them before any lookup."""
     listed = campaign.plan.prospect_list_id
     rows = list_rows(database, listed, limit=10000).rows if listed else []
     found = next((row.prospect for row in rows if row.prospect.email.casefold() == sender), None)

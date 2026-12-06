@@ -1,26 +1,5 @@
-"""The user's Claude Code as a coding job runs it: installed on first use in the home folder at the
-version `claude_code/package-lock.json` pins (each package checked against the lockfile's
-checksum; Claude Code is Anthropic's proprietary program, so no image carries it), run as one live
-session per job (`claude -p --input-format stream-json --output-format stream-json`, the job's
-brief through `--append-system-prompt`, never a CLAUDE.md in the user's repository), and its
-output read back as the job's receipt and transcript (.scratch/coding-agents/issues/01-…,
-`## Answer`; 08; 23).
-
-Its standard input takes the user's messages as stream-json lines, images as image blocks: one
-told while a turn works reaches that turn at its next step (Claude Code's own steering: "The user
-sent a new message while you were working"), and one told while it is idle starts a turn. A
-`control_request` of subtype `interrupt` stops the running turn and keeps the session
-(`error_during_execution`). It echoes each message as it takes it (`--replay-user-messages`), so
-the job knows when every message it was told has been taken, and the transcript shows each where
-it landed. In headless mode it has no tool to ask the user; a question comes back in its words.
-
-It runs as a terminal command of the job's task, in the task's sandbox as the terminal's own
-user, with the user's Claude API key from their command secrets (`KEY_VARIABLE`), so its model
-calls go to Anthropic under the user's key, never through the engine's model relay. Its own
-settings and sessions live in an Atlas folder (`CLAUDE_CONFIG_DIR`), where the coding skills are
-put as its user skills, so none of the user's own settings load; the repository's CLAUDE.md and
-skills do. It never updates itself.
-"""
+"""The user's Claude Code as a coding job runs it, installed on first use in the home folder at
+the version `claude_code/package-lock.json` pins: it is proprietary, so no image carries it."""
 
 import base64
 import json
@@ -45,19 +24,13 @@ from cloud_computer.own_agents import (
 )
 from cloud_computer.own_agents import installed as installed_in
 
-# The lockfile the release carries (`claude_code/`), installed from only when a user picks it.
 PACKAGE = RELEASE / "claude_code"
 KEY_VARIABLE = "ANTHROPIC_API_KEY"
-# An Anthropic-compatible address the user saved among their secrets, which Claude Code reads.
 BASE_URL_VARIABLE = "ANTHROPIC_BASE_URL"
-# Where it is installed and keeps its own settings and sessions, in the home folder: one of the
-# folders of the logins a coding job's commands see.
 HOME_FOLDER = cli_logins.CLAUDE_CODE_FOLDER
-# What a model call Anthropic answered 401 to looks like: the key was refused.
 _REFUSED = 401
 _SYNTHETIC = "<synthetic>"
-# The instruction files Claude Code loads from a folder, and the characters a glob reads as more
-# than themselves.
+# The instruction files Claude Code loads from a folder, and the characters a glob treats specially.
 _INSTRUCTIONS = ("CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md", ".claude/rules/**")
 _GLOB = re.compile(r"[\\*?\[\](){}!+@]")
 # How a turn its interrupt stopped ends.
@@ -66,9 +39,6 @@ _INTERRUPTED = "error_during_execution"
 
 @dataclass(frozen=True)
 class ClaudeCode:
-    """The user's Claude Code as a coding job runs it (`own_agents.Program`), installed as
-    `install` says."""
-
     install: Install = field(default_factory=lambda: Install(PACKAGE))
     agent: ClassVar[str] = "claude_code"
     name: ClassVar[str] = "Claude Code"
@@ -147,8 +117,6 @@ class ClaudeCode:
 
 
 def flags(session: str, resume: bool, brief: str, model: str | None) -> list[str]:
-    """Claude Code's flags for a job's live session, the same on the cloud computer and the Mac
-    (`desktop/src/main/coding-jobs/programs.ts`)."""
     named = [
         "-p",
         "--input-format",
@@ -169,9 +137,8 @@ def flags(session: str, resume: bool, brief: str, model: str | None) -> list[str
 
 
 def outside_the_repository(directory: str) -> list[str]:
-    """The CLAUDE.md files of every folder above the job's repository, which Claude Code would
-    load as project instructions (the home folder's `.claude/CLAUDE.md` among them, the user's own
-    on the cloud computer), as `claudeMdExcludes` globs: only the repository's own load."""
+    """`claudeMdExcludes` globs for the CLAUDE.md files above the job's repository, which Claude
+    Code would load as project instructions."""
     excluded: list[str] = []
     for folder in PurePosixPath(directory).parents:
         base = _GLOB.sub(r"\\\g<0>", str(folder).rstrip("/"))
@@ -180,7 +147,6 @@ def outside_the_repository(directory: str) -> list[str]:
 
 
 def told(text: str, shown: list[Shown]) -> Line:
-    """A user message: its images as image blocks, then its words."""
     images: list[dict[str, Any]] = [
         {
             "type": "image",
@@ -266,9 +232,6 @@ def _echo(event: Line) -> bool:
 
 @dataclass
 class _Messages:
-    """Claude Code's events as the coding job's transcript keeps messages (OpenCode's shape:
-    `info.role`, and parts of text, reasoning and tools), so one transcript serves both."""
-
     said: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     tools: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
     last_id: str | None = None

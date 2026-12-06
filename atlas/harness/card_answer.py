@@ -6,8 +6,6 @@ from collections.abc import Collection
 
 from atlas.harness.prompt_text import ANSWER_BEFORE_THE_CARD
 
-# The tools that end a run on a Connect card: AskToConnect, and a draft through an app that isn't
-# connected, which ends the run only when it put the card up (`tools.missing_app`).
 _CONNECT_CARD_MAKERS = frozenset({"AskToConnect", "DraftExternalMessage"})
 
 

@@ -1,6 +1,4 @@
-"""What the Instantly launch guard tests share (tests/api/test_ws_instantly_launch_guards_*.py):
-the Instantly fake, a campaign Atlas made, the changes made behind a card's back, and how its
-launch settles."""
+"""What the Instantly launch guard tests share (tests/api/test_ws_instantly_launch_guards_*.py)."""
 
 from collections.abc import Callable
 from typing import Any
@@ -56,8 +54,6 @@ def _setting(**fields: object) -> Callable[[Json], None]:
     return lambda campaign: campaign.update(fields)
 
 
-# By name for a test that changes a campaign twice; CHANGES's rows keep the private names, which
-# are their test ids.
 another_variant, start_date = _another_variant, _start_date
 
 CHANGES = [

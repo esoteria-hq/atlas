@@ -1,7 +1,6 @@
-// What a Glance never reads: Compose's password and sign-in list (`CAPTURE_BLOCKLIST`), plus
-// banks, payroll and health pages. Built in, with no list of the user's own; Atlas's own
-// windows are never read either (watcher.ts). Matched as the helper matches `blocked` (native/contract.md,
-// `capture`): an app by its name's start or its bundle id, a host exactly or as a dot-suffix.
+// What a Glance never reads: Compose's password and sign-in list (`CAPTURE_BLOCKLIST`), plus banks,
+// payroll and health pages, matched as the helper matches `blocked` (native/contract.md,
+// `capture`).
 import { CAPTURE_BLOCKLIST } from "../../contract/generated";
 
 /** Banks, cards and money apps the user signs in to, the largest in the US, UK and India. */

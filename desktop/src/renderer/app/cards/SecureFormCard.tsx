@@ -49,20 +49,17 @@ import type { WorkNotNow } from "./use-card-attention";
 import { NotNowKey } from "../../components/not-now-key";
 import { useCardRequest } from "./use-card-request";
 
-/** What an inline form says of where the values go; a form for a code alone says nothing. */
 export const STRAIGHT_IN =
   "What you type goes straight into the page on your cloud computer. Atlas never sees it.";
 
 const ROW =
   "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-paper-2 px-3 py-2.5 shadow-sheet";
 
-/** What a filled login form says of the user's choice. */
 const SAVED: Record<SecureFormSaving, string> = {
   vault: "Saved to your Vault.",
   once: "Used once, not saved.",
 };
 
-/** What a form says in place of its fields once it no longer waits. */
 function settledWords(form: SecureForm): string {
   switch (form.state) {
     case "waiting":
@@ -118,7 +115,6 @@ function settledLine(form: SecureForm): SettledLine | null {
   return { icon: "lock", source: siteOf(form.origin), detail: form.reason, ...ended(form) };
 }
 
-/** The page's site as a person reads it ("apollo.io"), from its origin. */
 export function siteOf(origin: string): string {
   try {
     return new URL(origin).host || origin;
@@ -127,19 +123,13 @@ export function siteOf(origin: string): string {
   }
 }
 
-/** The site's name under its subdomains ("acme-widgets" of app.acme-widgets.example): the app mark
- * Atlas knows it by, else its initial. */
 export function siteName(origin: string): string {
   const labels = siteOf(origin).split(".");
   return labels.length > 1 ? (labels.at(-2) ?? "") : (labels[0] ?? "");
 }
 
-/** Whether the user still has the form to fill: it waits, or its fill's outcome is unknown. */
 const awaitsUser = (form: SecureForm) => form.state === "waiting" || form.state === "uncertain";
 
-/** One Secure Form: a row with its panel when a field is secret, else a card with its fields
- * inline. `from` names the work outside a chat (Approvals); `settles`, in a chat, shrinks one that
- * ended to its settled line. */
 export function SecureFormCard({
   form,
   from,
@@ -148,7 +138,6 @@ export function SecureFormCard({
 }: {
   form: SecureForm;
   from?: CardFrom;
-  /** Outside a chat: Not now, setting the work aside until the morning; a row has Stop beside it. */
   notNow?: WorkNotNow;
   settles?: boolean;
 }) {
@@ -178,7 +167,6 @@ export function SecureFormCard({
   );
 }
 
-/** A form with a secret field: one row, its form in a panel while Open. */
 function SecureFormRow({
   form,
   from,
@@ -208,13 +196,11 @@ function SecureFormRow({
       {awaitsUser(form) && (
         <span className="flex flex-none items-center gap-1.5">
           {notNow && <NotNowKey disabled={notNow.busy} onClick={notNow.press} />}
-          {/* Stop says what it does here, as on a stuck card: Atlas stops this work. */}
           {notNow && form.task_id && (
             <Button size="sm" variant="ghost" disabled={stop.busy} onClick={stop.press}>
               Stop
             </Button>
           )}
-          {/* Black, like every card's main key (`CardMainKey`), the row staying compact. */}
           <Button size="sm" variant="primary" onClick={() => setPanel(true)}>
             Open
           </Button>
@@ -234,8 +220,6 @@ function SecureFormRow({
   );
 }
 
-/** Stop on a form's work off a chat: the user's Stop of its task (`task.stop`, as Task details'
- * "Stop this" sends), which stays stopped; why it didn't take, in `problem`. */
 function useStopWork(taskId: string | null) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -255,7 +239,6 @@ function useStopWork(taskId: string | null) {
   return { busy, problem, press };
 }
 
-/** The panel's form; what's typed lives here, so closing the panel drops it. */
 function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void }) {
   const host = siteOf(form.origin);
   const cancel = useCancel(form, close);
@@ -290,8 +273,6 @@ function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void 
   );
 }
 
-/** Cancel in a form's panel: the user's no (`secure_form.dismiss`), which ends the form and carries
- * its work on knowing they declined, then the panel closes; why it didn't take, in `problem`. */
 function useCancel(form: SecureForm, close: () => void) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -309,8 +290,6 @@ function useCancel(form: SecureForm, close: () => void) {
   return { busy, problem, press };
 }
 
-/** A waiting form's fields and Submit: `intro` above the fields, `note` beside the keys, and Cancel
- * before Submit when the form sits in a panel. */
 function FormFields({
   form,
   intro,
@@ -333,7 +312,6 @@ function FormFields({
   const complete = form.fields.every((field) => (values[field.id] ?? "") !== "");
   const submit = () => {
     const sent = values;
-    // Emptied as they go: nothing the user typed stays on the page once sent.
     setValues({});
     return request(async () => {
       const { form: settled } = await engine

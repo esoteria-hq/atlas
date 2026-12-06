@@ -1,4 +1,4 @@
-"""Forget everything forgets the rep's chats, never Atlas's work: a brief the rep asked for is
+"""Forget everything forgets the user's chats, never Atlas's work: a brief the user asked for is
 written in a session of its own, which neither the export nor Forget everything counts as a chat."""
 
 import time

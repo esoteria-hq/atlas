@@ -1,11 +1,9 @@
-// How many chips fit whole on a line: measured again when new chips take the old ones' place, even
-// as many of them (the Say row's fresh suggestions on a Rolodex page, ESO-483).
+// How many chips fit whole on a line.
 import { render, screen } from "@testing-library/react";
 import { type RefObject, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useFitting, useMeasuredFitting } from "../../src/renderer/lib/use-fitting";
 
-/** A line 300 px wide; each chip 10 px a letter, laid end to end. */
 function fakeLine() {
   const before = (el: HTMLElement) => {
     const all = [

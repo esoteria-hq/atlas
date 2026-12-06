@@ -1,6 +1,4 @@
-"""The user's own reply in Gmail takes Atlas's now-pointless reply card away: the Wake-up it starts
-withdraws the card, which What Atlas did shows withdrawn by Atlas with the reason, still with
-Bring back (`test_stale_cards_withdrawn.py`: what withdrawing stops)."""
+"""The user's own reply in Gmail takes Atlas's now-pointless reply card away."""
 
 import base64
 import json
@@ -101,7 +99,6 @@ def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_wh
     clock: MovableClock,
 ) -> None:
     watching_gmail(rpc, browser, fake_google, fake_openai)
-    # Scripted before the email lands: Atlas may read it before Gmail's notice comes.
     reply_card = {**RESULT, "title": "Dana wants pricing"}
     fake_openai.reply(ToolCall("UpdateOpenItems", file_call(REPLY_OWED)))
     fake_openai.reply(ToolCall("PublishResultCard", on_its_item(reply_card)))

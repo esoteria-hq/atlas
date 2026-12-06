@@ -1,5 +1,4 @@
-// The page copy's shelf in the app: emptied, it leaves nothing on this computer's disk. IndexedDB
-// keeps a cleared record's words in its files until it next compacts, so main deletes the files.
+// The page copy's shelf in the app: emptied, it leaves nothing on this computer's disk.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { indexedDbShelf } from "../../src/renderer/api/page-copy-shelf";

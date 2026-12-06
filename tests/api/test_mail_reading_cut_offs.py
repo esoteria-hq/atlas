@@ -1,5 +1,5 @@
-"""Gmail reading under the step's time bound (ESO-384): a page of new mail too slow for one check
-is read across checks, each email kept as it is read, and a check cut off is logged."""
+"""Gmail reading under the step's time bound: a page of new mail too slow for one check is read
+across checks, each email kept as it is read, and a check cut off is logged."""
 
 import time
 from typing import Any
@@ -32,8 +32,6 @@ def test_a_page_of_mail_too_slow_to_read_in_one_check_is_read_across_checks(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # ESO-384: a page of new mail whose reads together outlast a check was cut off, kept nothing,
-    # and was read again from its start, forever.
     import asyncio
     from collections import Counter
     from contextlib import closing
@@ -50,9 +48,6 @@ def test_a_page_of_mail_too_slow_to_read_in_one_check_is_read_across_checks(
     tried: list[str] = []
 
     class SlowForTheReader:
-        """The mail module as the reader sees it: its thread reads are slow and counted; a
-        Wake-up's own read of the thread is neither."""
-
         def __getattr__(self, name: str) -> Any:
             return getattr(mail, name)
 
@@ -146,8 +141,6 @@ def test_a_cut_off_mail_check_is_logged_and_an_error_once_it_keeps_being_cut_off
             and "step mail of a google connection was cut off" in record.getMessage()
         ]
 
-    # A check stuck on and on is retried while its wake is due; only its first two cut-offs
-    # are worth a line at WARNING or above, so a stuck spell can't flood the logs.
     until(lambda: len(asked) >= 4)
     levels = [level for level, _ in cut_offs()]
     assert levels == [logging.WARNING, logging.ERROR], cut_offs()
@@ -161,8 +154,6 @@ def test_a_mail_check_that_reads_on_clears_an_earlier_cut_off(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A cut-off's problem stayed on the mail row while later checks read on, so the account read
-    # as interrupted and the next cut-off was logged as stuck though reading had moved on.
     import asyncio
     from contextlib import closing
 

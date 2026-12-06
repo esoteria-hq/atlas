@@ -1,6 +1,5 @@
 """This computer's passkey over /ws (ws.HANDLERS takes them from PASSKEY_ANSWERS): registering it
-once, and the challenge an Approve on a card that spends is signed over. The signature itself is
-checked by `approval.decide` (`approvals.spend_approval.check`), never here."""
+once, and the challenge an Approve on a card that spends is signed over."""
 
 from __future__ import annotations
 
@@ -77,9 +76,6 @@ async def register(
 def _charged(
     connection: RpcConnection, params: PasskeyBeginParams
 ) -> tuple[Card, JsonObject, spend_approval.Charge]:
-    """The card about to be decided, its payload as the edits make it and what it pays. Raises
-    approvals.CardRefused for a card that isn't waiting, has changed, can't take the edits or
-    pays nothing."""
     card = _deciding(connection, params.approval_id)
     approvals.check_revision(card, params.expected_revision)
     edits = params.edits.model_dump(exclude_none=True) if params.edits else {}
@@ -91,8 +87,6 @@ def _charged(
 
 
 def _deciding(connection: RpcConnection, card_id: str) -> Card:
-    """The card an Approve or a Try again is about to decide: waiting, or stuck after a yes that
-    failed with nothing gone. Raises approvals.CardRefused otherwise."""
     card = find_card(connection.database, card_id)
     if card and card.status == "failed" and failed_cards.stuck(connection.database, [card.id]):
         return card

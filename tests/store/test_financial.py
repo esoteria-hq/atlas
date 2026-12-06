@@ -76,7 +76,6 @@ def apply(
     request = financial.request(database, key)
     assert request
     if request["state"] == "assessed":
-        # Fixture: a subsequent financial-source observation requests the next revision.
         database.execute(
             "UPDATE financial_cards SET revision=revision+1,state='pending' WHERE card_key=?",
             (key,),
@@ -220,7 +219,6 @@ def test_a_source_change_after_dispatch_before_dependency_capture_invalidates_th
         receipt = receive(
             database, Observation("mail.changed", "", "invoice-7", "new", NOW, {}), NOW
         )
-        # The change went ahead to the run it wakes, as `events.enqueue` admits it.
         database.execute(
             "UPDATE proactive_observations SET task_id=?,admitted=1 WHERE id=?",
             (woken(database, directed=False).id, receipt.id),
@@ -249,8 +247,7 @@ def test_an_estimate_cannot_turn_an_unsupported_price_into_money_by_adding_an_as
 
 
 def test_a_quote_is_its_words_in_order_however_spaced_elided_or_misattributed() -> None:
-    # Issue 66: DeepSeek elides with "..." and mistypes a call id's index (call_01_ for call_00_);
-    # the passage is still the evidence it read, so it is accepted and cited where it really is.
+    # DeepSeek elides with "..." and mistypes a call id's index (call_01_ for call_00_).
     with closing(connect()) as database:
         key = prepare(database)
         data = finding().model_dump(mode="json")
@@ -642,7 +639,6 @@ def test_legacy_upgrade_requeues_cards_without_importing_sent_face_values(
     old = tmp_path / "old-migrations"
     old.mkdir()
     current = "202610171530_card_financial_research.sql"
-    # A legacy profile has only the migrations from before this one; later ones may build on it.
     for path in MIGRATIONS.iterdir():
         if path.is_file() and (path.suffix != ".sql" or path.name < current):
             copyfile(path, old / path.name)
@@ -845,8 +841,6 @@ def test_a_list_of_cards_reads_its_money_in_the_same_few_queries_as_one_card() -
 
 @pytest.mark.parametrize("wait", ["stalled", "provider-exhausted"])
 def test_research_whose_job_paused_with_no_one_to_carry_it_on_is_retried(wait: waits.Wait) -> None:
-    # Live 2026-10-20 two research jobs sat paused for good and their cards' Grow/Save line read
-    # "researching" ever after: research runs in the background, so no rep sees a Try again.
     from atlas.store import financial_recovery, tasks
 
     with closing(connect()) as database:
@@ -875,7 +869,6 @@ def test_research_whose_job_paused_with_no_one_to_carry_it_on_is_retried(wait: w
 
 
 def _slack_evidence(database: sqlite3.Connection, key: str) -> tuple[str, str]:
-    """A research session for `key` that read a Slack message: its session and Slack's id."""
     from atlas.store.connections import save_connection
 
     slack = save_connection(
@@ -897,8 +890,6 @@ def _slack_evidence(database: sqlite3.Connection, key: str) -> tuple[str, str]:
 
 
 def test_evidence_from_an_app_that_needs_reconnecting_keeps_the_research_going() -> None:
-    """One card's every step failed for hours on 2026-10-22, email and web searches included,
-    because one piece of its evidence came from Slack, which had lost its sign-in."""
     from atlas.store import financial_evidence
     from atlas.store.connections import find_connection, mark_needs_reconnect
 
@@ -985,9 +976,6 @@ def _in_play(database: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def test_a_draft_and_the_work_that_prepared_it_put_one_deal_in_play_once() -> None:
-    # Live 2026-10-24: Home's header said "$740,000 in play" (the waiting draft to Ingrid, the
-    # money of the cards waiting) while the line under it said "Grow $1,480,000": that draft plus
-    # the result card of the work that prepared it, researched as a second benefit.
     with closing(connect()) as database:
         draft = prepare(database, order="Halvard quote", body=f"Ingrid, {QUOTE}")
         work = work_that_prepared(database, draft, f"Halvard PO will follow: {QUOTE}")
@@ -995,13 +983,10 @@ def test_a_draft_and_the_work_that_prepared_it_put_one_deal_in_play_once() -> No
         apply(database, work, halvard("Halvard PO"))
         assert viewed(database, draft)["outcome_id"] != viewed(database, work)["outcome_id"]
 
-        # The header's figure: what the waiting draft puts in play.
         assert viewed(database, draft)["remaining_cents"] == 74_000_000
-        # The line's figure: everything in play.
         assert _in_play(database) == [
             {"book": "grow", "currency": "USD", "amount_cents": 74_000_000}
         ]
-        # What makes it up says the same one figure.
         behind = financial.summary(database, month_of("2026-10", now=NOW, zone=UTC))["outcomes"]
         assert sum(o["remaining_cents"] or 0 for o in behind) == 74_000_000
 
@@ -1045,8 +1030,6 @@ def test_a_card_the_user_hasnt_seen_is_researched_only_once_it_shows() -> None:
 
 
 def test_a_question_card_is_researched_once_it_shows_as_any_shown_card() -> None:
-    # A question card on Needs you carries its Grow, Save or Answer tag
-    # (.scratch/home-today-output/issues/09-question-cards-carry-their-tag.md).
     from atlas.store import execution_cards, tasks
 
     with closing(connect()) as database:
@@ -1075,8 +1058,6 @@ def test_a_question_card_is_researched_once_it_shows_as_any_shown_card() -> None
 
 
 def test_how_it_was_worked_out_reads_in_plain_words() -> None:
-    """Live 2026-11-03 How? showed "(22500 / 1) × 1 − (0 / 1) baseline … Finite summary quantity:
-    None. Comparable method: direct": the engine's arithmetic, not words for the user."""
     once = financial.explanation(finding(), {})["calculation"]
     assert once == "$800, less $50 in direct costs: $750, once. Read from the source."
 

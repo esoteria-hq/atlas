@@ -1,21 +1,12 @@
 """HubSpot: Atlas's OAuth client (a public app), HubSpot's way of signing in and refreshing, who
-signed in (the rep's own HubSpot user, as an owner of records) and in which account, signing out,
-the CRM API calls reading makes, and those a change the rep approved makes (a record's properties
-updated, a note made on it, who owns it), within HubSpot's limits.
+signed in (the user's own HubSpot user, as an owner of records) and in which account, signing out,
+and the CRM API calls Atlas makes, within HubSpot's limits.
 
-HubSpot's sign-in has no PKCE: Atlas is a confidential client, and the code exchange and refresh
-send the client's id and secret in the form (`/oauth/v3/token`). Every scope is required, so the
-rep allows them all or none. An access token lasts 30 minutes; the refresh token keeps working
-until the rep uninstalls Atlas. Who signed in comes from the token's metadata (the user's email,
-the account's id and domain), and the owners API then finds the rep's owner id, the id records
-are owned by.
-
-Searches are limited to five requests a second and 10,000 results a query, and a public app to
-110 requests in ten seconds an account (`LIMITS`, which callers keep within before each request).
-A search reads a window of last-modified times a page at a time (`Window`); before it would page
-past 10,000 results, the window narrows to where it has reached and starts again, so a first read
-of any size goes on. A search can ask only for records associated with some others (the notes on
-the contacts and deals Atlas read in), a few hundred ids at a time (`GROUPS` of `IN_AT_ONCE`).
+HubSpot's sign-in has no PKCE: Atlas is a confidential client. Every scope is required, so the user
+allows them all or none. An access token lasts 30 minutes; the refresh token keeps working until
+the user uninstalls Atlas. Searches are limited to five requests a second and 10,000 results a
+query; before a search would page past that, its window narrows to where it has reached and starts
+again (`Window`).
 """
 
 import json
@@ -63,7 +54,7 @@ PAGE = 100
 GROUPS = 5
 IN_AT_ONCE = 100
 
-# The refusals of a refresh that mean the rep's sign-in is gone (they uninstalled Atlas).
+# The refusals of a refresh that mean the user's sign-in is gone (they uninstalled Atlas).
 _SIGNED_OUT = frozenset({"BAD_REFRESH_TOKEN", "invalid_grant"})
 # A CRM API path: never another host, never outside the CRM.
 _PATH = re.compile(r"/crm/v[34]/[a-z0-9_/]+")
@@ -83,8 +74,8 @@ def hubspot_app(client_id: str, client_secret: str) -> OAuthApp:
 
 
 def consent_url(app: OAuthApp, *, redirect_uri: str, state: str, challenge: str) -> str:
-    """HubSpot's page, where the rep picks the account and allows Atlas's scopes. HubSpot takes no
-    PKCE, so `challenge` isn't sent."""
+    """HubSpot's page, where the user picks the account and allows Atlas's scopes. HubSpot takes
+    no PKCE, so `challenge` isn't sent."""
     query = {
         "client_id": app.client_id,
         "redirect_uri": redirect_uri,
@@ -104,7 +95,7 @@ async def exchange_code(
     redirect_uri: str,
     now: float,
 ) -> Tokens:
-    """The rep's tokens for the code HubSpot's page gave, `now` being Unix seconds. HubSpot takes
+    """The user's tokens for the code HubSpot's page gave, `now` being Unix seconds. HubSpot takes
     no PKCE verifier. Raises OAuthError."""
     form = {
         "grant_type": "authorization_code",
@@ -119,7 +110,7 @@ async def exchange_code(
 async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float) -> Tokens:
     """Fresh tokens for `tokens`, `now` being Unix seconds: another 30 minutes, the refresh token
     kept unless HubSpot sends a new one. Raises SignedOut when HubSpot refuses the refresh token
-    (the rep uninstalled Atlas), OAuthError for any other refusal."""
+    (the user uninstalled Atlas), OAuthError for any other refusal."""
     form = {
         "grant_type": "refresh_token",
         "refresh_token": tokens.refresh_token,
@@ -137,7 +128,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
     """Who signed in and where: the user and account the token is for (its metadata), then the
-    rep's owner id among the account's owners, by their user id. Raises OAuthError."""
+    user's owner id among the account's owners, by their user id. Raises OAuthError."""
     access_token = tokens.access_token
     response = await http.get(f"{API}/oauth/v1/access-tokens/{access_token}")
     info = _answer(response)
@@ -168,7 +159,7 @@ async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None
 
 
 def products(scopes: tuple[str, ...]) -> list[str]:
-    """None: HubSpot's page has nothing to tick, so the rep allows all of Atlas's scopes or
+    """None: HubSpot's page has nothing to tick, so the user allows all of Atlas's scopes or
     none."""
     return []
 
@@ -182,7 +173,7 @@ async def call(
     params: dict[str, str] | None = None,
     body: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """HubSpot's CRM API at `path` as the rep: its answer. Raises ProviderError (`token_refused`,
+    """HubSpot's CRM API at `path` as the user: its answer. Raises ProviderError (`token_refused`,
     a refreshed token may do; `rate_limited`, with how long HubSpot asked Atlas to wait;
     `not_allowed`, a scope Atlas's sign-in lacks; `not_found`; `failed`), httpx errors when
     HubSpot doesn't answer."""
@@ -449,10 +440,6 @@ async def _changing(
 
 
 def _narrowed(window: Window, results: list[dict[str, Any]], modified: str) -> Window | None:
-    """The window from where this page reached, from its first result again: paging on would
-    pass the search's 10,000-result cap. The records at the edge are read again (harmless); when
-    the page reached no further than the window's edge, past it. None when no result says when
-    it changed, so there is nowhere to go on from."""
     values = (str(json_object(r.get("properties")).get(modified) or "") for r in results)
     stamps = [_millis(value) for value in values if value]
     if not stamps:
@@ -468,8 +455,7 @@ def _millis(value: str) -> int:
     return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000)
 
 
-class _Refused(ProviderError):
-    """HubSpot refused the request's values (its words are the message)."""
+class _Refused(ProviderError): ...
 
 
 def _problem(response: httpx.Response) -> ProviderError:
@@ -509,7 +495,6 @@ def _tokens(
 
 
 def _answer(response: httpx.Response) -> dict[str, Any]:
-    """An OAuth answer; raises OAuthError with HubSpot's refusal (its `status`, or `error`)."""
     answer = json_object(decoded_json(response))
     if response.is_error:
         refusal = answer.get("status") or answer.get("error") or response.status_code

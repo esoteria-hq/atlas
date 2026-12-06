@@ -14,7 +14,6 @@ from atlas.tools.auto_review_calls import site_of
         ({"url": "https://shop.acme.co.uk/basket"}, "acme.co.uk"),
         ({"url": "https://alice.github.io/notes"}, "alice.github.io"),
         ({"url": "http://192.168.0.1/admin"}, "192.168.0.1"),
-        # A drag names its source page.
         ({"source": {"url": "https://app.hubspot.com/x"}, "target": {}}, "hubspot.com"),
     ],
 )

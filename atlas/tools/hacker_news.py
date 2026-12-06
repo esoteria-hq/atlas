@@ -1,5 +1,4 @@
-"""Hacker News research through a Profile-local public-source switch and bounded API reads. A
-story a search or list found carries its headline card's id in a chat (`info_card_ids`)."""
+"""Hacker News research through a Profile-local public-source switch and bounded API reads."""
 
 import json
 from collections.abc import Awaitable, Callable
@@ -82,8 +81,6 @@ async def _read(
 
 
 def _story(item: dict[str, Any]) -> tuple[str, str, float | None] | None:
-    """A Hacker News item as a headline: a live story's title, its Hacker News page and when it
-    was posted."""
     title, url = item.get("title"), item.get("url")
     if item.get("type", "story") != "story" or item.get("deleted") or item.get("dead"):
         return None
@@ -113,8 +110,6 @@ _ITEMS = (
     + " Returns items (id, link, type, title, author, time, text, score; in a chat, a story's "
     "headline card id), and any problems or whether the list was cut short."
 )
-# Each tool: its name, its step words, its Status kind when not reading (the research
-# namespace's), its handler, its description and its arguments.
 _TOOLS: tuple[tuple[str, Words, StatusKind | None, Any, str, JsonObject], ...] = (
     (
         "ListHackerNewsStories",

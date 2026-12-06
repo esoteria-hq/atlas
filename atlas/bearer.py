@@ -1,12 +1,9 @@
-"""The rep's bearer token on a request, shared by the gateway and the profile's own check, and
-the Device and Account the gateway names beside it.
+"""The user's bearer token on a request, shared by the gateway and the profile's own check, and the
+Device and Account the gateway names beside it.
 
-It rides `Authorization: Bearer` or, on a WebSocket, the `atlas-bearer.<token>` subprotocol
-(browser sockets can't set headers; old Atlas ADR-097). Only its SHA-256 is ever stored. The
-gateway names the Device a request came from in `DEVICE_HEADER` and `DEVICE_KIND_HEADER`, and the
-name of the Account it signed in to in `ACCOUNT_NAME_HEADER` and whose model key its Plan runs on
-in `PLAN_HEADER`, which it alone sets: it drops any copy a client sent
-(docs/adr/2026-10-17-accounts-and-a-key-per-device.md,
+It rides `Authorization: Bearer` or, on a WebSocket, the `atlas-bearer.<token>` subprotocol (browser
+sockets can't set headers); only its SHA-256 is ever stored. The gateway alone sets the headers it
+names (docs/adr/2026-10-17-accounts-and-a-key-per-device.md,
 docs/adr/2026-11-07-the-gateway-names-the-account-to-its-profile.md).
 """
 
@@ -85,7 +82,6 @@ def token_digest(token: str) -> str:
 # What uvicorn logs as an ERROR after any WebSocket answered with an HTTP refusal: it never counts
 # the handshake as complete (uvicorn 0.54, websockets_sansio_impl.run_asgi).
 UNFINISHED_HANDSHAKE = "ASGI callable returned without completing handshake."
-# Set in the connection's own task when `refuse` answers its WebSocket, where uvicorn logs that.
 _refused_socket: ContextVar[bool] = ContextVar("refused_socket", default=False)
 
 

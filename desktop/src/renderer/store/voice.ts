@@ -1,14 +1,4 @@
-// Speaking to Atlas inside its own window (voice first on every screen; this
-// reverses compose spec's "nothing approves by voice"). Two pieces of shared state:
-// - the target: the one card a spoken "approve", "make it shorter" or "not now" acts on. It is
-//   the newest waiting card until the rep points at or focuses another, or "next" or a click
-//   elsewhere lights one (which the window then brings into view), and it alone wears the dot
-//   light (store/lit-card.ts), so "this" always has an answer on screen;
-// - what Atlas heard: the verb the engine read from the rep's Compose words for the target (main
-//   hands the words to the window, app/shell/heard.ts), which an approval card carries out at
-//   once and any other card after a short undo.
-// Only a card on screen can be "this": each waiting card registers itself while it shows, with
-// what a spoken verb needs to know of it.
+// Speaking to Atlas inside its own window: the card a spoken verb acts on, and what Atlas heard.
 import { atom } from "nanostores";
 import type { ApprovalCard, ApprovalDecision, Book, OnScreen } from "../../contract/generated";
 import { dropUndo, pushUndo } from "./undo";
@@ -33,34 +23,33 @@ export type SpokenVerb =
   | "value";
 
 export interface Heard {
-  /** The card it acts on. */
   target: string;
   verb: SpokenVerb;
-  /** The rep's words, as said ("send it", "not now"). */
+  /** The user's words, as said ("send it", "not now"). */
   words: string;
-  /** A revision: the change asked for, in the rep's words ("make it shorter"). */
+  /** A revision: the change asked for, in the user's words ("make it shorter"). */
   change?: string;
-  /** The rep's own figure for a draft ("it's worth 30k"): the amount, its currency only when
-   * their words named one (else the engine takes the deal's own, or asks which), and the book
-   * when they said one. */
+  /** The user's own figure for a draft: the amount, its currency only when their words named one,
+   * and the book when they said one. */
   figure?: { amount: number; currency: string | null; book: Book | null };
   /** When it was heard (ms), for the undo's countdown. */
   at: number;
-  /** Pressed, not said: on a card Atlas proposed, a click waits for Undo just as a spoken yes
-   * does (round 5). */
+  /**
+   * Pressed, not said: on a card Atlas proposed, a click waits for Undo just as a spoken yes does.
+   */
   pressed?: boolean;
-  /** A yes pressed in the card's editor: the rep's edits, sent with it. */
+  /** A yes pressed in the card's editor: the user's edits, sent with it. */
   edits?: CardEdits;
   reviewedCard?: ApprovalCard;
   draft?: DraftSubmission;
   /** A draft's Send pressed with Allow these recipients chosen in its menu. */
   allowRecipients?: boolean;
-  /** Spoken, on a card whose engine holds the first-three count (V7, Q-R3): how its lit card was
-   * lit when the words landed, sent with the decide. Never on a pressed one. */
+  /** Spoken, on a card whose engine holds the first-three count: how its lit card was lit when the
+   * words landed. Never on a pressed one. */
   lit?: LitBy;
-  /** The engine's confirm id for a second yes it asked about (V7, the 4015 refusal's data). */
+  /** The engine's confirm id for a second yes it asked about. */
   confirmId?: string;
-  /** The second yes to a question the card asked (Q-R6). */
+  /** The second yes to a question the card asked. */
   confirming?: boolean;
 }
 
@@ -69,9 +58,7 @@ export const UNDO_MS = 5_000;
 
 export const $target = atom<string | null>(null);
 
-/** The question a lit card asks before its first spoken yes goes (V7, L5; FIX-SPEC-QUEUE Q-R5),
- * one at a time: the engine's sentence, until when it waits, the revision it was asked of, how the
- * card was lit when the first yes was said, and the engine's confirm id once one is held. */
+/** The question a lit card asks before its first spoken yes goes, one at a time. */
 export interface Asking {
   target: string;
   question: string;
@@ -97,24 +84,17 @@ export function dropAsking(): void {
   askingClock.cancel("asking");
   if ($asking.get()) $asking.set(null);
 }
-// The question goes with the light (Q-R6): a click, Tab or arrow onto another card, a row opened,
-// a notice, "next".
 $target.listen((target) => {
   const asking = $asking.get();
   if (asking && target !== null && target !== asking.target) dropAsking();
-  // The light moved to a card that needed a click for being lit only as the newest: it is now
-  // one the user asked for, and its spoken yes acts.
   if (target !== null && $needsClick.get() === target) $needsClick.set(null);
 });
 
-/** A spoken verb that a card refused because the engine wants a click for it (4011): the card
- * says "This one needs a click." until something else is said or pressed on it. */
+/** A card that refused a spoken verb because the engine wants a click for it: it says "This one
+ * needs a click." until something else is said or pressed on it. */
 export const $needsClick = atom<string | null>(null);
-/** The cards of a list that is shut: Needs you's open card was closed back to its row with Escape
- * (REDESIGN-R5 3.3), or Home's list starts shut on a short window (N4), so none of that list's
- * cards wears the light and a spoken verb lands on none of them until a row is opened again (a
- * click, Return, "Show me the next one", a notice). A card outside the list still takes its words
- * (R43). */
+/** The cards of a shut list: none wears the light, and a spoken verb lands on none of them until a
+ * row is opened again. */
 export const $unlit = atom<ReadonlySet<string>>(new Set());
 /** Leaves these cards out of the light while their list is shut; the drop it gives back lets them
  * in again (the list reopened or went). */
@@ -127,12 +107,14 @@ export function unlight(ids: readonly string[]): () => void {
     if (left.size !== $unlit.get().size) $unlit.set(left);
   };
 }
-/** The card lit because it was open when Needs you first showed (its frame's id): the user has
- * not picked it, so only safe words act on it (N6). Cleared when the light is moved. */
+/**
+ * The card lit because it was open when Needs you first showed: the user has not picked it, so only
+ * safe words act on it. Cleared when the light is moved. */
 export const $arrived = atom<string | null>(null);
-/** The arrived card drawn held: its light at the held frame with no breath, because the page came
- * back to its arrival state after a close (Rule A.5); the breath is for a first lighting only
- * (RULINGS-R5-VERDICT, cross-check change 4). */
+/**
+ * The arrived card drawn held, with no breath: the page came back to its arrival state after a
+ * close.
+ */
 export const $held = atom<string | null>(null);
 /** Lights the card open on arrival. `takesVerbs`: it is a waiting card a spoken verb can land on;
  * `held`: it comes back lit without breathing (the page returned to its arrival state). */
@@ -149,26 +131,20 @@ export const leave = () => {
  * countdown, so a second yes never cancels the first. */
 export const $heard = atom<Readonly<Record<string, Heard>>>({});
 export const hear = (heard: Heard) => {
-  // Anything decided on the card, pressed or said, ends the question it asked (Q-R6), and any
-  // "needs a click" the engine said of a spoken yes.
   if ($asking.get()?.target === heard.target) dropAsking();
   if ($needsClick.get() === heard.target) $needsClick.set(null);
   const reviewedCard = heard.reviewedCard ?? actableCard(heard.target)?.reviewedCard;
   if (reviewedCard && heard.reviewedCard !== reviewedCard) heard = { ...heard, reviewedCard };
   $heard.set({ ...$heard.get(), [heard.target]: heard });
-  // ⌘Z inside the window takes the yes back, as the card's Undo does. A revision opens at once,
-  // and so does an approval card's decision.
   if (heard.verb === "revise" || undoFor(heard) === 0) return;
   pushUndo({
     key: heardKey(heard.target),
-    // A pressed yes is named by its key ("Undo Send"); a spoken one by what it does.
     label: heard.verb === "approve" && heard.pressed ? heard.words : HEARD_LABEL[heard.verb],
     until: heard.at + undoFor(heard),
     undo: () => undoHeard(heard.target),
   });
 };
 
-/** What ⌘Z's menu calls taking a card's verb back ("Undo Approve"). */
 const HEARD_LABEL: Record<Exclude<SpokenVerb, "revise">, string> = {
   approve: "Approve",
   not_now: "Not now",
@@ -178,17 +154,15 @@ const HEARD_LABEL: Record<Exclude<SpokenVerb, "revise">, string> = {
 };
 const heardKey = (target: string) => `heard:${target}`;
 
-/** Who moved the light: the user ("next", a row, a notice, Open in Needs you: `show`), or the
- * window by itself (the light falling to the next card when the lit one went; lit-in-view.ts). */
+/** Who moved the light: the user, or the window by itself (the light falling to the next card). */
 export type MovedBy = "user" | "window";
-/** The card the light was moved to from elsewhere ("next", a row on Home, Open in Approvals), for
- * the window to bring into view (app/shell/lit-in-view.ts); each move is a new request. Null while
- * the user's pointer or focus moves the light, since the lit card is then where they are. A move
- * the window made by itself never chooses what a list opens (R40). */
+/**
+ * The card the light was moved to from elsewhere, for the window to bring into view; each move is a
+ * new request. Null while the user's pointer or focus moves the light. */
 export const $inView = atom<{ card: string; by: MovedBy } | null>(null);
 
-/** What a spoken decide carries for V7 (Q-R3): how its card was lit, and the confirm it answers;
- * nothing for a pressed one or on an engine without the rule. */
+/** What a spoken decide carries: how its card was lit, and the confirm it answers; nothing for a
+ * pressed one or on an engine without the rule. */
 export const spokenOf = (heard: Heard): SpokenDecide | undefined =>
   heard.lit && !heard.pressed
     ? {
@@ -218,24 +192,20 @@ export function litBy(
 export const takesSpokenYes = (lit: LitBy | null, rule: SpokenRule): boolean =>
   rule === "absent" ? lit !== "arrival" : lit !== null;
 
-/** The rep pointed at or focused this card: it is what "this" means now. */
 /** How many times the user has aimed at a card: a press on the card already aimed at is a pick
  * too, which a chat opened again needs to tell from the aim left over from before. */
 export const $aims = atom(0);
 
 export const aim = (cardId: string) => {
   $aims.set($aims.get() + 1);
-  // Pointing at the arrived card itself does not pick it (N6).
   if (cardId !== $arrived.get()) $arrived.set(null);
   if ($target.get() === cardId) return;
   $target.set(cardId);
   $inView.set(null);
 };
 
-/** How many card groups wear the light on screen now (a chat's newest waiting group, or one opened
- * on Needs you or Home). A group takes no spoken verb (only a click sends or dismisses it), so a
- * verb said while one is lit needs a click and never goes into the chat as the user's words
- * (R205, VERIFY-FIX-R205 2a). */
+/** How many card groups wear the light on screen now. A group takes no spoken verb, so a verb said
+ * while one is lit needs a click and never goes into the chat as the user's words. */
 export const $groupsLit = atom(0);
 /** A card group is lit while it shows so; the drop it gives back lets the light go. */
 export function lightGroup(): () => void {
@@ -248,8 +218,6 @@ export function lightGroup(): () => void {
   };
 }
 
-/** Rows opened in place that hold the light though no spoken verb lands on them (R46): Home's
- * Finding or Result. While the target names one, no card is lit, so the light is one. */
 const rowPicks = new Set<string>();
 /** The user opened this row in place: it takes the light as a card picked by a click does. */
 export const pickRow = (rowKey: string) => {
@@ -258,12 +226,11 @@ export const pickRow = (rowKey: string) => {
   $target.set(rowKey);
   $inView.set(null);
 };
-/** The row opened in place closed: it gives the light up, so the page can rest (Rule A.5). */
+/** The row opened in place closed: it gives the light up. */
 export const dropRow = (rowKey: string) => {
   rowPicks.delete(rowKey);
   if ($target.get() === rowKey) $target.set(null);
 };
-/** Whether the light is on a row opened in place, not on a card. */
 export const onRow = (target: string | null = $target.get()) =>
   target !== null && rowPicks.has(target);
 
@@ -282,15 +249,11 @@ export const undoHeard = (target: string) => {
   $heard.set(Object.fromEntries(Object.entries($heard.get()).filter(([id]) => id !== target)));
 };
 
-/** How long `heard` waits for Undo before it goes: an approval card's decision goes at once
- * (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md); a yes on a
- * card Atlas proposed waits for its Undo. */
+/** How long `heard` waits for Undo: an approval card's decision goes at once
+ * (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md). */
 export const undoFor = (heard: Heard) =>
   heard.reviewedCard ? 0 : heard.pressed ? pressedUndoMs : UNDO_MS;
 
-/** A countdown whose card left the screen before it ran out: the store finishes it on time
- * through the window's own decide, so a yes is neither lost nor carried out later on another
- * screen. The card taking it back (shown again) stops the store's. */
 const finishing = keyedTimers<string>();
 let decideOffScreen: ((heard: Heard) => void) | null = null;
 
@@ -318,8 +281,6 @@ export const finishOffScreen = (heard: Heard, finish?: (heard: Heard) => void) =
 /** The card is on screen again: it counts down `target`'s verb itself. */
 export const countOnScreen = (target: string) => finishing.cancel(target);
 
-/** How long a pressed yes on a card Atlas proposed waits for Undo; the tests' harness sets 0 so
- * a press acts at once. */
 let pressedUndoMs = UNDO_MS;
 export const pressUndoMs = () => pressedUndoMs;
 export const setPressUndoMs = (ms: number) => {
@@ -350,14 +311,18 @@ export const press = (
 
 /** What a spoken verb needs to know of a waiting card on screen before it lands. */
 export interface Actable {
-  /** An approval card: only a draft takes the rep's own figure or a change in words. */
+  /** An approval card: only a draft takes the user's own figure or a change in words. */
   draft: boolean;
   reviewedCard?: ApprovalCard;
-  /** The app whose lost connection the yes acts through (R76): its yes can only fail until that
-   * app is reconnected, so a spoken yes is refused and lands nowhere. */
+  /**
+   * The app whose lost connection the yes acts through: a spoken yes is refused until it
+   * reconnects.
+   */
   waitsOn?: string;
-  /** Only a click approves it: a card that spends or a rule card
-   * (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md). */
+  /**
+   * Only a click approves it
+   * (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
+   */
   clickOnly: boolean;
   /** What its yes does, as its countdown says it: "Sending", "Saving routine". */
   yes: string;
@@ -370,7 +335,7 @@ export interface Actable {
   /** Its Not now dismisses it, not sets it aside: a card the user's own Ask first rule paused,
    * whose decline reads Not now (`paused_by_rule`). A spoken "not now" then dismisses it too. */
   notNowDismisses?: boolean;
-  /** What the engine says of a spoken yes on it (V7): an approval card's, "absent" on any other. */
+  /** What the engine says of a spoken yes on it: an approval card's, "absent" on any other. */
   rule?: SpokenRule;
   /** Its content revision, which a question is asked of. */
   revision?: number;
@@ -379,22 +344,19 @@ export interface Actable {
   kind: string;
   /** Its one line, as the card says it. */
   summary: string;
-  /** A change said to it when it isn't a draft, taken where it can be made: a routine Atlas
-   * proposed in a chat or a page's ask takes the rep's words there as their message, and is
-   * cancelled. Where they went, or null when that can't be done now; absent, the card can't be
-   * changed by words. */
+  /**
+   * A change said to a card that isn't a draft, taken where it can be made (its chat, or the page's
+   * ask); null when that can't be done now; absent, the card can't be changed by words. */
   change?: (words: string, onScreen: OnScreen) => ChangeTakenIn | null;
 }
 
 /** Where a change said to a card Atlas proposed went: its chat, or the page's ask. */
 export type ChangeTakenIn = "chat" | "page";
 
-/** The waiting cards on screen now, which a spoken verb can land on: drafts (ApprovalCardView,
- * Home's rows) and whatever else Atlas put forward (a routine it proposes, a suggestion;
- * components/proposal-card.tsx), each registered while it shows. A card shown twice at once stays
- * until both go. */
+/**
+ * The waiting cards on screen now, which a spoken verb can land on, each registered while it shows;
+ * a card shown twice at once stays until both go. */
 export const $actable = atom<readonly string[]>([]);
-/** Each card's registrations, in the order they showed: one per showing still on screen. */
 const showing = new Map<string, readonly { card: Actable }[]>();
 
 /** Registers a card while it shows; the drop it gives back takes this showing alone off, so what
@@ -433,7 +395,6 @@ export function actableNow(
 /** "Show me the next one": light the card after the lit one, back to the first after the last, and
  * bring it into view. */
 export function lightNext(ids: readonly string[]): void {
-  // From a row that holds the light, the next is the first card.
   if (onRow()) {
     if (ids[0]) show(ids[0]);
     return;
@@ -443,14 +404,13 @@ export function lightNext(ids: readonly string[]): void {
   if (next) show(next);
 }
 
-/** Which of these waiting cards is lit: the one the rep aimed at, else the first (newest). */
+/** Which of these waiting cards is lit: the one the user aimed at, else the first (newest). */
 export function litOf(ids: readonly string[], target: string | null): string | null {
   return target && ids.includes(target) ? target : (ids[0] ?? null);
 }
 
-/** The lit card on screen now, of the waiting drafts (newest first) and the other cards showing:
- * the one the rep aimed at, else the newest. A hook passes what it subscribes to; else the
- * stores are read as they are. */
+/** The lit card on screen now: the one the user aimed at, else the newest. A hook passes what it
+ * subscribes to; else the stores are read as they are. */
 export const litNow = (
   drafts: readonly string[],
   shown: readonly string[] = $actable.get(),
@@ -464,8 +424,6 @@ export const litNow = (
         target,
       );
 
-/** For tests: forget what this window heard, lit and counts down, as a new window starts with
- * nothing (tests/renderer/dom-setup.ts, after each test). */
 export function forgetVoice(): void {
   askingClock.cancelAll();
   finishing.cancelAll();

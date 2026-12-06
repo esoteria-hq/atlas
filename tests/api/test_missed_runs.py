@@ -1,6 +1,6 @@
-"""A routine's run that never happened reaches the rep as one result card for the routine saying
+"""A routine's run that never happened reaches the user as one result card for the routine saying
 which run and why, replaced by a later one and never notifying; a run skipped because the last is
-still going leaves nothing (`.scratch/card-system/spec.md` decision 1)."""
+still going leaves nothing."""
 
 import time
 from datetime import UTC, datetime
@@ -41,7 +41,6 @@ def test_a_run_past_its_catch_up_window_is_one_card_saying_which_run_and_why(
         " time to start it. It runs again at its next time."
     )
     assert (card["routine_id"], card["needs_you"]) == (routine["id"], False)
-    # It only says how Atlas's own work went: What Atlas did keeps it, Today's output doesn't.
     assert card["status_card"] is True
     assert rpc.call("notification.claim", {"device_id": "mac"})["notifications"] == []
     clock.now = datetime(2026, 10, 19, 11, 0, tzinfo=UTC)
@@ -49,5 +48,4 @@ def test_a_run_past_its_catch_up_window_is_one_card_saying_which_run_and_why(
     while rpc.call("routine.list")["routines"][0]["next_at"] < clock.now.timestamp():
         assert time.monotonic() < deadline
         time.sleep(0.02)
-    # The second missed run replaces the first one's words: still one card.
     assert [c["id"] for c in _missed(rpc)] == [card["id"]]

@@ -52,12 +52,9 @@ export const MARK_SEAT = "grid size-[34px] flex-none place-items-center rounded-
 const APP_SEAT =
   "flex [&>span]:size-6 [&>span]:rounded-[6px] [&>span]:bg-paper-2 [&>span]:text-label [&>span]:shadow-[inset_0_0_0_1px_var(--color-hair-2)] [&>span>svg]:size-3.5";
 
-/** A start's line is at most two lines. */
 const LINES = 2;
 
-/** The line `starter` shows, fitted to its two lines before the key paints, and again whenever the
- * key changes size or the window's fonts arrive (`useFirstFitting`). With no layout to ask, the
- * longest shows. */
+/** Refits before paint, on resize and when fonts arrive; with no layout, the longest shows. */
 export function useFittedLine(
   starter: Pick<Starter, "say" | "whole" | "ends">,
   key: RefObject<HTMLElement | null>,
@@ -73,8 +70,7 @@ export function useFittedLine(
   );
 }
 
-/** A line with no quotes (a connector's own words): a shortened one ends in a no-break space and
- * one ellipsis. */
+/** A line with no quotes; a shortened one ends in a no-break space and one ellipsis. */
 export const plainText = (line: StartLine) =>
   isShortened(line) ? `${line.words}\u00a0…` : line.words;
 
@@ -92,17 +88,12 @@ export function StarterTile({
   onPin,
 }: {
   starter: ListedStarter;
-  /** Its glyph from the app's own icon set. */
   mark: IconName;
   pinned: boolean;
   isNew: boolean;
-  /** The one app it works through, or waits on when it cannot run and one is offered. */
   app: Pick<Connector, "id" | "connector" | "monogram" | "name"> | null;
-  /** What it last made here: the line then says when (V-R5; C4). */
   made: LastMade | null;
-  /** Its true subject today, from the subject table (starter-subject.ts), drawn beside its glyph. */
   subject?: Subject | null;
-  /** Atlas can't be reached, or its model is off: a press does nothing. */
   waits: boolean;
   onStart: () => void;
   onConnect: () => void;
@@ -130,8 +121,6 @@ export function StarterTile({
   const keys = (event: KeyboardEvent<HTMLButtonElement>) => {
     const pin = event.key === "p" || event.key === "P";
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    // A start that is not lit does nothing from a key: focus put here by code or the pointer, the
-    // window not keyboard-led, no pointer over it (STOP-LINE; A-KEYS-8 ruling 2).
     if (!raised && (pin || event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       return;
@@ -142,9 +131,6 @@ export function StarterTile({
   };
   return (
     <li
-      // Keyed, so keep-place notes the start that was left and gives it focus back on coming back
-      // to the page (Rule C.6), as main's starts are keyed; by its title, since a skill's id never
-      // reaches the DOM (A-R10).
       {...listKey(`starter:${starter.title}`)}
       className="relative min-w-0"
       onPointerEnter={on.onPointerEnter}
@@ -155,7 +141,6 @@ export function StarterTile({
         type="button"
         data-raw="tile"
         {...ROVING_ROW}
-        // Named by its title alone: a skill's id never reaches the DOM (A-R10).
         data-starter-tile={starter.title}
         data-tile-cell=""
         aria-label={starter.title}
@@ -177,9 +162,6 @@ export function StarterTile({
           >
             {starter.title}
           </span>
-          {/* At rest, never only raised (V-R3): what it needs when it can't run, else its subject
-              in words, else when it last made something, else what the start says. Only characters
-              end it: no clamp (7.1); a subject that fits in no two lines leaves the line below it. */}
           <span
             ref={lineRef}
             data-start-line=""
@@ -225,8 +207,6 @@ export function StarterTile({
   );
 }
 
-/** A line's words. A start the user finishes ends in a drawn blank, 24 px on the baseline, 3 px
- * after its last word; the last word, the blank and the closing quote never part (7.1, ruling 2). */
 function LineWords({ line }: { line: StartLine }) {
   if (line.form !== "blank") return lineText(line);
   const cut = line.words.lastIndexOf(" ");
@@ -260,7 +240,6 @@ function Trailing({
   return (
     <>
       {subject?.kind === "faces" && (
-        // Side by side with a small gap, never overlapped (W-2).
         <span data-subject-faces="" className="flex flex-none gap-1">
           {subject.names.map((name) => (
             <span
@@ -276,7 +255,6 @@ function Trailing({
         </span>
       )}
       {subject?.kind === "time" && (
-        // The next outside meeting's time, in the meta size and the second ink.
         <span
           data-tile-visual=""
           data-subject-time=""

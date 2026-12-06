@@ -16,7 +16,6 @@ type Json = dict[str, Any]
 class FakeTerminal:
     """What `FakeCloudComputer` keeps of commands."""
 
-    # The fake's other parts: a coding job's command and a command's `rm -rf --`.
     _coding_command: Callable[[str], None]
     _removed_by: Callable[[str], None]
 
@@ -25,7 +24,6 @@ class FakeTerminal:
         self._commands: dict[str, Json] = {}
         self._command_fragments: list[tuple[str, Json]] = []
         self._managed_commands: dict[str, Json] = {}
-        # Background commands still running, by command, and each started one's id and watch.
         self._kept_running: set[str] = set()
         self._started_ids: dict[str, str] = {}
         self._watches: dict[str, str | None] = {}

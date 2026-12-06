@@ -37,7 +37,6 @@ def broker(fleet: PretendFleet, records_file: Path) -> Broker:
 
 
 async def created(broker: Broker, fleet: PretendFleet, profile: str) -> tuple[str, Json]:
-    """Root creates `profile`'s machine, which boots; its id and what root was given."""
     made = await broker.answer(ROOT, {"op": "create", "profile": profile})
     machine_id = next(i for i, m in fleet.machines.items() if m.profile == profile)
     fleet.boot(machine_id)

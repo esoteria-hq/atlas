@@ -1,6 +1,4 @@
-// Keys, placement and the display (FIX-SPEC-PILL P15): where the capsule's window stands on every
-// common display, with a Dock inset and a sheet taller than the area; the keys it takes from other
-// apps (Esc and Tab, never Return or the arrows); and a key held down acting once.
+// Where the capsule's window stands on a display, and the keys it takes from other apps.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +6,6 @@ import { KeyGesture } from "../../src/main/hotkeys";
 import { CAPSULE_LEAST_HEIGHT, capsuleBounds, sheetRoom } from "../../src/shared/capsule-place";
 import { composeHarness } from "./compose-harness";
 
-/** A display's work area with a 70 px Dock at the foot and the 25 px menu bar at the top. */
 const area = (width: number, height: number) => ({ x: 0, y: 25, width, height: height - 25 - 70 });
 
 describe("where the capsule stands", () => {
@@ -22,7 +19,6 @@ describe("where the capsule stands", () => {
     const bounds = capsuleBounds({ area: work, height: CAPSULE_LEAST_HEIGHT });
     expect(bounds.x + bounds.width / 2).toBeCloseTo(w / 2, 0);
     expect(bounds.y + bounds.height).toBe(work.y + work.height);
-    // P32: 40 px over the bar for its light, 38 under it (Capsule.tsx ROOM_PX); 600 wide.
     expect(bounds.height).toBe(114);
     expect(bounds.width).toBe(600);
     expect(38).toBeLessThanOrEqual(40);
@@ -48,8 +44,6 @@ describe("the keys the capsule takes from other apps", () => {
         (m) => m[1],
       ),
     );
-    // ⌘J is the door's (P47), held only while an unsettled sheet with a door shows
-    // (tests/main/compose-door.test.ts).
     expect(accelerators.sort()).toEqual(["CommandOrControl+J", "Escape", "Tab"]);
     for (const file of files) {
       const code = readFileSync(join(main, file), "utf8");

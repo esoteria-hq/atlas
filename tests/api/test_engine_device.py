@@ -1,6 +1,6 @@
 """The engine's own Device comes on the line where it owns its computer's files (a Self-hosted
 Atlas off a Mac), with Files on while a folder of it is open, and every Files ask reaches it as
-it reaches a Mac. The home folder is a temporary stand-in."""
+it reaches a Mac."""
 
 import base64
 import json
@@ -136,7 +136,6 @@ def test_with_a_mac_app_on_the_line_the_files_stay_the_macs(devices: Devices, ho
     engine.tick(0)
     assert (files_computer.word(), files_computer.on_a_mac()) == ("Mac", True)
 
-    # Asleep, the Mac still answers for its files when it wakes: a chat begun now keeps its tools.
     devices.detach(mac)
     engine.tick(1)
     assert (files_computer.word(), files_computer.on_a_mac()) == ("Mac", True)
@@ -187,7 +186,6 @@ def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
     )
     assert shell["description"].endswith("went to the background.") != on_the_mac
     ran = step_words("Shell", {"command": "ls", "machineId": "mac-1"})
-    # A Mac is the only app beside this Linux engine, so a command runs there either way.
     assert ran.did == "Ran a command on your Mac"
 
 
@@ -252,8 +250,6 @@ def test_glances_are_offered_where_an_app_that_records_them_is_the_users(
 def test_on_the_server_beside_only_a_windows_pc_shell_takes_no_machine_id(
     devices: Devices, home: Path
 ) -> None:
-    # Esoteria's server reads no files of its own, and a Windows PC's Commands runs only
-    # RunComputerCommand: no Mac app is the user's, so Shell never offers one.
     config.serve_as("dana")
     devices.attach("pc-1", name="Dana's PC", platform="windows", connectors=[], line=_MacApp())
 
@@ -287,7 +283,6 @@ def test_on_the_server_glances_are_offered_where_an_app_that_records_them_is_the
     assert (names >= GLANCES, bool(GLANCES & names)) == (offered, offered)
 
 
-# Computers remembered on the server: each one's id, platform and what is switched on there.
 _WITH_A_MAC: list[list[tuple[str, str, list[str]]]] = [
     [],
     [("mac-1", "macos", [])],

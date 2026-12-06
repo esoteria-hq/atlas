@@ -48,9 +48,8 @@ class RunMessages:
         *,
         input_kind: task_directions.InputKind = "typed",
     ) -> tasks.Task:
-        """Store the user's instruction, preceding outcomes and new task authority together;
-        words from Atlas itself grant no authority. `delegated`: a Subagent's delegation key,
-        type and title, and whether it is readonly."""
+        """Store the user's instruction, preceding outcomes and new task authority together; words
+        from Atlas itself grant no authority."""
         message = Message(
             "user",
             text,
@@ -119,7 +118,5 @@ class RunMessages:
         )
         if retained == model_text:
             return
-        # The model text holds the user's words (its saved whole has all of them, the bounded
-        # copy their start); only words it doesn't hold go ahead of it.
         read = retained if text in model_text else text + "\n\n" + retained
         set_model_text(self._connection, message_id, self.content(read, settled, now, zone))

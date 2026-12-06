@@ -1,18 +1,7 @@
-"""The user's saved sign-ins: one store of cookies and local storage by origin for every task.
-
-Every task's browser loads it when it starts and writes its changes back as they happen
-(`browser_sign_ins.py`). A change is merged per cookie, and per origin for local storage, and
-replaces only the stored entry that browser last loaded or wrote (each entry has a revision): a
-browser that missed a newer change, a stale session signing out or rotating a cookie, never
-overwrites it, and takes the stored one instead. A cookie a task saw removed (a sign-out, or its
-expiry) is kept as a sign-out, so the next browser to start drops it too; a session cookie no
-running browser has held for a week is dropped. Sign-ins older task profiles held are carried in
-once (`sign_ins_migration.py`), each only where nothing newer is stored. Only the service's own
-user reads and writes the store (`STORE_FOLDER`, `STORE_FILE`): no command does
-(docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md). A store that can't be read is
-set aside beside it and the service starts with an empty one. See
-`docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md` and
-`docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md`.
+"""The user's saved sign-ins: one store of cookies and local storage by origin for every task
+(docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md,
+docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md,
+docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
 """
 
 import asyncio
@@ -32,16 +21,11 @@ from cloud_computer.file_flags import sync_folder
 Cookie = dict[str, Any]
 Items = dict[str, str]
 
-# Chrome keeps no cookie longer than 400 days, so a sign-out older than that can't match a
-# cookie any task's own profile still holds.
+# Chrome keeps no cookie past 400 days, so an older sign-out matches nothing a profile holds.
 _SIGN_OUT_KEPT_SECONDS = 400 * 86400
-# A session cookie lives as long as a browser holds it; a week with none holding it outlasts
-# most sites' own sessions, and a weekend away from Atlas.
 _SESSION_KEPT_SECONDS = 7 * 86400
-# A browser still holding a session cookie renews it on disk at most this often.
 _HELD_NOTED_SECONDS = 3600
 _TEMPORARY_PREFIX = ".sign-ins-"
-# The login stores' permissions: the service's user's alone.
 STORE_FOLDER = 0o700
 STORE_FILE = 0o600
 
@@ -61,13 +45,10 @@ class Changes:
     """What one browser saw change since it last wrote back. Each change names the revision of
     the stored entry the browser last loaded or wrote (0 where it knew of none)."""
 
-    # Cookie key -> (the cookie now, or None where it is gone; the revision seen).
     cookies: dict[str, tuple[Cookie | None, int]] = field(
         default_factory=dict[str, tuple[Cookie | None, int]]
     )
-    # Origin -> (its local storage now; the revision seen).
     origins: dict[str, tuple[Items, int]] = field(default_factory=dict[str, tuple[Items, int]])
-    # Session cookies the browser still holds as stored: cookie key -> the revision seen.
     held: dict[str, int] = field(default_factory=dict[str, int])
 
     def __bool__(self) -> bool:
@@ -93,7 +74,6 @@ class Written:
 class Saved:
     """The store as a starting browser loads it, each entry with its revision."""
 
-    # Cookie key -> (the cookie, or None for a sign-out; its revision).
     cookies: dict[str, tuple[Cookie | None, int]]
     origins: dict[str, tuple[Items, int]]
 
@@ -106,7 +86,6 @@ class SignIns:
         self._folder.mkdir(mode=STORE_FOLDER, parents=True, exist_ok=True)
         keep_mode(self._folder, STORE_FOLDER)
         self._file = self._folder / "sign-ins.json"
-        # Written last, once older task profiles' sign-ins are in the store.
         self._carried_over = self._folder / "carried-over"
         _remove_unfinished_writes(self._folder)
         stored = _read(self._file)
@@ -116,7 +95,6 @@ class SignIns:
         self._writing = asyncio.Lock()
         # Carrying older task profiles' sign-ins in, while it runs; browsers start after it.
         self.carrying_over: asyncio.Task[None] | None = None
-        # The browsers' writes back still going after their caller stopped waiting.
         self._landing: set[asyncio.Task[None]] = set()
 
     def landing(self, write: asyncio.Task[None]) -> None:
@@ -227,13 +205,10 @@ class SignIns:
         snapshot = json.dumps(
             {"revision": self._revision, "cookies": self._cookies, "origins": self._origins}
         )
-        # The lock stays held until the file is in place, even when the caller gives up.
         await finish_cleanup(asyncio.to_thread(_save, self._file, snapshot))
 
 
 def _read(file: Path) -> dict[str, Any]:
-    """The stored sign-ins, or none when there is no store. One that can't be read is moved
-    aside, kept for the developer, so the service still starts."""
     try:
         stored: object = json.loads(file.read_bytes())
         if _readable(stored):
@@ -276,7 +251,6 @@ def _origin_entry(entry: object) -> bool:
 
 
 def _revision(entry: dict[str, Any]) -> int:
-    # Entries written before revisions existed read as 0, as a browser that loaded them saw.
     return int(entry.get("revision", 0))
 
 
@@ -300,14 +274,12 @@ def _kept(entry: dict[str, Any], now: float) -> bool:
 
 
 def keep_mode(path: Path, mode: int) -> None:
-    """Give `path` the permissions `mode`, keeping a folder's set-group-ID bit, which hands the
-    folder's group on to what is made in it."""
+    """Give `path` the permissions `mode`, keeping a folder's set-group-ID bit (Linux hands the
+    folder's group on to what is made in it)."""
     os.chmod(path, mode | (os.stat(path).st_mode & stat.S_ISGID))
 
 
 def _save(path: Path, text: str) -> None:
-    """Put `text` in place as `path` whole: written to a file of its own, flushed, renamed over
-    `path`, and the rename itself flushed."""
     descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=_TEMPORARY_PREFIX)
     try:
         with os.fdopen(descriptor, "w") as file:
@@ -323,7 +295,6 @@ def _save(path: Path, text: str) -> None:
 
 
 def _remove_unfinished_writes(folder: Path) -> None:
-    """A write the service stopped during leaves its own file, never the store itself."""
     for unfinished in folder.iterdir():
         if unfinished.name.startswith(_TEMPORARY_PREFIX) or unfinished.name == "sign-ins.next":
             unfinished.unlink(missing_ok=True)

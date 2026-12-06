@@ -1,5 +1,4 @@
-"""Dedicated approved Reddit reads never switch to scraping or private/member capabilities. A post a
-search or listing found carries its headline card's id in a chat (`info_card_ids`)."""
+"""Dedicated approved Reddit reads never switch to scraping or private/member capabilities."""
 
 import json
 from typing import Any
@@ -78,8 +77,6 @@ def _subreddit(post: dict[str, Any]) -> str:
 
 
 def _post(post: dict[str, Any]) -> tuple[str, str, float | None] | None:
-    """A Reddit post as a headline: a post still there, its title, its page and when it was
-    posted."""
     title, url = post.get("title"), post.get("url")
     if post.get("deleted") or post.get("removed"):
         return None
@@ -108,8 +105,6 @@ _PAGE = (
     "card id), how many were left "
     "out as unreadable, whether the page was cut short, and next_cursor for another page."
 )
-# Each tool: its name, its step words, its row on the connection's Connectors page, its Status kind
-# when not reading (the research namespace's), its operation, its description and its arguments.
 _TOOLS: tuple[tuple[str, Words, Row, StatusKind | None, str, str, JsonObject], ...] = (
     (
         "ReadRedditPost",

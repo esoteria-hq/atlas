@@ -85,9 +85,7 @@ SUITES = {
 }
 DOCS = ("docs/", ".scratch/", ".claude/")
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
-# Looks like docs, but a check reads it: the engine's tests run verify-atlas's scripts and check
-# the notices name each bundled skill's licence source; Atlas ships its bundled skills; the
-# desktop's lint formats every markdown file under desktop/.
+# Looks like docs, but a check reads it.
 NOT_DOCS = (".claude/skills/verify-atlas/", "THIRD_PARTY_NOTICES.md", "skills/", "desktop/")
 ENGINE_SIDE = (
     ".claude/skills/verify-atlas/",
@@ -101,14 +99,12 @@ ENGINE_SIDE = (
     "infra/cloud-computer/",
     "THIRD_PARTY_NOTICES.md",
 )
-# The formal models and the tool that checks them (scripts/formal.py).
 FORMAL = ("formal/", "scripts/formal.py")
 # On the engine's side, but the desktop's tests read their JSON examples.
 EXAMPLES_READ_BY_DESKTOP = ("tests/", "cloud_computer/tests/")
 # On the engine's side, but the desktop reads them whole.
 READ_BY_DESKTOP = (
-    # The OpenCode the Mac installs (coding-jobs/opencode-install.ts) and the coding skills the
-    # app carries, so a weekly coding agent update runs the desktop's coding job tests
+    # The OpenCode the Mac installs and the coding skills the app carries.
     "cloud_computer/coding_agent/",
     # The OpenCode the desktop's coding job tests run (desktop/tests/main/coding-jobs-mac.ts)
     "cloud_computer/tests/fake_opencode.py",
@@ -128,8 +124,7 @@ READ_BY_DESKTOP = (
 READ_BY_ENGINE = (
     # tests/skills/test_ui_map.py; tests/store/test_routine_suggestions.py's routine templates
     "desktop/src/renderer/app/",
-    # The Canvas compiler and its kit (atlas/paths.py), and the kit's exports
-    # (tests/skills/test_bundled_skills.py)
+    # The Canvas compiler and its kit, and the kit's exports (tests/skills/test_bundled_skills.py)
     "desktop/canvas/",
     "desktop/src/canvas/",
     # tests/scripts/test_gen_contracts.py
@@ -137,15 +132,13 @@ READ_BY_ENGINE = (
     # The TypeScript and React types the Canvas compiler runs with, which ci.yml installs
     "desktop/package.json",
     "desktop/bun.lock",
-    # What the Mac commands' box test loads, which tests/scripts/test_ci_workflows.py holds to
-    # mac-commands.yml's paths
+    # What the Mac commands' box test loads (held to mac-commands.yml's paths)
     "desktop/src/main/mac-commands/",
     "desktop/src/main/mac-files/off-limits.ts",
     "desktop/src/main/device/asks.ts",
     "desktop/tests/main/mac-commands-box.test.ts",
     "desktop/tests/main/processes.ts",
-    # The native helpers' conformance replies, which an engine test loads
-    # (tests/test_helper_conformance_survives_a_slow_helper.py)
+    # The native helpers' conformance replies, which an engine test loads.
     "desktop/native/conformance/",
 )
 
@@ -224,8 +217,7 @@ class Check(Enum):
 
 
 TESTS = (Check.PYTHON_TESTS, Check.DESKTOP_TESTS)
-# python-static's checks of the engine as a whole (`lint-imports`, check_background_tasks.py,
-# check_clock_reads.py): a change to these can move their answer.
+# python-static's checks of the engine as a whole: a change to these can move their answer.
 ENGINE_WHOLE = (
     "atlas/",
     "pyproject.toml",
@@ -288,8 +280,6 @@ def left_to_ci(changed: list[str]) -> list[str]:
 
 
 def _changed() -> list[str] | None:
-    """The pull request's changed files, or None when every job should run. A moved file is
-    listed at both its old and its new path, so a move can't hide where it came from."""
     if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
         return None
     result = subprocess.run(
@@ -305,8 +295,6 @@ def _changed() -> list[str] | None:
 
 
 def _candidates_change() -> list[str] | None:
-    """What a pull request or a merge candidate changes, the candidate against the queue's base
-    (MERGE_BASE); None when it can't be read, or on any other event."""
     if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
         return _changed()
     base = os.environ.get("MERGE_BASE", "")
@@ -346,7 +334,6 @@ def write_outputs(jobs: dict[str, bool], shards: list[dict[str, str]]) -> None:
 
 
 def main() -> None:
-    # Imported here: selected_tests reads this module's paths, so it loads once this one has.
     from selected_tests import shards_for
 
     changed = _changed()

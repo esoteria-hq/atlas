@@ -1,7 +1,5 @@
 """A card whose send ended unknown puts the chat turn that proposed it back to waiting on the
-user's "did it go through?" only while that turn is still the chat's current one. Once a newer
-turn came, the older turn stays finished (resuming it would run an old turn after a newer one)
-and the unknown outcome reaches the user through the card itself and the chat's next turn."""
+user's "did it go through?" only while that turn is still the chat's current one."""
 
 import sqlite3
 from contextlib import closing

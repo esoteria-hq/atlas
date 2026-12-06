@@ -148,7 +148,7 @@ class _Reply:
     # The stream ends after its parts with neither: a connection dropped mid-reply.
     cut: bool = False
     # Sent as scripted though it breaks the request's strict schema, as a provider that doesn't
-    # keep to strict mode can (ESO-359).
+    # keep to strict mode can.
     off_schema: bool = False
     scripted_at: float = field(default_factory=time.monotonic)
 
@@ -176,7 +176,7 @@ class _Failure:
         return httpx2.Response(self.status, json={"error": error}, headers=self.headers)
 
 
-# OpenAI's own wording, so an engine that shows the error to the rep is tested with the real text.
+# OpenAI's own wording, so an engine that shows the error to the user is tested with the real text.
 _ERROR_MESSAGES = {
     "context_length_exceeded": (
         "Your input exceeds the context window of this model. "
@@ -429,10 +429,6 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
         )
 
     def _settled(self, when: Matcher | None) -> None:
-        """Wait for runs already due to call the model before scripting an unrouted reply: a run
-        woken late (a card's chat carrying on, a request owed its Subagents' reports) would take
-        it from the request the test makes next. Not for a routed one, which only the request it
-        matches takes, nor on an event loop, which would stop the runs it waits for."""
         if when is not None:
             return
         try:
@@ -523,7 +519,6 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
 
 
 def _session(body: Json) -> str:
-    """The session a run's request is for: its prompt cache key is `<profile>:<session>`."""
     return str(body.get("prompt_cache_key", "")).rpartition(":")[2]
 
 
@@ -541,8 +536,6 @@ async def _final_response(events: AsyncIterator[Json]) -> Json:
 
 
 class _SseStream(httpx2.AsyncByteStream):
-    """The events as a server-sent event body, whose close may wait at a hold."""
-
     def __init__(
         self, events: AsyncIterator[Json], closing: Hold | None, holder: str | None
     ) -> None:
@@ -573,8 +566,6 @@ class _OpenMessage:
 
 
 class _Stream:
-    """Renders one scripted reply as the stream events the Responses API sends, in order."""
-
     def __init__(
         self, request: Json, reply: _Reply, ids: Iterator[int], holder: str | None
     ) -> None:
@@ -780,8 +771,6 @@ def _as_text(part: str | Json) -> str:
 
 
 def _off_schema(request: Json, reply: _Reply) -> str | None:
-    """Why the reply's text doesn't fit the strict JSON schema the request asks for; None when it
-    fits or the request asks for none."""
     wanted: Json = request.get("text", {}).get("format", {})
     if reply.off_schema or wanted.get("type") != "json_schema" or not wanted.get("strict"):
         return None

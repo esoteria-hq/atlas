@@ -1,7 +1,5 @@
-// The IDs of Esoteria's desktop apps for Google, Microsoft, Slack, Linear and GitHub that a
-// desktop build carries, from its environment: the release workflow's GitHub secrets, never this
-// repository, as Google's API terms keep developer credentials out of open-source projects
-// (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md).
+// The IDs of Esoteria's desktop apps a desktop build carries, from its environment, never this
+// repository (docs/adr/2026-12-04-the-signed-mac-app-carries-esoterias-desktop-app-ids.md).
 const NAMES = [
   "GOOGLE_DESKTOP_CLIENT_ID",
   "GOOGLE_DESKTOP_CLIENT_SECRET",

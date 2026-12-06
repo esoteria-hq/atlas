@@ -1,8 +1,5 @@
-"""Pipedrive connected by the personal API token the user pastes in place of a sign-in: the same
-user in the same company account a sign-in connects, asked whose it is before the company's own
-address is known, and every later request sent to that address with the token in `x-api-token`,
-never as a Bearer; a token Pipedrive doesn't know is refused in plain words and nothing is
-kept."""
+"""Pipedrive connected by the personal API token the user pastes, sent in `x-api-token`, never as
+a Bearer."""
 
 from typing import Any
 

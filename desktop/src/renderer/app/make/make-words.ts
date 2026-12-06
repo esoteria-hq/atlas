@@ -1,6 +1,4 @@
-// Every word Make prints, in one place (FIX-SPEC-R6 S11 to S17; REDESIGN-R6 5 and 10), copied
-// word for word from the spec. The page's other words are the user's own: a piece's name, what was
-// asked, and Atlas's own sentence in a chat.
+// Every word Make prints, in one place.
 import { NEEDS_A_CLICK } from "../../../shared/heard-words";
 import { plainText } from "../../../shared/plain-text";
 import { SAY_WHAT_TO_CHANGE } from "../views/view-words";
@@ -8,7 +6,6 @@ import { SAY_WHAT_TO_CHANGE } from "../views/view-words";
 export const MAKE_WORDS = {
   placeholder: "Say what to make",
   placeholderOffline: "Atlas can't make anything until it's back.",
-  // One string with a view or Canvas beside a chat (S31): app/views/view-words.ts.
   placeholderChange: SAY_WHAT_TO_CHANGE,
   addReferences: "Add reference pictures",
   coming: "Coming",
@@ -49,7 +46,6 @@ export const MAKE_WORDS = {
   making: "Making it.",
   downloadIt: "Download it",
   showLast: "Show me the last one",
-  // Typed once, with the capsule's and the window's (shared/heard-words.ts).
   needsAClick: NEEDS_A_CLICK,
   galleryLabel: "What Atlas made",
   kindLabel: "What to make",
@@ -58,32 +54,22 @@ export const MAKE_WORDS = {
   moreKinds: "More kinds",
 } as const;
 
-/** "Atlas is making a deck." for a kind's word; "Atlas is making something." for Anything. */
 export const makingLine = (word: string | null): string =>
   word ? `Atlas is making a ${word.toLowerCase()}.` : MAKE_WORDS.makingSomething;
 
-/** "3 versions" on a raised tile's caption; nothing for one. */
 export const versionsWords = (count: number): string | null =>
   count > 1 ? `${count} versions` : null;
 
-/** "Learned from acme.com", the kit's second line. */
 export const learnedFrom = (source: string): string => `Learned from ${source}`;
 
-/** "About Acme deck v2.pptx: make it warmer", words sent about an older version. */
 export const aboutVersion = (name: string, words: string): string => `About ${name}: ${words}`;
 
-/** The coming kind's accessible name: "Video, coming". */
 export const comingName = (word: string): string => `${word}, coming`;
 
-// A list's mark at a line's start ("1. ", "2) ", "- "), or a number's right after a colon
-// ("kickoff: 1. Why we're here"): never a sentence's end.
 const LIST_MARK = /^\s*(?:\d{1,3}[.)]|[-*+])\s+/gm;
 const INLINE_LIST_MARK = /:\s+\d{1,3}[.)]\s+/g;
 const SENTENCE_END = /[.!?](?=\s|$)/;
 
-/** Atlas's own words for why a make ended with no piece: the first sentence of its last message
- * as plain text, without markdown's marks or a list's numbers, cut at 90 characters on a word with
- * an ellipsis character. */
 export function firstSentence(said: string, most = 90): string {
   const flat = plainText(said)
     .replace(LIST_MARK, "")

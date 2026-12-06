@@ -1,11 +1,4 @@
-// A long chat's messages, drawn only in view and a few spare (Legend List, as Atlas's other long
-// lists and T3 Code's chat timeline): a chat past `LONG_LIST` messages hands them here. It opens
-// at the newest words and follows them while the user reads at the end, leaves the user where
-// they are once they've scrolled up, and keeps the message they read in place when earlier ones
-// load above. It scrolls the chat's own scroller, or the page on a narrow window, as the chat does.
-// What sits above the messages (the earlier ones' button) and after them (the task's progress and
-// asks) are the list's header and footer, always drawn, as is every message with a card still
-// waiting. Each message says where it stands among them all (`usePlace`), since most aren't drawn.
+// A long chat's messages, drawn only in view and a few spare (Legend List).
 import {
   LegendList,
   type LegendListRef,
@@ -26,24 +19,19 @@ import { holdsWaitingCard, useAskingCalls } from "./waiting-cards";
 /** A message's height before it is measured (px). */
 const ESTIMATE = 120;
 
-/** What keeps the chat at its end while the user reads there: a new message, a reply growing as
- * it streams, the footer growing (a plan, a question), the window resized. */
 const FOLLOW = {
   animated: false,
   on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true },
 } as const satisfies MaintainScrollAtEndOptions;
 
-/** How close to its end a chat may be scrolled, as a share of what it shows, and still count as
- * the user reading its newest words: one rule for a chat drawn whole and a long one. */
+/** How near its end a chat may be scrolled, as a share of what it shows, and be at its end. */
 export const AT_END = 0.2;
 
-/** Whether `scroller` shows its end, or near enough to it (`AT_END`). */
 export const showsEnd = (scroller: HTMLElement) =>
   scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <=
   AT_END * scroller.clientHeight;
 
-/** Where the user reads in a chat drawn whole: at its end, or at a message, `top` px below the
- * top of what they see (above it when negative). */
+/** `top`: px below the top of what the user sees, above it when negative. */
 export type ReadingPlace = { kind: "end" } | { kind: "at"; id: string; top: number };
 
 export function LongChat({
@@ -56,15 +44,11 @@ export function LongChat({
   editing,
 }: {
   sessionId: string | null;
-  /** Where the user read while the chat was drawn whole: a chat grown long under them opens
-   * there, not at its end. */
   startAt: RefObject<ReadingPlace | null>;
   messages: TranscriptMessage[];
-  /** One message, as the chat draws it. */
   draw: (message: TranscriptMessage, index: number) => ReactNode;
   header: ReactNode;
   footer: ReactNode;
-  /** The user's message being edited, kept drawn so their draft stays. */
   editing: string | null;
 }) {
   const [start] = useState(() => {
@@ -73,15 +57,10 @@ export function LongChat({
     const index = messages.findIndex((message) => message.id === at.id);
     return index === -1 ? null : { index, viewOffset: at.top };
   });
-  // The chat scrolls itself on a wide window and the page on a narrow one.
   const { scroller, attach } = useScroller<HTMLDivElement>();
   const list = useRef<LegendListRef | null>(null);
   useNewQuestionAtEnd(messages, list);
 
-  // Drawn however far the chat scrolls: a message the user pressed or typed in, so what they
-  // began there (a card's field opened, words in it) stays; the one being edited; the newest,
-  // whose finishing offers the file it made; and every message with a card still waiting, so the
-  // voice and the lit card reach it as in a chat drawn whole.
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const touch = (event: SyntheticEvent<HTMLDivElement>) => {
     const at = event.target instanceof Element ? event.target.closest("[data-message]") : null;
@@ -139,7 +118,6 @@ export function LongChat({
   );
 }
 
-/** A new question of the user's brings the chat to its end, wherever they had scrolled. */
 function useNewQuestionAtEnd(messages: TranscriptMessage[], list: RefObject<LegendListRef | null>) {
   const lastQuestion = messages.filter((message) => message.role === "rep").at(-1)?.id;
   const asked = useRef(lastQuestion);

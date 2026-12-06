@@ -1,7 +1,6 @@
 """The approval cards each place lists, as the user sees them now (`card_views`): those a tool
 call proposed, those still waiting of the work a session's run feeds, every card waiting on
-Approvals (or set aside with Not now), and a session's cards by the call that proposed them. A
-Subagent's withheld card is never listed: it went back to the Subagent as a draft."""
+Approvals (or set aside with Not now), and a session's cards by the call that proposed them."""
 
 import sqlite3
 from collections.abc import Callable
@@ -87,7 +86,6 @@ def cards_waiting(
     waiting = [
         card for card in waiting_cards(database) if not review_visibility.hidden(database, card.id)
     ]
-    # A card whose yes failed with nothing gone needs the user too, as a stuck card.
     failed = [
         card
         for card in failed_cards.waiting(database)
@@ -100,7 +98,6 @@ def cards_waiting(
         )
     visible = [card for card in [*waiting, *failed] if card.id not in aside]
     if include_recent:
-        # A card set aside stays off until its morning, though it is recent.
         known = {card.id for card in visible} | set(aside)
         visible.extend(
             card

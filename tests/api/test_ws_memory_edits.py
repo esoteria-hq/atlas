@@ -1,8 +1,5 @@
 """Changing what Atlas knows over /ws: memory.edit, memory.remove, memory.restore,
-memory.add_line, memory.fix_line, memory.remove_line and memory.save_selling. Each change lands
-through the memory writer (its lock, layout, caps, threat scan and credential check) and is logged
-as the user's word; a refusal's message is the page's refusal (changed, full, outside,
-oneSentence), or why in words."""
+memory.add_line, memory.fix_line, memory.remove_line and memory.save_selling."""
 
 import hashlib
 import json
@@ -149,7 +146,6 @@ def test_a_line_added_lands_in_the_chosen_section_once(rpc: Rpc, isolated_home: 
         "computer": None,
     }
     assert "- **Timezone:** Europe/Oslo\n" in text_on_disk(isolated_home, "USER.md")
-    # The user's own line is learned on What Atlas knows, on the engine's day.
     assert (
         "- **Timezone:** Europe/Oslo <!-- on=2026-10-09 in=what_atlas_knows by=you learning="
         in memory_file(isolated_home, "USER.md").read_text()
@@ -171,7 +167,6 @@ def test_a_line_added_lands_in_the_chosen_section_once(rpc: Rpc, isolated_home: 
 def test_a_full_file_makes_room_for_an_add_and_an_undo_and_refuses_a_line_too_long_to_fit(
     rpc: Rpc, isolated_home: Path
 ) -> None:
-    # Each line takes its words and "\n- ": 1,503 characters for the first two.
     write_entries(isolated_home, "MEMORY.md", "a" * 1_500, "b" * 1_500)
     undo = rpc.call("memory.remove_line", {"file": "business", "text": "b" * 1_500})["undo"]
     rpc.call("memory.add_line", {"file": "business", "text": "c" * 2_400})
@@ -474,7 +469,6 @@ def test_undoing_a_correction_puts_back_one_line_though_two_read_as_corrected(
         "memory.fix_line",
         {"file": "business", "line": "Acme renews in March.", "to": "Acme renews in May."},
     )["undo"]
-    # A line the user typed into the file themselves, reading as the corrected one does.
     write_entries(
         isolated_home,
         "MEMORY.md",

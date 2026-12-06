@@ -1,10 +1,5 @@
 """A draft through an app the user hasn't connected puts up that app's Connect card itself: its
-Connect card is the ask. In a chat, a
-DraftExternalMessage email with no mailbox, or a Slack message with no workspace, asks with the
-card AskToConnect makes (`ask_to_connect`) and ends the run, rather than refusing for the model
-to offer the connection in words (A34, A37, A59, E102). Where the user named no app and several
-this server offers do the work (Google and Microsoft for mail), no card goes up: the model asks
-which in one question first."""
+Connect card is the ask."""
 
 import json
 import re
@@ -19,19 +14,17 @@ from atlas.tools import connectable_apps
 from atlas.tools.ask_to_connect import ask_to_connect
 from atlas.tools.registry import JsonObject, ToolContext
 
-# The kind of work each draft platform needs a connection for; a text needs a Mac instead.
 _KIND = {"email": "mail", "slack": "slack"}
-# What the draft needs the app for, as the card says it, and what is missing, as the model hears.
 _WHY = {"email": "to draft your email", "slack": "to draft your Slack message"}
 _MISSING = {"email": "No email account", "slack": "No Slack workspace"}
 
 
 def connect_card_instead(context: ToolContext, platform: str) -> str | None:
     """In a chat, when no connection does `platform`'s work, what the draft gives instead: the
-    Connect card this call makes for the app the user named, or else for the one app the
-    Connectors page offers that does it; with several offered and none named, the apps to ask
-    the user to pick from, and no card. None when one is connected, outside a chat, or when no
-    app that does it can be connected here."""
+    Connect card this call makes for the app the user named, or else for the one app the Connectors
+    page offers that does it; with several offered and none named, the apps to ask the user to pick
+    from, and no card. None when one is connected, outside a chat, or when no app that does it can
+    be connected here."""
     kind = _KIND.get(platform)
     if kind is None or context.trigger != "chat" or _served(context, kind):
         return None
@@ -68,7 +61,6 @@ def made_a_connect_card(result: dict[str, object]) -> bool:
 
 
 def _which(platform: str, kind: str, offered: list[str]) -> str:
-    """The draft's answer when several offered apps do the work and the user named none."""
     options: list[JsonObject] = [
         {
             "connector": each,
@@ -92,8 +84,6 @@ def _which(platform: str, kind: str, offered: list[str]) -> str:
 
 
 def _named_by_user(context: ToolContext, provider: str, kind: str) -> bool:
-    """Whether the user's own words in this task name `provider` for `kind`: its name, its tile's
-    ("Microsoft 365") or its product for that work ("Outlook")."""
     if context.task is None:
         return False
     connector = native_connector(provider)
@@ -107,8 +97,6 @@ def _named_by_user(context: ToolContext, provider: str, kind: str) -> bool:
 
 
 def _served(context: ToolContext, kind: str) -> bool:
-    """Whether a connection of the user's does `kind` of work (any state: one that needs signing
-    in again is still theirs, and its own refusal says to reconnect)."""
     return any(
         does(each, kind)
         and switched_off(each.provider) is None

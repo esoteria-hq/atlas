@@ -10,18 +10,13 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Literal, cast
 
-# Where on the cloud computer's screen a tool works. In its browser: by an input that changes the
-# page in front ("page input": a click, a key, typing, a form, a script, a scroll, a navigation)
-# or otherwise ("browser": a read, a look, a wait, its tabs, a Vault fill, Take over). Outside it:
-# the desktop and its apps ("desktop"), a look at the whole screen ("screenshot"), a recording of
-# it ("recording").
+# Where on the cloud computer's screen a tool works: an input that changes the page in front, any
+# other browser step, the desktop and its apps, a look at the whole screen, or a recording.
 type OnTheScreen = Literal["page input", "browser", "desktop", "screenshot", "recording"]
 
 _NUMBERS = re.compile(r"(?m)^(?P<heading>## )?\*?\[\d+\] |(?P<wrappers> \(in (?:\*?\[\d+\] ?)+\))$")
 _OLDER_NUMBERS = re.compile(r"\*?\[\d+\](?=<)")
 
-# Each tool's place on the screen by its name now (`registry`), installed as the tools register:
-# the store and the harness import no tool.
 _screens: Callable[[], Mapping[str, OnTheScreen]] | None = None
 
 
@@ -123,11 +118,8 @@ def control_fingerprint(payload: dict[str, object], ref: object) -> str:
     return f"{ref}:{digest}:{int(observed.get('matches') is True)}"
 
 
-# What the model is told of a page holding a filled password or payment field Atlas didn't type
-# (`cloud_computer_answers.FilledFields`): a structural refusal, final, in its own category
-# (`tool_outcome.tool_error` gives it), so it never reads as an Auto Review block. Its last
-# sentence says never to route around the check, nor drive the browser from Shell (CDP,
-# Playwright, xdotool).
+# What the model is told of a page holding a filled password or payment field Atlas didn't type: a
+# structural refusal, final, in its own category (`tool_outcome.tool_error` gives it).
 FILLED_FIELDS = (
     "This page holds a filled password or payment field that Atlas didn't type, so Atlas won't "
     "read it or act on it. This refusal is final: approval can't lift it, and retrying won't "

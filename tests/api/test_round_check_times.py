@@ -1,8 +1,4 @@
-"""A round hands an Open item that needs work now to a Wake-up, never to the item's check: setting
-a check to now (or to a time already passed) from a round is refused, saying to start a Wake-up
-with StartWakeUp. A check for a later time is a reminder: it is kept, runs as the item's check at
-its time and reports to the Coordinator (.scratch/round-starts-wake-ups/spec.md, "The old
-hand-off from the Round is refused")."""
+"""A round hands an Open item that needs work now to a Wake-up, never to the item's check."""
 
 import json
 import time
@@ -28,8 +24,6 @@ from tests.waits import HANG_GUARD
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -37,7 +31,6 @@ def a_standing_check() -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -66,7 +59,6 @@ def wait_until(holds: Callable[[], bool]) -> None:
 
 
 def round_outputs(fake: FakeOpenAI) -> list[Any]:
-    """What each of the last round request's tool calls answered, in order."""
     last = [body for body in fake.requests if is_round(body)][-1]
     return [
         json.loads(part["output"])
@@ -76,13 +68,10 @@ def round_outputs(fake: FakeOpenAI) -> list[Any]:
 
 
 def answered(fake: FakeOpenAI) -> int:
-    """How many of its tool calls the latest round has had answered."""
     return len(round_outputs(fake)) if any(map(is_round, fake.requests)) else 0
 
 
 def tracked(fake: FakeOpenAI, rpc: Rpc, clock: MovableClock) -> str:
-    """An Open item the user asked to track in a document's ask box, its check weeks away, by its
-    id."""
     session = rpc.call("session.create")["session_id"]
     item = {
         "action": "add",
@@ -100,7 +89,6 @@ def tracked(fake: FakeOpenAI, rpc: Rpc, clock: MovableClock) -> str:
 
 
 def check_set(item: str, when: object) -> ToolCall:
-    """The round's write of the item's block with its Next check at `when`."""
     edit = {
         "action": "edit",
         "id": item,
@@ -135,7 +123,6 @@ def test_a_round_setting_an_items_check_to_now_is_told_to_start_a_wake_up_instea
     refused = round_outputs(fake_openai)[0]
     assert "StartWakeUp" in refused["error"] and "Wake-up" in refused["error"]
     assert check_at(item) == before
-    # The block's own words, which offer `now`, say a round starts a Wake-up instead.
     round_request = next(body for body in fake_openai.requests if is_round(body))
     [schema] = [t for t in round_request["tools"] if t.get("name") == "UpdateOpenItems"]
     assert "StartWakeUp" in schema["description"]
@@ -167,5 +154,4 @@ def test_a_check_a_round_sets_for_later_is_kept_and_runs_as_the_items_check_at_i
         lambda: any(c["title"] == card["title"] for c in rpc.call("execution.list")["cards"])
     )
     assert any(map(is_check, fake_openai.requests))
-    # Its card goes straight to the user, as a Wake-up's does: no Coordinator decides on it.
     assert not any(map(is_coordinator_call, fake_openai.side_requests))

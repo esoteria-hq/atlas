@@ -1,6 +1,5 @@
-"""An Auto Review card's title and app as the user reads them: "Allow Atlas to …?" naming
-the app the blocked action acts in and what it does there (.scratch/approvals-auto-review/spec.md,
-Q15)."""
+"""An Auto Review card's title and app as the user reads them: "Allow Atlas to …?" naming the app
+the blocked action acts in and what it does there."""
 
 from contextlib import closing
 from typing import Any
@@ -197,7 +196,6 @@ def test_work_on_the_users_computer_says_what_it_does_there(
 
 
 def test_a_command_on_the_users_computer_shows_the_command_and_its_folder_never_an_id() -> None:
-    # Its card once listed "Device id cc2a6055-…" and "Cwd ~" under the command.
     arguments = {"command": "echo hi > hi.txt", "cwd": "~/code/billing", "timeout": 60}
     card = _card("RunComputerCommand", {**arguments, "device_id": "cc2a6055-f7cd"})
 

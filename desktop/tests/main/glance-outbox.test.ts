@@ -1,5 +1,4 @@
-// Kept Glances wait on disk, only the user may read them, go to the engine oldest first in batches
-// every few minutes and on reconnect, and leave only once the engine confirms them.
+// Kept Glances wait on disk and go to the engine oldest first, leaving only once it confirms them.
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,13 +13,10 @@ import { type ConnectionState, EngineError } from "../../src/shared/engine-clien
 class FakeLine implements GlanceLine {
   state: ConnectionState = "open";
   sent: DesktopGlancesParams[] = [];
-  /** What the next requests fail with, if anything. */
   failing: Error | null = null;
-  /** Glances the engine refuses, by id: a batch holding one is refused whole. */
   refusing = new Set<string>();
   private listeners = new Set<(state: ConnectionState) => void>();
 
-  /** Told of each request as it is made. */
   onRequest: () => void = () => undefined;
 
   async once(_method: "desktop.glances", params: DesktopGlancesParams) {
@@ -225,7 +221,6 @@ describe("the Glance outbox", () => {
     await box.hold();
     line.state = "open";
     await box.send();
-    // Taken while the engine forgets: before Forget everything was done, so never kept.
     await box.put(glance("c", 3_000));
 
     expect(await readdir(directory)).toEqual([]);

@@ -200,7 +200,6 @@ describe("the account row", () => {
 
   it("puts an ink dot on the avatar and says Connectors need a look while a connector is lost", async () => {
     const { user } = await openMainWindow({ engine: lostSlack() });
-    // Said in its name, so a screen reader hears it on reaching the row, not only on asking more.
     const row = await within(rail()).findByRole("button", {
       name: "You, account and settings, connectors need a look",
     });
@@ -294,7 +293,6 @@ describe("the account row", () => {
     const { user } = await openMainWindow({ engine });
     expect(accountRow()).toHaveAccessibleName("You, account and settings");
 
-    // Its server stops taking Atlas's sign-in; the engine tells every window its connections moved.
     erp = "needs_reconnect";
     for (const socket of engine.sockets)
       socket.deliver({
@@ -303,7 +301,6 @@ describe("the account row", () => {
         params: { type: "connections.changed", payload: {} },
       });
 
-    // Live 2026-11-26 (ESO-540) the row kept its old count until Connectors was opened.
     await user.click(
       await within(rail()).findByRole("button", { name: /connectors need a look$/ }),
     );

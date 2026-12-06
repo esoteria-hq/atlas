@@ -112,7 +112,6 @@ describe("an app's own mark (the end review)", () => {
       connector("instantly", "Instantly", "outreach", "off"),
       connector("agentmail", "AgentMail", "outreach", "off"),
       { ...connector("stripe", "Stripe", "finance"), monogram: "St" },
-      // An app on this Mac wears its glyph, as on the Connectors page (ESO-179).
       { ...connector("apple_mail", "Mail", "mail_and_calendar", "off"), glyph: "mail" as const },
     ];
     const { container } = draw(side(apps));

@@ -83,7 +83,6 @@ def test_a_long_regional_chunk_uses_existing_saved_originals(
     assert read["saved_as"].startswith("saved/")
     assert "verified lead 0" in read["snapshot"] and "verified lead 599" in read["snapshot"]
     assert len(read["snapshot"]) < len(text)
-    # The chat reads the original its computerUse Subagent's read saved.
     fake_openai.reply(
         ToolCall("Read", {"path": read["saved_as"], "offset": 320, "limit": 3}, call_id="original")
     )

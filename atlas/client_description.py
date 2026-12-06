@@ -1,13 +1,6 @@
 """Esoteria's client description: Atlas described as a sign-in client (a client ID metadata
-document, draft-ietf-oauth-client-id-metadata-document, as the MCP authorization spec takes it),
-for a sign-in server that registers no clients but reads one's description at its address, which
-is then the client's id there (Affinity's).
-
-The gateway serves it at `PATH` on the server's public address, without a token, naming the
-sign-in's return there as Atlas's one return address; MCP sign-in (`atlas.integrations.mcp_sign_in`)
-names that address as Atlas's client id for a return address on the same host. Both read the
-public address the same way (`sign_in_return.public_url`), so the description, its address and
-the return address a profile names agree in every profile
+document, as the MCP authorization spec takes it), for a sign-in server that registers no clients
+but reads one's description at its address
 (docs/adr/2026-10-12-the-gateway-publishes-atlass-client-description.md).
 """
 

@@ -1,20 +1,7 @@
-"""An app of the apps table reached through its own API (Copper, Tomba, and Nutshell, Icypeas,
-FullEnrich, ZeroBounce, Coresignal and Smartlead with a key), with no code of the app's own: its
-committed catalogue (`catalogues/<app id>.json`, built by a hand-run script from the vendor's
-published API description or its documentation, never fetched at runtime) gives its actions, each
-method's path, query and body parameters as one input schema. A call fills the method's path
-(`api_catalogue.request`: no parameter steps out of its place in it), sends the body fields its
-method always sends (`Method.sends`), goes only to the hosts the app's entry names, carries the
-rep's token or key as the entry says (`ApiRoute.auth`, with the rep's login from the connection's
-settings for Basic auth; a key in the query, Smartlead's and ZeroBounce's, never reaches a log, as
-httpx's lines have it taken out, and goes in the body of a method taking it there, ZeroBounce's
-batch check) with the entry's own headers. Sales apps enforce the shared sales-only policy,
-including permitted relationship removal; other apps never send HTTP DELETE. Refusals become
-ProviderError's kinds in the app's own words, the
-answer headers its entry names become fields of the answer, and the fields its entry withholds
-never leave here. Regional endpoints and identity parameters stay bound to verified connection
-settings. Rich catalog schemas validate inputs, Mailgun forms are multipart, and Zoho partial
-record failures remain failures. Identity reads verify both Zoho's user and organization."""
+"""An app of the apps table reached through its own API, with no code of the app's own: its
+committed catalogue (`catalogues/<app id>.json`, built by a hand-run script, never fetched at
+runtime) gives its actions. A call goes only to the hosts the app's entry names, carries the user's
+token or key as the entry says (`ApiRoute.auth`), and a key in the query never reaches a log."""
 
 import base64
 import functools
@@ -51,7 +38,6 @@ from atlas.sales_arguments import check_arguments
 from atlas.sales_policy import DENIED, SALES_SHELVES, app_runs
 
 type Json = dict[str, Any]
-# One query parameter's value, as httpx sends it.
 type _Value = str | int | float | bool | None
 
 CATALOGUES = Path(__file__).resolve().parent / "catalogues"
@@ -59,17 +45,13 @@ CATALOGUES = Path(__file__).resolve().parent / "catalogues"
 
 @dataclass(frozen=True)
 class _Carried:
-    """How a call carries the rep's token or key: the headers it sends, and the query parameters
-    it adds after the method's own."""
-
     headers: dict[str, str] = field(default_factory=dict[str, str])
     query: dict[str, str] = field(default_factory=dict[str, str])
 
 
 # The query parameter a key travels as, where the app takes it so (Smartlead's, ZeroBounce's).
 QUERY_KEY = "api_key"
-# How each way of carrying the rep's token or key carries it, given it and the rep's login there
-# (for Basic auth).
+# How each way of carrying the user's token or key carries it, given it and the user's login there.
 _AUTH: dict[ApiAuth, Callable[[str, str], _Carried]] = {
     "bearer": lambda token, _login: _Carried({"Authorization": f"Bearer {token}"}),
     "authorization": lambda key, _login: _Carried({"Authorization": key}),
@@ -85,8 +67,6 @@ _KEY_IN_ADDRESS = re.compile(rf"([?&]{QUERY_KEY}=)[^&#\s\"']*")
 
 
 class _KeysWithheld(logging.Filter):
-    """Takes every key out of the addresses httpx logs, before any handler sees them."""
-
     def filter(self, record: logging.LogRecord) -> bool:
         said = record.getMessage()
         withheld = _KEY_IN_ADDRESS.sub(r"\1[withheld]", said)
@@ -98,7 +78,6 @@ class _KeysWithheld(logging.Filter):
 # On the logger httpx logs each request on, so it is there before this module sends anything.
 logging.getLogger("httpx").addFilter(_KeysWithheld())
 
-# The JSON schema type of each type a catalogue names.
 _TYPES = frozenset({"string", "integer", "number", "boolean", "array", "object"})
 
 
@@ -203,13 +182,11 @@ async def run(
     arguments: Json,
     settings: Mapping[str, str] | None = None,
 ) -> Json:
-    """The app's answer to its method `action` with `arguments` (each a path, query or body
-    parameter of it), as the rep (`access_token` their token or key, `settings` the connection's,
-    holding their login where the key travels with it): JSON as JSON, a list as `{"items": …}`,
-    anything else as `{"text": …}`, with the answer headers its entry names as fields, without
-    the fields the entry withholds. Sales-only exclusions are enforced here too. Raises
-    ProviderError (`not_allowed`, nothing sent, for an excluded action or off-host address;
-    `failed` for arguments the method doesn't take), httpx errors when the app doesn't answer."""
+    """The app's answer to its method `action` with `arguments`, as the user (`access_token` their
+    token or key, `settings` the connection's): JSON as JSON, a list as `{"items": …}`, anything
+    else as `{"text": …}`, without the fields the entry withholds. Raises ProviderError
+    (`not_allowed`, nothing sent, for an excluded action or off-host address; `failed` for
+    arguments the method doesn't take), httpx errors when the app doesn't answer."""
     response = await send(app, http, access_token, action, arguments, settings)
     if response.is_error:
         raise refusal(app.name, response)
@@ -332,7 +309,6 @@ async def _prepared(
     arguments: Json,
     settings: Mapping[str, str] | None,
 ) -> Json:
-    """Bind verified account fields and product-specific guards after public schema validation."""
     for parameter, setting in cast(ApiRoute, app.route).bound_parameters.items():
         if parameter in method.parameters:
             value = (settings or {}).get(setting, "")
@@ -380,9 +356,6 @@ async def _prepared(
 
 
 def _content(method: Method, arguments: Json, key: Mapping[str, str]) -> tuple[bytes | None, str]:
-    """The request's body: its fields given with those it always sends and the `key` fields of a
-    method taking the key in its body, or the one argument holding the whole of it; none for a
-    GET. Raises BadCall when the argument holding the whole body is left out."""
     if method.http_method == "GET":
         return None, method.content_type
     if method.whole_body:
@@ -428,8 +401,6 @@ def _spread(name: str, value: Json) -> list[tuple[str, _Value]]:
 
 
 def _scalar(value: object) -> _Value:
-    """`value` as a query parameter takes it: words, numbers and true or false as they are,
-    anything else as its JSON."""
     if value is None or isinstance(value, str | int | float | bool):
         return value
     return json.dumps(value)
@@ -507,7 +478,6 @@ def refusal(name: str, response: httpx.Response) -> ProviderError:
 
 
 def _answer(response: httpx.Response, headers: Mapping[str, str]) -> Json:
-    """The app's answer as an object, with each of `headers` it sent as the field named for it."""
     kept = {
         field: response.headers[name] for name, field in headers.items() if name in response.headers
     }
@@ -521,7 +491,6 @@ def _answer(response: httpx.Response, headers: Mapping[str, str]) -> Json:
 
 
 def _without(value: object, withheld: frozenset[str]) -> object:
-    """`value` with every field named in `withheld` taken out, at any depth."""
     if isinstance(value, dict):
         return {
             str(name): _without(inner, withheld)

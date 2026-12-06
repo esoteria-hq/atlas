@@ -54,7 +54,7 @@ def search_query(fields: SearchFields) -> str:
     which a filter says exactly. KQL can't say unread, and Graph takes no `$filter` beside
     `$search`, so with words unread is filtered after. KQL takes a received date as a whole day
     in a zone Graph doesn't name, so the days are widened by one either side and kept to the
-    rep's days after."""
+    user's days after."""
     said = [
         *([f"from:{_phrase(fields.sender)}"] if fields.sender else []),
         *([f"to:{_phrase(fields.to)}"] if fields.to else []),
@@ -88,7 +88,6 @@ def _received(fields: SearchFields, zone: tzinfo) -> list[str]:
 
 
 def _on_the_days(message: Json, fields: SearchFields, zone: tzinfo) -> bool:
-    """Whether the message arrived on or after `after` and before `before`, in `zone`'s days."""
     received = datetime.fromisoformat(str(message.get("receivedDateTime", _EVER)))
     return (not fields.after or received >= _midnight(fields.after, zone)) and (
         not fields.before or received < _midnight(fields.before, zone)
@@ -96,7 +95,6 @@ def _on_the_days(message: Json, fields: SearchFields, zone: tzinfo) -> bool:
 
 
 def _instant(day: date, zone: tzinfo) -> str:
-    """Midnight starting `day` in `zone`, in UTC as Graph's filters write it."""
     return _midnight(day, zone).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -389,8 +387,6 @@ async def _message(http: httpx.AsyncClient, access_token: str, message: Json) ->
 
 
 def _summary(conversation_id: str, found_newest_first: list[Json]) -> ThreadSummary:
-    """The conversation as its mail received shows it: never the user's unsent draft, unless a
-    draft is all it holds."""
     newest_first = [m for m in found_newest_first if not m.get("isDraft")] or found_newest_first
     newest = newest_first[0]
     received = str(newest.get("receivedDateTime", ""))

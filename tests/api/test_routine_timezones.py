@@ -1,4 +1,4 @@
-"""A routine keeps the rep's time zone wherever they are, unless the rep named another place's
+"""A routine keeps the user's time zone wherever they are, unless the user named another place's
 time; a one-off the model words as a local time becomes its moment in that zone
 (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md)."""
 
@@ -29,7 +29,6 @@ def at(year: int, month: int, day: int, hour: int, minute: int = 0) -> float:
 
 
 def routine_once(rpc: Rpc, routine_id: str, until: Callable[[Json], bool]) -> Json:
-    """The routine as listed once `until` holds of it, within a few of the engine's ticks."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         listed = next(r for r in rpc.call("routine.list")["routines"] if r["id"] == routine_id)
@@ -142,8 +141,6 @@ def test_reading_a_routine_sentence_gives_the_model_the_reps_local_now_and_its_m
 
 
 def save_in_chat(fake_openai: FakeOpenAI, rpc: Rpc, action: str, call: Json) -> Json:
-    """The model creates or updates the routine `call` names in a new chat; the routine as
-    saved."""
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply(READ_THE_SKILL)
     fake_openai.reply(ToolCall("UpdateRoutine", {"action": action, **call}))

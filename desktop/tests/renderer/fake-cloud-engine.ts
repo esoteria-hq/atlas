@@ -1,5 +1,4 @@
-// Retained cloud results, GitHub scope and how the cloud computer's asks ended in desktop behavior
-// tests.
+// The fake cloud engine: retained results, GitHub scope and how the cloud computer's asks ended.
 import {
   RPC_ERROR_CODES,
   type ArtifactDriveResult,
@@ -105,8 +104,6 @@ export class FakeCloudEngine {
         name: this.downloadNames.get(id) ?? file.name,
       });
     },
-    // The engine has no pages for any file here; one in `stillDrawing` answers once that its
-    // pages are still being drawn, as the engine does past its wait.
     "artifact.preview": ({ id }, { refuse }) => {
       if (this.stillDrawing.delete(id))
         return refuse({

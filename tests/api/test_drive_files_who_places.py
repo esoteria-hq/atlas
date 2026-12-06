@@ -1,8 +1,4 @@
-"""Who may place a Drive file, and where: only in an Atlas folder only the rep sees (a shared one
-sends the file to the top of the drive, private, the result saying why), never sharing it; in a
-saved Routine's run as in chat, without a card; and, for work Atlas started itself, only after the
-rep approves the save card
-(.scratch/drive-files/issues/05-private-folder-routines-and-atlas-own-work.md)."""
+"""Who may place a Drive file, and where."""
 
 from contextlib import closing
 from typing import Any
@@ -22,7 +18,6 @@ from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import FOLDER, GOOGLE_SHEET, DriveFile
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 REP = "rep@example.com"
@@ -45,7 +40,6 @@ def atlas_folder(fake_google: FakeGoogle) -> DriveFile:
 
 
 def shared_anything(fake_google: FakeGoogle, fake_microsoft: FakeMicrosoft) -> list[str]:
-    """Every request that would share a file: Drive's permissions, Graph's invite and links."""
     return [
         str(r.url)
         for r in [*fake_google.requests, *fake_microsoft.requests]
@@ -129,7 +123,6 @@ def pipeline_routine(rpc: Rpc) -> str:
 def run_routine(rpc: Rpc, fake_openai: FakeOpenAI, routine_id: str) -> Json:
     fake_openai.reply(ToolCall("WriteDocument", PIPELINE))
     fake_openai.reply("The pipeline sheet is made.")
-    # Workbook creation includes the real converter and independent saved-byte verification.
     return settled(rpc, rpc.call("routine.run", {"routine_id": routine_id})["task_id"])
 
 
@@ -165,7 +158,6 @@ def test_work_atlas_started_itself_asks_with_the_save_card_before_placing(
     fake_openai.reply("It's in your Drive.")
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
-    # The save card asks for no Google Sheet, so the workbook goes up as it is.
     [sheet] = [
         f
         for f in fake_google.drive(REP).files

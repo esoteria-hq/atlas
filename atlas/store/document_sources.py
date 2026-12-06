@@ -1,6 +1,4 @@
-"""The structured content each file Atlas made was built from, kept beside it: the title, blocks,
-sheets, slides, text and the skill template it started from, so an edit changes the source and
-rebuilds the file (.scratch/files-and-documents/issues/12). A file made before keeps none."""
+"""The structured content each file Atlas made was built from, kept beside it."""
 
 import json
 import sqlite3
@@ -22,8 +20,6 @@ def of(database: sqlite3.Connection, file_id: str) -> dict[str, Any] | None:
 
 
 def storyboards(database: sqlite3.Connection) -> set[str]:
-    """The files kept as a deck's storyboard (`storyboard` in their source): the deck's plan for
-    the user to approve, a step of the work and never finished work."""
     rows = database.execute(
         "SELECT file_id FROM document_sources WHERE json_extract(spec_json,'$.storyboard')"
     )

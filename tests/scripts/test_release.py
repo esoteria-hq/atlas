@@ -117,7 +117,6 @@ def test_a_release_carries_the_canvas_compiler_its_kit_and_the_typescript_it_run
     (tmp_path / "desktop" / "src" / "canvas" / "kit").mkdir(parents=True)
     (tmp_path / "desktop" / "src" / "canvas" / "kit" / "index.ts").write_text("x")
     committed_repo(tmp_path)
-    # Installed by `bun install` and built by `bun run canvas:build`, never committed.
     (tmp_path / ".git" / "info" / "exclude").write_text("node_modules/\ndesktop/out/\n")
     modules = tmp_path / "desktop" / "node_modules"
     for rel in (

@@ -31,20 +31,15 @@ class Attachments:
         self._bytes = 0
 
     async def discard_abandoned(self) -> None:
-        """After a fresh Chrome owns the profile, remove copies no former browser can still read.
-
-        Never call this for an existing browser or a failed Chrome start.
-        """
+        """After a fresh Chrome owns the profile, remove copies no former browser can still read;
+        never call it for an existing browser or a failed Chrome start."""
         with suppress(FileNotFoundError):
             await finish_cleanup(asyncio.to_thread(shutil.rmtree, self._staging))
 
     @asynccontextmanager
     async def stage(self, files: Files, paths: Sequence[str]) -> AsyncGenerator[list[str]]:
-        """Keep immutable selected bytes until Chrome closes, including uncertain submissions.
-
-        Websites may hold File objects after a control is cleared; browser lifetime is the
-        safe release point. Refuse beyond100MB retained rather than deleting active bytes.
-        """
+        """Keep the selected bytes until Chrome closes, since a site may hold File objects after a
+        control clears; refuse past 100MB retained."""
         await asyncio.to_thread(self._staging.mkdir, mode=0o700, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=self._staging)
         copies: list[str] = []

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bombadil explores the real app at random for EXPLORE_TIME (10m by default), checking
 # .claude/skills/verify-atlas/explore/atlas.ts's rules at every step (the verify-atlas skill,
-# Explore). Scripted fixture with the sample world seeded: no model key, nothing reaches anyone.
+# Explore).
 #
 #   infra/verify-linux/explore.sh                                on a Linux machine with a display (CI, under xvfb-run)
 #   V=infra/verify-linux/verify infra/verify-linux/explore.sh    in this checkout's container

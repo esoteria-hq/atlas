@@ -1,14 +1,4 @@
-"""What Atlas did over /ws (ws.HANDLERS takes them from TRAIL_ANSWERS): trail.list merges the
-store's records (`store.trail_kept`) with what the memory
-log says Atlas learned,
-newest first, and pages them (Home reads its Results with `unseen_results`); trail.shown hears
-which Results Home drew, which starts their money research (`financial.results_shown`); trail.read
-marks rows seen (`store.trail_seen`); card.seen keeps when each card first came on screen
-(`store.card_seen`); trail.undo is a record's Undo, which only a skill the skill review saved
-itself has (`approvals.skill_suggestions.undo`).
-
-Each read merges the whole Trail and pages it here: every source is bounded (the Rolodex's readings
-and the pages they updated are summed per day), and the counts are the whole Trail's anyway."""
+"""What Atlas did over /ws: trail.list, trail.shown, trail.read, card.seen and trail.undo."""
 
 from __future__ import annotations
 
@@ -90,8 +80,6 @@ async def list_trail(connection: RpcConnection, params: TrailListParams) -> Trai
 
 @dataclass(frozen=True)
 class _Merged:
-    """The whole Trail, newest first, as one read merged it."""
-
     entries: list[Entry]
     unreadable: list[TrailStore]
     seen: set[str]
@@ -234,8 +222,6 @@ def _everything(database: sqlite3.Connection, zone: tzinfo) -> tuple[list[Entry]
 
 
 def _lessons_learned() -> list[Entry] | None:
-    """Each Lessons review's line, from LESSONS.md's log (`store.lessons_review.learned`); None
-    when the log can't be read."""
     try:
         return lessons_review.learned(lessons.history())
     except lessons.LessonsRefused:
@@ -243,9 +229,6 @@ def _lessons_learned() -> list[Entry] | None:
 
 
 def _memory_learned(database: sqlite3.Connection) -> list[Entry] | None:
-    """Each line written to the rep's memory (USER.md, MEMORY.md), shown and from where as What
-    Atlas knows says (`addressing.as_you`, `memory_origin`), and each Preference that moved to the
-    level (`store.how_much_moved`); None when the memory log can't be read."""
     changes = log.read()
     if changes is None:
         return None
@@ -283,7 +266,6 @@ def _narrowed(entry: Entry, params: TrailListParams) -> bool:
 
 
 def _cursor(before: str) -> tuple[float, str]:
-    """A page's `next` as (at, id); one that doesn't parse reads from the start."""
     at, _, entry_id = before.partition("|")
     try:
         return float(at), entry_id
@@ -296,8 +278,6 @@ def _seen(entry: Entry, seen: set[str], now: float) -> bool:
 
 
 def _opens(database: sqlite3.Connection, page: list[Entry], now: float) -> dict[str, TrailOpens]:
-    """Where each card on `page` that went shows in its app, by its record's id: its card has
-    left Home, so its receipt is where the rep opens it."""
     opens: dict[str, TrailOpens] = {}
     for entry in page:
         if not entry.id.startswith(trail_cards.CARD):
@@ -308,7 +288,6 @@ def _opens(database: sqlite3.Connection, page: list[Entry], now: float) -> dict[
         try:
             [view] = cards_viewed(database, [card], now=now)
         except ValueError:
-            # A card kept in an older shape no longer reads as a card: its record stays, unopened.
             continue
         if view.link and view.link.startswith("https://") and view.link_app:
             opens[entry.id] = TrailOpens(url=view.link, app=view.link_app)
@@ -316,7 +295,6 @@ def _opens(database: sqlite3.Connection, page: list[Entry], now: float) -> dict[
 
 
 def _financial_key(entry: Entry) -> str | None:
-    """The financial record of the card behind `entry`, if a card is behind it whose worth shows."""
     if not entry.worth_shown:
         return None
     prefix, _, identifier = entry.id.partition(":")
@@ -326,10 +304,6 @@ def _financial_key(entry: Entry) -> str | None:
 
 
 def _detail(entry: Entry) -> str | None:
-    """The row's detail; a card's says why it didn't go as its card does: its problem was written
-    for the model ("The user's Mac isn't reachable"), so it is said to the user, and a problem
-    with no words for the user (a Rolodex refusal telling the model what to fix) only that it
-    didn't go and nothing changed."""
     if not entry.detail or not entry.id.startswith(trail_cards.CARD):
         return entry.detail
     failed = f"{trail_cards.DIDNT_GO}: "

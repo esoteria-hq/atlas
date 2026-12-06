@@ -1,7 +1,5 @@
-"""An Open item has one card (.scratch/proactivity/spec.md): a card with something said on it, or
-whose work waits on the user's answer, approval or fix, holds its item; a card still at work with
-nothing said doesn't; and when the card leaves the user's view, OPEN_ITEMS.md says the item has
-none."""
+"""An Open item has one card: a card with something said on it, or whose work waits on the user,
+holds its item."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -18,7 +16,6 @@ AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 
 
 def a_card_on_an_item(waits_on: str) -> tuple[str, str]:
-    """A shown card whose work waits for `waits_on`, on an open item: (card, item)."""
     task = work("chat", "Atlas at work", AT)
     now = AT.timestamp()
     with closing(connect()) as database:

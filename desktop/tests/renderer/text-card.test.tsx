@@ -1,8 +1,4 @@
-// The text card in the chat: a text Atlas would send from Messages on the rep's Mac, to whom (a
-// person, a group and its people) and what it answers, its words edited in place, the files it
-// carries as chips that open beside the chat and come off with ✕ (the words and each file arrive as
-// their own bubbles), its keys (Discard, Always allow {person} when offered, Send), then what
-// became of it, with Messages named when Atlas can't tell whether it went.
+// The text card in the chat.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, TextDraft } from "../../src/contract/generated";
@@ -152,7 +148,6 @@ describe("the text card", () => {
         { approval_id: "card-1", decision: "approve", by: "pressed", edits: { files: [1] } },
       ]),
     );
-    // The card as the engine answered it goes with the file still shown, and no ✕.
     await waitFor(() => expect(card()).toHaveTextContent("Sending"));
     expect(files()).toHaveTextContent("card.png");
     expect(files()).not.toHaveTextContent("One-pager.pdf");

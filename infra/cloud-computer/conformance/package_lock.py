@@ -12,7 +12,6 @@ from pathlib import Path
 
 
 def verify(provision: Path, source: Path) -> dict[str, object]:
-    """Run the public update command under a held dpkg lock; never remove package lock files."""
     if os.geteuid() != 0 or not Path("/etc/cloud-computer/conformance").is_file():
         raise RuntimeError("Requires a root-owned disposable conformance guest")
     for unit in ("cloud-computer", "cloud-computer-terminal"):

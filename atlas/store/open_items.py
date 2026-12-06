@@ -12,8 +12,6 @@ from atlas.store import observations, open_item_sources, open_items_file, promis
 from atlas.store.db import transaction
 from atlas.store.lifecycles import OPEN_ITEM_MONITORING, OPEN_ITEMS
 
-# Whose job the item's next step is: the user's, someone else's, Atlas's (only work the user asked
-# Atlas to do), or nobody's (waiting for a date or an event).
 type Owner = Literal["user", "them", "atlas", "none"]
 OWNERS: tuple[Owner, ...] = ("user", "them", "atlas", "none")
 
@@ -38,23 +36,21 @@ class Item:
     sources_json: str
     deadline: float | None = None
     check_reason: str = ""
-    # A short current summary Atlas rewrites, so reading the item alone is enough to carry on.
     notes: str = ""
 
 
 @dataclass
 class SourceChange:
     """What a write does to an item's sources beyond its Sources line: the ones it takes off
-    (source, account, id), which the run that writes keeps off though it was started by one, and
-    the ones a 31st pushed out (`change` fills them in)."""
+    (source, account, id), and the ones a 31st pushed out (`change` fills them in)."""
 
     taken_off: frozenset[tuple[str, str, str]] = frozenset()
     pushed_out: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
 
 
 class SharesASource(ValueError):
-    """Work Atlas started itself would add a second item beside these open ones, each with the
-    sources of the new item it cites, oldest first (`add`)."""
+    """Raised by `add` when work Atlas started itself would add a second item beside these open
+    ones, each with the sources of the new item it cites, oldest first."""
 
     def __init__(self, found: list[tuple[Item, list[dict[str, str]]]]) -> None:
         super().__init__("An open item already cites a source of this one; write onto it.")
@@ -62,8 +58,8 @@ class SharesASource(ValueError):
 
 
 class MadeMeanwhile(ValueError):
-    """Work Atlas started itself would add an item while other work made or changed these open
-    ones since it started, oldest first (`add`): one may be the same thing, which it hasn't seen."""
+    """Raised by `add` when work Atlas started itself would add an item while other work made or
+    changed these open ones since it started, oldest first."""
 
     def __init__(self, found: list[Item]) -> None:
         super().__init__("Other work made or changed an open item since this work started.")
@@ -71,13 +67,11 @@ class MadeMeanwhile(ValueError):
 
 
 _COLUMNS = ",".join(Item.__dataclass_fields__)
-# An item cites the exact source (kind, account and id) given as its three parameters.
 _CITES = (
     "EXISTS(SELECT 1 FROM json_each(sources_json) s WHERE "
     "json_extract(s.value,'$.source')=? AND json_extract(s.value,'$.connection_id')=? "
     "AND json_extract(s.value,'$.resource')=?)"
 )
-# The fields an item's facts are (`_facts`).
 _FACTS = ("text", "done_when", "next", "waiting_on", "people", "status", "source_refs", "deadline")
 _FIELDS = frozenset(
     {
@@ -95,12 +89,10 @@ _FIELDS = frozenset(
         "notes",
     }
 )
-# The longest notes an item keeps (UpdateOpenItems states it).
 NOTES_CHARS = 2000
 
 
-# Each item with the words a query searches: people and source values decoded from their JSON
-# (so a stored "\u00e9" matches "é"), never the JSON's own keys ("resource" matches nothing).
+# Values decoded from their JSON, so a stored "\u00e9" matches "é" and the JSON's keys match none.
 _SEARCHED = (
     "(SELECT *,lower(text || ' ' || goal_key || ' ' || "
     "coalesce((SELECT group_concat(value,' ') FROM json_each(people_json)),'') || ' ' || "
@@ -143,7 +135,7 @@ def read(
 
 
 def open_now(database: sqlite3.Connection) -> list[Item]:
-    """Every open item, oldest first, as `read` pages them."""
+    """Every open item, oldest first."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM open_items WHERE status='open' ORDER BY created_at,id"
     ).fetchall()
@@ -243,16 +235,11 @@ def add(
     atlas_started: bool = False,
     separate_from: frozenset[str] = frozenset(),
 ) -> Item:
-    """The open outcome for this goal, added when new; a goal resolved before is tracked again
-    unless every source given is evidence that resolved outcome already holds (a replay, which
-    gets the archived outcome back). For work Atlas started itself (`atlas_started`), an open
-    outcome whose monitoring is paused or stopped and that shares the goal or an exact source is
-    returned unchanged instead, so new evidence cannot restart work the user paused; and an open
-    item citing one of its exact sources raises `SharesASource`, so an item is found before a
-    second one is made, unless `separate_from` names it as another thing (`_sharing`); so does
-    an open item other work made or changed since this work started, as `MadeMeanwhile`
-    (`_made_meanwhile`). A distinct server-observed promise may share its conversation with
-    either."""
+    """The open outcome for this goal, added when new; a replay of a resolved goal gets the
+    archived outcome back. For work Atlas started itself, a paused or stopped outcome sharing the
+    goal or a source comes back unchanged; an open item citing one of its sources raises
+    `SharesASource` unless `separate_from` names it, and one other work made or changed since this
+    work started raises `MadeMeanwhile`."""
     goal = _text(values.get("goal_key"), "goal_key", 200)
     if set(values) - _FIELDS - {"goal_key"}:
         raise ValueError("Use only defined outcome fields.")
@@ -299,7 +286,6 @@ def add(
                 values["done_when"],
                 values.get("next", ""),
                 values["waiting_on"],
-                # A paused or stopped outcome may come without a check time at all.
                 values.get("check_at"),
                 json.dumps(values.get("people", [])),
                 values.get("monitoring", "active"),
@@ -333,11 +319,9 @@ def change(
     stopped: list[str] | None = None,
     sources: SourceChange | None = None,
 ) -> Item:
-    """The item changed to `values`; with `resolution` it closes, and its cards, shown or still to
-    come, leave with it in the same transaction (`open_item_cards.leave_with`), the work it
-    stopped added to `stopped` for the caller to let go. The sources the run was started by join
-    the item's, except one `sources` takes off; the ones a 31st pushed out are added to
-    `sources`."""
+    """The item changed to `values`; with `resolution` it closes and its cards leave with it in the
+    same transaction, the work it stopped added to `stopped` for the caller to let go. The sources
+    a 31st pushed out are added to `sources`."""
     if set(values) - _FIELDS:
         raise ValueError(
             "Only current outcome fields can change; identity and creation stay fixed."
@@ -359,7 +343,7 @@ def change(
         candidate["source_refs"] = open_item_sources.normalize(offered)
         sources.pushed_out[:] = open_item_sources.pushed_out(offered)
         if resolution:
-            # A set, as for `monitoring` in `_validate`.
+            # A set, so a list from the model raises TypeError, which the tool reports.
             if resolution not in frozenset(OPEN_ITEMS.group("closed")):
                 raise ValueError("Choose fulfilled, dropped or not_applicable.")
             candidate["status"], candidate["check_at"] = resolution, None
@@ -420,8 +404,7 @@ def reopen(
     task_id: str,
     now: float,
 ) -> Item:
-    """A closed item open again as it was, with `values` changed: real new news about something
-    that was over (a reverted PR, a deal back). Its id and history stay."""
+    """A closed item open again as it was, with `values` changed; its id and history stay."""
     if set(values) - _FIELDS:
         raise ValueError(
             "Only current outcome fields can change; identity and creation stay fixed."
@@ -487,8 +470,8 @@ def _replayed(database: sqlite3.Connection, goal: str, refs: list[dict[str, str]
 def paused_sharing(
     database: sqlite3.Connection, refs: list[dict[str, str]], *, limit: int = 5
 ) -> list[Item]:
-    """Open outcomes the rep paused or stopped that cite one of these exact sources, oldest
-    first: what new evidence on that source must not restart."""
+    """Open outcomes the user paused or stopped that cite one of these exact sources, oldest
+    first."""
     found: dict[str, Item] = {}
     for ref in refs:
         for row in database.execute(
@@ -501,8 +484,7 @@ def paused_sharing(
 
 
 def cited_resources(database: sqlite3.Connection, connection_id: str, prefix: str) -> list[str]:
-    """The resources open outcomes cite on this connection that start with `prefix`, most
-    recently updated first, at most 100: targets to read, never authority to read them."""
+    """Most recently updated first, at most 100: targets to read, never authority to read them."""
     rows = database.execute(
         "SELECT DISTINCT json_extract(ref.value,'$.resource') FROM open_items AS item, "
         "json_each(item.sources_json) AS ref WHERE item.status='open' "
@@ -541,12 +523,6 @@ def _sharing(
     observed: list[dict[str, str]],
     separate_from: frozenset[str],
 ) -> list[tuple[Item, list[dict[str, str]]]]:
-    """The open items citing one of `refs` exactly (kind, account and id), each with the ones it
-    cites, oldest first: what work Atlas started itself writes onto instead of adding a second
-    item. People never match, and neither does a source naming a whole account or Mac (a
-    Connection assessment's start, `observations.WHOLE_CONNECTION`), which is about no one thing.
-    Left out: an item `separate_from` names, one the run already wrote (it has found it), and one
-    a distinct observed promise shares a conversation with."""
     from atlas.store import tasks
 
     found = {
@@ -563,10 +539,6 @@ def _sharing(
 def _made_meanwhile(
     database: sqlite3.Connection, task_id: str, separate_from: frozenset[str]
 ) -> list[Item]:
-    """The open items work other than the root task of `task_id` made or changed since that root
-    started, oldest first: two changes about one deal seconds apart each find no item when their
-    runs start, so the one adding second sees the other's first. Left out: an item
-    `separate_from` names, and one this work wrote or reached (it has seen it)."""
     from atlas.store import tasks
 
     task = tasks.find(database, task_id)
@@ -606,23 +578,20 @@ def _root_of(database: sqlite3.Connection, task_id: str) -> str:
 
 
 def citing(database: sqlite3.Connection, refs: list[dict[str, str]]) -> Item | None:
-    """The oldest open item citing one of `refs` exactly, as `_sharing` matches them: the item a
-    change about one of those sources belongs to before its run starts
-    (docs/adr/2026-11-15-one-run-per-open-item.md). None when no open item cites one."""
+    """The oldest open item citing one of `refs`; None when none does
+    (docs/adr/2026-11-15-one-run-per-open-item.md)."""
     found = [item for item, _ in _citing(database, refs, refs).values()]
     return min(found, key=lambda item: (item.created_at, item.id)) if found else None
 
 
 def citing_change(database: sqlite3.Connection, change: observations.Observation) -> Item | None:
-    """The oldest open item citing the change's own source exactly, as `citing` matches it; None
-    while none does."""
+    """The oldest open item citing the change's own source exactly; None while none does."""
     found = all_citing_change(database, change)
     return found[0] if found else None
 
 
 def all_citing_change(database: sqlite3.Connection, change: observations.Observation) -> list[Item]:
-    """Every open item citing the change's own source exactly (its email thread, document or
-    record, `open_item_sources.of_change`), oldest first."""
+    """Every open item citing the change's own source exactly, oldest first."""
     refs = open_item_sources.of_change(
         change.source, change.connection_id, change.resource, change.version, change.context
     )
@@ -633,9 +602,6 @@ def all_citing_change(database: sqlite3.Connection, change: observations.Observa
 def _citing(
     database: sqlite3.Connection, refs: list[dict[str, str]], observed: list[dict[str, str]]
 ) -> dict[str, tuple[Item, list[dict[str, str]]]]:
-    """The open items citing one of `refs` exactly, each with the ones it cites: never by a source
-    naming a whole account or Mac, nor one a distinct observed promise shares a conversation
-    with."""
     found: dict[str, tuple[Item, list[dict[str, str]]]] = {}
     for ref in refs:
         if ref["source"] in observations.WHOLE_CONNECTION:
@@ -673,9 +639,6 @@ def _record(
     now: float,
     before: Item | None = None,
 ) -> None:
-    """Keep the item's history entry; when its facts changed since `before` (closing or
-    reopening it changes its status; None: it is new), the card of the work that opened it checks
-    its money again."""
     from atlas.store import financial_refresh
 
     if item.origin_task_id and _facts(item) != (_facts(before) if before else None):
@@ -688,9 +651,7 @@ def _record(
 
 
 def _facts(item: Item) -> dict[str, Any]:
-    """What the item says about the work, as its block reads it. When and why Atlas looks next,
-    and whether it follows the item at all, are Atlas's own bookkeeping: a check that found
-    nothing new, or one that failed and tries again, changes only those, and no money with them
+    """Atlas's own bookkeeping is no fact, so it reruns no money check
     (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md)."""
     found = view(item)
     return {name: found[name] for name in _FACTS}
@@ -728,11 +689,8 @@ def _time_problem(value: object, now: float, *, active: bool) -> str | None:
 
 
 def _validate(values: dict[str, Any], now: float, *, evidence: str | None = None) -> None:
-    """Every problem with the fields at once, so one corrected call can succeed: live
-    2026-10-23 a chat retried an add five times, each refusal naming the next missing field."""
     open_item_sources.normalize(values.get("source_refs", []))
     problems = [_text_problem(values.get(name), name, 1000) for name in ("text", "done_when")]
-    # The next step is optional: OPEN_ITEMS.md carries Next check with its reason instead.
     if not isinstance(values.get("next", ""), str) or len(values.get("next", "")) > 1000:
         problems.append("Provide next as text, at most 1000 characters.")
     deadline = values.get("deadline")
@@ -757,11 +715,9 @@ def _validate(values: dict[str, Any], now: float, *, evidence: str | None = None
     ):
         problems.append("Provide at most 30 bounded people references.")
     monitoring = values.get("monitoring", "active")
-    # A set: a value that can't be in one (a list from the model) raises TypeError, which the
-    # tool reports.
+    # A set, so a list from the model raises TypeError, which the tool reports.
     if monitoring not in frozenset(OPEN_ITEM_MONITORING.states):
         problems.append("Choose active, paused or stopped monitoring.")
-    # An active item may wait for news with no check; a check it has must not have passed.
     if values.get("check_at") is not None:
         problems.append(
             _time_problem(
@@ -779,10 +735,8 @@ def _validate(values: dict[str, Any], now: float, *, evidence: str | None = None
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget every Open item, open or resolved, with its history, its check, its ties to the
-    routines made for it, its sources' coverage and the yeses that failed on its cards
-    (`failed_yeses`): the user's Forget everything. The check
-    routines themselves are the caller's to delete first (`open_item_checks.check_routines`)."""
+    """Forget every Open item and everything kept with it; the caller deletes the check routines
+    first (`open_item_checks.check_routines`)."""
     with transaction(database):
         for table in (
             "failed_yeses",

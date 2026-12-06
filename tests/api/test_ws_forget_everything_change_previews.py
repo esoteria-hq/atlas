@@ -1,8 +1,5 @@
 """Forget everything over /ws and the changes that started a routine's runs: each run keeps a
-preview of its change (the event's own data), and of each change that joined it before it began.
-Afterwards no finished run's preview is left anywhere, while a run still waiting to begin keeps
-its own and starts with them (.scratch/atlas-memory/issues/18-forget-everything-leaves-card-worth-
-research.md)."""
+preview of its change (the event's own data), and of each change that joined it before it began."""
 
 import time
 from contextlib import closing
@@ -17,7 +14,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import HANG_GUARD
 
 INSTRUCTION = "Look into the account each change names"
-# What each change said, in the order they came.
 SAID = (
     "Lena at Birch said the budget is 40k",
     "Omar at Fern wants the pilot moved to May",
@@ -32,7 +28,6 @@ def _a_runs_request(body: dict[str, Any]) -> bool:
 
 
 def _ingest(rpc: Rpc, routine: str, number: int) -> str:
-    """The change `number` reaches the routine; how it was admitted."""
     return str(
         rpc.call(
             "event.ingest",
@@ -46,7 +41,6 @@ def _ingest(rpc: Rpc, routine: str, number: int) -> str:
 
 
 def _runs(rpc: Rpc, routine: str) -> list[str]:
-    """Each of the routine's runs' status, newest first."""
     listed = rpc.call("routine.list")["routines"]
     return [run["status"] for run in next(r for r in listed if r["id"] == routine)["runs"]]
 
@@ -72,7 +66,6 @@ def test_forget_everything_leaves_no_finished_runs_change_and_a_waiting_run_star
     fake_openai.reply("Nothing to do.", when=_a_runs_request)
     assert _ingest(rpc, routine, 0) == "started"
     _until(lambda: _runs(rpc, routine) == ["completed"])
-    # Runs of a routine begin 5 minutes apart, so the next change waits and the one after joins it.
     assert _ingest(rpc, routine, 1) == "started"
     assert _ingest(rpc, routine, 2) == "attached"
     fake_openai.reply("Nothing to do.", when=_a_runs_request)
@@ -88,7 +81,6 @@ def test_forget_everything_leaves_no_finished_runs_change_and_a_waiting_run_star
     finished, waiting = SAID[:3], SAID[3:]
     assert {words: left[words] for words in finished} == {words: {} for words in finished}
     assert all(left[words] for words in waiting), left
-    # The waiting run begins with the change that started it and the one that joined it.
     fake_openai.reply("Nothing to do.", when=_a_runs_request)
     clock.now += timedelta(minutes=5)
     _until(lambda: any(all(w in str(body) for w in waiting) for body in fake_openai.requests))

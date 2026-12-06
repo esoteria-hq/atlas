@@ -1,8 +1,6 @@
-"""WebSearch and WebFetch through Atlas's Chrome, for a self-hosted Atlas with no web search key:
-a search opens DuckDuckGo's HTML results (which answer a plain browser with no key) and reads them
-with the browser's find; a page is opened and read as Markdown. Both ask through
-`ask_cloud_computer`, so the task's identity and the no-browser refusal hold as for every browser
-tool."""
+"""WebSearch and WebFetch through Atlas's Chrome, for a self-hosted Atlas with no web search key: a
+search opens DuckDuckGo's HTML results (which answer a plain browser with no key) and reads them
+with the browser's find; a page is opened and read as Markdown."""
 
 import asyncio
 import logging
@@ -17,7 +15,6 @@ from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer
 from atlas.tools.registry import ToolContext
 
 logger = logging.getLogger(__name__)
-# The only browser this module runs in: research offers it only on Atlas's Chrome.
 _BROWSER = "Atlas's Chrome"
 
 SEARCH_PAGE = "https://html.duckduckgo.com/html/"
@@ -30,9 +27,7 @@ _ELEMENT = re.compile(
     r'^\[\d+\] <[^>]+>(?: "(?P<text>.*?)")?(?: \{(?P<attrs>.*)\})? \(\d+ children\)$'
 )
 _ATTRIBUTE = re.compile(r'([\w-]+)="(.*?)"(?:, |$)')
-# The tab in front of each task's browser (`Asker.task_id`), held from opening a page until it is
-# read: a step's web reads run at the same time (`tool_batches.TOGETHER`) and the browser reads
-# only the page in front, so without it each read would get whichever page loaded last.
+# The browser reads only the page in front, and a step's web reads run at once.
 _FRONT_TABS: WeakValueDictionary[str | None, asyncio.Lock] = WeakValueDictionary()
 
 
@@ -121,8 +116,6 @@ def parsed(found: str) -> list[Result]:
 
 
 def _address(href: str) -> str | None:
-    """Where a result's link leads: the `uddg` DuckDuckGo's redirect carries, or the link itself
-    when it is a page elsewhere; None for an ad or anything but a web address."""
     parts = urlsplit(href)
     if parts.path == "/y.js":
         return None
@@ -133,7 +126,6 @@ def _address(href: str) -> str | None:
 
 
 def _front_tab(asker: Asker) -> asyncio.Lock:
-    """The hold on the tab in front of `asker`'s browser, kept while a read holds or waits on it."""
     tab = _FRONT_TABS.get(asker.task_id)
     if tab is None:
         tab = _FRONT_TABS[asker.task_id] = asyncio.Lock()

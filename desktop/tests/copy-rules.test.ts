@@ -1,7 +1,4 @@
-// Copy rules over what the app ships. Old Atlas's (its tests/copy_law.test.ts) over the renderer:
-// no em dashes, no spaced hyphen standing in for one, one ellipsis character, and no emoji. And over
-// the renderer and main alike: never "the rep". Comments aren't copy and are left out. Every file is
-// found by glob, so a new screen is covered the moment it exists.
+// Copy rules over what the app ships.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -16,12 +13,10 @@ function withoutComments(code: string): string {
     .replace(/\/\/.*$/gm, "");
 }
 
-/** A string that is only the empty-value glyph ("—", "— / —") is typography, not a sentence. */
 function withoutEmptyGlyphs(code: string): string {
   return code.replace(/(["'`])[\s/]*—[—\s/]*\1/g, "");
 }
 
-/** String contents only, with template expressions blanked: they're code, not copy. */
 function stringLiterals(code: string): string[] {
   return [...code.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`/g)].map((match) =>
     (match[1] ?? match[2] ?? match[3] ?? "").replace(/\$\{[^}]*\}/g, "\u0001"),

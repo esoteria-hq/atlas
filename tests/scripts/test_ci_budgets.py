@@ -16,8 +16,6 @@ BUDGETS = load()
 
 
 def job(name: str, setup: int, running: int, after: int = 3) -> dict[str, Any]:
-    """A finished job: `setup` s from its start to its checking step, which ran `running` s."""
-
     def at(seconds: int) -> str:
         return f"2026-11-22T00:{seconds // 60:02d}:{seconds % 60:02d}Z"
 
@@ -59,7 +57,6 @@ def test_a_failed_job_read_shows_the_api_error(tmp_path: Path) -> None:
 
 
 def test_the_cloud_workflows_machine_picker_checks_nothing_to_time() -> None:
-    # It runs on our machine and only picks where the cloud suite runs (merge run 47321840397).
     picker = job("cloud-computer / where", setup=8, running=4)
     picker["conclusion"] = "success"
     for step in picker["steps"]:
@@ -98,7 +95,6 @@ def test_a_slow_setup_is_named_too() -> None:
 
 
 def test_a_shard_on_our_own_machine_answers_to_its_own_budget() -> None:
-    # Its setup and its cores differ from Blacksmith's, so one budget would hide either's change.
     own = {
         **BUDGETS,
         "jobs": BUDGETS["jobs"]
@@ -187,8 +183,6 @@ def test_every_job_ci_yml_runs_has_a_budget() -> None:
         if isinstance(include, list) and include:
             names |= {named.replace("${{ matrix.name }}", entry["name"]) for entry in include}
         elif matrix:
-            # Planned by `changes`: a shard's name is its place among them, `(3/8)`, and says
-            # when it runs on our own machine.
             names |= {named.replace("${{ matrix.name }}", f"3/8{own}") for own in ("", OWN)}
         else:
             names.add(key)
@@ -198,8 +192,6 @@ def test_every_job_ci_yml_runs_has_a_budget() -> None:
 
 
 def test_the_brief_s_ceilings_are_budgets_or_named_targets() -> None:
-    # Setup under 15 s, lint and format under 1 s, typecheck under 5 s, a test shard under 30 s:
-    # each budget above one names it as its target, so the gap stays in the reviewed file.
     for name, budget in BUDGETS["jobs"].items():
         target = budget.get("target", {})
         assert budget["setup"] <= 15 or target.get("setup") == 15, name
@@ -218,7 +210,6 @@ def _format_budget() -> float:
 
 
 def _costing(seconds: float) -> list[str]:
-    """A command that spends `seconds` of CPU, a little past them."""
     spin = (
         "import time\nstart = time.process_time()\n"
         f"while time.process_time() - start < {seconds}: pass"
@@ -241,8 +232,6 @@ def test_a_check_over_its_budget_fails_on_ci_though_it_passed(
 def test_a_check_that_waits_past_its_budget_costs_no_more_and_passes(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # Merge-queue run 44975277827: on a slow runner every desktop check took about twice its
-    # usual time, and lint failed its budget without costing more. Waiting isn't cost.
     monkeypatch.setenv("CI", "true")
     budget = _format_budget()
     waits = [sys.executable, "-c", f"import time; time.sleep({budget + 0.3})"]

@@ -1,7 +1,4 @@
-// Nothing a yes changes or sends is folded (FIX-SPEC-R5 R38, bar 4.8): a finance change shows
-// every line; an invite keeps a rename, when, who, who is taken off, a place that moves and the
-// note's first line in sight; a Slack message keeps where it lands; and a field this revision
-// changed is in sight and marked, whatever the face folds.
+// Nothing a yes changes or sends is folded: what it pays for, books or sends stays in sight.
 import { render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
@@ -14,10 +11,8 @@ import { FinanceShown, PurchaseShown } from "../../src/renderer/app/approvals/Fi
 import { AppActionShown, CostEditor } from "../../src/renderer/app/approvals/CostCard";
 import { SlackShown } from "../../src/renderer/app/approvals/SlackCard";
 
-/** The connectors the window has read; undefined while they have not loaded. */
 const connectors: { now: Connector[] | undefined } = { now: undefined };
 
-/** What is in sight: a field drawn and not inside a closed Details. */
 const inSight = (label: string) => {
   const field = document.querySelector(`[data-field="${label}"]`);
   return !!field && !field.closest("[hidden]");
@@ -27,7 +22,6 @@ const folded = (label: string) => {
   return !!field && !!field.closest("[hidden]");
 };
 
-/** Every read answers nothing: these faces draw from the card alone. */
 const NO_READS = new Proxy({}, { get: () => async () => null }) as AtlasSources;
 const draw = (face: ReactElement) => {
   const client = new QueryClient();
@@ -93,7 +87,6 @@ describe("an invite", () => {
     expect(inSight("Notes")).toBe(true);
     expect(folded("Call")).toBe(true);
     expect(folded("Where")).toBe(true);
-    // A note that fits one line is drawn once.
     expect(screen.getAllByText("Walk through the expansion terms.")).toHaveLength(1);
   });
 
@@ -122,7 +115,6 @@ describe("an invite", () => {
   });
 
   it("keeps a field this revision changed in sight and marked, though the face folds it", () => {
-    // A new meeting (no `before`) whose place this revision changed: Where folds at rest.
     draw(<CalendarShown change={{ ...INVITE, before: null }} changed={["location"]} />);
     expect(inSight("Where")).toBe(true);
     expect(document.querySelector('[data-field="Where"] mark')).not.toBeNull();
@@ -132,7 +124,6 @@ describe("an invite", () => {
     const long =
       "Walk through the expansion terms, the 40 seats, the security review Priya asked for and the date the pilot converts.";
     draw(<CalendarShown change={{ ...INVITE, description: long }} />);
-    // R198: the line in sight is cut and ends in an ellipsis; its whole is its title and name.
     const shownLine = document.querySelector(`[title="${long}"]`) as HTMLElement;
     expect(shownLine.closest("[hidden]")).toBeNull();
     expect(shownLine).toHaveClass("line-clamp-1");
@@ -189,8 +180,6 @@ describe("a Slack message", () => {
   });
 });
 
-// R198 (F5): a fold may hide detail, never what the yes pays for, books or sends. With Details
-// closed, every "in sight" label is drawn and every "may fold" label is not.
 describe("what a spend or booking card may fold (R198)", () => {
   const SPEND = {
     app: "Apollo",

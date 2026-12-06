@@ -1,6 +1,5 @@
-// A waiting Quote card's months for its Atlas mailboxes (approval.quote_months, the card's 1, 3 and
-// 12 buttons): the engine prices the mailboxes, their domains and the total again, and the card
-// hears them as approval.update, as every client does; months it refuses come back as its words.
+// A waiting Quote card's months for its Atlas mailboxes; months the engine refuses come back as its
+// words.
 import { use, useState } from "react";
 import { reason } from "../../shared/engine-client";
 import { EngineContext } from "./engine-context";

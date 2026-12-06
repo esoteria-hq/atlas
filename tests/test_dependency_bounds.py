@@ -6,17 +6,14 @@ import tomllib
 from pathlib import Path
 
 PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
-# A version clause that stops at some release: below one, at most one, or exactly one.
 _UPPER = re.compile(r"(?:<|<=|==|~=)\s*[\w.*+!-]+")
 
 
 def unbounded(requirements: list[str]) -> list[str]:
-    """The requirements whose version clauses name no upper bound."""
     return [each for each in requirements if not _UPPER.search(each.split(";", 1)[0])]
 
 
 def _requirements() -> list[str]:
-    """The project's dependencies, its optional ones and its dependency groups'."""
     pyproject = tomllib.loads(PYPROJECT.read_text())
     project = pyproject["project"]
     groups = [

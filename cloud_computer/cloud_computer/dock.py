@@ -20,7 +20,6 @@ type DockApp = Literal["chrome", "terminal", "files", "editor", "document", "spr
 DOCK_APPS: tuple[str, ...] = get_args(DockApp.__value__)
 type Launch = Callable[[DockApp], Awaitable[None]]
 
-# The environment variable naming the launch socket, which the dock passes to its buttons.
 LAUNCH_SOCKET = "CLOUD_COMPUTER_LAUNCH_SOCKET"
 _LINE = 64
 
@@ -104,8 +103,6 @@ class Dock:
             env={**env, LAUNCH_SOCKET: str(self.socket)},
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
         )  # fmt: skip
-        # Before Chrome or any app exists, every tint2 window on this display is the dock's. A
-        # dock that never shows leaves the display working without one.
         for _ in range(50):
             found = await self._windows(env)
             if found:
@@ -126,7 +123,6 @@ class Dock:
 
     @staticmethod
     async def _windows(env: dict[str, str]) -> set[str]:
-        """The tint2 windows on the display, by id in the form `xprop` lists clients."""
         process = await asyncio.create_subprocess_exec(
             "/usr/bin/xdotool", "search", "--class", "tint2", env=env,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
@@ -136,7 +132,6 @@ class Dock:
 
 
 async def front_chrome(environment: dict[str, str]) -> None:
-    """Brings the task's Chrome to the front of its display."""
     await front_window(environment, "chrom")
 
 

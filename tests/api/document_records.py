@@ -1,6 +1,4 @@
-"""What Atlas wrote, recorded for the Documents tests the way the engine records it: a piece of work
-in a session of its own, a file it published (sent to the user, unless a test says it was a draft
-on the way), a routine's run, and a brief edition with the reads its run made."""
+"""What Atlas wrote, recorded for the Documents tests the way the engine records it."""
 
 import hashlib
 import json

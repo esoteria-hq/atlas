@@ -1,8 +1,5 @@
-"""Where a login has no systemd user session (a Docker container, WSL without systemd, another
-init), scripts/install.sh starts the engine and Atlas's Chrome itself: each in a session of its own
-that outlives the installer, started again by a rerun, by a desktop's login entry and by a command
-the next steps name, and stopped by --uninstall. The test computer is install_harness.py's, its
-systemctl answering as a container's does."""
+"""Where a login has no systemd user session, scripts/install.sh starts the engine and Atlas's
+Chrome itself."""
 
 import os
 import shlex
@@ -25,7 +22,6 @@ from tests.waits import HANG_GUARD, until
 
 @pytest.fixture
 def linux(tmp_path: Path) -> Iterator[Computer]:
-    """A Linux computer whose systemctl finds no systemd."""
     machine = computer(tmp_path)
     machine.env["NO_SYSTEMD"] = "1"
     yield machine
@@ -37,12 +33,10 @@ def autostart(linux: Computer) -> Path:
 
 
 def start_command(linux: Computer) -> list[str]:
-    """The command the next steps and the login entry start Atlas with."""
     return [str(linux.install_dir / "atlas-service"), "start"]
 
 
 def started(linux: Computer, name: str) -> int:
-    """The one start of `name` that runs, once it has written itself down."""
     [pid] = until(lambda: linux.running(name))
     return pid
 
@@ -109,8 +103,6 @@ def test_uninstall_stops_them_and_removes_what_starts_them_at_login(linux: Compu
 def test_where_nothing_reaps_a_stopped_process_uninstall_ends_once_only_zombies_are_left(
     linux: Computer,
 ) -> None:
-    """A container started with `sleep infinity` leaves every stopped process a zombie, and its
-    uninstall waited 130 s per service for them to go (2026-12-03, 265 s)."""
     finished = linux.install_where_nothing_reaps(
         ["--from", str(linux.source), "--no-app"], ["--uninstall"]
     )

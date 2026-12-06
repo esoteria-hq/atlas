@@ -1,9 +1,5 @@
-// An email or Slack draft card's approval menu, "Needs approval ▾" at the left of its
-// keys (`.scratch/card-parity/issues/07-draft-card.md`; words from the design page): Allow these
-// recipients rides with the user's Send and is added to the Allow rules only once the send went,
-// the card saying which; Send without a draft turns the account's drafts off and leaves this card
-// waiting; Manage rules opens Settings. A card a block brought the user says no Auto Review reason,
-// and one the user's own Ask first rule paused has no menu.
+// An email or Slack draft card's approval menu: Allow these recipients, Send without a draft,
+// Manage rules.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -121,7 +117,6 @@ describe("a draft card's Needs approval menu", () => {
     expect(
       within(card()).getByRole("region", { name: "Adding to your Allow rules" }),
     ).toHaveTextContent(RULE);
-    // Nothing is saved by choosing it.
     expect(engine.autoReview.rules).toEqual([]);
     expect(engine.draftModes.rulesSaved).toEqual([]);
 
@@ -201,7 +196,6 @@ describe("a draft card's Needs approval menu", () => {
 
     const many = Array.from({ length: 10 }, (_, n) => `guest${n}@acme.com`).join(", ");
     await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
-    // Pasted: typed, its 170 keys each drew the card again, over a second of the test's five.
     await user.click(within(card()).getByRole("combobox", { name: "Cc" }));
     await user.paste(many);
 
@@ -265,7 +259,6 @@ describe("why a draft card waits", () => {
       paused_by_rule: ask,
     });
 
-    // Said once, in its rule box (`paused-by-rule.test.tsx`), never as a line of its own.
     expect(
       within(card()).getByRole("region", { name: "Paused by your Ask first rule" }),
     ).toHaveTextContent(ask);

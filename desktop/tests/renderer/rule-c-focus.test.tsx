@@ -79,7 +79,6 @@ it("C.4: Settings' arrows move the pane with them; ArrowRight goes into the pane
   await user.keyboard("{ArrowDown}");
   const second = document.activeElement;
   const name = second?.textContent?.trim() ?? "";
-  // The pane follows the arrow, with no Return, and the keyboard stays on the section.
   await waitFor(() => expect(screen.getByRole("region", { name })).toBeInTheDocument());
   expect(document.activeElement).toBe(second);
   await user.keyboard("{ArrowRight}");

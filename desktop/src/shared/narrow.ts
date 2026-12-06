@@ -1,5 +1,5 @@
-// Narrowing outside data from unknown: what the desktop kept (localStorage, the page copy, files
-// in ~/.atlas, possibly written by an older app) or read from a process, checked before trusted.
+// Narrowing outside data (kept files, the page copy, a process's output) from unknown before it's
+// trusted.
 
 /** A plain object whose fields are still unknown; arrays and functions are not records. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,7 +28,6 @@ export function isStringOrNull(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }
 
-/** A number that is neither NaN nor infinite. */
 export function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -37,7 +36,6 @@ export function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-/** An optional field: absent, or present and passing its check. */
 export function isOptional(value: unknown, check: (present: unknown) => boolean): boolean {
   return value === undefined || check(value);
 }

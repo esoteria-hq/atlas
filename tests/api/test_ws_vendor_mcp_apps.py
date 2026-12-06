@@ -1,13 +1,4 @@
-"""The 13 apps reached through their own MCP servers (`.scratch/vendor-mcp-apps/spec.md`): each
-switched on signs in on its own page as its live metadata lays it out, naming the resource its
-metadata names (Calendly's and Miro's with a closing slash, Airtable's and Gamma's their host);
-Asana's as Esoteria's app, which its server alone knows, its secret never kept in the profile;
-Dropbox's as Esoteria's app too, asking to stay signed in so its short tokens refresh, and signed
-out by its access token as bearer; Canva's as Esoteria's app at its Developer Portal address, each
-of its refresh tokens working once;
-Atlassian's server is asked for every tool by name; Todoist says who signed in; Gamma's sharing
-options are never offered or sent; each one's deletes, admin and the rest of its never-list are
-refused by name with nothing sent; and the two switched off can't be connected."""
+"""The 13 apps reached through their own MCP servers."""
 
 import json
 from datetime import timedelta
@@ -37,7 +28,6 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
 @pytest.mark.parametrize(
     ("app", "page", "scopes", "resource"),
     [
-        # Atlassian's v2 server, asked only Jira's and Confluence's reads, writes and searches.
         (
             "atlassian",
             "https://auth.atlassian.com/authorize",
@@ -236,7 +226,6 @@ def test_todoist_says_who_signed_in(
 def todoist(
     rpc: Rpc, browser: TestClient, fake_vendor_mcp_apps: dict[str, FakeMcpVendor]
 ) -> FakeMcpVendor:
-    """Priya's Todoist, connected, its server listing a read and a change of Todoist's."""
     fake = fake_vendor_mcp_apps["todoist"]
     fake.add_tool("find-tasks", {"tasks": [{"id": "t_9", "content": "Send Acme the deck"}]})
     fake.add_tool("add-tasks", {"tasks": [{"id": "t_10", "content": "Call Priya"}]})
@@ -271,7 +260,6 @@ def test_a_todoist_read_runs_at_once_and_its_change_waits_on_the_usual_gate(
 def gamma(
     rpc: Rpc, browser: TestClient, fake_vendor_mcp_apps: dict[str, FakeMcpVendor]
 ) -> FakeMcpVendor:
-    """Priya's Gamma, connected, its server listing its generate and a read."""
     fake = fake_vendor_mcp_apps["gamma"]
     serve_gamma_tools(fake)
     connect_app(rpc, browser, fake, PRIYA)
@@ -317,8 +305,6 @@ def test_a_gamma_call_with_sharing_options_is_refused_with_nothing_sent(
     assert rpc.call("approval.list")["cards"] == []
 
 
-# Each app's tools that delete, archive, administer, reach everyone, run anything by name, or
-# spend credits it isn't asked for (`.scratch/vendor-mcp-apps/research/`, 2026-10-15).
 NEVER_RUN = [
     ("atlassian", "Atlassian", "deleteJiraIssue"),
     ("atlassian", "Atlassian", "executeDestructive"),
@@ -352,8 +338,6 @@ def test_each_apps_deletes_admin_and_run_anything_tools_are_refused_by_name_with
 ) -> None:
     result, step = run_tool(fake_openai, rpc, "RunAppAction", {"app": app, "action": action})
 
-    # A name that says it deletes is refused in Atlas's words for every app; the rest by the
-    # app's own never-list.
     assert "Atlas never" in result["error"] and f"{name}'s {action}" in result["error"]
     assert result["error"].endswith(f"Tell the user they can do it in {name} themselves.")
     assert step["ok"] is False

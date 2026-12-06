@@ -1,6 +1,4 @@
-// The two tells (FIX-SPEC-PILL P12): inside Atlas the lit card's light answers the key for as long
-// as it is down (the window is told down, then up); over another app it never is, and the ring is
-// two hairlines with no glow and no cyan.
+// The two tells of a held key: the lit card's light inside Atlas, the ring over another app.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FADE_MS, HOLD_MS, RING_PAGE } from "../../src/main/compose/capture-ring";
 import { composeHarness } from "./compose-harness";

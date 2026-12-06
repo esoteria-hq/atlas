@@ -1,7 +1,5 @@
-"""What the memory and Rolodex hand-over tests share (tests/api/test_memory_rolodex_handovers_*.py):
-the engine's work for them, the user's Google connected and read back, Priya's pricing thread and
-the user's reply, the hourly reading that reads it, and the upkeep's calls and what memory holds
-after."""
+"""What the memory and Rolodex hand-over tests share
+(tests/api/test_memory_rolodex_handovers_*.py)."""
 
 import json
 import time

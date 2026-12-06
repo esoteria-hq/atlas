@@ -53,9 +53,6 @@ def asks(words: str) -> Callable[[dict[str, Any]], bool]:
 
 
 def one_place(rpc: Rpc, fake: FakeOpenAI, clock: MovableClock, due: int = 9) -> Hold:
-    """Work for one place at once, taken by a turn in another chat held at its model call, just
-    before the check is due (at the hour `due`): moving the clock past its 60-second lease would
-    give it back."""
     clock.now = at(due) - timedelta(seconds=20)
     settings = paths.config_file().read_text() if paths.config_file().exists() else ""
     paths.config_file().write_text(settings + "execution:\n  active_tasks: 1\n")
@@ -150,9 +147,6 @@ def _set(task_id: str, change: str, *values: str) -> None:
 def test_a_chat_paused_on_a_card_that_holds_its_turn_holds_the_check_until_they_decide(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """A card whose yes carries the turn's work on keeps that turn waiting on it
-    (`action_reviews.carries_on_waiting`): here the Auto Review card of a call that runs only in
-    Atlas's run (a skill saved). Allow carries the turn on to its end, and the Comeback after."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     review(fake_openai, blocked(BLOCKED, "Let Atlas save its own skills"))
@@ -181,8 +175,6 @@ def test_a_chat_paused_on_a_card_that_holds_its_turn_holds_the_check_until_they_
 def test_a_chat_waiting_on_a_sign_in_holds_the_check_until_it_is_done(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The chat's turn waits on a sign-in, as the engine leaves it; the sign-in done ends that
-    turn."""
     config.save_rep_timezone("UTC")
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())
     [turn] = turns_in(session)

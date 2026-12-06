@@ -1,4 +1,4 @@
-"""Profile defaults for the Rolodex's readings (.scratch/rolodex-wiki/spec.md, Reading)."""
+"""Profile defaults for the Rolodex's readings."""
 
 from dataclasses import dataclass
 

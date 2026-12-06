@@ -1,6 +1,4 @@
-"""GitHub through GitHub's own MCP server, on the user's one GitHub sign-in: reads of the picked
-Repositories run at once, and nothing reaches GitHub for a Repository the user didn't pick, a tool
-Atlas never runs, or one its sheet doesn't know (`.scratch/github-mcp/spec.md`)."""
+"""GitHub through GitHub's own MCP server, on the user's one GitHub sign-in."""
 
 from collections.abc import Generator
 from typing import Any
@@ -29,7 +27,6 @@ def github() -> FakeGitHub:
 
 @pytest.fixture
 def rpc(fake_openai: FakeOpenAI, github: FakeGitHub) -> Generator[Rpc]:
-    """The engine with GitHub connected and acme/private picked (acme/other is not)."""
     app = create_app(
         openai=fake_openai.client(), providers=Providers(github.provider()), learn_your_voice=False
     )
@@ -68,7 +65,6 @@ def test_a_file_in_a_picked_repository_is_read_at_once_through_githubs_mcp(
 
 
 def read(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    """What a call of GitHub's `action` with `arguments` gave the model."""
     return run_tool(
         fake_openai,
         rpc,
@@ -115,7 +111,6 @@ def test_a_search_names_only_picked_repositories_or_is_refused(
 @pytest.mark.parametrize(
     "query",
     [
-        # Each would search beyond the picked Repository.
         "secret -repo:acme/other",
         "secret repo:acme/private OR org:evil",
         "secret repo:acme/private user:someone",
@@ -139,12 +134,10 @@ def test_a_search_that_could_reach_beyond_the_picks_is_refused(
         ("update_pull_request_branch", {"owner": "acme", "repo": "private", "pullNumber": 3}),
         ("actions_run_trigger", {"method": "run_workflow", "owner": "acme", "repo": "private"}),
         ("delete_repository", {"owner": "acme", "repo": "private"}),
-        # Its sub-issue can be any issue the user can reach, picked or not.
         (
             "sub_issue_write",
             {"method": "add", "owner": "acme", "repo": "private", "sub_issue_id": 7},
         ),
-        # A tool GitHub added that the sheet doesn't name.
         ("create_gist", {"content": "x"}),
     ],
 )
@@ -180,15 +173,12 @@ def test_search_offers_githubs_reads_but_never_what_atlas_never_runs(
             {"path": "README.md", "content": "# Acme", "message": "m", "branch": "atlas/title"},
         ),
         ("push_files", {"branch": "atlas/title", "message": "m", "files": [{"path": "a.py"}]}),
-        # GitHub's own delete_file, never Atlas's old file delete of that name (now DeleteFile).
         ("delete_file", {"path": "old.py", "message": "m", "branch": "atlas/tidy"}),
     ],
 )
 def test_atlas_never_writes_a_repositorys_files_and_sends_the_change_to_a_coding_job(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub, action: str, arguments: Json
 ) -> None:
-    """The rule: "There is no inline tool that commits files … any change to repository
-    contents, however small, goes through a cloud agent" (source-control SKILL.md, line 13)."""
     result = read(fake_openai, rpc, action, {"owner": "acme", "repo": "private", **arguments})
 
     assert result["error"] == (
@@ -206,8 +196,6 @@ def test_atlas_never_writes_a_repositorys_files_and_sends_the_change_to_a_coding
 
 
 def change(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    """What a call of GitHub's `action` with `arguments` gave the model, in a request the user
-    made, so a change Atlas may make without a click runs."""
     return read(fake_openai, rpc, action, arguments)
 
 
@@ -259,8 +247,6 @@ def test_atlas_never_makes_a_branch_but_its_own(
 def test_a_branch_of_atlass_own_for_a_coding_job_is_made_without_a_click(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub
 ) -> None:
-    """The one exception: "On GitHub, `create_branch` is the one exception, for giving an
-    agent a branch to work on" (source-control SKILL.md, line 13)."""
     branch = {"owner": "acme", "repo": "private", "branch": "atlas/fix-typo", "from_branch": "main"}
 
     change(fake_openai, rpc, "create_branch", branch)
@@ -329,10 +315,8 @@ def test_a_pull_request_from_a_branch_that_isnt_atlass_own_is_refused(
     ("author", "waits"),
     [
         ({"login": "octocat", "id": 42}, False),
-        # The user renamed their login since connecting: still theirs, by GitHub's id.
         ({"login": "octocat-renamed", "id": 42}, False),
         ({"login": "sasha", "id": 77}, True),
-        # Someone else took the user's old login.
         ({"login": "octocat", "id": 99}, True),
     ],
 )

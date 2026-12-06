@@ -1,9 +1,5 @@
 """`atlas connect`: the connect code of the Atlas on this computer, which the app on another
-computer takes in Settings › Where Atlas runs, with how that computer reaches this engine.
-
-A code is `atlas1_` and the base64url of client.json's own two fields, so the app writes what it
-reads. The token is the one the app on this computer holds, never a new one, so nothing already
-connected is signed out."""
+computer takes in Settings › Where Atlas runs, with how that computer reaches this engine."""
 
 import base64
 import json

@@ -1,8 +1,6 @@
 // One window's picture by `screencapture -l` and its window id, as JPEG: scaled to a 1400 px longest edge, or drawn into the app-* canvas.
-//
-// The macOS 13 target rules out the in-process APIs: CGWindowListCreateImage is obsoleted in the
-// macOS 15 SDK, and ScreenCaptureKit's one-shot SCScreenshotManager needs macOS 14. A capture by
-// window id holds that window only, so nothing above it (the capsule) is in the picture.
+// CGWindowListCreateImage is obsoleted in the macOS 15 SDK and SCScreenshotManager needs macOS 14; a
+// capture by window id holds that window only, so the capsule above it is never in the picture.
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -13,8 +11,8 @@ enum WindowPicture {
     private static let jpegQuality = 0.8
     private static let captureTimeout: DispatchTimeInterval = .seconds(5)
 
-    /// The window server's id for the window Accessibility chose, matched by owner and frame:
-    /// both read global top-left points (old Atlas ADR-762). Needs no grant.
+    /// The window server's id for the window Accessibility chose, matched by owner and frame: both
+    /// read global top-left points. Needs no grant.
     static func windowNumber(pid: pid_t, frame: CGRect) -> CGWindowID? {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
@@ -60,7 +58,6 @@ enum WindowPicture {
         }
     }
 
-    /// PNG first so the picture is compressed once, as the JPEG `read` makes of it.
     private static func png(of window: CGWindowID, then read: (URL) -> Data?) -> Data? {
         let file = FileManager.default.temporaryDirectory
             .appendingPathComponent("atlas-capture-\(UUID().uuidString).png")

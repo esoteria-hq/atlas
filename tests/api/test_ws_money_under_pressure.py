@@ -1,11 +1,5 @@
-"""The Atlas balance stays right when things go wrong or happen at once, at the engine's socket with
-the fake Blitz holding, cutting off and failing calls: Subagents of the task share its Sales
-quote's hold and together never look up more than it covers; a lookup whose answer was lost is
-never charged and is asked once more; Pay pressed while Atlas is still replying waits for the
-reply and the work still runs before the quote settles; Stop or a failure settles the quote,
-keeping what was charged and saying the work stopped; and work past the quote stops for a new
-quote, refusing which keeps what was found. (Two quotes at once and charges racing settlement are
-the ledger's: `tests/store/test_atlas_balance.py`.)"""
+"""The Atlas balance stays right when things go wrong or happen at once, at the engine's socket
+with the fake Blitz holding, cutting off and failing calls."""
 
 import time
 from collections.abc import Callable
@@ -55,7 +49,6 @@ ASK = "Find the work emails of these people"
 
 @pytest.fixture(autouse=True)
 def switched_on(monkeypatch: pytest.MonkeyPatch, fake_blitz: FakeBlitz) -> None:
-    """The server holds Esoteria's Blitz key and its price list; Blitz knows everyone's email."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list()
     for n, person in enumerate(PEOPLE, 1):
@@ -108,7 +101,6 @@ def test_subagents_share_the_quote_and_together_never_look_up_more_than_it_cover
 
     decide(rpc, card, "approve")
     first.wait_reached()
-    # While one Subagent waits for its first answer, the other looks up what the quote has left.
     wait_until(lambda: len(fake_blitz.requests) >= 3)
     first.release()
     replied(rpc, session_id, "Two subagents are finding them.")
@@ -236,13 +228,11 @@ def test_stop_settles_the_quote_keeping_what_was_charged_and_the_receipt_says_it
 
     [task] = rpc.call("task.list", {"session_id": session_id})["tasks"]
     assert rpc.call("task.stop", {"task_id": task["id"]})["accepted"]
-    # A recovery look later, the quote still waits for the lookup under way.
     time.sleep(0.7)
     assert rpc.call("balance.read")["held_micro_usd"] == 10_000
     third.release()
 
     receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
-    # The lookup under way when the rep pressed Stop is kept; nothing is asked after it.
     assert len(fake_blitz.looked_up) == 3
     assert receipt["stopped"] is True
     assert [(line["found"], line["quoted"]) for line in receipt["lines"]] == [(3, 6)]
@@ -361,7 +351,6 @@ def test_a_lookup_the_last_process_was_asking_when_it_ended_is_uncharged_and_hol
         fake_openai.reply("Looking them up.", working)
         decide(Rpc(socket), card, "approve")
         working.wait_reached()
-        # The process ends hard while one lookup inside the quote waits for Blitz's answer.
         with closing(connect()) as database:
             task = tasks.current(database, session_id)
             assert task is not None
@@ -383,7 +372,6 @@ def test_a_lookup_the_last_process_was_asking_when_it_ended_is_uncharged_and_hol
                 and settled.outcome.get("receipt")
             )
 
-    # The task carries on at the next start, even if no desktop connects until it finishes.
     with engine() as client:
         if connect_after_completion:
             wait_until(recovered)

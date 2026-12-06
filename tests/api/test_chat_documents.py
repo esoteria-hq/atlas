@@ -1,8 +1,4 @@
-"""A document Atlas made in one of the user's chats and sent the user is in Documents
-(`.scratch/documents/spec.md`): a PDF, Office, Markdown, text or web-page file, never a picture or
-media nor a draft made on the way, read from the moment it is sent, the newest copy of a name per
-chat only, listed thirty days and never deleted. Work that isn't one of the user's chats (Compose,
-a page's ask, a brief's own session, an event) adds none."""
+"""A document Atlas made in one of the user's chats and sent the user is in Documents."""
 
 import uuid
 from contextlib import closing
@@ -33,8 +29,6 @@ def test_a_document_atlas_made_in_a_chat_is_listed_read_with_its_chats_name(
     plan = published(chat, "Territory plan.docx", MADE)
     picture = published(chat, "Chart.png", MADE)
     data = published(chat, "Seasons.json", MADE)
-    # A CSV the user asked for is a table to read, as a spreadsheet is (live 2026-11-03 a chat's
-    # Rolodex CSV was missing from Documents).
     table = published(chat, "Rolodex people.csv", MADE)
     shown = listed(rpc)
     assert page in shown and plan in shown and table in shown
@@ -89,9 +83,6 @@ def test_only_the_newest_copy_of_a_name_from_one_chat_is_listed(
 def test_only_the_files_a_chat_sent_the_user_are_listed_never_its_drafts_on_the_way(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    """Live 2026-11-07 (results-E, E032): one "one-page PDF" ask left 22 trial files in Documents,
-    a Subagent's among them, and the line said the user had read them all. Scratch work stays
-    in the task's workspace, and only what it delivers is copied."""
     clock.now = MADE
     chat = work("chat", "Acme one-pager", MADE)
     probes = [published(chat, f"probe-{n}.pdf", MADE, sent=False) for n in "abc"]
@@ -112,8 +103,6 @@ def test_only_the_files_a_chat_sent_the_user_are_listed_never_its_drafts_on_the_
 def test_a_doc_or_canvas_a_chat_makes_shows_there_by_itself_and_is_listed(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    """A Doc's or a Canvas's card shows in its chat as it is made, with no message to carry it;
-    a Subagent's stays its own until the chat sends it."""
     clock.now = MADE
     chat = work("chat", "Account plans", MADE)
     page = published(chat, "Acme plan" + published_files.CANVAS, MADE, sent=False)
@@ -131,9 +120,9 @@ def test_a_chat_document_is_listed_thirty_days_and_still_opens_after(
     config.save_rep_timezone("Asia/Kolkata")
     clock.now = MADE
     plan = published(work("chat", "Planning", MADE), "Territory plan.pdf", MADE)
-    clock.now = datetime(2026, 11, 7, 18, 0, tzinfo=UTC)  # 7 Nov, 23:30 in Kolkata: day 30
+    clock.now = datetime(2026, 11, 7, 18, 0, tzinfo=UTC)
     assert plan in listed(rpc)
-    clock.now = datetime(2026, 11, 7, 18, 31, tzinfo=UTC)  # 8 Nov in Kolkata
+    clock.now = datetime(2026, 11, 7, 18, 31, tzinfo=UTC)
     assert plan not in listed(rpc)
     opened = rpc.call("document.get", {"id": plan})["document"]
     assert (opened["kind"], opened["file_id"]) == ("document", plan)

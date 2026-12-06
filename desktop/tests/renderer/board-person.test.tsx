@@ -1,5 +1,5 @@
-// Person and vendor tiles (FIX-SPEC-AREAS 4.2, 6): Sales' people and Operations' vendors in their
-// order, each drawn with the Rolodex's own initials, money words and last-touch words.
+// Person and vendor tiles: Sales' people and Operations' vendors, with the Rolodex's initials and
+// words.
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -127,7 +127,6 @@ describe("a person tile", () => {
     const { container } = draw(<PersonTile entry={entry} now={NOW} onOpen={() => {}} />);
     const tile = screen.getByRole("button", { name: "Sarah Chen" });
     expect(tile).toHaveTextContent(`VP Eng · Wingtip${touchWords(entry, NOW)}`);
-    // At rest, so not again in the raised caption.
     fireEvent.focus(tile);
     expect(container.querySelector("[data-tile-caption]")).toHaveTextContent("");
   });
@@ -138,7 +137,6 @@ describe("a person tile", () => {
     const tile = screen.getByRole("button", { name: "Dana Ortiz" });
     expect(tile).toHaveTextContent("Waiting on you");
     expect(tile).not.toHaveTextContent(touchWords(entry, NOW));
-    // Keyboard focus raises it (8.3 H14: keyboard-led, the tile holding focus).
     document.documentElement.dataset.keyboard = "";
     fireEvent.focus(tile);
     expect(container.querySelector("[data-tile-caption]")).toHaveTextContent(

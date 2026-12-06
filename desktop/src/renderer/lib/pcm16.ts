@@ -17,7 +17,6 @@ export class Pcm16Chunker {
     }
   }
 
-  /** Sends what's left: the last words of a take live in this tail. */
   flush(): void {
     if (this.samples.length > 0) this.emit(this.samples.splice(0));
   }

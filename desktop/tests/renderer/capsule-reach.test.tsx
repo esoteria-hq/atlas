@@ -1,5 +1,5 @@
-// A card while Atlas is out of reach (FIX-SPEC-PILL-2 P-R202): its keys wait in place as the
-// window's main keys do, nothing is invited, and its line and live words say why.
+// A card while Atlas is out of reach: its keys wait in place, nothing is invited, and its line says
+// why.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { spokenFor } from "../../src/renderer/app/capsule/Capsule";

@@ -1,5 +1,4 @@
-// The command menu's Made group (FIX-SPEC-R6 S18, PO): five pieces at most, newest first, found by
-// name or what was asked, read from what the window holds; Return opens the piece on Make.
+// The command menu's Made group.
 import { QueryClient } from "@tanstack/react-query";
 import { expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";

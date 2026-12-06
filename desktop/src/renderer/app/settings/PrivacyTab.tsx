@@ -1,9 +1,5 @@
-// Settings' Privacy (old Atlas apps/desktop/src/renderer/views/atlas/SettingsTabs.tsx `PrivacyTab`,
-// SettingsData.ts's export and forget): Your data, where What Atlas knows and What Atlas
-// did open, and the user's two doors to it: Export everything, every session and their memory as
-// one file in Downloads, and Forget everything, behind a confirm that says what goes and what
-// stays; then, on a Mac or a PC, the Glances switch (MacPermissions.tsx). An Atlas that keeps no settings
-// has neither door.
+// Settings' Privacy: Your data, Export everything and Forget everything, then the Glances switch.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsTabs.tsx `PrivacyTab`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { RPC_ERROR_CODES } from "../../../contract/generated";
@@ -28,8 +24,6 @@ export function PrivacyTab() {
     <SettingsFrame tab="privacy">
       <Group title="Your data">
         <ul className={ROWS}>
-          {/* What Atlas knows and what it did are on by default and kept out of the rail; here is
-              where to look, correct or forget. */}
           <Row anchor="what-atlas-knows" title="What Atlas knows">
             <Button size="sm" variant="quiet" onClick={() => navigator.go("memory")}>
               Open
@@ -48,7 +42,6 @@ export function PrivacyTab() {
   );
 }
 
-/** Export and Forget everything, one at a time, each saying what it did. */
 function DataDoors() {
   const offline = useOffline();
   const [asking, setAsking] = useState(false);
@@ -108,7 +101,6 @@ function DataDoors() {
   );
 }
 
-/** Builds the export and saves it to Downloads as `name`, saying how that went. */
 async function downloadExport(exportData: () => Promise<Uint8Array>, name: string) {
   const bytes = await exportData().catch(() => null);
   if (!bytes) toast("Atlas could not build the export. Nothing was downloaded.");
@@ -134,7 +126,6 @@ function useExportAndForget(forgotten: () => void) {
     const done = await attempt(
       sources.forgetEverything().then((r) => {
         forgotten();
-        // Every page and the rail read again: what they showed is gone.
         void queries.invalidateQueries();
         sessions.refresh();
         const kept = r.kept_left_out;
@@ -152,12 +143,10 @@ function useExportAndForget(forgotten: () => void) {
   return { busy, exportAll, forgetAll };
 }
 
-/** What a Forget everything that didn't answer says. Nothing was deleted only when Atlas was never
- * asked, or the engine knows nothing changed: turned down before it began (`NOTHING_CHANGED`,
- * with its reason) or, said again under its key, before a restart (`INVALID_PARAMS`). Any other
- * failure may have deleted some or all of it (ESO-213), and pressing again finishes it, by the
- * request-key rule (docs/adr/2026-11-09-one-request-key-per-user-intent.md). Done before, the
- * Client's own words say so (`failureWords`). */
+/**
+ * A Forget everything that didn't answer; pressing again finishes it
+ * (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
+ */
 function notForgotten(error: unknown): string {
   if (error instanceof NotSentError || error instanceof ForgetNotAsked) return NOTHING_DELETED;
   if (!(error instanceof EngineError)) return PARTLY;

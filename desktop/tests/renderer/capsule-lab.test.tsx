@@ -1,10 +1,9 @@
-// The capsule lab (FIX-SPEC-PILL P0) never reaches a real microphone: the capsule mounts only once
-// the lab's tone has replaced getUserMedia, and the stand-in bridge records what the capsule sends.
+// The capsule lab never reaches a real microphone: the capsule mounts once its tone replaces
+// getUserMedia.
 import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gainFor, installLab, mountCapsule, standInInstalled } from "../lab/lab-stand-ins";
 
-/** The browser's own getUserMedia, as a page has it before the lab steps in. */
 function browsersOwn(): ReturnType<typeof vi.fn> {
   const own = vi.fn(async () => {
     throw new Error("a real microphone was asked for");
@@ -46,7 +45,6 @@ describe("the capsule lab", () => {
   });
 
   it("sets the tone so the wave reads the level asked for", () => {
-    // lib/level.ts reads a sine's rms (amplitude over root 2) times 4.
     expect(((gainFor(0.6) / Math.SQRT2) * 4).toFixed(3)).toBe("0.600");
     expect(gainFor(2)).toBe(gainFor(1));
   });

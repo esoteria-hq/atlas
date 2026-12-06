@@ -1,10 +1,4 @@
-// A Canvas in the side pane (.scratch/files-and-documents/issues/16 and 17): its newest version,
-// read again while it is open so a follow-up's or a routine's rewrite replaces it, drawn
-// by the kit in a sealed frame (main/canvas-frames.ts) in the app's theme. The frame's sandbox
-// lets its scripts run without Atlas's window, socket or `window.atlas`, and its page loads
-// nothing from anywhere; what the Canvas says back (a reply, a picked place) arrives as a message
-// from this frame alone. The frame is drawn ahead or kept a while after (kept-canvas-frames.tsx),
-// and a page's outline stands in until it has drawn.
+// A Canvas in the side pane, drawn by the kit in a sealed frame (main/canvas-frames.ts).
 import { useQuery } from "@tanstack/react-query";
 import { use, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -20,7 +14,6 @@ import { LiveBar, useLiveSources } from "./canvas-live";
 import { canvasQuery, type Drawing, useCanvasFrames } from "./kept-canvas-frames";
 import { PaneTools } from "../side-pane/pane-tools";
 
-/** How often an open Canvas is read again for a newer version. */
 export const FOLLOW_MS = 15_000;
 
 export function CanvasFrame({ file }: { file: OpenFile }) {
@@ -33,8 +26,6 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
     refetchInterval: (query) => (query.state.status === "error" ? false : FOLLOW_MS),
   });
   const shown = canvas.data;
-  // The frame drawn ahead when there is one (kept-canvas-frames.tsx), shown in the pane's first
-  // render; else a new one.
   const drawn = useQuery({
     queryKey: ["canvas-drawing", shown?.canvas_id, shown?.file_id, theme],
     queryFn: () => (shown ? frames.draw(shown, theme) : null),
@@ -42,7 +33,7 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
     enabled: shown !== undefined && shown !== null,
     staleTime: Infinity,
     gcTime: 0,
-    // A frame is the window's own object, never copied.
+    // A frame is a DOM object: structural sharing must not copy it.
     structuralSharing: false,
   });
   if (canvas.isError)
@@ -67,8 +58,6 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
     );
   const drawing = drawn.data;
   if (!shown || !drawing) return <Outline />;
-  // Each version's frame starts afresh: a new version's frame isn't picking.
-  // The chat the Canvas was asked in, where a reply goes outside a chat (S34).
   const session = file.madeBy && "askSession" in file.madeBy ? file.madeBy.askSession : null;
   return (
     <Framed
@@ -80,8 +69,6 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
   );
 }
 
-/** A page's outline, where the Canvas will be, until its frame has drawn (a page
- * skeleton). */
 function Outline({ over = false }: { over?: boolean }) {
   return (
     <div
@@ -103,15 +90,12 @@ function Outline({ over = false }: { over?: boolean }) {
   );
 }
 
-/** The least time between two replies a Canvas sends into the chat: longer than the 5 s a click's
- * activation lasts in Chromium (kActivationLifespan), which a reply doesn't use up. */
+/** Longer than Chromium's 5 s click activation (kActivationLifespan), which a reply doesn't use. */
 const REPLY_EVERY_MS = 6_000;
 
-/** The frame, and beside a chat, Point at a part: the next click on the Canvas names that part
- * for the user's next message instead of acting. A reply goes only from the user's own click in
- * the frame: the window is activated (Chromium activates a frame's ancestors on a click in it)
- * while the frame holds focus, so a key typed in the chat box lends it nothing; and at most one
- * per click's activation (`REPLY_EVERY_MS`), so one click sends one. */
+/**
+ * Chromium activates a frame's ancestors on a click in it: a reply needs the window's activation.
+ */
 function Framed({
   drawing,
   canvas,
@@ -132,7 +116,6 @@ function Framed({
     (heard) => frames.onLoad(drawing, heard),
     () => frames.loaded(drawing),
   );
-  // Moved in before paint and out before its place goes, so its page is never lost.
   useLayoutEffect(() => {
     const into = slot.current;
     if (into === null) return;
@@ -184,7 +167,6 @@ function Framed({
       {live.hasSources && (
         <LiveBar live={live.live} reading={live.reading} refresh={live.refresh} />
       )}
-      {/* In the side pane Point at a part sits in its top bar, so the Canvas keeps the pane. */}
       {host?.pick &&
         (tools ? (
           createPortal(pointKey, tools)
@@ -196,7 +178,6 @@ function Framed({
           Click the part to change, then say what to change.
         </span>
       )}
-      {/* The frame itself is moved in (kept-canvas-frames.tsx), hidden until its page draws. */}
       <div
         ref={slot}
         className={cn("relative flex min-h-0 flex-1 flex-col", !loaded && "[&_iframe]:opacity-0")}

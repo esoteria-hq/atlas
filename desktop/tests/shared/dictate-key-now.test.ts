@@ -1,5 +1,5 @@
-// The key Dictate is pressed on now, as the capsule's "Tap Alt Shift Space and speak" names it,
-// and as Settings, the tray and the window's notices name it.
+// The key Dictate is pressed on now, as the capsule, Settings, the tray and the window's notices
+// name it.
 import { describe, expect, it } from "vitest";
 import {
   HEALTHY,

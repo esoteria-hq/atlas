@@ -1,7 +1,4 @@
-// This computer's passkey through the helper's own process: made once at its place, the Touch ID
-// prompt naming what the engine's challenge pays as main reads it from the challenge (never words
-// the page sends), nothing signed that isn't a purchase challenge for this computer, and each
-// helper answer turned into what the window can show.
+// This computer's passkey through the helper's own process.
 import { describe, expect, it } from "vitest";
 import { createPasskey, type PasskeyPlace, signChallenge } from "../../src/main/passkey";
 
@@ -23,7 +20,6 @@ function challengeOf(fields: Record<string, unknown>): string {
   ).toString("base64");
 }
 
-/** A helper answering `answer` (its stdout), or exiting with usage (null), recording each ask. */
 function place(answer: string | null, platform: NodeJS.Platform = "darwin") {
   const asked: string[][] = [];
   const here: PasskeyPlace = {

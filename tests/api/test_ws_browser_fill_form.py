@@ -1,7 +1,6 @@
-"""browser_fill_form: many fields of the page in front in one call, each field the
-step it would be on its own (typing, picking an option, setting a checkbox or radio), through the
-same gate, evidence and review, stopping at the first that doesn't go
-(.scratch/browser-run-code/issues/01-fill-form.md)."""
+"""browser_fill_form: many fields of the page in front in one call, each field the step it would
+be on its own (typing, picking an option, setting a checkbox or radio), through the same gate,
+evidence and review, stopping at the first that doesn't go."""
 
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc
@@ -35,7 +34,6 @@ def test_each_field_is_filled_as_its_own_step_would_fill_it(
     clicks = _asked(fake_cloud_computer, "/browser/click")
     assert [(click["ref"], click["checked"]) for click in clicks] == [(6, False), (7, True)]
     assert called.result["filled"] == ["First name", "Country", "Send me updates", "Plan: Team"]
-    # Each field's live target was read before it went, as its own step's is.
     assert len(_asked(fake_cloud_computer, "/browser/evidence")) >= len(FIELDS)
 
 

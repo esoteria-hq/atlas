@@ -13,8 +13,9 @@ export type KeyEvent =
   /** A mouse button went down, at global screen points (top-left origin). */
   | { event: "click"; x: number; y: number };
 
-/** The user moved to another app, window or tab (after `watch-focus`, Mac). Optional fields are
- * left out when the helper doesn't know them. */
+/**
+ * The user moved to another app, window or tab (after `watch-focus`, Mac); unknown fields left out.
+ */
 export type FocusEvent =
   | { event: "focus.app"; app: string; pid: number; bundle_id?: string }
   | { event: "focus.window" | "focus.title"; pid: number; title?: string };

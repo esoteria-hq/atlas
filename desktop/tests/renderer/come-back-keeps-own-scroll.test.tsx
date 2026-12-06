@@ -1,9 +1,4 @@
-// A page that scrolls main itself as it comes back keeps that scroll when its height changes
-// after (FABLE-CRITERIA item 3, R3), in the whole window, so Shell's real order holds: the
-// starting scroll's layout effect ahead of the page's own. Settings puts a section shown at its
-// top. Before, a come-back to Settings left scrolled down armed the watch for a page still drawing
-// (the pane short of the scroll it was left at), and the next height change in main put the pane
-// back at that scroll, over Settings' own.
+// A page that scrolls main itself as it comes back keeps that scroll when its height changes after.
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
@@ -27,12 +22,10 @@ function fakeMenu() {
   };
 }
 
-/** main's pane at 840x560, and a long page's height. */
 const SEEN = 495;
 const LONG = 2000;
 const LEFT_AT = 300;
 
-/** Lays main out as a browser does: its scroll cut to the page's height, which the test grows. */
 function layOut() {
   const main = screen.getByRole("main");
   let scroll = 0;
@@ -52,7 +45,6 @@ function layOut() {
   return {
     main,
     scroll: cut,
-    /** The page grows, as data landing in it does. */
     grow: () =>
       act(() => {
         height += 400;
@@ -61,7 +53,6 @@ function layOut() {
   };
 }
 
-/** Lets a few of the window's frames run. */
 const frames = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
 afterEach(() => vi.restoreAllMocks());

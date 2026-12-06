@@ -1,6 +1,5 @@
-"""What the watchVideo Subagent answered about a video the user sent in chat, kept with the file
-(.scratch/files-and-documents/issues/08-video-in-chat.md): asked when the Subagent starts, answered
-when it finishes, read back with the video's transcript, and deleted with the file."""
+"""What the watchVideo Subagent answered about a video the user sent in chat, kept with the
+file."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -15,8 +14,7 @@ class Answer:
 def asked(
     database: sqlite3.Connection, task_id: str, file_id: str, question: str, now: float
 ) -> None:
-    """In the caller's transaction: the Subagent `task_id` was asked `question` about the file,
-    beside what it was asked about any other file; asked again (its start retried), the same."""
+    """In the caller's transaction; asking again (its start retried) changes nothing."""
     database.execute(
         "INSERT OR REPLACE INTO video_answers(task_id,file_id,question,answer,asked_at) "
         "VALUES(?,?,?,NULL,?)",
@@ -25,8 +23,7 @@ def asked(
 
 
 def answered(database: sqlite3.Connection, task_id: str, answer: str) -> None:
-    """In the caller's transaction: the Subagent finished; its report is the answer kept with
-    each file it was asked about."""
+    """In the caller's transaction."""
     database.execute(
         "UPDATE video_answers SET answer=? WHERE task_id=? AND answer IS NULL", (answer, task_id)
     )

@@ -1,8 +1,4 @@
-"""Every document Atlas makes reaches Documents (.scratch/home-today-output/issues/10): a
-Subagent's file is listed under the work at the root of its task, and a file made while the user
-discussed a card under that card's work, each with that work's kind, window and name; a Canvas is
-listed under its title, once however many versions it has. Page asks and Compose still add
-none."""
+"""Every document Atlas makes reaches Documents."""
 
 import uuid
 from contextlib import closing
@@ -113,14 +109,12 @@ def test_a_canvas_is_listed_by_its_title_once_its_newest_version(
             "SELECT canvas_id FROM canvas_versions WHERE file_id=?", (first,)
         ).fetchone()
     later = MADE + timedelta(hours=1)
-    # A routine rewriting the chat's Canvas under a new title is still that one Canvas.
     run = run_of(routine("Pipeline check", MADE), later)
     newest = canvas_version(run, canvas_id, "Q4 pipeline", later)
     shown = listed(rpc)
     assert first not in shown
     assert shown[newest]["title"] == "Q4 pipeline"
     assert shown[newest]["file_name"] == "Q4 pipeline.canvas.tsx"
-    # A Canvas is a page, like a web page, which the desktop draws with the dashboard icon.
     page = published(chat, "IPL dashboard.html", later)
     notes = published(chat, "Notes.md", later)
     assert (shown[newest]["page"], listed(rpc)[page]["page"], listed(rpc)[notes]["page"]) == (

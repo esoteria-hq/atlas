@@ -1,6 +1,5 @@
 """`atlas langfuse set` and `off`: the user copies this profile's Traces to their own Langfuse,
-its address in config.yaml and its two keys in the profile's key file, every other line of both
-kept as it was; switched off, the address and keys go and nothing is copied."""
+or stops."""
 
 import io
 import stat

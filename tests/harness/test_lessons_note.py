@@ -1,8 +1,5 @@
-"""A run that reuses a session (a Comeback in the user's chat, a resumed Open item session) is told
-again when the bar the user set or LESSONS.md changed since the session was last told it, back to
-nothing included: Balanced's bar is no line and an empty file no block, so without a word the run
-would keep acting on the Quiet bar or the lessons it heard before
-(.scratch/proactivity-lessons/spec.md, How Atlas reads the lessons)."""
+"""A run that reuses a session is told again when the user's bar or LESSONS.md changed since the
+session last heard it."""
 
 import uuid
 from contextlib import closing
@@ -24,7 +21,6 @@ LESSON = "The user leaves CI failure mail from GitHub alone."
 
 
 def _wake_up() -> str:
-    """A Wake-up's task, which reads the lessons; its id."""
     with closing(connect()) as database:
         session = uuid.uuid4().hex
         sessions.create_session(database, session, source="job", model="gpt", now=records.NOW)
@@ -50,7 +46,6 @@ def _note(task_id: str, history: list[Message]) -> tuple[str, str]:
 
 
 def _told(trusted: str, reference: str) -> Message:
-    """A message after which the session was told `trusted` and the reference `reference`."""
     evidence = ContextNote(trusted, {}, reference).evidence_text()
     return Message("user", "Go", notes=(StoredNote(evidence=evidence, trusted=trusted),))
 
@@ -92,7 +87,6 @@ def test_a_session_told_lessons_is_told_when_the_file_has_none_left() -> None:
 
 
 def test_a_session_is_told_the_lessons_when_the_last_line_goes_and_when_they_come_back() -> None:
-    """The lessons left after the file's last line goes read as the start of what was told."""
     evidence = Evidence(TODAY - timedelta(days=5), TODAY, 5, 0, 0, ())
     how = "Pricing questions: bring them in two lines; the user reads them on a phone."
     at = datetime.combine(TODAY, datetime.min.time(), UTC)

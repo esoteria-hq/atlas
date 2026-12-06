@@ -1,6 +1,4 @@
-// Which addresses the Mac connects to for the cloud computer: exactly the public ones in the
-// shared examples (cloud_computer/tests/public_addresses.json), which the cloud computer's own
-// public_address.py passes too.
+// Which addresses the Mac connects to for the cloud computer.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";

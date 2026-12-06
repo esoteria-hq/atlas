@@ -1,8 +1,4 @@
-// What ⌘Z undoes (HIG undo-and-redo; Apple audit item 8): every Undo the window
-// offers, newest on top, each until its own deadline. A toast's Undo (`toastWithUndo`) and a card's
-// five-second yes (`store/voice.ts`) both land here, so a second toast never makes the first's
-// Undo unreachable: ⌘Z reaches it until its window runs out. The top entry names the Edit menu's
-// item ("Undo Remove tag"), told to main through `window.atlas.menu.setUndo`.
+// What ⌘Z undoes: every Undo the window offers, newest on top, each until its own deadline.
 import { atom } from "nanostores";
 import { oneTimer } from "../lib/timers";
 
@@ -29,7 +25,6 @@ export const $undo = atom<readonly Stored[]>([]);
 let nextKey = 1;
 const pruneTimer = oneTimer();
 
-/** Keeps only what can still be undone, and wakes at the next deadline to do it again. */
 function settle(entries: readonly Stored[], now = Date.now()): void {
   const live = entries.filter((e) => e.until > now);
   if (live.length !== $undo.get().length || live.some((e, i) => e !== $undo.get()[i])) {
@@ -87,7 +82,7 @@ export async function runUndo(now = Date.now()): Promise<boolean> {
   return true;
 }
 
-/** Empties the stack (tests, and a window signing out). */
+/** Empties the stack (a window signing out). */
 export function clearUndo(): void {
   settle([]);
 }

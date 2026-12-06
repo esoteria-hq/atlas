@@ -1,6 +1,4 @@
-// Retain unfinished routine setup per Profile: the words and the name, until the routine is saved.
-// The one owner of its keys (stored-values.json): callers name the Profile and the routine, never
-// a key, so clearing one can't reach what another owner keeps.
+// Unfinished routine setup per Profile, kept until the routine is saved; the one owner of its keys.
 import { useEffect, useState } from "react";
 import { isRecord, isString, isStringOrNull, readJson } from "../../shared/narrow";
 import type { Routine } from "../api/routines";
@@ -11,7 +9,6 @@ type SetupDraft = {
   name: string | null;
 };
 
-/** Where the setup of `routineId` (null: a new routine) is kept for `profile`. */
 const setupDraftKey = (profile: string, routineId: string | null) =>
   `routine-setup:${profile}:${routineId ?? "new"}`;
 
