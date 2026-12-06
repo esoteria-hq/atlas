@@ -1,8 +1,8 @@
 // The sign-in relay, as the user's browser reaches it: while the app uses Atlas on another
 // computer, the return of a consent page the app opened goes on to that Atlas's root, once, with
 // the app's key, and the browser shows what Atlas answered, its scripts off; anything else reaches
-// nothing and leaves the sign-in waiting. It takes the first free port Linear has registered, so
-// Linear signs in through it too, at both loopback addresses a browser may send `localhost` to.
+// nothing and leaves the sign-in waiting. It takes a free port Linear has registered, 8700 last,
+// so Linear signs in through it too, at both loopback addresses a browser may send `localhost` to.
 import { createServer, request as httpRequest, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { REGISTERED_PORTS, signInRelay, type SignInRelay } from "../../src/main/sign-in-relay";
@@ -81,11 +81,14 @@ function occupy(host: string, port = 0) {
   });
 }
 
-/** Three ports free now, standing in for Linear's registered ones so the tests leave 8700 alone. */
-async function freePorts(): Promise<[number, number, number]> {
-  const held = await Promise.all([occupy("127.0.0.1"), occupy("127.0.0.1"), occupy("127.0.0.1")]);
-  await Promise.all(servers.splice(-3).map((server) => new Promise((done) => server.close(done))));
-  return held;
+/** A free port standing in for each of Linear's registered ones, in the relay's order, so the
+ * tests leave 8700 and its neighbours alone. */
+async function standIns(): Promise<{ tryFirst: number[]; at: (registered: number) => number }> {
+  const held = await Promise.all(REGISTERED_PORTS.map(() => occupy("127.0.0.1")));
+  const opened = servers.splice(-held.length);
+  await Promise.all(opened.map((server) => new Promise((done) => server.close(done))));
+  const at = (registered: number) => held[REGISTERED_PORTS.indexOf(registered)];
+  return { tryFirst: held, at };
 }
 
 const ipv6Loopback = await occupy("::1").then(
@@ -292,52 +295,52 @@ describe("the sign-in relay", () => {
     expect(handedOn).toHaveLength(2);
   });
 
-  it("tries first the ports Linear has registered, 8700 through 8705", () => {
-    expect(REGISTERED_PORTS).toEqual([8700, 8701, 8702, 8703, 8704, 8705]);
+  it("tries 8701 through 8705 first and 8700, the installer's port, last", () => {
+    expect(REGISTERED_PORTS).toEqual([8701, 8702, 8703, 8704, 8705, 8700]);
   });
 
-  it("takes the first registered port when it is free", async () => {
-    const registered = await freePorts();
-    const { relay } = world(MAC_MINI, registered);
+  it("takes 8701 when it is free, leaving 8700 to an Atlas this computer starts later", async () => {
+    const { tryFirst, at } = await standIns();
+    const { relay } = world(MAC_MINI, tryFirst);
 
-    expect(await relay.port()).toBe(registered[0]);
+    expect(await relay.port()).toBe(at(8701));
   });
 
-  it("takes the next registered port when this computer's own Atlas holds the first", async () => {
-    const [first, second] = await freePorts();
-    await occupy("127.0.0.1", first);
-    const { relay } = world(MAC_MINI, [first, second]);
+  it("takes 8700 only when 8701 through 8705 are held", async () => {
+    const { tryFirst, at } = await standIns();
+    for (const port of [8701, 8702, 8703, 8704, 8705]) await occupy("127.0.0.1", at(port));
+    const { relay } = world(MAC_MINI, tryFirst);
 
-    expect(await relay.port()).toBe(second);
+    expect(await relay.port()).toBe(at(8700));
   });
 
   it.skipIf(!ipv6Loopback)(
     "skips a registered port another program holds at ::1 alone, where localhost may go",
     async () => {
-      const [first, second] = await freePorts();
-      await occupy("::1", first);
-      const { relay } = world(MAC_MINI, [first, second]);
+      const { tryFirst, at } = await standIns();
+      await occupy("::1", at(8701));
+      const { relay } = world(MAC_MINI, tryFirst);
 
-      expect(await relay.port()).toBe(second);
+      expect(await relay.port()).toBe(at(8702));
     },
   );
 
   it("takes a port the system picks when every registered port is held", async () => {
-    const registered = await freePorts();
-    for (const port of registered) await occupy("127.0.0.1", port);
-    const { relay, handedOn, browser } = world(MAC_MINI, registered);
+    const { tryFirst } = await standIns();
+    for (const port of tryFirst) await occupy("127.0.0.1", port);
+    const { relay, handedOn, browser } = world(MAC_MINI, tryFirst);
 
     const port = await listening(relay);
     relay.expect(CONSENT);
     const page = await browser(port, `/?code=c-1&state=${STATE}`);
 
-    expect(registered).not.toContain(port);
+    expect(tryFirst).not.toContain(port);
     expect(page.status).toBe(200);
     expect(handedOn).toHaveLength(1);
   });
 
   it.skipIf(!ipv6Loopback)("takes a return to localhost that went to ::1", async () => {
-    const { relay, handedOn } = world(MAC_MINI, await freePorts());
+    const { relay, handedOn } = world(MAC_MINI, (await standIns()).tryFirst);
     const port = await listening(relay);
     relay.expect(CONSENT);
 

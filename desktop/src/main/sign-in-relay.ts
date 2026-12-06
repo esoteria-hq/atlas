@@ -1,7 +1,7 @@
 // The sign-in relay: while the app uses Atlas on another computer, a sign-in through Esoteria's
 // desktop app (Google, Microsoft, Slack) comes back to this computer's loopback, where the browser
-// is and no engine listens. Main listens there, at the first free port Linear has registered or
-// else one the system picks, and hands each return of a consent page it opened on to that Atlas's
+// is and no engine listens. Main listens there, at a free port Linear has registered (8700 last)
+// or else one the system picks, and hands each return of a consent page it opened on to that Atlas's
 // root, which checks the state and exchanges the code as for a return of its own, and shows the
 // browser that Atlas's page with its scripts off. An IT admin's return from Microsoft's admin link
 // it answers itself
@@ -18,9 +18,9 @@ const HAND_ON_TIMEOUT_MS = 60_000;
 
 /** The ports Esoteria's Linear app is registered at as `http://localhost:<port>`, which Linear
  * matches exactly (`atlas.native_connectors`). The relay tries them first, in order, so Linear
- * signs in through it too; 8700 is the installer's, which this computer's own Atlas usually
- * holds. */
-export const REGISTERED_PORTS: readonly number[] = [8700, 8701, 8702, 8703, 8704, 8705];
+ * signs in through it too. 8700 is the installer's and comes last: the relay keeps its port until
+ * the app quits, and an Atlas this computer starts later listens there. */
+export const REGISTERED_PORTS: readonly number[] = [8701, 8702, 8703, 8704, 8705, 8700];
 
 const EXPIRED = page(
   "Not connected",

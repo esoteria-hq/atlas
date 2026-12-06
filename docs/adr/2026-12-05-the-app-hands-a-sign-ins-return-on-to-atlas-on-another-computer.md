@@ -18,7 +18,7 @@ offers only "Use your own Google app".
 
 - **The app takes the return where the browser is: the sign-in relay.** While the app uses a
   Self-hosted Atlas at an address that isn't this computer's, main listens on `127.0.0.1` at a port
-  the system picks (the first free port Linear has registered, at `::1` too; amended below), from
+  the system picks (a free port Linear has registered, 8700 last, at `::1` too; amended below), from
   the first Connect until the app quits
   (`desktop/src/main/sign-in-relay.ts`). The window asks main for that port and sends it with
   `connection.start` (`relay_port`). The engine names it in place of its own port in a built-in
@@ -119,10 +119,12 @@ was refused whenever the app used Atlas on another computer. Esoteria's "Atlas f
 is now registered at `http://localhost:8701` through `http://localhost:8705` as well as
 `http://localhost:8700` and `http://127.0.0.1:8700`.
 
-- **The relay tries Linear's registered ports first.** It takes the first of 8700 through 8705 free
-  on this computer's loopback (`REGISTERED_PORTS`), else a port the system picks as before. This
-  computer's own Atlas usually holds 8700, so the relay usually takes 8701. Google, Microsoft and
-  Slack take any loopback port and see no difference.
+- **The relay tries Linear's registered ports first, 8700 last.** It takes the first free one of
+  8701 through 8705 on this computer's loopback, then 8700 (`REGISTERED_PORTS`), else a port the
+  system picks as before. The relay keeps its port until the app quits, and 8700 is where this
+  computer's own Atlas listens, the installer's service included, which may start after the app.
+  So the relay takes 8700 only when 8701 through 8705 are all held. Google, Microsoft and Slack
+  take any loopback port and see no difference.
 - **The engine offers Linear's one click by the relay's port.** Linear's built-in app names the
   ports it is registered at (`Loopback.ports`, 8700 through 8705 at `localhost`). A start relayed at
   one of them returns to `http://localhost:<relay>`; at any other port it is refused before anything
@@ -139,9 +141,9 @@ Considered:
 
 - **A fixed port for the relay alone.** Any one port can be held by another program, and the two
   lists (Linear's registration and the relay's ports) would still have to agree.
-- **8701 first, 8700 last.** It would leave 8700 to this computer's own Atlas even when that Atlas
-  isn't running when the relay starts. Kept in order instead: the relay takes 8700 only when nothing
-  holds it, which is the case on a computer with no Atlas of its own.
+- **8700 first, in order.** With no Atlas of its own running when the relay starts, the relay
+  would hold 8700 until the app quits, and an Atlas started here afterwards (after Use this
+  computer, or the installer's service at login) couldn't listen on its own port.
 
 Consequences:
 
@@ -149,7 +151,7 @@ Consequences:
   and in Linear's app settings. Changing one means changing all three.
 - With 8700 through 8705 all held on this computer, Linear from another computer is refused as
   before, pointing to Paste a key.
-- When the relay holds 8700, an Atlas on this computer that starts afterwards can't listen there
-  until the app quits.
+- The relay holds 8700 only when 8701 through 8705 are all held; an Atlas on this computer that
+  starts afterwards then can't listen there until the app quits.
 - **Not proven yet:** a real Linear account's consent through the relay. The registration was made
   by the developer; a run with a real account should now reach Linear's Authorize page.
