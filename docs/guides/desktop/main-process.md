@@ -104,6 +104,8 @@ links going to the user's browser; a frame holds only a sealed page; and Electro
 are refused except the microphone (audio only) and Copy link's clipboard write, both only for
 Atlas's own page (`main/app-page.ts`: the packaged `index.html`, or the dev server in development;
 a packaged Atlas ignores `ELECTRON_RENDERER_URL`, so it never loads another page as its own).
+Main answers a `window.atlas` call only from that page in a window's top frame (`main/answer.ts`,
+`register`): a frame inside it (a sealed page, an MCP App) or any other page is refused.
 
 ## The native helper's commands
 

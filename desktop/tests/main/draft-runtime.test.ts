@@ -1,12 +1,14 @@
 // Before a quit or an update, main asks the main window to save its drafts.
 import type { BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fromAtlas } from "./from-atlas";
 let { SaveNotAnswered } = await import("../../src/main/drafts");
 
 const heard = new Map<string, (event: { sender: unknown }, ...args: unknown[]) => void>();
 
 vi.mock("electron", () => ({
   BrowserWindow: {},
+  app: { isPackaged: true },
   ipcMain: {
     handle: () => undefined,
     on: (channel: string, listener: (event: { sender: unknown }, ...args: unknown[]) => void) =>
@@ -26,9 +28,9 @@ function mainWindow({ gone = false }: { gone?: boolean } = {}) {
   const window = { isDestroyed: () => false, webContents } as unknown as BrowserWindow;
   const page = {
     asked,
-    heard: () => heard.get("atlas:update-preparing")?.({ sender: webContents }, asked.at(-1)),
+    heard: () => heard.get("atlas:update-preparing")?.(fromAtlas(webContents), asked.at(-1)),
     saved: (error: string | null = null) =>
-      heard.get("atlas:update-prepared")?.({ sender: webContents }, asked.at(-1), error),
+      heard.get("atlas:update-prepared")?.(fromAtlas(webContents), asked.at(-1), error),
   };
   return { save: startDrafts(window), page };
 }

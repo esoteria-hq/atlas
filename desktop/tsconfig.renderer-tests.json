@@ -18,6 +18,7 @@
     "tests/main/take-harness.ts",
     "src/main/connection.ts",
     "src/main/answer.ts",
+    "src/main/app-page.ts",
     "src/main/atlas-home.ts",
     "src/main/dictate/take.ts",
     "src/main/dictate/deliver.ts",

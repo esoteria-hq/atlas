@@ -17,6 +17,7 @@ import {
   type Wired,
 } from "../preload/edge";
 import { isRecord } from "../shared/narrow";
+import { isAppPage } from "./app-page";
 
 type Answered<F> = F extends (...args: infer A) => infer R
   ? (event: IpcMainInvokeEvent, ...args: A) => Awaited<R> | Promise<Awaited<R>>
@@ -186,21 +187,38 @@ function isHandler(value: unknown): value is Handler {
   return typeof value === "function";
 }
 
+/** Whether the call came from Atlas's own page in a window's top frame: never a frame inside it
+ * (a sealed page, an MCP App), nor a window that somehow shows another page. */
+function fromAtlas(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  const frame = event.senderFrame;
+  return !!frame && frame.parent === null && isAppPage(frame.url);
+}
+
 function register(channel: Channel, handler: Handler): void {
   const call = (event: IpcMainEvent | IpcMainInvokeEvent, ...args: unknown[]): unknown => {
     const given: unknown = Reflect.apply(handler, undefined, [event, ...args]);
     return given;
   };
+  const refused = `"${channel.channel}" answers only Atlas's own page`;
   switch (channel.kind) {
     case "invoke":
-      ipcMain.handle(channel.channel, call);
+      ipcMain.handle(channel.channel, (event, ...args: unknown[]) => {
+        if (!fromAtlas(event)) throw new Error(refused);
+        return call(event, ...args);
+      });
       return;
     case "send":
-      ipcMain.on(channel.channel, call);
+      ipcMain.on(channel.channel, (event, ...args: unknown[]) => {
+        if (fromAtlas(event)) call(event, ...args);
+        else
+          console.warn(
+            `[main] ${refused}: a call from ${event.senderFrame?.url ?? "a gone frame"} was dropped`,
+          );
+      });
       return;
     case "sync":
       ipcMain.on(channel.channel, (event: IpcMainEvent) => {
-        event.returnValue = call(event);
+        event.returnValue = fromAtlas(event) ? call(event) : null;
       });
       return;
     case "event":

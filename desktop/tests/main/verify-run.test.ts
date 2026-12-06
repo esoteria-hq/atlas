@@ -2,8 +2,9 @@
 // Compose.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge, PressOutcome } from "../../src/preload/bridge";
+import { fromAtlas } from "./from-atlas";
 
-type SyncEvent = { returnValue?: unknown };
+type SyncEvent = { returnValue?: unknown; senderFrame?: unknown };
 const listeners = new Map<string, (event: SyncEvent) => void>();
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
 let packaged = false;
@@ -23,14 +24,14 @@ vi.mock("electron", () => ({
   },
   ipcRenderer: {
     sendSync: (channel: string) => {
-      const event: SyncEvent = {};
+      const event: SyncEvent = fromAtlas();
       listeners.get(channel)?.(event);
       return event.returnValue;
     },
     invoke: async (channel: string, ...args: unknown[]) => {
       const handler = handlers.get(channel);
       if (!handler) throw new Error(`No handler registered for '${channel}'`);
-      return handler({}, ...args);
+      return handler(fromAtlas(), ...args);
     },
     send: () => undefined,
     on: () => undefined,

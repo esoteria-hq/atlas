@@ -1,5 +1,6 @@
 // The main window (main/windows.ts) over a fake Electron.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fromAtlas } from "./from-atlas";
 
 type Options = { webPreferences?: { backgroundThrottling?: boolean; devTools?: boolean } };
 
@@ -191,7 +192,7 @@ describe("the chat open in the main window", () => {
     if (!window) throw new Error("no window was made");
     const capsule = { send() {} };
     const openChat = (sender: unknown, session: unknown) =>
-      heard.get("main-window:open-chat")?.({ sender }, session);
+      heard.get("main-window:open-chat")?.(fromAtlas(sender), session);
 
     openChat(window.webContents, "s-acme");
     openChat(capsule, "s-other");

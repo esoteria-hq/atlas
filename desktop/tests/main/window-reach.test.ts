@@ -1,20 +1,23 @@
 // What main hears of the main window's chat socket.
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fromAtlas } from "./from-atlas";
 let { SignInState } = await import("../../src/main/sign-in");
 let { followWindowSocket } = await import("../../src/main/window-reach");
 
 const ipc = vi.hoisted(() => ({
   listeners: new Map<string, (event: { sender: unknown }, ...args: unknown[]) => void>(),
-  handlers: new Map<string, () => unknown>(),
+  handlers: new Map<string, (event: unknown) => unknown>(),
   mainWindow: null as unknown,
   sent: [] as [string, unknown][],
 }));
 vi.mock("electron", () => ({
+  app: { isPackaged: true },
   ipcMain: {
     on: (channel: string, listener: (event: { sender: unknown }, ...args: unknown[]) => void) =>
       ipc.listeners.set(channel, listener),
-    handle: (channel: string, handler: () => unknown) => ipc.handlers.set(channel, handler),
+    handle: (channel: string, handler: (event: unknown) => unknown) =>
+      ipc.handlers.set(channel, handler),
   },
   shell: { openExternal: async () => undefined },
 }));
@@ -26,7 +29,7 @@ vi.mock("../../src/main/windows", () => ({
 
 class Page extends EventEmitter {
   report(state: unknown) {
-    ipc.listeners.get("atlas:reach-report")?.({ sender: this }, state);
+    ipc.listeners.get("atlas:reach-report")?.(fromAtlas(this), state);
   }
 }
 
@@ -54,7 +57,7 @@ describe("the main window's chat socket, as main hears it", () => {
     page.report("open");
     expect(signIn.reach).toBe("open");
     expect(ipc.sent).toContainEqual(["atlas:reach-changed", "open"]);
-    expect(ipc.handlers.get("atlas:reach")?.()).toBe("open");
+    expect(ipc.handlers.get("atlas:reach")?.(fromAtlas(page))).toBe("open");
   });
 
   it("a window that closes takes its socket with it", () => {

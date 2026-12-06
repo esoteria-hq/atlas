@@ -1,5 +1,6 @@
 // This computer signing out (main/sign-in.ts `answerSignOut`).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fromAtlas } from "./from-atlas";
 
 const main = vi.hoisted(() => ({
   handlers: new Map<string, (event: { sender: unknown }, ...args: unknown[]) => unknown>(),
@@ -39,7 +40,7 @@ describe("signing this computer out", () => {
       forget: async () => void main.done.push("log and crash reports"),
     });
 
-    await main.handlers.get("atlas:sign-out")?.({ sender: {} });
+    await main.handlers.get("atlas:sign-out")?.(fromAtlas({}));
 
     expect(main.done).toEqual(["gateway", "device line", "key", "log and crash reports"]);
   });

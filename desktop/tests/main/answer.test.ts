@@ -35,7 +35,7 @@ it("each handler answers its member's channel, in its place", async () => {
 
   expect(await handled.get("test:read")?.(fromAtlas())).toBe(true);
   expect(await handled.get("test:set")?.(fromAtlas(), false)).toBe(false);
-  const event: { returnValue?: unknown } = fromAtlas();
+  const event: { returnValue?: unknown } & ReturnType<typeof fromAtlas> = fromAtlas();
   heard.get("test:now")?.(event);
   expect(event.returnValue).toBe(false);
   heard.get("test:badge")?.(fromAtlas(), 4);
@@ -48,16 +48,20 @@ it("a member that is one call is answered by the edge's name", async () => {
 });
 
 it("answers only Atlas's own page in a window's top frame: a frame inside it, or any other page, is refused", async () => {
-  const token = sync<string>("test:token");
-  const calls: string[] = [];
+  const now = sync<boolean>("test:guarded-now");
   answer(
-    edge("connection", { read: invoke("test:connection"), note: send("test:note", 1) }, { token }),
-    {
-      read: () => "the engine's token",
-      note: (_event, words) => void calls.push(String(words)),
-      token: () => "the engine's token",
-    },
+    edge(
+      "openAtLogin",
+      { read: invoke("test:guarded-read"), set: invoke("test:guarded-set", 1) },
+      { now },
+    ),
+    { read: () => true, now: () => true },
   );
+  const badges: unknown[] = [];
+  answer(edge("dock", { setBadge: send("test:guarded-badge", 1) }), {
+    setBadge: (_event, count) => void badges.push(count),
+  });
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
   const sealed = { url: "atlas-page://view-1/", parent: APP_FRAME };
   const strangers = [
     { senderFrame: sealed },
@@ -68,20 +72,18 @@ it("answers only Atlas's own page in a window's top frame: a frame inside it, or
   ];
 
   for (const stranger of strangers) {
-    await expect(Promise.resolve(handled.get("test:connection")?.(stranger))).rejects.toThrow(
+    await expect((async () => handled.get("test:guarded-read")?.(stranger))()).rejects.toThrow(
       "only Atlas's own page",
     );
-    heard.get("test:note")?.(stranger, "from a frame");
-    const event: { returnValue?: unknown } = { ...stranger };
-    heard.get("test:token")?.(event);
+    heard.get("test:guarded-badge")?.(stranger, 9);
+    const event: { returnValue?: unknown; senderFrame?: unknown } = { ...stranger };
+    heard.get("test:guarded-now")?.(event);
     expect(event.returnValue).toBeNull();
   }
-  expect(calls).toEqual([]);
+  expect(badges).toEqual([]);
 
-  expect(await handled.get("test:connection")?.(fromAtlas())).toBe("the engine's token");
-  expect(await handled.get("test:connection")?.(fromAtlas({}, "capsule"))).toBe(
-    "the engine's token",
-  );
+  expect(await handled.get("test:guarded-read")?.(fromAtlas())).toBe(true);
+  expect(await handled.get("test:guarded-read")?.(fromAtlas({}, "capsule"))).toBe(true);
 });
 
 it("a custom part's own channel is answered by its name in the edge", () => {
@@ -132,5 +134,5 @@ it("an edge tsc refuses leaves main's handlers typed by the member, so its error
     set: invoke("test:sent-set", 1),
   });
   answer(sent, { set: (_event, on) => !on });
-  expect(await handled.get("test:uncounted-set")?.({}, true)).toBe(false);
+  expect(await handled.get("test:uncounted-set")?.(fromAtlas(), true)).toBe(false);
 });
