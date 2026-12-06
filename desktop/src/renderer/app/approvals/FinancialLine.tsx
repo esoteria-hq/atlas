@@ -1,17 +1,15 @@
 // A researched figure (the financial engine's) read as a figure's line is designed (a receipt's;
 // a card shows the figure as its tag, a label; how it was worked out is under the card's Details,
-// FigureSource.tsx, R131): the amount, its
-// book and what the money is for ("$14,000 Grow · Contoso's Q1 expansion"), How? opening how it was
-// worked out, where its numbers came from, what it assumes, when it counts, how sure Atlas is, its
-// history, and Wrong?. With no figure Atlas can stand behind, the line is Answer, grey and alone
+// FigureSource.tsx, R131): the amount, its book and what the money is for ("$14,000 Grow ·
+// Contoso's Q1 expansion"), How? opening how it was worked out, where its numbers came from, what
+// it assumes, when it counts, how sure Atlas is and its history. With no figure Atlas can stand
+// behind, the line is Answer, grey and alone
 // (docs/adr/2026-10-18-grow-and-save-show-only-beside-a-figure.md).
 import { type ReactNode, useRef, useState } from "react";
 import type { FinancialView } from "../../../contract/generated";
 import { preciseMoney } from "../../../shared/money";
-import type { OwnFigure } from "../../api/own-figure";
 import { BOOK, BookMark } from "../../components/book-mark";
 import { FinancialHistory } from "./FinancialHistory";
-import { FigureField } from "./WorthLine";
 import { FoldLayer } from "../../components/open-layer";
 
 /** Whether the researched figure is one a card can show: eligible, Grow or Save, with an amount. */
@@ -27,13 +25,7 @@ export const financialAmount = (value: FinancialView): string =>
     value.cadence && value.cadence !== "once" ? `/${value.cadence}` : ""
   }`;
 
-export function FinancialLine({
-  value,
-  onSay,
-}: {
-  value: FinancialView;
-  onSay?: (figure: OwnFigure) => void;
-}) {
+export function FinancialLine({ value }: { value: FinancialView }) {
   const [open, setOpen] = useState(false);
   const how = useRef<HTMLButtonElement>(null);
   const book = value.category === "grow" || value.category === "save" ? value.category : null;
@@ -48,7 +40,7 @@ export function FinancialLine({
         </span>
         <span className="font-medium text-ink-2">{BOOK[book].word}</span>
         {why?.goal && <span className="text-ink-3">· {why.goal}</span>}
-        {(why || onSay) && (
+        {why && (
           <button
             ref={how}
             type="button"
@@ -62,83 +54,29 @@ export function FinancialLine({
         {/* Open, How? is a layer (R138): Escape folds it first, focus back on How?. */}
         {open && <FoldLayer onClose={() => setOpen(false)} back={how} />}
       </p>
-      {open && <FinancialHow value={value} book={book} onSay={onSay} />}
+      {open && <FinancialHow value={value} />}
     </div>
   );
 }
 
 /** How the researched figure was worked out, where its numbers came from, what it assumes, when
- * it counts, how sure Atlas is, its history, and Wrong? (with `onSay`, a card's own figure). */
-export function FinancialHow({
-  value,
-  book,
-  onSay,
-}: {
-  value: FinancialView;
-  book: "grow" | "save";
-  onSay?: (figure: OwnFigure) => void;
-}) {
-  const [typing, setTyping] = useState(false);
+ * it counts, how sure Atlas is, and its history. */
+export function FinancialHow({ value }: { value: FinancialView }) {
   const why = value.assessment;
   return (
-    <>
-      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-hair-2 pt-1.5 first:border-t-0 first:pt-0">
-        <Row label="Worked out" words={why?.calculation} />
-        <Row label="From" words={why?.sources.join(" · ")} />
-        <Row label="Assumes" words={why ? assumed(why.assumptions) : undefined} />
-        <Row label="Counts when" words={why?.success_condition} />
-        <Row label="How sure" words={why?.uncertainty} />
-        {!!value.history?.length && (
-          <Row label="History">
-            <FinancialHistory entries={value.history} />
-          </Row>
-        )}
-        <Row label="Not checked" words={value.error ?? undefined} />
-        {onSay && (
-          <Row label="Wrong?">
-            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-2">
-              <button
-                data-raw="word"
-                type="button"
-                onClick={() => setTyping(true)}
-                className="rounded-[6px] px-0.5 font-medium whitespace-nowrap text-ink transition-colors hover:bg-paper-2"
-              >
-                Set the right figure
-              </button>
-              <button
-                type="button"
-                onClick={() => onSay({ amount_cents: null })}
-                className="ml-auto rounded-[6px] px-1 text-ink-3 underline decoration-hair underline-offset-[3px] transition-colors hover:text-ink"
-              >
-                Use researched figure
-              </button>
-            </span>
-          </Row>
-        )}
-      </dl>
-      {typing && onSay && (
-        <FigureField
-          worth={{
-            usd: value.currency === "USD" ? (value.amount_cents ?? 0) / 100 : 0,
-            book,
-            basis: why?.goal ?? "",
-            ...(value.currency === "USD"
-              ? {}
-              : {
-                  other: {
-                    amount: (value.amount_cents ?? 0) / 100,
-                    currency: value.currency ?? "USD",
-                  },
-                }),
-          }}
-          onSay={(figure) => {
-            setTyping(false);
-            onSay(figure);
-          }}
-          onCancel={() => setTyping(false)}
-        />
+    <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-hair-2 pt-1.5 first:border-t-0 first:pt-0">
+      <Row label="Worked out" words={why?.calculation} />
+      <Row label="From" words={why?.sources.join(" · ")} />
+      <Row label="Assumes" words={why ? assumed(why.assumptions) : undefined} />
+      <Row label="Counts when" words={why?.success_condition} />
+      <Row label="How sure" words={why?.uncertainty} />
+      {!!value.history?.length && (
+        <Row label="History">
+          <FinancialHistory entries={value.history} />
+        </Row>
       )}
-    </>
+      <Row label="Not checked" words={value.error ?? undefined} />
+    </dl>
   );
 }
 

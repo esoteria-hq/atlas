@@ -2,8 +2,8 @@
 // card's existing Details, first, read only. The tag is a label and opens nothing (CategoryTag.tsx);
 // the engine already sends how the figure was worked out (`FinancialView.assessment`, or the
 // deal's or estimate's `how` and `source`), and the rows that say it are a receipt's own
-// (`FinancialHow`, `WorthHow`), drawn here with no Wrong?, no field and no `onSay`: correcting a
-// figure is a write and is not added to a card. A figure the engine sent with nothing behind it
+// (`FinancialHow`, `WorthHow`), drawn here read only: correcting a figure is a write and is not
+// added to a card. A figure the engine sent with nothing behind it
 // draws nothing, and no empty Details (engine ask V65).
 import { CardFolded } from "../../components/card-frame";
 import { type CategoryOf, shownValue } from "./CategoryTag";
@@ -27,7 +27,7 @@ export function FigureSource({ of }: { of: CategoryOf }) {
     <CardFolded first>
       <div data-figure-source="" className="text-meta">
         {"financial" in value ? (
-          <FinancialHow value={value.financial} book={value.book} />
+          <FinancialHow value={value.financial} />
         ) : (
           <WorthHow worth={value.worth} />
         )}
