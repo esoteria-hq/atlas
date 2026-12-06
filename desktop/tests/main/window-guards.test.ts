@@ -6,12 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const electron = vi.hoisted(() => ({
   hooks: new Map<string, (event: unknown, contents: unknown) => void>(),
   opened: [] as string[],
+  packaged: false,
 }));
 
 vi.mock("electron", () => ({
   app: {
     on: (name: string, hook: (event: unknown, contents: unknown) => void) =>
       electron.hooks.set(name, hook),
+    get isPackaged() {
+      return electron.packaged;
+    },
   },
   shell: {
     openExternal: async (url: string) => {
@@ -82,6 +86,7 @@ function granted(page: Awaited<ReturnType<typeof guarded>>, ...ask: Parameters<R
 beforeEach(() => {
   electron.hooks.clear();
   electron.opened.length = 0;
+  electron.packaged = false;
   vi.stubEnv("ELECTRON_RENDERER_URL", "");
 });
 
@@ -155,6 +160,23 @@ describe("the browser's permissions", () => {
       granted(page, {}, "media", () => {}, {
         ...mainFrame,
         requestingUrl: OUTSIDE,
+        mediaTypes: ["audio"],
+      }),
+    ).toBe(false);
+  });
+
+  it("as a packaged Atlas take only its packaged page as its own, whatever the environment says", async () => {
+    electron.packaged = true;
+    vi.stubEnv("ELECTRON_RENDERER_URL", "https://attacker.example/");
+    const page = await guarded();
+
+    expect(granted(page, {}, "media", () => {}, { ...mainFrame, mediaTypes: ["audio"] })).toBe(
+      true,
+    );
+    expect(
+      granted(page, {}, "media", () => {}, {
+        requestingUrl: OUTSIDE,
+        isMainFrame: true,
         mediaTypes: ["audio"],
       }),
     ).toBe(false);

@@ -61,17 +61,28 @@ class FakeWindow {
   focus() {
     this.focused = true;
   }
-  loadURL() {
+  /** The page it loaded: a URL, or the packaged file's path. */
+  loaded: string | null = null;
+  loadURL(url: string) {
+    this.loaded = url;
     return Promise.resolve();
   }
-  loadFile() {
+  loadFile(path: string) {
+    this.loaded = path;
     return Promise.resolve();
   }
 }
 
+const packaged = vi.hoisted(() => ({ is: false }));
+
 vi.mock("electron", () => ({
   BrowserWindow: FakeWindow,
-  app: { on() {} },
+  app: {
+    on() {},
+    get isPackaged() {
+      return packaged.is;
+    },
+  },
   ipcMain: {
     on: (channel: string, listener: (event: { sender: unknown }, ...args: unknown[]) => unknown) =>
       heard.set(channel, listener),
@@ -88,7 +99,21 @@ vi.mock("electron", () => ({
 describe("the main window", () => {
   beforeEach(() => {
     made.length = 0;
+    packaged.is = false;
+    vi.unstubAllEnvs();
     vi.resetModules();
+  });
+
+  it("loads the dev server's page only in development, never as a packaged Atlas", async () => {
+    vi.stubEnv("ELECTRON_RENDERER_URL", "http://127.0.0.1:18977/");
+    const { createMainWindow } = await import("../../src/main/windows");
+    createMainWindow({ shown: false });
+    packaged.is = true;
+    createMainWindow({ shown: false });
+    const [development, release] = made;
+
+    expect(development?.loaded).toBe("http://127.0.0.1:18977/");
+    expect(release?.loaded).toMatch(/renderer[\\/]index\.html$/);
   });
 
   it("hides on close and keeps its timers running while hidden", async () => {

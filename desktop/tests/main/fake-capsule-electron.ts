@@ -67,10 +67,14 @@ export class FakeWindow {
   isVisible() {
     return this.shown;
   }
-  loadURL() {
+  /** The page it loaded: a URL, or the packaged file's path. */
+  loaded: string | null = null;
+  loadURL(url: string) {
+    this.loaded = url;
     return Promise.resolve();
   }
-  loadFile() {
+  loadFile(path: string) {
+    this.loaded = path;
     return Promise.resolve();
   }
   once(name: string, listener: () => void) {
