@@ -5,6 +5,7 @@ and processor, and fails with exit 7 and its reason when it can't; on a test PC 
 
 import functools
 import os
+import platform
 import re
 import shutil
 import struct
@@ -275,6 +276,10 @@ def test_a_bundle_without_a_manifest_atlas_can_read_ends_7_and_leaves_nothing(
     assert [p.name for p in (pc.install_dir / "python").iterdir()] == [PYTHON_HOME]
 
 
+@pytest.mark.skipif(
+    platform.machine() == "ARM64",
+    reason="an ARM PC's System32 runtime files are ARM's, which x64 Python can't load",
+)
 @pytest.mark.parametrize(
     "catalog", [None, CATALOGED_RUNTIME], ids=["signed in itself", "vouched for by a catalog"]
 )
