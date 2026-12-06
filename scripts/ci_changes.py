@@ -77,6 +77,7 @@ SUITES = {
         ".github/actions/desktop-packages/",
         ".github/workflows/windows-desktop.yml",
         ".github/workflows/ci.yml",
+        ".gitattributes",
     ),
 }
 DOCS = ("docs/", ".scratch/", ".claude/")

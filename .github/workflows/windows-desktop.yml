@@ -31,6 +31,8 @@ on:
       - ".github/workflows/windows-desktop.yml"
       # Its call from the merge queue
       - ".github/workflows/ci.yml"
+      # The desktop's line endings on a PC
+      - ".gitattributes"
 
 permissions:
   contents: read
