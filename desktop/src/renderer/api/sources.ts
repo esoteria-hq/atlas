@@ -240,7 +240,7 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   upcomingRuns?(days: number): Promise<Upcoming>;
   /** The routines to start from, with whether the apps each needs are connected. */
   routineTemplates?(): Promise<RoutineTemplate[]>;
-  /** Makes a suggestion a routine of the rep's own, as it was suggested or as the user changed it
+  /** Makes a suggestion a routine of the user's own, as it was suggested or as they changed it
    * first; a refusal is a RoutineRefusal in Atlas's words. */
   addSuggestion(id: string, changed?: SuggestionChanges): Promise<void>;
   /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
