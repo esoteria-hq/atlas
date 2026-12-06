@@ -10,8 +10,10 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readFileSync,
   realpathSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,6 +92,44 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
       [first.data, second.data].map((data) => Buffer.from(data, "base64")),
     );
     expect(read.equals(big)).toBe(true);
+  });
+
+  it.runIf(process.platform === "linux")(
+    "reads a picture sent a chunk at a time through about once",
+    async () => {
+      const { put, files } = computer();
+      const big = Buffer.alloc(4 * 1_048_576, 7);
+      put(SAVED, big);
+      const readSoFar = () =>
+        Number(/^rchar: (\d+)$/m.exec(readFileSync("/proc/self/io", "utf8"))?.[1]);
+
+      const before = readSoFar();
+      let fingerprint: string | null = null;
+      for (let offset = 0; offset < big.length; offset += 1_048_576)
+        ({ fingerprint } = await files.chunk({ path: SAVED, fingerprint, offset }));
+      const read = readSoFar() - before;
+
+      expect(read / big.length).toBeLessThan(2.5);
+    },
+  );
+
+  it("refuses plainly a picture or a recording bigger than a job's may be", async () => {
+    const { home, files } = computer();
+    const artifacts = join(home, `Atlas/coding-jobs/${JOB}/repo/atlas-artifacts`);
+    mkdirSync(artifacts, { recursive: true });
+    for (const [name, bytes] of [
+      ["huge.png", 25_000_001],
+      ["long.mp4", 15_000_001],
+    ] as const) {
+      writeFileSync(join(artifacts, name), "");
+      truncateSync(join(artifacts, name), bytes);
+      const path = `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/${name}`;
+
+      await expect(files.chunk({ path, ...FIRST })).rejects.toMatchObject({
+        code: "bad_request",
+        message: expect.stringContaining(`${name} is bigger than`),
+      });
+    }
   });
 
   it("refuses a later chunk of a picture changed since the first", async () => {
