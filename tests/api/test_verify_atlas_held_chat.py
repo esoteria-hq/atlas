@@ -22,9 +22,8 @@ def test_the_tour_send_chat_says_only_that_it_is_on_it_while_its_comment_waits(
 
     events = rpc.submit(session, tour.CHATS["send"])
 
-    assert [request["card"]["kind"] for request in of("approval.request", events)] == [
-        "tool.action"
-    ]
+    headings = [request["card"]["heading"] for request in of("approval.request", events)]
+    assert "Allow Atlas to comment on Pilot in Linear?" in headings
     assert [sent["content"] for sent in of("message.sent", events)] == [
         "On it: the email to Priya, the kickoff and a note on ENG-42."
     ]
