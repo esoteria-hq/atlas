@@ -1,6 +1,5 @@
 // A view beside the chat.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
 import { createSidePane, viewItem } from "../../src/renderer/store/side-pane";
@@ -107,10 +106,9 @@ const start = async (
   await says({ method: "ui/notifications/size-changed", params: { height } });
 };
 
-afterEach(async () => {
+afterEach(() => {
   Reflect.deleteProperty(navigator, "userActivation");
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 

@@ -8,7 +8,7 @@ import { hidePhrases, phraseOf, showPhrases } from "../../src/renderer/store/say
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
-import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, searchTo, statuses, undoRunsOut } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 import { ELENA, row, seconds, WEEK } from "./rolodex-week";
 
@@ -83,8 +83,6 @@ async function openPerson(engine: FakeEngine, name: string, sources = {}) {
   await screen.findByRole("heading", { level: 1, name });
   return page;
 }
-
-const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

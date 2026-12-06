@@ -21,8 +21,9 @@ export interface ReachStore {
   checkNow(): Promise<SignInVerdict>;
 }
 
-const SOON_MS = 1_000;
-const HIDDEN_MS = 10_000;
+/** How often the window asks main whether Atlas can be reached while it can't, shown and hidden. */
+export const SOON_MS = 1_000;
+export const HIDDEN_MS = 10_000;
 const PLAN_MS = 5_000;
 
 export function createReach(engine: EngineClient, main: MainReach): ReachStore {

@@ -97,7 +97,6 @@ export async function open(
   options: Omit<Parameters<typeof openMainWindow>[0], "engine"> = {},
 ) {
   const opened = await openMainWindow({ engine, ...options });
-  await screen.findByRole("navigation", { name: "Atlas" });
   await railTo(opened.user, label);
   await screen.findByRole("heading", { level: 1, name: label });
   return opened;
