@@ -1,6 +1,7 @@
 // A list the keyboard walks: Tab reaches the list once, on one row, and the arrows move within it.
 import { type FocusEvent, type KeyboardEvent, useEffect, useRef } from "react";
 import { arrowIntoView } from "../lib/scroll-into-view";
+import { LIT_CARD } from "./lit-card";
 
 /** The attribute that makes an element one of the list's rows. */
 export const ROVING_ROW = { "data-roving": "" } as const;
@@ -217,7 +218,9 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
       const rows = rovingRows(el);
       const been = active.current && rows.includes(active.current) ? active.current : null;
       if (event.key === "ArrowUp" && !(been && entered.current)) return;
-      const lit = rows.find((row) => row.closest(".dotlight"));
+      // The lit card first when it is one of the stops, else the stop last focused, else the
+      // first.
+      const lit = rows.find((row) => row.closest(LIT_CARD));
       const to = (entered.current ? been : null) ?? lit ?? been ?? chosen(rows) ?? rows[0];
       if (!to) return;
       event.preventDefault();

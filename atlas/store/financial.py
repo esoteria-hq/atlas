@@ -2,10 +2,11 @@
 
 import json
 import sqlite3
-from typing import Any
+from typing import Any, get_args
 
 from atlas.source_refs import SourceRef
 from atlas.store import (
+    chat_areas,
     financial_accounting,
     financial_corrections,
     financial_evidence,
@@ -19,6 +20,7 @@ from atlas.store.financial_refresh import FOLLOWED
 from atlas.store.financial_words import said_to_you, worked_out
 from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.month_worth import Month
+from atlas.work_areas import WorkArea
 
 
 def request(database: sqlite3.Connection, key: str) -> dict[str, Any] | None:
@@ -386,10 +388,20 @@ def views(
     return viewed
 
 
-def summary(database: sqlite3.Connection, month: Month) -> dict[str, Any]:
+def summary(
+    database: sqlite3.Connection, month: Month, area: WorkArea | None = None
+) -> dict[str, Any]:
+    """The month's money; with `area`, only the benefits placed in it (`placed`)."""
     counted = financial_accounting.in_play(database)
-    potential, realized = financial_accounting.figures(database, month.start, month.end, counted)
+    among = None if area is None else {o for o, held in placed(database).items() if held == area}
+    if among is not None:
+        counted = {outcome: money for outcome, money in counted.items() if outcome in among}
+    potential, realized = financial_accounting.figures(
+        database, month.start, month.end, counted, among
+    )
     outcomes = breakdown(database, month, counted)
+    if among is not None:
+        outcomes = [outcome for outcome in outcomes if outcome["id"] in among]
     return dict(
         month=month.label,
         in_play=potential,
@@ -399,6 +411,36 @@ def summary(database: sqlite3.Connection, month: Month) -> dict[str, Any]:
             o["category"] != "answer" and o["aggregate_cents"] is None for o in outcomes
         ),
     )
+
+
+# Each benefit with the area and session of each card it is behind: an approval card's own area
+# and session, Atlas's work's task's session.
+_BENEFIT_SESSIONS = (
+    "SELECT f.outcome_id, a.area, COALESCE(a.session_id, t.session_id) FROM financial_cards f"
+    " LEFT JOIN approvals a ON f.card_key = 'approval:' || a.id"
+    " LEFT JOIN tasks t ON f.card_key = 'execution:' || t.id"
+    " WHERE f.outcome_id IS NOT NULL"
+)
+
+
+def placed(database: sqlite3.Connection) -> dict[str, WorkArea]:
+    """The area of each benefit placed in one: that of its cards, by a card's own area or else its
+    chat's. A benefit behind cards of two areas is the first's in `WorkArea`'s order, so it counts
+    in one area only."""
+    rows = [
+        (outcome, own, session) for outcome, own, session in database.execute(_BENEFIT_SESSIONS)
+    ]
+    areas = chat_areas.areas(database, (session for _, _, session in rows if session))
+    found: dict[str, WorkArea] = {}
+    for outcome, own, session in rows:
+        area = own or areas.get(session)
+        held = found.get(outcome)
+        if area and (held is None or _ORDER.index(area) < _ORDER.index(held)):
+            found[outcome] = area
+    return found
+
+
+_ORDER: tuple[WorkArea, ...] = get_args(WorkArea.__value__)
 
 
 def _out_of_date(assessment: Assessment, apps: list[str]) -> Assessment:

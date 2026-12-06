@@ -8,6 +8,7 @@ import { EMPTY } from "./empty";
 import { accountSources, engineRep } from "./engine-account";
 import { engineConnectors, type EngineServed } from "./engine-connectors";
 import { engineDocuments } from "./engine-documents";
+import { engineStarts } from "./engine-starts";
 import { memorySources, type MemoryFromEngine } from "./engine-memory";
 import { engineRoutines } from "./engine-routines";
 import { trailSources, type TrailFromEngine } from "./engine-trail";
@@ -120,6 +121,8 @@ export interface GroupReads {
     | "restoreSuggestion";
   /** What Atlas wrote: briefs, reports and the documents from the user's chats. */
   documents: "documents" | "document" | "markDocumentRead";
+  /** Each work area's starts and the user's pins. */
+  starts: "starts" | "pinStart";
   /** The reminders the user sets on a person. */
   reminders: "reminders" | "setReminder" | "cancelReminder";
 }
@@ -193,6 +196,7 @@ export const GROUPS = {
     empty: () => EMPTY.documents,
   },
   reminders: { sample: () => SAMPLES.reminders, empty: () => EMPTY.reminders },
+  starts: { engine: ({ engine }) => engineStarts(engine) },
 } satisfies { [G in Group]: Partial<Record<Server, (wiring: Wiring) => Reads<G>>> };
 
 /** The servers a group has. */
@@ -222,6 +226,7 @@ export const SERVED: { [G in Group]: Record<Build, ServerOf<G>> } = {
   routines: { packaged: "engine", dev: "engine", tests: "engine" },
   documents: { packaged: "engine", dev: "engine", tests: "engine" },
   reminders: { packaged: "empty", dev: "sample", tests: "empty" },
+  starts: { packaged: "engine", dev: "engine", tests: "engine" },
 };
 
 const PROACTIVITY: Record<Build, boolean> = { packaged: false, dev: true, tests: true };
@@ -261,6 +266,8 @@ export function sourcesFor({
     ...GROUPS.files[by("files")](wiring),
     ...GROUPS.routines[by("routines")](wiring),
     ...GROUPS.documents[by("documents")](wiring),
+    ...GROUPS.starts[by("starts")](wiring),
+    // Neither of the reminders' servers needs the engine.
     ...GROUPS.reminders[by("reminders")](),
     backs: {
       proactivity: PROACTIVITY[build],

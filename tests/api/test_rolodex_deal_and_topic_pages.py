@@ -112,7 +112,14 @@ def test_deals_and_topics_each_have_a_list_of_their_own(rpc: Rpc) -> None:
     )
     assert (deal["company"], deal["company_name"]) == ("companies/northwind.md", "Northwind")
     assert deal["deal"] == _deal()
-    assert deal["open_deal"] == {"amount": 30000.0, "currency": "USD"}
+    assert deal["open_deal"] == {
+        "name": "Northwind pilot",
+        "amount": 30000.0,
+        "currency": "USD",
+        "stage": "negotiating",
+        "close": "2026-12-15",
+        "last_touch": None,
+    }
     assert (deal["shown_on"], deal["tab"]) == (["deals"], None)
     assert (topic["path"], topic["kind"], topic["shown_on"]) == (
         "topics/series-a-fundraise.md",

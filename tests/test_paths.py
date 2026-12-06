@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +15,7 @@ from atlas.paths import (
     config_file,
     database,
     install_log,
+    profile_at,
     rolodex_dir,
     service_logs_dir,
 )
@@ -31,6 +33,31 @@ def test_atlas_home_defaults_to_dot_atlas_in_the_user_home(
     monkeypatch.delenv("ATLAS_HOME")
     monkeypatch.setenv("HOME", str(tmp_path))
     assert atlas_home() == tmp_path / ".atlas"
+
+
+def test_a_profile_at_another_home_holds_while_its_block_runs_and_the_old_one_comes_back(
+    isolated_home: Path, tmp_path: Path
+) -> None:
+    with profile_at(tmp_path / "other"):
+        assert atlas_home() == tmp_path / "other"
+    assert atlas_home() == isolated_home
+
+
+def test_a_profile_at_another_home_leaves_atlas_home_unset_when_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ATLAS_HOME")
+    with profile_at(str(tmp_path)):
+        assert atlas_home() == tmp_path
+    assert "ATLAS_HOME" not in os.environ
+
+
+def test_a_profile_at_another_home_comes_back_when_its_block_fails(
+    isolated_home: Path, tmp_path: Path
+) -> None:
+    with pytest.raises(RuntimeError, match="failed"), profile_at(tmp_path):
+        raise RuntimeError("failed")
+    assert atlas_home() == isolated_home
 
 
 def test_the_profile_database_is_atlas_db_in_the_profile_home(isolated_home: Path) -> None:

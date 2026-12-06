@@ -40,11 +40,12 @@ const keysOf = (card: HTMLElement) => {
     .map((key) => key.textContent);
 };
 
-const LISTS = {
+const LISTS: AskedQuestion = {
   question: "Which list should I add these 40 leads to?",
   options: ["Q4 Outbound", "Enterprise renewals", "A new list"],
   answer_kind: "choice",
-} as AskedQuestion;
+  presentation: "question",
+};
 
 it("a focused card's letter key answers it with that option, with no Answer key", async () => {
   const { user, card, shown, answers } = await asking(LISTS);
@@ -61,6 +62,26 @@ it("a focused card's letter key answers it with that option, with no Answer key"
     expect(answers).toEqual([
       { task_id: "leads", question_id: "q-1", text: "Enterprise renewals" },
     ]),
+  );
+});
+
+it("one click on an option answers it, with no Answer key", async () => {
+  const { user, card, shown, answers } = await asking(LISTS);
+  await user.click(shown.getByRole("button", { name: "Enterprise renewals" }));
+  await waitFor(() =>
+    expect(answers).toEqual([
+      { task_id: "leads", question_id: "q-1", text: "Enterprise renewals" },
+    ]),
+  );
+  expect(keysOf(card)).not.toContain("Answer");
+});
+
+it("Enter on a focused option answers it", async () => {
+  const { user, shown, answers } = await asking(LISTS);
+  shown.getByRole("button", { name: "A new list" }).focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() =>
+    expect(answers).toEqual([{ task_id: "leads", question_id: "q-1", text: "A new list" }]),
   );
 });
 

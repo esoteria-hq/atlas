@@ -402,7 +402,7 @@ function QuestionKeys({
       ? "Next"
       : several || (question?.multi_select && question.presentation !== "widget")
         ? DONE
-        : steps.writing || question?.presentation === "question" || question?.multi_select
+        : steps.writing || question?.multi_select
           ? ANSWER
           : null;
   const arrived = useStore($arrived) === task.id;

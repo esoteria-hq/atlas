@@ -12,7 +12,9 @@ execution and internal model-directed guides. Regional identity is verified at s
 to trusted transports; Mailgun forms are multipart. See
 `docs/specs/2026-10-26-four-api-connectors.md` for scopes, setup and limitations.
 
-`mcp.catalog` lists shipped hosted presets, including switched-off entries. `mcp.start` binds the
+`mcp.catalog` lists shipped hosted presets, including switched-off entries, each with its
+`business` category (`work_areas.hosted_category`): Connectors files the app under it and its
+cards take that category's area, from the one table. `mcp.start` binds the
 optional preset identity to the engine-owned URL/authentication, and `mcp.list` returns that
 identity with each account. New presets start off, but one whose catalog row says `starts_on`
 (Granola alone, `docs/adr/2026-11-09-granola-starts-on.md`) is on until `hosted_mcp: disabled:`

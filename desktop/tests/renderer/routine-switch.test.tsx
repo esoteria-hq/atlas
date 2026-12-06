@@ -122,6 +122,7 @@ it("Add refused by Atlas says Atlas's reason", async () => {
   engine.work.suggestions = [
     {
       id: "deals-gone-cold",
+      area: "sales",
       name: "Deals gone cold",
       what: "Every Monday, the deals that went quiet.",
       cadence: "Every Monday at 9 am",

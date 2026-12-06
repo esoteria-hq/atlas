@@ -185,6 +185,7 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
     routineSuggestions: async () =>
       (await engine.request("routine.suggestions", {})).suggestions.map((s) => ({
         id: s.id,
+        area: s.area,
         name: s.name,
         what: s.what,
         cadence: s.cadence,

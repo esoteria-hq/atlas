@@ -234,7 +234,7 @@ layers = [
     # import each other.
     """apps : bringing : browsing_place : business_address : config : connector_lines : \
     hosted_mcp_catalog : langfuse_config : \
-    phone_numbers : rolodex_sources : sales_apps : skills""",
+    phone_numbers : rolodex_sources : sales_apps : skills : work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
@@ -263,7 +263,7 @@ layers = [
     sales_access : server_disk : \
     sign_in_return : slack_event_signing : source_event_route : source_refs : supplier_words : \
     time_zones : tool_names : units : user_feedback : vault_passwords : web_bot_auth : \
-    web_origins : workspace""",
+    web_origins : work_areas : workspace""",
 ]
 broken_contract_guidance = """\
 Fix: import only from the layers below. For an import that points up, move the code it needs \

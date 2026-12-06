@@ -14,6 +14,7 @@ from atlas.api.contracts.secure_forms import SecureForm
 from atlas.api.contracts.stored_sessions import HistoryMessage
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import ProductivityCategory, Worth, WorthEstimate
+from atlas.work_areas import WorkArea
 
 
 class ExecutionAnswer(BaseModel):
@@ -55,6 +56,8 @@ class ExecutionCard(BaseModel):
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
+    # The work area of the chat its work runs in; null for none.
+    area: WorkArea | None = None
     needs_you: bool = False
     # How soon a card that needs the user does (.scratch/proactivity/spec.md): now (its item's
     # deadline within hours, or a stated urgent reason), today, or whenever; null when it needs

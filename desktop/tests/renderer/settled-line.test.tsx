@@ -346,20 +346,20 @@ describe("other settled cards in a chat", () => {
     expect(outcome.said).toContain("Which contract version?");
   });
 
-  it.each(["legacy", "quiet"] as const)(
+  it.each(["seeded", "quiet"] as const)(
     "a %s answered question stays in the reply that asked and opens to what was picked",
     async (mode) => {
       const engine = new FakeEngine();
-      const question = {
+      const question: AskedQuestion = {
         question: "Which list should I add these 40 leads to?",
         options: ["Q4 Outbound", "Enterprise renewals", "A new list"],
         answer_kind: "choice",
-        ...(mode === "quiet" ? { presentation: "widget" } : {}),
-      } as AskedQuestion;
+        presentation: "widget",
+      };
       const questionId = "q1";
       engine.handlers["task.questions"] = (_params, { answer }) =>
         answer({ question_id: questionId, questions: [question] });
-      if (mode === "legacy") {
+      if (mode === "seeded") {
         engine.tasks.set("t1", task("t1", null, "answer"));
         engine.seed(
           "acme",

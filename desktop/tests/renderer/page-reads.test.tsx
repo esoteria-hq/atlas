@@ -85,6 +85,39 @@ describe("reading pages before they open", () => {
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
 
+  it("reads the Work page and each area's own reads as the pointer comes over them, never the money apps", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine });
+    const asks = (method: string) =>
+      engine.requests
+        .filter((request) => request.method === method)
+        .map((request) => JSON.stringify(request.params));
+    expect(asks("can.list")).toEqual([]);
+
+    await user.hover(rail().getByRole("button", { name: "Work" }));
+    await waitFor(() =>
+      expect(new Set(asks("can.list"))).toEqual(
+        new Set(
+          ["make", "sales", "marketing", "finance", "operations"].map((area) =>
+            JSON.stringify({ area }),
+          ),
+        ),
+      ),
+    );
+    await user.hover(rail().getByRole("button", { name: "Operations" }));
+    await waitFor(() => expect(asked(engine, "open_item.list")).toBe(1));
+    await user.hover(rail().getByRole("button", { name: "Sales" }));
+    await waitFor(() => expect(asked(engine, "prospect_list.list")).toBe(1));
+    await user.hover(rail().getByRole("button", { name: "Finance" }));
+    await waitFor(() =>
+      expect(asks("financial.summary")).toContain(JSON.stringify({ area: "finance" })),
+    );
+
+    expect(asked(engine, "finance.picture")).toBe(0);
+  });
+
+  // ESO-484: a page reached by the keyboard was read only once opened, as only the pointer read
+  // ahead.
   it("reads a page as the keyboard comes to it in the rail", async () => {
     const engine = engineWithPriya();
     await openMainWindow({ engine });

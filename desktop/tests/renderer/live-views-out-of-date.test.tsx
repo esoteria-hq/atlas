@@ -11,6 +11,7 @@ import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { FakeAccount } from "./fake-bridge";
+import { makeBox, makeTask, openMake } from "./make-world";
 import { openMainWindow, railTo, settingsTo } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
@@ -264,4 +265,28 @@ it("a chat says it may be out of date once its job's reads keep failing", async 
   back();
   await pass(2_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
+it("a tile Make is making says it may be out of date once its job's reads keep failing", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.type(makeBox(), "a summary of Acme{Enter}");
+  const run = await engine.nextRun();
+  makeTask(engine, run.sessionId, "running");
+  await eventually(() => expect(engine.calls).toContain("task.list"));
+  const tile = () => document.querySelector<HTMLElement>("[data-making]");
+  expect(tile()).not.toBeNull();
+  const back = failing(engine, "task.list");
+  await pass(20_000);
+  expect(note()).not.toBeInTheDocument();
+  await pass(15_000);
+  await eventually(() =>
+    expect(
+      within(tile() ?? document.body).getByRole("status", { name: "Out of date" }),
+    ).toBeVisible(),
+  );
+  back();
+  await pass(2_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+  expect(tile()).not.toBeNull();
 });

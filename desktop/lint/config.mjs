@@ -299,15 +299,19 @@ const EFFECT_READS = [
 ].map((selector) => ({ selector, message: EFFECT_READ }));
 
 /** A failed read isn't asked again on a timer: the page says it failed, with Try again. A query's
- * options (an argument of a query hook or factory, or an object holding a queryKey, queryFn or
- * retryDelay) set no `retry` but false and no `refetchInterval`, except in READS_AGAIN's files. */
+ * options (an argument of a query hook or factory, an object holding a queryKey, queryFn or
+ * retryDelay, or one spreading `kept` or `followed(...)`) set no `retry` but false, no object sets
+ * a `refetchInterval`, and `followed` is handed no timer, except in READS_AGAIN's files. */
 const QUERY_OPTIONS =
   "ObjectExpression:matches(" +
   "CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, " +
-  ":has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/]))";
+  ":has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/]), " +
+  ":has(> SpreadElement[argument.name='kept']), " +
+  ":has(> SpreadElement[argument.callee.name='followed']))";
 const QUERY_READS = [
   `${QUERY_OPTIONS} > Property[key.name='retry']:not([value.type='Literal'][value.raw='false'])`,
-  `${QUERY_OPTIONS} > Property[key.name='refetchInterval']`,
+  "ObjectExpression > Property[key.name='refetchInterval']",
+  "CallExpression[callee.name='followed'][arguments.1]:not([arguments.1.type='Literal'][arguments.1.raw='false'])",
 ].map((selector) => ({
   selector,
   message:
@@ -332,6 +336,19 @@ const READS_AGAIN = {
   "src/renderer/api/plan.ts": "follows the Plan the gateway changes (a payment, a trial's end)",
   "src/renderer/api/starters.ts": "follows the starters while Atlas writes them",
   "src/renderer/api/teaching.ts": "follows a demonstration while it records, until a read fails",
+  "src/renderer/api/followed-pages.ts":
+    "reads a followed page on its own timer until the engine says it follows that page",
+  "src/renderer/api/executions.ts":
+    "follows the cards every second until the engine follows them, and tries a failed read " +
+    "again with backoff rather than wait for the engine's next naming",
+  "src/renderer/api/meetings.ts":
+    "follows a month the engine doesn't follow every 30 s while it shows, and this month until " +
+    "the engine follows the calendar",
+  "src/renderer/api/health.ts":
+    "follows the model while it is off, every minute, from an engine that doesn't name the model",
+  "src/renderer/api/financial.ts": "follows the money every 30 s until the engine follows it",
+  "src/renderer/api/routines.ts":
+    "follows the routines (every 4 s while a run lands, else 5 min) until the engine follows them",
   "src/renderer/app/session/use-tasks.ts": "follows a chat's tasks, every second while one runs",
   "src/renderer/app/session/TaskCosts.tsx": "follows a task's spending, until a read fails",
   "src/renderer/app/session/TaskTodos.tsx": "follows a task's to-do list, until a read fails",
@@ -339,7 +356,8 @@ const READS_AGAIN = {
     "follows a meeting's chat as Atlas starts it, until a read fails",
   "src/renderer/app/connectors/SourceMonitoring.tsx":
     "follows a connected app's monitoring, until a read fails",
-  "src/renderer/app/work/board/RunningTile.tsx": "follows a running task on the board",
+  "src/renderer/app/work/board/RunningBar.tsx": "follows a running task on the board",
+  "src/renderer/api/prospect-lists.ts": "follows a list while Atlas fills a column of it",
   "src/renderer/app/approvals/SetAsideCards.tsx":
     "follows the cards set aside, which come back on their own when their time is up",
   "src/renderer/app/trail/Watching.tsx": "follows the sources' health",
