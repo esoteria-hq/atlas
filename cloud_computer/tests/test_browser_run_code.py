@@ -2,6 +2,7 @@
 returns what it found, through an allow-list; a press that would send is refused for its card,
 and sign-in fields stay out of reach (.scratch/browser-run-code/issues/02-run-code-runtime.md)."""
 
+import json
 import re
 import shutil
 import time
@@ -360,6 +361,32 @@ def test_a_script_that_says_or_returns_too_much_gets_a_clean_answer(
     assert long_lines["result"] == 1
     assert sum(len(each["text"].encode()) for each in long_lines["stdio"]) <= 64 * 1024
     assert wide_result["error"]["code"] == "limit_exceeded"
+
+
+def test_a_result_within_the_limit_comes_back_whole(service: TestClient, pages: str) -> None:
+    service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
+
+    ran = run(service, "async (page) => 'a'.repeat(250000)")
+
+    assert ran["error"] is None, ran["error"]
+    assert ran["result"] == "a" * 250000
+
+
+def test_a_script_that_logs_control_characters_gets_its_result_back(
+    service: TestClient, pages: str
+) -> None:
+    service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
+
+    ran = run(
+        service,
+        "async (page) => { for (let i = 0; i < 20; i++) "
+        "console.log(String.fromCharCode(1).repeat(4000)); return 'a'.repeat(150000); }",
+    )
+
+    assert ran["error"] is None, ran["error"]
+    assert ran["result"] == "a" * 150000
+    assert ran["stdio"][0] == {"stream": "stdout", "text": "\x01" * 4000}
+    assert sum(len(json.dumps(each["text"])) for each in ran["stdio"]) <= 64 * 1024
 
 
 def test_a_script_that_throws_or_returns_no_function_says_so(
