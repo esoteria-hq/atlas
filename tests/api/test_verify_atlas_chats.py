@@ -44,13 +44,13 @@ def seeded(
     return json.loads(capsys.readouterr().out)
 
 
-def card_tour(fake: FakeOpenAI) -> ModuleType:
+def card_tour(fake: FakeOpenAI, issue: str = "issue-1") -> ModuleType:
     """A fresh copy of the card tour (its hold unreleased), its replies queued on `fake`."""
     specification = importlib.util.spec_from_file_location("card_tour", SKILL / "card_tour.py")
     assert specification and specification.loader
     tour = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(tour)
-    tour.queue(fake, address=ADDRESS, issue="issue-1", team="team-1")
+    tour.queue(fake, address=ADDRESS, issue=issue, team="team-1")
     return tour
 
 
