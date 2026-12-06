@@ -266,6 +266,26 @@ def test_every_meeting_decision_in_the_tour_wakes_a_reply_that_finishes(
     assert "failed" not in ended
 
 
+def test_the_tour_send_chat_leaves_the_email_to_priya_and_its_send_sends_it(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
+) -> None:
+    connect_google(rpc, browser, fake_google, ADDRESS)
+    tour = card_tour(fake_openai)
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, tour.CHATS["send"])
+    [email] = [
+        request["card"]
+        for request in of("approval.request", events)
+        if request["card"]["kind"] == "email.send"
+    ]
+    rpc.call("approval.decide", {"approval_id": email["id"], "decision": "approve"})
+    until(lambda: len(fake_google.sent(ADDRESS)) == 1)
+
+    [sent] = fake_google.sent(ADDRESS)
+    assert sent.message["To"] == "priya@acme.com"
+
+
 def test_the_tour_connect_chat_shows_a_card_for_an_app_a_run_without_client_ids_offers(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
