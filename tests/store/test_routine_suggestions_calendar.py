@@ -53,15 +53,27 @@ def test_week_ahead_counts_the_outside_meetings_and_names_the_first(
 
     assert shown(database)["week-ahead"] == (
         "You have 4 meetings with people outside your company in the next 7 days, the first with"
-        " Priya Shah at Acme tomorrow at 3 pm (Acme pilot sync), then Marcus Webb,"
-        " lena@ortiz.example and 1 more."
-    )
+        " Priya Shah at Acme tomorrow at 3 pm (Acme pilot sync), then Marcus Webb and"
+        " lena@ortiz.example."
+    ), "Priya's second meeting is no one more"
     week = found(database, "week-ahead")
     assert named(week) == [
         ("Priya Shah", "people/priya-shah.md"),
         ("Marcus Webb", "people/marcus-webb.md"),
     ]
     assert at_stake(week) == ("grow", 3_000_000, "USD")
+
+
+def test_week_ahead_counts_the_more_people_not_the_more_meetings(
+    database: sqlite3.Connection,
+) -> None:
+    a_week_of_outside_meetings(database)
+    on_the_calendar(database, "Globex follow-up", NOW + 3 * DAY, "marcus@globex.com")
+    on_the_calendar(database, "Initech intro", NOW + 5 * DAY, "sam@initech.example")
+
+    assert shown(database)["week-ahead"].endswith(
+        "then Marcus Webb, lena@ortiz.example and 1 more."
+    ), "Sam is the one more; Marcus's and Priya's second meetings are no one more"
 
 
 def test_the_first_meetings_time_is_the_users_own(database: sqlite3.Connection) -> None:
