@@ -32,6 +32,10 @@ type RequestHandler = (
   callback: (granted: boolean) => void,
   details: { requestingUrl: string; isMainFrame: boolean; mediaTypes?: string[] },
 ) => void;
+type HeadersHandler = (
+  details: { url: string; resourceType: string; responseHeaders: Record<string, string[]> },
+  callback: (response: { responseHeaders?: Record<string, string[]> }) => void,
+) => void;
 type CheckHandler = (
   contents: unknown,
   permission: string,
@@ -45,6 +49,7 @@ function aNewPage() {
     events: new Map<string, Navigation>(),
     request: null as RequestHandler | null,
     check: null as CheckHandler | null,
+    headers: null as HeadersHandler | null,
   };
   const contents = {
     setWindowOpenHandler: (handler: OpenHandler) => {
@@ -60,6 +65,11 @@ function aNewPage() {
       setPermissionCheckHandler: (handler: CheckHandler) => {
         page.check = handler;
       },
+      webRequest: {
+        onHeadersReceived: (handler: HeadersHandler) => {
+          page.headers = handler;
+        },
+      },
     },
   };
   const created = electron.hooks.get("web-contents-created");
@@ -71,10 +81,22 @@ function aNewPage() {
 const APP_PAGE = `${pathToFileURL(join(__dirname, "../../src/renderer/index.html")).href}#capsule`;
 const OUTSIDE = "https://attacker.example/listen";
 
+/** The server client.json names, which the page's socket dials. */
+let server = "https://atlas.example";
+
 async function guarded() {
   const { guardEveryWindow } = await import("../../src/main/window-guards");
-  guardEveryWindow();
+  guardEveryWindow(() => server);
   return aNewPage();
+}
+
+/** The policy main adds to a page's response as it arrives, if any. */
+function addedPolicy(page: Awaited<ReturnType<typeof guarded>>, url: string, resourceType: string) {
+  let added: Record<string, string[]> | undefined;
+  page.headers?.({ url, resourceType, responseHeaders: {} }, (response) => {
+    added = response.responseHeaders;
+  });
+  return added?.["Content-Security-Policy"];
 }
 
 function granted(page: Awaited<ReturnType<typeof guarded>>, ...ask: Parameters<RequestHandler>) {
@@ -87,6 +109,7 @@ beforeEach(() => {
   electron.hooks.clear();
   electron.opened.length = 0;
   electron.packaged = false;
+  server = "https://atlas.example";
   vi.stubEnv("ELECTRON_RENDERER_URL", "");
 });
 
@@ -180,5 +203,39 @@ describe("the browser's permissions", () => {
         mediaTypes: ["audio"],
       }),
     ).toBe(false);
+  });
+});
+
+describe("the sockets Atlas's page may open", () => {
+  const sockets = (policy: string[] | undefined) =>
+    (policy ?? [])
+      .flatMap((each) => each.split(";"))
+      .map((each) => each.trim().split(/\s+/))
+      .find(([name]) => name === "connect-src")
+      ?.slice(1);
+
+  it("are the engine's it connects to and this computer's, never any other host", async () => {
+    const page = await guarded();
+
+    expect(sockets(addedPolicy(page, APP_PAGE, "mainFrame"))).toEqual([
+      "'self'",
+      "wss://atlas.example",
+      "ws://127.0.0.1:*",
+      "ws://localhost:*",
+    ]);
+  });
+
+  it("follow the server client.json names, read as each page loads", async () => {
+    const page = await guarded();
+    server = "http://192.168.1.20:8700";
+
+    expect(sockets(addedPolicy(page, APP_PAGE, "mainFrame"))).toContain("ws://192.168.1.20:8700");
+  });
+
+  it("leave every other page's response as it came", async () => {
+    const page = await guarded();
+
+    expect(addedPolicy(page, "atlas-page://view-1/", "subFrame")).toBeUndefined();
+    expect(addedPolicy(page, OUTSIDE, "mainFrame")).toBeUndefined();
   });
 });
