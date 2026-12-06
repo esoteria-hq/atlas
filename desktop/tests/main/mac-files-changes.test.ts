@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 import type { FilesChangeParams } from "../../src/contract/generated";
+import { macFileChanges } from "../../src/main/mac-files/changes";
 import { TestMac } from "./anywhere-mac";
 import { ON_WINDOWS } from "./posix-only";
 
@@ -32,7 +33,7 @@ const aMac = (): TestMac => {
   return mac;
 };
 
-// A test's home can hold 100,001 files, so one left in the temp folder each run fills the disk.
+// A home left in the temp folder each run fills the disk in time.
 afterAll(() => {
   const left = made.flatMap((mac) => [mac.home, mac.volumes]).filter((path) => existsSync(path));
   expect(left).toEqual([]);
@@ -374,22 +375,20 @@ describe("what the review found", () => {
     async () => {
       const mac = aMac();
       mkdirSync(mac.at("~/Work/Photos"), { recursive: true });
-      for (let n = 0; n <= 100_000; n += 1) writeFileSync(mac.at(`~/Work/Photos/${n}.jpg`), "");
+      for (let n = 0; n <= 1_000; n += 1) writeFileSync(mac.at(`~/Work/Photos/${n}.jpg`), "");
+      // Looking through at most 1,000, as 100,001 files take CI half a minute to make and remove.
+      const changes = macFileChanges(mac.ports, 1_000);
 
-      const refused = await mac.refusal(
-        "files.change",
-        change({ action: "trash", path: "~/Work/Photos" }),
-      );
-
-      expect({ code: refused.code, message: refused.message }).toEqual({
+      await expect(
+        changes["files.change"](change({ action: "trash", path: "~/Work/Photos" })),
+      ).rejects.toMatchObject({
         code: "bad_request",
         message:
-          "~/Work/Photos holds more than 100,000 files and folders, too many for Atlas to check" +
+          "~/Work/Photos holds more than 1,000 files and folders, too many for Atlas to check" +
           " for where passwords and sign-ins are kept, so Atlas left it as it was.",
       });
       expect(mac.trashed).toEqual([]);
     },
-    60_000,
   );
 
   it.skipIf(ON_WINDOWS || AS_ROOT)(
