@@ -73,7 +73,7 @@ def _retained(
         "untrusted": FROM_THE_WEB,
         "history": {
             "historical": True,
-            "original": f"saved/{saved.name}.txt",
+            "original": saved_results.saved_path(saved.name),
             "detail": "Earlier page observation; reread original facts when needed. "
             "Use fresh browser observations for actionable references.",
         },
