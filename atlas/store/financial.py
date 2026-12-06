@@ -176,9 +176,9 @@ def submit(database: sqlite3.Connection, session: str, assessment: Assessment, n
             assessment = _out_of_date(assessment, stale)
         outcome, identity = financial_evidence.identity(database, key, session, assessment)
         prior = database.execute(
-            "SELECT book,currency,revision,closed,assessment FROM financial_outcomes WHERE id=?",
-            (outcome,),
+            "SELECT book,currency,revision FROM financial_outcomes WHERE id=?", (outcome,)
         ).fetchone()
+        kept = financial_accounting.kept_goal(database, outcome)
         basis = request(database, key)
         versions: dict[str, int] = json.loads(basis["basis_versions"]) if basis else {}
         if prior and versions.get(outcome) != prior[2]:
@@ -195,14 +195,6 @@ def submit(database: sqlite3.Connection, session: str, assessment: Assessment, n
         if shared and (assessment.amount is None or not eligible):
             assessment = assessment.model_copy(update={"amount": shared})
         amount = assessment.amount if eligible or shared else None
-        if (
-            prior
-            and prior[3]
-            and assessment.goal_status == "active"
-            and not assessment.reopen_evidence
-        ):
-            previous = Assessment.model_validate_json(prior[4])
-            assessment = assessment.model_copy(update={"goal_status": previous.goal_status})
         database.execute(
             "INSERT INTO financial_outcomes(id,identity,assessment,amount_cents,"
             "aggregate_cents,currency,book,updated_at,source_session) "
@@ -225,11 +217,13 @@ def submit(database: sqlite3.Connection, session: str, assessment: Assessment, n
         )
         if eligible:
             financial_accounting.recognize(database, outcome, assessment, now, session)
-        assessment = _achieved(database, outcome, assessment, amount)
+        assessment, closed = financial_accounting.with_goal(
+            database, outcome, assessment, amount, kept
+        )
         encoded = assessment.model_dump_json()
         database.execute(
             "UPDATE financial_outcomes SET closed=?,assessment=? WHERE id=?",
-            (assessment.goal_status != "active", encoded, outcome),
+            (closed, encoded, outcome),
         )
         database.execute(
             "INSERT INTO "
@@ -287,21 +281,6 @@ def _shared_figure(
         (outcome, category, key),
     ).fetchone()
     return Assessment.model_validate_json(found[0]).amount if found else None
-
-
-def _achieved(
-    database: sqlite3.Connection, outcome: str, assessment: Assessment, amount: AmountInputs | None
-) -> Assessment:
-    aggregate = amount.aggregate() if amount else None
-    credited = database.execute(
-        "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?",
-        (outcome,),
-    ).fetchone()[0]
-    if aggregate is not None and aggregate < credited:
-        raise ValueError("A lower benefit needs an evidenced adjustment to recognized money.")
-    if aggregate and credited >= aggregate and assessment.goal_status == "active":
-        return assessment.model_copy(update={"goal_status": "achieved"})
-    return assessment
 
 
 def remember(
