@@ -662,8 +662,8 @@ On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same
 `windows-app-fixture/`, a WinForms app it builds with `dotnet build`, whose window opens without
 activating at the bottom of the z-order and shows the long text's first visible line in a label, so
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
-are read back for up to 2 s. It also checks `modifiers_unsupported`, and launches and closes Notepad
-through `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
+are read back for up to 2 s. It also checks `modifiers_unsupported`, and through
+`conformance/windows_app_launch.py` launches and closes Notepad with `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
 name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,
 minimizes it and checks `app-list` still names it Calculator and never lists Application Frame
 Host, nor does `frontmost` while the empty frame stays in front. It launches `calc.exe` with
