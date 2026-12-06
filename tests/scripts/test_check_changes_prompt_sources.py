@@ -93,3 +93,18 @@ def test_a_space_in_a_strings_source_but_not_its_text_needs_no_record(tmp_path: 
     repo_on_main(tmp_path, {**ON_MAIN, MODULE: keys})
     write(tmp_path, MODULE, keys.replace('"cd"', '"ce"').replace("a + b", "a + c"))
     assert problems(tmp_path) == []
+
+
+def test_a_comment_or_docstring_in_a_module_that_does_not_parse_needs_no_record(
+    tmp_path: Path,
+) -> None:
+    repo_on_main(tmp_path, ON_MAIN)
+    write(
+        tmp_path,
+        MODULE,
+        ON_MAIN[MODULE]
+        + '\n\n# Kept short: "fewer words" read better.\n'
+        + '"""Rules "the user" set."""\n'
+        + "def half_written(\n",
+    )
+    assert problems(tmp_path) == []
