@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
@@ -543,7 +544,8 @@ def _serve_chrome(
 
     def follow(reserve: socket.socket | None) -> None:
         server, listening = None, None
-        while not done.wait(0.02):
+        while not done.is_set():
+            time.sleep(0.02)
             wanted = running_port()
             if server and listening != wanted:
                 server.shutdown()

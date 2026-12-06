@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -526,14 +527,13 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
                 break
             except OSError:
                 held.close()
-    held.settimeout(0.1)
     done = threading.Event()
 
     def answer(conn: socket.socket) -> None:
         if kind == "banner":
             conn.sendall(b"SSH-2.0-OpenSSH_9.6\r\n")
             return
-        conn.settimeout(5)
+        conn.settimeout(HANG_GUARD)
         asked = b""
         while b"\r\n\r\n" not in asked and (part := conn.recv(65536)):
             asked += part
@@ -551,8 +551,9 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
     def serve() -> None:
         if listens_once:
             while not listens_once.exists():
-                if done.wait(0.02):
+                if done.is_set():
                     return
+                time.sleep(0.02)
             held.listen(64)
         while kind != "silent" and not done.is_set():
             with contextlib.suppress(OSError):
@@ -567,4 +568,7 @@ def another_program(kind: str, listens_once: Path | None = None) -> Generator[in
         yield port
     finally:
         done.set()
+        # Wakes the accept the program waits in, so it sees `done` and gives the port back.
+        with contextlib.suppress(OSError):
+            socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD).close()
         held.close()
