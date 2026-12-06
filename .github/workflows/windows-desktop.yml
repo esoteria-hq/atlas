@@ -29,6 +29,8 @@ on:
       - "scripts/install-bun.mjs"
       - ".github/actions/desktop-packages/**"
       - ".github/workflows/windows-desktop.yml"
+      # Its call from the merge queue
+      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read

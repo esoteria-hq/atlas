@@ -67,6 +67,7 @@ SUITES = {
         "cloud_computer/tests/fake_opencode.py",
         "atlas/devices/off_limits.json",
         "atlas/harness/codex_program.py",
+        "atlas/harness/plan_installs.py",
         "atlas/api/mcp_app_cards.py",
         "tests/**.json",
         "cloud_computer/tests/**.json",
@@ -75,6 +76,7 @@ SUITES = {
         "scripts/install-bun.mjs",
         ".github/actions/desktop-packages/",
         ".github/workflows/windows-desktop.yml",
+        ".github/workflows/ci.yml",
     ),
 }
 DOCS = ("docs/", ".scratch/", ".claude/")

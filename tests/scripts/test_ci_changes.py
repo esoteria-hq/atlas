@@ -359,6 +359,7 @@ def test_a_merge_candidate_runs_the_mac_commands_check_only_for_a_change_to_them
         "tests/api/card_outcome_examples.json",
         "cloud_computer/tests/tunnel_frames.json",
         ".github/actions/desktop-packages/action.yml",
+        ".github/workflows/ci.yml",
     ],
 )
 def test_a_merge_candidate_runs_the_desktops_tests_on_windows_for_a_file_they_read(
