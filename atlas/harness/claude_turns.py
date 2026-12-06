@@ -526,7 +526,7 @@ class _Turn:
             hooks={"PreToolUse": [HookMatcher(hooks=[self._pre_tool_use])]},
             max_turns=self._step_cap,
             env=claude_subscription.environment(
-                claude_subscription.sign_in_token(self._run.connection)
+                claude_subscription.signed_in_with(self._run.connection)
             ),
             extra_args={"no-session-persistence": None},
             cwd=paths.atlas_home(),

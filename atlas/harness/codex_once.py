@@ -20,6 +20,7 @@ from atlas.harness.codex_turns import (
 )
 from atlas.harness.model_errors import ModelError, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
+from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
 
@@ -28,17 +29,20 @@ logger = logging.getLogger(__name__)
 _BUSY = 429
 
 
-async def reply(request: ModelRequest, body: dict[str, Any], codex: Path) -> ModelReply:
-    """The request's reply from Codex, `codex` the user's own, and `body` the Responses API call the
-    request makes (`responses_body`), whose instructions and input Codex is told. Raises
-    YourKeyNeeded when Codex is gone or isn't signed in with ChatGPT, and ModelError for anything
-    else that kept Codex from answering: a retryable one when the plan is at its limit."""
+async def reply(
+    request: ModelRequest, body: dict[str, Any], codex: Path, sign_in: SignInFolder
+) -> ModelReply:
+    """The request's reply from Codex, `codex` the user's own, signed in from the folder `sign_in`
+    names, and `body` the Responses API call the request makes (`responses_body`), whose
+    instructions and input Codex is told. Raises YourKeyNeeded when Codex is gone or isn't signed in
+    with ChatGPT, and ModelError for anything else that kept Codex from answering: a retryable one
+    when the plan is at its limit."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
     folder = codex_subscription.work_folder()
     try:
-        async with codex_program.opened(codex, Path(folder.name)) as opened:
-            if (words := refused_words(opened.account)) is not None:
+        async with codex_program.opened(codex, Path(folder.name), sign_in) as opened:
+            if (words := refused_words(opened.account, sign_in)) is not None:
                 raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
             model, text, usage = await _turn(opened, request, body, schema)
     except OSError as gone:

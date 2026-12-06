@@ -36,6 +36,7 @@ from atlas.source_evidence import tool_result
 from atlas.store import runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
+from atlas.store.model_keys import SignInFolder
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
 from atlas.store.usage import Usage, record_usage
 from atlas.text_security import redact
@@ -75,12 +76,15 @@ FAILURES: dict[str, tuple[str, RunFailure]] = {
 AT_THE_PLANS_LIMIT = frozenset({"usageLimitExceeded", "rateLimitExceeded"})
 
 
-def refused_words(account: codex_program.Account) -> str | None:
-    """What the user reads when Codex isn't signed in with ChatGPT, which nothing runs on: an API
-    key would bill an account instead of the plan; None when it is."""
+def refused_words(account: codex_program.Account, sign_in: SignInFolder) -> str | None:
+    """What the user reads when Codex isn't signed in with ChatGPT from the folder `sign_in`
+    names, which nothing runs on: an API key would bill an account instead of the plan; None when
+    it is."""
     match account:
         case "chatgpt":
             return None
+        case "signed-out" if sign_in == "atlas":
+            return codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
         case "signed-out":
             return NOT_SIGNED_IN
         case "api-key":
@@ -159,9 +163,10 @@ class _Turn:
         body = self._run.transport.responses_body(request)
         ending: MessageComplete | None = None
         folder = codex_subscription.work_folder()
+        sign_in = codex_subscription.signed_in_with(self._run.connection)
         try:
-            async with codex_program.opened(self._codex, Path(folder.name)) as codex:
-                ending = self._refused(codex)
+            async with codex_program.opened(self._codex, Path(folder.name), sign_in) as codex:
+                ending = self._refused(codex, sign_in)
                 if ending is None:
                     self._connection = codex.connection
                     await self._start(codex, body)
@@ -184,8 +189,10 @@ class _Turn:
         if ending is not None:
             yield ending
 
-    def _refused(self, codex: codex_program.Opened) -> MessageComplete | None:
-        if (words := refused_words(codex.account)) is None:
+    def _refused(
+        self, codex: codex_program.Opened, sign_in: SignInFolder
+    ) -> MessageComplete | None:
+        if (words := refused_words(codex.account, sign_in)) is None:
             return None
         logger.warning("Codex isn't signed in with ChatGPT: %s", codex.account)
         return self._failed(words, "your_key")

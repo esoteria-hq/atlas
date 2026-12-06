@@ -178,7 +178,9 @@ def test_the_claude_subscription_is_chosen_with_its_sign_in_token_sealed(
 
     model_keys.choose_subscription(database, "claude", SETUP_TOKEN, now=NOW)
 
-    assert model_keys.subscription(database) == model_keys.Subscription("claude", NOW, token=True)
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "claude", NOW, sign_in="token"
+    )
     token = model_keys.subscription_token(database)
     assert token is not None and token.get_secret_value() == SETUP_TOKEN.get_secret_value()
     stored = database.execute("SELECT token FROM model_subscription").fetchone()[0]
@@ -193,7 +195,7 @@ def test_choosing_it_again_without_a_token_keeps_the_one_saved_and_leaving_forge
     model_keys.choose_subscription(database, "claude", None, now=NOW + 5)
 
     assert model_keys.subscription(database) == model_keys.Subscription(
-        "claude", NOW + 5, token=True
+        "claude", NOW + 5, sign_in="token"
     )
     assert model_keys.leave_subscription(database) is True
     assert model_keys.subscription(database) is None
@@ -204,7 +206,9 @@ def test_choosing_it_again_without_a_token_keeps_the_one_saved_and_leaving_forge
 def test_on_claude_codes_own_sign_in_no_token_is_kept(database: sqlite3.Connection) -> None:
     model_keys.choose_subscription(database, "claude", None, now=NOW)
 
-    assert model_keys.subscription(database) == model_keys.Subscription("claude", NOW, token=False)
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "claude", NOW, sign_in="program"
+    )
     assert model_keys.subscription_token(database) is None
 
 
@@ -252,12 +256,12 @@ def test_choosing_chatgpt_leaves_claude_and_forgets_its_token(
     model_keys.choose_subscription(database, "chatgpt", now=NOW + 5)
 
     assert model_keys.subscription(database) == model_keys.Subscription(
-        "chatgpt", NOW + 5, token=False
+        "chatgpt", NOW + 5, sign_in="program"
     )
     assert model_keys.subscription_token(database) is None
     model_keys.choose_subscription(database, "claude", now=NOW + 9)
     assert model_keys.subscription(database) == model_keys.Subscription(
-        "claude", NOW + 9, token=False
+        "claude", NOW + 9, sign_in="program"
     ), "back on Claude, the token pasted before ChatGPT is gone"
 
 

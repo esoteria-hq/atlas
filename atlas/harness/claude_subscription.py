@@ -3,9 +3,12 @@
 Claude Code is, whether it is signed in to a Claude plan (`check`, as Settings chooses it), a
 run's turn and a call beside it there when the Agent SDK (the engine's `claude` extra) and Claude
 Code are installed, and what Atlas says when they aren't or of the work Claude can't do
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md); and what
-Claude Code says of its own sign-in (`program`), for an app on another computer
-(docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md); what
+Claude Code says of its own sign-in (`program`): the account and plan it names, for the user to
+see which one Atlas runs on; and which sign-in every start of Claude Code takes (`signed_in_with`):
+its own, the one it keeps in Atlas's own folder for an account for Atlas alone, or a pasted token
+(docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md,
+docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md)."""
 
 import asyncio
 import importlib.util
@@ -24,7 +27,9 @@ from atlas import paths
 from atlas.harness import subscription_choice
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
+from atlas.harness.subscription_choice import Found, PlanAccount
 from atlas.store import model_keys
+from atlas.store.model_keys import SignInFolder
 from atlas.store.vault import VaultUnavailable
 
 if TYPE_CHECKING:
@@ -45,11 +50,14 @@ NO_AGENT_SDK = (
     " Settings › Model."
 )
 
+type ClaudeSignIn = SignInFolder | SecretStr
+
 type SignIn = Literal[
     "signed-in",
     "no-agent-sdk",
     "not-installed",
     "not-signed-in",
+    "atlas-signed-out",
     "token-refused",
     "api-account",
     "unreached",
@@ -67,6 +75,10 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
         "Claude Code isn't signed in. Run `claude` once on this computer to sign in with your"
         " Claude plan, then try again. On a server, run `claude setup-token` and paste the token"
         " it gives below."
+    ),
+    "atlas-signed-out": (
+        "The Claude account you signed in to for Atlas alone is signed out. In Settings › Model,"
+        " choose Use a different account and sign in again."
     ),
     "token-refused": (
         "Claude didn't take that token. Run `claude setup-token` again and paste the whole token"
@@ -131,20 +143,28 @@ def chosen(database: sqlite3.Connection | None) -> bool:
     return subscription_choice.chosen(database) == "claude"
 
 
-def sign_in_token(database: sqlite3.Connection) -> SecretStr | None:
-    """The token from `claude setup-token` the user pasted in Settings › Model; None when there is
-    none or the Vault can't open it, so Claude Code signs in on its own."""
-    try:
-        return model_keys.subscription_token(database)
-    except VaultUnavailable as error:
-        logger.warning("the Claude sign-in token can't be opened: %s", error.cause)
-        return None
+def signed_in_with(database: sqlite3.Connection) -> ClaudeSignIn:
+    """How Claude Code signs in for the Claude subscription chosen in Settings › Model: the token
+    the user pasted (Claude Code's own sign-in when the Vault can't open it), Atlas's own folder,
+    or Claude Code's own sign-in, as with config.yaml's line and no choice made."""
+    chosen = model_keys.subscription(database)
+    if chosen is None or chosen.name != "claude":
+        return "program"
+    match chosen.sign_in:
+        case "token":
+            try:
+                return model_keys.subscription_token(database) or "program"
+            except VaultUnavailable as error:
+                logger.warning("the Claude sign-in token can't be opened: %s", error.cause)
+                return "program"
+        case folder:
+            return folder
 
 
-async def check(token: SecretStr | None) -> SignIn:
-    """Whether the user's own Claude Code can run their chats on a Claude plan, signed in with
-    `token` when one is given: the Agent SDK installed with the engine, Claude Code installed, then
-    one small turn on it (`claude_sign_in`). Atlas never reads Claude Code's login."""
+async def check(sign_in: ClaudeSignIn) -> SignIn:
+    """Whether the user's own Claude Code can run their chats on a Claude plan, signed in as
+    `sign_in` says: the Agent SDK installed with the engine, Claude Code installed, then one small
+    turn on it (`claude_sign_in`)."""
     if importlib.util.find_spec("claude_agent_sdk") is None:
         return "no-agent-sdk"
     claude = users_claude()
@@ -153,7 +173,7 @@ async def check(token: SecretStr | None) -> SignIn:
     # Imported only here: the Agent SDK is an optional extra the server never installs.
     from atlas.harness.claude_sign_in import signed_in
 
-    return await signed_in(claude, token)
+    return await signed_in(claude, sign_in)
 
 
 async def turns(
@@ -187,10 +207,10 @@ def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool
 async def once(
     request: "ModelRequest", body: dict[str, object], database: sqlite3.Connection | None
 ) -> "ModelReply":
-    """The call's reply from Claude (`claude_once`), `body` its Responses API call, signed in with
-    the token the user pasted in `database`'s Settings when there is one. Raises YourKeyNeeded,
-    saying what to install, when the Agent SDK or Claude Code isn't installed, and ModelError when
-    Claude doesn't answer."""
+    """The call's reply from Claude (`claude_once`), `body` its Responses API call, signed in as
+    `database`'s Settings chose (`signed_in_with`). Raises YourKeyNeeded, saying what to install,
+    when the Agent SDK or Claude Code isn't installed, and ModelError when Claude doesn't
+    answer."""
     if importlib.util.find_spec("claude_agent_sdk") is None:
         raise YourKeyNeeded(NO_AGENT_SDK, cause="the engine's claude extra is not installed")
     claude = users_claude()
@@ -198,8 +218,8 @@ async def once(
         raise YourKeyNeeded(NOT_INSTALLED, cause="Claude Code is not installed")
     from atlas.harness import claude_once
 
-    token = None if database is None else sign_in_token(database)
-    return await claude_once.reply(request, body, claude, token)
+    sign_in = "program" if database is None else signed_in_with(database)
+    return await claude_once.reply(request, body, claude, sign_in)
 
 
 def users_claude() -> Path | None:
@@ -209,14 +229,17 @@ def users_claude() -> Path | None:
     return paths.users_program("claude", INSTALL_PLACES)
 
 
-async def program(token: SecretStr | None) -> subscription_choice.Program:
-    """Whether the user's own Claude Code is installed and signed in to a Claude plan, as
-    `claude auth status --json` says, signed in with `token` when the user pasted one: the plan's
-    own sign-in, or a token from `claude setup-token`. No turn is spent; Atlas never reads Claude
-    Code's login."""
+async def program(sign_in: ClaudeSignIn) -> Found:
+    """Whether the user's own Claude Code is installed and signed in to a Claude plan, signed in
+    as `sign_in` says, and as whom, as `claude auth status --json` says: the account's email and
+    plan for a sign-in of its own, neither for a pasted token. Atlas's own folder not made yet is
+    signed out, with nothing started. No turn is spent; Atlas reads only what Claude Code prints of
+    itself, never its login. The email is never logged."""
     claude = users_claude()
     if claude is None:
         return "missing"
+    if sign_in == "atlas" and not paths.plan_sign_in_dir("claude").is_dir():
+        return "signed-out"
     try:
         status = await asyncio.create_subprocess_exec(
             claude,
@@ -226,7 +249,7 @@ async def program(token: SecretStr | None) -> subscription_choice.Program:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
-            env=_own_environment(token),
+            env=_own_environment(sign_in),
             cwd=Path.home(),
         )
     except OSError:
@@ -246,39 +269,71 @@ async def program(token: SecretStr | None) -> subscription_choice.Program:
     if not isinstance(found, dict):
         return "signed-out"
     status = cast(dict[str, object], found)
-    on_the_plan = status.get("loggedIn") is True and status.get("authMethod") in _ON_THE_PLAN
-    return "signed-in" if on_the_plan else "signed-out"
+    if status.get("loggedIn") is not True or status.get("authMethod") not in _ON_THE_PLAN:
+        return "signed-out"
+    email = status.get("email")
+    return PlanAccount(email if isinstance(email, str) and email else None, plan_words(status))
 
 
 # How `claude auth status` names a sign-in to a Claude plan: its own, or CLAUDE_CODE_OAUTH_TOKEN's.
 _ON_THE_PLAN = ("claude.ai", "oauth_token")
+# Claude's plans as Anthropic sells them, by `claude auth status`'s `subscriptionType`, and the
+# Max plan's two sizes by its `planTier`.
+_PLANS = {
+    "pro": "Claude Pro",
+    "max": "Claude Max",
+    "team": "Claude Team",
+    "enterprise": "Claude Enterprise",
+}
+_MAX_TIERS = {"max_5x": "Claude Max 5x", "max_20x": "Claude Max 20x"}
 
 
-def _own_environment(token: SecretStr | None) -> dict[str, str]:
+def plan_words(status: dict[str, object]) -> str | None:
+    """The Claude plan `claude auth status` names, as Anthropic sells it ("Claude Max 20x"); None
+    when it names none, as for a pasted token, or one Atlas doesn't know."""
+    tier, kind = status.get("planTier"), status.get("subscriptionType")
+    if isinstance(tier, str) and tier in _MAX_TIERS:
+        return _MAX_TIERS[tier]
+    return _PLANS.get(kind) if isinstance(kind, str) else None
+
+
+def _signed(sign_in: ClaudeSignIn) -> dict[str, str]:
+    """What signs Claude Code in as `sign_in` says, over the engine's own environment: a pasted
+    token, or Atlas's own folder with no token of the engine's over it."""
+    match sign_in:
+        case SecretStr():
+            return {"CLAUDE_CODE_OAUTH_TOKEN": sign_in.get_secret_value()}
+        case "atlas":
+            folder = str(paths.plan_sign_in_dir("claude"))
+            return {"CLAUDE_CONFIG_DIR": folder, "CLAUDE_CODE_OAUTH_TOKEN": ""}
+        case "program":
+            return {}
+
+
+def _own_environment(sign_in: ClaudeSignIn) -> dict[str, str]:
     """The whole environment Claude Code starts with when the engine starts it itself, not through
     the Agent SDK: what `_CLAUDE_SEES` names of the engine's, and on a PC Windows's own folders,
-    with no Anthropic key; signed in with `token` when the user pasted one."""
+    with no Anthropic key; signed in as `sign_in` says."""
     sees = _CLAUDE_SEES.union(paths.windows_own()).difference(_NEVER)
     own = {
         name: value
         for name, value in os.environ.items()
         if name in sees or name.startswith(_CLAUDE_SEES_ALL_OF)
     }
-    signed = {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
-    return {**own, **signed}
+    merged = {**own, **_signed(sign_in)}
+    return {name: value for name, value in merged.items() if value}
 
 
-def environment(token: SecretStr | None = None) -> dict[str, str]:
+def environment(sign_in: ClaudeSignIn = "program") -> dict[str, str]:
     """What the user's Claude Code is started with over the engine's environment, which the Agent
     SDK hands it whole (it can't remove a variable): every variable but `_CLAUDE_SEES` (and on a PC
     Windows's own folders) emptied, the engine's keys (the models', the apps' sign-ins, the
-    Vault's) among them, and an Anthropic key always; signed in with `token`, from `claude
-    setup-token`, when the user pasted one."""
+    Vault's) among them, and an Anthropic key always; signed in as `sign_in` says: a token from
+    `claude setup-token` the user pasted, or Atlas's own folder."""
     sees = _CLAUDE_SEES.union(paths.windows_own())
     hidden = {
         name: ""
         for name in os.environ
         if name not in sees and not name.startswith(_CLAUDE_SEES_ALL_OF)
     }
-    signed = {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
-    return {**hidden, **dict.fromkeys(_NEVER, ""), **signed}
+    return {**hidden, **dict.fromkeys(_NEVER, ""), **_signed(sign_in)}

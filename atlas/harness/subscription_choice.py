@@ -4,6 +4,7 @@ See docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subsc
 docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md."""
 
 import sqlite3
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from atlas import config
@@ -16,6 +17,26 @@ if TYPE_CHECKING:
 # A subscription's program on the engine's computer: not installed, installed but not signed in to
 # the plan (a key's sign-in counts as not), or signed in to it.
 type Program = Literal["missing", "signed-out", "signed-in"]
+
+
+@dataclass(frozen=True)
+class PlanAccount:
+    """Who a plan's program says it is signed in as, in the user's words: the account's email
+    and the plan ("Claude Max 20x", "ChatGPT Plus"), each None when the program doesn't say (a
+    pasted Claude token names neither). Never a token."""
+
+    email: str | None
+    plan: str | None
+
+
+# What a plan's program says of one sign-in: not installed, not signed in to the plan, or signed
+# in as the account it names.
+type Found = Literal["missing", "signed-out"] | PlanAccount
+
+
+def state(found: Found) -> Program:
+    return "signed-in" if isinstance(found, PlanAccount) else found
+
 
 # The model choices in the profile's config.yaml that run chat turns on a subscription.
 IN_CONFIG: dict[str, SubscriptionName] = {

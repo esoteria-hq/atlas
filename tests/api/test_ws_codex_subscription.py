@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-from atlas import config
+from atlas import config, paths
 from atlas.harness import (
     claude_turns,
     codex_app_server,
@@ -90,7 +90,7 @@ def test_choosing_it_with_codex_signed_in_with_chatgpt_runs_the_chats_on_it(
     assert _subscription(shown) == {
         "name": "chatgpt",
         "since": _subscription(shown)["since"],
-        "token": False,
+        "sign_in": "program",
         "in_config": False,
         "note": None,
     }
@@ -270,7 +270,37 @@ def test_chosen_in_config_yaml_settings_shows_it_and_cant_stop_it(
     assert shown["subscription"] == {
         "name": "chatgpt",
         "since": None,
-        "token": False,
+        "sign_in": "program",
         "in_config": True,
         "note": None,
     }
+
+
+def test_a_sign_in_just_for_atlas_runs_every_turn_from_atlas_s_own_codex_folder(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    atlas_folder = str(paths.plan_sign_in_dir("chatgpt"))
+    fake_codex.for_atlas = ("sam@example.com", "plus")
+
+    shown = _use(rpc, sign_in="atlas")
+
+    assert _subscription(shown)["sign_in"] == "atlas"
+    [check] = fake_codex.started
+    assert check.env["CODEX_HOME"] == atlas_folder
+    assert ON_CODEX in _chat(rpc, fake_codex)
+    assert fake_codex.runs[0].env["CODEX_HOME"] == atlas_folder
+
+    back = _use(rpc, sign_in="program")
+
+    assert _subscription(back)["sign_in"] == "program"
+    assert "CODEX_HOME" not in fake_codex.started[-1].env
+
+
+def test_atlas_s_own_codex_signed_out_says_sign_in_again_from_settings(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    with pytest.raises(RpcError) as refused:
+        _use(rpc, sign_in="atlas")
+
+    assert "Use a different account" in refused.value.message
+    assert "codex login" not in refused.value.message

@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from atlas import paths
 from atlas.harness.auto_review import INSTRUCTIONS as AUTO_REVIEW
 from tests.fakes.holds import Hold
 
@@ -146,6 +147,10 @@ class FakeCodex:
     # Who it is signed in as: a ChatGPT plan, an API key ("apiKey") or nobody (None).
     account: str | None = "chatgpt"
     plan: str = "pro"
+    email: str | None = None
+    # Who it is signed in as when started on Atlas's own sign-in folder (its CODEX_HOME): an email
+    # and a ChatGPT plan, or nobody (None).
+    for_atlas: tuple[str, str] | None = None
     version: str = VERSION
     # While the plan is at its usage limit: when it resets (Unix seconds), and the turns it
     # holds back (None: every one).
@@ -265,11 +270,16 @@ class _Server:
             waiting.cancel()
 
     def _account(self) -> Json | None:
+        if self._started.env.get("CODEX_HOME") == str(paths.plan_sign_in_dir("chatgpt")):
+            if self._fake.for_atlas is None:
+                return None
+            email, plan = self._fake.for_atlas
+            return {"type": "chatgpt", "planType": plan, "email": email}
         match self._fake.account:
             case None:
                 return None
             case "chatgpt":
-                return {"type": "chatgpt", "planType": self._fake.plan, "email": None}
+                return {"type": "chatgpt", "planType": self._fake.plan, "email": self._fake.email}
             case other:
                 return {"type": other}
 
