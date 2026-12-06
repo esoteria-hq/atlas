@@ -148,12 +148,8 @@ async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<
   }
   const source = await place.entry(params.path);
   guard(source);
-  if (await holdsSecrets(place, source.real)) {
-    throw new DeviceRefused(
-      "off_limits",
-      `${source.shown} holds where passwords and sign-ins are kept, which Atlas never moves.`,
-    );
-  }
+  const why = await unchanged(place, source.real);
+  if (why) throw refusal(why, source.shown);
   if (params.action === "trash") {
     await ports.trash(source.real);
     return { path: source.shown, trashed: [source.shown] };
@@ -247,10 +243,36 @@ function fixedPlaces(ports: AnywherePorts): Set<string> {
   );
 }
 
-/** Whether the entry at `real` is, or a folder there holds, a place passwords and sign-ins are
- * kept; a folder too big to look through counts as holding one. Links are never followed. */
-async function holdsSecrets(place: Places, real: string): Promise<boolean> {
-  if (!(await lstat(real)).isDirectory()) return false;
+/** Why an entry isn't changed: it holds where passwords and sign-ins are kept, or it is a folder
+ * that couldn't be checked for one, too big to look through or holding a folder it can't read. */
+type Unchanged = "holds_secrets" | "too_big" | "unreadable";
+
+function refusal(why: Unchanged, shown: string): DeviceRefused {
+  switch (why) {
+    case "holds_secrets":
+      return new DeviceRefused(
+        "off_limits",
+        `${shown} holds where passwords and sign-ins are kept, which Atlas never moves.`,
+      );
+    case "too_big":
+      return new DeviceRefused(
+        "bad_request",
+        `${shown} holds more than ${MOST_LOOKED.toLocaleString("en-US")} files and folders, too` +
+          " many for Atlas to check for where passwords and sign-ins are kept, so Atlas left it" +
+          " as it was.",
+      );
+    case "unreadable":
+      return new DeviceRefused(
+        "bad_request",
+        `${shown} holds a folder Atlas can't look inside, so Atlas can't check it for where` +
+          " passwords and sign-ins are kept and left it as it was.",
+      );
+  }
+}
+
+/** Why the entry at `real` isn't changed, or null when it can be. Links are never followed. */
+async function unchanged(place: Places, real: string): Promise<Unchanged | null> {
+  if (!(await lstat(real)).isDirectory()) return null;
   const queue = [real];
   let looked = 0;
   for (let folder = queue.shift(); folder !== undefined; folder = queue.shift()) {
@@ -258,17 +280,17 @@ async function holdsSecrets(place: Places, real: string): Promise<boolean> {
     try {
       entries = await readdir(folder, { withFileTypes: true });
     } catch {
-      return true;
+      return "unreadable";
     }
     for (const entry of entries) {
       looked += 1;
-      if (looked > MOST_LOOKED) return true;
+      if (looked > MOST_LOOKED) return "too_big";
       const at = join(folder, entry.name);
-      if (place.offLimits(at)) return true;
+      if (place.offLimits(at)) return "holds_secrets";
       if (entry.isDirectory()) queue.push(at);
     }
   }
-  return false;
+  return null;
 }
 
 async function exists(path: string): Promise<boolean> {
