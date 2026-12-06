@@ -12,7 +12,6 @@ import re
 import shutil
 import subprocess
 import sys
-import xml.etree.ElementTree as ElementTree
 import zipfile
 from collections.abc import Iterator
 from contextlib import closing
@@ -26,11 +25,14 @@ from atlas.store.db import connect
 from tests.scripts.install_ps1_harness import (
     GIT_VERSION,
     PARTS,
+    TASK,
     Computer,
     call,
     computer,
     lines,
+    runs,
     stand_in,
+    task,
 )
 from tests.waits import HANG_GUARD
 
@@ -43,7 +45,6 @@ NO_NEW_KEY = (
     " no new key was made. Put your old key back: add the line ATLAS_VAULT_KEY=<your old key> to"
     " {keys} and run this again."
 )
-TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 GOOGLE_CHROME_COMMAND = "winget install --exact --id Google.Chrome"
 X64_PYTHON = "cpython-3.12-windows-x86_64-none"
 ARM_NOTE = (
@@ -99,30 +100,6 @@ def standin(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def pc(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     yield from computer(tmp_path, standin)
-
-
-def argv(command_line: str) -> list[str]:
-    """A command line as a Windows program reads it."""
-    assert sys.platform == "win32"
-    count = ctypes.c_int()
-    split = ctypes.windll.shell32.CommandLineToArgvW
-    split.restype = ctypes.POINTER(ctypes.c_wchar_p)
-    words = split(command_line, ctypes.byref(count))
-    return [words[i] for i in range(count.value)]
-
-
-def task(pc: Computer, service: str) -> ElementTree.Element:
-    return ElementTree.fromstring(pc.task_definition(service).split("?>", 1)[1])
-
-
-def runs(definition: ElementTree.Element) -> list[str]:
-    """What a task runs: its program, then its arguments."""
-    action = definition.find(f"{TASK}Actions/{TASK}Exec")
-    assert action is not None
-    return [
-        action.findtext(f"{TASK}Command") or "",
-        *argv(action.findtext(f"{TASK}Arguments") or ""),
-    ]
 
 
 def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc: Computer) -> None:
@@ -385,27 +362,6 @@ def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
         ]
     ]
     assert pc.log() == []
-
-
-def test_an_engine_given_atlas_chromes_port_leaves_it_and_atlas_chrome_takes_the_next(
-    pc: Computer,
-) -> None:
-    """-Port 8791 on a first install, where Atlas's Chrome would take 8791 too: here the port it
-    chose before, as the harness can't hold 8791 itself."""
-    (pc.install_dir / "settings").write_bytes(f"chrome_port={pc.engine_port}\n".encode())
-
-    installed = pc.install("-From", str(pc.source), "-Port", str(pc.engine_port), "-Machine")
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    said = lines(installed.stdout)
-    moved = (
-        f"Atlas's engine has port {pc.engine_port}, so Atlas's Chrome listens on {pc.chrome_port}."
-    )
-    assert ["note", moved] in said
-    assert said[-1] == ["done", f"http://127.0.0.1:{pc.engine_port}"]
-    assert pc.settings()["chrome_port"] == str(pc.chrome_port)
-    service = runs(task(pc, "chrome"))
-    assert service[service.index("--port") + 1] == str(pc.chrome_port)
 
 
 def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:

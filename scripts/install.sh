@@ -1545,38 +1545,57 @@ start_chrome_service() {
   fi
 }
 
-# What port $1's /activity answers this profile's key: 200 from its own Atlas's Chrome, another
-# code from anything else there (another user's Atlas's Chrome refuses it), 000 with nothing there.
-chrome_answer() {
-  curl -s -o /dev/null -w '%{http_code}' \
-    -H "Authorization: Bearer $(cat "$atlas_home/credentials/atlas-chrome.key" 2>/dev/null)" \
-    "http://127.0.0.1:$1/activity" 2>/dev/null
+# What answers on 127.0.0.1:$1: "ours" when this profile's own Atlas's Chrome does, "none" when
+# nothing listens there (curl's 7), else "other". Ours has this profile's key and its /activity
+# answers 200 to that key and 401 to no key and to a wrong one, as every Atlas's Chrome refuses a
+# caller without its key. Another user's Atlas's Chrome refuses this key, a program that answers
+# every request with 200 gives no 401, one that takes any key takes the wrong one, and one that
+# answers no HTTP within 5 s gives 000.
+chrome_at() {
+  chrome_key=$(cat "$atlas_home/credentials/atlas-chrome.key" 2>/dev/null)
+  chrome_keyed=$(activity_status "$1" -H "Authorization: Bearer $chrome_key")
+  if [ $? = 7 ]; then
+    echo none
+  elif [ -n "$chrome_key" ] && [ "$chrome_keyed" = 200 ] && [ "$(activity_status "$1")" = 401 ] &&
+    [ "$(activity_status "$1" -H "Authorization: Bearer not-$chrome_key")" = 401 ]; then
+    echo ours
+  else
+    echo other
+  fi
+}
+
+# The HTTP status 127.0.0.1:$1's /activity answers, given curl's options after $1, with curl's
+# exit code.
+activity_status() {
+  curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${@:2}" "http://127.0.0.1:$1/activity" 2>/dev/null
 }
 
 # Sets chrome_port to where Atlas's Chrome listens: the port this install chose before, else
-# $CHROME_PORT, or, while that is the engine's port or something but this profile's own Chrome
-# answers there (another user's Atlas on this computer), the next one, remembered in the settings.
+# $CHROME_PORT, or, while that is the engine's port or any program but this profile's own Chrome
+# listens there (another user's Atlas's Chrome among them), the next one, remembered in the
+# settings.
 choose_chrome_port() {
   wanted=${saved_chrome_port:-$CHROME_PORT}
   chrome_port=$wanted
   while [ "$chrome_port" -lt $((wanted + 100)) ]; do
     if [ "$chrome_port" != "$port" ]; then
-      case "$(chrome_answer "$chrome_port")" in "" | 000 | 200) break ;; esac
+      case "$(chrome_at "$chrome_port")" in none | ours) break ;; esac
     fi
     chrome_port=$((chrome_port + 1))
   done
   if [ "$wanted" = "$port" ]; then
     say_note "Atlas's engine has port $wanted, so Atlas's Chrome listens on $chrome_port."
   elif [ "$chrome_port" != "$wanted" ]; then
-    say_note "Another Atlas on this computer has port $wanted, so this one's Chrome listens on $chrome_port."
+    say_note "Another program on this computer has port $wanted, so Atlas's Chrome listens on $chrome_port."
   fi
 }
 
-# Up once /activity answers this profile's key: another user's Atlas's Chrome on the port refuses it.
+# Up once this profile's own Atlas's Chrome answers on its port (chrome_at), so a program that
+# took the port first never passes for it.
 wait_for_chrome() {
   tries=0
   while [ "$tries" -lt 30 ]; do
-    [ "$(chrome_answer "$chrome_port")" = 200 ] && return 0
+    [ "$(chrome_at "$chrome_port")" = ours ] && return 0
     tries=$((tries + 1))
     sleep 1
   done

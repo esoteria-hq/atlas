@@ -8,11 +8,16 @@ a container's mark in its `system_root`."""
 
 import contextlib
 import os
+import random
 import re
 import shlex
 import signal
+import socket
 import subprocess
 import sys
+import threading
+import time
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -136,6 +141,13 @@ exit 0
     # any other caller; Atlas's Chrome is below. A download (`-o`) is written down and gets a file
     # that isn't what was asked for.
     "curl": """chrome_key=$(cat "$HOME/.atlas/credentials/atlas-chrome.key" 2>/dev/null)
+# A port REAL_PORTS lists is held by a real program here (another_program): the host's curl asks it.
+host_curl="$(dirname "$FAKES")/host-tools/curl"
+for arg in "$@"; do
+  for real in ${REAL_PORTS:-}; do
+    case "$arg" in http://127.0.0.1:"$real"/*) exec "$host_curl" "$@" ;; esac
+  done
+done
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out=$2; shift ;;
@@ -146,15 +158,16 @@ while [ $# -gt 0 ]; do
   shift
 done
 # Another user's Atlas's Chrome holds each port FOREIGN_PORTS lists: it refuses this one's key.
-# Any other port answers /activity only as this profile's own Chrome, given its key; else nothing
-# listens there (curl's 7).
+# Any other port is this profile's own Chrome's once its key is made: 200 given the key, else 401.
+# Before that nothing listens there (curl's 7).
 case "${url:-}" in
   */activity)
     for foreign in ${FOREIGN_PORTS:-}; do
       case "$url" in *"127.0.0.1:$foreign/"*) printf 401; exit 0 ;; esac
     done
-    [ -n "${authorized:-}" ] && { printf 200; exit 0; }
-    printf 000; exit 7 ;;
+    [ -n "$chrome_key" ] || { printf 000; exit 7; }
+    [ -n "${authorized:-}" ] && printf 200 || printf 401
+    exit 0 ;;
 esac
 # The Linux app's feed, its signature and AppImage are LINUX_FEED, LINUX_FEED_SIG and LINUX_APP
 # when a test gives them; else nothing is there (curl -f's 22).
@@ -487,3 +500,75 @@ def a_program(computer: Computer, name: str, body: str) -> Path:
     program.write_text("#!/bin/bash\n" + body)
     program.chmod(0o755)
     return program
+
+
+@contextlib.contextmanager
+def another_program(kind: str, listens_once: Path | None = None) -> Generator[int]:
+    """A program that isn't Atlas's Chrome holding a port on 127.0.0.1 whose next port is free, for
+    as long as the block runs: `silent` takes each connection and never answers, `banner` answers
+    each with an SSH greeting and hangs up, `http200` answers every request with 200 (a web app's
+    development server), `anyauth` answers 401 to a request with no Authorization header and 200
+    to one with any key (a mock API that checks only that a credential is there). With
+    `listens_once` it refuses connections until that file exists, as a program that takes the port
+    later does. Yields the port, one below the ports Windows (49152 on) and Linux (32768 on) give
+    outgoing connections: on the dev VM one of Windows's own took the port after it before Atlas's
+    Chrome could listen there."""
+    while True:
+        held = socket.socket()
+        if sys.platform == "win32":
+            # The Windows harness's stand-in Chrome asks to reuse addresses, which there would let
+            # it share this port; the real one can't.
+            held.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        port = random.randrange(20000, 32000)
+        with socket.socket() as after:
+            try:
+                held.bind(("127.0.0.1", port))
+                after.bind(("127.0.0.1", port + 1))
+                break
+            except OSError:
+                held.close()
+    done = threading.Event()
+
+    def answer(conn: socket.socket) -> None:
+        if kind == "banner":
+            conn.sendall(b"SSH-2.0-OpenSSH_9.6\r\n")
+            return
+        conn.settimeout(HANG_GUARD)
+        asked = b""
+        while b"\r\n\r\n" not in asked and (part := conn.recv(65536)):
+            asked += part
+        page = b"<!doctype html><title>app</title>"
+        keyless = b"\r\nauthorization:" not in asked.lower()
+        status = b"401 Unauthorized" if kind == "anyauth" and keyless else b"200 OK"
+        conn.sendall(
+            b"HTTP/1.1 "
+            + status
+            + b"\r\nContent-Type: text/html\r\nConnection: close\r\n"
+            + f"Content-Length: {len(page)}\r\n\r\n".encode()
+            + page
+        )
+
+    def serve() -> None:
+        if listens_once:
+            while not listens_once.exists():
+                if done.is_set():
+                    return
+                time.sleep(0.02)
+            held.listen(64)
+        while kind != "silent" and not done.is_set():
+            with contextlib.suppress(OSError):
+                conn, _ = held.accept()
+                with conn:
+                    answer(conn)
+
+    if not listens_once:
+        held.listen(64)
+    threading.Thread(target=serve, daemon=True).start()
+    try:
+        yield port
+    finally:
+        done.set()
+        # Wakes the accept the program waits in, so it sees `done` and gives the port back.
+        with contextlib.suppress(OSError):
+            socket.create_connection(("127.0.0.1", port), timeout=HANG_GUARD).close()
+        held.close()
