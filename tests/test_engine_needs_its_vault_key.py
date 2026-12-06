@@ -1,0 +1,193 @@
+"""An engine whose profile holds sign-ins or Vault items sealed with the Vault key, started without
+ATLAS_VAULT_KEY, stops at once with one message naming the profile and the key file, and exit
+code 78, so a deploy missing the key fails loudly instead of every sign-in failing quietly. A
+profile with nothing sealed starts without a key, as a fresh install does."""
+
+import io
+import os
+import subprocess
+import sys
+from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
+
+import httpx
+import pytest
+
+from atlas import paths
+from atlas.cli import main
+from atlas.integrations.tokens import save_key, write_plain
+from atlas.store import vault
+from atlas.store.db import connect
+from atlas.vault_entries import ContactDetails
+from tests.fakes.unix_server import short_dir
+from tests.waits import HANG_GUARD, until
+
+REFUSED = 78
+
+
+@pytest.fixture
+def socket_dir() -> Iterator[Path]:
+    with short_dir() as d:
+        yield d
+
+
+def _engine(command: str, *more: str) -> subprocess.Popen[str]:
+    return subprocess.Popen(
+        [sys.executable, "-c", "from atlas.cli import main; main()", command, *more],
+        env=dict(os.environ),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def _refused(command: str, *more: str) -> str:
+    engine = _engine(command, *more)
+    try:
+        _, said = engine.communicate(timeout=HANG_GUARD)
+    except subprocess.TimeoutExpired:
+        engine.kill()
+        engine.communicate()
+        raise AssertionError(f"`atlas {command}` started without its Vault key") from None
+    assert engine.returncode == REFUSED, said
+    return said
+
+
+def _answers_health(socket_dir: Path) -> None:
+    main(["migrate"])
+    sys.stdin = io.StringIO("user-token\n")
+    try:
+        main(["token", "set"])
+    finally:
+        sys.stdin = sys.__stdin__
+    socket = socket_dir / "serve.sock"
+    engine = _engine("serve", "--uds", str(socket))
+
+    def health(client: httpx.Client) -> httpx.Response | None:
+        assert engine.poll() is None, engine.communicate()[1]
+        try:
+            return client.get(
+                "http://profile/health", headers={"Authorization": "Bearer user-token"}
+            )
+        except httpx.TransportError:
+            return None
+
+    try:
+        with httpx.Client(transport=httpx.HTTPTransport(uds=str(socket))) as client:
+            assert until(lambda: health(client)).status_code == 200
+    finally:
+        engine.terminate()
+        try:
+            engine.communicate(timeout=HANG_GUARD)
+        except subprocess.TimeoutExpired:
+            engine.kill()
+            engine.communicate()
+
+
+def _a_pasted_key_is_sealed() -> None:
+    save_key("conn-instantly", "inst-key-for-the-refusal-test")
+
+
+def _a_vault_item_is_sealed() -> None:
+    with closing(connect()) as database:
+        vault.save_contact(
+            database, ContactDetails(label="Home", emails=["dana@example.com"]), now=1.0
+        )
+
+
+def _profile(home: Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(home)): path.read_bytes()
+        for path in sorted(home.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_serve_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_pasted_key_is_sealed()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+
+    said = _refused("serve", "--port", "0")
+
+    assert said.strip().splitlines() == [
+        f"Atlas won't start: {isolated_home} holds sign-ins or Vault items sealed with its Vault"
+        f" key, and this engine has no ATLAS_VAULT_KEY, so each of them would fail. Put the"
+        f" profile's key back: add the line ATLAS_VAULT_KEY=<the profile's key> to"
+        f" {isolated_home / 'keys.env'} and start Atlas again. A new key won't open them."
+    ]
+
+
+def test_worker_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_pasted_key_is_sealed()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+
+    said = _refused("worker")
+
+    assert f"Atlas won't start: {isolated_home} holds sign-ins or Vault items" in said
+
+
+def test_serve_refuses_a_profile_whose_vault_holds_an_item_and_no_vault_key(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_vault_item_is_sealed()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+
+    said = _refused("serve", "--port", "0")
+
+    assert f"Atlas won't start: {isolated_home} holds sign-ins or Vault items" in said
+
+
+def test_a_refusal_leaves_only_its_words_for_the_app_and_says_them_again(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_pasted_key_is_sealed()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    before = _profile(isolated_home)
+
+    first = _refused("serve", "--port", "0")
+    after_one = _profile(isolated_home)
+    second = _refused("serve", "--port", "0")
+
+    assert second == first
+    assert after_one == {**before, "engine-cant-start.txt": first.encode()}
+    assert _profile(isolated_home) == after_one
+
+
+def test_a_server_profile_is_told_of_the_servers_key_file(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_pasted_key_is_sealed()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+
+    said = _refused("serve", "--profile", "dana", "--port", "0")
+
+    assert "add the line ATLAS_VAULT_KEY=<the profile's key> to /etc/atlas/keys.env" in said
+
+
+def test_serve_starts_on_a_sealed_profile_with_its_vault_key_and_takes_the_words_away(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path, socket_dir: Path
+) -> None:
+    _a_pasted_key_is_sealed()
+    _a_vault_item_is_sealed()
+    key = os.environ["ATLAS_VAULT_KEY"]
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    _refused("serve", "--port", "0")
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key)
+
+    _answers_health(socket_dir)
+
+    assert not (isolated_home / "engine-cant-start.txt").exists()
+
+
+def test_serve_starts_without_a_vault_key_when_nothing_is_sealed(
+    monkeypatch: pytest.MonkeyPatch, socket_dir: Path
+) -> None:
+    write_plain(paths.credentials_dir() / "conn-older.json", {"key": "an-older-atlas-wrote-this"})
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+
+    _answers_health(socket_dir)

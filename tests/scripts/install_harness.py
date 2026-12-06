@@ -99,7 +99,8 @@ cp "$FAKES/atlas-engine" .venv/bin/atlas
     "atlas-engine": """echo "atlas $* ATLAS_HOME=$ATLAS_HOME" >> "$LOG"
 [ "$1" = serve ] && [ -n "${LOUD:-}" ] &&
   { yes "the engine says a line" | head -c "$LOUD"; echo "its last line"; }
-[ "$1" = serve ] && echo "engine $$ ${ATLAS_VAULT_KEY:-} $*" >> "$SERVED" && exec sleep 600
+[ "$1" = serve ] && echo "engine $$ ${ATLAS_VAULT_KEY:-} $*" >> "$SERVED" &&
+  { [ -n "${REFUSES:-}" ] && exit 78; exec sleep 600; }
 # `atlas model` says what RUNS_ON holds: the line for a profile already on a model that works.
 [ "$1" = model ] && [ -n "${RUNS_ON:-}" ] && echo "$RUNS_ON"
 # `atlas connect --address A` prints a code naming A, or with NO_CONNECT_CODE refuses as where the

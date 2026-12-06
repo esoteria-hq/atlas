@@ -123,6 +123,8 @@ export interface FakeBridgeOptions {
   account?: FakeAccount;
   /** Signing in through the browser; the user closes the tab (cancelled) when not given. */
   signInStart?: AtlasBridge["signIn"]["start"];
+  /** Why Atlas on this computer stopped as it started, read at each ask; nothing when not given. */
+  cantStart?: () => string | null;
 }
 
 /** The user's Account at the gateway: `view` is what it answers (null: no gateway), and each
@@ -265,6 +267,7 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
       now: async () => main.reach,
       onChange: (listener) => main.onChange(listener),
       report: (state) => main.socket("window", state),
+      cantStart: async () => options.cantStart?.() ?? null,
     },
     signIn: {
       check: () => main.check(async () => options.checked()),

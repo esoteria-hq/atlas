@@ -17,7 +17,7 @@ from tests.scripts.install_harness import (
     commit,
     computer,
 )
-from tests.waits import HANG_GUARD, until
+from tests.waits import HANG_GUARD, quiet_for, until
 
 
 @pytest.fixture
@@ -265,3 +265,16 @@ def test_a_rerun_whose_chrome_is_gone_stops_atlas_chrome_and_keeps_the_engine(
     assert not (linux.install_dir / "services" / "chrome").exists()
     assert f"atlas chrome off ATLAS_HOME={linux.atlas_home}" in linux.log()
     started(linux, "engine")
+
+
+def test_an_engine_that_refuses_to_start_without_its_vault_key_isnt_started_again(
+    linux: Computer,
+) -> None:
+    assert linux.install("--from", str(linux.source), "--no-app").returncode == 0
+    subprocess.run([*start_command(linux)[:1], "stop", "engine"], env=linux.env, check=True)
+    before = len(linux.served("engine"))
+
+    subprocess.run([*start_command(linux), "engine"], env={**linux.env, "REFUSES": "1"}, check=True)
+
+    until(lambda: len(linux.served("engine")) > before)
+    assert quiet_for(5, lambda: len(linux.served("engine")) > before + 1)
