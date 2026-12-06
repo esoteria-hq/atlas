@@ -8,7 +8,7 @@
 // that isn't on this computer (it is on another Mac, or gone) says so. At the website it is read
 // from the Mac that has it, through the engine (`sources.macFiles`): Open preview and Download,
 // never Open or Show in Finder, and a Mac out of reach says so; a Linux coding job's file is read
-// from its computer and named as on it. On Linux main reaches only what a coding job there saved
+// from its computer and named as on it, in its job's card and in an answer alike. On Linux main reaches only what a coding job there saved
 // (`main/coding-jobs/saved-files.ts`), and no word names a Mac.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -34,6 +34,10 @@ export const isMacPath = (path: string, projects?: ReadonlySet<string>): boolean
 /** A coding job's folder on the Mac (`~/Atlas/coding-jobs/<job id>`), its repository `repo` in it
  * (engine's `coding_on_the_mac`), and the rest of a path after them. */
 const JOB_FOLDER = /(?:^|\/)coding-jobs(?:\/job-[0-9a-f]+(?:\/repo)?)?(?=\/|$)/i;
+
+/** The coding job whose folder has `path`, by its id; null for a file in none. */
+export const codingJobOf = (path: string): string | null =>
+  /(?:^|\/)coding-jobs\/(job-[0-9a-f]+)(?=\/|$)/i.exec(path)?.[1] ?? null;
 
 /** The folder a tile shows: a coding job's file's place in its repository ("" at its top), since
  * the job's folder means nothing to the user; any other folder as it is. */

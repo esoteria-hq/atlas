@@ -9,6 +9,8 @@
 // no published file came from is a Mac file card (MacFileCards.tsx). Cards from one answer line up at the widest card's width.
 // A path Atlas published more than once is, in each answer, the version that answer sent.
 import { createContext, use, useEffect, useRef, useState } from "react";
+import type { CodingJobComputer } from "../../../contract/generated";
+import { useCodingJobCards } from "../../api/coding-jobs";
 import {
   type CardsAnswer,
   namedFile,
@@ -29,7 +31,7 @@ import { PictureViewer, type ViewedPicture } from "../files/PictureViewer";
 import { isWebPage } from "../files/SealedPage";
 import { viewedPicture } from "../files/viewed-pictures";
 import { fileWord, sizeOf } from "../files/file-words";
-import { isMacPath, MacFileCard } from "./MacFileCards";
+import { codingJobOf, isMacPath, MacFileCard } from "./MacFileCards";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
 
 export { useSessionId };
@@ -59,6 +61,14 @@ export function FileCards({ paths }: { paths: string[] }) {
   const listed = (files.data !== undefined && !stale) || sessionId === null;
   const onTheMac = (path: string) =>
     (listed || !path.startsWith("~/")) && isMacPath(path, homeProjects) && !known(path);
+  const jobs = useCodingJobCards(sessionId).cards;
+  // A coding job's file is on the computer its card names; one this chat doesn't know of may be
+  // on a Linux computer, so it names none. Any other file is on a Mac.
+  const computerOf = (path: string): CodingJobComputer => {
+    const job = codingJobOf(path);
+    if (job === null) return "Mac";
+    return jobs.find((card) => card.id === job)?.computer ?? "computer";
+  };
   const missing = paths.filter((path) => !known(path) && !path.startsWith("/Volumes/"));
   // A file published just before its line streamed in, or again just before it was sent: read the
   // list again once for it.
@@ -73,7 +83,13 @@ export function FileCards({ paths }: { paths: string[] }) {
       {paths.map((path) => {
         if (onTheMac(path)) {
           return (
-            <MacFileCard key={path} path={path} card={CARD} tile={(icon) => <Tile icon={icon} />} />
+            <MacFileCard
+              key={path}
+              path={path}
+              computer={computerOf(path)}
+              card={CARD}
+              tile={(icon) => <Tile icon={icon} />}
+            />
           );
         }
         const file = found(path);
