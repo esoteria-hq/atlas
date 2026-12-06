@@ -10,7 +10,7 @@ import { join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
-import { type Bubblewrap, bubblewrap, realBubblewrap } from "./bubblewrap";
+import { type Bubblewrap, boxArgs, bubblewrap, realBubblewrap } from "./bubblewrap";
 import type { JobBox } from "./job-box";
 import { socketFilter } from "./socket-filter";
 
@@ -183,23 +183,7 @@ export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
     ...(places.project ? projectGit(places.project, look) : []),
     write(places.ownTemp),
   ];
-  return [
-    "--ro-bind",
-    "/",
-    "/",
-    "--dev",
-    "/dev",
-    "--proc",
-    "/proc",
-    ...mounts.flatMap(argsOf),
-    "--unshare-pid",
-    "--unshare-ipc",
-    "--new-session",
-    "--die-with-parent",
-    "--cap-drop",
-    "ALL",
-    "--",
-  ];
+  return boxArgs(mounts.flatMap(argsOf));
 }
 
 /** HOME and the account's own home, the outer first: one folder unless HOME is a stand-in. */

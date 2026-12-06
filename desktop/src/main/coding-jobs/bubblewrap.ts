@@ -27,24 +27,29 @@ const INSTALL: [string[], string][] = [
   [["arch"], "sudo pacman -S bubblewrap"],
   [["suse", "opensuse"], "sudo zypper install bubblewrap"],
 ];
-/** A box as a job's is made, around nothing. */
-const TRIAL = [
-  "--ro-bind",
-  "/",
-  "/",
-  "--dev",
-  "/dev",
-  "--proc",
-  "/proc",
-  "--unshare-pid",
-  "--unshare-ipc",
-  "--new-session",
-  "--die-with-parent",
-  "--cap-drop",
-  "ALL",
-  "--",
-  "/bin/true",
-];
+/** bubblewrap's arguments for a box with `mounts` over the system, which it shows read-only, before
+ * the program the box runs: the box's own devices and processes, in a pid namespace, IPC and
+ * session of its own that ends with its parent, with no capability. A job's box is made so
+ * (`linux-box.ts`), and so is the trial box that tells whether one can be made. */
+export function boxArgs(mounts: readonly string[]): string[] {
+  return [
+    "--ro-bind",
+    "/",
+    "/",
+    "--dev",
+    "/dev",
+    "--proc",
+    "/proc",
+    ...mounts,
+    "--unshare-pid",
+    "--unshare-ipc",
+    "--new-session",
+    "--die-with-parent",
+    "--cap-drop",
+    "ALL",
+    "--",
+  ];
+}
 
 /** Whether a job's box can be made now: once it started, it is trusted; a refusal is looked at
  * again at the next job, so one installed meanwhile is found. */
@@ -83,7 +88,11 @@ function missing(osRelease: string | null): string {
 export const realBubblewrap: BubblewrapPorts = {
   exists: existsSync,
   start: (bwrap) => {
-    const ran = spawnSync(bwrap, TRIAL, { encoding: "utf8", timeout: 10_000, windowsHide: true });
+    const ran = spawnSync(bwrap, [...boxArgs([]), "/bin/true"], {
+      encoding: "utf8",
+      timeout: 10_000,
+      windowsHide: true,
+    });
     if (ran.status === 0) return null;
     return ran.stderr?.trim() || ran.error?.message || `it ended with ${ran.status ?? ran.signal}`;
   },
