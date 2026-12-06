@@ -13,6 +13,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type {
   CodingJobArtifact,
   CodingJobCard,
+  CodingJobComputer,
   CodingJobPlace,
   CodingJobPullRequestState,
   CodingJobState,
@@ -130,7 +131,7 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
         )}
       </dl>
       {(card.artifacts ?? []).length > 0 && (
-        <Artifacts artifacts={card.artifacts ?? []} where={card.where} />
+        <Artifacts artifacts={card.artifacts ?? []} where={card.where} computer={card.computer} />
       )}
       {stop.problem && <CardProblem>{stop.problem}</CardProblem>}
       <CardFoot>
@@ -283,9 +284,11 @@ function Changes({ changes }: { changes: NonNullable<CodingJobCard["changes"]> }
 function Artifacts({
   artifacts,
   where,
+  computer,
 }: {
   artifacts: CodingJobArtifact[];
   where: CodingJobPlace;
+  computer?: CodingJobComputer | null;
 }) {
   const sources = useSources();
   const [viewing, setViewing] = useState<number | null>(null);
@@ -296,6 +299,7 @@ function Artifacts({
           <MacFileCard
             key={each.path}
             path={each.path}
+            computer={computer ?? "Mac"}
             card={CARD}
             tile={(icon) => <Tile icon={icon} />}
           />
