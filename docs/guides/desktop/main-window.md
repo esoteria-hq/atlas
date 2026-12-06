@@ -153,7 +153,8 @@ user only walked past.
   be reached, main reads it (`main/engine-cant-start.ts`, only for an Atlas at this computer's own
   address, `window.atlas.reach.cantStart`) and the window shows its words in an ink banner named
   "Atlas didn't start" over every page (`Banners.tsx` `CantStartLine`), asked again each time the
-  reach moves. A 402 is signed in with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads
+  reach moves and every 5 s while Atlas can't be reached, so an engine started again while the
+  window stays Offline shows its new words or takes them away. A 402 is signed in with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads
   its reason for main and the web bridge alike): no-plan, setting-up, full or locked opens the Plan
   takeover (`app/access/PlanScreen.tsx`), checked again every 5 s so paying or the build moves the
   window on by itself. No plan shows Start your Atlas: the orb, the price `/account/plan` reads

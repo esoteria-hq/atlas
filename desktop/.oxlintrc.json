@@ -679,7 +679,8 @@
         "src/renderer/app/approvals/SetAsideCards.tsx",
         "src/renderer/app/trail/Watching.tsx",
         "src/renderer/app/files/DocPane.tsx",
-        "src/renderer/app/files/CanvasFrame.tsx"
+        "src/renderer/app/files/CanvasFrame.tsx",
+        "src/renderer/app/shell/Banners.tsx"
       ],
       "rules": { "query-reads/no-restricted-syntax": "off" }
     },

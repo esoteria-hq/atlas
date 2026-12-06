@@ -29,11 +29,15 @@ export function Banners() {
   );
 }
 
+/** How often the window reads the words again while Atlas can't be reached: a file on this
+ * computer, so a read costs nothing that matters. */
+const CANT_START_EVERY = 5_000;
+
 /** Atlas on this computer stopped as it started and left why (an engine without its profile's
  * Vault key, main/engine-cant-start.ts): its words, over every page, while Atlas can't be reached,
- * since they say what fixes it and Reconnecting doesn't. Asked again as the reach moves, so an
- * engine that stopped after a drop says why by the time Atlas is offline, and never kept for a
- * later drop. */
+ * since they say what fixes it and Reconnecting doesn't. Asked again as the reach moves and every
+ * few seconds while out, since an engine started again while the window stays Offline may leave
+ * new words or take them away, and never kept for a later drop. */
 function CantStartLine() {
   const reach = useStore(useReach().$reach);
   const out = reach === "checking" || reach === "reconnecting" || reach === "offline";
@@ -41,6 +45,7 @@ function CantStartLine() {
     queryKey: ["engine-cant-start", reach],
     queryFn: () => window.atlas.reach.cantStart().catch(() => null),
     enabled: out,
+    refetchInterval: CANT_START_EVERY,
     gcTime: 0,
   }).data;
   if (!out || !said) return null;
