@@ -113,8 +113,13 @@ export function usePinStart(area: AreaId): (id: string) => void {
     const mine = pinned(queries, area);
     const pin = !mine.includes(id);
     if (pin && mine.length >= MOST_PINS) return;
+    const key = [...AREA_STARTS_KEY, area];
     pinStart(area, id, pin).then(
-      (answer) => queries.setQueryData([...AREA_STARTS_KEY, area], answer),
+      // A read still going was asked before the pin: its answer would undo it.
+      async (answer) => {
+        await queries.cancelQueries({ queryKey: key, exact: true });
+        queries.setQueryData(key, answer);
+      },
       () => {},
     );
   };
