@@ -195,15 +195,13 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
   return async (routine: RoutineToSave): Promise<string | null> => {
     if (offline)
       return "Atlas hasn't answered yet, so nothing was saved. Try again when it's back.";
-    let refusal: string | null;
-    try {
-      refusal = routine.suggestion
-        ? await addChanged(sources, routine.suggestion, routine)
-        : await sources.saveRoutine(routine);
-    } catch {
-      return "Atlas couldn't save that routine just now. Try again.";
-    }
-    if (refusal) return refusal;
+    const saved = await attempt(
+      routine.suggestion
+        ? addChanged(sources, routine.suggestion, routine)
+        : sources.saveRoutine(routine),
+    );
+    if (!saved.ok) return "Atlas couldn't save that routine just now. Try again.";
+    if (saved.value) return saved.value;
     if (routine.id) {
       toast(`Saved ${routine.name}.`);
       onSaved(routine.id);
