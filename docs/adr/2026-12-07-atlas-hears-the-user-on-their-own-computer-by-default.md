@@ -28,7 +28,9 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   `atlas serve` a loop looks every 5 s and downloads the chosen local model once a desktop is on
   the device line or a press asked for it. The first launch's app connects only after its setup
   screen's Next, so the download never slows that screen. A failed download is tried again after
-  5 minutes, or at the next press.
+  5 minutes, or at the next press. Once the model is there the loop hears half a second of
+  silence with it, once per engine: the first run after the download took about 5 s, later ones
+  about 0.5 s.
 - **A press says what is true while the model isn't there.** Missing or downloading: the new
   error code `stt_preparing`, which the desktop says as "Speech is still downloading. Try again
   soon." Failed, or a computer with no pinned runtime (Windows): `stt_unavailable`, "Speech is

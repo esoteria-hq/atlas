@@ -180,7 +180,8 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every
   5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so never
   behind the first launch's setup screen; a failed download is tried again after 5 minutes, or at
-  the next press. `speech_model: deepgram-nova-3` sends both to Deepgram on `DEEPGRAM_API_KEY`
+  the next press; once the model is on disk the loop hears it once (`local_stt.warm_up`), so the
+  first press doesn't pay for loading it. `speech_model: deepgram-nova-3` sends both to Deepgram on `DEEPGRAM_API_KEY`
   instead. Deepgram listens for the user's words as keyterms on every take
   (`voice.deepgram_stt.within_limits`, inside Deepgram's 100 terms and 500 tokens): `voice:`'s
   `keyterms` first, then the user's own names (`voice.vocabulary.UserVocabulary`: their

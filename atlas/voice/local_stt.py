@@ -184,24 +184,8 @@ class LocalStream:
         await asyncio.wait([self._listener])
 
     async def _hear(self, pcm: bytes) -> str:
-        """`pcm` heard by the runtime as one WAV."""
         self._runs += 1
-        with tempfile.TemporaryDirectory(prefix="atlas-take-") as folder:
-            take, text = Path(folder) / "take.wav", Path(folder) / "take.txt"
-            with wave.open(str(take), "wb") as audio:
-                audio.setparams((1, 2, 16_000, 0, "NONE", "not compressed"))
-                audio.writeframes(pcm)
-            await self._installed.run(
-                "transcribe",
-                str(take),
-                "--model",
-                str(self._installed.weights(self._model)),
-                "--device",
-                "cpu",
-                "-o",
-                str(text),
-            )
-            return text.read_text().strip()
+        return await _transcribe(self._installed, self._model, pcm)
 
     def _ended(self, closed: str) -> None:
         if self._logged:
@@ -224,6 +208,35 @@ class LocalStream:
                 len(self._text().split()),
             )
         )
+
+
+async def warm_up(model: LocalModel) -> None:
+    """Hears half a second of silence with `model`, once it is on disk, so the user's first press
+    doesn't pay for loading it: measured, the first run after its download took about 5 s, the
+    next ones about 0.5 s."""
+    installed = on_disk(model)
+    if installed is not None:
+        await _transcribe(installed, model, bytes(A_SECOND // 2))
+
+
+async def _transcribe(installed: Installed, model: LocalModel, pcm: bytes) -> str:
+    """`pcm` heard by the runtime as one WAV."""
+    with tempfile.TemporaryDirectory(prefix="atlas-take-") as folder:
+        take, text = Path(folder) / "take.wav", Path(folder) / "take.txt"
+        with wave.open(str(take), "wb") as audio:
+            audio.setparams((1, 2, 16_000, 0, "NONE", "not compressed"))
+            audio.writeframes(pcm)
+        await installed.run(
+            "transcribe",
+            str(take),
+            "--model",
+            str(installed.weights(model)),
+            "--device",
+            "cpu",
+            "-o",
+            str(text),
+        )
+        return text.read_text().strip()
 
 
 def _pause(audio: bytearray, start: int, end: int) -> int:

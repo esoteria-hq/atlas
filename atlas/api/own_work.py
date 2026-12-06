@@ -96,6 +96,7 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.vault import VaultUnavailable
+from atlas.voice import local_stt
 from atlas.your_voice.learn import YourVoice
 
 # The concerns only `atlas serve` runs.
@@ -564,17 +565,23 @@ def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 
 def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     """The local speech model the user listens with, downloaded in the background before their
-    first press, in a loop of its own so a download holds back no pass; Forget everything leaves
-    it going, since it touches none of the user's data."""
+    first press and heard once when it is there (`local_stt.warm_up`), in a loop of its own so a
+    download holds back no pass; Forget everything leaves it going, since it touches none of the
+    user's data."""
     chosen = speech_model()
     if "local_models" not in work or not isinstance(chosen, LocalModel):
         return []
     devices, clock = engine.devices, engine.using.clock
+    warmed = False
 
     async def look() -> None:
+        nonlocal warmed
         await local_models.ENGINE.keep_ready(
             chosen, desktop_on_line=bool(devices.on_line()), now=clock().timestamp()
         )
+        if not warmed and local_models.on_disk(chosen) is not None:
+            warmed = True
+            await local_stt.warm_up(chosen)
 
     return [
         Concern(
