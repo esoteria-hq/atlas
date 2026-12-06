@@ -660,6 +660,43 @@ describe("reads asked again on a timer", () => {
     );
   });
 
+  it("refuse a timer handed through followed or built into spread options", () => {
+    const words = said(
+      "src/renderer/api/probe.ts",
+      'import { queryOptions } from "@tanstack/react-query";\n' +
+        'import { followed } from "./followed-pages";\n' +
+        'import { kept } from "./page-copy";\n' +
+        "declare const read: () => Promise<number>;\n" +
+        "declare const every: number;\n" +
+        'export const a = queryOptions({ queryKey: ["a"], queryFn: read, ...followed("money", 30_000) });\n' +
+        'export const b = queryOptions({ queryKey: ["b"], queryFn: read, ...followed(["model"], () => 60_000) });\n' +
+        "export const c = (on: boolean) => ({ ...kept, refetchInterval: on ? every : false });\n" +
+        "export const d = <O extends object>(options: O) => ({ ...options, refetchInterval: () => 1 });\n" +
+        "export const e = { ...kept, retry: 3 };\n" +
+        'export const f = { ...followed("trail"), retry: 2 };\n',
+    );
+    expect(words).toEqual(
+      Array.from({ length: 6 }, () =>
+        expect.stringMatching(/^query-reads\/no-restricted-syntax: .*Try again/),
+      ),
+    );
+  });
+
+  it("let a read be followed with no timer", () => {
+    expect(
+      said(
+        "src/renderer/api/probe.ts",
+        'import { queryOptions } from "@tanstack/react-query";\n' +
+          'import { followed } from "./followed-pages";\n' +
+          'import { kept } from "./page-copy";\n' +
+          "declare const read: () => Promise<number>;\n" +
+          'export const a = queryOptions({ queryKey: ["a"], queryFn: read, ...followed("trail") });\n' +
+          'export const b = queryOptions({ queryKey: ["b"], queryFn: read, ...followed("money", false) });\n' +
+          "export const c = { ...kept, retry: false };\n",
+      ),
+    ).toEqual([]);
+  });
+
   it("let a query not retry, and a hook hand back its Try again", async () => {
     expect(
       await said(
