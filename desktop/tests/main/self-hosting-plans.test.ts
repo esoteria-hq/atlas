@@ -37,6 +37,7 @@ case "$1 $2" in
     printf '{"loggedIn": false, "authMethod": "none", "apiProvider": "firstParty"}\\n'
     exit 1 ;;
   "auth login")
+    printf '%s' "$CLAUDE_CONFIG_DIR" > "$here/signed-in-folder"
     printf 'Opening browser to sign in…\\nIf the browser didn'"'"'t open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > '
     while [ ! -f "$here/browser-done" ]; do sleep 0.05; done
     printf 'claude.ai' > "$here/claude-signed-in"
@@ -53,6 +54,7 @@ case "$1 $2" in
     echo "Not logged in" >&2
     exit 1 ;;
   "login ")
+    printf '%s' "$CODEX_HOME" > "$here/signed-in-folder"
     echo "Starting local login server on http://localhost:1455."
     echo "If your browser did not open, navigate to this URL to authenticate:"
     echo ""
@@ -81,6 +83,7 @@ if (\`\${verb} \${noun}\` === "auth status") {
   console.log(JSON.stringify({ loggedIn, authMethod, apiProvider: "firstParty" }));
   process.exitCode = loggedIn ? 0 : 1;
 } else if (\`\${verb} \${noun}\` === "auth login") {
+  writeFileSync(join(here, "signed-in-folder"), process.env.CLAUDE_CONFIG_DIR ?? "");
   process.stdout.write("Opening browser to sign in…\\nIf the browser didn't open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > ");
   const waiting = setInterval(() => {
     if (!existsSync(join(here, "browser-done"))) return;
@@ -100,6 +103,7 @@ if (verb === "login" && noun === "status") {
   else console.error("Not logged in");
   process.exitCode = existsSync(signedIn) ? 0 : 1;
 } else if (verb === "login" && noun === undefined) {
+  writeFileSync(join(here, "signed-in-folder"), process.env.CODEX_HOME ?? "");
   console.log("Starting local login server on http://localhost:1455.");
   console.log("If your browser did not open, navigate to this URL to authenticate:");
   console.log("");
@@ -136,6 +140,7 @@ function programs(at: string, opened: string[] = []) {
   return planPrograms({
     home: at,
     root: at,
+    atlasHome: join(at, ".atlas"),
     environment: async () => ({
       PATH: "/usr/bin:/bin",
       HOME: at,
@@ -267,6 +272,32 @@ describe("signing a program in to the plan", () => {
     expect(opened).toEqual([]);
     expect(await plans.check("chatgpt")).toBe("signed-out");
   });
+
+  it.each<[PlanName, "claude" | "codex"]>([
+    ["claude", "claude"],
+    ["chatgpt", "codex"],
+  ])(
+    "%s: an account for Atlas alone signs in to Atlas's own folder, never the terminal's",
+    async (name, command) => {
+      const { home: at, bin } = home();
+      placeProgram(bin, command);
+      const plans = programs(at);
+      const atlasFolder = join(at, ".atlas", "plans", name);
+
+      const signing = plans.signIn(name, "atlas");
+      await vi.waitFor(() => expect(existsSync(join(bin, "signed-in-folder"))).toBe(true));
+      writeFileSync(join(bin, "browser-done"), "");
+
+      expect(await signing).toBe("done");
+      expect(readFileSync(join(bin, "signed-in-folder"), "utf8")).toBe(atlasFolder);
+      if (!WINDOWS) expect(statSync(atlasFolder).mode & 0o777).toBe(0o700);
+
+      const own = plans.signIn(name);
+      writeFileSync(join(bin, "browser-done"), "");
+      expect(await own).toBe("done");
+      expect(readFileSync(join(bin, "signed-in-folder"), "utf8")).toBe("");
+    },
+  );
 
   it("a missing program can't sign in", async () => {
     const { home: at } = home();

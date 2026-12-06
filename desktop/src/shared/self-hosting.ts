@@ -52,6 +52,10 @@ export type PlanProgram = "missing" | "signed-out" | "signed-in";
 
 export type PlanStep = "done" | "failed" | "cancelled";
 
+/** Where a plan's program signs in: its own folder, the login the user's terminal uses too, or
+ * Atlas's own, for an account for Atlas alone (`model_key.use_subscription`'s `sign_in`). */
+export type SignInFolder = "program" | "atlas";
+
 /** Bringing a Self-hosted Atlas up to this app's version after an update
  * (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md). `to` is the
  * app's version, a step is the installer's `--machine` step id, and an exit code is null when it
