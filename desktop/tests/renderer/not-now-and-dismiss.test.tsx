@@ -3,7 +3,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { setAsideWords } from "../../src/shared/card-outcome";
-import { show } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { PRICING_DRAFT, reviewingCard } from "./fake-execution-reviews";
@@ -112,7 +111,6 @@ it("a spoken “not now” sets the lit card aside and “dismiss it” dismisse
     notice: "Setting it aside.",
   });
   await act(() => vi.advanceTimersByTimeAsync(5_100));
-  act(() => show("draft-2"));
   expect(await say("dismiss it")).toMatchObject({
     kind: "acted",
     notice: "Dismissing it.",

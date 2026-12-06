@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { hidePhrases, phraseOf, showPhrases } from "../../src/renderer/store/say";
-import { show } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
@@ -299,7 +298,6 @@ describe("two things showing the same words", () => {
     await waitFor(() =>
       expect(screen.getAllByRole("region", { name: DRAFT.summary })).toHaveLength(2),
     );
-    act(() => show(DRAFT.id));
 
     expect(await say("Approve")).toMatchObject({ kind: "acted", notice: "Sending." });
   });

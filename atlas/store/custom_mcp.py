@@ -95,7 +95,18 @@ def save(
             and old.preset_id != preset_id
         ):
             raise ValueError("This connection changed during setup. Start again.")
-        saved = connections.find_connection(database, old.id) if old else None
+        if old:
+            database.execute(
+                "UPDATE connections SET name=?,state='connected',problem=NULL,connected_at=? "
+                "WHERE id=?",
+                (name, now, old.id),
+            )
+            database.execute(
+                "UPDATE custom_mcp SET auth=?,registration=?,tools=?,checked_at=?,preset_id=?,"
+                "generation=generation+1,revision=revision+1 WHERE connection_id=?",
+                (auth, registration, json.dumps(tools), now, preset_id, old.id),
+            )
+            return get(database, old.id)
         account = connections.save_connection(
             database,
             provider="custom_mcp",
@@ -103,15 +114,8 @@ def save(
             name=name,
             scopes=(),
             now=now,
-            key=saved.account_key if saved else uuid.uuid4().hex,
+            key=uuid.uuid4().hex,
         )
-        if old:
-            database.execute(
-                "UPDATE custom_mcp SET auth=?,registration=?,tools=?,checked_at=?,preset_id=?,"
-                "generation=generation+1,revision=revision+1 WHERE connection_id=?",
-                (auth, registration, json.dumps(tools), now, preset_id, old.id),
-            )
-            return get(database, old.id)
         database.execute(
             "INSERT INTO custom_mcp"
             "(connection_id,url,auth,registration,tools,checked_at,preset_id) "

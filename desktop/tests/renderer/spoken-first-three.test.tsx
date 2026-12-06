@@ -90,14 +90,17 @@ function expectWaitingAsBefore(card: HTMLElement) {
 }
 
 describe("the engine's word on a spoken yes (Q-R12)", () => {
-  it("reads passed or an ask, the ask waiting its own time or the default", () => {
+  it("reads absent, passed or an ask, failing closed", () => {
+    expect(spokenRuleOf(EMAIL)).toBe("absent");
     expect(spokenRuleOf(ruled(EMAIL, null))).toBe("passed");
     expect(spokenRuleOf(ruled(EMAIL, ASKS))).toEqual({ question: QUESTION, waitMs: 30_000 });
-    expect(spokenRuleOf(ruled(EMAIL, { question: QUESTION, wait_ms: 12_000 }))).toEqual({
+    expect(spokenRuleOf(ruled(EMAIL, { wait_ms: 30_000 }))).toBe("absent");
+    expect(spokenRuleOf(ruled(EMAIL, "ask"))).toBe("absent");
+    expect(spokenRuleOf(ruled(EMAIL, { question: QUESTION, wait_ms: 0 }))).toEqual({
       question: QUESTION,
-      waitMs: 12_000,
+      waitMs: CONFIRM_MS,
     });
-    expect(spokenRuleOf(ruled(EMAIL, { question: QUESTION }))).toEqual({
+    expect(spokenRuleOf(ruled(EMAIL, { question: QUESTION, wait_ms: -5 }))).toEqual({
       question: QUESTION,
       waitMs: CONFIRM_MS,
     });
@@ -126,6 +129,13 @@ describe("how the lit card was lit (Q-R3)", () => {
 });
 
 describe("a card lit by arrival", () => {
+  it("with no rule: “send it” needs a click, and no yes word is printed (today's rule)", async () => {
+    const { engine, say, card } = await arriveWith([EMAIL, OLDER]);
+    expect(sayLine(card)).not.toMatch(/Send/);
+    expect(await say("send it")).toMatchObject(NEEDS_A_CLICK);
+    expect(decides(engine)).toEqual([]);
+  });
+
   it("with the count passed: “send it” decides once, spoken, lit by arrival", async () => {
     const { engine, say, card } = await arriveWith([ruled(EMAIL, null), OLDER]);
     expect(sayLine(card)).toContain("“Send”");
@@ -261,6 +271,17 @@ describe("cards the rule never reaches", () => {
     expect(await say("send it")).toMatchObject(NEEDS_A_CLICK);
     expect($asking.get()).toBeNull();
     expect(decides(engine)).toEqual([]);
+  });
+});
+
+describe("an engine without the rule", () => {
+  it("is sent no lit and no confirm_waits", async () => {
+    const { engine, say } = await arriveWith([EMAIL, OLDER]);
+    act(() => show(EMAIL.id));
+    await say("send it");
+    await waitFor(() => expect(decides(engine)).toHaveLength(1));
+    expect(decides(engine)[0]?.params).not.toHaveProperty("lit");
+    for (const sent of engine.reader.sent) expect(sent).not.toHaveProperty("confirm_waits");
   });
 });
 

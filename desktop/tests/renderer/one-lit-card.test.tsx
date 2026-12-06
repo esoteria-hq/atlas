@@ -143,7 +143,6 @@ const hintPhrases = (hint: Element) =>
 describe("the lit card's hint on a narrow card", () => {
   it("always prints its first phrase; the later ones and their joins only from 480px of room", async () => {
     await chatWithCards();
-    act(() => show(EMAIL.id));
     const hints = document.querySelectorAll("[data-card-say]");
     expect(hints).toHaveLength(1);
     const hint = hints[0] as HTMLElement;
@@ -275,6 +274,7 @@ describe("the lit card in view", () => {
   });
 
   it.each([
+    ["send it", undefined],
     ["not now", undefined],
     ["make it shorter", { verb: "revise", words: "make it shorter" }],
     ["it's worth 30k", { verb: "value", amount: 30_000 }],

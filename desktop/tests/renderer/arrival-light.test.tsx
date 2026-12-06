@@ -1,5 +1,4 @@
-// The card open as Needs you first shows is lit, and the words that act on it before the user
-// picks it.
+// The card open as Needs you first shows is lit; only safe words act on it until the user picks it.
 import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -73,13 +72,25 @@ async function arriveWith(cards: ApprovalCard[]) {
 }
 
 describe("a draft lit by arrival", () => {
-  it("wears the light", async () => {
+  it("wears the light and prints no yes word", async () => {
     await arriveWith([EMAIL, OLDER]);
     const card = screen.getByRole("region", { name: EMAIL.summary });
     expect(card.closest(".dotlight")).not.toBeNull();
     expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
-    expect(document.querySelector("[data-card-say]")?.textContent).toMatch(/Not now/);
+    const printed = document.querySelector("[data-card-say]")?.textContent ?? "";
+    expect(printed).not.toMatch(/Send/);
+    expect(printed).toMatch(/Not now/);
   });
+
+  it.each(["send it", "dismiss it"])(
+    "refuses “%s”: nothing heard, nothing decided",
+    async (words) => {
+      const { engine, say } = await arriveWith([EMAIL, OLDER]);
+      expect(await say(words)).toMatchObject(NEEDS_A_CLICK);
+      expect($heard.get()).toEqual({});
+      expect(engine.decisions).toEqual([]);
+    },
+  );
 
   it("takes “not now”, which sets it aside", async () => {
     const { engine, say } = await arriveWith([EMAIL, OLDER]);
@@ -153,7 +164,7 @@ describe("the lit card, for a screen reader", () => {
   });
 
   it("writes a refused spoken word's notice to the status region", async () => {
-    const { say } = await arriveWith([{ ...EMAIL, click_only: true }, OLDER]);
+    const { say } = await arriveWith([EMAIL, OLDER]);
     expect(await say("send it")).toMatchObject(NEEDS_A_CLICK);
     await waitFor(() =>
       expect(document.querySelector('[data-heard-status][role="status"]')).toHaveTextContent(
