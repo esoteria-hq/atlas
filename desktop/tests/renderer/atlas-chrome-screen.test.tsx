@@ -37,6 +37,25 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
   return { user, run };
 }
 
+describe("the chat's entry, with Atlas's Chrome", () => {
+  it("names Atlas's browser with no stage, and a web step leaves the pane closed until the user opens it", async () => {
+    const engine = new FakeEngine();
+    const { user } = await browsing(engine, "atlas_chrome");
+
+    expect(screen.queryByRole("complementary", { name: "Screen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
+    const entry = screen.getByRole("button", { name: "Atlas's browser" });
+    expect(entry).not.toHaveTextContent("Awake");
+    expect(entry).not.toHaveTextContent("Cloud computer");
+
+    await user.click(entry);
+
+    expect(within(sidePane()).getByText(HIDDEN)).toBeVisible();
+    expect(within(sidePane()).queryByText("Cloud computer")).toBeNull();
+    expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
+  });
+});
+
 describe("the Screen beside the chat, with Atlas's Chrome", () => {
   it("draws no stream and asks for no ticket: it names the page and says the browser runs hidden", async () => {
     const engine = new FakeEngine();
