@@ -570,7 +570,7 @@ CATALOGUE: tuple[Template, ...] = (
         area="operations",
         name="Manager 1:1 prep",
         what="preps your 1:1 with your manager: what changed in your deals and what you promised",
-        cadence="at 7 am on the day of your 1:1",
+        cadence="every weekday at 7 am",
         schedule="0 7 * * 1-5",
         instruction=(
             "Check whether I have my regular one-on-one with my manager today. If I do, prepare"
