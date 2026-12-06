@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Upcoming } from "../../src/renderer/api/routines";
 import { FakeRoutines } from "./fake-routines";
-import { BUILT_INS, COLD, MARKET, NOW, at, openRoutines } from "./routines-world";
+import { BUILT_INS, COLD, MARKET, NOW, at, openRoutines, routine } from "./routines-world";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -57,6 +57,18 @@ it("the summary line's next is the first of the user's own runs Atlas lists", as
   await openRoutines(routines);
   expect(
     await screen.findByText("1 of your routines running · next is Deals gone cold, today 4:00 pm"),
+  ).toBeVisible();
+});
+
+it("the summary line's next is the soonest routine's own next run when none of the user's comes within the week", async () => {
+  const close = routine({ id: "own-close", name: "Month-end close", next: at(31, 9) });
+  const routines = new FakeRoutines([close, ...BUILT_INS]);
+  routines.upcoming = { days: [], calendarUnread: false, next: null };
+  await openRoutines(routines);
+  expect(
+    await screen.findByText(
+      "1 of your routines running · next is Month-end close, Oct 31, 9:00 am",
+    ),
   ).toBeVisible();
 });
 
