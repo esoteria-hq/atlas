@@ -86,17 +86,14 @@ jobs:
       # them stops here, saying how to write them (desktop/scripts/check-release-notes.ts).
       - name: Check the release notes
         run: bun desktop/scripts/check-release-notes.ts --release
-      # Each build runs the desktop's suite on the computer it builds for, the x64 PC's included. An
-      # ARM PC's checks types alone: GitHub's ARM runner starts PowerShell too slowly for the tests
-      # that run it (29 of them timed out in dry run 47500942621), and the x64 PC's build of this
-      # commit runs the same suite.
-      - name: Check types and run the tests
-        run: |
-          bun run --cwd desktop typecheck
-          if [ "${{ matrix.os }}" != windows-11-arm ]; then bun run --cwd desktop test; fi
+      # Types alone: the tag is on main, whose merge queue ran the desktop's suite on this commit
+      # on Linux, a Mac and an x64 PC (ci.yml, mac-desktop.yml, windows-desktop.yml). The release
+      # packages, signs and checks what it packaged, as the steps below do.
+      - name: Check types
+        run: bun run --cwd desktop typecheck
       # `package` builds the platform's native helper itself (scripts/package-desktop.mjs).
-      # The signing identity reaches this step alone: the others run the packages' code, the
-      # tests and outside actions, any of which could carry it off.
+      # The signing identity reaches this step alone: the others run the packages' code and
+      # outside actions, either of which could carry it off.
       # Linux has no code signature, so its builds get no signing or notarizing secret. Windows is
       # signed by a certificate or by Azure Trusted Signing once one's settings are given, with the
       # publisher the updater then checks; with none it builds unsigned
@@ -195,11 +192,13 @@ jobs:
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/*.yml
             desktop/dist/${{ matrix.platform }}-${{ matrix.arch }}/release.json
           if-no-files-found: error
-  # The engine's Windows checks, on x64 and on ARM, which a PR runs on x64 alone.
+  # Atlas installed for real on an x64 and an ARM PC. The engine's tests that hold on Windows ran
+  # on an x64 PC for each PR that reached them; a run of windows-engine by hand runs them on both.
   windows-engine:
     uses: ./.github/workflows/windows-engine.yml
     with:
       ref: ${{ inputs.dry_run && github.sha || inputs.tag }}
+      install_only: true
   promote:
     needs: [build, windows-engine]
     if: ${{ !inputs.dry_run }}

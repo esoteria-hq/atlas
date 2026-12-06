@@ -48,6 +48,9 @@ PR_CHECKS_RUN_WHEN = {
         "${{ github.event_name == 'merge_group' && "
         "needs.changes.outputs.windows-desktop == 'true' }}"
     ),
+    ("ci.yml", "mac-desktop"): (
+        "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-desktop == 'true' }}"
+    ),
     ("helpers.yml", "windows-arm"): (
         "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
     ),
@@ -311,7 +314,9 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
 
 
-@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands", "windows-desktop"])
+@pytest.mark.parametrize(
+    "suite", ["cloud-computer", "mac-commands", "windows-desktop", "mac-desktop"]
+)
 def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
     paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
     assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
@@ -521,6 +526,7 @@ def test_each_job_with_the_desktops_packages_installs_them_through_one_action() 
         ("explore.yml", "explore"),
         ("mac-commands.yml", "box"),
         ("windows-desktop.yml", "tests"),
+        ("mac-desktop.yml", "tests"),
         # Main's copy of the packages every PR and queue run restores.
         ("main-caches.yml", "desktop"),
     }

@@ -10,9 +10,9 @@ merge queue, or a diff it can't read.
 
 On a pull request the engine's test shards run only the test files the change can reach
 (scripts/selected_tests.py); the merge queue runs every file. A merge candidate runs the cloud
-computer's suite, the Mac commands check and the desktop's tests on Windows only when its change,
-against the queue's base, reaches their files (`SUITES`, the paths their own workflows run on for
-a pull request), or when that change can't be read.
+computer's suite, the Mac commands check and the desktop's tests on Windows and on a Mac only when
+its change, against the queue's base, reaches their files (`SUITES`, the paths their own
+workflows run on for a pull request), or when that change can't be read.
 
 A push runs the same plan before it leaves the machine (`push_plan`, which `scripts/check changed`
 runs from the pre-push hook and the Stop hook): of each job a pull request would run, the checks
@@ -40,8 +40,30 @@ from pathlib import Path
 
 JOBS = ("python-tests", "desktop", "real-app", "formal")
 # The suites a merge candidate runs only when its change reaches them: the paths each one's own
-# workflow runs on for a pull request (cloud-computer.yml, mac-commands.yml, windows-desktop.yml),
-# a folder by its trailing slash, a file whole and a pattern by GitHub's `**`, any characters.
+# workflow runs on for a pull request (cloud-computer.yml, mac-commands.yml, windows-desktop.yml,
+# mac-desktop.yml), a folder by its trailing slash, a file whole and a pattern by GitHub's `**`,
+# any characters.
+# The desktop's suite on a PC and on a Mac: the desktop's own files and those its tests read. A PC
+# also runs it for the line endings Git gives it (.gitattributes).
+DESKTOP_SUITE = (
+    "desktop/",
+    "cloud_computer/coding_agent/",
+    "cloud_computer/tests/fake_opencode.py",
+    "atlas/devices/off_limits.json",
+    "atlas/harness/codex_program.py",
+    "atlas/harness/plan_installs.py",
+    "atlas/api/mcp_app_cards.py",
+    "tests/**.json",
+    "cloud_computer/tests/**.json",
+    "evals/skill_picking/cases.json",
+    "scripts/desktop-developer-mode",
+    "scripts/install-bun.mjs",
+    "scripts/package-desktop.mjs",
+    "scripts/install.sh",
+    "scripts/install-unix/",
+    ".github/actions/desktop-packages/",
+    ".github/workflows/ci.yml",
+)
 SUITES = {
     "cloud-computer": (
         "cloud_computer/",
@@ -62,26 +84,11 @@ SUITES = {
         ".github/workflows/mac-commands.yml",
     ),
     "windows-desktop": (
-        "desktop/",
-        "cloud_computer/coding_agent/",
-        "cloud_computer/tests/fake_opencode.py",
-        "atlas/devices/off_limits.json",
-        "atlas/harness/codex_program.py",
-        "atlas/harness/plan_installs.py",
-        "atlas/api/mcp_app_cards.py",
-        "tests/**.json",
-        "cloud_computer/tests/**.json",
-        "evals/skill_picking/cases.json",
-        "scripts/desktop-developer-mode",
-        "scripts/install-bun.mjs",
-        "scripts/package-desktop.mjs",
-        "scripts/install.sh",
-        "scripts/install-unix/",
-        ".github/actions/desktop-packages/",
+        *DESKTOP_SUITE,
         ".github/workflows/windows-desktop.yml",
-        ".github/workflows/ci.yml",
         ".gitattributes",
     ),
+    "mac-desktop": (*DESKTOP_SUITE, ".github/workflows/mac-desktop.yml"),
 }
 DOCS = ("docs/", ".scratch/", ".claude/")
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")

@@ -3,10 +3,11 @@ name: windows-engine
 # new profile and answers /health, then the engine tests that hold on Windows pass, the Windows
 # installer's among them. The list grows as each part of Atlas comes to Windows. pytest runs
 # directly, since scripts/check is bash. The installer is also read by PowerShell's parser on Linux.
-# A PR runs them on an x64 PC. Run by hand or by the desktop release, they run on an ARM PC too
-# (about 27 minutes to the x64 PC's 9), where the engine is the same x64 program under Windows 11's
-# emulation, as install.ps1 installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md),
-# and each PC also installs Atlas for real.
+# A PR runs them on an x64 PC. Run by hand, they run on an ARM PC too (about 18 minutes to the x64
+# PC's 9), where the engine is the same x64 program under Windows 11's emulation, as install.ps1
+# installs it (docs/adr/2026-12-04-an-arm-pc-runs-atlas-native-and-its-engine-as-x64.md), and each
+# PC also installs Atlas for real. The desktop release runs it on both PCs `install_only`: the
+# engine starts and Atlas installs for real, without the tests its PRs already ran.
 on:
   workflow_dispatch:
   workflow_call:
@@ -15,6 +16,11 @@ on:
         description: The commit to check, by default the run's own
         required: false
         type: string
+      install_only:
+        description: Skip the engine's tests, keeping the start and the real install
+        required: false
+        type: boolean
+        default: false
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -103,6 +109,7 @@ jobs:
       # links, which the runner's account, an administrator, may. pytest's own temporary folder is
       # under AppData, where the engine reads nothing, so the tests make their homes elsewhere.
       - name: engine tests that hold on Windows
+        if: ${{ !inputs.install_only }}
         run: >
           uv run pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
           tests/test_file_locks.py

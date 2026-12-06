@@ -1,0 +1,76 @@
+name: mac-desktop
+# The desktop's test suite on a Mac, where the tests that lean on a Mac's own programs, paths or
+# file modes run, which Linux and Windows skip. A PR that changes the desktop, or a file it reads,
+# runs it, and so does a merge candidate whose change reaches them, through ci.yml, whose `check`
+# the merge requires, so the desktop release builds a commit it has already passed on. Its paths
+# are windows-desktop.yml's but for a PC's line endings, and the queue's are the same
+# (scripts/ci_changes.py, SUITES).
+on:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      tests-1:
+        value: ${{ jobs.tests.outputs.tests-1 }}
+      tests-2:
+        value: ${{ jobs.tests.outputs.tests-2 }}
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      - "desktop/**"
+      - "cloud_computer/coding_agent/**"
+      - "cloud_computer/tests/fake_opencode.py"
+      - "atlas/devices/off_limits.json"
+      - "atlas/harness/codex_program.py"
+      - "atlas/harness/plan_installs.py"
+      - "atlas/api/mcp_app_cards.py"
+      - "tests/**.json"
+      - "cloud_computer/tests/**.json"
+      - "evals/skill_picking/cases.json"
+      - "scripts/desktop-developer-mode"
+      - "scripts/install-bun.mjs"
+      # The packaging list and the installer files a desktop test lays out as an app's resources
+      - "scripts/package-desktop.mjs"
+      - "scripts/install.sh"
+      - "scripts/install-unix/**"
+      - ".github/actions/desktop-packages/**"
+      - ".github/workflows/mac-desktop.yml"
+      # Its call from the merge queue
+      - ".github/workflows/ci.yml"
+
+permissions:
+  contents: read
+
+# A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml, in a
+# group of this workflow's own name: a called workflow's github.workflow is ci's.
+concurrency:
+  group: mac-desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Two shards on two Macs, dealt by each file's time (desktop/scripts/test.mjs), as the Linux
+  # desktop job splits them: one Mac took about 7.5 minutes in a release's build.
+  tests:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    name: tests (${{ matrix.shard }}/2)
+    # The Mac the desktop release builds on.
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    # Each shard sets only its own output, as cloud-computer.yml's service shards do.
+    outputs:
+      tests-1: ${{ matrix.shard == 1 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      tests-2: ${{ matrix.shard == 2 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: ./.github/actions/desktop-packages
+      - run: bun run test --shard=${{ matrix.shard }}/2
+        id: tested
+        working-directory: desktop

@@ -54,6 +54,7 @@ jobs:
       cloud-computer: ${{ steps.pick.outputs.cloud-computer }}
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
       windows-desktop: ${{ steps.pick.outputs.windows-desktop }}
+      mac-desktop: ${{ steps.pick.outputs.mac-desktop }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -476,12 +477,21 @@ jobs:
     permissions:
       contents: read
 
+  # The desktop's tests on Macs, two shards of about 4 minutes beside the Linux jobs, so the
+  # desktop release, which runs no tests, builds a commit the Mac suite passed on.
+  mac-desktop:
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-desktop == 'true' }}
+    uses: ./.github/workflows/mac-desktop.yml
+    permissions:
+      contents: read
+
   # One check that stands for this workflow: it passes only when every job above passed, or was
   # skipped on PR feedback by the selector. The standalone workflows check affected PRs. A
   # merge candidate requires each suite's result for its own commit.
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands, native-helpers, windows-desktop]
+    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands, native-helpers, windows-desktop, mac-desktop]
     # Report the finished checks without waiting behind another run's tests.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -501,7 +511,8 @@ jobs:
               (.value.result == "skipped" and
                 ($runs[.key] == "false" or ($event == "pull_request" and
                   (.key == "cloud-computer" or .key == "mac-commands" or
-                    .key == "native-helpers" or .key == "windows-desktop")))))' > /dev/null
+                    .key == "native-helpers" or .key == "windows-desktop" or
+                    .key == "mac-desktop")))))' > /dev/null
       - id: gate_files
         if: ${{ !cancelled() }}
         uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
@@ -561,6 +572,7 @@ jobs:
             passed_outputs("cloud-computer") as $cloud | passed_outputs("mac-commands") as $mac |
             passed_outputs("native-helpers") as $native |
             passed_outputs("windows-desktop") as $windows_desktop |
+            passed_outputs("mac-desktop") as $mac_desktop |
             {
               "cloud-computer / service (1/3)": $cloud["service-1"],
               "cloud-computer / service (2/3)": $cloud["service-2"],
@@ -573,7 +585,9 @@ jobs:
               "windows-desktop / tests (1/4)": $windows_desktop["tests-1"],
               "windows-desktop / tests (2/4)": $windows_desktop["tests-2"],
               "windows-desktop / tests (3/4)": $windows_desktop["tests-3"],
-              "windows-desktop / tests (4/4)": $windows_desktop["tests-4"]
+              "windows-desktop / tests (4/4)": $windows_desktop["tests-4"],
+              "mac-desktop / tests (1/2)": $mac_desktop["tests-1"],
+              "mac-desktop / tests (2/2)": $mac_desktop["tests-2"]
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")
