@@ -33,7 +33,8 @@ import { NeedsList } from "../needs/NeedsList";
 import { focusFree } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
 import { ActionUpdates } from "./ActionUpdates";
-import { SetAsideCards } from "./SetAsideCards";
+import { SetAsideCards, useSetAside } from "./SetAsideCards";
+import { useOutOfDate } from "../../components/out-of-date";
 import { after, every } from "../../lib/timers";
 import { useRovingList } from "../../components/use-roving-list";
 
@@ -53,7 +54,10 @@ export function ApprovalsPage() {
   // R192: the loss is said once a page; while the top bar says Atlas can't be reached, it says it.
   const failingLong = useStaleSince(failingSince);
   const offline = useShownReach() === "offline";
-  const stale = failingLong && !offline;
+  // The cards set aside are read on their own timer; theirs failing on and on says it too.
+  const setAside = useSetAside();
+  const setAsideOutOfDate = useOutOfDate([setAside]);
+  const stale = (failingLong || setAsideOutOfDate) && !offline;
   const drawn = loaded || (readFailed && items.length > 0);
   const [t1] = useState(() => variant("needs"));
   const opened = works.find((work) => work.id === selected && !needingCardsOf(work).length);
@@ -129,7 +133,7 @@ export function ApprovalsPage() {
         )}
       </section>
       <ActionUpdates recentOnly />
-      <SetAsideCards />
+      <SetAsideCards read={setAside} />
       <DoneToday />
     </Page>
   );

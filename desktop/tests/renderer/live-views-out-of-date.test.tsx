@@ -7,6 +7,7 @@ import type { RpcMethod } from "../../src/contract/generated";
 import { eventually } from "./eventually";
 import type { Handler } from "./fake-approval-cards-engine";
 import { FakeEngine } from "./fake-engine";
+import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { openMainWindow, railTo } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
@@ -57,6 +58,34 @@ it("Routines' watching line says it may be out of date once its reads keep faili
   back();
   await pass(16_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
+it("Needs you says it may be out of date once the set-aside cards' reads keep failing", async () => {
+  const engine = new FakeEngine();
+  engine.cards.set("aside", {
+    ...structuredClone(PRICING_DRAFT),
+    id: "aside",
+    heading: "Send the pricing note",
+    set_aside_until: Date.now() / 1000 + 86_400,
+  });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  const aside = await screen.findByRole("region", { name: "Set aside" });
+  await eventually(() => expect(aside).toHaveTextContent("Send the pricing note"));
+  const good = engine.handlers["approval.list"];
+  engine.handlers["approval.list"] = (params, exchange) =>
+    params.set_aside
+      ? exchange.refuse({ code: -32603, message: "Temporary read failure." })
+      : good(params, exchange);
+  const stale = () => screen.queryByText("This may be out of date.");
+  await pass(20_000);
+  expect(stale()).not.toBeInTheDocument();
+  await pass(15_000);
+  await eventually(() => expect(stale()).toBeInTheDocument());
+  expect(aside).toHaveTextContent("Send the pricing note");
+  engine.handlers["approval.list"] = good;
+  await pass(6_000);
+  await eventually(() => expect(stale()).not.toBeInTheDocument());
 });
 
 it("a chat says it may be out of date once its job's reads keep failing", async () => {
