@@ -188,3 +188,23 @@ def test_a_closed_item_is_not_listed(rpc: Rpc, database: sqlite3.Connection) -> 
     )
 
     assert headings(rpc.call("open_item.list")) == ["Q1 offsite venue"]
+
+
+def test_an_item_atlas_follows_no_more_has_no_next_check(
+    rpc: Rpc, database: sqlite3.Connection
+) -> None:
+    work = work_in(database, a_chat(database, "operations"))
+    opened(database, work, "Following", 3)
+    for monitoring in ("paused", "stopped"):
+        opened(
+            database,
+            work,
+            monitoring.capitalize(),
+            2,
+            monitoring=monitoring,
+            inactive_reason=f"The user {monitoring} it.",
+        )
+
+    checks = {i["heading"]: i["next_check"] for i in rpc.call("open_item.list")["items"]}
+
+    assert checks == {"Following": NOW + DAY, "Paused": None, "Stopped": None}
