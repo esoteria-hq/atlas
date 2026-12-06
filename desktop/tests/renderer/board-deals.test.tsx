@@ -62,7 +62,7 @@ function drawSales(reads: BoardReads) {
 
 describe("Sales' deals", () => {
   it("are each prospect's or client's open deal once, quiet first, then the larger", () => {
-    const rows = dealsOf(PAGES, NOW);
+    const rows = dealsOf(PAGES, NOW, undefined);
     expect(rows.map((row) => [row.deal.name, row.entry.name, row.quiet])).toEqual([
       ["Trial", "Dan Keel", 24],
       ["Rollout", "Ben Ode", null],
@@ -107,6 +107,12 @@ describe("Sales' deals", () => {
     expect(screen.getByRole("button", { name: "Keel, Dan Keel" })).toHaveTextContent("24 days ago");
   });
 
+  it("count quiet days in the user's own time zone, not this computer's", () => {
+    // 3 pm UTC on Nov 13 on this computer's clock is already Nov 14 in Auckland.
+    drawSales(emptyReads("sales", { pages: PAGES, zone: "Pacific/Auckland" }));
+    expect(screen.getByRole("button", { name: "Keel, Dan Keel" })).toHaveTextContent("25 days ago");
+  });
+
   it("say no close date and Never for a deal with neither", () => {
     const { container } = drawSales(emptyReads("sales", { pages: PAGES }));
     const renewal = screen.getByRole("button", { name: "Wingtip, Cara Lin" });
@@ -127,6 +133,6 @@ describe("Sales' deals", () => {
     const pages = PAGES.map((p) => ({ ...p, open_deal: null }));
     const { container } = drawSales(emptyReads("sales", { pages }));
     expect(shelvesDrawn(container)).not.toContain("deals");
-    expect(dealsOf(pages, NOW)).toEqual([]);
+    expect(dealsOf(pages, NOW, undefined)).toEqual([]);
   });
 });

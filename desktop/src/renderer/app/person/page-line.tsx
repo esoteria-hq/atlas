@@ -25,6 +25,8 @@ export interface PageFacts {
   /** A meeting with them today that hasn't ended. */
   meeting: Meeting | null;
   now: number;
+  /** The user's time zone, whose calendar quiet days are counted on. */
+  zone: string | undefined;
 }
 
 export interface PageMoves {
@@ -102,7 +104,7 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
 /** With nothing the user owes that is still live: a meeting today, a lapsed step or gone quiet,
  * what they owe, waiting on the user, else the last touch. */
 function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): Line {
-  const { page, short, meeting, now } = facts;
+  const { page, short, meeting, now, zone } = facts;
   const { entry } = page;
   const lapsed = page.owes.find((owed) => owed.who === "user" && owed.lapsed);
   if (meeting) {
@@ -131,7 +133,7 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
     };
   }
   // Gone quiet: the check-in the Rolodex offered leads here too.
-  if (isCold(entry, now)) {
+  if (isCold(entry, now, zone)) {
     return {
       text: (
         <>

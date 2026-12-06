@@ -13,7 +13,14 @@ const MOVES = { cancelReminder: () => {}, doIt: () => {}, openMeeting: () => {} 
 it("says the last touch yesterday in lowercase", () => {
   const entry = page("people/maya-ito.md", { last_touch: "2026-11-12", tab: "clients" });
   const line = pageLine(
-    { page: pageOf(entry), short: "Maya", reminder: null, meeting: null, now: NOW },
+    {
+      page: pageOf(entry),
+      short: "Maya",
+      reminder: null,
+      meeting: null,
+      now: NOW,
+      zone: undefined,
+    },
     MOVES,
   );
   expect(line.text).toBe("Last in touch yesterday.");
