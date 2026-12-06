@@ -47,7 +47,12 @@ export function savedFiles(
     } catch {
       return null;
     }
-    const handle = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => null);
+    // A named pipe the job left here would hold a plain open, and a thread of the app's with it,
+    // until something wrote to it.
+    const handle = await open(
+      real,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    ).catch(() => null);
     if (!handle) return null;
     try {
       const stats = await handle.stat();
