@@ -1,9 +1,10 @@
 // The sign-in relay: while the app uses Atlas on another computer, a sign-in through Esoteria's
 // desktop app (Google, Microsoft, Slack) comes back to this computer's loopback, where the browser
-// is and no engine listens. Main listens there on a port the system picks and hands each return of
-// a consent page it opened on to that Atlas's root, which checks the state and exchanges the code
-// as for a return of its own, and shows the browser that Atlas's page with its scripts off. An IT
-// admin's return from Microsoft's admin link it answers itself
+// is and no engine listens. Main listens there, at a free port Linear has registered (8700 last)
+// or else one the system picks, and hands each return of a consent page it opened on to that
+// Atlas's root, which checks the state and exchanges the code as for a return of its own, and shows
+// the browser that Atlas's page with its scripts off. An IT admin's return from Microsoft's admin
+// link it answers itself
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { clientHeaders } from "../shared/client-version";
@@ -14,6 +15,15 @@ import type { Connection } from "./connection";
 const LINK_MS = 10 * 60_000;
 /** The engine exchanges the code with the vendor before it answers. */
 const HAND_ON_TIMEOUT_MS = 60_000;
+
+/** How many ports the system picks before the relay gives up. */
+const PICKS = 5;
+
+/** The ports Esoteria's Linear app is registered at as `http://localhost:<port>`, which Linear
+ * matches exactly (`atlas.native_connectors`). The relay tries them first, in order, so Linear
+ * signs in through it too. 8700 is the installer's and comes last: the relay keeps its port until
+ * the app quits, and an Atlas this computer starts later listens there. */
+export const REGISTERED_PORTS: readonly number[] = [8701, 8702, 8703, 8704, 8705, 8700];
 
 const EXPIRED = page(
   "Not connected",
@@ -53,15 +63,23 @@ export interface SignInRelay {
   stop(): void;
 }
 
+interface Listening {
+  readonly servers: readonly Server[];
+  readonly port: number;
+}
+
 interface Expected {
   readonly to: Connection;
   readonly until: number;
   readonly microsoft: boolean;
 }
 
-export function signInRelay(ports: SignInRelayPorts): SignInRelay {
+export function signInRelay(
+  ports: SignInRelayPorts,
+  tryFirst: readonly number[] = REGISTERED_PORTS,
+): SignInRelay {
   const expected = new Map<string, Expected>();
-  let listening: Promise<{ server: Server; port: number }> | null = null;
+  let listening: Promise<Listening> | null = null;
   /** Until when an IT admin's return is answered: a link after a Microsoft sign-in's return,
    * whose page may hand the user Microsoft's admin link. */
   let adminUntil = -Infinity;
@@ -73,7 +91,7 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
     if (
       request.method !== "GET" ||
       url.pathname !== "/" ||
-      (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)
+      (host !== `127.0.0.1:${port}` && host !== `localhost:${port}` && host !== `[::1]:${port}`)
     ) {
       send(response, 400, EXPIRED);
       return;
@@ -114,16 +132,42 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
     else send(response, answer.status, body);
   };
 
-  const listen = () =>
-    new Promise<{ server: Server; port: number }>((resolve, reject) => {
+  const bind = (port: number, host: string) =>
+    new Promise<Server>((resolve, reject) => {
       const server = createServer((request, response) => void handOn(request, response));
       server.once("error", reject);
-      server.listen(0, "127.0.0.1", () => {
-        const address = server.address();
-        if (address === null || typeof address === "string") reject(new Error("no port"));
-        else resolve({ server, port: address.port });
-      });
+      server.listen(port, host, () => resolve(server));
     });
+
+  /** `port` (0: one the system picks) at both loopback addresses, as a browser may send
+   * `localhost` to either, so another program holding it at `::1` can't take the return. A
+   * computer with no IPv6 loopback has `127.0.0.1` alone. */
+  const listenAt = async (port: number): Promise<Listening> => {
+    const v4 = await bind(port, "127.0.0.1");
+    const address = v4.address();
+    const at = address !== null && typeof address !== "string" ? address.port : port;
+    const v6 = await bind(at, "::1").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "EADDRNOTAVAIL" || error.code === "EAFNOSUPPORT") return null;
+      v4.close();
+      throw error;
+    });
+    return { servers: v6 ? [v4, v6] : [v4], port: at };
+  };
+
+  const listen = async (): Promise<Listening> => {
+    for (const port of tryFirst) {
+      const taken = await listenAt(port).catch(() => null);
+      if (taken) return taken;
+    }
+    // The system picks a port free at 127.0.0.1, which another program may hold at ::1.
+    for (let tries = 1; ; tries++) {
+      const picked = await listenAt(0).catch((error: unknown) => {
+        if (tries === PICKS) throw error;
+        return null;
+      });
+      if (picked) return picked;
+    }
+  };
 
   return {
     port: async () => {
@@ -147,7 +191,11 @@ export function signInRelay(ports: SignInRelayPorts): SignInRelay {
       expected.set(state, { to, until: now + LINK_MS, microsoft });
     },
     stop: () => {
-      void listening?.then(({ server }) => server.close()).catch(() => undefined);
+      void listening
+        ?.then(({ servers }) => {
+          for (const server of servers) server.close();
+        })
+        .catch(() => undefined);
       listening = null;
       expected.clear();
       adminUntil = -Infinity;

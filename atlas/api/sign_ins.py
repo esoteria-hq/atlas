@@ -601,13 +601,13 @@ def return_address(
     the desktop reached this engine; `relay_port`, where the app's sign-in relay listens on the
     user's computer while Atlas runs on another, comes in place of the engine's port for a desktop
     app (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
-    Raises Refused, relayed, for a desktop app registered at one port alone."""
+    Raises Refused, relayed, at a port the desktop app isn't registered at."""
     built_in = providers.built_in(provider)
     back = f"http://127.0.0.1:{relay_port}" if relay_port else public_url
     match providers.client_source(provider), built_in.returns if built_in else None:
         case "own_app", _:
             return SignInReturn(sign_in_return.own_app_return(public_url))
-        case "built_in", Loopback(port=int()) if relay_port:
+        case "built_in", Loopback(ports=range() as ports) if relay_port and relay_port not in ports:
             name = PROVIDER_NAMES.get(provider, provider)
             raise Refused(
                 f"{name} signs in with one click only on the computer Atlas runs on. Connect it"
