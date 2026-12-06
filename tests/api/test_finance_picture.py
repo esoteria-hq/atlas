@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import atlas
+from atlas.integrations.finance_api import FinanceApi
 from tests.api.finance_chat import switch_finance
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -170,6 +171,26 @@ def test_an_app_that_does_not_answer_leaves_its_figures_out_and_is_named(
     assert amounts(picture["owed_to_you"]) == {"USD": 150050 + 200000}
     assert picture["owed_to_you"]["apps"] == ["QuickBooks"]
     assert amounts(picture["overdue"]) == {"USD": 150050}
+
+
+def test_an_app_whose_read_breaks_any_other_way_is_named_and_the_rest_still_show(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    call = FinanceApi.call
+
+    async def breaks_on_stripe(self: FinanceApi, *args: Any, **kwargs: Any) -> Json:
+        if self.provider == "stripe":
+            raise RuntimeError("Stripe's client broke")
+        return await call(self, *args, **kwargs)
+
+    monkeypatch.setattr(FinanceApi, "call", breaks_on_stripe)
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["failed"] == ["Stripe"]
+    assert picture["cash"] == {"amounts": [], "apps": []}
+    assert amounts(picture["owed_to_you"]) == {"USD": 150050 + 200000}
+    assert "Stripe's client broke" in caplog.text
 
 
 def test_an_app_refusing_one_read_leaves_all_of_its_figures_out(
