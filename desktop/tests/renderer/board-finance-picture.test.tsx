@@ -5,6 +5,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { FinancePicture } from "../../src/contract/generated";
+import { EngineClient } from "../../src/shared/engine-client";
 import { STRIPE } from "./fake-catalogue";
 import { connectionView } from "./fake-connections";
 import type { FakeEngine } from "./fake-engine";
@@ -13,6 +14,7 @@ import { engineWith, open } from "./work-fixtures";
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const PICTURE: FinancePicture = {
@@ -65,6 +67,32 @@ it("reads the money apps once as Finance opens, and again only on Read again", a
   await waitFor(() => expect(reads(engine)).toBe(2));
   // Sixteen minutes of the window's own timers run in it, slow on a loaded machine.
 }, 20_000);
+
+it("leaves the money apps unread when a lost request turns out to have landed", async () => {
+  const landed: (() => void)[] = [];
+  const onLanded = EngineClient.prototype.onLanded;
+  vi.spyOn(EngineClient.prototype, "onLanded").mockImplementation(function (
+    this: EngineClient,
+    listener: () => void,
+  ) {
+    landed.push(listener);
+    return onLanded.call(this, listener);
+  });
+  const engine = withStripe();
+  await open(engine, "Finance");
+  await within(main()).findByRole("button", { name: "Cash, $73,125" });
+  const trail = engine.calls.filter((method) => method === "trail.list").length;
+
+  act(() => {
+    for (const listener of landed) listener();
+  });
+
+  await waitFor(() =>
+    expect(engine.calls.filter((method) => method === "trail.list").length).toBeGreaterThan(trail),
+  );
+  await act(() => new Promise((done) => setTimeout(done, 100)));
+  expect(reads(engine)).toBe(1);
+});
 
 it("shows four quiet placeholders while the apps are read", async () => {
   const engine = withStripe(null);
