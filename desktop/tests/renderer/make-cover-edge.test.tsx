@@ -31,7 +31,7 @@ it("rings a white picture's cell inside on all four sides at rest, in the line t
   expect(ring).toHaveAttribute("aria-hidden", "true");
 });
 
-it("gives a piece's li a clip margin beside its content-visibility, so its edge, raise and outline draw whole (7.5, ruling 1)", async () => {
+it("gives a piece's li a clip margin beside its content-visibility, so its edge, raise and outline draw whole", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Plan.pptx", kind: "office" });
   publish(engine, { name: "Wide.png", kind: "image" });
@@ -53,7 +53,7 @@ const CONTAINED_AS_IS: Record<string, string> = {
   "meeting/TranscriptTab.tsx": "a line of words: it draws nothing outside its own box",
 };
 
-it("holds every content-visibility under app/ to a clip margin or a step-out when raised (7.5, ruling 1)", () => {
+it("holds every content-visibility under app/ to a clip margin or a step-out when raised", () => {
   const APP = join(__dirname, "..", "..", "src", "renderer", "app");
   const strings = globSync("**/*.{ts,tsx}", { cwd: APP }).flatMap((file) =>
     [

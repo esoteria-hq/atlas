@@ -231,7 +231,7 @@ function mondayNineAfter(from: number): Date {
 const NEXT_RUN = mondayNineAfter(NOW);
 
 /** A routine added from Operations' `Atlas noticed`, so its tile is placed. Its next run and
- * its one run this week fall on its cadence, Mondays at 9 am (9.3 H11). */
+ * its one run this week fall on its cadence, Mondays at 9 am. */
 const ROUTINE: Routine = {
   id: "r-vendor-renewals",
   name: "Vendor renewals coming up",

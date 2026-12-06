@@ -15,7 +15,7 @@ async function press(compose: Harness, words: string): Promise<void> {
   await settle();
 }
 
-describe("the beats' details (P26)", () => {
+describe("the beats' details", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

@@ -473,7 +473,7 @@ describe("more of the rule's edges", () => {
   });
 });
 
-describe("one lit thing with a question open (Q4)", () => {
+describe("one lit thing with a question open", () => {
   const asks = (card: ApprovalCard): ApprovalCard =>
     ruled({ ...card, session_id: "friday-chat" }, ASKS);
   afterEach(() => $asking.set(null));

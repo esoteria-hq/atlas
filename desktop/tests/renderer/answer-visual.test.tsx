@@ -12,7 +12,7 @@ const answer = (extra: Partial<Extract<CapsuleView, { kind: "answer" }>>): Capsu
   ...extra,
 });
 
-describe("the answer's visual (P23)", () => {
+describe("the answer's visual", () => {
   it("draws a figure first, above the words", () => {
     openCapsule().view(
       answer({

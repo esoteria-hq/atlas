@@ -3,7 +3,7 @@
 // words when it has one, else the start's words (start-line.ts) or, once it has made something,
 // when it last did; one that can't run says what it needs there instead. At its right end its true
 // subject (24 px faces, or the next meeting's time) or its app's 24 px seat, then, small, the pin
-// mark or `New`. It draws no peek of what it made: that thing is already on the board (C4). Hover
+// mark or `New`. It draws no peek of what it made: that thing is already on the board. Hover
 // and focus raise it and show the pin key; held, it keeps its hairline and loses its lift. One that
 // needs an app opens that app's connect steps. Return starts it; `P` pins or unpins it. It shows
 // what the user gets and the words that start it, never a skill's name, description or id.
@@ -46,7 +46,7 @@ export const keyLook = (raised: boolean) => (raised ? "raise active:shadow-(--sh
 export const MARK_SEAT = "grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper";
 
 /** A seat for an app's mark on a key: 24 px, radius 6, white with the face's hair-2 ring so it
- * shows on chalk, its logo as before (2.1; 8.3 H1). */
+ * shows on chalk, its logo as before. */
 const APP_SEAT =
   "flex [&>span]:size-6 [&>span]:rounded-[6px] [&>span]:bg-paper-2 [&>span]:text-label [&>span]:shadow-[inset_0_0_0_1px_var(--color-hair-2)] [&>span>svg]:size-3.5";
 
@@ -97,7 +97,7 @@ export function StarterTile({
   onConnect: () => void;
   onPin: () => void;
 }) {
-  // One tile lit in the window (8.3 H14): keyboard-led, the one holding focus; else the one under
+  // One tile lit in the window: keyboard-led, the one holding focus; else the one under
   // the pointer. The flag is followed live, so Home or an arrow that moves no focus still lights
   // the key with its ring.
   const { lit: raised, on } = useTileLit();
@@ -195,7 +195,7 @@ export function StarterTile({
           title={pinned ? UNPIN : PIN}
           data-pin-key=""
           onClick={onPin}
-          // Above the raised key, whose `.raise` stands at z-index 1 (8.3 H2).
+          // Above the raised key, whose `.raise` stands at z-index 1.
           className="absolute top-1/2 right-1.5 z-[2] -translate-y-1/2"
         >
           <Icon name="pin" size="s" />

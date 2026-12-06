@@ -254,7 +254,7 @@ describe("a returned card on Needs you", () => {
   });
 });
 
-describe("a returned card in a chat while its app is still lost (V18)", () => {
+describe("a returned card in a chat while its app is still lost", () => {
   async function openInChat() {
     const { engine, slack } = slackEngine({ lost: true });
     const page = await openMainWindow({ engine });

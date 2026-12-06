@@ -9,7 +9,7 @@ import type { Connector } from "../../api/connectors";
 import { AREAS, type AreaId, isAreaId } from "./areas";
 
 /** The engine's own area on a thing, read defensively: absent is null; one the desktop does not
- * know is null too, so the thing shows where it shows today (S24). */
+ * know is null too, so the thing shows where it shows today. */
 function engineArea(thing: object): AreaId | null {
   const area = (thing as { area?: unknown }).area;
   if (area === undefined || area === null) return null;
@@ -47,7 +47,7 @@ export function needsIn(area: AreaId, needs: readonly Need[]): Need[] {
   return needs.filter((need) => !need.heldBy && areaOfNeed(need) === area);
 }
 
-/** How many things Atlas is stopped on in `area`: the rail's pause mark (S3). */
+/** How many things Atlas is stopped on in `area`: the rail's pause mark. */
 export function stoppedIn(area: AreaId, needs: readonly Need[]): number {
   return needsIn(area, needs).filter((need) => need.when === "now").length;
 }

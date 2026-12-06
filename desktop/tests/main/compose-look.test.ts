@@ -19,7 +19,7 @@ const answer = (compose: Harness) =>
 const lines = (compose: Harness) =>
   compose.capsule.views.flatMap((v) => (v.kind === "working" && v.line ? [v.line] : []));
 
-describe("the look, named (P17)", () => {
+describe("the look, named", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

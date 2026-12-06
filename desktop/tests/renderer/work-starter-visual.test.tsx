@@ -86,7 +86,7 @@ describe("a start key", () => {
     expect(button).toHaveAccessibleDescription("“Find me …”");
   });
 
-  it("draws the gap a start the user finishes, its last word, the blank and the quote never apart (7.1, ruling 2)", () => {
+  it("draws the gap a start the user finishes, its last word, the blank and the quote never apart", () => {
     const button = tile(starter());
     const line = button.querySelector("[data-start-line]");
     expect(line).toHaveAttribute("data-line-form", "blank");
@@ -133,7 +133,7 @@ describe("a start key", () => {
     expect(button.className).toMatch(/contrast-more:not-focus-visible:outline-ink-3/);
   });
 
-  it("is not lit by focus a pointer press put there: only the key under the pointer is (8.3 H9)", () => {
+  it("is not lit by focus a pointer press put there: only the key under the pointer is", () => {
     const button = tile(starter());
     delete document.documentElement.dataset.keyboard;
     fireEvent.focus(button);
@@ -174,7 +174,7 @@ describe("a start key", () => {
     );
   });
 
-  it("draws no peek of what it last made: its glyph leads and the line says when (2.1; C4)", () => {
+  it("draws no peek of what it last made: its glyph leads and the line says when", () => {
     const at = Date.UTC(2026, 10, 12, 15);
     const lines = ["Acme: 12 heads of ops", "Globex: 4", "Initech: 9", "Umbrella: 2"];
     const button = tile(starter(), { kind: "lines", lines, at });
@@ -388,7 +388,7 @@ describe("a start's true subject", () => {
     expect(button.querySelector("[data-kind-mark]")).not.toBeNull();
   });
 
-  it("keeps its subject when it has made something: no peek takes its place (C4)", () => {
+  it("keeps its subject when it has made something: no peek takes its place", () => {
     const button = tile(
       starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
       { kind: "lines", lines: ["Globex is waiting"], at: Date.UTC(2026, 10, 12) },

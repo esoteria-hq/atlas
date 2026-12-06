@@ -401,7 +401,7 @@ it("keeps a routine added here on the area's Routines shelf in the next window",
   }
 });
 
-it("leads with its sentence, no mark; its line is the 13 px repeat glyph and the cadence (2.5, 7.5 ruling 2)", async () => {
+it("leads with its sentence, no mark; its line is the 13 px repeat glyph and the cadence", async () => {
   const engine = engineWith();
   const what = "recap the week's pipeline changes: new deals, moved stages and anything slipping";
   engine.work.suggestions = [{ ...quiet("deals-gone-cold", "Acme pilot has gone quiet."), what }];

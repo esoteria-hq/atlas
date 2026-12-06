@@ -122,7 +122,7 @@ describe("the lit sheet", () => {
   });
 });
 
-describe("the held answer is opaque (P29)", () => {
+describe("the held answer is opaque", () => {
   it("stays chalk and whole under a follow-up, its words muted, its shadow the ring and a lift", () => {
     const sheet = css("sheet.css");
     const held = rule(sheet, ".sheet[data-held]");
@@ -138,7 +138,7 @@ describe("the held answer is opaque (P29)", () => {
   });
 });
 
-describe("the rim (P30)", () => {
+describe("the rim", () => {
   it("is one value everywhere, 0.72 and 0.8 under more contrast", () => {
     expect(all).not.toContain("rgba(237, 235, 240, 0.34)");
     const v5 = css("capsule-v5.css");
@@ -222,7 +222,7 @@ describe("the light, one table", () => {
   });
 });
 
-describe("the check-in (P35)", () => {
+describe("the check-in", () => {
   it("is the bar's own height, its minute a 1px vermilion line along the bar's foot", () => {
     const meeting = css("meeting.css");
     const bar = rule(meeting, '.capsule[data-view="meeting-check-in"]');
@@ -280,7 +280,7 @@ describe("the capsule's keys are the window's keys", () => {
   });
 });
 
-describe("radii, written down (P41)", () => {
+describe("radii, written down", () => {
   it("are 18 (bar, sheet), 999 (keys, chips), 5 (keycaps, inline code), 8 (code block), 1 (lines)", () => {
     const found = new Set<string>();
     for (const { css: text } of sheets)
@@ -293,7 +293,7 @@ describe("radii, written down (P41)", () => {
   });
 });
 
-describe("the scroll cue (P40)", () => {
+describe("the scroll cue", () => {
   it("is a mask on the body's last 20px, only while there is more", () => {
     expect(rule(css("sheet.css"), ".sheet-body[data-more]")).toContain(
       "mask-image: linear-gradient(#000 calc(100% - 20px), transparent);",
@@ -301,7 +301,7 @@ describe("the scroll cue (P40)", () => {
   });
 });
 
-describe("keycaps (P46)", () => {
+describe("keycaps", () => {
   it("are 12px everywhere in the capsule", () => {
     expect(rule(css("capsule.css"), ".capsule-cap")).toContain("font: 500 12px/1 var(--font);");
     expect(rule(css("sheet.css"), ".sheet-cap")).toContain("font: 500 12px/1 var(--font);");

@@ -1,4 +1,4 @@
-// A chat's newest waiting card the user never aimed at, and a spoken yes or dismiss (V7).
+// A chat's newest waiting card the user never aimed at, and a spoken yes or dismiss.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";

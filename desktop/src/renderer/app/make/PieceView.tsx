@@ -69,7 +69,7 @@ export function PieceView({
   onDeleted: () => void;
   /** `Ask about this`: focus to the box, whose words go to the piece's chat. */
   onAsk: () => void;
-  /** Atlas's own Canvas worked in place (S34, Builder C's), drawn in place of the plain one. */
+  /** Atlas's own Canvas worked in place, drawn in place of the plain one. */
   canvas?: ReactNode;
 }) {
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
@@ -162,7 +162,7 @@ function Picture({ file }: { file: ArtifactView }) {
           ref={attach}
           alt={file.name}
           data-piece-picture=""
-          // F2: as large as fits with room under it for the foot (Download and the printed
+          // As large as fits with room under it for the foot (Download and the printed
           // invitation) at 1280x800 and up; the live session found 320 px too little.
           className="max-h-[calc(100dvh-400px)] max-w-full object-contain"
         />

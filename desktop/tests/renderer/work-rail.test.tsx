@@ -107,7 +107,7 @@ it("folded, pins the head and the foot and scrolls only the middle, under its fa
   expect(middle).toHaveAttribute("data-more");
 });
 
-it("gives a key's ring room at the rail middle's ends, and its scroll clear of the fade while the keyboard is inside it (10.13 ruling 1, 10.14)", async () => {
+it("gives a key's ring room at the rail middle's ends, and its scroll clear of the fade while the keyboard is inside it", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   const middle = rail().querySelector<HTMLElement>("[data-rail-middle]");
@@ -142,7 +142,7 @@ const stoppedOnce = () => {
   return engine;
 };
 
-it("raises every rail key while it holds the keyboard's place, open and folded (10.17 ruling 1)", async () => {
+it("raises every rail key while it holds the keyboard's place, open and folded", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   const keys = ["Search or ask", "Home", "Work", "Routines"];
   for (const name of keys)
@@ -152,7 +152,7 @@ it("raises every rail key while it holds the keyboard's place, open and folded (
     expect(within(rail()).getByRole("button", { name }), `${name}, folded`).toHaveClass(RAISE);
 });
 
-it("keeps the folded count in front of a neighbour's raised ring; the open count needs no level (10.17 ruling 2)", async () => {
+it("keeps the folded count in front of a neighbour's raised ring; the open count needs no level", async () => {
   const { user } = await openMainWindow({ engine: stoppedOnce() });
   const needs = () => within(rail()).getByRole("button", { name: /^Needs you, 1/ });
   await within(rail()).findByRole("button", { name: /^Needs you, 1/ });
@@ -286,7 +286,7 @@ const FOLDED_560 = [
   ["Chats", 316, 344],
 ] as const;
 
-describe("the fade is one fading row (10.21 ruling 1, F2)", () => {
+describe("the fade is one fading row", () => {
   it("folded at 560: Calendar fades from its top, nothing is drawn under it, the rows past it take no pointer", () => {
     const { box, row, fade } = fadeBox(256, FOLDED_560, 348);
     fireEvent.scroll(box);
@@ -473,7 +473,7 @@ describe("the fade is one fading row (10.21 ruling 1, F2)", () => {
   });
 });
 
-describe("the lit row is brought clear (10.21 ruling 1, F2 bringClear)", () => {
+describe("the lit row is brought clear", () => {
   it("does nothing when the row is whole and not a fading row", () => {
     const { box, row } = fadeBox(256, FOLDED_560, 348);
     bringClear(box, row("Operations"));
@@ -577,7 +577,7 @@ describe("the lit row is brought clear (10.21 ruling 1, F2 bringClear)", () => {
   });
 });
 
-it("names the rail's rows for the fade, and the folded Chats mark while it is here (F1)", async () => {
+it("names the rail's rows for the fade, and the folded Chats mark while it is here", async () => {
   const engine = new FakeEngine();
   engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme renewal");
   const { user } = await openMainWindow({ engine });
@@ -600,7 +600,7 @@ it("names the rail's rows for the fade, and the folded Chats mark while it is he
   );
 });
 
-it("draws a count whole or not at all: a fading row's count is not drawn (F4)", async () => {
+it("draws a count whole or not at all: a fading row's count is not drawn", async () => {
   const { user } = await openMainWindow({ engine: stoppedOnce() });
   await within(rail()).findByRole("button", { name: /^Needs you, 1/ });
   const PEEK = "[[data-fade-peek]_&]:invisible";

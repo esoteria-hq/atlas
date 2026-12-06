@@ -77,7 +77,7 @@ export function areaView(id: AreaId, reads: AreaReads): AreaView {
 }
 
 /** Every area's reads but money: the needs, the Trail's first page, the routine suggestions, the
- * connectors and the skills (`skill.list`, S6). `counted` once the needs and the Trail's first
+ * connectors and the skills (`skill.list`). `counted` once the needs and the Trail's first
  * page are read, so a count drawn from them is true. */
 function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean } {
   const { items, loaded } = useNeeds();

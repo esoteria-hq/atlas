@@ -43,7 +43,7 @@ it("open in full screen on a Mac (no lights): 40 px", async () => {
   expect(lockup().style.height).toBe("40px");
 });
 
-it("folded: the mark alone at 20 px, in the open head's box (10.21 G1)", async () => {
+it("folded: the mark alone at 20 px, in the open head's box", async () => {
   localStorage.setItem("atlas.rail.folded", "1");
   await openMainWindow({ platform: "darwin" });
   const home = within(rail()).getByRole("button", { name: "Atlas home" });

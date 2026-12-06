@@ -75,7 +75,7 @@ function world() {
   return { files, documents, chats };
 }
 
-describe("a used start's made thing (C4)", () => {
+describe("a used start's made thing", () => {
   const { files, documents, chats } = world();
 
   it.each(SEEDED.map((chat) => [chat.area, chat.starter] as const))(

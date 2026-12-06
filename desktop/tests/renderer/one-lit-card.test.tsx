@@ -572,7 +572,7 @@ describe("a row opened in place takes the light", () => {
   });
 });
 
-describe("a spoken verb and the lit card it was said to (F1)", () => {
+describe("a spoken verb and the lit card it was said to", () => {
   it("the light moved while the words were read: refused, nothing decided", async () => {
     const { user, say, engine } = await approvalsWithThree();
     await user.click(screen.getByRole("button", { name: rowOf(OLDER.summary) }));
@@ -621,7 +621,7 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
   });
 });
 
-describe("an arrival card that takes no verbs, beside other waiting cards (F7)", () => {
+describe("an arrival card that takes no verbs, beside other waiting cards", () => {
   const FAILED: ApprovalCard = {
     ...OLDER,
     id: "card-failed",

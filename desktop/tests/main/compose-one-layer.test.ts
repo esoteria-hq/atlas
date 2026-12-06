@@ -148,7 +148,7 @@ describe("a follow-up press that says nothing brings back what stood", () => {
     expect(compose.capsule.view).toEqual({ kind: "hidden" });
   });
 
-  it("questions being read come back with their clock still stopped (P7)", async () => {
+  it("questions being read come back with their clock still stopped", async () => {
     const compose = composeHarness();
     await STANDING.questions(compose);
     compose.controller.readingPressed(true);

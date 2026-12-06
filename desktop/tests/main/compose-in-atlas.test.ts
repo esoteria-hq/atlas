@@ -58,7 +58,7 @@ describe("a Compose press over Atlas's own window", () => {
     expect(compose.engine.presses).toEqual([]);
   });
 
-  it("two phrases that fit are said in the capsule's seven words, with the plain sound (P34)", async () => {
+  it("two phrases that fit are said in the capsule's seven words, with the plain sound", async () => {
     const compose = composeHarness();
     compose.atlasInFront(true);
     compose.atlasWindow.answer = { kind: "which", phrases: ["Merge them", "Draft a check-in"] };

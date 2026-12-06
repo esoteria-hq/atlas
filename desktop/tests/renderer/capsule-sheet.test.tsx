@@ -295,7 +295,7 @@ describe("the done beat", () => {
   });
 });
 
-describe("the sheet's grammar (P7)", () => {
+describe("the sheet's grammar", () => {
   const foot = () => document.querySelector(".sheet-foot");
   const mainKeys = () => document.querySelectorAll("[data-main-key]");
   const invites = () => document.querySelectorAll("[data-invite]");
@@ -454,7 +454,7 @@ describe("the sheet's grammar (P7)", () => {
   });
 });
 
-describe("a notice's key (P8)", () => {
+describe("a notice's key", () => {
   it("draws one key at the line's end; a press tells main once", async () => {
     const capsule = openCapsule();
     capsule.view({
@@ -470,7 +470,7 @@ describe("a notice's key (P8)", () => {
   });
 });
 
-describe("the heard line (P10)", () => {
+describe("the heard line", () => {
   it("draws what Atlas heard in the line's place, its start giving way, as a note", () => {
     const capsule = openCapsule();
     const long = `${"please ".repeat(26)}send the review to Priya by Friday`;
@@ -488,7 +488,7 @@ describe("the heard line (P10)", () => {
   });
 });
 
-describe("the gesture, taught (P11)", () => {
+describe("the gesture, taught", () => {
   it("prints it beside the wave, and nothing else while listening", () => {
     const capsule = openCapsule();
     capsule.view({ kind: "listening", teach: "hold" });
@@ -508,7 +508,7 @@ describe("the gesture, taught (P11)", () => {
   });
 });
 
-describe("one voice (P14)", () => {
+describe("one voice", () => {
   const said = () => screen.getByRole("status");
   it("has exactly one live region, which says each state once", () => {
     const capsule = openCapsule();
@@ -546,7 +546,7 @@ describe("one voice (P14)", () => {
   });
 });
 
-describe("the Sounds switch (P14)", () => {
+describe("the Sounds switch", () => {
   it("off, a cue makes no AudioContext", async () => {
     const { CuePlayer } = await import("../../src/renderer/app/capsule/cue-player");
     let made = 0;

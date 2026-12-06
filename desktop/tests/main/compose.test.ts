@@ -205,7 +205,7 @@ describe("a Compose press", () => {
     expect(compose.capsule.view).toEqual({ kind: "done", words: "Copied. Press ⌘V." });
   });
 
-  it("copies when capture cannot identify a destination (Windows: a Mac takes no Tab then, P21)", async () => {
+  it("copies when capture cannot identify a destination (Windows: a Mac takes no Tab then)", async () => {
     const compose = composeHarness({ platform: "win32" });
     delete compose.helper.capture.target;
     await press(compose, "Write a reply");
@@ -324,7 +324,7 @@ describe("a Compose press", () => {
     expect(compose.engine.interrupted).toEqual(["compose-1"]);
   });
 
-  it("Esc and the reading time close the answer; a click elsewhere settles it (P22)", async () => {
+  it("Esc and the reading time close the answer; a click elsewhere settles it", async () => {
     const byEscape = composeHarness();
     await press(byEscape, "what is she asking?");
     byEscape.engine.answer("Whether Thursday works.");

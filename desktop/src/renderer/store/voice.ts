@@ -187,7 +187,7 @@ export function litBy(
 }
 
 /** Whether a spoken yes or dismiss can act on a card lit so, which is also whether the card
- * invites one: not on a card lit by arrival before its engine holds the first-three count (N6),
+ * invites one: not on a card lit by arrival before its engine holds the first-three count,
  * nor, once it does, on one lit only as the newest. */
 export const takesSpokenYes = (lit: LitBy | null, rule: SpokenRule): boolean =>
   rule === "absent" ? lit !== "arrival" : lit !== null;

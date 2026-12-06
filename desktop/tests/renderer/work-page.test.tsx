@@ -298,7 +298,7 @@ it("asks for email only when the whole profile is in first run, by Home's own te
   expect(box()).toBeNull();
 });
 
-it("says only that the read failed when what needs the user can't be read (S17)", async () => {
+it("says only that the read failed when what needs the user can't be read", async () => {
   const engine = engineWith();
   engine.handlers["execution.list"] = (_params, { refuse }) =>
     refuse({ code: -32603, message: "Temporary read failure." });
@@ -319,7 +319,7 @@ it("walks down from the box into the tiles below it with ArrowDown", async () =>
   expect(first.closest("[role='region']")).toHaveAttribute("aria-label", "Operations");
 });
 
-it("asks the engine for none of the methods it does not offer yet (S24)", async () => {
+it("asks the engine for none of the methods it does not offer yet", async () => {
   const engine = engineWith();
   await open(engine, "Sales");
   await within(main()).findByText("Atlas has nothing to show here yet.");

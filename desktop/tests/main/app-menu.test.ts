@@ -100,7 +100,7 @@ describe("the menu bar", () => {
     expect(ports.open).toHaveBeenCalledWith("settings");
   });
 
-  it("goes to the rail's pages with the keys the window gave, which never move (S3)", () => {
+  it("goes to the rail's pages with the keys the window gave, which never move", () => {
     const { menu, ports } = bar();
     const pages = menu("View").slice(0, 10);
     expect(pages.map((each) => [each.label, each.accelerator])).toEqual([

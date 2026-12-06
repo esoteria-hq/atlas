@@ -118,7 +118,7 @@ describe("a click outside settles the answer, never closes it", () => {
   });
 });
 
-describe("taught three times: hold the key to ask more (P22)", () => {
+describe("taught three times: hold the key to ask more", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -142,7 +142,7 @@ describe("taught three times: hold the key to ask more (P22)", () => {
   });
 });
 
-describe("a follow-up looks again (P22)", () => {
+describe("a follow-up looks again", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

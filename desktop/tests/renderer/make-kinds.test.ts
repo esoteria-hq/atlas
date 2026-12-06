@@ -75,7 +75,7 @@ describe("the Tool kind", () => {
   });
 });
 
-describe("make.kinds, served (V31, V36)", () => {
+describe("make.kinds, served", () => {
   it("lists a kind the desktop does not know with the engine's word and opening", () => {
     const kinds = kindsFor([
       { id: "deck", word: "Deck", available: true },

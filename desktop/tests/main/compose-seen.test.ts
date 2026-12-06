@@ -60,7 +60,7 @@ describe("seenOf", () => {
     });
   });
 
-  it("a never-look page is named by its host (F1), never its browser, and outranks Screen Recording", () => {
+  it("a never-look page is named by its host, never its browser, and outranks Screen Recording", () => {
     expect(
       seenOf({
         app: "Google Chrome",
