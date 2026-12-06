@@ -50,7 +50,7 @@ def opened(
             own.close()
         return
     databases = (
-        paths.profile_databases(root) if every else [_database(root, rep or "")]  # allow-word: rep
+        _every_database(root) if every else [_database(root, rep or "")]  # allow-word: rep
     )
     found = [
         Profile(
@@ -113,6 +113,14 @@ def since(text: str, *, now: datetime) -> float:
         return (now - timedelta(hours=hours)).timestamp()
     written = datetime.fromisoformat(text)
     return (written if written.tzinfo else written.replace(tzinfo=UTC)).timestamp()
+
+
+def _every_database(root: Path) -> list[Path]:
+    """Each profile's atlas.db under `root`, in the order of the profiles' names."""
+    if not root.is_dir():
+        return []
+    homes = (paths.profile_atlas_home(folder.name, root) for folder in sorted(root.iterdir()))
+    return [path for home in homes if (path := paths.database(home)).is_file()]
 
 
 def _database(root: Path, name: str) -> Path:

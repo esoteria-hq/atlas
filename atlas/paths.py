@@ -423,11 +423,6 @@ def profile_atlas_home(name: str, homes: Path = PROFILE_HOMES) -> Path:
     return homes / name / ".atlas"
 
 
-def profile_databases(homes: Path = PROFILE_HOMES) -> list[Path]:
-    """Each profile's atlas.db on the server, in the order of the profiles' names."""
-    return sorted(homes.glob("*/.atlas/atlas.db"))
-
-
 def message_files_dir(home: Path | None = None) -> Path:
     """message_files/: the files the rep sent with chat messages (`atlas.store.message_files`)."""
     return (home or atlas_home()) / "message_files"
