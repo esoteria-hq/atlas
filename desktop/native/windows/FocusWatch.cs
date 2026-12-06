@@ -26,6 +26,7 @@ internal static class FocusWatch
     private static Thread? thread;
     private static uint threadId;
 
+    // Read and written only on the watch thread.
     private static IntPtr nameHook;
     private static uint hookedProcess;
     private static IntPtr window;
@@ -101,7 +102,7 @@ internal static class FocusWatch
             if (app.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
                 app = Front.HostedApp(changed, app.Id) ?? app;
         }
-        catch (ArgumentException) { return; }
+        catch (ArgumentException) { return; } // gone already
         Follow(changed);
         if (app.Id == pid)
         {

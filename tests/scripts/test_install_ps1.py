@@ -1,5 +1,8 @@
 """scripts/install.ps1 installs, updates and removes a Self-hosted Atlas on a Windows PC with
-install.sh's contract, on a test PC of stand-ins (install_ps1_harness.py)."""
+install.sh's contract: its -Machine lines and exit codes, the files the app reads, the two tasks
+that keep the engine and Atlas's Chrome running at sign-in, and exit 10 with the command that
+fixes it; on a test PC of stand-ins (install_ps1_harness.py). Windows only (the windows-engine
+workflow)."""
 
 import ctypes
 import hashlib
@@ -64,8 +67,8 @@ def on_windows_11() -> bool:
 
 @pytest.fixture(scope="session")
 def processor_fakes() -> None:
-    """Skips a test that names the PC's processor where Windows names it itself, as on every ARM
-    PC."""
+    """Skips a test that names the PC's processor in install.ps1's environment where Windows names
+    it itself: on an ARM PC every program is told its own (seen on windows-11-arm, 2026-12-04)."""
     said = subprocess.run(
         ["powershell.exe", "-NoProfile", "-Command", "$env:PROCESSOR_ARCHITECTURE"],
         env={**os.environ, "PROCESSOR_ARCHITECTURE": "x86"},
@@ -79,8 +82,9 @@ def processor_fakes() -> None:
 
 @pytest.fixture(scope="session")
 def no_google_chrome_for_everyone() -> None:
-    """Skips where Google Chrome is installed for everyone: PowerShell is told the real Program
-    Files whatever the test PC's says."""
+    """Skips a test of which Chrome install.ps1 picks where Google Chrome is installed for everyone:
+    PowerShell is told the real Program Files whatever the test PC's says (seen 2026-12-04), so
+    the test PC can't hide it. The windows-engine workflow moves the runner's aside."""
     for folder in filter(None, map(os.environ.get, ("ProgramFiles", "ProgramFiles(x86)"))):
         chrome = Path(folder, "Google", "Chrome", "Application", "chrome.exe")
         if chrome.is_file():
@@ -98,6 +102,7 @@ def pc(tmp_path: Path, standin: Path) -> Iterator[Computer]:
 
 
 def argv(command_line: str) -> list[str]:
+    """A command line as a Windows program reads it."""
     assert sys.platform == "win32"
     count = ctypes.c_int()
     split = ctypes.windll.shell32.CommandLineToArgvW
@@ -111,6 +116,7 @@ def task(pc: Computer, service: str) -> ElementTree.Element:
 
 
 def runs(definition: ElementTree.Element) -> list[str]:
+    """What a task runs: its program, then its arguments."""
     action = definition.find(f"{TASK}Actions/{TASK}Exec")
     assert action is not None
     return [
@@ -501,6 +507,7 @@ def test_packages_that_dont_install_exit_7_and_start_the_atlas_from_before_again
 
 def test_uninstall_removes_the_tasks_and_the_code_and_keeps_the_data(pc: Computer) -> None:
     assert pc.install("-From", str(pc.source)).returncode == 0
+    # The engine's browser settings, which cloud_computer/browser.py keeps in the user's TEMP.
     temp = pc.home / "AppData" / "Local" / "Temp"
     browser = temp / "atlas-cloud-computer-0"
     browser.mkdir(parents=True)
@@ -695,8 +702,10 @@ def test_a_program_that_ends_while_the_install_looks_for_its_own_is_passed_over(
 
 
 def refused_as_administrator() -> bool:
-    """Whether install.ps1 refuses this process's rights: an administrator's under UAC, never the
-    built-in Administrator's, which UAC leaves whole."""
+    """Whether install.ps1 refuses this process's rights: its user's administrator rights while UAC
+    is on (a PowerShell run as administrator, or an administrator's SSH session), whose tasks run
+    with less. The built-in Administrator's aren't, as UAC leaves them whole unless
+    FilterAdministratorToken says otherwise; GitHub's Windows runners run as it."""
     assert sys.platform == "win32"
     import winreg
 

@@ -41,8 +41,11 @@ from atlas.tools.status_line import on_your
 from atlas.tools.toolsets import USERS_APPS
 from atlas.tools.untrusted import FROM_OTHERS
 
+# The computer has this long to answer; its Helper gives each command 5 s at most, and a wait's
+# own pause comes on top.
 _ANSWER_S = 15
 _CANVAS = (1280, 800)
+# What the look at a window is told it sees, before the question.
 _WINDOW_PICTURE = (
     "This is one window of an app on the user's own computer, drawn at the top-left of a "
     "1280×800 canvas; the rest is black. When your answer points at something, give its canvas "
@@ -113,6 +116,7 @@ class _Spec:
 
 
 def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
+    """The ask's params from the model's arguments, or what is wrong with them."""
     params: JsonObject = {}
     for name, given in spec.fields.items():
         value = args.get(name)
@@ -137,6 +141,7 @@ def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
 
 
 def _aim_refusal(params: JsonObject) -> str | None:
+    """Why an action's aim isn't one: an element with its snapshot, or x and y on the canvas."""
     element = "element" in params or "snapshot" in params
     point = "x" in params or "y" in params
     if element == point:
@@ -213,6 +218,7 @@ async def _looked(
 
 
 def _pruned(value: object) -> Any:
+    """`value` with every null left out, as the Helper leaves out what it doesn't know."""
     if isinstance(value, dict):
         fields = cast(JsonObject, value)
         return {name: _pruned(each) for name, each in fields.items() if each is not None}
@@ -501,10 +507,14 @@ def _schema(spec: _Spec) -> JsonObject:
     }
 
 
+# What the reviewer is told an input that changes something in an app on the user's own computer
+# does.
 USERS_COMPUTER_INPUT = "acts in an app on the user's own computer"
 
 
 def _on_the_users_computer(words: Words) -> Step:
+    """A step that names the computer whose apps Apps drives (`files_computer.apps_word`), a Mac
+    unless a Windows app is the user's."""
     verb, rest = words
     return Step(
         words,
@@ -521,6 +531,7 @@ for _spec in _SPECS:
         namespace="computer",
         status=lambda _: on_your(files_computer.apps_word()),
         step=_on_the_users_computer(_spec.step),
+        # An input that changes something in the app, which Auto Review checks as it runs.
         effects=Effects(
             users_computer_input=_spec.changes,
             auto_review=AsItRuns(USERS_COMPUTER_INPUT) if _spec.changes else None,

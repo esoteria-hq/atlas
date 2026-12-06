@@ -19,6 +19,7 @@ from atlas.memory.log import MemoryChange
 from atlas.store import finished_work, glances
 from atlas.store.sessions import find_session
 
+# Which of Atlas's own readers wrote a change, by its session's source, when no chat did.
 _READERS = {
     "compose": "Compose",
     "job": "a routine",
@@ -118,6 +119,7 @@ class Origins:
             return Origin(None, None)
         session = find_session(self._database, session_id)
         if session is None:
+            # Gone: Atlas's own work that expired, else a chat the user deleted.
             expired = finished_work.source_of_expired(self._database, session_id)
             if expired in _READERS:
                 return Origin(None, _READERS[expired])
@@ -137,6 +139,8 @@ def _in_the_users_own_message(learning: Learned) -> bool:
 
 
 def _slack_place(source: MemorySource) -> str:
+    """Where the user's Slack message was, after "your Slack message": " in #deals", " to Priya
+    Rao", else nothing."""
     if source.channel:
         return f" in {source.channel}"
     return f" to {source.to}" if source.to else ""

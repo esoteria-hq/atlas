@@ -1,5 +1,10 @@
-"""Naming and reference rules that keep parallel worktrees from colliding. Run with no arguments to
-check every file git knows about.
+"""Naming and reference rules that keep parallel worktrees from colliding.
+
+ADRs and migrations are never numbered in sequence, and every docs/adr reference points at a file
+that exists. The atomic batch manifest is the only non-SQL file allowed in migrations. A guide's
+topic file (`docs/guides/`) is named in some guide's map, and every reference to one outside
+`.scratch/` points at a file that exists, so detail moved out of a guide stays reachable from it.
+Run with no arguments to check every file git knows about.
 """
 
 import re
