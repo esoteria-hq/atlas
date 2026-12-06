@@ -320,7 +320,10 @@ function AreaPage({ area }: { area: Area }) {
             <ul
               ref={measure}
               aria-hidden="true"
-              className={cn(GRID, "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden")}
+              className={cn(
+                GRID,
+                "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden",
+              )}
             />
             {tuning && brief && (
               <TuneCard

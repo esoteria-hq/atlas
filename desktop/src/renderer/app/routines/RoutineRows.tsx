@@ -18,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Switch } from "../../components/ui/switch";
 import { cn } from "../../lib/utils";
 
 const FRAME =
@@ -61,10 +60,6 @@ export function Tag({ warn = false, children }: { warn?: boolean; children: Reac
 export function AreaTag({ area }: { area?: AreaId | null }) {
   const named = area ? areaById(area) : null;
   return named ? <Tag>{named.label}</Tag> : null;
-}
-
-export function ModeSwitch({ r, onSet }: { r: Routine; onSet: (on: boolean) => void }) {
-  return <Switch on={r.on} onFlip={() => onSet(!r.on)} label={r.name} />;
 }
 
 export function RoutineMenu({
