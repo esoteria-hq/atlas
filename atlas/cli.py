@@ -319,14 +319,21 @@ def _atlas_chrome(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
 
 
 def _serve(args: argparse.Namespace) -> None:
-    from atlas import config, log_lines
+    from atlas import config
+    from atlas.vault_key_needed import refuse_without_vault_key
+
+    if args.profile:
+        config.serve_as(args.profile)
+    # Before the engine's code loads, which takes seconds: a refusal says why at once, and an
+    # engine that will start takes an earlier refusal's words off the app's screen at once.
+    refuse_without_vault_key()
+
+    from atlas import log_lines
     from atlas.api import engine_stop
     from atlas.api.app import create_app
     from atlas.api.own_work import ALL_OWN_WORK
     from atlas.integrations.outbound_watchdog import systemd_watchdog
 
-    if args.profile:
-        config.serve_as(args.profile)
     log_lines.configure(profile=config.profile_name())
     # systemd's watchdog aborts a hung engine (SIGABRT): every thread's stack reaches the journal.
     faulthandler.enable()
