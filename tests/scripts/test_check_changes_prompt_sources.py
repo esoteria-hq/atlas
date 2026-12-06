@@ -86,3 +86,10 @@ def test_a_comment_between_the_pieces_of_a_split_prompt_string_needs_no_record(
     repo_on_main(tmp_path, {**ON_MAIN, MODULE: split})
     write(tmp_path, MODULE, split.replace('"short words"', '"fewer words"'))
     assert problems(tmp_path) == []
+
+
+def test_a_space_in_a_strings_source_but_not_its_text_needs_no_record(tmp_path: Path) -> None:
+    keys = 'X = ("ab"\n     "cd")\nY = f"{a + b}"\n'
+    repo_on_main(tmp_path, {**ON_MAIN, MODULE: keys})
+    write(tmp_path, MODULE, keys.replace('"cd"', '"ce"').replace("a + b", "a + c"))
+    assert problems(tmp_path) == []
