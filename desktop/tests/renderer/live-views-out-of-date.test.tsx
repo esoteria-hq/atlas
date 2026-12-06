@@ -129,6 +129,22 @@ it("a new chat's starters say they may be out of date once their reads keep fail
   await eventually(() => expect(note()).not.toBeInTheDocument());
 });
 
+it("Home's first discovery line says it may be out of date once its reads keep failing", async () => {
+  const engine = new FakeEngine();
+  engine.discovery = { ...structuredClone(engine.discovery), state: "investigating" };
+  await openMainWindow({ engine });
+  await screen.findByText("Atlas is reading your recent conversations.");
+  const back = failing(engine, "discovery.status");
+  await pass(25_000);
+  expect(note()).not.toBeInTheDocument();
+  await pass(10_000);
+  await eventually(() => expect(note()).toBeInTheDocument());
+  expect(screen.getByText("Atlas is reading your recent conversations.")).toBeInTheDocument();
+  back();
+  await pass(3_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
 it("a chat says it may be out of date once its job's reads keep failing", async () => {
   const engine = new FakeEngine();
   engine.seed(
