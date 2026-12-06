@@ -390,12 +390,14 @@ export function summarySaid({
   return first ? `${running} · next is ${first.name}, ${nextWhen(first.at, now)}` : running;
 }
 
-/** A day of Coming up: "Today", "Tomorrow", else its weekday ("Mon"). */
-export function dayHeading(day: Date, now: Date): string {
-  const ahead = daysFrom(day.getTime(), now.getTime());
+/** A day of Coming up ("2026-10-12"), seen from `today` ("2026-10-09"): "Today", "Tomorrow",
+ * else its weekday ("Mon"). */
+export function dayHeading(day: string, today: string): string {
+  const noon = (date: string) => Date.parse(`${date}T12:00:00Z`);
+  const ahead = Math.round((noon(day) - noon(today)) / 86_400_000);
   if (ahead === 0) return "Today";
   if (ahead === 1) return "Tomorrow";
-  return weekdayOf(day);
+  return new Date(noon(day)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
 }
 
 /** "1 run", "5 runs". */

@@ -8,6 +8,36 @@ export function clockOf(at: number | Date): string {
   return `${hour % 12 || 12}:${minutes} ${hour < 12 ? "am" : "pm"}`;
 }
 
+/** `format`'s parts of `at` on the clock of `zone` (an IANA name); null when the zone is one this
+ * computer doesn't know. */
+function partsIn(
+  at: number | Date,
+  zone: string,
+  format: Intl.DateTimeFormatOptions,
+): Record<string, string> | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { ...format, timeZone: zone }).formatToParts(
+      new Date(at),
+    );
+    return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  } catch {
+    return null;
+  }
+}
+
+/** "10:31 am" on the clock of `zone`, else this computer's. */
+export function clockIn(at: number | Date, zone: string | null | undefined): string {
+  const parts = zone && partsIn(at, zone, { hour: "numeric", minute: "2-digit", hour12: true });
+  if (!parts) return clockOf(at);
+  return `${parts.hour}:${parts.minute} ${(parts.dayPeriod ?? "").toLowerCase()}`;
+}
+
+/** The day `at` falls on as YYYY-MM-DD on the clock of `zone`, else this computer's. */
+export function dayKeyIn(at: number | Date, zone: string | null | undefined): string {
+  const parts = zone && partsIn(at, zone, { year: "numeric", month: "2-digit", day: "2-digit" });
+  return parts ? `${parts.year}-${parts.month}-${parts.day}` : dayKeyOf(at);
+}
+
 /** "today 9:58 am", "yesterday 4:10 pm", "Sep 18", or "Sep 18, 2025" in another year. */
 export function whenOf(at: number | Date, now: Date = new Date()): string {
   const date = new Date(at);

@@ -229,6 +229,7 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
       const iso = (at: number) => new Date(at * 1000).toISOString();
       const first = answer.days.flatMap((day) => day.runs).find((r) => r.kind === "routine");
       return {
+        timezone: answer.timezone,
         days: answer.days.map((day) => ({
           date: day.date,
           runs: day.runs.map((r) => ({

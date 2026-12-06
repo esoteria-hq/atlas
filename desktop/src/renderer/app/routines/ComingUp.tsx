@@ -1,20 +1,15 @@
 // Coming up on Routines (the approved design, 2026-12-06): what Atlas says runs in the next seven
 // days (`routine.upcoming`), by the user's day: their routines, each morning brief and each
-// pre-meeting brief by its meeting. A calendar Atlas couldn't read is said in a quiet line, so a
-// week without briefs is never shown as a week with no meetings.
+// pre-meeting brief by its meeting, each day and time on the clock of the user's time zone, which
+// Atlas's days are, not this computer's. A calendar Atlas couldn't read is said in a quiet line, so
+// a week without briefs is never shown as a week with no meetings.
 import { useId } from "react";
 import type { Upcoming } from "../../api/routines";
-import { clockOf } from "../../lib/time";
+import { clockIn, dayKeyIn } from "../../lib/time";
 import { PAGE_WORDS, dayHeading, runsCounted } from "./routine-words";
 
 const CALENDAR_UNREAD = "Atlas couldn't read your calendar, so no meeting briefs are listed.";
 const UNREAD = "Atlas couldn't read what's coming up.";
-
-/** "2026-10-12" as that day on this computer's clock. */
-const dayOf = (date: string) => {
-  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
-  return new Date(year, month - 1, day);
-};
 
 /** The runs to come, a line each, under their day; nothing when none comes and nothing needs
  * saying. */
@@ -28,6 +23,8 @@ export function ComingUp({
   now: Date;
 }) {
   const heading = useId();
+  const zone = upcoming?.timezone;
+  const today = dayKeyIn(now, zone);
   // A run whose time has passed since Atlas listed it has gone.
   const days = (upcoming?.days ?? [])
     .map((day) => ({ ...day, runs: day.runs.filter((run) => new Date(run.at) >= now) }))
@@ -54,13 +51,13 @@ export function ComingUp({
               className="flex gap-3 border-t border-hair-2 py-2.5 first:border-t-0"
             >
               <span className="w-[74px] flex-none text-meta font-medium text-ink-3">
-                {dayHeading(dayOf(day.date), now)}
+                {dayHeading(day.date, today)}
               </span>
               <ul className="m-0 flex min-w-0 flex-1 list-none flex-col gap-1.5 p-0">
                 {day.runs.map((run) => (
                   <li key={run.key} className="flex gap-2 text-meta">
                     <span className="w-[56px] flex-none text-ink-3 tabular-nums">
-                      {clockOf(new Date(run.at))}
+                      {clockIn(new Date(run.at), zone)}
                     </span>
                     <span className="min-w-0 text-ink">{run.name}</span>
                   </li>

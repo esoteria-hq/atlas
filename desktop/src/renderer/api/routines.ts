@@ -173,6 +173,9 @@ export interface UpcomingRun {
 /** What runs in the user's next days, as Atlas lists them: the user's routines, each morning
  * brief and each pre-meeting brief, under the user's day ("2026-10-12"). */
 export interface Upcoming {
+  /** The user's time zone, whose days and clock these are; absent from an Atlas that doesn't
+   * say, when this computer's stand in. */
+  timezone?: string | null;
   days: {
     date: string;
     runs: UpcomingRun[];
