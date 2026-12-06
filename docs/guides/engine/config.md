@@ -109,11 +109,14 @@
   `keys.env` (docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md).
   An engine or worker whose profile holds anything sealed with the Vault key (a sealed file in
   `credentials/`, or what `vault.holds_sealed` reads) and that has no `ATLAS_VAULT_KEY` won't
-  start: before it reads a credential it prints one line naming the profile and the key file to
-  put the key back in (the profile's `keys.env`, or `/etc/atlas/keys.env` on the server), leaves
+  start, nor one whose `ATLAS_VAULT_KEY` isn't a 32-byte key in URL-safe base64, whatever the
+  profile holds: before it reads a credential (`atlas serve` before it even loads the engine's
+  code) it prints one line naming the cause, the key file to put the key in (the profile's
+  `keys.env`, or `/etc/atlas/keys.env` on the server) and how Atlas starts again there, leaves
   the same words in the profile's `engine-cant-start.txt` for the app on this computer to show,
   and exits 78 (`atlas/vault_key_needed.py`). It writes nothing else, and an engine that starts
-  removes the note. A profile with nothing sealed starts without a key, as a fresh one does. The
+  removes the note. A profile with nothing sealed starts without a key, as a fresh one does, and
+  so does one whose database can't be read without a write (a hot journal) or is locked. The
   Linux unit has `RestartPreventExitStatus=78` and the no-systemd loop stops on 78, so neither
   starts it again every 2 s; launchd and the Windows runner start it again at most every 10 s.
   The engine runs as `atlas serve --host 127.0.0.1 --port <port>`

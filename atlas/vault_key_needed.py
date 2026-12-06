@@ -2,7 +2,9 @@
 sign-in in the credentials folder, `tokens.holds_sealed`, or a row the Vault sealed,
 `vault.holds_sealed`, as the installers ask before making a key), stops as it starts when it has
 no key: it would otherwise start and fail every sign-in, refresh and Vault use quietly. A profile
-with nothing sealed starts without one, as a fresh install does.
+with nothing sealed starts without one, as a fresh install does. An engine whose key isn't one (not
+32 bytes in URL-safe base64) stops whatever the profile holds, as it could neither seal nor open
+anything; a well-formed key that isn't the profile's isn't caught here.
 
 The engine (`api.app`, as `atlas serve` or any other process makes it) and `atlas worker` call
 `refuse_without_vault_key` first, before anything reads or refreshes a credential. It says why
@@ -27,15 +29,25 @@ KEYCHAIN_SERVICE = "ai.esoteria.atlas"
 
 def refuse_without_vault_key() -> None:
     """Exits with NO_VAULT_KEY when the profile holds something sealed and this engine has no
-    Vault key."""
+    Vault key, or when it has one that isn't a key."""
     note = paths.engine_cant_start()
-    if config.secret(tokens.VAULT_KEY_NAME) or not _holds_sealed():
+    said = _why_not()
+    if said is None:
         note.unlink(missing_ok=True)
         return
-    said = _refusal()
     print(said, file=sys.stderr, flush=True)
     note.write_text(said + "\n")
     sys.exit(NO_VAULT_KEY)
+
+
+def _why_not() -> str | None:
+    if not config.secret(tokens.VAULT_KEY_NAME):
+        return _no_key() if _holds_sealed() else None
+    try:
+        tokens.check_sealing()
+    except tokens.CredentialsShut:
+        return _not_a_key()
+    return None
 
 
 def _holds_sealed() -> bool:
@@ -55,7 +67,7 @@ def _holds_sealed() -> bool:
         return False
 
 
-def _refusal() -> str:
+def _no_key() -> str:
     home = paths.atlas_home()
     key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
     words = (
@@ -71,6 +83,16 @@ def _refusal() -> str:
             f" {paths.key_file()}."
         )
     return f"{words} {_starting_again()}"
+
+
+def _not_a_key() -> str:
+    key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
+    return (
+        f"The Vault key isn't valid. This engine's {tokens.VAULT_KEY_NAME} isn't a 32-byte key in"
+        " URL-safe base64 (44 characters, as the installer makes one), so no sign-in or Vault item"
+        " could be sealed or opened with it. Put the profile's own key in"
+        f" {key_file}, on the line {tokens.VAULT_KEY_NAME}=<the profile's key>. {_starting_again()}"
+    )
 
 
 def _starting_again() -> str:
