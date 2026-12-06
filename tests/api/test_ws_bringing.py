@@ -174,6 +174,19 @@ def test_saving_an_areas_check_again_replaces_it_and_leaves_the_others(rpc: Rpc)
     ]
 
 
+def test_a_check_the_user_typed_with_an_areas_name_survives_saving_that_areas_tune(
+    rpc: Rpc,
+) -> None:
+    rpc.call("bringing.add_check", {"check": "Sales: send me weekly numbers"})
+
+    saved = rpc.call("bringing.add_check", {"check": "Deals over $50k", "area": "sales"})
+
+    assert saved["standing_checks"] == [
+        {"check": "Sales: send me weekly numbers", "area": None},
+        {"check": "Deals over $50k", "area": "sales"},
+    ]
+
+
 def test_an_areas_check_is_removed_by_its_words_and_area(rpc: Rpc) -> None:
     rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page"})
     rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"})
