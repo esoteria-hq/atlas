@@ -107,9 +107,6 @@ const GOES_COLD = new Set<RolodexTab>([
 export const tabOf = (entry: RolodexPageEntry): RolodexTab | null =>
   entry.tab ? OWN[entry.tab] : null;
 
-/** A day from a top block (YYYY-MM-DD), read at its noon so no time zone moves it a day. */
-export const noonOf = (day: string | null | undefined) => (day ? `${day}T12:00:00` : null);
-
 /** How many days quiet since `lastTouch` (YYYY-MM-DD), on the calendar of `zone`, when that is
  * twelve or more; null while not quiet, and for no touch. */
 export function daysGoneQuiet(

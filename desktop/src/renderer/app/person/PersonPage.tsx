@@ -219,10 +219,13 @@ function PageHead({
   onOpen: (path: string) => void;
   children: ReactNode;
 }) {
+  const zone = useRepZone();
   const entry = page?.entry;
   const word = entry ? kindWord(entry) : null;
   const touch =
-    entry?.kind === "person" ? touchParts(entry, now, newestTouch(page?.sections ?? [])) : null;
+    entry?.kind === "person"
+      ? touchParts(entry, now, zone, newestTouch(page?.sections ?? []))
+      : null;
   // R133: what comes from their record (the kind, the day) is content; "Last in touch" is Atlas's.
   const sub = [
     word ? (

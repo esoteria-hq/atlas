@@ -24,25 +24,34 @@ export function daysSince(
   return Math.max(0, (today - then) / DAY_MS);
 }
 
-/** "Today", "Yesterday", "Sep 3", "Sep 3 2025". */
-export function dayLabel(iso: string | null | undefined, now: number): string {
-  if (!iso) return "";
-  const day = new Date(iso);
-  if (Number.isNaN(day.getTime())) return "";
-  const today = new Date(now);
-  const same = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
-  if (same(day, today)) return "Today";
-  if (same(day, new Date(now - DAY_MS))) return "Yesterday";
-  const md = day.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return day.getFullYear() === today.getFullYear() ? md : `${md} ${day.getFullYear()}`;
+/** A day (YYYY-MM-DD) as the user's calendar says it from their day at `now`, in `zone` when given,
+ * else on this computer's clock: "Today", "Yesterday", "Sep 3", "Sep 3 2025"; "" for no day. */
+export function dayLabel(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): string {
+  const key = (day ?? "").slice(0, 10);
+  const at = Date.parse(`${key}T12:00:00Z`);
+  if (Number.isNaN(at)) return "";
+  const today = dayKeyIn(now, zone);
+  if (key === today) return "Today";
+  if (daysSince(key, now, zone) === 1) return "Yesterday";
+  const md = new Date(at).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  return key.slice(0, 4) === today.slice(0, 4) ? md : `${md} ${key.slice(0, 4)}`;
 }
 
 /** A day inside a sentence: "today", "yesterday", "Sep 3". */
-export function dayWord(iso: string | null | undefined, now: number): string {
-  return inSentence(dayLabel(iso, now));
+export function dayWord(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): string {
+  return inSentence(dayLabel(day, now, zone));
 }
 
 /** A step's day in words: "due today", "due tomorrow", "overdue since Sep 20", "due Sep 30". */

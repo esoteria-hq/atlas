@@ -16,6 +16,7 @@ import {
   useRolodexFind,
   useRolodexList,
 } from "../../api/rolodex-pages";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { Empty, Page, ReadFailed, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -86,7 +87,8 @@ export function RolodexPage() {
   // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
   const now = new Date().getTime();
   const first = list.data?.pages[0];
-  const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now);
+  const zone = useRepZone();
+  const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now, zone);
   const stopped = first?.first_fill.stopped_by ?? null;
 
   return (

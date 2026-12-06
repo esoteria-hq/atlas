@@ -11,6 +11,7 @@ import type {
   PagePerson,
   RolodexPage,
 } from "../../api/rolodex-pages";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { inSentence } from "../../lib/time";
 import { Button } from "../../components/ui/button";
@@ -126,10 +127,13 @@ const TOP_FACTS: Record<RolodexPage["entry"]["kind"], string> = {
 function TopFacts({
   page,
   now,
+  zone,
   onOpen,
 }: {
   page: RolodexPage;
   now: number;
+  /** The user's time zone, whose calendar its days are said on. */
+  zone: string | undefined;
   onOpen: (path: string) => void;
 }) {
   const { entry } = page;
@@ -149,7 +153,7 @@ function TopFacts({
     deal && deal.amount !== null
       ? { term: "Amount", value: fmtAmount(deal.amount, deal.currency), content: true }
       : null,
-    deal?.close ? { term: "Closes", value: dayOf(deal.close, now), content: true } : null,
+    deal?.close ? { term: "Closes", value: dayOf(deal.close, now, zone), content: true } : null,
     site ? { term: "Website", value: site, content: true } : null,
     domains.length > 0 ? { term: "Email at", value: domains.join(", "), content: true } : null,
     page.people.length > 0
@@ -181,7 +185,7 @@ function TopFacts({
       ? { term: "Your labels", value: entry.labels.join(", "), content: true }
       : null,
     entry.left_out ? { term: "Left out", value: LEFT_OUT[entry.left_out] } : null,
-    { term: "Page updated", value: dayOf(entry.updated, now), content: true },
+    { term: "Page updated", value: dayOf(entry.updated, now, zone), content: true },
   ] satisfies (Fact | null)[]);
   return (
     <PageSection label={TOP_FACTS[entry.kind]}>
@@ -201,7 +205,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 /** The facts in one line: their first address (a company's website, else its first domain, and
  * how many people work there), that they wait on the user, that they are left out, who owes how
  * many, the deals, and how many pages it is tied to; else when the page last changed. */
-function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
+function factsSummary(page: RolodexPage, now: number, zone: string | undefined): SummaryPart[] {
   const { entry } = page;
   const owe = (who: PageOwed["who"]) => page.owes.filter((owed) => owed.who === who).length;
   const tied = tiedOf(page);
@@ -214,7 +218,9 @@ function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
     deal && deal.amount !== null
       ? { words: fmtAmount(deal.amount, deal.currency), content: true }
       : null,
-    deal?.close ? { words: `closes ${inSentence(dayOf(deal.close, now))}`, content: true } : null,
+    deal?.close
+      ? { words: `closes ${inSentence(dayOf(deal.close, now, zone))}`, content: true }
+      : null,
     reach ? { words: reach, content: true } : null,
     page.people.length > 0
       ? { words: entry.kind === "company" ? `${people} at ${entry.name}` : people }
@@ -238,7 +244,7 @@ function factsSummary(page: RolodexPage, now: number): SummaryPart[] {
   const said = parts.filter((part): part is SummaryPart => part !== null);
   return said.length > 0
     ? said
-    : [{ words: `Page updated ${inSentence(dayOf(entry.updated, now))}` }];
+    : [{ words: `Page updated ${inSentence(dayOf(entry.updated, now, zone))}` }];
 }
 
 /** The page's facts as one bar under its line, folded at first (the user, 2026-11-25): its key
@@ -253,6 +259,7 @@ export function FactsBar({
   onOpen: (path: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const zone = useRepZone();
   return (
     <section aria-label="On this page" className="rounded-[10px] shadow-line">
       <button
@@ -265,7 +272,7 @@ export function FactsBar({
         <Icon name="chev" size="xs" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
         <span className="flex-none font-medium text-ink">On this page</span>
         <span className="min-w-0 flex-1 truncate text-ink-3">
-          {factsSummary(page, now).map((part, i) => (
+          {factsSummary(page, now, zone).map((part, i) => (
             <Fragment key={part.words}>
               {i > 0 && " · "}
               {part.content ? <span data-content="">{part.words}</span> : part.words}
@@ -278,9 +285,9 @@ export function FactsBar({
         <div className="@container border-t border-hair-2 px-4 pt-4 pb-5">
           {/* Contact, first, holds an address on a line of its own where there is room. */}
           <div className="grid gap-x-7 gap-y-6 @lg:grid-cols-2 @2xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <TopFacts page={page} now={now} onOpen={onOpen} />
+            <TopFacts page={page} now={now} zone={zone} onOpen={onOpen} />
             <Owes owes={page.owes} now={now} />
-            <Deals deals={page.deals} now={now} onOpen={onOpen} />
+            <Deals deals={page.deals} now={now} zone={zone} onOpen={onOpen} />
             <TiedTo page={page} onOpen={onOpen} />
           </div>
         </div>
@@ -333,10 +340,13 @@ const stageWords = (deal: PageDeal) => {
 function Deals({
   deals,
   now,
+  zone,
   onOpen,
 }: {
   deals: readonly PageDeal[];
   now: number;
+  /** The user's time zone, whose calendar its days are said on. */
+  zone: string | undefined;
   onOpen: (path: string) => void;
 }) {
   if (deals.length === 0) return null;
@@ -356,7 +366,7 @@ function Deals({
               {[
                 stageWords(deal),
                 deal.amount !== null ? fmtAmount(deal.amount, deal.currency) : null,
-                deal.close ? `closes ${inSentence(dayOf(deal.close, now))}` : null,
+                deal.close ? `closes ${inSentence(dayOf(deal.close, now, zone))}` : null,
               ]
                 .filter(Boolean)
                 // A no-break space before each dot, so a narrow column never starts a line on one.

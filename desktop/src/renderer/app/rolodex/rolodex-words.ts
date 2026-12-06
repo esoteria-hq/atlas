@@ -11,7 +11,7 @@ import type {
 } from "../../api/rolodex-pages";
 import { toast } from "../../components/toast";
 import { andList, dayLabel, dayWord, fmtAmount } from "./people-words";
-import { noonOf, tabOf } from "./rolodex-tabs";
+import { tabOf } from "./rolodex-tabs";
 
 export const OFF = "Atlas hasn't answered yet. Changes to your records wait until it's back.";
 
@@ -24,12 +24,16 @@ export function waitsForAtlas(offline: boolean): boolean {
 /** How far the first fill has got, while a source not stopped goes on: the people left to read
  * once the mail is read back, else how far back it has read; null before it begins and once
  * nothing goes on. */
-export function firstFillLine(fill: RolodexFirstFill, now: number): string | null {
+export function firstFillLine(
+  fill: RolodexFirstFill,
+  now: number,
+  zone: string | undefined,
+): string | null {
   if (!fill.begun || !fill.going_on) return null;
   const left = fill.people_left;
   if (left)
     return `Atlas is still filling your Rolodex: ${left} ${left === 1 ? "person" : "people"} left to read.`;
-  const back = dayWord(noonOf(fill.reached_back_to), now);
+  const back = dayWord(fill.reached_back_to, now, zone);
   return back
     ? `Atlas is still filling your Rolodex: it has read back to ${back} so far.`
     : "Atlas is still filling your Rolodex from your mail, calendar and documents.";
@@ -83,9 +87,10 @@ export function kindWord(entry: RolodexPageEntry): string | null {
 export function touchWords(
   entry: RolodexPageEntry,
   now: number,
+  zone: string | undefined,
   touched: string | null = null,
 ): string {
-  const { lead, day } = touchParts(entry, now, touched);
+  const { lead, day } = touchParts(entry, now, zone, touched);
   return day ? `${lead} ${day}` : lead;
 }
 
@@ -93,9 +98,10 @@ export function touchWords(
 export function touchParts(
   entry: RolodexPageEntry,
   now: number,
+  zone: string | undefined,
   touched: string | null = null,
 ): { lead: string; day: string | null } {
-  const day = dayLabel(noonOf(entry.last_touch ?? touched), now);
+  const day = dayLabel(entry.last_touch ?? touched, now, zone);
   return day ? { lead: "Last in touch", day } : { lead: "Never in touch", day: null };
 }
 
@@ -113,8 +119,10 @@ export function newestTouch(
   return days.at(-1) ?? null;
 }
 
-/** A day from a top block as the page says it: "Today", "Sep 3", "Sep 3 2025". */
-export const dayOf = (day: string | null | undefined, now: number) => dayLabel(noonOf(day), now);
+/** A day from a top block as the page says it, on the calendar of `zone`: "Today", "Sep 3",
+ * "Sep 3 2025". */
+export const dayOf = (day: string | null | undefined, now: number, zone: string | undefined) =>
+  dayLabel(day, now, zone);
 
 /** A deal's stage as a word: "Negotiating". */
 export const stageWord = (stage: string) => stage.charAt(0).toUpperCase() + stage.slice(1);

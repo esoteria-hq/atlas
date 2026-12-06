@@ -5,7 +5,7 @@
 // the eye, since each row's label and description say every column.
 import { cn } from "../../../lib/utils";
 import { ROVING_ROW } from "../../../components/use-roving-list";
-import { inSentence } from "../../../lib/time";
+import { dayKeyIn, inSentence } from "../../../lib/time";
 import { dayOf, fmtAmount, stageWord } from "../../rolodex";
 import type { DealRow } from "./board-data";
 import { DEALS } from "./board-words";
@@ -27,31 +27,36 @@ export function DealsHead() {
   );
 }
 
-/** The user's day at `now`, as a top block writes a day (YYYY-MM-DD). */
-function dayAt(now: number): string {
-  const at = new Date(now);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
-}
-
-/** When it is due to close, in words ("Closes Dec 20", "Closes today"); null for no close date. */
-function closeWords(close: string | null, now: number): string | null {
+/** When it is due to close, on the user's calendar, in words ("Closes Dec 20", "Closes today");
+ * null for no close date. */
+function closeWords(close: string | null, now: number, zone: string | undefined): string | null {
   if (!close) return null;
-  const day = inSentence(dayOf(close, now));
-  return close < dayAt(now) ? DEALS.closed(day) : DEALS.closes(day);
+  const day = inSentence(dayOf(close, now, zone));
+  return close < dayKeyIn(now, zone) ? DEALS.closed(day) : DEALS.closes(day);
 }
 
-export function DealLine({ row, now, onOpen }: { row: DealRow; now: number; onOpen: () => void }) {
+export function DealLine({
+  row,
+  now,
+  zone,
+  onOpen,
+}: {
+  row: DealRow;
+  now: number;
+  /** The user's time zone, whose calendar its days are said on. */
+  zone: string | undefined;
+  onOpen: () => void;
+}) {
   const { deal, entry, quiet } = row;
   const company = entry.company_name ?? entry.name;
   const stage = stageWord(deal.stage);
-  const close = closeWords(deal.close, now);
+  const close = closeWords(deal.close, now, zone);
   const value = fmtAmount(deal.amount, deal.currency);
   const touch =
     quiet !== null
       ? DEALS.daysAgo(quiet)
       : deal.last_touch
-        ? dayOf(deal.last_touch, now)
+        ? dayOf(deal.last_touch, now, zone)
         : DEALS.never;
   const under = [quiet !== null ? stage : null, close].filter(Boolean).join(" · ");
   return (

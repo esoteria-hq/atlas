@@ -113,6 +113,26 @@ describe("Sales' deals", () => {
     expect(screen.getByRole("button", { name: "Keel, Dan Keel" })).toHaveTextContent("25 days ago");
   });
 
+  it("say a last touch and a close date on the user's own calendar, not this computer's", () => {
+    // Nov 13 3 pm UTC on this computer's clock is Nov 14 in Auckland: Nov 12 is two days back
+    // there, and Nov 13 is past.
+    const harbor = page("people/cara-lin.md", {
+      company: "companies/harbor.md",
+      company_name: "Harbor",
+      last_touch: "2026-11-12",
+      open_deal: openDeal(30_000, {
+        name: "Renewal",
+        close: "2026-11-13",
+        last_touch: "2026-11-12",
+      }),
+    });
+    drawSales(emptyReads("sales", { pages: [harbor], zone: "Pacific/Auckland" }));
+    const row = screen.getByRole("button", { name: "Harbor, Cara Lin" });
+    expect(row).toHaveTextContent("Nov 12");
+    expect(row).not.toHaveTextContent("Yesterday");
+    expect(row).toHaveTextContent("Was due to close yesterday");
+  });
+
   it("say no close date and Never for a deal with neither", () => {
     const { container } = drawSales(emptyReads("sales", { pages: PAGES }));
     const renewal = screen.getByRole("button", { name: "Wingtip, Cara Lin" });

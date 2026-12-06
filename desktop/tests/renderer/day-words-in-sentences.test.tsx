@@ -26,6 +26,23 @@ it("says the last touch yesterday in lowercase", () => {
   expect(line.text).toBe("Last in touch yesterday.");
 });
 
+it("says the last touch on the user's own calendar, not this computer's", () => {
+  // Nov 13 3 pm UTC on this computer's clock is Nov 14 in Auckland: Nov 12 is two days back there.
+  const entry = page("people/maya-ito.md", { last_touch: "2026-11-12", tab: "clients" });
+  const line = pageLine(
+    {
+      page: pageOf(entry),
+      short: "Maya",
+      reminder: null,
+      meeting: null,
+      now: NOW,
+      zone: "Pacific/Auckland",
+    },
+    MOVES,
+  );
+  expect(line.text).toBe("Last in touch Nov 12.");
+});
+
 it("says a deal closing today, and a page updated yesterday, in lowercase", () => {
   const deal = page("deals/acme-pilot.md", {
     kind: "deal",
