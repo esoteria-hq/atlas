@@ -1,5 +1,5 @@
 """How a chat got its work area (`sessions.area_from`): a profile upgrading to
-202612051500_chosen_work_areas.sql keeps each chat's area with no record of how, which reads as
+202612061500_chosen_work_areas.sql keeps each chat's area with no record of how, which reads as
 not the user's choice; the user's start from an area page and Atlas's own placing each record
 who chose, with the area and only then; a Subagent's work reads its chat's choice; and the column
 holds only the two who."""
@@ -14,7 +14,7 @@ from atlas.store import chat_areas, tasks
 from atlas.store.db import MIGRATIONS, connect, migrate, open_database
 from atlas.store.sessions import Message, add_message, create_session
 
-CHANGE = "202612051500_chosen_work_areas.sql"
+CHANGE = "202612061500_chosen_work_areas.sql"
 
 
 def _chat(database: sqlite3.Connection, session_id: str, *, parent: str | None = None) -> str:

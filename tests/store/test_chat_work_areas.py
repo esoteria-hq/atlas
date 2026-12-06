@@ -1,4 +1,4 @@
-"""A chat's work area (`sessions.area`): a profile upgrading to 202612051300_chat_work_areas.sql
+"""A chat's work area (`sessions.area`): a profile upgrading to 202612061300_chat_work_areas.sql
 keeps its chats, each with no area; a chat started from an area page takes that area and its
 starter once, and a later start never changes them; the column holds only the five areas; and
 what a Subagent of the chat does is the chat's area."""
@@ -13,7 +13,7 @@ from atlas.store import chat_areas, tasks
 from atlas.store.db import MIGRATIONS, connect, migrate, open_database
 from atlas.store.sessions import Message, add_message, create_session
 
-CHANGE = "202612051300_chat_work_areas.sql"
+CHANGE = "202612061300_chat_work_areas.sql"
 
 
 def _chat(database: sqlite3.Connection, session_id: str, *, parent: str | None = None) -> str:

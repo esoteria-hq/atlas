@@ -1,5 +1,5 @@
 """A card's own work area (`approvals.area`): a profile upgrading to
-202612051400_card_work_areas.sql keeps its cards, each with no area of its own, so each still reads
+202612061400_card_work_areas.sql keeps its cards, each with no area of its own, so each still reads
 its chat's (`card_views`); a card's area is set once; and the column holds only the five areas."""
 
 import sqlite3
@@ -13,7 +13,7 @@ from atlas.store.chat_lifecycles import CARD_WORK_AREAS
 from atlas.store.db import MIGRATIONS, connect, migrate, open_database
 from atlas.store.sessions import create_session
 
-CHANGE = "202612051400_card_work_areas.sql"
+CHANGE = "202612061400_card_work_areas.sql"
 
 
 def _card(database: sqlite3.Connection, card_id: str, session_id: str) -> None:
