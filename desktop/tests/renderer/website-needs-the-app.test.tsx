@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
-import { openFromRail, sessionLog } from "./open-session";
+import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 
 const NOTES = "~/Documents/Acme call notes.md";
 
@@ -70,6 +70,62 @@ describe("a Mac file at the website", () => {
       const card = within(sessionLog()).getByRole("group", { name: "Acme call notes.md" });
       expect(card).toHaveTextContent("Your Mac isn't reachable right now");
     });
+  });
+});
+
+describe("a Linux coding job's picture at the website", () => {
+  const SHOT = "~/Atlas/coding-jobs/job-7f9fb8faf90b80982ef1f490/repo/atlas-artifacts/login.png";
+
+  async function launchedOnLinux(engine: FakeEngine) {
+    const page = await openMainWindow({
+      engine,
+      platform: "web",
+      bridge: { account: PUBLISHED.bridge },
+    });
+    await page.user.type(messageBox(), "Fix the login page on my computer{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      engine.codingJobs.launch({
+        id: "job-1",
+        session_id: run.sessionId,
+        title: "Fix the login page",
+        agent: "Atlas's coding agent",
+        where: "mac",
+        computer: "computer",
+        project: "acme/app",
+        state: "done",
+        branch: null,
+        started_at: 1_791_550_000,
+        artifacts: [{ name: "login.png", kind: "image", bytes: 12, path: SHOT }],
+      });
+      run.send("Done.", { codingJobs: ["job-1"] });
+      run.complete("Done.");
+    });
+    return screen.findByRole("region", { name: "Fix the login page" });
+  }
+
+  it("is read from the computer the job ran on through Atlas, and views", async () => {
+    const engine = new FakeEngine();
+    engine.macFiles[SHOT] = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
+    const card = await launchedOnLinux(engine);
+
+    const tile = await waitFor(() => {
+      const found = within(card).getByRole("group", { name: "login.png" });
+      expect(found).toHaveTextContent("atlas-artifacts · 12 bytes");
+      return found;
+    });
+    expect(within(tile).getByRole("button", { name: "View" })).toBeInTheDocument();
+    expect(tile).not.toHaveTextContent(/Mac|Finder/);
+  });
+
+  it("names no Mac when the computer can't be reached", async () => {
+    const card = await launchedOnLinux(new FakeEngine());
+
+    await waitFor(() => {
+      const tile = within(card).getByRole("group", { name: "login.png" });
+      expect(tile).toHaveTextContent("Your computer isn't reachable right now");
+    });
+    expect(card).not.toHaveTextContent("Mac");
   });
 });
 
