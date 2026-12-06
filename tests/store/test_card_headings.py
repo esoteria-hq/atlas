@@ -3,9 +3,20 @@ Atlas as its subject, or a dollar figure written nowhere in what the card came f
 
 import pytest
 
-from atlas.store.card_headings import MOST_CHARS, checked, other_money, source_of
+from atlas.store.card_headings import (
+    MOST_CHARS,
+    checked,
+    other_money,
+    source_of,
+    unwritten_dollars,
+)
 
 CHAT = "Priya: the pilot is $30,000 for the year. Globex renewal is 12.5k. Seats: 25."
+WOKEN = (
+    "What changed: slack.thread · sam@acme.com (Slack), connection_id"
+    ' 47513d2b61414931b707e4d04026125d · "C0DEAL:1791558000.000100" · version Figures, noticed'
+    " Friday, October 09, 2026, 15:00 (UTC; the user's timezone is unknown)."
+)
 
 
 def test_a_good_heading_is_kept_as_written() -> None:
@@ -43,6 +54,44 @@ def test_a_number_that_isnt_money_never_vouches_for_a_dollar_figure() -> None:
     assert checked("Close the $1,200 add-on", "It costs 1,200 a year.") == (
         "Close the $1,200 add-on"
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "invented"),
+    [
+        ("The approved $48k PO is ready to invoice.", "$48k"),
+        ("Renewal worth $2k due", "$2k"),
+        ("Pay $9.", "$9"),
+    ],
+)
+def test_what_woke_the_work_never_vouches_for_a_dollar_figure(text: str, invented: str) -> None:
+    assert unwritten_dollars(text, WOKEN) == [invented]
+
+
+def test_an_id_that_runs_into_letters_is_not_money() -> None:
+    source = "connection_id 47513d2b61414931b707e4d04026125d"
+
+    assert unwritten_dollars("The approved $48k PO is ready to invoice.", source) == ["$48k"]
+    assert checked("Close the $30k add-on", "Ship 30kg by Friday.") is None
+    assert checked("Close the $48k add-on", "amount: 48000") == "Close the $48k add-on"
+
+
+def test_a_comma_after_a_number_never_groups_it() -> None:
+    source = "Seats: 9, desks: 4."
+
+    assert checked("Pay $9 now", source) is None
+    assert checked("Close the $1,200 add-on", "It costs 1,200, billed yearly.") == (
+        "Close the $1,200 add-on"
+    )
+
+
+@pytest.mark.parametrize(
+    "date", ["noticed Friday, October 09, 2026", "due 9 Oct 2026", "due 2026-10-09"]
+)
+def test_the_year_of_a_written_date_is_not_money(date: str) -> None:
+    assert checked("Renew at $2k", date) is None
+    assert checked("Renew at $2,026", date) is None
+    assert checked("Renew at $48k", f"{date}, amount: 48000") == "Renew at $48k"
 
 
 @pytest.mark.parametrize(
