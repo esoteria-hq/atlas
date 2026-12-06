@@ -9,6 +9,8 @@ import hashlib
 import os
 import shutil
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
 from functools import cache
@@ -93,6 +95,21 @@ def atlas_home() -> Path:
     """The profile's home: $ATLAS_HOME when set, otherwise ~/.atlas."""
     override = os.environ.get("ATLAS_HOME")
     return Path(override) if override else Path.home() / ".atlas"
+
+
+@contextmanager
+def profile_at(home: Path | str) -> Generator[None]:
+    """The process's profile is the one at `home` while the block runs; ATLAS_HOME is put back
+    after, unset if it was."""
+    before = os.environ.get("ATLAS_HOME")
+    os.environ["ATLAS_HOME"] = str(home)
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("ATLAS_HOME", None)
+        else:
+            os.environ["ATLAS_HOME"] = before
 
 
 def users_program(name: str, places: tuple[str, ...]) -> Path | None:

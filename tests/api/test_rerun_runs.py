@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from atlas import rerun_run
+from atlas import paths, rerun_run
 from atlas.store import runs
 from atlas.store.db import connect
 from tests.api.atlas_goals import make_open_item_check
@@ -65,6 +65,26 @@ def test_a_run_rerun_the_same_way_follows_its_path_from_the_trace(
     ][-1]
     assert "Remember that I cover the Nordics" in said and "[Now:" in said
     assert held_counts() == held and entries_on_disk(isolated_home, "USER.md") == memory
+    assert not (tmp_path / "rerun").exists()
+
+
+def test_a_rerun_runs_in_its_copy_and_puts_the_profile_back_even_when_it_fails(
+    fake_openai: FakeOpenAI, isolated_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _remembered(fake_openai)
+    homes: list[Path] = []
+
+    async def fails(*_arguments: object) -> None:
+        homes.append(paths.atlas_home())
+        raise RuntimeError("the rerun failed")
+
+    monkeypatch.setattr(rerun_run, "_again", fails)
+
+    with pytest.raises(RuntimeError, match="the rerun failed"):
+        _rerun(fake_openai, run, tmp_path)
+
+    assert homes == [tmp_path / "rerun"]
+    assert paths.atlas_home() == isolated_home
     assert not (tmp_path / "rerun").exists()
 
 

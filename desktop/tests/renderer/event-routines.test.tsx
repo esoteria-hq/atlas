@@ -1,7 +1,6 @@
 // Source event routines keep their trigger and controls visible in the whole main window.
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { AskedQuestion } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { DEV_SERVER, openMainWindow, railTo } from "./open-main-window";
 
@@ -276,7 +275,8 @@ it("shows the next workflow choice page as a fresh question card even if its clo
           options:
             page === 0 ? ["One", "Two", "Three", "Show more workflows"] : ["Four", "Five", "Six"],
           answer_kind: "choice",
-        } as AskedQuestion,
+          presentation: "question",
+        },
       ],
     });
   const answers: unknown[] = [];

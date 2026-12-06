@@ -451,7 +451,7 @@ function QuestionKeys({
       ? "Next"
       : several || (question?.multi_select && question.presentation !== "widget")
         ? DONE
-        : steps.writing || question?.presentation === "question" || question?.multi_select
+        : steps.writing || question?.multi_select
           ? ANSWER
           : null;
   // Lit (by a pick, or on arrival at Needs you, N6), a single-choice question prints its options as

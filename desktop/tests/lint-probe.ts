@@ -74,3 +74,14 @@ function isReport(value: unknown): value is { diagnostics: Diagnostic[] } {
     Array.isArray(value.diagnostics)
   );
 }
+
+/** The shape rules: the config's own plugins, and the built-in restricted ones it sets. */
+const OURS =
+  /^((set-aside|effect-reads|page-effects|memos|ui-looks|edges|locales|hidden-consoles|tests|query-reads|react-you-might-not-need-an-effect)\/|no-restricted-(globals|properties|imports|syntax)$)/;
+
+/** What the shape rules say of `code` were it the renderer's file at `path`. */
+export function said(path: string, code: string): string[] {
+  return lintProbe(path, code)
+    .filter((finding) => OURS.test(finding.rule))
+    .map((finding) => `${finding.rule}: ${finding.text}`);
+}
