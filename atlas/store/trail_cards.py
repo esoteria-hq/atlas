@@ -28,7 +28,6 @@ from atlas.store.trail import (
 )
 
 CARD = "card:"
-AUTO_REVIEW = month_worth.AUTO_REVIEW
 
 
 def decided_cards(database: sqlite3.Connection) -> list[Entry]:

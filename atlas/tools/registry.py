@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from typing import cast
 
 from atlas.browser_state import OnTheScreen as OnTheScreen
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.connection_problems import capture_problems
 from atlas.connector_action_words import Drafts as Drafts
 from atlas.connector_action_words import Row as Row
@@ -26,7 +27,6 @@ from atlas.tools.action_decision.scope import within_scope as within_scope
 from atlas.tools.acts import acts as acts
 from atlas.tools.added_fields import card_words_of, offered_parameters, retry_of
 from atlas.tools.added_fields import without_quiet as without_quiet
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
 from atlas.tools.auto_review_calls import REVIEW_FAILED as REVIEW_FAILED
 from atlas.tools.auto_review_calls import DispatchedCall as DispatchedCall
 from atlas.tools.auto_review_calls import ReviewAnswer as ReviewAnswer

@@ -8,7 +8,7 @@ import { after } from "../../lib/timers";
 import type { MadeHere } from "./made-here";
 import { MAKE_WORDS } from "./make-words";
 import { MakingTile } from "./MakingTile";
-import { PieceTile, TileCell } from "./PieceTile";
+import { GRID, PieceTile, TileCell } from "./PieceTile";
 import { SitesShelf, useSiteFiles } from "./sites";
 import {
   bySize,
@@ -20,8 +20,6 @@ import {
   searched,
   shelvesOf,
 } from "./pieces";
-
-const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-0";
 
 export type GalleryRead = "loading" | "failed" | "ready";
 

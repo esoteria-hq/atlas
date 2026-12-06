@@ -20,10 +20,12 @@ export const roleLine = (entry: Pick<RolodexPageEntry, "title" | "company_name">
 export function PersonTile({
   entry,
   now,
+  zone,
   onOpen,
 }: {
   entry: RolodexPageEntry;
   now: number;
+  zone: string | undefined;
   onOpen: () => void;
 }) {
   const waiting = waitingWords(entry);
@@ -32,7 +34,7 @@ export function PersonTile({
   // The last touch in the Rolodex's words. With no waiting words it is the foot, at rest (Fable's
   // end review: a foot is never empty); else, with no role, it is the line under the name (E-2:
   // never a name alone); only with both a role and waiting words is it the raised caption.
-  const touch = touchWords(entry, now);
+  const touch = touchWords(entry, now, zone);
   const footLeft = waiting ?? touch;
   const lineShown = role ?? (waiting ? touch : null);
   const touchAtRest = footLeft === touch || lineShown === touch;

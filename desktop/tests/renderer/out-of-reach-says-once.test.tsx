@@ -3,8 +3,8 @@ import { act, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
+import { wait } from "./open-session";
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const banner = (name: string) => screen.queryByRole("status", { name });
 
 afterEach(() => {

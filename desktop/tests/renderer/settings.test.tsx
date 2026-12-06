@@ -103,7 +103,7 @@ describe("Settings", () => {
       );
     }
     expect(screen.queryByText("Who you are, and the devices you're signed in on.")).toBeNull();
-  }, 15_000);
+  });
 
   it("Voice and keys: the Dictate key and how it's pressed", async () => {
     const { user } = await openSettings();
@@ -169,7 +169,7 @@ describe("Settings", () => {
         files: {
           saveToDownloads: async (name: string) => {
             saved.push(name);
-            return true;
+            return `/Users/you/Downloads/${name}`;
           },
         },
       },
