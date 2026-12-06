@@ -63,7 +63,12 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   Atlas's browser") restarts that task's Chrome visible on the same page, so the user can sign in
   to a site or watch; Hand back hides it again. The saved sign-ins store carries what they signed
   in to every later browser. The Screen shows no picture of Atlas's Chrome: it says where the
-  browser is and offers to show it.
+  browser is and offers to show it. (Amended 2026-12-07.) Closing that window is a Hand back too,
+  with the closed ending, and the shown window's tabs sit in a tab group named Atlas, through a
+  small extension of Atlas's own, so it never passes for the user's own Chrome. The chat names it
+  `Atlas's browser`, with no stage, and its updates open no side pane: there is no picture to
+  show, and the cloud computer's words (`Cloud computer · Awake`) read as a machine waking for a
+  plain web search.
 - **Web search without a key goes through the browser.** With a Tavily key, WebSearch and WebFetch
   use Tavily as before. Without one, on Atlas's Chrome, WebSearch reads DuckDuckGo's HTML results
   page and WebFetch opens the page and reads it as Markdown. A cloud computer's profile is
