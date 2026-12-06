@@ -38,7 +38,7 @@ def _view(one: open_item_list.Listed) -> OpenItemView:
         people=json.loads(item.people_json),
         since=item.created_at,
         deadline=item.deadline,
-        next_check=item.check_at,
+        next_check=item.check_at if item.monitoring == "active" else None,
         area=one.area,
         session_id=one.session_id,
     )
