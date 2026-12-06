@@ -124,6 +124,7 @@ class Browser:
         downloads: tuple[Path, str] | None = None,
         place: Place | None = None,  # where it browses from, whose clock its Chrome keeps
         user_agent: str | None = None,  # what its Chrome calls itself, Chrome's own unless given
+        marks_tabs: bool = False,  # its tabs sit in a group named Atlas, for a window the user sees
     ) -> None:
         os.environ["BROWSER_USE_CONFIG_DIR"] = str(data_dir / "browser-use")
         own_downloads = downloads is None
@@ -140,6 +141,7 @@ class Browser:
             signer=signer,
             languages=place.languages if place else (),
             user_agent=user_agent,
+            marks_tabs=marks_tabs,
         )
         self.place = place
         self._proxy = proxy

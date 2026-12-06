@@ -576,6 +576,7 @@ class Browsers:
         return Browser(
             self.root(task_id),
             headless=self._headless and not shown,
+            marks_tabs=shown,
             user_agent=self._user_agent,
             chrome=self._chrome,
             task_id=task_id,

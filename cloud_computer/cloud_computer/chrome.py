@@ -59,6 +59,8 @@ _FLAGS = (
     "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
 )
 EXTENSIONS = Path("/opt/cloud-computer/extensions")
+# Atlas's own: a Chrome the user sees on their computer keeps its tabs in a group named Atlas.
+ATLAS_TABS = Path(__file__).parent / "atlas_tabs"
 # The slowest seen to load was Bitwarden, about 9 s on a developer's Mac.
 _LOAD_SECONDS = 30.0
 
@@ -219,10 +221,13 @@ class Chrome:
         signer: Signer | None = None,
         languages: Sequence[str] = (),
         user_agent: str | None = None,
+        marks_tabs: bool = False,
     ) -> None:
         """`signer` signs its page loads and API calls (Web Bot Auth); with none, nothing is.
         `languages` are those its pages read and its requests name, and `user_agent` what it
-        calls itself, Chrome's own unless given."""
+        calls itself, Chrome's own unless given. `marks_tabs`: its tabs sit in a group named
+        Atlas (`ATLAS_TABS`)."""
+        self._marks_tabs = marks_tabs
         self._environment = environment or {}
         self._group = task_digest(task_id) if task_id else None
         self._profile_dir = profile_dir
@@ -284,6 +289,7 @@ class Chrome:
         left_out = self._leave_out()
         self.extensions = await self._load_extensions(
             [each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out]
+            + ([ATLAS_TABS] if self._marks_tabs else [])
         )
 
     def command(self, platform: str = sys.platform) -> tuple[list[str], dict[str, str]]:
