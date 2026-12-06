@@ -8,6 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.work_areas import WorkArea
 
+# Whose the next step is: the user's, someone else's, Atlas's, or nobody's (waiting for a date or
+# an event).
+type WhoseMove = Literal["user", "them", "atlas", "none"]
+
 
 class OpenItemListParams(BaseModel):
     """The open items from `offset`, at most `limit`; with `area`, only that work area's."""
@@ -23,9 +27,7 @@ class OpenItemView(BaseModel):
     id: str
     # At most 120 characters.
     heading: str
-    # Whose the next step is: the user's, someone else's, Atlas's, or nobody's (waiting for a
-    # date or an event).
-    whose_move: Literal["user", "them", "atlas", "none"]
+    whose_move: WhoseMove
     # The people it names, as Atlas wrote them.
     people: list[str]
     # When it was opened, Unix seconds.

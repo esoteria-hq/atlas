@@ -6049,6 +6049,8 @@ export interface ObsidianWriteResult {
 
 // atlas.api.contracts.open_items: Open items on the wire: `open_item.list`, what Operations' `Open` draws of each. The items stay
 
+export type WhoseMove = "user" | "them" | "atlas" | "none";
+
 /** The open items from `offset`, at most `limit`; with `area`, only that work area's. */
 export interface OpenItemListParams {
   area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
@@ -6059,7 +6061,7 @@ export interface OpenItemListParams {
 export interface OpenItemView {
   id: string;
   heading: string;
-  whose_move: "user" | "them" | "atlas" | "none";
+  whose_move: WhoseMove;
   people: string[];
   since: number;
   deadline: number | null;
