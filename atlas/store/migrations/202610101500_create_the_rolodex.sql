@@ -1,8 +1,7 @@
--- The Rolodex: the rep's people, companies and deals as Atlas knows them, with every touch
--- between them (.scratch/rolodex/spec.md, The Rolodex's tables;
--- docs/adr/2026-10-10-atlas-keeps-its-own-rolodex.md). Nothing here is an AI opinion or a copy of
--- the timeline: when someone was last written to, who shows and on which tab are worked out on
--- read. Times are Unix seconds (REAL). Ids are short random strings with a kind prefix (p_ a
+-- The Rolodex: the rep's people, companies and deals as Atlas knows them, with every touch between
+-- them (docs/adr/2026-10-10-atlas-keeps-its-own-rolodex.md). Nothing here is an AI opinion or a
+-- copy of the timeline: when someone was last written to, who shows and on which tab are worked out
+-- on read. Times are Unix seconds (REAL). Ids are short random strings with a kind prefix (p_ a
 -- person, c_ a company, d_ a deal, t_ a touch, k_ a commitment); the rest are rowids. No row is
 -- ever deleted, so the next read can't bring anyone back as a stranger.
 

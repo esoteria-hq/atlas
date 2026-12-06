@@ -621,7 +621,7 @@ describe("deciding by voice on Approvals", () => {
   });
 });
 
-describe("Show me the next one, from what is open (ESO-101)", () => {
+describe("Show me the next one, from what is open", () => {
   it("with a question open, the first press opens the newest draft, never the one after it", async () => {
     const engine = new FakeEngine();
     for (const each of [INVITE, EMAIL]) engine.cards.set(each.id, structuredClone(each));
@@ -654,7 +654,7 @@ describe("Show me the next one, from what is open (ESO-101)", () => {
   });
 });
 
-describe("the keyboard on Needs you (ESO-101, Apple HIG)", () => {
+describe("the keyboard on Needs you (Apple HIG)", () => {
   it("a line opened from the keyboard hands focus to its card", async () => {
     const { user } = await openApprovals();
     await screen.findByRole("region", { name: INVITE.summary });

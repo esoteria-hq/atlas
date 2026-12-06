@@ -448,7 +448,7 @@ it("the page's line prints no cue, its key still named Fix: the box at the foot 
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("ESO-177: a step lapsed after weeks of quiet is never pushed: the line offers a check-in", async () => {
+it("a step lapsed after weeks of quiet is never pushed: the line offers a check-in", async () => {
   const engine = engineWithPages();
   engine.rolodexPages.add(
     pageOf(

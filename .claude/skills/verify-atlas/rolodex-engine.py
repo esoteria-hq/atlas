@@ -245,8 +245,8 @@ class Fixture:
             self.player.markdown = rest == "markdown"
             return {"headings": "markdown" if self.player.markdown else "plain"}
         if name == "overviews":
-            # `overviews mixed`: each overview answer holds a plain line where a point and a
-            # section belong, breaking its schema as DeepSeek once did (ESO-359); `overviews whole`.
+            # `overviews mixed`: each overview answer holds a plain line where a point and a section
+            # belong, breaking its schema as DeepSeek once did; `overviews whole`.
             self.player.mixed_overviews = rest == "mixed"
             return {"overviews": "mixed" if self.player.mixed_overviews else "whole"}
         if name == "hold":

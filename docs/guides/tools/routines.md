@@ -29,7 +29,7 @@ the open Open items and Rolodex pages, at most 20 of each, whose words name it o
 the time and day it was to run (9am, 09:00, at 9; 27 Nov), matched in code
 (`api/reminder_items.py`; the pages are read off the event loop, `store/rolodex_mentions.py`). A
 recurring routine is matched by its name alone. Its message tells the model to write each one that
-counts on it so it says there is no reminder any more, or that it is paused (ESO-526).
+counts on it so it says there is no reminder any more, or that it is paused.
 
 ## Routine memory and monitoring
 

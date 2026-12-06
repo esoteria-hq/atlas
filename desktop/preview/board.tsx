@@ -1,12 +1,11 @@
-// The area board's tile sheet (FIX-SPEC-AREAS 10, Builder B): each area's board drawn by the real
-// components over demo reads (the board tests' own fixtures), at the page's own wide column, for
-// Fable's early look and the verifier's "lights up later" captures (RULINGS-AREAS S-5). Not the app:
-// no engine, no page around it. `bun run preview`, then /preview/board.html; `?area=sales` (or
-// marketing, finance, operations, later, start) shows one part alone. The clock is the fixtures'
-// own (2026-11-13, 3 pm UTC). Demo data only (Jordan Avery's world). FIX-SPEC-VISUAL M-20's four
-// fixtures: a meeting whose three guests have Rolodex pages and a routine (Operations), a picture
-// whose bytes fail (Marketing; no fixture picture has bytes) and a made start that needs an app
-// (`start`). FIX-SPEC-VISUAL M-27: `Weekly ops sync` has its brief ready. M-22d: `?hold` keeps
+// The area board's tile sheet: each area's board drawn by the real components over demo reads (the
+// board tests' own fixtures), at the page's own wide column, for Fable's early look and the
+// verifier's "lights up later" captures. Not the app: no engine, no page around it. `bun run
+// preview`, then /preview/board.html; `?area=sales` (or marketing, finance, operations, later,
+// start) shows one part alone. The clock is the fixtures' own (2026-11-13, 3 pm UTC). Demo data
+// only (Jordan Avery's world). Four fixtures: a meeting whose three guests have Rolodex pages and a
+// routine (Operations), a picture whose bytes fail (Marketing; no fixture picture has bytes) and a
+// made start that needs an app (`start`). `Weekly ops sync` has its brief ready. `?hold` keeps
 // every file read unanswered.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, type ReactNode } from "react";
@@ -472,10 +471,10 @@ const shown =
     : Object.entries(PARTS).flatMap(([key, part]) => (key === "list" ? [] : [part]));
 const root = document.getElementById("root");
 if (!root) throw new Error("board.html is missing #root");
-// The board tests' sources, with the Rolodex's people the meeting's guests (M-20).
+// The board tests' sources, with the Rolodex's people the meeting's guests.
 const FIXTURE_SOURCES = fakeSources(SHEETS, false, TEXTS).sources;
-/** FIX-SPEC-VISUAL M-22d: `?hold` keeps every file read unanswered, so each waiting room stays in
- * view to be looked at beside its settled frame. */
+/** `?hold` keeps every file read unanswered, so each waiting room stays in view to be looked at
+ * beside its settled frame. */
 const HELD: ReadonlySet<PropertyKey> = new Set(["fileText", "fileSheets", "fileBytes"]);
 const hold = new URLSearchParams(location.search).has("hold");
 const SOURCES = new Proxy(FIXTURE_SOURCES, {

@@ -1,4 +1,4 @@
-"""`mac_file.read`: a file on the rep's Mac read through the engine, a chunk at a time, from the
+"""`mac_file.read`: a file on the user's Mac read through the engine, a chunk at a time, from the
 Mac that has it, for a window with no Mac of its own to read from (the website)."""
 
 from typing import Annotated

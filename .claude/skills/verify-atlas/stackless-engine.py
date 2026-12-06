@@ -1,9 +1,9 @@
 """Isolated real API for Stackless on scripted model, Blitz and Instantly transports; nothing real.
 
 `up --fixture stackless` runs this instead of `atlas serve`: the real engine (`create_app`) in the
-run's own profile, switched on for Atlas's own service the way ticket 11 says a server is (a Blitz
-key in the environment, the price list and the Profile's Blitz share in config.yaml, and the
-Profile's Atlas-supplied Instantly workspace), every key fake and every supplier a fake transport
+run's own profile, switched on for Atlas's own service the way a server is (a Blitz key in the
+environment, the price list and the Profile's Blitz share in config.yaml, and the Profile's
+Atlas-supplied Instantly workspace), every key fake and every supplier a fake transport
 from `tests/fakes`. The model is scripted: the rep's first chat ask gets a Quote card for a
 campaign from Atlas mailboxes, and once the rep presses Pay and start the task finds companies,
 people and work emails, plans, writes and launches the campaign. Evidence from this engine is
@@ -292,7 +292,7 @@ class Fixture:
             "model_kind": "scripted FakeOpenAI; no live model judgment",
             # The chat's frozen tool catalog, Atlas's own service among it.
             "atlas_tools_offered": [name for name in offered if name in ATLAS_SERVICE],
-            # What the system prompt says of Atlas's own service (ticket 11).
+            # What the system prompt says of Atlas's own service.
             "prompt_says": [line for line in prompt.splitlines() if "paid sales service" in line],
             "tool_outputs": outputs,
             "run_calls": len(self.model.requests),
@@ -325,9 +325,9 @@ def _body(first: str, at: str, step: str) -> str:
 
 
 def switched_on(fixture: Fixture) -> None:
-    """Stackless as ticket 11 says a server offers it: the Blitz key (fake) in this process's
-    environment, the price list and Blitz share in config.yaml, and the Profile's Atlas-supplied
-    Instantly workspace (fake), saved as `atlas instantly-workspace set` saves it."""
+    """Stackless as a server offers it: the Blitz key (fake) in this process's environment, the
+    price list and Blitz share in config.yaml, and the Profile's Atlas-supplied Instantly workspace
+    (fake), saved as `atlas instantly-workspace set` saves it."""
     os.environ[KEY_NAME] = BLITZ_KEY
     config = paths.config_file()
     before = config.read_text() if config.is_file() else ""

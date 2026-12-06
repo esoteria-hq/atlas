@@ -24,8 +24,7 @@ _ROUTINES = Kept(
 _MEETINGS = Kept("meetings, their recordings and write-ups, and briefs: the user's own")
 _FILES = Kept("the user's files, documents and pages, which they delete themselves")
 _CAMPAIGNS = Kept(
-    "the user's campaigns, what they sent and the replies, which they stop themselves "
-    "(.scratch/forget-everything/spec.md, Decisions for the user)"
+    "the user's campaigns, what they sent and the replies, which they stop themselves"
 )
 _LISTS = Kept("the user's prospect and company lists, which they delete themselves")
 _SETTINGS = Kept("the user's settings and rules, which they change themselves")
@@ -36,8 +35,7 @@ _MONEY = Kept(
     "(docs/adr/2026-10-31-forget-everything-takes-atlass-wake-ups.md)"
 )
 _WHAT_ATLAS_DID = Kept(
-    "receipts of what Atlas changed in the user's apps, on What Atlas did, so none is replayed "
-    "(.scratch/forget-everything/spec.md, Decisions for the user)"
+    "receipts of what Atlas changed in the user's apps, on What Atlas did, so none is replayed"
 )
 _FIRST_DISCOVERY = Kept(
     "how far first discovery got, so it doesn't read the same mail again "
@@ -481,10 +479,7 @@ TABLES: dict[str, Fate] = {
         "what a kept session resends; Agent.rebuild_prompts builds each again from what is left, "
         "and drops one no session resends"
     ),
-    "task_folders": Kept(
-        "the cloud computer's home folders, named once "
-        "(.scratch/forget-everything/spec.md, Decisions for the user)"
-    ),
+    "task_folders": Kept("the cloud computer's home folders, named once"),
     **_all(
         _IDS,
         "admin_links",

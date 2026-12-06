@@ -1,11 +1,10 @@
 -- Every state column has a CHECK, so each is declared in atlas/store/lifecycles.py
--- (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md;
--- .scratch/state-machines/issues/15-unchecked-state-columns.md). SQLite adds a CHECK only by
--- rebuilding the table, so each is rebuilt as 202611031900_skill_review.sql rebuilt approvals:
--- every column in its order, every row with its rowid, its indexes and triggers made again. Each
--- CHECK names every value a release wrote, those no longer written included, so no profile's
--- rows fail it and the release before still writes what it did. The `financial_followed` view
--- and the triggers on other tables that write financial_cards name it by name, so they stay.
+-- (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md). SQLite adds a CHECK only by rebuilding
+-- the table, so each is rebuilt as 202611031900_skill_review.sql rebuilt approvals: every column in
+-- its order, every row with its rowid, its indexes and triggers made again. Each CHECK names every
+-- value a release wrote, those no longer written included, so no profile's rows fail it and the
+-- release before still writes what it did. The `financial_followed` view and the triggers on other
+-- tables that write financial_cards name it by name, so they stay.
 
 -- A Secret request waits until it is saved, declined or ended (`store.secret_requests`).
 CREATE TABLE secret_requests_rebuilt (

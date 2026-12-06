@@ -29,7 +29,7 @@
       "key": "atlas.views-off",
       "in": "localStorage",
       "owner": "src/renderer/store/views-off.ts",
-      "what": "The connections whose views the user switched off in Manage (Show its views in Atlas), by name: a JSON list of names (FIX-SPEC-R6 S35)."
+      "what": "The connections whose views the user switched off in Manage (Show its views in Atlas), by name: a JSON list of names."
     },
     {
       "key": "atlas.home.found-today",
@@ -41,7 +41,7 @@
       "key": "atlas.update.card",
       "in": "localStorage",
       "owner": "src/renderer/store/update-card.ts",
-      "what": "The rail's update card: the ready version put off with Later and the day it was, and the version whose first launch showed its card: {later: {version, day} | null, arrived} (ESO-424)."
+      "what": "The rail's update card: the ready version put off with Later and the day it was, and the version whose first launch showed its card: {later: {version, day} | null, arrived}."
     },
     {
       "key": "atlas.home.greeted",

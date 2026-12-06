@@ -480,7 +480,7 @@ describe("What Atlas did, from the engine", () => {
     expect(row).not.toHaveTextContent("$");
   });
 
-  it("the sidebar's What Atlas did and ⌥⌘I open the page, with no side panel (issue 76)", async () => {
+  it("the sidebar's What Atlas did and ⌥⌘I open the page, with no side panel", async () => {
     const engine = new FakeEngine();
     engine.trail.records = records();
     const { user } = await openMainWindow({ engine });
