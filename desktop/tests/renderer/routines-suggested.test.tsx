@@ -1,11 +1,10 @@
-// Suggested by Atlas on Routines: an opened suggestion says the people or companies its evidence
+// Suggested for you on Routines: each suggestion's row says the people or companies its evidence
 // names and its money, as an area page's Atlas noticed tile draws them, and nothing more when the
 // engine sends neither.
-import { within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RoutineSuggestion } from "../../src/renderer/api/routines";
 import { FakeRoutines } from "./fake-routines";
-import { openOffer } from "./open-main-window";
 import { BUILT_INS, MARKET, NOW, PIPELINE, openRoutines } from "./routines-world";
 
 beforeEach(() => {
@@ -29,9 +28,9 @@ const RENEWALS: RoutineSuggestion = {
 
 it("says the people its evidence names and what is at stake, and nothing for one with neither", async () => {
   const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE, RENEWALS]);
-  const { user } = await openRoutines(routines);
-  const offer = await openOffer(user, "Renewals closing soon");
-  const stakes = offer.querySelector("[data-suggestion-stakes]");
+  await openRoutines(routines);
+  const row = await screen.findByRole("article", { name: "Renewals closing soon" });
+  const stakes = row.querySelector("[data-suggestion-stakes]");
   expect(stakes).toHaveTextContent("Dana Whitfield and Omar Reyes");
   expect(stakes?.querySelector("[data-row-money]")).toHaveTextContent("Save $48,000");
   expect([...(stakes?.querySelectorAll("[data-face]") ?? [])].map((f) => f.textContent)).toEqual([
@@ -39,7 +38,6 @@ it("says the people its evidence names and what is at stake, and nothing for one
     "OR",
   ]);
 
-  await user.click(within(offer).getByRole("button", { name: "Close card" }));
-  const plain = await openOffer(user, "Friday pipeline recap");
+  const plain = screen.getByRole("article", { name: "Friday pipeline recap" });
   expect(plain.querySelector("[data-suggestion-stakes]")).toBeNull();
 });

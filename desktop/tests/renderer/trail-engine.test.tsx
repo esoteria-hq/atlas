@@ -582,7 +582,7 @@ describe("What Atlas did, from the engine", () => {
     expect(await screen.findByText(/^Done today:/)).toHaveTextContent("Done today: 5");
   });
 
-  it("says what Atlas watches at Routines' foot: a connected app it reads, never nothing", async () => {
+  it("Routines names the apps routines can read: a connected app Atlas reads, never nothing", async () => {
     // Live 2026-11-04 the panel said "No sources are being monitored" with Google connected: it
     // counted only apps that push changes, and a run on the user's own computer has none.
     const engine = new FakeEngine();
@@ -613,25 +613,14 @@ describe("What Atlas did, from the engine", () => {
       });
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Routines");
-    // Moved from What Atlas did's header to Routines' foot (REDESIGN-R5 12, 09).
-
-    const line = await screen.findByText(/^Watching Google: Gmail and Calendar/);
-    expect(line).toBeVisible();
-    expect(screen.queryByText(/No sources are being monitored/)).toBeNull();
-    // R49: on Routines it names apps only, with no routines count and no live dot.
-    expect(line).not.toHaveTextContent(/routines? on/);
+    const reads = await screen.findByRole("region", { name: "What routines can read" });
+    expect(await within(reads).findByText("Gmail")).toBeVisible();
+    expect(within(reads).getByText("Calendar")).toBeVisible();
+    // Read only while Atlas works, or unavailable: not one routines can read.
+    expect(within(reads).queryByText("Contacts")).toBeNull();
+    expect(within(reads).queryByText("Drive")).toBeNull();
+    expect(within(reads).queryByText("No apps connected yet.")).toBeNull();
     expect(document.querySelector("main .bg-done")).toBeNull();
-  });
-
-  it("on Routines, says nothing when Atlas watches no app (R49)", async () => {
-    const engine = new FakeEngine();
-    engine.handlers["source.list"] = (_params, { answer }) =>
-      answer({ catalogue: [], connections: [] });
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, "Routines");
-    await screen.findByRole("heading", { level: 1, name: "Routines" });
-    await waitFor(() => expect(engine.calls).toContain("source.list"));
-    expect(screen.queryByText(/Not watching/)).toBeNull();
   });
 
   it("the doors hold this month's rows the engine's tally counts, read back to the 1st", async () => {

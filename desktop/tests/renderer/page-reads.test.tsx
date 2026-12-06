@@ -550,8 +550,8 @@ describe("the page copy in the window", () => {
   });
 
   // ESO-484: Routines' Watching line came 0.3 s after the page (live, run 2026-11-25-13-35-43-34),
-  // its read of the apps' health not kept.
-  it("opens the next window's Watching line from the copy", async () => {
+  // its read of the apps' health not kept; the apps routines can read come from the same read.
+  it("opens the next window's apps routines can read from the copy", async () => {
     const shelf = memoryShelf();
     const watching = () => {
       const engine = engineWithPriya();
@@ -574,7 +574,9 @@ describe("the page copy in the window", () => {
     };
     const first = await openMainWindow({ engine: watching(), pageCopy: shelf });
     await railTo(first.user, "Routines");
-    await screen.findByText(/^Watching Google/);
+    await within(await screen.findByRole("region", { name: "What routines can read" })).findByText(
+      "Gmail",
+    );
     await written();
     await waitFor(() =>
       expect([...shelf.reads.values()].map(({ read }) => read.queryKey[0])).toContain(
@@ -588,7 +590,9 @@ describe("the page copy in the window", () => {
     const next = await openMainWindow({ engine: silent, pageCopy: shelf });
     await railTo(next.user, "Routines");
 
-    expect(screen.getByText(/^Watching Google/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "What routines can read" })).getByText("Gmail"),
+    ).toBeInTheDocument();
   });
 
   // ESO-484: Connectors opened saying "3 connected" and its Research shelf came 0.4 s later, on

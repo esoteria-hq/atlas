@@ -1,7 +1,7 @@
 // The morning brief's switch and time on Routines, saved as the brief's settings, which the
 // built-in Morning brief routine reads, so either place shows the other's change. They stand on
-// that routine's row under Atlas's own (`MorningBriefKeys`, with `useMorningBriefLine` under its
-// name), else as a small group at the page's top (`MorningBriefGroup`). The switch shows the press
+// that routine's row under Atlas's own (`MorningBriefSwitch` and `MorningBriefTime`, with
+// `useMorningBriefLine` under its name), else as a small group (`MorningBriefGroup`). The switch shows the press
 // at once and goes back if the save fails; the time, beside it, is saved with Save once changed,
 // in the user's saved time zone. Nothing shows where this Atlas keeps no morning brief, or while
 // its settings are read: never a control at a guessed default. A read that failed says so, with
@@ -22,9 +22,6 @@ import { notSaved } from "../settings";
 
 /** The built-in Morning brief routine's id. */
 export const MORNING_BRIEF = "brief:morning";
-
-/** The room the Morning brief's row keeps for its keys. */
-export const MORNING_BRIEF_ROOM = "pr-[232px]";
 
 /** What the brief's settings read failed to read, in the row's line and the group's alert. */
 const SETTINGS = "the morning brief's settings";
@@ -59,8 +56,8 @@ export function useMorningBriefLine(): string | undefined {
   return undefined;
 }
 
-/** The switch and the time; Try again after a read that failed; else nothing. */
-export function MorningBriefKeys() {
+/** The switch; Try again after a read that failed; else nothing. */
+export function MorningBriefSwitch() {
   const { settings, failed, retry, retrying } = useBriefSettings();
   const offline = useOffline();
   const { flip, set } = useMorningBrief();
@@ -73,17 +70,21 @@ export function MorningBriefKeys() {
   if (settings?.morningBrief == null) return null;
   const on = flip ?? settings.morningBrief;
   return (
-    <>
-      {settings.morningTime && <MorningTime settings={settings} time={settings.morningTime} />}
-      <Switch
-        on={on}
-        label="Morning brief"
-        // One save at a time: a second press while the first lands would flicker it.
-        disabled={offline || flip !== null}
-        onFlip={() => void set(!on)}
-      />
-    </>
+    <Switch
+      on={on}
+      label="Morning brief"
+      // One save at a time: a second press while the first lands would flicker it.
+      disabled={offline || flip !== null}
+      onFlip={() => void set(!on)}
+    />
   );
+}
+
+/** When the brief arrives, once its settings are read and keep a time; else nothing. */
+export function MorningBriefTime() {
+  const { settings } = useBriefSettings();
+  if (!settings?.morningTime) return null;
+  return <MorningTime settings={settings} time={settings.morningTime} />;
 }
 
 /** With no Morning brief row to stand beside: its keys as a small group at the page's top. */
@@ -101,7 +102,8 @@ export function MorningBriefGroup() {
             <span className="text-row text-ink">What needs you, each morning.</span>
             {line && <span className="text-meta text-ink-3">{line}</span>}
           </span>
-          <MorningBriefKeys />
+          <MorningBriefTime />
+          <MorningBriefSwitch />
         </div>
       )}
     </Section>

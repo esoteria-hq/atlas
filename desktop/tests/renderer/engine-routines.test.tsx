@@ -4,11 +4,19 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, openOffer, railTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, statuses } from "./open-main-window";
 import { atMidday } from "./midday";
 
 // Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
+
+/** A routine's row under Your routines, found by its name. */
+async function rowNamed(name: string): Promise<HTMLElement> {
+  const yours = await screen.findByRole("region", { name: "Your routines" });
+  const row = (await within(yours).findByRole("button", { name })).closest("li");
+  if (!row) throw new Error(`no row for ${name}`);
+  return row;
+}
 
 // Every Screen the window makes: a stuck routine's card makes its own only on Take over.
 const screens = vi.hoisted(() => ({ made: 0 }));
@@ -165,14 +173,14 @@ const OWED = {
   turns_on: null,
 };
 
-it("shows the engine's suggestions with their evidence; Add saves one, Dismiss has Undo", async () => {
+it("shows the engine's suggestions with their evidence; Add saves one, Not now has Undo", async () => {
   const engine = new FakeEngine();
   engine.work.suggestions = [COLD, OWED];
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const offer = await openOffer(user, "Deals gone cold");
+  const offer = await screen.findByRole("article", { name: "Deals gone cold" });
   expect(within(offer).getByText(COLD.evidence)).toBeInTheDocument();
-  expect(within(offer).getByText("Every Monday at 9 am")).toBeInTheDocument();
+  expect(within(offer).getByText("Would run every Monday at 9 am")).toBeInTheDocument();
 
   await user.click(within(offer).getByRole("button", { name: "Add routine" }));
   await waitFor(() =>
@@ -180,18 +188,17 @@ it("shows the engine's suggestions with their evidence; Add saves one, Dismiss h
   );
   const yours = screen.getByRole("region", { name: "Your routines" });
   expect(within(yours).getByRole("button", { name: "Deals gone cold" })).toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Suggestion: Deals gone cold" })).toBeNull();
+  expect(screen.queryByRole("article", { name: "Deals gone cold" })).toBeNull();
 
-  const owed = await openOffer(user, "Replies I owe");
-  await user.click(within(owed).getByRole("button", { name: "Dismiss" }));
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Replies I owe" })).toBeNull());
+  const owed = await screen.findByRole("article", { name: "Replies I owe" });
+  await user.click(within(owed).getByRole("button", { name: "Not now" }));
+  await waitFor(() => expect(screen.queryByRole("article", { name: "Replies I owe" })).toBeNull());
   await user.click(
     screen.getByRole("button", {
       name: "Undo: Dismissed Replies I owe. Atlas won't suggest it again for 30 days",
     }),
   );
-  // Back as its row.
-  expect(await screen.findByRole("button", { name: "Replies I owe" })).toBeInTheDocument();
+  expect(await screen.findByRole("article", { name: "Replies I owe" })).toBeInTheDocument();
   expect(engine.requests.filter((r) => r.method.startsWith("routine.suggestion_"))).toEqual([
     expect.objectContaining({
       method: "routine.suggestion_add",
@@ -224,7 +231,7 @@ it("adding a suggestion that stands for a built-in routine says it is on again",
   ];
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const offer = await openOffer(user, "Brief before every external meeting");
+  const offer = await screen.findByRole("article", { name: "Brief before every external meeting" });
   await user.click(within(offer).getByRole("button", { name: "Add routine" }));
   await waitFor(() =>
     expect(statuses()).toContain(
@@ -250,7 +257,7 @@ it("a built-in brief's sheet says what it does in the rep's words and offers no 
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await user.click(await screen.findByRole("button", { name: "Morning brief" }));
+  await user.click(await screen.findByRole("button", { name: "Latest: Morning brief" }));
 
   const sheet = await screen.findByRole("dialog", { name: "Morning brief" });
   expect(sheet).toHaveTextContent("What needs you, each morning.");
@@ -275,9 +282,28 @@ it("a routine's schedule reads in words, never as the clock's code", async () =>
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const row = await screen.findByRole("button", { name: "Cold-call opener tip" });
+  const row = await rowNamed("Cold-call opener tip");
   expect(row).toHaveTextContent(/every Friday at 4 pm/i);
   expect(row).not.toHaveTextContent("* *");
+});
+
+it("a routine's row names the area the engine placed it in, and none where it placed it in none", async () => {
+  const engine = new FakeEngine();
+  const tips = {
+    skipped: [],
+    instruction: "Give me one cold-call opener tip",
+    trigger: { kind: "schedule" as const, cron: "0 16 * * 5", timezone: "UTC" },
+    timezone: "UTC",
+    enabled: true,
+    next_at: 1800000000,
+    runs: [],
+  };
+  engine.routines.set("tips", { ...tips, id: "tips", name: "Cold-call opener tip", area: "sales" });
+  engine.routines.set("notes", { ...tips, id: "notes", name: "Desk notes" });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+  expect(within(await rowNamed("Cold-call opener tip")).getByText("Sales")).toBeVisible();
+  expect(await rowNamed("Desk notes")).not.toHaveTextContent(/Sales|Operations|Finance/);
 });
 
 function builtInBrief(engine: FakeEngine, kind: "pre" | "post", name: string) {
@@ -313,7 +339,7 @@ function meetingInTwoDays(engine: FakeEngine, title: string, guest: string) {
 async function runItNow(engine: FakeEngine, name: string) {
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await user.click(await screen.findByRole("button", { name }));
+  await user.click(await screen.findByRole("button", { name: `Latest: ${name}` }));
   const sheet = await screen.findByRole("dialog", { name });
   await user.click(within(sheet).getByRole("button", { name: "Run it now" }));
   return sheet;
@@ -469,7 +495,7 @@ it("a routine the engine says is stuck shows its reason and fix on its card", as
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const card = await screen.findByRole("article", { name: "Pipeline review" });
+  const card = await rowNamed("Pipeline review");
   expect(within(card).getByText("Stuck: HubSpot refused Atlas's sign-in.")).toBeInTheDocument();
   expect(within(card).getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
@@ -490,12 +516,10 @@ it("Try again on a stuck routine asks the engine to fix it, and its card says so
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const card = await screen.findByRole("article", { name: "Pipeline review" });
+  const card = await rowNamed("Pipeline review");
   await user.click(within(card).getByRole("button", { name: "Try again" }));
   // Fixed, it is a quiet row again (R49): no card, no Stuck line.
-  await waitFor(() =>
-    expect(screen.queryByRole("article", { name: "Pipeline review" })).toBeNull(),
-  );
+  await waitFor(() => expect(within(card).queryByText(/^Stuck:/)).toBeNull());
   expect(screen.queryByText(/^Stuck:/)).toBeNull();
   expect(engine.routines.get("pipeline")?.stuck).toBeNull();
   expect(await screen.findByText("Pipeline review runs again now.")).toBeInTheDocument();
@@ -517,7 +541,7 @@ it("Take over on a stuck routine first makes its screen, and Hand back tries it 
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const card = await screen.findByRole("article", { name: "Pipeline review" });
+  const card = await rowNamed("Pipeline review");
   const before = screens.made;
   expect(within(card).queryByRole("complementary", { name: "Screen" })).toBeNull();
   await user.click(within(card).getByRole("button", { name: "Take over" }));
@@ -553,7 +577,7 @@ it("an answer to a stuck routine's question says it runs once Atlas has written 
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const card = await screen.findByRole("article", { name: "Kofi reply watch" });
+  const card = await rowNamed("Kofi reply watch");
   await user.type(
     within(card).getByRole("textbox", { name: "Which of your two Gmail accounts should I watch?" }),
     "The work one",

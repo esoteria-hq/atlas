@@ -1,9 +1,9 @@
-// What Atlas did's two summary lines (issue 76): a day's folded housekeeping said as counts in
-// plain words, and what Atlas is watching, which never says nothing while an app is connected.
+// What Atlas did's folded housekeeping said as counts in plain words (issue 76), and the apps
+// Atlas watches, which never come to nothing while an app is connected.
 import { describe, expect, it } from "vitest";
 import type { SourceHealth, SourceListResult } from "../../src/contract/generated";
 import type { TrailRecord } from "../../src/renderer/api/trail";
-import { watchingSaid } from "../../src/renderer/app/trail/Watching";
+import { watchedApps } from "../../src/renderer/app/trail/Watching";
 import { behindSaid } from "../../src/renderer/app/trail/trail-words";
 
 const record = (id: string, from: string, more: Partial<TrailRecord> = {}): TrailRecord => ({
@@ -88,7 +88,7 @@ const sources = (...connections: SourceHealth[]): SourceListResult => ({
 const tiles = [{ id: "c-google", connector: "google", name: "Google" }];
 
 describe("what Atlas is watching", () => {
-  it("names each connected app by its tile, with the products it watches there", () => {
+  it("names each product it watches, and an app by its tile where the product is the app", () => {
     const hubspot: SourceHealth = {
       connection_id: "c-hubspot",
       provider: "hubspot",
@@ -97,23 +97,22 @@ describe("what Atlas is watching", () => {
       reason: "",
     };
     expect(
-      watchingSaid(
-        sources(google("Gmail", "none"), google("Calendar", "needs_setup"), hubspot),
-        [...tiles, { id: "hubspot", name: "HubSpot" }],
-        4,
-      ),
-    ).toBe("Watching Google: Gmail and Calendar; HubSpot · 4 routines on");
+      watchedApps(sources(google("Gmail", "none"), google("Calendar", "needs_setup"), hubspot), [
+        ...tiles,
+        { id: "hubspot", name: "HubSpot" },
+      ]),
+    ).toEqual({ reading: ["Gmail", "Calendar", "HubSpot"], unreachable: [], paused: false });
   });
 
   it("says paused, unreachable or nothing connected, never that nothing is watched", () => {
-    expect(watchingSaid(sources(google("Gmail", "paused")), tiles, 0)).toBe("Watching is paused");
+    expect(watchedApps(sources(google("Gmail", "paused")), tiles)).toEqual({
+      reading: [],
+      unreachable: [],
+      paused: true,
+    });
     expect(
-      watchingSaid(
-        sources(google("Gmail", "monitoring"), google("Calendar", "interrupted")),
-        tiles,
-        1,
-      ),
-    ).toBe("Watching Google: Gmail · Can't reach Google: Calendar · 1 routine on");
-    expect(watchingSaid(sources(), [], 0)).toBe("Not watching any apps yet");
+      watchedApps(sources(google("Gmail", "monitoring"), google("Calendar", "interrupted")), tiles),
+    ).toEqual({ reading: ["Gmail"], unreachable: ["Calendar"], paused: false });
+    expect(watchedApps(sources(), [])).toEqual({ reading: [], unreachable: [], paused: false });
   });
 });

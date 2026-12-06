@@ -1,6 +1,6 @@
 // The morning brief's switch and time on Routines: on the Morning brief's own row under Atlas's
-// own, saved as the brief's settings, else a small group at the top; the row says when the brief
-// can't run, when its settings couldn't be read (with Try again) and when changing it waits.
+// own, saved as the brief's settings, else a small group in the side column; the row says when the
+// brief can't run, when its settings couldn't be read (with Try again) and when changing it waits.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 /** The Morning brief's row under Atlas's own. */
 async function briefRow(): Promise<HTMLElement> {
   const own = await screen.findByRole("region", { name: "Atlas's own" });
-  const row = within(own).getByRole("button", { name: "Morning brief" }).closest("li");
+  const row = within(own).getByText("Morning brief").closest("li");
   if (!row) throw new Error("the Morning brief has no row");
   return row;
 }
@@ -32,9 +32,7 @@ describe("the morning brief on Routines", () => {
     const engine = new FakeEngine();
     const brief = routine({ id: "brief:morning", name: "Morning brief", builtIn: true });
     const { user } = await openRoutines(new FakeRoutines([MARKET, brief]), {}, engine);
-    const own = await screen.findByRole("region", { name: "Atlas's own" });
-    const row = within(own).getByRole("button", { name: "Morning brief" }).closest("li");
-    if (!row) throw new Error("the Morning brief has no row");
+    const row = await briefRow();
     const on = await within(row).findByRole("switch", { name: "Morning brief" });
     expect(on).toBeChecked();
     const time = within(row).getByLabelText("Morning brief time");
@@ -72,14 +70,11 @@ describe("the morning brief on Routines", () => {
     expect(within(row).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
-  it("with no Morning brief row to stand beside, its switch is a small group at the top", async () => {
+  it("with no Morning brief row to stand beside, its switch is a small group in the side column", async () => {
     const engine = new FakeEngine();
     const { user } = await openRoutines(new FakeRoutines([MARKET]), {}, engine);
     const group = await screen.findByRole("region", { name: "Morning brief" });
-    expect(
-      group.compareDocumentPosition(screen.getByRole("region", { name: "Your routines" })) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.getByRole("complementary")).toContainElement(group);
     await user.click(within(group).getByRole("switch", { name: "Morning brief" }));
     await waitFor(() => expect(engine.morningBrief).toBe(false));
   });

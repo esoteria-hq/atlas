@@ -294,3 +294,88 @@ function runsSaid(trigger: RoutineTrigger | null | undefined, nextAt: number | n
   });
   return `${runs} · ${schedule ? "next " : ""}${next.replace(",", "").replace(/\s?(AM|PM)$/, (m) => m.toLowerCase())}`;
 }
+
+/** The Routines page's fixed words (the approved design, 2026-12-06). */
+export const PAGE_WORDS = {
+  suggested: "Suggested for you",
+  yours: "Your routines",
+  ideas: "Ideas that fit your apps",
+  own: "Atlas's own",
+  ownAbout: "Built in. Atlas runs these for every meeting and morning.",
+  comingUp: "Coming up",
+  reads: "What routines can read",
+  connectMore: "Connect more",
+  noApps: "No apps connected yet.",
+  paused: "Reading is paused.",
+  say: "Tell Atlas what to do, and when",
+  sayExample: "Tell Atlas what to do, and when: “Every Friday at 4, send me the week's pipeline”",
+  send: "Make the routine",
+  templates: "Start from a template",
+  startFrom: "Start from",
+  add: "Add routine",
+  change: "Change it first",
+  notNow: "Not now",
+  latest: "Latest",
+  noneYet:
+    "A routine is something Atlas does for you on a schedule or when something happens. Say one above, add a suggestion, or start from an idea below.",
+} as const;
+
+/** Run now's key on a routine's row, named for it. */
+export const runNowLabel = (name: string) => `Run ${name} now`;
+
+/** The key that opens the template menu from the foot of a list of some of them: "All 10". */
+export const allOf = (n: number) => `All ${n}`;
+
+/** A suggestion as the sentence the composer opens with when the user changes it first: when it
+ * runs, then what it does. */
+export const suggestionSentence = (s: { cadence: string; what: string }) =>
+  `${cap(s.cadence)}, ${s.what}`;
+
+/** When a suggestion would run, before it is added: "Would run every weekday at 3 am". */
+export const wouldRun = (cadence: string) => `Would run ${lower(cadence)}`;
+
+const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** A small count in words, a larger one in figures. */
+const counted = (n: number) => COUNTS[n] ?? String(n);
+const routinesWord = (n: number) => (n === 1 ? "routine" : "routines");
+
+/** The page's first line, before what the month put in play: how many of the user's routines run
+ * and which runs next; with none of theirs, Atlas's own that are on and what it suggests. */
+export function summarySaid({
+  mine,
+  ownOn,
+  suggested,
+  now,
+}: {
+  mine: readonly Routine[];
+  ownOn: number;
+  suggested: number;
+  now: Date;
+}): string {
+  if (mine.length === 0) {
+    const own = ownOn ? ` Atlas's own ${counted(ownOn)} ${ownOn === 1 ? "is" : "are"} on` : "";
+    const found = suggested
+      ? `${own ? ", and it" : " Atlas"} found ${suggested} ${routinesWord(suggested)} worth adding`
+      : "";
+    return `Nothing of yours yet.${own}${found}${own || found ? "." : ""}`;
+  }
+  const on = mine.filter((r) => r.on);
+  const soonest = on
+    .filter((r) => r.next && !r.stuck)
+    .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? ""))[0];
+  const running = on.length ? `${on.length} of your routines running` : "None of your routines on";
+  return soonest?.next
+    ? `${running} · next is ${soonest.name}, ${nextWhen(soonest.next, now)}`
+    : running;
+}
+
+/** A day of Coming up: "Today", "Tomorrow", else its weekday ("Mon"). */
+export function dayHeading(day: Date, now: Date): string {
+  const ahead = daysFrom(day.getTime(), now.getTime());
+  if (ahead === 0) return "Today";
+  if (ahead === 1) return "Tomorrow";
+  return weekdayOf(day);
+}
+
+/** "1 run", "5 runs". */
+export const runsCounted = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;

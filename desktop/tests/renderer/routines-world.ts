@@ -99,13 +99,17 @@ export async function goOffline(engine: FakeEngine) {
 }
 
 export const yours = () => screen.getByRole("region", { name: "Your routines" });
-/** A routine under Your routines: its row (R49), or the raised card a stuck one still is. */
+/** A routine's row under Your routines. */
 export const rowOf = (name: string): HTMLElement => {
-  const card = within(yours()).queryByRole("article", { name });
-  if (card) return card;
   const row = within(yours()).getByRole("button", { name }).closest("li");
   if (!row) throw new Error(`no row for ${name}`);
   return row;
 };
-/** The box a routine is said in; it opens New routine. */
-export const sayRoutine = () => screen.getByRole("button", { name: /^Say a routine/ });
+/** The box a routine is said in, and its send key: sent empty, it opens New routine as it was
+ * left. */
+export const sayBox = () =>
+  screen.getByRole("textbox", { name: "Tell Atlas what to do, and when" });
+export const sayRoutine = () => screen.getByRole("button", { name: "Make the routine" });
+/** A suggestion's row under Suggested for you. */
+export const suggestionOf = (name: string): HTMLElement =>
+  within(screen.getByRole("region", { name: "Suggested for you" })).getByRole("article", { name });
