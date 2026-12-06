@@ -55,6 +55,17 @@ describe("each routine's runs", () => {
     expect(runAt(at(10, 7, 3), now)).toBe("Sep 10, 7:03 am");
   });
 
+  it("says a run's day and time on the clock of the user's time zone, not this computer's", () => {
+    // Monday 3 am on this computer's clock (UTC) is Sunday 8 pm in Los Angeles.
+    const monday = new Date("2026-09-28T03:00:00Z");
+    const zone = "America/Los_Angeles";
+    expect(runWhen("2026-09-27T15:00:00Z", monday, zone)).toBe("8:00 am");
+    expect(runAt("2026-09-27T15:00:00Z", monday, zone)).toBe("Today, 8:00 am");
+    expect(runAt("2026-09-26T15:00:00Z", monday, zone)).toBe("Yesterday, 8:00 am");
+    expect(runAt("2026-09-25T15:00:00Z", monday, zone)).toBe("Friday, 8:00 am");
+    expect(runWhen("2026-09-10T06:00:00Z", monday, zone)).toBe("Sep 9");
+  });
+
   it("a card says its last run in one line; a skip the user caused is not news", () => {
     expect(lastRunWords(routine({ runs: [run({})] }), now)).toBe(
       "last run today 7:02 am · nothing new to report",

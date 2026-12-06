@@ -15,27 +15,29 @@ import {
   scheduleSaid,
   watchingSaid,
 } from "../../api/routines";
-import { clockOf, daysFrom, monthDayOf, nextWhenOf, weekdayOf } from "../../lib/time";
+import { clockIn, dateIn, daysFrom, monthDayOf, nextWhenOf, weekdayOf } from "../../lib/time";
 import { cap, lower } from "../../lib/words";
 
 /** What a routine that is off does, as a row says it. */
 export const READS_NOTHING = "off, reads nothing";
 
-/** When a run happened, as a row says it: "7:02 am", "yesterday 7:01 am", "Tue 7:03 am", "Sep 18". */
-export function runWhen(iso: string, now: Date): string {
+/** When a run happened, as a row says it: "7:02 am", "yesterday 7:01 am", "Tue 7:03 am", "Sep 18";
+ * on the clock of `zone`, the user's time zone, when given, else this computer's. */
+export function runWhen(iso: string, now: Date, zone?: string | null): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  const ago = -daysFrom(at.getTime(), now.getTime());
-  if (ago === 0) return clockOf(at);
-  if (ago === 1) return `yesterday ${clockOf(at)}`;
-  if (ago < 7) return `${weekdayOf(at)} ${clockOf(at)}`;
-  return monthDayOf(at);
+  const ago = -daysFrom(at.getTime(), now.getTime(), zone);
+  if (ago === 0) return clockIn(at, zone);
+  if (ago === 1) return `yesterday ${clockIn(at, zone)}`;
+  if (ago < 7) return `${weekdayOf(at, zone)} ${clockIn(at, zone)}`;
+  return monthDayOf(at, zone);
 }
 
-/** When a routine runs next: "today 6:00 am", "tomorrow 3:20 am", "Mon 7:00 am", "Oct 1, 9:00 am". */
-export function nextWhen(iso: string, now: Date): string {
+/** When a routine runs next: "today 6:00 am", "tomorrow 3:20 am", "Mon 7:00 am", "Oct 1, 9:00 am";
+ * on the clock of `zone`, the user's time zone, when given, else this computer's. */
+export function nextWhen(iso: string, now: Date, zone?: string | null): string {
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? "" : nextWhenOf(at, now);
+  return Number.isNaN(at.getTime()) ? "" : nextWhenOf(at, now, zone);
 }
 
 /** Why a run was skipped, in the rep's words; a reason with no words says only "skipped", never a
@@ -79,26 +81,26 @@ export const plainLine = (text: string) =>
 
 /** When a run happened, as its card's last-run line says it: "today 9:00 am", "yesterday 8:00 pm",
  * "Tue 7:03 am", "Sep 18". */
-export function dayClock(iso: string, now: Date): string {
-  const when = runWhen(iso, now);
+export function dayClock(iso: string, now: Date, zone?: string | null): string {
+  const when = runWhen(iso, now, zone);
   return /^\d/.test(when) ? `today ${when}` : when;
 }
 
 /** When a run happened, as its row says it in bold: "Today, 9:00 am", "Yesterday, 8:00 pm",
  * "Monday, 9:00 am", "Sep 18, 9:00 am". */
-export function runAt(iso: string, now: Date): string {
+export function runAt(iso: string, now: Date, zone?: string | null): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  const ago = -daysFrom(at.getTime(), now.getTime());
+  const ago = -daysFrom(at.getTime(), now.getTime(), zone);
   const day =
     ago === 0
       ? "Today"
       : ago === 1
         ? "Yesterday"
         : ago < 7
-          ? at.toLocaleDateString("en-US", { weekday: "long" })
-          : monthDayOf(at);
-  return `${day}, ${clockOf(at)}`;
+          ? dateIn(at, zone, { weekday: "long" })
+          : monthDayOf(at, zone);
+  return `${day}, ${clockIn(at, zone)}`;
 }
 
 /** A run's short outcome, from what the run itself recorded: the heading it gave its card,
@@ -148,7 +150,7 @@ function runText(run: Run): string {
 /** A card's last-run line: "last run today 9:00 am · nothing new", its outcome or else its own
  * words in one line (the card cuts it); "waits on a CRM" for one whose last run waited on a tool;
  * null when it hasn't run, or while it is stuck, where its Stuck line says where it stands. */
-export function lastRunWords(r: Routine, now: Date): string | null {
+export function lastRunWords(r: Routine, now: Date, zone?: string | null): string | null {
   const last = runsOf(r)[0];
   if (!last || r.stuck) return null;
   const tool = waitsOn(r);
@@ -161,7 +163,7 @@ export function lastRunWords(r: Routine, now: Date): string | null {
   // keep their capitals, since a first word may be a name ("Nina leads sales at Fabrikam").
   const outcome = runOutcome(last);
   const words = !outcome ? said : runsOwnOutcome(last) ? outcome : lower(outcome);
-  return `last run ${dayClock(last.at, now)}${words ? ` · ${inRow(words)}` : ""}`;
+  return `last run ${dayClock(last.at, now, zone)}${words ? ` · ${inRow(words)}` : ""}`;
 }
 
 /** How many rows a routine's runs list before the rest fold into one line. */
@@ -188,7 +190,7 @@ export interface RunRow {
 /** A routine's runs this week as rows: runs in a row that said the same thing and kept no task
  * of their own (skips) are one row with their span ("12:11 pm to 1:31 pm, 9 runs"), newest first,
  * then one line for the rest of the week. */
-export function runRows(r: Routine, now: Date): RunRow[] {
+export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
   const groups: { key: string; first: Run; last: Run; n: number }[] = [];
   for (const run of runsOf(r)) {
     const key = `${runOutcome(run)}\n${runText(run)}`;
@@ -199,14 +201,14 @@ export function runRows(r: Routine, now: Date): RunRow[] {
     } else groups.push({ key, first: run, last: run, n: 1 });
   }
   const rows: RunRow[] = groups.slice(0, RUN_ROWS).map(({ first, last, n }) => {
-    const [from, to] = [runWhen(last.at, now), runWhen(first.at, now)];
+    const [from, to] = [runWhen(last.at, now, zone), runWhen(first.at, now, zone)];
     return {
       taskId: first.taskId,
       documentId: first.documentId,
       // Runs in the same minute are one time, not "2:27 pm to 2:27 pm".
       at:
         n === 1
-          ? runAt(first.at, now)
+          ? runAt(first.at, now, zone)
           : from === to
             ? `${cap(to)}, ${n} runs`
             : `${cap(from)} to ${to}, ${n} runs`,
@@ -223,7 +225,7 @@ export function runRows(r: Routine, now: Date): RunRow[] {
   const oldest = rest.at(-1)?.last;
   if (oldest) {
     rows.push({
-      at: `Back to ${runWhen(oldest.at, now)}`,
+      at: `Back to ${runWhen(oldest.at, now, zone)}`,
       outcome: `${n} earlier ${n === 1 ? "run" : "runs"} this week`,
       text: "",
       found: false,
@@ -347,9 +349,12 @@ export function suggestionReading(s: RoutineSuggestion): RoutineReading | null {
 }
 
 /** When a suggestion would run, before it is added, and when first: "Would run every Sunday at 6
- * pm · first tomorrow 6:00 pm". */
-export const wouldRun = (s: Pick<RoutineSuggestion, "cadence" | "next">, now: Date) =>
-  `Would run ${lower(s.cadence)}${s.next ? ` · first ${nextWhen(s.next, now)}` : ""}`;
+ * pm · first tomorrow 6:00 pm", on the clock of `zone`, the user's time zone. */
+export const wouldRun = (
+  s: Pick<RoutineSuggestion, "cadence" | "next">,
+  now: Date,
+  zone: string | null | undefined,
+) => `Would run ${lower(s.cadence)}${s.next ? ` · first ${nextWhen(s.next, now, zone)}` : ""}`;
 
 const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 /** A small count in words, a larger one in figures. */
@@ -360,19 +365,21 @@ const routinesWord = (n: number) => (n === 1 ? "routine" : "routines");
  * and which runs next (the first of theirs Atlas lists to come, `next`; until that list is read,
  * or when it holds none of theirs in its days, the soonest next run of those on and not stuck,
  * which is where Atlas's list starts); with none of theirs, Atlas's own that are on and what it
- * suggests. */
+ * suggests. When is said on the clock of `zone`, the user's time zone. */
 export function summarySaid({
   mine,
   ownOn,
   suggested,
   next,
   now,
+  zone,
 }: {
   mine: readonly Routine[];
   ownOn: number;
   suggested: number;
   next?: { name: string; at: string } | null;
   now: Date;
+  zone: string | null | undefined;
 }): string {
   if (mine.length === 0) {
     const own = ownOn ? ` Atlas's own ${counted(ownOn)} ${ownOn === 1 ? "is" : "are"} on` : "";
@@ -387,7 +394,7 @@ export function summarySaid({
     .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? ""))[0];
   const first = next ?? (soonest?.next ? { name: soonest.name, at: soonest.next } : null);
   const running = on.length ? `${on.length} of your routines running` : "None of your routines on";
-  return first ? `${running} · next is ${first.name}, ${nextWhen(first.at, now)}` : running;
+  return first ? `${running} · next is ${first.name}, ${nextWhen(first.at, now, zone)}` : running;
 }
 
 /** A day of Coming up ("2026-10-12"), seen from `today` ("2026-10-09"): "Today", "Tomorrow",

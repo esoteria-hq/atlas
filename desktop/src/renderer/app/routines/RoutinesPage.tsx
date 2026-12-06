@@ -18,6 +18,7 @@ import {
   useRoutines,
   useRoutineSuggestions,
   useRoutineTemplates,
+  useRoutinesZone,
   useUpcoming,
 } from "../../api/routines";
 import type { Worth } from "../../api/worth";
@@ -236,6 +237,7 @@ function Summary({
     suggested,
     next,
     now: page.now,
+    zone: page.zone,
   });
   const who = fromMine ? "they" : "Atlas's own";
   return (
@@ -260,6 +262,7 @@ function Summary({
 /** The page's rows as shown (with changes on their way), what is open over it, and its moves. */
 function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean) {
   const now = new Date(useNow(CLOCK_MS));
+  const zone = useRoutinesZone();
   const switches = useRoutineSwitches();
   const rows = data ? switches.shown(data.routines) : null;
   const mine = rows?.filter((r) => !r.builtIn) ?? null;
@@ -280,6 +283,7 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
       navigator.go("connectors", shelf ? { tab: shelf } : undefined);
     },
     now,
+    zone,
     switches,
     rows,
     mine,
@@ -294,8 +298,8 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
     nothingToRun: runs.nothing,
     connectToRun: runs.connect,
     save: useSaveRoutine(setFresh),
-    last: (r: Routine) => lastRunWords(r, now),
-    next: (r: Routine) => (r.next ? nextWhen(r.next, now) : null),
+    last: (r: Routine) => lastRunWords(r, now, zone),
+    next: (r: Routine) => (r.next ? nextWhen(r.next, now, zone) : null),
     compose: (composer: Composer = {}) => setOpen({ what: "new", composer }),
   };
 }
@@ -425,7 +429,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         <RoutineRuns
           key={runsOf.id}
           r={runsOf}
-          rows={runRows(runsOf, page.now)}
+          rows={runRows(runsOf, page.now, page.zone)}
           unread={runsUnread}
           next={page.next(runsOf)}
           onClose={close}

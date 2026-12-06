@@ -6,7 +6,7 @@
 // now" said act on the suggestion the user is in (the one row when there is one), after the
 // 5-second Undo every spoken change waits out, shown in the row's keys' place.
 import { type FocusEvent, type KeyboardEvent, useId, useRef, useState } from "react";
-import type { RoutineSuggestion } from "../../api/routines";
+import { type RoutineSuggestion, useRoutinesZone } from "../../api/routines";
 import { Icon } from "../../components/icon";
 import { Section } from "../../components/page";
 import { SayingBars, useSaid } from "../../components/say";
@@ -93,6 +93,7 @@ function SuggestionRow({
   );
   const area = s.area ? areaById(s.area) : null;
   const now = new Date(useNow(CLOCK_MS));
+  const zone = useRoutinesZone();
   const addKey = useRef<HTMLButtonElement>(null);
   const onRowKey = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Enter" || event.target !== event.currentTarget) return;
@@ -127,7 +128,7 @@ function SuggestionRow({
           <p className="m-0 text-body text-ink-2">{s.evidence}</p>
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
             <SuggestionStakes suggestion={s} />
-            <span className="text-meta text-ink-3">{wouldRun(s, now)}</span>
+            <span className="text-meta text-ink-3">{wouldRun(s, now, zone)}</span>
           </div>
           {waiting.length > 0 ? (
             <SayingBars waiting={waiting} />

@@ -121,7 +121,7 @@ export function RoutineRuns({
           // A routine that runs once ends with its run: it has no end to say.
           ...(r.builtIn || r.trigger?.kind === "once"
             ? []
-            : [{ term: "Ends", value: endsSaid(r.endsAt) ?? "When you stop it" }]),
+            : [{ term: "Ends", value: endsSaid(r.endsAt, r.timezone) ?? "When you stop it" }]),
           // Its switch already says it's on; only off is news.
           ...(r.on
             ? []

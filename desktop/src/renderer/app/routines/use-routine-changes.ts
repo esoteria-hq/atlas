@@ -18,6 +18,7 @@ import {
   SUGGESTIONS_KEY,
   TEMPLATES_KEY,
   UPCOMING_KEY,
+  useRoutinesZone,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
 import { type AtlasSources, useSources } from "../../api/sources";
@@ -287,6 +288,7 @@ export function useAnnounceAdded(
   const [freshId, setFresh] = useState<string | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const undo = useRef(onUndo);
+  const zone = useRoutinesZone();
   useEffect(() => {
     undo.current = onUndo;
   });
@@ -298,11 +300,11 @@ export function useAnnounceAdded(
     if (!added) return;
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state -- the row's flash goes with the toast the arrival raises, both said once as the list changes
     setFresh(added.id);
-    const first = added.next ? ` Its first run is ${nextWhen(added.next, new Date())}.` : "";
+    const first = added.next ? ` Its first run is ${nextWhen(added.next, new Date(), zone)}.` : "";
     toastWithUndo(`Added ${added.name}.${first}`, {
       label: `Add ${added.name}`,
       run: () => undo.current(added),
     });
-  }, [own, fresh]);
+  }, [own, fresh, zone]);
   return [freshId, setFresh];
 }

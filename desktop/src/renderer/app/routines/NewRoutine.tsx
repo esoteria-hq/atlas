@@ -12,6 +12,7 @@ import {
   endsSaid,
   filtersSaid,
   useRoutineTemplates,
+  useRoutinesZone,
   watchingSaid,
 } from "../../api/routines";
 import { AskFrame } from "../../components/ask-frame";
@@ -271,6 +272,7 @@ function Reading({
   onName: (name: string) => void;
 }) {
   const reading = read.reading;
+  const zone = useRoutinesZone();
   return (
     <>
       <span className="label">Atlas read it as</span>
@@ -314,7 +316,7 @@ function Reading({
               { term: "What it does", value: reading.description },
               ...(reading.trigger?.kind === "once"
                 ? []
-                : [{ term: "Ends", value: endsSaid(reading.endsAt) ?? "When you stop it" }]),
+                : [{ term: "Ends", value: endsSaid(reading.endsAt, zone) ?? "When you stop it" }]),
             ]}
           />
           {reading.problem && (

@@ -21,6 +21,7 @@ import type { Worth } from "./worth";
 import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import type { RunRow } from "../app/routines/routine-words";
 import type { IconName } from "../components/icon";
+import { dateIn } from "../lib/time";
 import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
@@ -333,6 +334,13 @@ export function useUpcoming() {
   return useQuery(upcomingQuery(useSources()));
 }
 
+/** The user's time zone, as the runs to come are listed in it: Routines says every day and time
+ * Atlas gives in it, so its lines agree with Coming up. Undefined until read, when this
+ * computer's clock stands in. */
+export function useRoutinesZone(): string | null | undefined {
+  return useUpcoming().data?.timezone;
+}
+
 export const upcomingQuery = (sources: Pick<AtlasSources, "upcomingRuns">) =>
   queryOptions({
     queryKey: UPCOMING_KEY,
@@ -483,13 +491,10 @@ export function triggerSaid(trigger: RoutineTrigger | null | undefined): string 
   return eventSaid(trigger) ?? "Once";
 }
 
-/** A routine's end date in words ("Oct 31, 2026"), or null for one that doesn't end. */
-export function endsSaid(endsAt: number | null | undefined): string | null {
+/** A routine's end date in words ("Oct 31, 2026"), on the clock of `zone` when given, else this
+ * computer's; null for one that doesn't end. */
+export function endsSaid(endsAt: number | null | undefined, zone?: string | null): string | null {
   return endsAt == null
     ? null
-    : new Date(endsAt * 1000).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
+    : dateIn(endsAt * 1000, zone, { month: "short", day: "numeric", year: "numeric" });
 }
