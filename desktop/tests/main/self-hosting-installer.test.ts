@@ -4,7 +4,7 @@
 // the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
 import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
@@ -378,13 +378,13 @@ describe("the installer the app carries", () => {
 });
 
 describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's resources", () => {
-  const scripts = join(import.meta.dirname, "../../../scripts");
+  const packaging = join(import.meta.dirname, "../../../scripts/package-desktop.mjs");
+  const scripts = dirname(packaging);
   /** A packaged app's resources holding each installer file scripts/package-desktop.mjs gives
    * `builder`'s release, or only install.sh. */
   function resources(builder: "MAC" | "LINUX", only?: "install.sh") {
-    const packaging = readFileSync(join(scripts, "package-desktop.mjs"), "utf8");
     const listed = new RegExp(`builder: Platform\\.${builder}, installer: (\\[[^\\]]*\\])`).exec(
-      packaging,
+      readFileSync(packaging, "utf8"),
     );
     const names: string[] = only ? [only] : JSON.parse(listed?.[1] ?? "[]");
     const folder = mkdtempSync(join(tmpdir(), "atlas-resources-"));
