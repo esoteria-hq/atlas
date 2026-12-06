@@ -3,7 +3,8 @@
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
 never activates; `window-text` reads it too (`windows_window_text.py`). Notepad is launched by
 `app-resolve` twice, by the name the Start menu shows and by its executable, and closed each time;
-Calculator by its launcher, `calc.exe`, then minimized and closed.
+Calculator by its launcher, `calc.exe`, then brought to the front, minimized and closed; then
+`calc.exe` and `rundll32.exe` beside Character Map, all closed after.
 Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
 helper answers, so their effects are read back until they show, for up to two seconds.
 """
@@ -36,6 +37,8 @@ NOTEPAD = "notepad.exe"
 NOTEPAD_NAME = "Notepad"
 CALCULATOR = "calc.exe"
 CALCULATOR_NAME = "Calculator"
+CHARACTER_MAP = "charmap.exe"
+CHARACTER_MAP_NAME = "Character Map"
 FRAME_HOST_NAME = "Application Frame Host"
 SW_SHOWMINNOACTIVE = 7
 SETTLE_SECONDS = 2.0
@@ -155,6 +158,7 @@ def checks(binary: str) -> int:
             windows_window_text.web_browsers(session, report, lambda: fixture(short_folder=True))
         launch_notepad(session, report)
         launch_calculator(session, report)
+        launch_beside_another_app(session, report)
     finally:
         session.close()
     return report.failures
@@ -196,7 +200,14 @@ def launch_calculator(session: Session, report: Report) -> None:
     ]
     if stores:
         store = stores[0]
-        window = session.ask({"cmd": "app-screenshot", "pid": store}).get("window", {}).get("id")
+        # The launch can answer while Calculator's window is cloaked, before its frame shows it.
+        window = eventually(
+            lambda: (
+                session.ask({"cmd": "app-screenshot", "pid": store}).get("window", {}).get("id")
+            ),
+            lambda found: isinstance(found, int),
+        )
+        fronted = isinstance(window, int) and to_front(window)
         if isinstance(window, int) and sys.platform == "win32":
             ctypes.WinDLL("user32").ShowWindow(ctypes.c_void_p(window), SW_SHOWMINNOACTIVE)
         # The frame lets go of Calculator's window a moment after it minimizes.
@@ -211,9 +222,86 @@ def launch_calculator(session: Session, report: Report) -> None:
             and not any(a.get("name") == FRAME_HOST_NAME for a in minimized),
             {"minimized": window, "apps": ", ".join(sorted(str(a.get("name")) for a in minimized))},
         )
+        front = eventually(
+            lambda: session.ask({"cmd": "frontmost"}), lambda r: r.get("app") == FRAME_HOST_NAME
+        )
+        in_front = "frontmost names a minimized Store app's empty frame in front by its app or none"
+        if fronted and foreground() == window:
+            report.check(in_front, front.get("app") in (CALCULATOR_NAME, None), front)
+        else:
+            report.skip(in_front, "Calculator's minimized frame wasn't in front")
     for pid in fresh:
         os.kill(pid, signal.SIGTERM)
     eventually(lambda: running_pids(session), lambda pids: not pids & fresh.keys())
+
+
+def launch_beside_another_app(session: Session, report: Report) -> None:
+    """A launcher that exits takes only the app it opened, never one that showed meanwhile:
+    Character Map started just before `calc.exe`, or a second after `rundll32.exe`, which opens
+    none. Character Map and not Notepad, as Windows 11 opens Notepad in a running Notepad."""
+    if session.ask({"cmd": "app-resolve", "name": CALCULATOR_NAME}).get("error") == "app_not_found":
+        report.skip("a launch takes only the app its launcher opened", "Calculator isn't installed")
+        return
+    opened, seen = launch_beside(session, CALCULATOR, -0.1, {CHARACTER_MAP_NAME, CALCULATOR_NAME})
+    report.check(
+        "app-resolve calc.exe, Character Map opened 0.1 s before: Calculator or a failure",
+        opened.get("ok") is not True or opened["app"].get("name") == CALCULATOR_NAME,
+        seen,
+    )
+    opened, seen = launch_beside(session, "rundll32.exe", 1.0, {CHARACTER_MAP_NAME})
+    report.check(
+        "app-resolve rundll32.exe, which opens no app, fails with Character Map opened 1 s after",
+        opened.get("ok") is not True,
+        seen,
+    )
+
+
+def launch_beside(
+    session: Session, launcher: str, other_after: float, showing: set[str]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The launcher's app-resolve, with Character Map started that many seconds after the request
+    (before it when negative), and the apps that came up once those `showing` have; then closes
+    them."""
+    before = running_pids(session)
+    if other_after < 0:
+        subprocess.Popen([CHARACTER_MAP])
+        time.sleep(-other_after)
+    else:
+        threading.Timer(other_after, lambda: subprocess.Popen([CHARACTER_MAP])).start()
+    began = time.monotonic()
+    opened = session.ask({"cmd": "app-resolve", "bundle_id": launcher, "launch": True})
+    took = round(time.monotonic() - began, 1)
+    listed = eventually(
+        lambda: session.ask({"cmd": "app-list"}).get("apps", []),
+        lambda apps: showing <= {a.get("name") for a in apps if a.get("pid") not in before},
+    )
+    fresh = {cast(int, a["pid"]): a.get("name") for a in listed if a.get("pid") not in before}
+    for pid in fresh:
+        os.kill(pid, signal.SIGTERM)
+    eventually(lambda: running_pids(session), lambda pids: not pids & fresh.keys())
+    return opened, {"answer": opened, "seconds": took, "opened": list(fresh.values())}
+
+
+def to_front(window: int) -> bool:
+    """Brings the window to the front through the front window's input queue, as Windows lets a
+    background process do; whether it is in front."""
+    if sys.platform != "win32":
+        return False
+    user32 = ctypes.WinDLL("user32")
+    mine = ctypes.WinDLL("kernel32").GetCurrentThreadId()
+    theirs = user32.GetWindowThreadProcessId(ctypes.c_void_p(foreground()), None)
+    user32.AttachThreadInput(mine, theirs, True)
+    user32.SetForegroundWindow(ctypes.c_void_p(window))
+    user32.AttachThreadInput(mine, theirs, False)
+    return foreground() == window
+
+
+def foreground() -> int | None:
+    if sys.platform != "win32":
+        return None
+    user32 = ctypes.WinDLL("user32")
+    user32.GetForegroundWindow.restype = ctypes.c_void_p
+    return cast(int | None, user32.GetForegroundWindow())
 
 
 def launch_notepad(session: Session, report: Report) -> None:
