@@ -8,7 +8,8 @@ Without one the next agent copies the excuse, so `check_changes` fails an added 
 saying one when its comment names no such record, saying which named record isn't one. A comment
 is a run of comment lines that each start their line; one after code stands alone. Only comments
 are read, in Python and the desktop's scripts, and Python's docstrings for all but a stopgap's
-words; strings and UI copy never are.
+words; a desktop test's title is read for a Linear issue or a spec's code alone. Other strings and
+UI copy never are.
 A word counts only as an excuse uses it: "temporary" before a word like fix or until, or ending its
 clause (a "temporary folder" is a place); "for now" opening the comment or a sentence, ending its
 clause, or before and, but or until ("a card its run asks for now lands" is not one); "hack" but
@@ -65,7 +66,8 @@ STALL = re.compile(
 )
 HISTORY = re.compile(
     r"\blive 20\d\d-\d\d"
-    r"|\b20\d\d-\d\d-\d\d-\d\d-\d\d-\d\d\b"
+    # A run id told as when it happened, not one in backticks showing its form.
+    r"|(?<!`)\b20\d\d-\d\d-\d\d-\d\d-\d\d-\d\d\b"
     r"|\b(?:made|kept|stored|written|saved|begun) before\b(?=[^.;:()]{0,60}?\b(?:was|were|existed"
     r"|rule|renamed?|rework|upgrade|20\d\d-))"
     r"|\bolder (?:desktop|engine|client|release|app)s?\b"
@@ -75,7 +77,8 @@ HISTORY = re.compile(
     r"|\bkept so callers\b",
     re.IGNORECASE,
 )
-PORT_NOTE = re.compile(r"\bold Atlas\b", re.IGNORECASE)
+# Where code came from; "an old Atlas" is a build the user has not updated.
+PORT_NOTE = re.compile(r"(?<!\ban )\bold Atlas\b", re.IGNORECASE)
 _RECORD_FILE = re.compile(r"docs/(?:adr|specs)/[\w.-]*\w")
 _LINEAR = re.compile(r"\bESO-\d+\b")
 SPEC_CODE = re.compile(
@@ -83,17 +86,27 @@ SPEC_CODE = re.compile(
     r"|RULINGS(?:-[A-Z0-9]+)+"
     r"|(?:REDESIGN|DESIGN-ROUND)(?:-[A-Z0-9]+)+"
     r"|A-(?:KEYS|HELD)-\d+"
-    r"|[PVQ]-R\d+|C\d+-R\d+|CP\d+-\d+"
+    r"|[A-Z]-R\d+|C\d+-R\d+|CP\d+-\d+|C\d+-\d+[a-z]?"
     r"|REVIEW-(?:\d+-\d+|FINAL)"
     r"|VERIFY(?:-[A-Za-z0-9]+)+"
     r"|SAFETY-READ-[A-Z]\d+|WALK-[A-Z]\d+(?:-\d+)?"
     r"|FABLE-CRITERIA"
     r"|ADR-\d+)(?![\w-])"
+    # A section's id: R and its number, or a capital, a dash and one or two digits with perhaps a
+    # letter; never a form (I-9, W-9), a grade (K-12) or arithmetic (N-1), a curve or a hash
+    # (P-256, SHA-256).
+    r"|(?<![\w-])(?:R\d+|(?![IKNW]-)[A-Z]-\d{1,2}[a-z]?)(?![\w-])"
     r"|(?i:\b(?:engine|views|areas|pill) asks? \d+\b)"
 )
 _LINK = re.compile(r"https?://[^\s()<>\"'`]+?/(?:issues|pull)/\d+")
 _GITHUB = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 _STRING = re.compile(r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`""")
+# A desktop test's title: the string `describe`, `it` or `test` takes first, or the call
+# `.each(cases)` returns.
+_TITLE = re.compile(
+    r"(?:\b(?:describe|it|test)(?:\.(?:skip|only|todo|concurrent|fails))*|\))\(\s*"
+    r"""("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)"""
+)
 
 
 class Comment(NamedTuple):
@@ -124,6 +137,7 @@ PHRASES = (
 class Block(NamedTuple):
     lines: list[tuple[int, str]]
     docstring: bool = False
+    title: bool = False
 
 
 def records(repo: str | None) -> str:
@@ -149,12 +163,15 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]]) -> list[str]:
         for block in _file_blocks(root / path, path):
             numbers = [number for number, _ in block.lines]
             text = "\n".join(words for _, words in block.lines)
+            said_in = "a test title" if block.title else "a comment"
             found += [
-                f"{path}:{number}: a comment names {name}, {why}: delete the reference, or name "
+                f"{path}:{number}: {said_in} names {name}, {why}: delete the reference, or name "
                 f"{records(repo)}"
                 for start, name, why in _dead(text)
                 if (number := numbers[text.count("\n", 0, start)]) in new
             ]
+            if block.title:
+                continue
             unmet = _unmet(root, repo, text)
             if unmet is None:
                 continue
@@ -243,7 +260,21 @@ def _file_blocks(file: Path, path: str) -> list[Block]:
     ]
     if path.endswith(suppressions.PYTHON) or suppressions.python_script(file):
         blocks += _docstrings(file)
+    elif path.endswith(suppressions.SCRIPT) and ".test." in Path(path).name:
+        blocks += _titles(file)
     return blocks
+
+
+def _titles(file: Path) -> list[Block]:
+    try:
+        source = file.read_text(errors="ignore")
+    except OSError:
+        return []
+    found: list[Block] = []
+    for title in _TITLE.finditer(source):
+        first = source.count("\n", 0, title.start(1)) + 1
+        found.append(Block(list(enumerate(title.group(1).split("\n"), start=first)), title=True))
+    return found
 
 
 def _docstrings(file: Path) -> list[Block]:

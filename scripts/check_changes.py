@@ -6,15 +6,16 @@ words say "user", not "rep".
 Older files break both in places, so a change fails only when it makes a file, function or guide
 cross its limit or grow further past it, adds a line that says "rep", adds words a user reads that
 name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its rule
-and say why (`suppressions`), adds a comment naming a Linear issue or a spec's code, or excusing a
-stopgap with no record of why it stays (`workaround_comments`), changes a prompt's words without
-recording them in its sources file (`prompt_sources`), edits or deletes a migration the base holds,
-loosens an enforced boundary without an ADR (`boundary_moves`), says a phrase `glossary_words.json`
-avoids (`glossary_words`), points into the gitignored `.scratch/` (`scratch_links`), or adds a
-desktop comment line past 100 characters (`comment_width`). It also fails a change that raises the
-total of desktop/page-effects.json or leaves a line there for a file that is gone, so page code's
-effects only go down. The base is where this branch left `origin/main` (CI's PR checkout, fetched
-two deep, uses the merge commit's first parent); uncommitted and untracked files count as changes.
+and say why (`suppressions`), adds a comment or desktop test title naming a Linear issue or a spec's
+code, or a comment excusing a stopgap or telling history with no record of why it stays
+(`workaround_comments`), changes a prompt's words without recording them in its sources file
+(`prompt_sources`), edits or deletes a migration the base holds, loosens an enforced boundary
+without an ADR (`boundary_moves`), says a phrase `glossary_words.json` avoids (`glossary_words`),
+points into the gitignored `.scratch/` (`scratch_links`), or adds a desktop comment line past 100
+characters (`comment_width`). It also fails a change that raises the total of
+desktop/page-effects.json or leaves a line there for a file that is gone, so page code's effects
+only go down. The base is where this branch left `origin/main` (CI's PR checkout, fetched two deep,
+uses the merge commit's first parent); uncommitted and untracked files count as changes.
 """
 
 from __future__ import annotations

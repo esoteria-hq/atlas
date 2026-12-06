@@ -1,5 +1,6 @@
-"""check_changes fails an added comment or docstring that names a Linear issue or a spec's code, or
-that excuses a stopgap or tells history without naming the record that says why it stays."""
+"""check_changes fails an added comment, docstring or desktop test title that names a Linear issue
+or a spec's code, and a comment or docstring that excuses a stopgap or tells history without
+naming the record that says why it stays."""
 
 from pathlib import Path
 
@@ -318,6 +319,7 @@ def test_an_added_comment_naming_a_linear_issue_or_a_spec_code_fails(tmp_path: P
     ]
     assert [problem.split("a comment names ")[1].split(",")[0] for problem in found[2:]] == [
         "RULINGS-AREAS",
+        "S-5",
         "REDESIGN-R5",
         "A-KEYS-7",
         "P-R202",
@@ -339,6 +341,66 @@ def test_an_added_comment_naming_a_linear_issue_or_a_spec_code_fails(tmp_path: P
     ]
 
 
+def test_an_added_comment_naming_a_specs_section_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "desktop/src/renderer/app/work/WorkPage.tsx",
+        "  // A-R4, A-R23: day one is a page with no need, nothing noticed, nothing on the board\n"
+        "    // M-20: a picture whose bytes fail wears its kind's 28 px glyph.\n"
+        "// that acts in another app, goes into the box (S-6).\n"
+        "      // R194: hover never moves the light (the black key, the say line and a spoken yes\n"
+        "// The shadow tokens are a closed set (R44):\n"
+        "// A list tile's waiting room is the peek's inset (M-22b); the site's state (C3-1).\n",
+    )
+    found = problems(tmp_path) or []
+    assert [problem.split("a comment names ")[1].split(",")[0] for problem in found] == [
+        "A-R4",
+        "A-R23",
+        "M-20",
+        "S-6",
+        "R194",
+        "R44",
+        "M-22b",
+        "C3-1",
+    ]
+    assert found[0] == f"desktop/src/renderer/app/work/WorkPage.tsx:1: {dead('A-R4', SPEC_CODE)}"
+
+
+def test_a_desktop_test_title_naming_a_spec_code_or_a_linear_issue_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "desktop/tests/renderer/app-menu.test.ts",
+        'describe("one phrase for out of reach (P-R202)", () => {\n'
+        '  it("lists Documents after Routines, with no key (R45)", () => {});\n'
+        "  it(\n"
+        '    "R97: prints only stats above zero, and none when all are zero",\n'
+        "    async () => {},\n"
+        "  );\n"
+        '  it.each([1])("a Finding opened low on the page, %s (R20, ESO-101)", () => {});\n'
+        '  it("reads a file an older app wrote as kept", () => {});\n'
+        "});\n"
+        'const NOTE = "a string (R45)";\n',
+    )
+    write(tmp_path, "desktop/src/a.ts", 'it("a call outside a test file (R45)");\n')
+    found = problems(tmp_path) or []
+    assert where(found) == [
+        ["desktop/tests/renderer/app-menu.test.ts", "1"],
+        ["desktop/tests/renderer/app-menu.test.ts", "2"],
+        ["desktop/tests/renderer/app-menu.test.ts", "4"],
+        ["desktop/tests/renderer/app-menu.test.ts", "7"],
+        ["desktop/tests/renderer/app-menu.test.ts", "7"],
+    ]
+    assert found[0] == (
+        "desktop/tests/renderer/app-menu.test.ts:1: a test title names P-R202, "
+        f"{SPEC_CODE}: delete the reference, or name {RECORDS}"
+    )
+    assert "a test title names ESO-101, a Linear issue" in found[4]
+
+
 def test_codes_that_are_no_spec_old_lines_and_strings_pass(tmp_path: Path) -> None:
     repo_on_main(tmp_path, {"atlas/old.py": "# Read once (ESO-308, FIX-SPEC-PILL P8).\n"})
     on_github(tmp_path)
@@ -349,7 +411,7 @@ def test_codes_that_are_no_spec_old_lines_and_strings_pass(tmp_path: Path) -> No
         '# Its short reference in its app ("ENG-412", "atlas#12", "1042").\n'
         "# The spec's variable names, in its order (SEP-1865 draft as kept on 2026-11-10).\n"
         "# A domain search asks 10 at most, Tomba's own default.\n"
-        "# Files go to R2 (R31, P8, V7, N4, S24).\n"
+        "# A vendor's W-9 or I-9, grades K-12, row N-1, a P-256 key, SHA-256 (P8, V7, N4, S24).\n"
         'NOTE = "see ESO-12"\n'
         'SAID = """A string: ESO-12, FIX-SPEC-R6."""\n',
     )
@@ -442,6 +504,8 @@ def test_history_words_in_another_sense_and_a_port_note_on_the_first_lines_pass(
         "/** The capsule window as a verify run drives it. */\n"
         "// The static AppImage runtime: the legacy one needs libfuse2.\n"
         "// Computer use, deep research and OpenAI's legacy completions take no tools.\n"
+        "/** A build this old must update, so no computer runs an old Atlas for long. */\n"
+        "// A run id (`2026-11-08-06-06-54-11338`, as `$V up` prints it) counts as proof.\n"
         "// A step stored before its tool was renamed (docs/adr/2026-10-01-renames.md).\n",
     )
     write(
