@@ -16,11 +16,12 @@ from datetime import datetime
 from atlas.approvals import approvals
 from atlas.approvals.approvals import DecidedBy
 from atlas.authority import AuthorityChanged
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import action_reviews, auto_review_blocks, auto_review_rules
 from atlas.store.approvals import Card, JsonObject, find_card, heard
 from atlas.store.auto_review_blocks import Decision
 from atlas.store.mac_app_grants import MAC_APP_CARD
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD, works_a_screen
+from atlas.tools.auto_review_calls import works_a_screen
 
 # What the work hears of its allowed card, beside the card in its Task note.
 RETRY_NOW = (

@@ -52,7 +52,7 @@ function AllDocuments() {
     );
 
   return (
-    <Page title="Documents" icon="doc" measure="read" line={line}>
+    <Page title="Documents" measure="read" line={line}>
       {failedRead ? (
         <ReadFailed what="your documents" busy={documents.isFetching} onRetry={retry} />
       ) : empty ? (

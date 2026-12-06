@@ -33,7 +33,7 @@ import { bringOpenedIntoView } from "../shell/open-in-view";
 import { addedRecord, noteAdded } from "./added-here";
 import type { Area } from "./areas";
 import { asSentence } from "./next-moves";
-import { COVER_AT_REST, GRID } from "./StartGallery";
+import { COVER_AT_REST, GRID } from "../make";
 import { MOST_SUBJECT_FACES } from "./starter-subject";
 import { ADD_ROUTINE, NOT_NOW, SECTION, TUNE } from "./work-words";
 

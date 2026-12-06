@@ -259,7 +259,7 @@ class _Saving:
         except OSError:
             logger.exception("couldn't save %s", label)
             return None
-        return f"saved/{saved.name}.txt"
+        return saved_results.saved_path(saved.name)
 
     def field(self, label: str, text: str) -> str:
         """`text` whole up to FIELD_CHARS, else as a line."""

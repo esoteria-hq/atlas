@@ -13,13 +13,14 @@ from atlas.store.approvals import JsonObject
 from atlas.store.comebacks import text_sent, was_sent
 from atlas.store.lifecycles import APPROVALS
 from atlas.store.question_steps import SEND_TO_USER
+from atlas.store.sessions import shown as _shown
 from atlas.tool_names import current_name
 
 JOB = "skill.review"
 
 type Where = Literal["chat", "compose", "card_discussion"]
 
-_SHOWN = "((m.active = 1 OR m.compacted = 1) AND m.summary = 0)"
+_SHOWN = _shown("m")
 
 
 type Mark = Literal[
