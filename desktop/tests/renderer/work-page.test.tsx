@@ -233,13 +233,18 @@ it("draws the work on the left and Start something at the head of the right colu
   expect(within(main()).queryByRole("button", { name: /^All \d+$/ })).toBeNull();
 });
 
-it("on day one draws Start something across the page in the left column's place, as a grid the arrows walk", async () => {
+it("on day one draws Start something across the page under the work, as a grid the arrows walk", async () => {
   const { user } = await open(engineWith(), "Sales");
   await waitFor(() => expect(document.activeElement).toBe(box()));
   const gallery = must(main().querySelector<HTMLElement>("[data-start-gallery]"));
-  // No right column: the starts stand where the work would be, the page's whole width.
+  // No right column: the starts take a row of their own under the work, the page's whole width.
   expect(main().querySelector("[data-area-side]")).toBeNull();
-  expect(must(main().querySelector("[data-area-work]")).contains(gallery)).toBe(true);
+  const wide = must(main().querySelector("[data-area-wide]"));
+  expect(wide.contains(gallery)).toBe(true);
+  expect(wide).toHaveClass("grow", "basis-full");
+  expect(must(main().querySelector("[data-area-work]")).compareDocumentPosition(wide)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
   const list = within(gallery).getByRole("list", { name: "What Atlas does here" });
   expect(list).toHaveClass("grid");
   const [first, second] = within(list).getAllByRole("button");

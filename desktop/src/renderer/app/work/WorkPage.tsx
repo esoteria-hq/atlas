@@ -11,9 +11,9 @@
 // the right column is one list the arrows walk. No dot light: a card lit here carries Work's own
 // marker (components/lit-card.ts). Day one (nothing needed, noticed, on the board or done) arrives
 // with focus in the box (A-R4), and its right column, which holds only `Start something` then,
-// stands in the left column's place across the page, its starts a grid the arrows walk. States:
-// first run, loading, a failed read of what needs the user, out of reach (the box and the start
-// keys wait; every row stays readable).
+// takes a row of its own under the work, across the page, its starts a grid the arrows walk.
+// States: first run, loading, a failed read of what needs the user, out of reach (the box and the
+// start keys wait; every row stays readable).
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +30,7 @@ import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView, wholeInView } from "../../lib/scroll-into-view";
 import { nextFrame } from "../../lib/timers";
 import { useGridColumns } from "../../lib/use-columns";
+import { cn } from "../../lib/utils";
 import { useSomethingLit } from "../../store/lit-card";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
@@ -366,39 +367,41 @@ function AreaPage({ area }: { area: Area }) {
               </HomeSection>
             </div>
           )}
-          {dayOne && (
-            <div ref={wideRef} onKeyDown={wideKeys} onFocus={wideFocus}>
-              {gallery(true)}
-            </div>
+        </div>
+        {/* One place in the page for Start something, so its kind and Find survive day one ending:
+            on day one the column takes a row of its own, the page's whole width, under the work. */}
+        <div
+          ref={dayOne ? wideRef : sideRef}
+          onKeyDown={dayOne ? wideKeys : sideKeys}
+          onFocus={dayOne ? wideFocus : sideFocus}
+          {...(dayOne ? { "data-area-wide": "" } : { "data-area-side": "" })}
+          className={cn(
+            "flex min-w-0 flex-col gap-5",
+            dayOne ? "grow basis-full" : "flex-[1_1_300px]",
+          )}
+        >
+          {gallery(dayOne)}
+          {!dayOne && (
+            <>
+              <TodaySide meetings={shelves.today} now={boardReads.now} />
+              <AppsSide
+                id="channels"
+                label={SHELF.channels}
+                apps={shelves.channels}
+                offline={offline}
+                now={boardReads.now}
+              />
+              <AppsSide
+                id="moneyApps"
+                label={SHELF.moneyApps}
+                apps={shelves.moneyApps}
+                offline={offline}
+                now={boardReads.now}
+              />
+              <RoutinesSide routines={shelves.routines} now={boardReads.now} />
+            </>
           )}
         </div>
-        {dayOne ? null : (
-          <div
-            ref={sideRef}
-            onKeyDown={sideKeys}
-            onFocus={sideFocus}
-            data-area-side=""
-            className="flex min-w-0 flex-[1_1_300px] flex-col gap-5"
-          >
-            {gallery(false)}
-            <TodaySide meetings={shelves.today} now={boardReads.now} />
-            <AppsSide
-              id="channels"
-              label={SHELF.channels}
-              apps={shelves.channels}
-              offline={offline}
-              now={boardReads.now}
-            />
-            <AppsSide
-              id="moneyApps"
-              label={SHELF.moneyApps}
-              apps={shelves.moneyApps}
-              offline={offline}
-              now={boardReads.now}
-            />
-            <RoutinesSide routines={shelves.routines} now={boardReads.now} />
-          </div>
-        )}
       </div>
     </Page>
   );
