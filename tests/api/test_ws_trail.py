@@ -391,7 +391,9 @@ def test_briefs_and_files_are_made_and_a_brief_being_written_leads(rpc: Rpc, dat
     written = seed.brief(
         database, "Two renewals need you", now=NOW - 2 * HOUR, body="# Brief\n*Acme* **first**."
     )
-    writing = seed.brief(database, "Tomorrow", now=NOW - 5 * HOUR, body="", status="running")
+    writing = seed.brief(
+        database, "Tomorrow", now=NOW - 5 * HOUR, body="", status="running", held_until=NOW + HOUR
+    )
     file_id = seed.published(database, session, "territory.pdf", now=NOW - HOUR)
 
     page = trail(rpc)

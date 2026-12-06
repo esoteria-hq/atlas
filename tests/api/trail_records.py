@@ -6,6 +6,7 @@ from typing import Any
 
 from atlas.memory import log
 from atlas.store import action_reviews, approvals, card_worth, rolodex_readings, tasks
+from atlas.store.db import transaction
 from atlas.store.sessions import create_session, set_title
 from atlas.store.worth import Worth
 from tests.api.rolodex_page_seeds import page
@@ -32,18 +33,23 @@ def ran(
     result: str = "",
     status: tasks.TaskStatus = "completed",
     trigger: str = "chat",
+    held_until: float | None = None,
 ) -> tasks.Task:
-    """A task the session ran, finished `status` at `now`."""
-    task = tasks.begin(
-        database,
-        session_id=session_id,
-        message_id=0,
-        instruction=instruction,
-        trigger=trigger,
-        toolset=trigger,
-        owner="test",
-        now=now,
-    )
+    """A task the session ran, finished `status` at `now`; one left running holds its lease until
+    `held_until`, so the engine's clock never finds it lost."""
+    with transaction(database):
+        task = tasks.begin(
+            database,
+            session_id=session_id,
+            message_id=0,
+            instruction=instruction,
+            trigger=trigger,
+            toolset=trigger,
+            owner="test",
+            now=now,
+        )
+        if held_until is not None:
+            database.execute("UPDATE tasks SET lease_until=? WHERE id=?", (held_until, task.id))
     if status not in ("running", "ready"):
         tasks.finish(database, task, status, now=now, result=result)
     return task
@@ -119,10 +125,25 @@ def routine_run(
 
 
 def brief(
-    database: sqlite3.Connection, title: str, *, now: float, body: str, status: Any = "completed"
+    database: sqlite3.Connection,
+    title: str,
+    *,
+    now: float,
+    body: str,
+    status: Any = "completed",
+    held_until: float | None = None,
 ) -> str:
     session_id = chat(database, None, now=now, source="job")
-    task = ran(database, session_id, "Brief", now=now, result=body, status=status, trigger="job")
+    task = ran(
+        database,
+        session_id,
+        "Brief",
+        now=now,
+        result=body,
+        status=status,
+        trigger="job",
+        held_until=held_until,
+    )
     brief_id = uuid.uuid4().hex
     database.execute(
         "INSERT INTO briefs (id, kind, occurrence, for_date, title, created_at, task_id, skill_id,"
