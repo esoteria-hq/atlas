@@ -25,14 +25,17 @@ import { basename, dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bubblewrap, realBubblewrap } from "../../src/main/coding-jobs/bubblewrap";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
-import { linuxBoxArgs, linuxJobBox, realLook } from "../../src/main/coding-jobs/linux-box";
+import { inBox } from "../../src/main/coding-jobs/job-box";
+import { linuxJobBox } from "../../src/main/coding-jobs/linux-box";
 import { projectGit } from "../../src/main/coding-jobs/side-copy";
+import { boxShellOf } from "../../src/main/mac-commands/shell";
 import { JOB, START, stopRunners, testComputer, until } from "./coding-jobs-mac";
 import { stillRunning } from "./processes";
 
 const found = process.platform === "linux" ? bubblewrap(realBubblewrap)() : null;
 const BWRAP = found && "bwrap" in found ? found.bwrap : "";
 const usable = BWRAP !== "";
+const boxShell = boxShellOf("linux");
 
 describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 30_000 }, () => {
   if (!usable) return;
@@ -106,8 +109,8 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
   const admin = git(repo, "rev-parse", "--absolute-git-dir");
   const side = { folder: checkout, name: "billing", common, base: "", into: null, admin };
 
-  /** The command line the app runs `shell` in, in the job's box. */
-  const inTheBox = (shell: string[]) => {
+  /** The command line the app runs `command` in, in the job's box. */
+  const inTheBox = (command: string) => {
     const box = linuxJobBox(
       {
         home,
@@ -123,15 +126,14 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
       },
       () => ({ bwrap: BWRAP }),
     );
-    const made = box.around({
+    const job = {
       folder,
       temp: ownTemp,
-      agent: "atlas",
+      agent: "atlas" as const,
       project: projectGit(side),
       path: `${tools}:/usr/bin:/bin`,
-    });
-    if ("refused" in made) throw new Error(made.refused);
-    return { program: made.program, args: [...made.args, ...shell] };
+    };
+    return inBox(box, job, boxShell(command));
   };
   const env = {
     HOME: home,
@@ -146,12 +148,12 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     GIT_COMMITTER_EMAIL: "dana@example.com",
   };
   const boxed = (command: string) => {
-    const { program, args } = inTheBox(["/bin/bash", "--noprofile", "--norc", "-c", command]);
+    const { program, args } = inTheBox(command);
     return spawnSync(program, args, { cwd: repo, encoding: "utf8", env, timeout: 20_000 });
   };
   /** `boxed`, leaving the test's own servers free to answer meanwhile. */
   const boxedAsync = async (command: string) => {
-    const { program, args } = inTheBox(["/bin/bash", "--noprofile", "--norc", "-c", command]);
+    const { program, args } = inTheBox(command);
     const child = spawn(program, args, { cwd: repo, env, timeout: 20_000 });
     let stdout = "";
     let stderr = "";
@@ -425,13 +427,9 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
 
   it("leaves nothing it started running once its box is killed, a process that left its session too", async () => {
     const marker = `atlas-box-stray-${process.pid}`;
-    const { program: boxProgram, args: boxArgs } = inTheBox([
-      "/bin/bash",
-      "--noprofile",
-      "--norc",
-      "-c",
+    const { program: boxProgram, args: boxArgs } = inTheBox(
       `setsid bash -c 'exec -a ${marker} sleep 300' & sleep 300`,
-    ]);
+    );
     const box = spawn(boxProgram, boxArgs, { cwd: repo, env, detached: true, stdio: "ignore" });
     const running = () => spawnSync("pgrep", ["-f", marker], { encoding: "utf8" }).stdout.trim();
     for (let waited = 0; running() === "" && waited < 5_000; waited += 50) {
@@ -474,37 +472,28 @@ describe.runIf(usable)("a coding job's box with a stand-in HOME", { timeout: 30_
   mkdirSync(join(folder, "state"));
   const path = `${accountTools}:/usr/bin:/bin`;
 
-  const boxed = (command: string) =>
-    spawnSync(
-      BWRAP,
-      [
-        ...linuxBoxArgs(
-          {
-            folder,
-            home,
-            accountHome,
-            atlasFolders: [join(home, ".config", "Atlas"), join(home, ".atlas")],
-            programs: [],
-            ownTemp,
-            agent: "atlas",
-            project: null,
-            path,
-          },
-          realLook,
-        ),
-        "/bin/bash",
-        "--noprofile",
-        "--norc",
-        "-c",
-        command,
-      ],
-      {
-        cwd: join(folder, "repo"),
-        encoding: "utf8",
-        env: { HOME: home, PATH: path },
-        timeout: 20_000,
-      },
-    );
+  const box = linuxJobBox(
+    {
+      home,
+      accountHome,
+      atlasFolders: [join(home, ".config", "Atlas"), join(home, ".atlas")],
+      programs: [],
+      filter: join(home, ".config", "Atlas", "coding-job-filter"),
+      arch: process.arch,
+    },
+    () => ({ bwrap: BWRAP }),
+  );
+  mkdirSync(join(home, ".config", "Atlas"), { recursive: true });
+  const boxed = (command: string) => {
+    const job = { folder, temp: ownTemp, agent: "atlas" as const, project: null, path };
+    const { program, args } = inBox(box, job, boxShell(command));
+    return spawnSync(program, args, {
+      cwd: join(folder, "repo"),
+      encoding: "utf8",
+      env: { HOME: home, PATH: path },
+      timeout: 20_000,
+    });
+  };
 
   afterAll(() => {
     rmSync(accountHome, { recursive: true, force: true });
