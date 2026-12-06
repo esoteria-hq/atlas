@@ -7,10 +7,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 import type { FilesChangeParams } from "../../src/contract/generated";
 import { TestMac } from "./anywhere-mac";
 import { ON_WINDOWS } from "./posix-only";
@@ -20,10 +21,14 @@ const AS_ROOT = process.getuid?.() === 0;
 
 const made: TestMac[] = [];
 
-/** A Mac for one test. */
+/** A Mac for one test, its home and drives removed when the test ends. A test that locks a folder
+ * unlocks it before it ends, so they can be. */
 const aMac = (): TestMac => {
   const mac = new TestMac();
   made.push(mac);
+  onTestFinished(() => {
+    for (const path of [mac.home, mac.volumes]) rmSync(path, { recursive: true, force: true });
+  });
   return mac;
 };
 
