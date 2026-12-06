@@ -26,12 +26,12 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
 - A chat started from an area page says so: `session.create {area, starter}` (one of the five
   work areas, `atlas.work_areas.WorkArea`, and the start's skill id). The live session holds them
   until the chat's first message stores it, and `prompt.submit` writes them into the new
-  `sessions` row in that same transaction (`store.sessions.started_from`): before then the chat is
+  `sessions` row in that same transaction (`store.chat_areas.started_from`): before then the chat is
   the live session alone, so nothing can be lost that the chat keeps. Each is kept the first time
   it is given and never changed (`chat_lifecycles.WORK_AREAS` moves only from unset), so a
   `session.create` sent again under its key with another area changes nothing. What the chat
   holds reads the area through its session, a Subagent's through its chat's
-  (`store.sessions.areas`), and every listing of it sends `area`, null for none: `task.list`'s
+  (`store.chat_areas.areas`), and every listing of it sends `area`, null for none: `task.list`'s
   tasks, approval and execution cards, `artifact.list`, `document.list`, `campaign.list`,
   `session.list` and the Trail's cards, files and drafts.
 

@@ -94,8 +94,9 @@ Meetings carry no stake, and pre/post/morning brief amounts are null. `worth.tal
 compatibility interface, while routine figures and the new breakdown read canonical benefits.
 
 `financial.summary {month?, area?}` with a work area answers only that area's money: the
-benefits whose cards are in it, by a card's own area or else its chat's (`financial.outcomes_in`), their breakdowns, what of them is
-in play, and the month's realization of them alone. A benefit behind cards of two areas counts in
+benefits whose cards are in it, by a card's own area or else its chat's
+(`store.financial.placed`), their breakdowns, what of them is in play, and the month's realization
+of them alone. A benefit behind cards of two areas counts in
 the first in `WorkArea`'s order, so the areas never count one benefit twice; one behind cards of
 no area counts in none. Without `area` the answer is the whole profile's, as before.
 For assessed cards, `approval.value` corrects additional conditional benefit, with user provenance;
