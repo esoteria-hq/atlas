@@ -72,13 +72,7 @@ class GeminiTransport(OpenAITransport):
             raise ModelNotSetUp(_NOT_SET_UP, cause=missing_key(self._api))
         body = _body(request)
         scope = f"{self._profile}:{request.cache_scope}"
-        try:
-            reservation = allowances.reserve(
-                self.estimated_cost(request),
-                profile=allowances.of_profile(self._database, self._clock),
-            )
-        except allowances.AllowanceExceeded as error:
-            raise ModelError(str(error)) from error
+        reservation = self._reserve(self.estimated_cost(request))
         text, usage, first_token, actual, traced = "", Usage(), None, 0.0, None
         ending: traces.CallStatus = "cut"
         failure: tuple[int | None, str | None, str] | None = None

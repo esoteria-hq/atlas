@@ -320,13 +320,7 @@ class OpenAITransport:
         read = openai.Timeout(
             limits.longest + policy.model_connect_seconds, connect=policy.model_connect_seconds
         )
-        try:
-            reservation = allowances.reserve(
-                self.estimated_cost(request, tokens),
-                profile=allowances.of_profile(self._database, self._clock),
-            )
-        except allowances.AllowanceExceeded as error:
-            raise ModelError(str(error)) from error
+        reservation = self._reserve(self.estimated_cost(request, tokens))
         actual, sent, traced = None, False, None
         reply = ModelReply(self.model, text="")
         first_token: float | None = None
@@ -410,6 +404,16 @@ class OpenAITransport:
                 error=failure,
             )
         raise cut_off(failure)
+
+    def _reserve(self, cost: float) -> tuple[allowances.ExecutionAllowance, str] | None:
+        """Hold `cost` against the run's allowance, else the profile's, stamped by this transport's
+        clock; a ModelError when the allowance can't take it."""
+        try:
+            return allowances.reserve(
+                cost, profile=allowances.of_profile(self._database, self._clock)
+            )
+        except allowances.AllowanceExceeded as error:
+            raise ModelError(str(error)) from error
 
     def _limits(self, policy: config.ExecutionPolicy) -> Limits:
         return Limits.of(
