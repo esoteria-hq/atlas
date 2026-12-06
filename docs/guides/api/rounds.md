@@ -13,7 +13,7 @@ grant no authority. Their inherited tools add only safe card communication (`Pub
 when originating in chat/Compose. Obsolete or revoked source investigations stop without marking
 the unfinished goal as explicitly cancelled by the user.
 
-Rounds (`api/rounds.py`, `.scratch/proactive-rounds/spec.md`): with `create_app(own_work={"rounds"})`
+Rounds (`api/rounds.py`): with `create_app(own_work={"rounds"})`
 (the production CLI; tests opt in) a step of each pass starts a round each slot of the user's
 day (`proactivity.rounds`: every 60 minutes from 8 to 20 by default) on the user's saved time zone;
 before one is saved (a new profile whose desktop hasn't said it yet) no slot is taken or skipped,

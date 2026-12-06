@@ -126,7 +126,7 @@ permitted enabled folders and names missing coverage in optional `incomplete_fol
 checks omit paths whose location is unknown and name them in `unknown_paths`, rather than saying
 gone. Exact fetch/scope requests recheck their current permission before sending bytes; sibling
 folder denial does not block a permitted file. Older Devices may still refuse whole reads as
-`no_permission`. See `.scratch/reading-improvements/spec.md`.
+`no_permission`.
 `filter.ts` is Filter 1 by where a file really is, so Desktop and Documents kept in iCloud Drive
 go by their own switches; every ask applies it through `files.ts`'s `look`, one place. Files'
 folder names, for main's refusals and On this Mac, are `src/shared/mac-folders.ts`.
@@ -376,7 +376,7 @@ gets focus, and main opens Files' folders again then. Renderer tests drive it th
 `FakeComputer`'s `macApps` (none unless a test adds them), `macRefuses`, `allowMac`, `addFiles`,
 `macFolderRefuses` and `macFoldersOff`.
 
-The Mac route (`.scratch/route-through-mac/spec.md`) starts with `src/main/mac-route/frames.ts`,
+The Mac route starts with `src/main/mac-route/frames.ts`,
 the codec for the tunnel frames the cloud computer and this Mac exchange through the engine
 unread (`docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md`); it and the cloud
 computer's `tunnel_frames.py` both pass `cloud_computer/tests/tunnel_frames.json`
@@ -417,7 +417,7 @@ checked by hand that private browser windows are skipped (decided 2026-12-03). W
 no Accessibility, so the helper's grants read true there and nothing waits. The rest of this
 section holds for both.
 
-`main/glances/` (`.scratch/glances/spec.md`): while this Mac's Glances switch (`mac_glances`,
+`main/glances/`: while this Mac's Glances switch (`mac_glances`,
 on unless the user turns it off in Settings › Privacy › On this Mac, through
 `settings/MacPermissions.tsx`; `window.atlas.mac.glances`/`switchGlances`, kept in device.json by
 `device/index.ts`; a new Mac starts with it on, and one kept before gets it switched on once,

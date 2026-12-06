@@ -136,8 +136,7 @@ loads its bounded content, so Skills polling cannot resend every retained screen
 
 ## Automatic routines (2026-10-13)
 
-See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md` and
-`.scratch/atlas-self-scheduling/spec.md`. `UpdateRoutine` with a goal saves goal-bounded future
+See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`. `UpdateRoutine` with a goal saves goal-bounded future
 work through the shared engine tool port from chat, Compose, routines, events and narrowed
 subagents. RequestScope and ownership fences still apply; model arguments cannot select an
 authority source. A run moves its own goal's next check with `UpdateRoutine` update and ends the goal
@@ -156,7 +155,7 @@ run added or changed) is tied to it (`open_item_routines`). Resolving the item s
 routines through the Stop path, records the resolution on each tie and names them in the result;
 a routine the user made or turned into their own goal by a material edit is never stopped that
 way, nor one still serving another open item. A tied routine's own run that resolves the item ends
-the routine and finishes (`.scratch/proactive-rounds/issues/05-closing-an-item-stops-its-routines.md`).
+the routine and finishes.
 Documents' reads (briefs, chat documents, routine reports, each for its window) are in
 `docs/guides/engine/documents.md`. Brief settings use the same pause/resume controls. Explicitly requested brief editions and rewrites
 keep independent future-work authority; disabling automatic briefs does not cancel those goals.
