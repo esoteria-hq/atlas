@@ -45,11 +45,11 @@ rules do. The Linux box is shaped around that.
   No folder is bound back that is off-limits or holds an off-limits place (`offLimitsOn`,
   Atlas's own folders and the coding jobs' folder among them), or is the home folder or above it.
   A secret place just inside a folder bound back (`~/.cache/.aws`) is hidden again: a folder by an
-  empty throwaway folder, a file by `/dev/null`. Linux's own secret places, which the shared list
-  names only by their Mac places, keep a tool or cache folder from bringing one in:
-  `~/.local/share/keyrings`, `~/.mozilla`, `~/.config/google-chrome`, `~/.config/chromium`,
-  `~/.config/BraveSoftware`, `~/.config/microsoft-edge`, `~/.config/1Password`,
-  `~/.config/Bitwarden`, `~/.pki`.
+  empty throwaway folder, a file by `/dev/null`. Linux's own secret places are on the shared list
+  (`atlas/devices/off_limits.json`) since 2026-12-06, so they keep a tool or cache folder from
+  bringing one in too: `~/.local/share/keyrings`, `~/.local/share/kwalletd`, `~/.mozilla`,
+  `~/.thunderbird`, the Chromium browsers' folders in `~/.config`, `~/.config/1Password`,
+  `~/.config/Bitwarden`, `~/.config/keepassxc`, `~/.pki`.
 - **The system's shared places are hidden too.** `/tmp` and `/var/tmp` are fresh throwaway folders
   with the job's own temporary folder bound back writable. `/run` is a throwaway folder, which
   hides the user's session in `/run/user/<uid>` (an SSH or GPG agent's socket, D-Bus, rootless
