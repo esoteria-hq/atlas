@@ -555,8 +555,8 @@ def _chats(model: FakeOpenAI, address: str, issue: str) -> None:
                 "account": address,
                 "to": ["priya@acme.com"],
                 "subject": "Acme pilot: next steps",
-                "body": "Hi Priya,\n\nThe pilot plan is attached. Kickoff invite to follow."
-                "\n\nDana",
+                "body": "Hi Priya,\n\nThe pilot plan is in our shared Acme folder. Kickoff invite"
+                " to follow.\n\nDana",
             },
         ),
         ToolCall(
