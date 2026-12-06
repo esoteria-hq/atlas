@@ -77,7 +77,8 @@ it("Needs you says it may be out of date once the set-aside cards' reads keep fa
     params.set_aside
       ? exchange.refuse({ code: -32603, message: "Temporary read failure." })
       : good(params, exchange);
-  const stale = () => screen.queryByText("This may be out of date.");
+  const stale = () =>
+    screen.queryByText("This may be out of date. Atlas will refresh it when it can.");
   await pass(20_000);
   expect(stale()).not.toBeInTheDocument();
   await pass(15_000);
