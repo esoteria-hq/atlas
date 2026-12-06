@@ -186,7 +186,8 @@ card the project's name alone. The approval card has a Folder line. The desktop 
 and makes the side copy (`desktop/src/main/coding-jobs/side-copy.ts`), its box writes all of the
 project's git folder but its settings, hooks, `info/`, submodules' git folders, alternates, each
 worktree's pointer files and lock, the folders above those, the user's checkout's `HEAD` and
-`index` and other worktrees' (`box.ts`, `projectGitRules`), so any git command works there; the
+`index` and other worktrees' and `packed-refs` (`box.ts`, `projectGitRules`), so git works there
+as anywhere but deleting a branch or tag, `git pack-refs` and `git gc`, as in a Linux box; the
 end's `not_pushed` says where the branch is when nothing opened a pull request, and
 `pushed_users_commits` how many of the user's own commits the branch's first push took to the
 origin, which the end's notice tells the model (`harness/coding_job_news.py`) and `get` shows

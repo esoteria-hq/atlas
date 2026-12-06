@@ -131,11 +131,13 @@ _IN_THE_PROJECT = (
     " project has a remote, opening its pull request from your summary when that is on GitHub;"
     " you have no sign-in here."
     + _HOW_IT_GOES
-    + " The project's git data is shared with the user's own checkout: any git command works here"
-    " (stash, tag, other branches, rebase{gc}), and the branches, tags and stashes you see are the"
-    " user's too. A branch the user or another job has checked out can't move. The project's own"
-    " settings, hooks and info/ stay the user's, so git remote add fails and git branch -m renames"
-    " the branch but reports an error; git checkout -b makes a new branch cleanly.{linux}"
+    + " The project's git data is shared with the user's own checkout: git works here as anywhere"
+    " (stash, tag, other branches, rebase), and the branches, tags and stashes you see are the"
+    " user's too. A branch the user or another job has checked out can't move. Deleting a branch"
+    " or tag, git pack-refs and git gc fail: the project's packed refs can't be rewritten here."
+    " The project's own settings, hooks and info/ stay the user's, so git remote add fails and git"
+    " branch -m renames the branch but reports an error; git checkout -b makes a new branch"
+    " cleanly.{linux}"
 )
 # Where a job's full transcript was written, and how it is read.
 _DUMPED = (
@@ -143,12 +145,10 @@ _DUMPED = (
     " machineId (JSONL, the coding agent's own events, one a line; its final report is near the"
     " end). A command on it is refused, as anything in the job's folder."
 )
-# What git can't do in a Linux box, where the project's packed-refs file can't be rewritten.
+# What a Linux box hides of the user's own checkout.
 _ON_LINUX = (
-    " On this Linux computer, deleting a branch or tag, git pack-refs and git gc fail: the"
-    " project's packed refs can't be rewritten here. The user's own checkout shows only its git"
-    " data here, so git status there lists its files as deleted though they're untouched: run git"
-    " in this folder, never in theirs."
+    " The user's own checkout shows only its git data here, so git status there lists its files"
+    " as deleted though they're untouched: run git in this folder, never in theirs."
 )
 
 
@@ -355,9 +355,7 @@ def _brief(branch: str, place: str | InAFolder | None, platform: str) -> str:
             f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
             " Atlas's own; the user's own checkout of it stays as it is"
         )
-        in_the_project = _IN_THE_PROJECT.format(
-            gc="" if linux else ", gc", linux=_ON_LINUX if linux else ""
-        )
+        in_the_project = _IN_THE_PROJECT.format(linux=_ON_LINUX if linux else "")
         told = _BRIEF.format(computer=computer, what=what, branch=branch, browser=browser)
         return told + in_the_project
     what = "a folder of Atlas's own"
