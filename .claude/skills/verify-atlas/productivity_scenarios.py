@@ -109,8 +109,9 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
     """The next routine sentence New routine sends reads as `given`'s fields (`name`, `task`,
     `description`, `schedule`, `schedule_said`), as the model's reading of it would: the reading
     is scripted, what the composer and the engine do with it is not."""
+    read = ("name", "task", "description", "schedule", "schedule_said")
     fixture.model.reply(
-        routine_reading_reply(**given),
+        routine_reading_reply(**{field: given[field] for field in read if field in given}),
         when=lambda body: prompt_sent(body).startswith(routine_reading.INSTRUCTIONS),
     )
     return {"queued": f"the next routine sentence read as {given.get('schedule_said')}"}
