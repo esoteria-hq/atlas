@@ -364,8 +364,6 @@ def test_a_script_that_says_or_returns_too_much_gets_a_clean_answer(
 
 
 def test_a_result_within_the_limit_comes_back_whole(service: TestClient, pages: str) -> None:
-    # The worker's answer is one line; it once exited before the line left, so an answer past
-    # the pipe's 64 KB came back cut off.
     service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
 
     ran = run(service, "async (page) => 'a'.repeat(250000)")
@@ -377,8 +375,6 @@ def test_a_result_within_the_limit_comes_back_whole(service: TestClient, pages: 
 def test_a_script_that_logs_control_characters_gets_its_result_back(
     service: TestClient, pages: str
 ) -> None:
-    # A control character goes out escaped, six bytes: counted as one, the log passed what the
-    # service reads, and a result within the limit came back as too large.
     service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
 
     ran = run(
