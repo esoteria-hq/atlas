@@ -29,7 +29,7 @@
       "key": "atlas.views-off",
       "in": "localStorage",
       "owner": "src/renderer/store/views-off.ts",
-      "what": "The connections whose views the user switched off in Manage (Show its views in Atlas), by name: a JSON list of names (FIX-SPEC-R6 S35)."
+      "what": "The connections whose views the user switched off in Manage (Show its views in Atlas), by name: a JSON list of names."
     },
     {
       "key": "atlas.home.found-today",

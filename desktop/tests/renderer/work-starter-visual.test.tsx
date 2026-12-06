@@ -1,8 +1,7 @@
-// The start key (DESIGN-ROUND-START-TILES 2.1, 7.1, 7.2, 7.5; FIX-SPEC-VISUAL V-R3, V-R5, M-13;
-// RULINGS-AREAS S-36, S-43; the Work redesign): a row of the right column's list, its glyph at 22
-// px in a chalk seat, its title and sentence, its subject or its app's 24 px seat at its right end;
-// no peek of what it made (C4), only when; its sentence at rest, never waiting on hover or focus,
-// and in its accessible description; the pin key on focus as on hover.
+// The start key: a row of the right column's list, its glyph at 22 px in a chalk seat, its title
+// and sentence, its subject or its app's 24 px seat at its right end; no peek of what it made, only
+// when; its sentence at rest, never waiting on hover or focus, and in its accessible description;
+// the pin key on focus as on hover.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";

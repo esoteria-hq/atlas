@@ -52,16 +52,16 @@ engine-authored words and provider wiring, with no live-model judgment or real S
 8. `fixture evidence <path>` shows one Slack post_attempt and no successful posts. Save
    screenshots, snapshots and API reads before `down` removes the profile and container.
 
-Dynamic departure/edit proof is recorded separately.
-
 ## Boundary words and a busy list
 
-Use
-`seed-held-runs.py --connection-id <synthetic-Slack-id> --count 1`, then 2, then 0 through `exec`
-to prepare genuine waiting runs and complete them. The existing open connection card must show
-the singleton-other, multiple and zero-held sentences without reloading. Save execution.list
-and task.list after each visible result. These are synthetic task-state preconditions; they
-do not establish a provider's own reconnection behavior.
+The seeds this section names (`seed-held-runs.py`, `seed-large-cohort.py` and
+`seed-boundary-words.py`) are not committed: write the one a case needs before driving it.
+
+Use `seed-held-runs.py --connection-id <synthetic-Slack-id> --count 1`, then 2, then 0 through
+`exec` to prepare genuine waiting runs and complete them. The existing open connection card must
+show the singleton-other, multiple and zero-held sentences without reloading. Save execution.list
+and task.list after each visible result. These are synthetic task-state preconditions; they do not
+establish a provider's own reconnection behavior.
 
 `seed-large-cohort.py` adds 260 safe unsent invitation drafts. After the one setup reload,
 Discard the first Item row and observe changed visible peers before any manual read or reload.

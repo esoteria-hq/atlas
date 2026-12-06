@@ -1,6 +1,6 @@
 # What Atlas did
 
-What Atlas did is one page (its side pane was removed 2026-11-04, issue 76). Under its heading a line counts this month's actions in the user's name. It lists everything Atlas did, made and learned, newest first, with this month's doors (`N answers`, and Grow and Save once they hold money), a receipt for every row that went out or was done for the user (what went, to whom, on whose say-so), Find by words, a page ask, earlier days, the cards the user dismissed, and rows not yet seen raised until read. What Atlas is watching is said on Routines, under `Atlas's own`.
+What Atlas did is one page, with no side pane. Under its heading a line counts this month's actions in the user's name. It lists everything Atlas did, made and learned, newest first, with this month's doors (`N answers`, and Grow and Save once they hold money), a receipt for every row that went out or was done for the user (what went, to whom, on whose say-so), Find by words, a page ask, earlier days, the cards the user dismissed, and rows not yet seen raised until read. What Atlas is watching is said on Routines, under `Atlas's own`.
 
 ## Sub-features
 

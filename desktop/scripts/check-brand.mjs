@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Holds the desktop to the esoteria brand (v5): the brand audit's rules (audit/BRAND-AUDIT.md,
-// audit/FIX-SPEC-VISUAL.md section 4) as checks a run can fail. Two modes.
+// Holds the desktop to the esoteria brand (v5): the brand audit's rules as checks a run can fail.
+// Two modes.
 //
 // Source (default): reads desktop/src and the brand files the app ships.
 //   colour     every hex and rgb() colour in the renderer is a brand value; the files that hold
@@ -27,7 +27,7 @@
 // proportions, either way (S-40).
 //
 // Every rule was shown to see before it was trusted: one planted violation each, failing, then
-// passing once removed (audit/BRAND-LEDGER.md). Usage, from desktop/ or the repo root:
+// passing once removed. Usage, from desktop/ or the repo root:
 //   node scripts/check-brand.mjs [--kit <dir>] [--src <dir>]
 //   node scripts/check-brand.mjs --live http://127.0.0.1:5197/ [more urls] [--walk]
 /* global console, process, document, getComputedStyle, fetch */
@@ -71,8 +71,8 @@ const COLOUR_AS_IS = new Map([
   ["renderer/app/session/ComposerFiles.tsx", 1],
 ]);
 
-// A Canvas's own theme names success and warning hues the brand retired (green, amber, teal).
-// Listed for Fable in audit/BRAND-LEDGER.md; held as is until ruled.
+// A Canvas's own theme names success and warning hues the brand retired (green, amber, teal), held
+// as is until ruled.
 const RETIRED_AS_IS = new Set(["canvas/kit/theme.tsx"]);
 
 // No string holds an emoji or a typed star (a rating says "Rated 4.6"; Fable 2026-11-13).

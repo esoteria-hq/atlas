@@ -1,5 +1,5 @@
-// Memory in words: the memory files' sections, where each line came from and when, and what is
-// new this week.
+// Memory in words, ported from old Atlas's `MemoryData.ts`: the memory files' sections, where each
+// line came from and when, and what is new this week.
 import { SELLING_LABELS } from "../../../contract/generated";
 import type { DeviceWord } from "../../lib/platform";
 import type {

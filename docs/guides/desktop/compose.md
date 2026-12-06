@@ -215,7 +215,7 @@ behind the sheet of a card this press drafted (cobalt Grow, oxblood Save, ink wi
 three breaths then still, never started again for the same card. An answer or questions at rest,
 and a card the press did not draft, are not lit. Under a sheet the bar is the bead (P33).
 
-The press flow over another app (FIX-SPEC-PILL P17 to P26, P47, P48; FIX-SPEC-PILL-2): once the
+The press flow over another app: once the
 picture is taken the line says `Looking at {name}` (after what Atlas heard has its 600 ms), and
 the answer carries one look row (`compose/seen.ts`, `SeenRow`): an eye and the page's host or the
 app's name, never the title; when Atlas did not look, P18's sentence with `Allow` only where

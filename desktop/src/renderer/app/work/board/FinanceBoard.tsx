@@ -1,7 +1,7 @@
-// Finance's board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9): money. The money picture first (cash,
-// owed to you, overdue, spent this month, read from the money apps when Finance opens and on
-// `Read again`), then the figures Atlas found in their books' colours, what was made, and the
-// reads Finance's skills wrote. Its money apps are the page's right column.
+// Finance's board: money. The money picture first (cash, owed to you, overdue, spent this month,
+// read from the money apps when Finance opens and on `Read again`), then the figures Atlas found in
+// their books' colours, what was made, and the reads Finance's skills wrote. Its money apps are the
+// page's right column.
 import { useReadPictureAgain } from "../../../api/finance-picture";
 import { useNavigator } from "../../../store/nav";
 import type { BoardProps } from "./board-data";

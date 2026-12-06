@@ -1,7 +1,8 @@
-// The apps Atlas reaches on this computer, as the Connectors page shows them: each switched on or
-// off by the user (each switch told to the engine at once), and whether macOS still has to allow
-// Atlas in. Full Disk Access takes hold only once Atlas reopens, and macOS's prompt for a folder
-// shows only when the user switches Files or that folder on, never at a moment nobody pressed for.
+// The apps Atlas reaches on this Mac, as the Connectors page shows them: each switched on or off by
+// the user (each switch told to the engine at once), and whether macOS still has to allow Atlas in.
+// Full Disk Access takes hold only once Atlas reopens, and macOS's prompt for a folder shows only
+// when the user switches Files or that folder on, never at a moment nobody pressed for. Only a Mac
+// has these apps.
 import {
   MAC_FOLDERS,
   type MacConnector,

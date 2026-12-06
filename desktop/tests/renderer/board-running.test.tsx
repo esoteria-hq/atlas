@@ -1,6 +1,6 @@
-// `Under way` (FIX-SPEC-AREAS 4.2, 7, A-R17; the Work redesign): a chat the engine says is this
-// area's is drawn only while its job works, as a thin plum bar with `Atlas is on it` and never a
-// light; when the work ends it is gone, and a document that work wrote opens into `Reads`.
+// `Under way`: a chat the engine says is this area's is drawn only while its job works, as a thin
+// plum bar with `Atlas is on it` and never a light; when the work ends it is gone, and a document
+// that work wrote opens into `Reads`.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView, UnderWay } from "../../src/renderer/app/work/board";

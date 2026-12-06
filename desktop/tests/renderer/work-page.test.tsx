@@ -353,7 +353,7 @@ it("keeps the account's money on a page with no Money shelf", async () => {
   expect(main().querySelector("[data-area-money]")).toHaveTextContent("Grow");
 });
 
-describe("a press that fills the box brings the box into view (DESIGN-ROUND-START-TILES 7.7, Ruling A)", () => {
+describe("a press that fills the box brings the box into view", () => {
   afterEach(() => {
     brought.watch = null;
     vi.unstubAllGlobals();

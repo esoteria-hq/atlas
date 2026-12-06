@@ -1,8 +1,8 @@
-// An area's apps (FIX-SPEC-AREAS 4.2, 6; round 6's money app rows, carried over, A-R22, S-18), rows
-// of the area page's right column: a connected app says its state in the Connectors page's own
-// words, wears the pause mark when it needs the user and opens Connectors on that app; with no
-// money app connected, Finance's `Money apps` is led by the not-connected ones, each inviting the
-// user to connect it. And an unread read is marked unread (as round 6's Marketing rows did).
+// An area's apps, rows of the area page's right column: a connected app says its state in the
+// Connectors page's own words, wears the pause mark when it needs the user and opens Connectors on
+// that app; with no money app connected, Finance's `Money apps` is led by the not-connected ones,
+// each inviting the user to connect it. And an unread read is marked unread (as round 6's Marketing
+// rows did).
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

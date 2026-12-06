@@ -6,9 +6,9 @@ Reads the requests as JSON on stdin (`[{"method": …, "params": …}]`, as the 
 prints `{"status": …, "grounds": [...]}`: per `page.suggest` request its typed ground as JSON and
 the text the model is given; per `starters.today` read the text the day's starters are written from
 (the user and day parts, as of the read). Requests of methods that build no ground are left out;
-when none of the page's did, the status says so. A checkout from before the area pages has an empty
-adapter that says "not on this code", and the model's input is in the lever's `model_requests`
-instead. Run with ATLAS_HOME set to the run's profile."""
+when none of the page's did, the status says so. An older checkout has an empty adapter that says
+"not on this code", and the model's input is in the lever's `model_requests` instead. Run with
+ATLAS_HOME set to the run's profile."""
 
 import dataclasses
 import json

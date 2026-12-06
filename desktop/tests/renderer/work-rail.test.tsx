@@ -1,6 +1,6 @@
-// The rail's pages (FIX-SPEC-R6 S3, R156, R208): the day and the records, groups a screen reader
-// hears, with the Work row between them and the work areas it shows or hides under it (its own
-// tests are rail-menus.test.tsx); the rail's fade, its fold and its pinned head and foot.
+// The rail's pages: the day and the records, groups a screen reader hears, with the Work row
+// between them and the work areas it shows or hides under it (its own tests are
+// rail-menus.test.tsx); the rail's fade, its fold and its pinned head and foot.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";

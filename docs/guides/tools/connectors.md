@@ -9,11 +9,11 @@ from any one account. Only work the user's own words started (`memory_writes` "f
 it, and no Subagent has it. The chat prompt's Connector custom instructions list the notes of
 connected connectors; one saved mid-chat reaches the next turn in the Task note.
 
-The current API/MCP wiring: 69 current built-in
-tiles, 13 legacy-disabled definitions and 216 hosted routes across 206 services. Every native
-definition now has an internal guide, including explicitly disabled legacy guides. Loading one
-does not activate a provider. Sales guides retain exact send/launch review and scoped research
-credit behavior. See `docs/specs/2026-10-26-current-connector-guidance.md` for execution limits.
+The API/MCP wiring holds 69 built-in tiles in use, 13 legacy-disabled definitions and 216 hosted
+routes across 206 services. Every native definition now has an internal guide, including
+explicitly disabled legacy guides. Loading one does not activate a provider. Sales guides retain
+exact send/launch review and scoped research credit behavior. See
+`docs/specs/2026-10-26-current-connector-guidance.md` for execution limits.
 
 Nine additional API connectors use verified selected-account transports and individual internal
 usage guides. Messaging callbacks retain signed evidence behind opaque connection routes;

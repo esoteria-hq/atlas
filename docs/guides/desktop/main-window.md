@@ -4,7 +4,7 @@ The main window's frame: the keyboard, the look, the shell (rail, top bar, ⌘K,
 
 Old Atlas's paper-and-ink front end, ported a page per ticket.
 
-**Keyboard** (REDESIGN-R5 3.3; `components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
+**Keyboard** (`components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
 page has one list the arrows walk; its stops are its rows and, when one is open, the open card, in
 visual order across sections (Home: Today's output, what stops Atlas, the meetings; Needs you:
 every row and the open card; Settings: the tab column; Connectors' tiles are a grid). With nothing
@@ -90,7 +90,7 @@ user only walked past.
   panel, 34 px rows in the body's size, the page the window is on lit), and the rail's icons are
   its own (`shell/RailIcon.tsx`: the sidebar mockup's glyphs at a 1.7 stroke, and `StoppedMark`,
   the one pause mark a rail row or menu item wears), so no other page draws them.
-- Work sections and Make (FIX-SPEC-R6 S1 to S4). Every area's name, mark, other names, apps,
+- Work sections and Make. Every area's name, mark, other names, apps,
   routine suggestions (Atlas noticed, each tile led by the faces of the people its evidence
   names and ending in its money when the engine sends them) and starters come from one table,
   `app/work/areas.ts`; an area page's connect tile says the engine's `why` in place of its fixed

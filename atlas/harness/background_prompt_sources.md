@@ -68,10 +68,9 @@ It ran on the round's surface (SOUL.md, the main instructions and "Doing rounds"
 end with a WriteRoundNote it doesn't have) with its rules in its message. Its rules move word for
 word into "The hourly tidy-up" in its own prompt; the message (`tidy_up.instruction`) keeps only
 "This is the hourly tidy-up." and the cards on Home. The notification settle, which shares its
-tools, keeps the round's surface and its own message. Since card-lifecycle ticket 05 the tidy-up's
-own lines also cover closing an item whose done-when is met (its card leaving by code) and starting
-a Wake-up with StartWakeUp for a card out of date, which is the Round's tool and admission. Since 2026-11-11 a
-line says a card holding a waiting draft is never redone just to offer new times: withdrawn once
+tools, keeps the round's surface and its own message. The tidy-up's own lines also cover closing
+an item whose done-when is met (its card leaving by code) and starting a Wake-up with StartWakeUp
+for a card out of date, which is the Round's tool and admission. Since 2026-11-11 a line says a card holding a waiting draft is never redone just to offer new times: withdrawn once
 what it offers has passed, or withdrawn and started afresh when its source changed what the
 draft says (`docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md`).
 

@@ -57,7 +57,7 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   sleep idle boots still holding that sleep (the service keeps it on its disk) until a wake
   releases it, and a status read meanwhile says sleeping: the early wake releases its own start
   with one more wake, and a status read while a wake of the engine's follows a start (a Screen
-  opening) says that start's stage, so no window goes Starting, Sleeping, Ready (ticket 22). A sleep the broker decides
+  opening) says that start's stage, so no window goes Starting, Sleeping, Ready. A sleep the broker decides
   itself (idle, or at the month's hours) reaches the engine as it is decided: the engine's own
   work keeps one `follow` asked of the broker (`CloudComputer.follow_broker`, the
   `computer_stages` loop), answered once the stop went through with the stage a status read then

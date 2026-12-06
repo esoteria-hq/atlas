@@ -1,8 +1,7 @@
-// `Start something` (FIX-SPEC-AREAS 4.3, A-R9 to A-R12): the order (pinned, new, used, table, one
-// that needs an app last); tabs only for kinds with a listed starter; `P` pins (four at most:
-// work-starts-read); a starter whose skill is absent is nowhere; no skill's name reaches the DOM or
-// a name; one list, a row a start, in the page's right column; over 24 starters the `Find` field,
-// the first 12 and `All N`.
+// `Start something`: the order (pinned, new, used, table, one that needs an app last); tabs only
+// for kinds with a listed starter; `P` pins (four at most: work-starts-read); a starter whose skill
+// is absent is nowhere; no skill's name reaches the DOM or a name; one list, a row a start, in the
+// page's right column; over 24 starters the `Find` field, the first 12 and `All N`.
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";

@@ -89,7 +89,7 @@
   },
   {
     "name": "a check's run is fenced by the check it cleared",
-    "code": "next_checks._set_by_its_own_work returning False whenever the item's check_at is None (as it was before its fix): a check's run that left its item waiting for news is stopped when it carries on after a busy model, its helpers or the user",
+    "code": "next_checks._set_by_its_own_work returning False whenever the item's check_at is None: a check's run that left its item waiting for news is stopped when it carries on after a busy model, its helpers or the user",
     "edits": [
       [
         "    IF t \\in Fires THEN itemOpen /\\ followed /\\ (checkAt = t \\/ setBy = t)",
@@ -100,7 +100,7 @@
   },
   {
     "name": "a busy model's retry holds nothing once it is due",
-    "code": "open_item_runs._at_work_on without `OR (status='ready' AND task_progress.RETRYING)` (as it was before its fix): once the retry comes due its task waits ready and holds nothing, so the work parked behind it is picked up first in that pass",
+    "code": "open_item_runs._at_work_on without `OR (status='ready' AND task_progress.RETRYING)`: once the retry comes due its task waits ready and holds nothing, so the work parked behind it is picked up first in that pass",
     "edits": [
       [
         "    \\/ status[t] \\in {\"running\", \"busy\"}\n    \\/ retries /\\ status[t] = \"ready\" /\\ t \\in retrying\n",

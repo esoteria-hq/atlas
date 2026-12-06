@@ -2,7 +2,7 @@
 
 Atlas cards in full: the three rules, card groups, user-facing words, the layout, Home and chat, the keys, the tag, the state pill, the rule box, settled lines, the work behind Atlas cards, proactive work's cards and their money. Moved from `desktop/AGENTS.md`.
 
-**A spoken yes and the engine's first-three count** (V7, L5; FIX-SPEC-QUEUE Q4). The engine
+**A spoken yes and the engine's first-three count**. The engine
 holds the count and says it on the card as `spoken_confirm`, read in one place
 (`shared/spoken-rule.ts`: absent, passed, or an ask). Absent, the window keeps its rules: a card lit
 by arrival takes safe words only. Passed, a spoken yes or dismiss acts at once, on an arrival-lit
@@ -18,7 +18,7 @@ dismiss on it needs a click and nothing reaches the engine (`litBy`). A 4015 the
 it from the refusal's `data`, any other needs a click. The capsule says nothing for a question the
 window asks (`asked`).
 
-**A send that failed before a reconnect comes back as a reminder** (V18; FIX-SPEC-QUEUE Q3). The
+**A send that failed before a reconnect comes back as a reminder**. The
 engine returns the card to waiting marked `failed_before`, read in one place
 (`app/approvals/failed-before.ts`). The card says one line under its title, made from the engine's
 own word for a yes that did not go (`This didn't post. Slack is back.`), its second sentence
@@ -138,12 +138,11 @@ marked "· Estimate" for Atlas's estimate or "· You said" for the user's own. I
 opens nothing (the user, 2026-10-26: how Atlas worked a figure out is internal); the user sets
 their own figure by saying it ("it's worth 30k"). Receipts and routines still show `WorthLine` and
 `FinancialLine` with their How?. With no figure the tag is Answer, grey and never a key, a question
-card's and a "Did this go through?" card's on Needs you and Home included (issue 09 of
-home-today-output; their money research starts once the work's card shows, as any Atlas card's).
-Grow cobalt, Save oxblood, Answer the grey `--color-answer`. An approval card in a chat (`place`
-"chat") carries no tag, nor does a question or a check asked in a chat (`WorkCategoryTag` with no
-work behind it). The tag shows
-while the card waits; once the user has done their part the state pill stands in its place.
+card's and a "Did this go through?" card's on Needs you and Home included (their money research
+starts once the work's card shows, as any Atlas card's). Grow cobalt, Save oxblood, Answer the grey
+`--color-answer`. An approval card in a chat (`place` "chat") carries no tag, nor does a question or
+a check asked in a chat (`WorkCategoryTag` with no work behind it). The tag shows while the card
+waits; once the user has done their part the state pill stands in its place.
 
 **The state pill.** Once the user has done their part, the pill at the right of the top line says
 how the card stands (`CardStatePill`, `components/card-state.tsx`), each state with its icon and its

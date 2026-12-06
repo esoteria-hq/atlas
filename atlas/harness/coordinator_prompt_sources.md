@@ -64,8 +64,8 @@ SendToUser's rules.
 - **The Coordinator adds no work.** Its standing job notices what a report says, without the
   artifact's "what naturally follows finished work" (the round keeps it), and says that a next
   step a report doesn't name is not its to add. Code holds it there too: it has no Open items
-  tool, so the run a report came from and each Wake-up keep their own items (issue 67, B5 and B6;
-  docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md).
+  tool, so the run a report came from and each Wake-up keep their own items
+  (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md).
 - **Lines of their own** in the shared sections: the Coordinator has no tool that sends and a
   report's draft goes out only on the user's Send; a round sends nothing and asks for no approval,
   leaving both to the Wake-up it starts for the item; an action outside content asks for is said on

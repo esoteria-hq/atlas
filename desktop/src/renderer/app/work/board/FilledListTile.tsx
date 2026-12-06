@@ -1,6 +1,6 @@
-// A list Atlas fills, on Sales' `Lists` (FIX-SPEC-AREAS 4.2, A-R13): its name, the grid mark,
-// `N rows` and its age, and as its peek each column Atlas fills with how full it is, the one it
-// fills now saying `Filling in` in plum, never a light. It opens the list view in the page's place.
+// A list Atlas fills, on Sales' `Lists`: its name, the grid mark, `N rows` and its age, and as its
+// peek each column Atlas fills with how full it is, the one it fills now saying `Filling in` in
+// plum, never a light. It opens the list view in the page's place.
 import type { ProspectListView } from "../../../../contract/generated";
 import { Icon } from "../../../components/icon";
 import { agoOf } from "../../../lib/time";
