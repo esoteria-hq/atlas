@@ -4,11 +4,12 @@ It types one long line of mixed scripts into the fields of windows-insert-fixtur
 Notepad file of its own, and reads each back. The fixture's rich edit is slow to take the change,
 and the line must still go in once with `ok`, since any other answer makes the app paste it again;
 its numbers-only box must take only the digits, as typing gives. Notepad's document is read back
-through `app-state`. It takes the front from whoever runs it, so it runs only in CI (`CI` set), as
-`paste` does. Notepad already open means windows this must not close, so the Notepad check says so
-and skips. Notepad reopens the tabs it held when it last closed, so the case touches only a window
-titled with its own file, saves and closes that tab before it quits Notepad, and never edits
-another tab.
+from its control in focus: Windows 11's rich edit, or on Windows Server (CI's runner) the classic
+edit, which still gets key events. It takes the front from whoever runs it, so it runs only in CI
+(`CI` set), as `paste` does. Notepad already open means windows this must not close, so the
+Notepad check says so and skips. Notepad reopens the tabs it held when it last closed, so the case
+touches only a window titled with its own file, saves and closes that tab before it quits Notepad,
+and never edits another tab.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import time
 from pathlib import Path
 from typing import IO, Any, cast
 
-from mac_app_driving import Report, find
+from mac_app_driving import Report
 from windows_app_launch import NOTEPAD
 
 LINE = "The quick brown fox jumps over 13 lazy dogs — Ünïcødé 東京 🙂"
@@ -223,11 +224,37 @@ def in_front(state: dict[str, Any]) -> bool:
     return user.GetForegroundWindow() == state["window"]["id"]
 
 
-def page_value(session: Any, pid: int, title: str) -> Any:
+def page_value(session: Any, pid: int, title: str) -> str | None:
+    """The text of the control in focus in the case's window. UI Automation gives no value for the
+    classic Notepad's multi-line edit (Windows Server's, on CI's runner), so it's read as a window's
+    text, which Windows 11 Notepad's rich edit gives too."""
     state = ours(session, pid, title)
-    page = find(state, "Document") if state else {}
-    # app-state leaves out an empty value.
-    return page.get("value", "") if page else None
+    focus = focused(state["window"]["id"]) if state else None
+    return text_of(focus) if focus else None
+
+
+def focused(window: int) -> int | None:
+    assert sys.platform == "win32"
+    user = ctypes.WinDLL("user32")
+
+    class GuiThreadInfo(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", ctypes.c_ulong),
+            ("flags", ctypes.c_ulong),
+            ("hwndActive", ctypes.c_void_p),
+            ("hwndFocus", ctypes.c_void_p),
+            ("hwndCapture", ctypes.c_void_p),
+            ("hwndMenuOwner", ctypes.c_void_p),
+            ("hwndMoveSize", ctypes.c_void_p),
+            ("hwndCaret", ctypes.c_void_p),
+            ("rcCaret", ctypes.c_long * 4),
+        ]
+
+    info = GuiThreadInfo(cbSize=ctypes.sizeof(GuiThreadInfo))
+    thread = user.GetWindowThreadProcessId(ctypes.c_void_p(window), None)
+    if not thread or not user.GetGUIThreadInfo(thread, ctypes.byref(info)):
+        return None
+    return info.hwndFocus
 
 
 def close_tab(session: Any, pid: int, title: str) -> None:
