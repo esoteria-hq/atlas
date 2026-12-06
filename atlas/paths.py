@@ -9,7 +9,7 @@ import hashlib
 import os
 import shutil
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
@@ -98,7 +98,7 @@ def atlas_home() -> Path:
 
 
 @contextmanager
-def profile_at(home: Path | str) -> Iterator[None]:
+def profile_at(home: Path | str) -> Generator[None]:
     """The process's profile is the one at `home` while the block runs; ATLAS_HOME is put back
     after, unset if it was."""
     before = os.environ.get("ATLAS_HOME")
