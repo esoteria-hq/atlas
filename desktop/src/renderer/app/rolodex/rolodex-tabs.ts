@@ -113,7 +113,7 @@ export const noonOf = (day: string | null | undefined) => (day ? `${day}T12:00:0
 /** How many days quiet since `lastTouch` (YYYY-MM-DD), when that is twelve or more; null while
  * not quiet, and for no touch. */
 export function daysGoneQuiet(lastTouch: string | null | undefined, now: number): number | null {
-  const days = daysSince(noonOf(lastTouch), now);
+  const days = daysSince(lastTouch, now);
   return days !== null && days >= QUIET_DAYS ? days : null;
 }
 
