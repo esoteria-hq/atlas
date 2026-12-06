@@ -166,3 +166,8 @@ APPROVED = Page(
     "Approved",
     "Atlas is approved for your company. Your colleague can connect from Atlas now.",
 )
+NOT_APPROVED = Page(
+    200,
+    "Not approved",
+    "Atlas isn't approved for your company, so your colleague can't connect it yet.",
+)

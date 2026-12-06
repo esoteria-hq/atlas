@@ -74,7 +74,7 @@ offers only "Use your own Google app".
 - The app must stay open until the browser comes back; a return after it quits reaches nothing,
   and the user presses Connect again.
 - A Microsoft IT admin's approval through the admin link comes back with a state the app didn't
-  open, so it gets the expired-link page; the user connects again once the admin has approved.
+  open. The relay answers it itself (amended below).
 - The relay, like the engine, listens on `127.0.0.1` alone, so a browser that reaches `localhost`
   only over `::1` misses Microsoft's return here as it does on Atlas's own computer.
 - The Mac app's IDs now go to the Self-hosted Atlas it connects to as well as its installer, so an
@@ -84,3 +84,26 @@ offers only "Use your own Google app".
   and Microsoft take only over https.
 - **Not proven yet:** a real Google, Microsoft or Slack account through the relay, two real
   computers over a network, and Linear's port matching.
+
+## Amended 2026-12-05: the relay answers an IT admin's return itself
+
+When Microsoft says a company's IT admin must approve Atlas, the engine hands the user an admin
+link whose return is the sign-in's own, so through the relay it is `http://localhost:<relay>`. An
+admin who approved there got the relay's expired-link page, because the app never opened that
+link and so never expected its state. Now, for 10 minutes after a Microsoft sign-in's return
+went through the relay (its page is where the user gets the admin link), a return to `/` carrying
+`admin_consent=True` gets the relay's own page and reaches nothing: "Approved" when it names the
+company (`tenant`), "Not approved" when it carries an `error` (Microsoft sends a refusal with
+`admin_consent=True` too, and no `tenant`). Any other return is turned away as an unknown one, so
+a hand-made link with no Microsoft sign-in behind it can't show "Approved". The engine's own page
+says the same, error first.
+
+- **Answered by the relay, not recorded when handed out.** An admin's return carries no code or
+  token, only the company and the scopes, so there is nothing for the engine to exchange and
+  nothing to guard; the engine's own page for it checks no state either. Recording the admin
+  link's state would mean the engine telling the app each link it hands out, a new message for a
+  page that changes nothing.
+- **Not done:** an https page on Esoteria's server as the admin's return, which would reach an
+  admin at another computer (the loopback return reaches only one sitting at the user's), and
+  anything that watches for the approval and tells the user. The user still presses Connect again
+  once the admin says they approved.
