@@ -83,6 +83,8 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
   chmodSync(join(tools, "tool"), 0o755);
   mkdirSync(join(home, ".cache"));
   mkdirSync(join(home, ".docker", "run"), { recursive: true });
+  const pnpm = join(home, ".local", "share", "pnpm");
+  mkdirSync(join(pnpm, "store"), { recursive: true });
 
   mkdirSync(checkout, { recursive: true });
   git(checkout, "init", "--quiet", "--initial-branch=main");
@@ -178,6 +180,16 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     expect(readFileSync(join(state, "kept.txt"), "utf8")).toBe("kept\n");
     expect(readFileSync(join(ownTemp, "temp.txt"), "utf8")).toBe("temp\n");
     expect(readFileSync(join(home, ".cache", "cached.txt"), "utf8")).toBe("cached\n");
+  });
+
+  it("puts no program in pnpm's global folder, which is on the user's PATH, but fills pnpm's store", () => {
+    const planted = boxed(`echo '#!/bin/sh' > ${pnpm}/git`);
+    const stored = boxed(`echo package > ${pnpm}/store/package.txt`);
+
+    expect(planted.status).not.toBe(0);
+    expect(existsSync(join(pnpm, "git"))).toBe(false);
+    expect(stored.stderr).toBe("");
+    expect(readFileSync(join(pnpm, "store", "package.txt"), "utf8")).toBe("package\n");
   });
 
   it("reads none of the user's secrets, Atlas's folders, another job's or the user's checkout's files", () => {
