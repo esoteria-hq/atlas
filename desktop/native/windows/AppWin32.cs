@@ -127,6 +127,11 @@ internal static class AppWin32
     public static extern IntPtr SendTextTimeout(
         IntPtr hWnd, uint msg, IntPtr wParam, string text, uint flags, uint timeout, out IntPtr result);
 
+    /// EM_GETSEL with both offsets written back, which Windows copies across processes.
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    public static extern IntPtr SelectionTimeout(
+        IntPtr hWnd, uint msg, out int start, out int end, uint flags, uint timeout, out IntPtr result);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")]
     public static extern IntPtr ReadTextTimeout(
         IntPtr hWnd, uint msg, IntPtr capacity, [Out] StringBuilder text, uint flags, uint timeout, out IntPtr result);

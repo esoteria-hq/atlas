@@ -529,10 +529,13 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   every window's system menu) unless `compose` names another, its `keycode` a Windows virtual key (or physical scan code)
   and its modifiers `control`, `option` (Alt), `shift` and `command` (the Windows key). No
   permission is needed; a hook Windows refuses is `tap_refused`.
-- `insert-text`: Unicode `SendInput`, only into a focused control UI Automation says is editable
-  (`no_focused_field`, `not_insertable` otherwise), never a line break or more than 4,000
-  characters (`not_insertable`: paste instead, as Enter sends in chat boxes), never into an
-  administrator's window (`elevated_window`); fewer events taken than sent is `not_confirmed`.
+- `insert-text`: only into a focused control UI Automation says is editable (`no_focused_field`,
+  `not_insertable` otherwise), never a line break or more than 4,000 characters (`not_insertable`:
+  paste instead, as Enter sends in chat boxes), never into an administrator's window
+  (`elevated_window`). An edit or rich edit control in focus (Notepad's included) takes the text as
+  `EM_REPLACESEL`, undoably, and the caret must then sit just past it; any other field gets Unicode
+  `SendInput`, where fewer events taken than sent is `not_confirmed`. Windows 11 Notepad turns a fast
+  run of Unicode key events after a space into one character repeated.
 - `paste`: Ctrl+V; `elevated_window` as above.
 - `frontmost`: the foreground window's process, a Store app unwrapped from ApplicationFrameHost,
   named by its executable's description ("Google Chrome"); a frame holding no app (a minimized
