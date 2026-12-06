@@ -66,7 +66,7 @@ describe("a coding job's box profile", () => {
     }
   });
 
-  it("writes no branch another worktree has checked out, its own Work branch still", () => {
+  it("writes no branch another worktree has checked out, nor moves a folder it is in, its own Work branch still", () => {
     const common = `${home}/code/billing/.git`;
     const lines = jobBoxProfile({
       folder,
@@ -96,6 +96,9 @@ describe("a coding job's box profile", () => {
     for (const branch of ["main", "fix/login"]) {
       const ref = `(literal "${common}/refs/heads/${branch}")`;
       expect(lastWrite("deny", ref), branch).toBeGreaterThan(writable);
+    }
+    for (const above of ["refs", "refs/heads", "refs/heads/fix"]) {
+      expect(lastWrite("deny", `(literal "${common}/${above}")`), above).toBeGreaterThan(writable);
     }
     expect(lines.join("\n")).not.toContain("refs/heads/atlas");
   });
