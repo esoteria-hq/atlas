@@ -23,9 +23,11 @@ export async function refuseWithoutGit(run: Run, home: string): Promise<void> {
   );
 }
 
-/** What a start says up front while gh is missing: its end pushes the branch but opens no pull
- * request. Null where gh is there, or the job opens none anyway (a new project, a Project folder
- * whose origin isn't GitHub). The job still runs: only its pull request waits on gh. */
+/** What a start says up front while gh is missing or signed out: its end pushes the branch but
+ * opens no pull request. Null where gh is there and signed in, or the job opens none anyway (a
+ * new project, a Project folder whose origin isn't GitHub). The sign-in is read from gh's own
+ * settings and keyring, never asked of GitHub, and its token never leaves gh. The job still runs:
+ * only its pull request waits on gh. */
 export async function withoutGh(
   run: Run,
   home: string,
@@ -33,6 +35,11 @@ export async function withoutGh(
   side: SideCopy | null,
 ): Promise<string | null> {
   const opensPullRequest = repo !== null || (side !== null && (await onGitHub(run, side)));
-  if (!opensPullRequest || (await foundBy(run, home, "gh"))) return null;
-  return `GitHub's command-line tool (gh) isn't installed on this ${COMPUTER}, so unless the user installs it and signs in before the job ends, Atlas pushes its branch but opens no pull request.`;
+  if (!opensPullRequest) return null;
+  if (!(await foundBy(run, home, "gh"))) {
+    return `GitHub's command-line tool (gh) isn't installed on this ${COMPUTER}, so unless the user installs it and signs in before the job ends, Atlas pushes its branch but opens no pull request.`;
+  }
+  const signedIn = await run("gh auth token --hostname github.com >/dev/null", home);
+  if (signedIn.code === 0) return null;
+  return `GitHub's command-line tool (gh) isn't signed in on this ${COMPUTER}, so unless the user signs in with \`gh auth login\` before the job ends, Atlas pushes its branch but opens no pull request.`;
 }
