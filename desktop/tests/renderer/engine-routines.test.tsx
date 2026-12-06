@@ -306,6 +306,36 @@ it("a routine's row names the area the engine placed it in, and none where it pl
   expect(await rowNamed("Desk notes")).not.toHaveTextContent(/Sales|Operations|Finance/);
 });
 
+it("Coming up says each day and time in the user's own time zone, not this computer's", async () => {
+  // 8 pm on Thursday in Los Angeles; Friday 3 am on this computer's clock (UTC).
+  vi.setSystemTime(new Date("2026-10-09T03:00:00Z"));
+  const engine = new FakeEngine();
+  const run = (name: string, at: string) => ({
+    at: Date.parse(at) / 1000,
+    routine_id: name,
+    name,
+    kind: "routine" as const,
+  });
+  engine.handlers["routine.upcoming"] = (_params, { answer }) =>
+    answer({
+      timezone: "America/Los_Angeles",
+      days: [
+        { date: "2026-10-08", runs: [run("Evening wrap", "2026-10-09T03:30:00Z")] },
+        { date: "2026-10-09", runs: [run("Market read", "2026-10-09T14:30:00Z")] },
+      ],
+    });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+
+  const coming = await screen.findByRole("region", { name: "Coming up" });
+  const days = within(coming)
+    .getAllByRole("listitem")
+    .filter((item) => item.parentElement?.tagName === "OL");
+  expect(days.map((day) => day.firstElementChild?.textContent)).toEqual(["Today", "Tomorrow"]);
+  expect(days[0]).toHaveTextContent("8:30 pmEvening wrap");
+  expect(days[1]).toHaveTextContent("7:30 amMarket read");
+});
+
 function builtInBrief(engine: FakeEngine, kind: "pre" | "post", name: string) {
   engine.routines.set(`brief:${kind}`, {
     skipped: [],
