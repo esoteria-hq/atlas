@@ -42,8 +42,8 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/eso
   checked for a valid signature under Microsoft's root, its own name, Microsoft Corporation as its
   maker, version 14.40 or newer, and x64 as its processor. Windows reports a catalog's signature
   for any file whose hash a catalog on the PC lists, so a file's catalog signature counts; its name
-  and maker refuse a third party's driver. A Python folder missing either file, or holding one that fails the check, gets
-  fresh ones, so raising the floor updates every install.
+  and maker refuse a third party's driver. A Python folder missing either file, or holding one
+  that fails the check, gets fresh ones, so raising the floor updates every install.
 - **The code is GitHub's zip of the ref, not a git checkout.** GitHub serves any branch, tag or
   commit as a zip, and writes its commit into the zip. A folder (`-From`) is copied as it is.
   Fetching with the install's own git would take any git address, but it comes in with the
