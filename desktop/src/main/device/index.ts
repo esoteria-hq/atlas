@@ -130,7 +130,7 @@ export async function startDeviceLine({
             installedOpenCode({
               folder: openCodeFolder,
               machine: thisMachine(),
-              fetch: async (url) => new Uint8Array(await (await net.fetch(url)).arrayBuffer()),
+              fetch: (url) => net.fetch(url),
               untar,
             }),
           box:

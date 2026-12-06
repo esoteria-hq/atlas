@@ -33,7 +33,8 @@ export interface InstallPorts {
   /** Atlas's own folder for it, in its app data. */
   folder: string;
   machine: Machine;
-  fetch(url: string): Promise<Uint8Array>;
+  /** The server's answer, whatever its status. */
+  fetch(url: string): Promise<Response>;
   /** Unpacks a .tgz into a folder. */
   untar(archive: string, into: string): Promise<void>;
 }
@@ -87,7 +88,8 @@ export function pinned({ platform, arch, musl, avx2 }: Machine): Required<Locked
 
 const installing = new Map<string, Promise<string>>();
 /** How many times the download is tried, and the pause between tries: a brief network change
- * (Wi-Fi roaming, a VPN coming up) fails a download in flight. */
+ * (Wi-Fi roaming, a VPN coming up) fails a download in flight, and the registry answers with a
+ * server error now and then. */
 const TRIES = 3;
 const PAUSE_MS = 2_000;
 
@@ -147,7 +149,13 @@ async function install(ports: InstallPorts, binary: string): Promise<string> {
 async function downloaded(ports: InstallPorts, url: string): Promise<Uint8Array> {
   for (let tried = 1; ; tried += 1) {
     try {
-      return await ports.fetch(url);
+      const answer = await ports.fetch(url);
+      if (!answer.ok) {
+        throw new Error(
+          `The download of Atlas's coding agent failed: its server answered ${answer.status} ${answer.statusText}`.trim(),
+        );
+      }
+      return new Uint8Array(await answer.arrayBuffer());
     } catch (error) {
       if (tried === TRIES) throw error;
       await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
