@@ -88,7 +88,7 @@ user's checkout stays as it was.
     which git outside the box appends a line naming a branch to as the user switches to it. After
     every turn, and as Atlas starts again after quitting mid-turn, the app also removes every link,
     pipe or socket under the project's `refs/`, `logs/` and the side copy's own folder, following
-    none (`clearGitLinks`), before any git of its own reads the project.
+    none (`clearLinks`), before any git of its own reads the project.
 
   The user's checkout's files stay unwritable: the side copy exists so the user's open work is
   never touched. The box reads the project's git folder.

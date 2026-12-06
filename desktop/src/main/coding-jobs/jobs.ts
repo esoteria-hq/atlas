@@ -77,13 +77,7 @@ import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
 import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
-import {
-  chooseSideCopy,
-  clearGitLinks,
-  makeSideCopy,
-  projectGit,
-  publishSideCopy,
-} from "./side-copy";
+import { chooseSideCopy, clearLinks, makeSideCopy, projectGit, publishSideCopy } from "./side-copy";
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
@@ -511,7 +505,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
           : await ownSession(turns, kept, kept.agent, state, binary, ask);
       // What its turn left working outside its process group ends with the turn.
       await strays?.stop(placesOf(kept.job_id));
-      if (kept.project) clearGitLinks(kept.project);
+      if (kept.project) clearLinks(kept.project);
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
@@ -605,7 +599,7 @@ export function macCodingJobs(ports: CodingJobPorts): MacCodingJobs {
     for (const name of readdirSync(root)) {
       const kept = read(name);
       if (!kept || kept.end) continue;
-      if (kept.project) clearGitLinks(kept.project);
+      if (kept.project) clearLinks(kept.project);
       finish(kept, { state: "failed", error: QUIT }, false);
     }
   }

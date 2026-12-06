@@ -156,7 +156,7 @@ export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
  * a file of the user's (a shell's startup file) would write that file, and it would wait forever
  * on a pipe left as a ref. Run with nothing of the job's running, before git outside reads the
  * project after a turn and as Atlas starts again after quitting mid-turn. */
-export function clearGitLinks({ common, admin }: Pick<SideCopy, "common" | "admin">): void {
+export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">): void {
   const clear = (place: string) => {
     let found;
     try {

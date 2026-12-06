@@ -286,8 +286,9 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
  * checkout stays hidden with the home folder. C is a throwaway folder with each thing in it bound
  * back: `objects`, `refs` and `logs` writable, so a commit, a branch, a stash, a tag, a rebase or
  * a fetch works, but for the user's checkout's own reflog (`logs/HEAD`), which git outside
- * appends to as the user switches branches, read-only; the rest read-only, the other worktrees' folders among them; and the side copy's
- * own folder writable but for the files naming where it and C are. Whatever git makes in C itself
+ * appends to as the user switches branches, read-only; the rest read-only, the other worktrees'
+ * folders among them; and the side copy's own folder writable but for the files naming where it
+ * and C are. Whatever git makes in C itself
  * (a ref deletion's `packed-refs.lock`, `gc.pid`) is made in the throwaway folder and gone with
  * the box, so nothing git outside the box would follow (a `commondir`, `config.worktree`,
  * `modules/`) reaches the project. Rewriting `packed-refs` fails, as replacing a file bound in

@@ -232,7 +232,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
  * remove it, though `packed-refs` stays writable for the rest. gc's reflog expiry still writes
  * their logs and takes their `HEAD.lock`. No link is made anywhere in C: git outside the box
  * appends a reflog through one, so a link to a file of the user's would write it (the app also
- * clears any after each turn, `clearGitLinks`). The user's checkout is written by
+ * clears any after each turn, `clearLinks`). The user's checkout is written by
  * nothing. Denied first whatever an earlier rule allowed (a project in a cache folder), since the
  * last rule that matches wins. git's writes in each git command a job runs were measured
  * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */

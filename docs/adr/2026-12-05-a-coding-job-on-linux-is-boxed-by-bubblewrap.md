@@ -144,7 +144,7 @@ rules do. The Linux box is shaped around that.
   turn of a job, and as Atlas starts again for a job that was working when it quit, the app
   removes every link and every file that isn't a plain file or folder (a pipe would hold git
   outside forever) under the project's `refs`, `logs` and the side copy's own folder, following
-  none (`clearGitLinks`), before any git of its own reads the project. The Mac's box makes no
+  none (`clearLinks`), before any git of its own reads the project. The Mac's box makes no
   link anywhere in the project's git folder, and the same clearing runs after its turns.
 - **Bubblewrap missing or blocked refuses the job.** A job never runs unboxed. The box is the
   system's bubblewrap, `/usr/bin/bwrap`, else `/bin/bwrap`, never one Atlas carries: Ubuntu 24.04

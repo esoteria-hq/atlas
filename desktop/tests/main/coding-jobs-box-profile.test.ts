@@ -113,8 +113,10 @@ describe("a coding job's box profile", () => {
       agent: "atlas",
       project: { checkout: `${home}/code/billing`, common, admin: null, held: [] },
     }).split("\n");
-    const writable = lines.findLastIndex(
-      (line) => line.startsWith("(allow file-write") && line.includes(`"${common}"`),
+    const writable = lines.reduce(
+      (last, line, at) =>
+        line.startsWith("(allow file-write") && line.includes(`"${common}"`) ? at : last,
+      -1,
     );
 
     const noLinks = lines.indexOf(
