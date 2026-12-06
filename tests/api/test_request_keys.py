@@ -1,4 +1,5 @@
-"""How the engine keeps request keys (atlas/api/request_keys.py)."""
+"""How the engine keeps request keys (atlas/api/request_keys.py)
+(docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
 
 import asyncio
 import hashlib

@@ -108,6 +108,8 @@ from atlas.api.contracts.mac_coding_jobs import (
     CodingDumpParams,
     CodingDumpResult,
     CodingJobOnTheMac,
+    CodingPullRequestParams,
+    CodingPullRequestResult,
     CodingRemoveParams,
     CodingRemoveResult,
     CodingReplyParams,
@@ -598,6 +600,14 @@ DEVICE_METHODS = by_name(
         "List the Project folders in the user's home folder on the Mac: each git project's name,"
         " path, current branch and the GitHub repository its origin names, found by a bounded"
         " walk that reads git's files as text and never runs git.",
+    ),
+    MethodContract(
+        "coding.pull_request",
+        CodingPullRequestParams,
+        CodingPullRequestResult,
+        "Read a coding job's pull request on the Mac with the user's own gh, outside the job's"
+        " box: its state, comments, reviews, comments on lines and failed checks, as plain words"
+        " with no sign-in in them.",
     ),
     MethodContract(
         "apps.list",

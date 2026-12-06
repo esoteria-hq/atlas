@@ -1,4 +1,5 @@
-"""Remove and Forget on What Atlas knows over /ws."""
+"""Remove and Forget on What Atlas knows over /ws
+(docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md)."""
 
 import errno
 import json

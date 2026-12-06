@@ -1,6 +1,6 @@
 """Every Atlas wire model refuses fields it doesn't name (`extra="forbid"`), a model one of its
 fields holds among them (a nested model, a list's or a union's); only signed provider envelopes,
-which validate what Atlas reads and ignore a provider's extensions, don't (atlas/api/AGENTS.md)."""
+which validate what Atlas reads and ignore a provider's extensions, don't."""
 
 import importlib
 import inspect

@@ -27,7 +27,9 @@ SSH, Cloud) and never asks at first launch.
 - **The installer can serve other computers.** `--listen <address>` serves the engine on every
   address of the computer and prints the code for `<address>`, this computer's address on the
   user's network or Tailscale. It is remembered like `--port`, and `--no-listen` undoes it. The app
-  on the same computer still connects at 127.0.0.1. The default stays 127.0.0.1 alone.
+  on the same computer still connects at 127.0.0.1. The default stays 127.0.0.1 alone. The Windows
+  installer takes the same flags (`-Listen`, `-NoListen`, or install.sh's spelling) with the same
+  meanings, and treats client.json and `client-here.json` by the same rule.
 - **The app checks a code before it switches** (`desktop/src/main/where-atlas-runs.ts`). The
   Atlas the code names must answer `/health` with the code's token and take this app's version
   (`/client/compatibility`). Only then does main write client.json (0600) and Atlas open again on
@@ -35,10 +37,15 @@ SSH, Cloud) and never asks at first launch.
   app too old each say why in plain words, and nothing changes.
 - **This computer's own Atlas is set aside, never changed.** Connecting elsewhere moves a
   client.json at this computer's own address to `client-here.json` (`atlas.paths.client_here_file`).
-  Use this Mac moves it back. With none set aside, Use this Mac sets Atlas up here. The installer
-  treats client.json as its own engine's only at a loopback address; while the app uses another
-  computer it keeps `client-here.json` pointed at this engine and leaves client.json alone.
-  Switching never moves or deletes the user's data on either computer.
+  Use this Mac moves it back. Both files stay 0600 whatever mode the moved one had. With none set
+  aside, Use this Mac sets Atlas up here. Pressed again after Atlas failed to open again, it only
+  tries the reopen. The installer treats client.json as its own engine's only at a loopback
+  address; while the app uses another computer it keeps `client-here.json` pointed at this engine
+  and leaves client.json alone. This computer's own address is one rule for `atlas connect`, the
+  desktop and both installers: a host, as written, of 127.0.0.0/8 as four plain numbers, ::1 or
+  localhost (`tests/this_computer_addresses.json`). Any other spelling of loopback (127.1, hex,
+  one number) is another computer, since their URL parsers disagree on it. Switching never moves or deletes the user's data on
+  either computer.
 - **Settings › Where Atlas runs** names the computer Atlas runs on and its address: This Mac (This
   PC, This computer), another computer by the name its engine says on `/health` (a Mac's own name,
   else its host name), or Esoteria's server. The user's chats, what Atlas knows and their
@@ -73,7 +80,7 @@ SSH, Cloud) and never asks at first launch.
   (`docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md`).
   An Atlas on another computer connects apps through the user's own app
   (`docs/adr/2026-11-30-a-self-hosted-atlas-connects-apps-through-the-users-own-app.md`). Not
-  built here.
+  built here; since built by the app's sign-in relay (`docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md`).
 - **The Claude and ChatGPT plans need their program on the engine's computer.** Claude Code or
   Codex runs where the engine runs, so a plan used from the app on a laptop is signed in on the
   Mac mini, not the laptop.
@@ -82,8 +89,17 @@ SSH, Cloud) and never asks at first launch.
   its own installer runs again.
 - **A Docker container names itself by its container id** unless started with `--hostname`, so
   Settings may show that id as the computer's name.
-- **install.ps1 has no `--listen` yet.** Its tests run only under Windows PowerShell, so a Windows
-  PC serves its engine on 127.0.0.1 alone.
+- **Windows Firewall stands between a PC's engine and other computers.** The engine's first listen
+  on every address makes Windows ask whether Python may use the network, and until someone
+  presses Allow it blocks that Python with rules that win over any allow rule. The installer has no
+  administrator rights to answer, so every run with `-Listen` ends with the administrator's command
+  (with `-Machine` too, and when the code has to wait). It removes those blocks for the install's
+  programs, then replaces the rule named for the engine's task with one that lets in the engine's
+  Python on its port. That Python's path changes when an update moves Atlas to a new Python patch,
+  so each run prints the command for the current one. The rule covers private and domain networks,
+  not public ones: on a café's Wi-Fi the engine stays out of reach, and Tailscale marks its
+  network private. `-NoListen`, and `-Uninstall` of an install that listened, print the command
+  that removes the rule.
 - **Not proven yet:** two real computers over a real network or Tailscale (the proof used a second
-  engine in one container), a Mac's own computer name on `/health`, and the installer's
-  `--listen` with a real service.
+  engine in one container, and a Windows PC in a VM reached through its host's NAT), a Mac's own
+  computer name on `/health`, and install.sh's `--listen` with a real service.

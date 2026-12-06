@@ -73,7 +73,7 @@ export function useHeard(takeover: boolean) {
               litAtKeyDown: () => litAtKeyDown.current,
               newChat: (words, onScreen) =>
                 chat.$chat.get().connection === "open" &&
-                startSession(chat, navigator, words, onScreen),
+                startSession(chat, navigator, words, { onScreen }),
             }).then((outcome) => {
               noteHeard(outcome);
               return outcome;

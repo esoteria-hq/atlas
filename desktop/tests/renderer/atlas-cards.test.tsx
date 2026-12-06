@@ -375,7 +375,7 @@ describe("a stuck card", () => {
         session: session_id ?? null,
         continued: !!continue_session,
       });
-      answer({ holder: "atlas", message_id: null });
+      answer({ holder: "atlas", message_id: null, continuation: "not_requested" });
     };
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
@@ -436,6 +436,7 @@ describe("a question card", () => {
             question: "Which region should Atlas look in?",
             options: ["Europe"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });
@@ -639,6 +640,7 @@ describe("Approvals", () => {
             question: "Which pipeline should Atlas read?",
             options: [],
             answer_kind: "text" as const,
+            presentation: "question",
           },
         ],
       });

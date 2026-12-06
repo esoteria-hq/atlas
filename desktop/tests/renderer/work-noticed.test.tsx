@@ -1,4 +1,9 @@
-// `Atlas noticed`.
+// `Atlas noticed` (FIX-SPEC-AREAS 4.4, A-R6 to A-R8): two tiles at most and the rest wait their turn;
+// none drawn with none; a tile is one button with no keys; pressed, one card says the sentence once
+// with one black key; `Not now` dismisses once and the tile is gone before the engine answers. Its
+// money is the row money every row ends in. `Tune` keeps what the user asks the area to bring them
+// as the area's standing check (bringing.add_check with its area), and draws once that read
+// answers, with or without anything noticed.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -42,7 +47,9 @@ it("draws two of three at most, with no count, and the third arrives when one is
   await user.click(tiles()[0] as HTMLElement);
   const card = await within(main()).findByRole("region", { name: THREE[0]?.evidence ?? "" });
   expect(noticed()?.textContent?.split(THREE[0]?.evidence ?? "").length).toBe(2);
-  expect(card.closest(".dotlight")).not.toBeNull();
+  // Lit, with no dot light: Work's own marker, which focus and scroll find.
+  expect(card.closest("[data-work-lit]")).not.toBeNull();
+  expect(main().querySelector(".dotlight")).toBeNull();
   expect(main().querySelectorAll("[data-main-key]")).toHaveLength(1);
   await user.click(within(main()).getByRole("button", { name: "Not now" }));
   await waitFor(() =>
@@ -55,11 +62,115 @@ it("draws two of three at most, with no count, and the third arrives when one is
   expect(tiles()).toHaveLength(2);
 });
 
-it("draws nothing at all with nothing noticed", async () => {
-  await open(engineWith(), "Sales");
+it("draws nothing at all with nothing noticed and no answer about what to bring", async () => {
+  const engine = engineWith();
+  engine.handlers["bringing.read"] = () => undefined;
+  await open(engine, "Sales");
   await within(main()).findByRole("button", { name: "People to sell to" });
   expect(noticed()).toBeNull();
   expect(main().textContent).not.toContain("Atlas noticed");
+});
+
+/** Tune, beside the page's title: in the page's head, never in a section below the box. */
+const tuneKey = async () => {
+  const tune = await within(main()).findByRole("button", { name: "Tune" });
+  const title = within(main()).getByRole("heading", { level: 1 });
+  expect(tune.parentElement?.parentElement).toBe(title.parentElement?.parentElement);
+  return tune;
+};
+
+it("keeps Tune reachable with nothing noticed, beside the title, with no empty Atlas noticed", async () => {
+  const { user } = await open(engineWith(), "Marketing");
+  const tune = await tuneKey();
+  expect(noticed()).toBeNull();
+  expect(main().textContent).not.toContain("Atlas noticed");
+  await user.click(tune);
+  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
+  expect(field).toHaveValue("");
+  // Its card opens where Atlas noticed stands, at the head of the area's work.
+  expect(field.closest("[data-area-work]")).not.toBeNull();
+});
+
+it("reaches Tune by keyboard: Return opens its card, Escape closes it and gives Tune focus back", async () => {
+  const { user } = await open(engineWith(), "Marketing");
+  const tune = await tuneKey();
+  tune.focus();
+  await user.keyboard("{Enter}");
+  expect(tune).toHaveAttribute("aria-expanded", "true");
+  await user.click(
+    within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+  );
+  // The first Escape leaves the field, the next closes the card.
+  await user.keyboard("{Escape}{Escape}");
+  await waitFor(() =>
+    expect(
+      within(main()).queryByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+    ).toBeNull(),
+  );
+  await waitFor(() => expect(tune).toHaveFocus());
+});
+
+it("keeps Tune beside the title when Atlas noticed something, and out of its heading", async () => {
+  const engine = engineWith();
+  engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
+  await open(engine, "Sales");
+  await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
+  await tuneKey();
+  expect(within(must(noticed())).queryByRole("button", { name: "Tune" })).toBeNull();
+});
+
+it("saves what to bring here as the area's check, and shows it when Tune opens again", async () => {
+  const engine = engineWith();
+  engine.bringing.page.standing_checks = [
+    { check: "Watch for any charge over $100", area: null },
+    { check: "Deals over $50k", area: "sales" },
+  ];
+  const { user } = await open(engine, "Marketing");
+  await user.click(await within(main()).findByRole("button", { name: "Tune" }));
+  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
+  expect(field).toHaveValue("");
+  await user.type(field, "Watch Fieldline's pricing page");
+  await user.click(within(main()).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.add_check",
+        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
+      },
+    ]),
+  );
+  expect(
+    within(main()).queryByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+  ).toBeNull();
+  await user.click(within(main()).getByRole("button", { name: "Tune" }));
+  expect(
+    within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),
+  ).toHaveValue("Watch Fieldline's pricing page");
+});
+
+it("opens Tune on the area's saved check, and saving it empty takes the check out", async () => {
+  const engine = engineWith();
+  engine.bringing.page.standing_checks = [
+    { check: "Watch Fieldline's pricing page", area: "marketing" },
+    { check: "Deals over $50k", area: "sales" },
+  ];
+  const { user } = await open(engine, "Marketing");
+  await user.click(await within(main()).findByRole("button", { name: "Tune" }));
+  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
+  expect(field).toHaveValue("Watch Fieldline's pricing page");
+  await user.clear(field);
+  await user.click(within(main()).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.remove_check",
+        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
+      },
+    ]),
+  );
+  expect(engine.bringing.page.standing_checks).toEqual([
+    { check: "Deals over $50k", area: "sales" },
+  ]);
 });
 
 it("closes its card with Escape and gives focus back to the tile (R212)", async () => {
@@ -124,8 +235,16 @@ it("draws the faces and the money the engine sends with a finding, and nothing e
 it("places Finance's two findings on the Finance page", async () => {
   const engine = engineWith();
   engine.work.suggestions = [
-    quiet("renewals-closing-soon", "Brightwell renewal closes on 12 December, in 24 days."),
-    quiet("weekly-money-read", "Mercury is connected, and none of your routines reads it."),
+    quiet(
+      "renewals-closing-soon",
+      "Brightwell renewal closes on 12 December, in 24 days.",
+      "finance",
+    ),
+    quiet(
+      "weekly-money-read",
+      "Mercury is connected, and none of your routines reads it.",
+      "finance",
+    ),
   ];
   await open(engine, "Finance");
   expect(
@@ -134,6 +253,43 @@ it("places Finance's two findings on the Finance page", async () => {
     }),
   ).toBeVisible();
   expect(tiles()).toHaveLength(2);
+});
+
+it("places each finding on the page of the area the engine says, whatever its name", async () => {
+  const engine = engineWith();
+  engine.work.suggestions = [
+    quiet(
+      "weekly-competitor-brief",
+      "Fieldline's page fieldline.com/pricing changed today.",
+      "marketing",
+    ),
+    quiet(
+      "overdue-tasks",
+      "3 things Atlas is keeping track of are past their deadline.",
+      "operations",
+    ),
+  ];
+  await open(engine, "Marketing");
+  expect(
+    await within(main()).findByRole("button", {
+      name: "Fieldline's page fieldline.com/pricing changed today.",
+    }),
+  ).toBeVisible();
+  expect(tiles()).toHaveLength(1);
+  cleanup();
+
+  await open(engine, "Operations");
+  expect(
+    await within(main()).findByRole("button", {
+      name: "3 things Atlas is keeping track of are past their deadline.",
+    }),
+  ).toBeVisible();
+  expect(tiles()).toHaveLength(1);
+  cleanup();
+
+  await open(engine, "Sales");
+  await within(main()).findByRole("button", { name: "Tune" });
+  expect(tiles()).toHaveLength(0);
 });
 
 it("reads up to three people the evidence names, and none from anything else", () => {
@@ -204,7 +360,7 @@ it("adds the routine once from the opened card on the page", async () => {
   const engine = engineWith();
   engine.work.suggestions = [
     {
-      ...quiet("brief-before-meetings", "Three meetings tomorrow have no brief."),
+      ...quiet("brief-before-meetings", "Three meetings tomorrow have no brief.", "operations"),
       turns_on: "pre-meeting-brief",
     } as never,
   ];

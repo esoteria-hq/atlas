@@ -222,7 +222,7 @@ USER.md and MEMORY.md, their layout and evidence, daily files and Heard, the cap
   it is kept and lifts that marker (`api/memory_edit_handlers.py`). A topic
   without word stems matches its literal line only.
 
-- LESSONS.md (`paths.lessons_file()`, Glossary: Lesson; .scratch/proactivity-lessons/spec.md) is
+- LESSONS.md (`paths.lessons_file()`, Glossary: Lesson) is
   `atlas.memory.lessons`: what Atlas noticed from what the user did with the cards it brought
   unasked, three sections in a fixed order (Bring less or quietly, Keep bringing, How to bring
   it), one lesson a line of at most 200 characters with its evidence in a comment at its end

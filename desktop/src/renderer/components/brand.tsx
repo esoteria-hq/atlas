@@ -1,18 +1,15 @@
-// The Atlas mark and the small-size lockup: drawings from the brand kit, never type.
-import lockupSmallLit from "../assets/brand/lockup-small-lit-light.svg";
-import lockupSmall from "../assets/brand/lockup-small-light.svg";
-import markSmallLit from "../assets/brand/mark-small-lit-light.svg";
-import markSmall from "../assets/brand/mark-small-light.svg";
+// The Atlas logo is always the dark tile with its light, on a light background as on a dark one.
+// Both files are made by scripts/make_app_icon.py from esoteria.ai's own logo files; the wordmark
+// beside the tile is the brand kit's drawing, never type.
+import lockup from "../assets/brand/lockup-small-light.svg";
+import mark from "../assets/brand/mark-small-light.svg";
 
-/** Drawn this tall and over, the lit small cut; under it, the flat one. */
-export const LIT_FROM_PX = 40;
-const LIT = { lockup: lockupSmallLit, mark: markSmallLit };
-
-/** The Atlas mark at `size` px. */
+/** The Atlas mark, the tile alone, at `size` px. (The name stays Knot so every caller keeps
+ * working.) */
 export function Knot({ size = 22 }: { size?: number; crop?: boolean }) {
   return (
     <img
-      src={size >= LIT_FROM_PX ? LIT.mark : markSmall}
+      src={mark}
       data-brand="mark"
       width={size}
       height={size}
@@ -24,18 +21,18 @@ export function Knot({ size = 22 }: { size?: number; crop?: boolean }) {
   );
 }
 
-/** The app's one lockup size: 40 px tall, where "by esoteria" reads at the app's 12 px text. */
+/** The app's one lockup size (V-R10): `Lockup size={21}` is 40 px tall. The open rail and every
+ * takeover header draw it. */
 export const APP_LOCKUP = 21;
 
-/** `size` is the wordmark's cap size; one image named "Atlas by esoteria" (or "Atlas"). */
-export function Lockup({ size = 18, by = true }: { size?: number; by?: boolean }) {
-  const height = Math.round(size * 1.9);
+/** The tile and "Atlas"; `size` is the wordmark's cap size. */
+export function Lockup({ size = 18 }: { size?: number }) {
   return (
     <img
-      src={height >= LIT_FROM_PX ? LIT.lockup : lockupSmall}
+      src={lockup}
       data-brand="lockup"
-      alt={by ? "Atlas by esoteria" : "Atlas"}
-      style={{ height, width: "auto" }}
+      alt="Atlas"
+      style={{ height: Math.round(size * 1.9), width: "auto" }}
       className="block flex-none"
       draggable={false}
     />

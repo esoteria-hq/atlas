@@ -27,6 +27,7 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.worth import Book, ProductivityCategory, Worth
 from atlas.card_kinds import CardKind
+from atlas.work_areas import WorkArea
 
 # The kinds of card, one closed list (`atlas.card_kinds`).
 type ApprovalKind = CardKind
@@ -381,13 +382,16 @@ class RuleBefore(BaseModel):
     kind: AutoReviewRuleKind
 
 
+type RuleChangeAction = Literal["add", "update", "remove"]
+
+
 class RuleChange(BaseModel):
     """One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
     (from `before`) or removed, with its sentence and its list."""
 
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["add", "update", "remove"]
+    action: RuleChangeAction
     # The sentence as it is saved; a remove's, the kept rule's.
     text: str
     kind: AutoReviewRuleKind
@@ -454,6 +458,9 @@ class SpokenConfirm(BaseModel):
     wait_ms: int = 30000
 
 
+type CardEndBy = Literal["own", "deadline"]
+
+
 class CardEnd(BaseModel):
     """When a waiting card leaves Needs you if the user does nothing, said only when the time is
     real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
@@ -462,7 +469,13 @@ class CardEnd(BaseModel):
     model_config = ConfigDict(extra="forbid")
     at: float
     why: str
-    by: Literal["own", "deadline"]
+    by: CardEndBy
+
+
+type DraftMode = Literal["draft", "send"]
+type DraftRuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
+type AllowedRecipientOutcome = Literal["on_send", "added", "not_sent"]
+type AllowNextTimeState = Literal["offered", "saved"]
 
 
 class ApprovalCard(BaseModel):
@@ -473,6 +486,9 @@ class ApprovalCard(BaseModel):
 
     id: str
     session_id: str
+    # Its work area: the one its own rules gave it when it was made, else its chat's; null for
+    # none.
+    area: WorkArea | None = None
     content_revision: int = Field(default=1, ge=1)
     state_revision: int = Field(default=1, ge=1)
     # Retained content whose task/source authority requires a fresh proposal.
@@ -569,7 +585,7 @@ class ApprovalCard(BaseModel):
     # The mode on an email or Slack draft card: "draft" while that account's sends wait on
     # their draft card, which offers Send without a draft from now on (`approval.drafts_off`);
     # "send" once the user chose it. Null on every other card, and on one with no account.
-    draft_mode: Literal["draft", "send"] | None = None
+    draft_mode: DraftMode | None = None
     # While `draft_mode` is "draft": the Allow automatically rule the menu offers beside it, for
     # exactly this card's recipients ("Send emails from user@acme.com to sam@acme.com without a
     # draft card"), saved only by the user's click (`approval.save_send_rule`); null on every
@@ -581,11 +597,11 @@ class ApprovalCard(BaseModel):
     # send goes, "added" once it went and the rule is in Allow automatically, "not_sent" when the
     # send didn't go (failed, or Atlas can't tell) and the rule was dropped, "not_saved" when it
     # went but Allow automatically had no room. Null when the Send carried none.
-    draft_rule_outcome: Literal["on_send", "added", "not_sent", "not_saved"] | None = None
+    draft_rule_outcome: DraftRuleOutcome | None = None
     # On a text card, the person its Always allow carried: "on_send" while the text goes, "added"
     # once it went and they are an allowed recipient, "not_sent" when it didn't go and they were
     # dropped. Null when the user didn't press Always allow.
-    allowed_recipient_outcome: Literal["on_send", "added", "not_sent"] | None = None
+    allowed_recipient_outcome: AllowedRecipientOutcome | None = None
     # What it is worth: the open deal of someone it reaches, worked out by the engine when it was
     # proposed; null for a card that reaches nobody on an open deal (an answer) or a spend.
     value: Worth | None = None
@@ -651,7 +667,7 @@ class ApprovalCard(BaseModel):
     # On a chat's Auto Review card that expired with a rule to save: "offered" while its Always
     # allow next time can save that rule (`always_allow_next_time`), "saved" once the rule is in
     # Allow automatically. Null on every other card.
-    allow_next_time: Literal["offered", "saved"] | None = None
+    allow_next_time: AllowNextTimeState | None = None
     # What to know before allowing a held action (its risk line, the caption under the
     # card), by what keeps it on the floor: "This can't be undone." for a delete, "This changes
     # who can see your files" for an access change; null when nothing stands out.

@@ -92,7 +92,7 @@ async def check_key(chosen: Provider, key: SecretStr) -> Checked:
     from atlas.harness.generate_content_transport import refuses_key
 
     assert chosen.base_url is not None, "a model server is checked by `model_server.check`"
-    headers = _key_headers(chosen, key.get_secret_value())
+    headers = key_headers(chosen, key.get_secret_value())
     try:
         async with httpx2.AsyncClient(transport=_http[0], timeout=15.0) as client:
             answer = await client.get(chosen.base_url + chosen.check_path, headers=headers)
@@ -228,7 +228,6 @@ def _transport(
     idle = policy.model_server_idle_seconds if server else policy.model_idle_seconds
     timeout = httpx2.Timeout(idle, connect=policy.model_connect_seconds)
     http = httpx2.AsyncClient(transport=_http[0], timeout=timeout) if _http[0] else None
-    api = replace(OWN_KEY_APIS[chosen.api], name=chosen.shown, base_url=base_url, key_name="")
     shape = OpenAITransport(
         openai.AsyncOpenAI(
             api_key=key or NO_KEY,
@@ -240,7 +239,7 @@ def _transport(
         model=model,
         profile=profile,
         database=database,
-        own=OwnKeyRoute(api, NOTHING, budget, server),
+        own=_route(chosen, base_url, budget, server),
     )
     if chosen.wire == "responses":
         return shape
@@ -273,6 +272,32 @@ def _transport(
         database=database,
         name=chosen.shown,
     )
+
+
+def _route(chosen: Provider, base_url: str, budget: int, server: ServerModel | None) -> OwnKeyRoute:
+    api = replace(OWN_KEY_APIS[chosen.api], name=chosen.shown, base_url=base_url, key_name="")
+    return OwnKeyRoute(api, NOTHING, budget, server)
+
+
+def sent(chosen: Provider, model: str, request: "ModelRequest", profile: str) -> dict[str, Any]:
+    """What a call of `request` to `model` on the user's key to `chosen` sends, as the call's
+    transport writes it (`_transport`), but not streamed: the Responses API body, said again in
+    the Messages API's or generateContent's words on those providers."""
+    from atlas.harness.generate_content_transport import contents_request
+    from atlas.harness.messages_transport import messages_request
+    from atlas.harness.openai_transport import OpenAITransport
+
+    assert chosen.base_url is not None, "a model server is tried by `model_server.check`"
+    route = _route(chosen, chosen.base_url, chosen.request_budget, None)
+    body = OpenAITransport(None, model=model, profile=profile, own=route).responses_body(request)
+    summaries = request.reasoning_summary != "none"
+    match chosen.wire:
+        case "responses":
+            return {key: value for key, value in body.items() if not isinstance(value, openai.Omit)}
+        case "messages":
+            return messages_request(body, effort=request.effort, summaries=summaries)
+        case "generate-content":
+            return contents_request(body, effort=request.effort, summaries=summaries)
 
 
 def _server_says(error: ModelError, server: ServerModel) -> ModelError | None:
@@ -313,7 +338,8 @@ _SERVER_SAYS: dict[int | None, tuple[str, bool]] = {
 }
 
 
-def _key_headers(chosen: Provider, key: str) -> dict[str, str]:
+def key_headers(chosen: Provider, key: str) -> dict[str, str]:
+    """The headers that carry `key` to `chosen`, as its API takes it."""
     match chosen.key_header:
         case "x-api-key":
             return {"x-api-key": key, "anthropic-version": _ANTHROPIC_VERSION}

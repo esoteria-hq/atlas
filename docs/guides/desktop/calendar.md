@@ -94,7 +94,7 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
   The capsule closes once the user answers; a started take says "Recording. Stop from the menu
   bar." and lives in the tray's clock and Stop. Every two hours "Still in the meeting?" rests under
   every other view (`CapsuleWindow.rest`) until answered: Keep recording asks again two hours
-  later, and no answer within a minute of it showing stops the take and says why. A start checks the microphone first (`MIC_NEEDED`, which the
+  later, and no answer within a minute of it showing stops the take and says why. A start checks the microphone first (`micNeeded()`, which the
   Calendar's key answers with Open Microphone settings), the recorder's failures and mid-take
   warnings are said in the user's words (`capture.ts` `startFailure`; raw lines go to the log),
   and each stop is said with the `recording-stopped` cue and the capsule's line, never a system

@@ -47,6 +47,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const OLDER: ApprovalCard = {
@@ -405,6 +407,9 @@ describe("whether the window takes the Compose key", () => {
         text: "Using the cloud computer",
         page_title: "Acme pricing",
         page_url: "https://acme.com/pricing",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(compose.takesKey).toBe(true);
@@ -442,18 +447,14 @@ describe("hints name the rep's own Compose key", () => {
     expect(document.body.textContent).not.toContain("Hold");
   });
 
-  it("Home's ask box and the Routines page name it too", async () => {
-    const { user } = await openWith([], TAPPED);
+  it("Home's ask box names it too", async () => {
+    await openWith([], TAPPED);
     const caps = () => [...document.querySelectorAll("kbd")].map((each) => each.textContent);
     const neverOption = () => {
       expect(caps()).not.toContain("Space");
       expect(document.body.textContent).not.toMatch(/\bHold\b/);
     };
     await screen.findByRole("heading", { level: 1 });
-    expect(caps().join(" ")).toContain("⌃ ⌥ K");
-    neverOption();
-    await railTo(user, "Routines");
-    await screen.findByText("Say a routine and Atlas sets it up");
     expect(caps().join(" ")).toContain("⌃ ⌥ K");
     neverOption();
   });

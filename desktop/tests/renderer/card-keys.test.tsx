@@ -43,6 +43,8 @@ const HELD: ApprovalCard = {
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
+  place: "approvals",
+  category: "answer",
 };
 
 const ALLOW_ONLY: ApprovalCard = { ...HELD, yes_word: "Allow", always_allow: false };
@@ -219,5 +221,26 @@ describe("three keys, then More (FIX-SPEC-R5 R4)", () => {
     const main = card.querySelectorAll("[data-main-key]");
     expect(main).toHaveLength(1);
     expect(within(card).getAllByRole("button").at(-1)).toBe(main[0]);
+  });
+});
+
+describe("a held card that failed with a long reason", () => {
+  it("has one Details, holding the rest of its reason and the call it held", async () => {
+    const rest = "Once they install it, the job can start.";
+    const failed: ApprovalCard = {
+      ...ALLOW_ONLY,
+      status: "failed",
+      stuck: true,
+      stopped_on: "This didn't go through, and nothing changed.",
+      problem: `git isn't installed on this computer, so the job didn't start: Atlas works in the repository with your own git. ${rest}`,
+    };
+
+    const { card, user } = await inChat(failed);
+    const details = within(card).getAllByRole("button", { name: "Details" });
+    expect(details).toHaveLength(1);
+    await user.click(details[0] as HTMLElement);
+
+    expect(card).toHaveTextContent(rest);
+    expect(card).toHaveTextContent("Acme needs SSO before signing");
   });
 });

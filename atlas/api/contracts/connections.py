@@ -119,6 +119,10 @@ class ConnectionStartParams(Keyed):
     login_hint: str | None = Field(
         default=None, max_length=254, pattern=r"^[^@\s&?#=]+@[^@\s&?#=]+$"
     )
+    # Where the app's sign-in relay listens on the user's computer, while Atlas runs on another: a
+    # sign-in through Esoteria's desktop app comes back to this port there in place of the
+    # engine's, and the app hands it on. Every other sign-in ignores it.
+    relay_port: int | None = Field(default=None, ge=1, le=65535)
 
 
 class DeviceCodeView(BaseModel):

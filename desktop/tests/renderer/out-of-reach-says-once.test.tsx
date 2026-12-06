@@ -42,5 +42,7 @@ it("Needs you says it may be out of date only until the top bar says Atlas can't
   await wait(21_000);
 
   expect(banner("Offline")).toHaveTextContent("Atlas can't be reached. Showing what it last had.");
-  expect(screen.queryByText("This may be out of date.")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("This may be out of date. Atlas will refresh it when it can."),
+  ).not.toBeInTheDocument();
 });

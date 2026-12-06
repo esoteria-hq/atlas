@@ -59,7 +59,7 @@ describe("one flag", () => {
 
   it("the model's alert is kind model, and the window's root carries data-model-off", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     await openMainWindow({ engine });
     expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
@@ -129,6 +129,7 @@ describe("a guest's used-up free week allowance", () => {
       problem: "Your free week's AI allowance is used up.",
       since: 1,
       allowance_used: true,
+      fix: "ours",
     };
     const account = new FakeAccount(null, null);
     await openMainWindow({ engine, bridge: { account: account.bridge } });
@@ -157,7 +158,7 @@ describe("the examples need the model", () => {
 
   it("with the flag on it prints none and registers none; once the model is back, they return", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     const { user } = await openMainWindow({
       engine,
       sources: new FakeDocuments(DOCS, NOW).sources,
@@ -168,7 +169,8 @@ describe("the examples need the model", () => {
     expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
     expect(phrasesSaid("What files do I have?")).toHaveLength(0);
 
-    engine.modelProblem = { problem: null, since: null };
+    // The engine's next try works: a fresh read (the window's focus) clears the flag with no reload.
+    engine.modelProblem = { problem: null, since: null, fix: "ours" };
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
@@ -180,7 +182,7 @@ describe("the examples need the model", () => {
 
   it("Home draws no door line with the flag on", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     expect(document.querySelector("[data-home-invitation]")).toHaveAttribute(
@@ -195,7 +197,7 @@ describe("the examples need the model", () => {
 
   it("Needs you's empty screen offers no question to ask with the flag on", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     await railTo(user, /^Needs you/);
@@ -206,7 +208,7 @@ describe("the examples need the model", () => {
 
   it("an ask box answers in place and keeps the words", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     const box = screen.getByRole("textbox", { name: "Ask Atlas" });
@@ -224,11 +226,11 @@ describe("the engine says the model changed", () => {
     await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
     expect(document.querySelector("[data-model-off]")).toBeNull();
 
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     act(() => engine.pages.changed(["model"]));
     expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
 
-    engine.modelProblem = { problem: null, since: null };
+    engine.modelProblem = { problem: null, since: null, fix: "ours" };
     act(() => engine.pages.changed(["model"]));
     await waitFor(() => expect(document.querySelector("[data-model-off]")).toBeNull());
   });
@@ -242,7 +244,7 @@ describe("a fresh read", () => {
     const run = await engine.nextRun();
     await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
     const before = healthReads(engine);
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     act(() =>
       engine.endRun(run.sessionId, {
         status: "error",
@@ -271,7 +273,7 @@ function stuckCard(engine: FakeEngine) {
 describe("a lit card with the model off", () => {
   it("still prints its own words: an exact phrase needs no model", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     stuckCard(engine);
     await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());

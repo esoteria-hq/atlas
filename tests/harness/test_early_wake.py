@@ -2,12 +2,14 @@
 call."""
 
 import sqlite3
+from typing import Literal
 
 import pytest
 
 from atlas.harness import early_wake
 from atlas.memory.store import MemoryStore
-from atlas.store import db, routines, tasks
+from atlas.store import coding_jobs, db, routines, tasks
+from atlas.store.coding_jobs import Job
 from atlas.store.sessions import Message, Source, ToolCall, add_message, create_session
 from atlas.tools.registry import ToolContext
 
@@ -150,6 +152,28 @@ def test_a_chat_that_used_the_cloud_computer_wakes_it_for_a_follow_up(
     tasks.finish(database, first, "completed", now=3.0)
 
     task = _task(database, "chat", follow_up)
+
+    assert early_wake.reason(database, task, OFFERED) == reason
+
+
+@pytest.mark.parametrize(
+    ("place", "reason"),
+    [("mac", None), ("cloud_computer", "the chat used the cloud computer")],
+)
+def test_a_chat_that_ran_a_coding_job_wakes_the_cloud_computer_only_for_a_job_there(
+    database: sqlite3.Connection, place: Literal["mac", "cloud_computer"], reason: str | None
+) -> None:
+    # A job on a Mac never touched the cloud computer: waking it for the chat's next message
+    # spends the user's machine hours on nothing.
+    first = _task(database, "chat", "Fix the login loop in our site's repo")
+    _used(database, "chat", "CodingAgent")
+    job = Job(
+        "job-1", first.id, "atlas", place, "acme/site", "Fix the login", "atlas/job-1", 2.0, None
+    )
+    coding_jobs.started(database, job, give_up_at=10.0)
+    tasks.finish(database, first, "completed", now=3.0)
+
+    task = _task(database, "chat", "How is it going?")
 
     assert early_wake.reason(database, task, OFFERED) == reason
 

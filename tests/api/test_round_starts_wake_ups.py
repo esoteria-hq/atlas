@@ -1,5 +1,5 @@
 """The hourly Round starts the same Wake-up Jev's yes starts when it finds an Open item needing
-work now."""
+work now (docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 import time

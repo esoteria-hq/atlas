@@ -1,13 +1,20 @@
 // People in the Rolodex's words: days, going cold, due dates, money and names.
 import { preciseMoney } from "../../../shared/money";
+import { inSentence } from "../../lib/time";
 import type { Person } from "../../api/people";
 
 const DAY_MS = 86_400_000;
 export const QUIET_DAYS = 12;
 
-export function daysSince(iso: string | null | undefined, now: number): number | null {
-  const t = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isFinite(t) ? Math.max(0, Math.floor((now - t) / DAY_MS)) : null;
+/** Days on the user's calendar from `day` (YYYY-MM-DD) to their day at `now`, as the engine counts
+ * them; null for no day. */
+export function daysSince(day: string | null | undefined, now: number): number | null {
+  const [y, m, d] = (day ?? "").slice(0, 10).split("-").map(Number);
+  const then = Date.UTC(y ?? Number.NaN, (m ?? Number.NaN) - 1, d);
+  if (!Number.isFinite(then)) return null;
+  const today = new Date(now);
+  const days = (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - then) / DAY_MS;
+  return Math.max(0, days);
 }
 
 export function dayLabel(iso: string | null | undefined, now: number): string {
@@ -26,8 +33,7 @@ export function dayLabel(iso: string | null | undefined, now: number): string {
 }
 
 export function dayWord(iso: string | null | undefined, now: number): string {
-  const label = dayLabel(iso, now);
-  return label === "Today" || label === "Yesterday" ? label.toLowerCase() : label;
+  return inSentence(dayLabel(iso, now));
 }
 
 export function dueWords(day: string | null | undefined, now: number): string | null {

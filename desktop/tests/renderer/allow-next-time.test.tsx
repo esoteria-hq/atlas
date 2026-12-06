@@ -45,6 +45,8 @@ const REVIEWED: ApprovalCard = {
     app: "Salesforce",
     lines: [{ label: "Stage", value: "Negotiation" }],
   },
+  place: "approvals",
+  category: "answer",
 };
 
 async function expiredInChat(settled: Partial<ApprovalCard>, engine = new FakeEngine()) {
