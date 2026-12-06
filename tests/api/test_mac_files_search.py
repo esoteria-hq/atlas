@@ -52,7 +52,7 @@ def test_mac_files_search_asks_the_mac_and_names_the_mac_each_file_is_on(
         "limit": 20,
     }
     found = tool_output(fake_openai)
-    assert found["mac"] == "Rowan's MacBook Pro"
+    assert found["computer"] == "Rowan's MacBook Pro"
     assert found["machineId"] == "mac-1"
     assert found["files"] == [
         {**PRICING_DECK, "changed": "2026-10-08T12:00:00+00:00"},
@@ -199,7 +199,7 @@ def test_a_later_call_naming_a_device_asks_that_mac_alone(
         second.answer(ask, {"path": "~", "entries": [], "more": 0})
         rpc.events_until_complete()
 
-    assert tool_output(fake_openai)["mac"] == "Studio iMac"
+    assert tool_output(fake_openai)["computer"] == "Studio iMac"
 
 
 def test_the_kinds_a_search_takes_are_the_ones_the_mac_names() -> None:

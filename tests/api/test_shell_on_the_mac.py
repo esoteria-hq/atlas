@@ -61,7 +61,7 @@ def test_the_command_runs_on_the_mac_and_the_model_reads_what_it_printed(
         result = what_it_gave(rpc)
 
     assert (ask["method"], ask["params"]) == ("commands.run", {"command": QUERY, "seconds": 30})
-    assert result["mac"] == "Rowan's MacBook Pro"
+    assert result["computer"] == "Rowan's MacBook Pro"
     assert result["machineId"] == "mac-1"
     assert result["exit_code"] == 0
     assert result["output"] == "Annapurna USA\n"

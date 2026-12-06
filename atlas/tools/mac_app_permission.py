@@ -22,16 +22,16 @@ from atlas.tools.registry import JsonObject, ToolContext
 # finding one, asking about macOS's permissions and waiting don't.
 USES_AN_APP = frozenset(
     {
-        "ReadMacAppState",
-        "LookAtMacApp",
-        "ClickInMacApp",
-        "DragInMacApp",
-        "HoverInMacApp",
-        "ScrollInMacApp",
-        "PressKeyInMacApp",
-        "TypeInMacApp",
-        "SetMacAppValue",
-        "PerformMacAppAction",
+        "ReadComputerAppState",
+        "LookAtComputerApp",
+        "ClickInComputerApp",
+        "DragInComputerApp",
+        "HoverInComputerApp",
+        "ScrollInComputerApp",
+        "PressKeyInComputerApp",
+        "TypeInComputerApp",
+        "SetComputerAppValue",
+        "PerformComputerAppAction",
     }
 )
 # What a card asking to use an app names as where it acts, by the computer's platform.
@@ -40,8 +40,8 @@ _COMPUTER = {"macos": "Mac", "windows": "PC"}
 ASKED = "app_permission"
 
 FIND_IT_FIRST = (
-    "Find the app with ListMacApps or FindMacApp first, so Atlas knows which app this pid "
-    "is before using it. If you already found it, update Atlas on that computer."
+    "Find the app with ListComputerApps or FindComputerApp first, so Atlas knows which app this "
+    "pid is before using it. If you already found it, update Atlas on that computer."
 )
 NOT_ALLOWED = (
     "The user didn't allow Atlas to use {app} on their computer. Don't retry it; do the job "

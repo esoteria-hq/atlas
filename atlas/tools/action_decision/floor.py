@@ -252,13 +252,13 @@ def app_input_clear(name: str, arguments: JsonObject, element: JsonObject | None
     target keeps its card too, as does a coordinate-only drag whose effect isn't established.
     `name` may be the tool's old name (`atlas.tool_names`)."""
     name = current_name(name)
-    if name == "DragInMacApp":
+    if name == "DragInComputerApp":
         return False
-    if name == "PressKeyInMacApp":
+    if name == "PressKeyInComputerApp":
         parts = str(arguments.get("key") or "").lower().replace("_", "").replace("-", "")
         pressed = frozenset(_KEY_NAMES.get(part, part) for part in parts.split("+"))
         return pressed not in _DELETES_FOR_GOOD
-    if name in {"ClickInMacApp", "PerformMacAppAction", "SetMacAppValue"}:
+    if name in {"ClickInComputerApp", "PerformComputerAppAction", "SetComputerAppValue"}:
         if element is None:
             return False
         words = " ".join(str(element.get(key) or "") for key in ("title", "description"))
