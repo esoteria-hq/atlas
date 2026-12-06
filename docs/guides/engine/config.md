@@ -107,6 +107,15 @@
   `security -i` so it is never in a process's arguments); a key already in `keys.env` moves there
   only once the Keychain reads it back the same, and one the Keychain won't take stays in
   `keys.env` (docs/adr/2026-12-04-sign-in-files-are-sealed-with-the-vault-key.md).
+  An engine or worker whose profile holds anything sealed with the Vault key (a sealed file in
+  `credentials/`, or what `vault.holds_sealed` reads) and that has no `ATLAS_VAULT_KEY` won't
+  start: before it reads a credential it prints one line naming the profile and the key file to
+  put the key back in (the profile's `keys.env`, or `/etc/atlas/keys.env` on the server), leaves
+  the same words in the profile's `engine-cant-start.txt` for the app on this computer to show,
+  and exits 78 (`atlas/vault_key_needed.py`). It writes nothing else, and an engine that starts
+  removes the note. A profile with nothing sealed starts without a key, as a fresh one does. The
+  Linux unit has `RestartPreventExitStatus=78` and the no-systemd loop stops on 78, so neither
+  starts it again every 2 s; launchd and the Windows runner start it again at most every 10 s.
   The engine runs as `atlas serve --host 127.0.0.1 --port <port>`
   under a launchd agent (`~/Library/LaunchAgents/ai.esoteria.atlas.engine.plist`, which holds no
   key: its `/bin/sh` sources `keys.env`, reads the Vault key from the Keychain when `keys.env`

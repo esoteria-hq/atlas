@@ -156,7 +156,9 @@ docker rm -f atlas
 ```
 
 The volume `atlas-data` holds your profile (`/data/atlas`) with its `keys.env`,
-the key to your Vault and your saved sign-ins: back it up securely. To keep it
+the key to your Vault and your saved sign-ins: back it up securely. A volume
+restored without its `keys.env` line won't start: the container stops and its
+log (`docker logs atlas`) says to add `ATLAS_VAULT_KEY=<your key>` back. To keep it
 in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
 Choose your AI in **Settings → Model**: your own AI key works as it is. Take
@@ -212,6 +214,14 @@ the installer names when it makes it). Elsewhere it's in the profile's `keys.env
 file. To restore a profile on another computer or in another folder, add the
 line `ATLAS_VAULT_KEY=<your key>` to its `keys.env` before you run the installer:
 it won't make a new key for sign-ins or Vault items sealed with an old one.
+
+Once your profile holds a saved sign-in or a Vault item, Atlas won't start
+without that key. Its engine stops at once and says which profile and which
+`keys.env` need the key back; the app shows the same words, and so do the
+engine's log and `journalctl --user -u atlas`. Put the line back and start
+Atlas again: run the installer again, or `systemctl --user restart atlas` on
+Linux. On a Mac, Atlas starts again by itself within 10 seconds once the key is
+in `keys.env` or the login Keychain can be read.
 
 Meeting recordings are transcribed on your Atlas engine by default. The first
 recording downloads about 800 MiB of local models. Transcription runs offline

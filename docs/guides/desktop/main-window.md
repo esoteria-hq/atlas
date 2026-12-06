@@ -148,7 +148,12 @@ user only walked past.
   minimised (main says which, `window.atlas.mainWindow.onShown`: with background throttling off
   the page's own visibility always says visible) it checks every 10 s, and at once when shown
   again. "Atlas is back." follows offline or Signed out, never a
-  short drop. A 402 is signed in with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads
+  short drop. Atlas on this computer that stopped as it started (an engine without the Vault key
+  its sealed sign-ins need) left why in the profile's `engine-cant-start.txt`; while Atlas can't
+  be reached, main reads it (`main/engine-cant-start.ts`, only for an Atlas at this computer's own
+  address, `window.atlas.reach.cantStart`) and the window shows its words in an ink banner named
+  "Atlas didn't start" over every page (`Banners.tsx` `CantStartLine`), asked again each time the
+  reach moves. A 402 is signed in with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads
   its reason for main and the web bridge alike): no-plan, setting-up, full or locked opens the Plan
   takeover (`app/access/PlanScreen.tsx`), checked again every 5 s so paying or the build moves the
   window on by itself. No plan shows Start your Atlas: the orb, the price `/account/plan` reads

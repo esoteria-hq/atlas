@@ -78,6 +78,10 @@ FileVault.
   Keychain. That covers a backup restored on a new computer without its Keychain, and a profile
   moved or renamed, whose Keychain item is named by its folder. A database it can't read stops it
   too.
+- An engine or worker started on a profile that holds anything sealed, with no `ATLAS_VAULT_KEY`,
+  refuses to start (exit 78), naming the profile and the key file the key goes back in, and the
+  app on that computer shows the same words (2026-12-06, `atlas/vault_key_needed.py`). A server
+  or a restored volume missing the key fails at once rather than failing each sign-in quietly.
 - Every server's key file must hold `ATLAS_VAULT_KEY` before this ships. Without it, sign-ins
   there fail, and a refresh stops before it reaches the provider, so a provider that rotates
   refresh tokens (Xero, QuickBooks) never voids the old one for tokens Atlas couldn't keep.
