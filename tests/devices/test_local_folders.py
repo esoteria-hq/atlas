@@ -176,6 +176,8 @@ def test_each_name_the_mac_app_shares_at_a_root_is_off_limits_only_there(
         "home/Documents/dotfiles/.bashrc",
         "home/Documents/project/.docker/Dockerfile",
         "home/Documents/project/.config/app.yaml",
+        "home/snap/chromium/common/Downloads/report.pdf",
+        "home/snap/project/common/chromium/notes.md",
         "atlas-home/documents/project/.atlas/notes.md",
     ],
 )
@@ -199,6 +201,8 @@ def test_names_like_a_secret_place_below_an_open_folder_are_not_off_limits(
         "home/.thunderbird/profile/logins.json",
         "home/Documents/copy/.pki/nssdb/key4.db",
         "home/Desktop/.config/autostart/notes.desktop",
+        "home/snap/chromium/common/chromium/Default/Cookies",
+        "home/snap/firefox/common/.mozilla/firefox/profile/logins.json",
     ],
 )
 def test_on_linux_where_its_browsers_and_keyring_keep_sign_ins_is_off_limits(

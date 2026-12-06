@@ -208,6 +208,8 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
       "/home/dana/.config/Bitwarden/data.json",
       "/home/dana/.config/keepassxc/keepassxc.ini",
       "/home/dana/.pki/nssdb/key4.db",
+      "/home/dana/snap/chromium/common/chromium/Default/Cookies",
+      "/home/dana/snap/firefox/common/.mozilla/firefox/abc.default/logins.json",
       "/home/dana/Documents/old laptop/.mozilla/firefox/abc.default/logins.json",
       "/Users/dana/Documents/old laptop/.local/share/keyrings/login.keyring",
     ]) {
@@ -219,6 +221,8 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
       "/home/dana/.local/share/applications/editor.desktop",
       "/home/dana/.config/Code/User/settings.json",
       "/home/dana/code/site/config/chromium/flags.json",
+      "/home/dana/snap/chromium/common/Downloads/report.pdf",
+      "/home/dana/snap/project/common/chromium/notes.md",
     ]) {
       expect(linux(at), at).toBe(false);
     }
