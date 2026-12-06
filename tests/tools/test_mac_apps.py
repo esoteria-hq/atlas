@@ -83,7 +83,7 @@ class _StartingPc:
 
 
 def _list_apps(after_s: float | None) -> tuple[JsonObject, float]:
-    tool = declared_now("ListMacApps")
+    tool = declared_now("ListComputerApps")
     assert tool is not None
     with closing(connect()) as database:
         devices = Devices(database)
