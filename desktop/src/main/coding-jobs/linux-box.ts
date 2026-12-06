@@ -23,7 +23,6 @@ export interface LinuxBoxPlaces extends Omit<JobBoxPlaces, "temp"> {
 export interface Look {
   /** Where a path really is and whether it is a folder; null when nothing is there. */
   found(path: string): { real: string; folder: boolean } | null;
-  /** The names in a folder. */
   names(folder: string): string[];
 }
 
@@ -87,7 +86,6 @@ function keep(file: string, content: Buffer): void {
   renameSync(next, file);
 }
 
-/** The computer as it is. */
 export const realLook: Look = {
   found: (path) => {
     try {
@@ -175,10 +173,10 @@ export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
   const { folder } = places;
   const mounts: Mount[] = [
     ...HIDDEN.filter((place) => look.found(place)?.folder).map(empty),
-    ...resolver(look).map((place) => read(place)),
+    ...resolver(look).map(read),
     ...homesOf(places).map(empty),
     ...usersOwn(places, look),
-    ...places.programs.filter((place) => look.found(place)).map((place) => read(place)),
+    ...places.programs.filter((place) => look.found(place)).map(read),
     read(folder),
     write(join(folder, REPOSITORY)),
     write(join(folder, STATE)),
@@ -370,7 +368,7 @@ function sideCopysOwn(admin: string, look: Look): Mount[] {
     ...["gitdir", "commondir"]
       .map((name) => join(admin, name))
       .filter((place) => look.found(place))
-      .map((place) => read(place)),
+      .map(read),
     look.found(settings) ? read(settings) : nothing(settings),
   ];
 }
@@ -396,12 +394,12 @@ function empty(at: string): Mount {
   return { at, show: "empty" };
 }
 
-function read(from: string, at = from): Mount {
-  return { at, show: "read", from };
+function read(from: string): Mount {
+  return { at: from, show: "read", from };
 }
 
-function write(from: string, at = from): Mount {
-  return { at, show: "write", from };
+function write(from: string): Mount {
+  return { at: from, show: "write", from };
 }
 
 function nothing(at: string): Mount {

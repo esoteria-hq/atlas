@@ -9,20 +9,13 @@
 // the box, with no hook and no file system monitor, and the worktree's `.git` file, which the job
 // may rewrite, is read once, before the job ever ran
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import {
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-} from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
 import { remoteOf } from "../project-folders/find";
 import type { ProjectGit } from "./box";
+import { realLook } from "./linux-box";
 import { quoted } from "./programs";
 import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
 import { computerWordOf } from "../../shared/computer-word";
@@ -165,7 +158,7 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
       return;
     }
     if (found.isDirectory()) {
-      for (const name of readdirOrNone(place)) clear(join(place, name));
+      for (const name of realLook.names(place)) clear(join(place, name));
     } else if (!found.isFile()) {
       rmSync(place, { force: true });
     }
@@ -179,7 +172,8 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
  * the user's checkout's, named in the git folder's own HEAD, and each other worktree's. */
 function checkedOutElsewhere(common: string, admin: string | null): string[] {
   const worktrees = join(common, "worktrees");
-  const others = readdirOrNone(worktrees)
+  const others = realLook
+    .names(worktrees)
     .map((name) => join(worktrees, name))
     .filter((place) => realOrNull(place) !== admin);
   const branches = [common, ...others].flatMap((place) => {
@@ -190,14 +184,6 @@ function checkedOutElsewhere(common: string, admin: string | null): string[] {
       : [];
   });
   return [...new Set(branches)];
-}
-
-function readdirOrNone(folder: string): string[] {
-  try {
-    return readdirSync(folder);
-  } catch {
-    return [];
-  }
 }
 
 function readOrNull(file: string): string | null {

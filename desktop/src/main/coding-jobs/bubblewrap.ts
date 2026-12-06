@@ -80,7 +80,6 @@ function missing(osRelease: string | null): string {
   return `Coding jobs on Linux run inside the system's bubblewrap, which isn't in /usr/bin or /bin on this computer, so the job didn't start. ${how}, then try again.`;
 }
 
-/** This computer's. */
 export const realBubblewrap: BubblewrapPorts = {
   exists: existsSync,
   start: (bwrap) => {
