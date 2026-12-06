@@ -7,6 +7,7 @@ stand-in keeps each task's definition and state as files. The engine's /health a
 Chrome's /activity are answered by servers here, as the real ones answer them. Windows only."""
 
 import contextlib
+import ctypes
 import json
 import os
 import re
@@ -15,6 +16,7 @@ import socket
 import subprocess
 import sys
 import threading
+import xml.etree.ElementTree as ElementTree
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -29,6 +31,7 @@ CHROME_VERSION = "158.0.8127.88"
 # install.ps1's steps, in the order it loads them.
 STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "main"]
 GIT_VERSION = "2.56.1"
+TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 
 # Runs FAKES\<its own name>.py with the same arguments, under FAKE_PYTHON, and exits with its code.
 STAND_IN = r"""
@@ -431,6 +434,30 @@ def windows_powershell_environment() -> dict[str, str]:
     the tests, as CI's does, it points Windows PowerShell 5.1 at modules it can't load, such as the
     one holding Get-AuthenticodeSignature. A PowerShell started on its own finds its own modules."""
     return {name: value for name, value in os.environ.items() if name.upper() != "PSMODULEPATH"}
+
+
+def argv(command_line: str) -> list[str]:
+    """A command line as a Windows program reads it."""
+    assert sys.platform == "win32"
+    count = ctypes.c_int()
+    split = ctypes.windll.shell32.CommandLineToArgvW
+    split.restype = ctypes.POINTER(ctypes.c_wchar_p)
+    words = split(command_line, ctypes.byref(count))
+    return [words[i] for i in range(count.value)]
+
+
+def task(pc: Computer, service: str) -> ElementTree.Element:
+    return ElementTree.fromstring(pc.task_definition(service).split("?>", 1)[1])
+
+
+def runs(definition: ElementTree.Element) -> list[str]:
+    """What a task runs: its program, then its arguments."""
+    action = definition.find(f"{TASK}Actions/{TASK}Exec")
+    assert action is not None
+    return [
+        action.findtext(f"{TASK}Command") or "",
+        *argv(action.findtext(f"{TASK}Arguments") or ""),
+    ]
 
 
 def call(part: str, command: str) -> str:
