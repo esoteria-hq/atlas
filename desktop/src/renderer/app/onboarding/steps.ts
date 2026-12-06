@@ -1,8 +1,8 @@
 // Onboarding's screens on this computer, as data read from the engine
 // (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md): Which AI while a
-// Self-hosted Atlas has none; Connect your mail and calendar while it connects Google or Microsoft
-// at one press (Esoteria's built-in desktop app) and the user hasn't gone past it; then the
-// permissions. Nothing of it is kept: a reopened window asks what is still due.
+// Self-hosted Atlas has none; Connect your mail and calendar while Google or Microsoft is connected
+// or connects at one press (Esoteria's built-in desktop app) and the user hasn't gone past it;
+// then the permissions. Nothing of it is kept: a reopened window asks what is still due.
 import type { ModelKeyView } from "../../../contract/generated";
 import { type Connector, signsInBuiltIn } from "../../api/connectors";
 
@@ -44,17 +44,14 @@ export function onboardingStep(reads: OnboardingReads): OnboardingStep {
   return first ? { kind: "connect-mail", offers: [first, ...rest] } : { kind: "permissions" };
 }
 
-/** Google and Microsoft where Esoteria's built-in desktop app signs in to them: connected however
- * it was, while any of the provider's tiles signs in at one press; or not yet where the provider's
- * own tile, the one Connect starts from, does. */
+/** Google and Microsoft: connected, however it was; or not yet where the provider's own tile, the
+ * one Connect starts from, signs in at one press through Esoteria's built-in desktop app. A
+ * provider whose Connect would first need the user's own app is left to Connectors. */
 function mailOffers(connectors: readonly Connector[]): MailOffer[] {
   return MAIL.flatMap((provider): MailOffer[] => {
     const tiles = connectors.filter((c) => (c.connector ?? c.id) === provider);
     const on = tiles.find((c) => c.status === "on");
-    if (on)
-      return tiles.some(signsInAtOnePress)
-        ? [{ provider, connected: true, account: on.account ?? null }]
-        : [];
+    if (on) return [{ provider, connected: true, account: on.account ?? null }];
     const own = tiles.find((c) => c.id === provider);
     return own && signsInAtOnePress(own) ? [{ provider, connected: false }] : [];
   });
