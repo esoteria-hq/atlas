@@ -1,10 +1,10 @@
 // The sign-in relay: while the app uses Atlas on another computer, a sign-in through Esoteria's
 // desktop app (Google, Microsoft, Slack) comes back to this computer's loopback, where the browser
 // is and no engine listens. Main listens there, at a free port Linear has registered (8700 last)
-// or else one the system picks, and hands each return of a consent page it opened on to that Atlas's
-// root, which checks the state and exchanges the code as for a return of its own, and shows the
-// browser that Atlas's page with its scripts off. An IT admin's return from Microsoft's admin link
-// it answers itself
+// or else one the system picks, and hands each return of a consent page it opened on to that
+// Atlas's root, which checks the state and exchanges the code as for a return of its own, and shows
+// the browser that Atlas's page with its scripts off. An IT admin's return from Microsoft's admin
+// link it answers itself
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { clientHeaders } from "../shared/client-version";
