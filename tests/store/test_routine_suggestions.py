@@ -401,6 +401,7 @@ def desktop_templates() -> dict[str, str]:
 BOTH = {
     "Replies I owe": ("Every weekday at 8 am", "0 8 * * 1-5"),
     "Week ahead": ("Every Sunday at 6 pm", "0 18 * * 0"),
+    "Customer check-ins": ("On the 1st of every month at 9 am", "0 9 1 * *"),
     "Overnight prospecting": ("Every weekday at 3 am", "0 3 * * 1-5"),
     "Account news": ("Every Monday at 7 am", "0 7 * * 1"),
     "Manager 1:1 prep": ("Every weekday at 7 am", "0 7 * * 1-5"),

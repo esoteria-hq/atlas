@@ -108,6 +108,7 @@ def test_add_saves_the_suggestion_as_the_reps_routine_and_it_is_no_longer_offere
         "deals-gone-cold",
         "replies-i-owe",
         "week-ahead",
+        "customer-check-ins",
         "weekly-pipeline-read",
         "overnight-prospecting",
         "account-news",

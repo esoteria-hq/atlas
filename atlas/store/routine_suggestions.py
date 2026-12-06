@@ -55,6 +55,8 @@ _WAITING_UNTIL_DAYS = 14
 _QUIET_DAYS = 12
 # Replies and promises owed: fewer than this is a to-do, not a routine.
 _OWED_AT_LEAST = 2
+# A client is due a check-in once this many days passed since the two of you were in touch.
+_CHECK_IN_DAYS = 30
 # The people the user works with: never a vendor, a pitch, a colleague or someone personal.
 _AT_WORK: frozenset[str | None] = frozenset(
     {"client", "prospect", "partner", "investor", "advisor"}
@@ -206,6 +208,41 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
     owed_to = [*(p for _, p in waiting), *(p for p, _ in promisers)]
     return Found(
         sentence[0].upper() + sentence[1:] + ".", subjects_of(owed_to), people_worth(owed_to)
+    )
+
+
+def _customer_check_ins(database: sqlite3.Connection, now: float) -> Found | None:
+    """The user's clients last in touch `_CHECK_IN_DAYS` or more ago, longest quiet first, and
+    the largest open deal any of them is on."""
+    quiet = sorted(
+        (
+            (days, p)
+            for p in rolodex_pages.listed("person")
+            if _working_with(p, frozenset({"client"}))
+            and (days := _days_since(p, now)) is not None
+            and days >= _CHECK_IN_DAYS
+        ),
+        key=lambda pair: -pair[0],
+    )
+    if not quiet:
+        return None
+    clients = [p for _, p in quiet]
+    if len(quiet) == 1:
+        days, first = quiet[0]
+        return Found(
+            f"You haven't been in touch with {named_at_work(first)}, a client, for"
+            f" {counted(days, 'day', 'days')}.",
+            subjects_of(clients),
+            people_worth(clients),
+        )
+    named = [f"{named_at_work(p)} ({days} days)" for days, p in quiet[:2]]
+    more = len(quiet) - len(named)
+    return Found(
+        f"{len(quiet)} clients haven't heard from you in {_CHECK_IN_DAYS} days or more: "
+        + listed([*named, *([counted(more, "more", "more")] if more else [])])
+        + ".",
+        subjects_of(clients),
+        people_worth(clients),
     )
 
 
@@ -421,6 +458,24 @@ CATALOGUE: tuple[Template, ...] = (
         ),
         turns_on=None,
         check=_replies_i_owe,
+    ),
+    Template(
+        id="customer-check-ins",
+        area="sales",
+        name="Customer check-ins",
+        what="lists the customers you haven't talked to in a month, most valuable first, with a"
+        " reason to reach out to each",
+        cadence="on the 1st of every month at 9 am",
+        schedule="0 9 1 * *",
+        instruction=(
+            "List the customers I haven't talked to in 30 days or more, most valuable first. For"
+            " each, say when we last spoke and what about, any open deal or renewal date coming"
+            " up, and one good reason to reach out now.\n"
+            "The list comes to me as this routine's result. When I've talked to every customer"
+            " in the last 30 days, finish quietly without telling me."
+        ),
+        turns_on=None,
+        check=_customer_check_ins,
     ),
     Template(
         id="brief-before-meetings",
