@@ -8,7 +8,7 @@ import { openFromRail, sessionLog } from "./open-session";
 
 const DECK = "~/Work/Clients/Acme deck.pptx";
 
-async function openAcme(answer: string) {
+async function openAcme(answer: string, platform?: string) {
   const engine = new FakeEngine();
   engine.seed(
     "acme",
@@ -18,7 +18,7 @@ async function openAcme(answer: string) {
     ],
     "Acme",
   );
-  const page = await openMainWindow({ engine });
+  const page = await openMainWindow({ engine, platform });
   return { ...page, open: () => openFromRail("Acme") };
 }
 
@@ -191,6 +191,37 @@ describe("a Mac file card", () => {
       expect(current).toHaveTextContent("Not on this computer"),
     );
     expect(within(card).queryByRole("button", { name: "Open" })).toBeNull();
+  });
+
+  it("on Linux, shows a coding job's picture and names no Mac or Finder", async () => {
+    // A Linux job's screenshot read "Not on this computer: it's on the Mac Atlas found it on"
+    // (run 2026-12-06-06-54-19-4102965).
+    const SHOT =
+      "~/Atlas/coding-jobs/job-60b7b94cbb72b4fa0089db3f/repo/atlas-artifacts/heading.png";
+    const { user, computer, open } = await openAcme(
+      `Here.\n\nMEDIA:${SHOT}\n\nMEDIA:${DECK}`,
+      "linux",
+    );
+    computer.macFiles.set(SHOT, {
+      path: SHOT,
+      name: "heading.png",
+      folder: "~/Atlas/coding-jobs/job-60b7b94cbb72b4fa0089db3f/repo/atlas-artifacts",
+      kind: "image",
+      size: 9_754,
+    });
+    await open();
+
+    const shot = await loadedCard("heading.png", (current) =>
+      expect(current).toHaveTextContent("atlas-artifacts · 10 KB"),
+    );
+    await user.click(within(shot).getByRole("button", { name: "Show in folder" }));
+    expect(computer.macFilesOpened).toEqual([[SHOT, "finder"]]);
+    const gone = await loadedCard("Acme deck.pptx", (current) =>
+      expect(current).toHaveTextContent("Not on this computer"),
+    );
+    for (const card of [shot, gone]) {
+      expect(card).not.toHaveTextContent(/Mac|Finder/);
+    }
   });
 
   it("is never taken for a file on the cloud computer", async () => {

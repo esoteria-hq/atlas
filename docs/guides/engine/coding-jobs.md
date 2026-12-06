@@ -119,7 +119,17 @@ coding agent a job goes to, and where the user's own runs, is the user's word ke
 `store/coding_agent_choices.py` (`tools/coding_agent_choice.py`).
 
 A job on the user's Mac (`where: mac`, any coding agent; `tools/coding_on_the_mac.py`,
-`docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`) is the desktop app's: asked
+`docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md`) is the desktop app's, on a Mac
+or, since 2026-12-05, a Linux computer (the AppImage, which boxes it with bubblewrap,
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`; `where` stays `mac`, the
+stored word for a computer of the user's, and `coding_agent_kinds.TAKES_CODING_JOBS` names the
+platforms). A launch naming no computer goes to the one with Commands on the user used last of
+those that take a job (`computer_commands.chosen_computer`'s `preferring`), before a Windows PC
+used later; the gate and the card's hold pick it the same way. What the model reads names that
+computer: `files_computer.coding_said` swaps "Mac" for "Linux computer" (or "Mac or Linux
+computer") in words written of a Mac, by the platforms whose app has Commands on
+(`coding_computer`), the job's own platform in its brief; on a Mac it reads as before. The job
+card carries `computer` ("Mac" or "computer") for its "On your …". It is asked
 over the device line through Commands (`coding.start`, `.reply`, `.stop`, `.dump`), it runs in
 `~/Atlas/coding-jobs/<job id>` with the user's own GitHub sign-in, so the server pushes nothing,
 and it has a `coding_job_repositories` row only once its pull request is confirmed (below). Its row has `place` mac and the
@@ -155,7 +165,8 @@ Mac that doesn't answer, or whose `gh` can't read it now, is asked on a later pa
 again after a follow-up isn't read until it ends. The card's Stop asks the Mac at once.
 
 `CodingAgent`'s `projects` (`tools/coding_job_reads.py`) asks the Mac with Commands on that a job
-would go to (`coding_on_the_mac.the_mac`; a Windows computer is asked nothing) for the user's
+would go to (`coding_on_the_mac.the_mac`, a Mac or a Linux computer; a Windows computer is asked
+nothing) for the user's
 Project folders (`coding.projects`, a read), and gives the model each one's name, path, branch and
 the GitHub repository its origin names, labelled as others' words, saying when the walk was cut or
 macOS kept Atlas out of a folder.
@@ -325,6 +336,24 @@ files stay unreadable (`SIGN_INS`). A job
 of Atlas's coding agent can't read the skills folders above its job's folder either
 (`skillsAbove`), the user's `~/.claude/skills` among them; the user's own coding agents keep
 theirs.
+
+**Files and network on the user's Linux computer.** A job runs inside the system's bubblewrap
+(`desktop/src/main/coding-jobs/linux-box.ts`, `linuxBoxArgs`;
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`), which can't hide a file by
+its name, so the box shows the system read-only and the home folder empty, then binds back only
+what the job needs: its folder read-only with `repo` and `state` writable, Atlas's coding agent's
+program, the PATH's folders in the home folder and the language managers' folders read-only, the
+build tools' caches (`CACHES`) writable, and the user's own coding agent's state (`AGENTS_OWN`)
+writable for that agent alone, never for Atlas's coding agent. Nothing off-limits is bound back,
+and a secret place just inside a folder that is gets hidden again. `/tmp`, `/var/tmp`, `/run`
+(the user's session, its SSH and GPG agents and D-Bus, and Docker's socket), `/media` and `/mnt`
+are throwaway folders, with the job's temporary folder and systemd-resolved's folder bound back.
+The network stays. A Project folder's git folder is a throwaway folder with `objects`, `refs` and
+`logs` bound back writable and the rest read-only (`projectGit`), so nothing git outside the box
+runs or follows can be written there; deleting a branch or tag, renaming a branch and `gc` fail in
+the box. A pid namespace holds everything the job starts, so its Stop needs no stray hunt
+(`job-box.ts`, `JobBox.holdsAll`). No bubblewrap, or one the system won't let make a box (`bubblewrap.ts`),
+refuses the job before anything is made, naming the install command for the user's Linux.
 
 **Secrets.** A saved secret reaches a job only by name: `secret_names` on the launch, for
 Atlas's coding agent alone, looked up in the Vault-sealed store (`tools/coding_job_launch.py`,

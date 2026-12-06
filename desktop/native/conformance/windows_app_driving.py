@@ -38,6 +38,10 @@ STARTS_SECONDS = 60
 EVENTS = {"ok": True, "via": "events"}
 AX = {"ok": True, "via": "ax"}
 AX_PRESS = {"ok": True, "via": "ax_press"}
+# Each kind of text Atlas types: punctuation, accents, CJK and an emoji (two UTF-16 units).
+UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
+# subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
+CREATE_NO_WINDOW = 0x08000000
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -53,11 +57,17 @@ def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
 
 
 class Session:
-    """One helper process kept open, since an app-state's element ids live in it."""
+    """One helper process kept open, since an app-state's element ids live in it. Started and
+    written to as the app does: in a hidden console of its own, which has the PC's code page and
+    not this one's, and with JSON's text as UTF-8, as JSON.stringify leaves it."""
 
     def __init__(self, binary: str) -> None:
         self.process = subprocess.Popen(
-            [binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+            [binary],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW,
         )
         self.lines = lines_of(cast(IO[bytes], self.process.stdout))
         self.watch: fixture | None = None
@@ -91,7 +101,7 @@ class Session:
     def _ask(self, request: dict[str, Any]) -> dict[str, Any]:
         """The reply to one request; key events are skipped. Empty when the helper is silent."""
         stdin = cast(IO[bytes], self.process.stdin)
-        stdin.write((json.dumps(request) + "\n").encode())
+        stdin.write((json.dumps(request, ensure_ascii=False) + "\n").encode())
         stdin.flush()
         deadline = time.monotonic() + REPLY_SECONDS
         while True:
@@ -354,6 +364,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     windows_window_text.window_text(session, report, pid, state)
     target = {"pid": pid, "window": window["id"]}
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
+    unicode_typing(session, report, pid, target)
     text_selection(session, report, pid, target)
     clicks(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
@@ -425,6 +436,38 @@ def typing(
     )
     report.check(
         "the clicked field holds the typed text at the caret", value == "hellozZ!", {"value": value}
+    )
+
+
+def unicode_typing(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    aimed = {
+        "snapshot": state.get("snapshot"),
+        "element": find(state, "Edit", title="Type here").get("id"),
+    }
+    set_value = session.ask({"cmd": "app-set-value", **target, **aimed, "value": UNICODE_TEXT})
+    value = eventually(
+        lambda: value_of(session, pid, "Edit", title="Type here"), lambda v: v == UNICODE_TEXT
+    )
+    report.check(
+        "app-set-value writes non-ASCII text as it was sent",
+        set_value == AX and value == UNICODE_TEXT,
+        {"reply": set_value, "value": value},
+    )
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    aimed = {
+        "snapshot": state.get("snapshot"),
+        "element": find(state, "Edit", title="Type here").get("id"),
+    }
+    typed = session.ask({"cmd": "app-type", **target, **aimed, "text": UNICODE_TEXT})
+    value = eventually(
+        lambda: value_of(session, pid, "Edit", title="Type here"),
+        lambda v: v == UNICODE_TEXT * 2,
+    )
+    report.check(
+        "app-type writes non-ASCII text as it was sent",
+        typed == AX and value == UNICODE_TEXT * 2,
+        {"reply": typed, "value": value},
     )
 
 

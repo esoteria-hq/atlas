@@ -1,5 +1,13 @@
-"""CI's workflows: which jobs run on which change, where they run, and what the `check` job waits
-on."""
+"""CI's workflows: the mac-commands check runs whenever a file
+its test runs does; no PR job checks a draft; a pull request's Linux checks run on GitHub's
+machines, or on our own machine while it is up, and
+the cloud computer's suite drives the stable Chrome a cloud computer installs; ci's test jobs run
+when the change can affect them, and its `check` job waits on every other job (what it lets pass is
+test_ci_gate.py); the desktop's static checks run beside its test shards, each
+engine test shard keeps its times, and the desktop's packages come from bun.lock through one action
+that keeps them between runs, at the one Bun the repo pins. The Windows checks are
+test_ci_windows.py, and the desktop release's own checks are
+test_desktop_release_workflow.py."""
 
 import ast
 import fnmatch
@@ -11,7 +19,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_changes import JOBS, READ_BY_DESKTOP, SUITES, is_engine_side
+from ci_changes import JOBS, SUITES
 from durations_from_ci import ARTIFACTS
 from release import ROOT
 from shard_times import ARTIFACT as SHARD_TIMES
@@ -32,6 +40,10 @@ PR_CHECKS_RUN_WHEN = {
         "${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-commands == 'true' }}"
     ),
     ("ci.yml", "native-helpers"): "${{ github.event_name == 'merge_group' }}",
+    ("ci.yml", "windows-desktop"): (
+        "${{ github.event_name == 'merge_group' && "
+        "needs.changes.outputs.windows-desktop == 'true' }}"
+    ),
     ("helpers.yml", "windows-arm"): (
         "${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}"
     ),
@@ -279,55 +291,16 @@ def test_the_cloud_computer_suite_joins_the_required_merge_queue_check() -> None
     assert jobs_of(workflow)["conformance"]["steps"][-1]["run"].endswith("in-docker.sh --system")
 
 
-@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands"])
+@pytest.mark.parametrize("suite", ["cloud-computer", "mac-commands", "windows-desktop"])
 def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> None:
     paths = triggers(WORKFLOWS / f"{suite}.yml")["pull_request"]["paths"]
     assert sorted(SUITES[suite]) == sorted(path.removesuffix("**") for path in paths)
 
 
-def test_a_pr_runs_the_desktops_suite_on_windows_when_the_desktop_or_a_file_it_reads_changes() -> (
-    None
-):
-    workflow = WORKFLOWS / "windows-desktop.yml"
-    paths = {path.removesuffix("**") for path in triggers(workflow)["pull_request"]["paths"]}
-    [job] = jobs_of(workflow).values()
-
-    assert {"desktop/", *READ_BY_DESKTOP} <= paths
-    assert job["runs-on"] == "windows-latest"
-    assert job["steps"][-1] == {"run": "bun run test", "working-directory": "desktop"}
-
-
-def _read_by_desktop_tests() -> set[str]:
-    """The repository's files outside desktop/ that a desktop test names by a path up and out of
-    it (`../../../atlas/…`), from the repository's root."""
-    found: set[str] = set()
-    for test in (ROOT / "desktop" / "tests").rglob("*.ts*"):
-        for up in re.findall(r"(?:\.\./)+[\w./-]+", test.read_text()):
-            path = (test.parent / up).resolve()
-            outside = path.is_relative_to(ROOT) and not path.is_relative_to(ROOT / "desktop")
-            if outside and path.exists():
-                found.add(path.relative_to(ROOT).as_posix())
-    return found
-
-
-def test_a_file_outside_the_desktop_that_its_tests_read_runs_them_on_each_computer() -> None:
-    read = _read_by_desktop_tests()
-    windows = triggers(WORKFLOWS / "windows-desktop.yml")["pull_request"]["paths"]
-
-    assert "atlas/harness/codex_program.py" in read
-    missing = [
-        path
-        for path in read
-        if not any(fnmatch.fnmatch(path, pattern.replace("**", "*")) for pattern in windows)
-    ]
-    assert missing == []
-    assert [path for path in read if is_engine_side(path)] == []
-
-
 def test_the_queue_says_which_suites_its_change_reaches() -> None:
-    assert ci_jobs()["changes"]["outputs"]["cloud-computer"] == (
-        "${{ steps.pick.outputs.cloud-computer }}"
-    )
+    outputs = ci_jobs()["changes"]["outputs"]
+    for suite in SUITES:
+        assert outputs[suite] == f"${{{{ steps.pick.outputs.{suite} }}}}"
     pick = next(step for step in ci_jobs()["changes"]["steps"] if step.get("id") == "pick")
     assert pick["env"]["MERGE_BASE"] == "${{ github.event.merge_group.base_sha }}"
 
@@ -707,11 +680,3 @@ def test_the_small_jobs_run_on_our_machine_and_a_forks_on_githubs() -> None:
     for workflow, name in ON_OWN_FIRST:
         assert jobs_of(WORKFLOWS / workflow)[name]["runs-on"] == SMALL_JOBS_RUN_ON, (workflow, name)
     assert "github.event.pull_request.head.repo.fork" in SMALL_JOBS_RUN_ON
-
-
-@pytest.mark.parametrize("name", ["helpers.yml", "windows-desktop.yml", "windows-engine.yml"])
-def test_the_windows_check_workflows_read_the_repository_and_write_nothing(name: str) -> None:
-    workflow = yaml.safe_load((WORKFLOWS / name).read_text())
-
-    assert workflow["permissions"] == {"contents": "read"}
-    assert all("permissions" not in job for job in workflow["jobs"].values())

@@ -77,13 +77,13 @@ describe("the saved place", () => {
     return join(directory, "desktop-state.json");
   };
 
-  it("keeps the window's place, maximized and full screen beside what onboarding saved", () => {
+  it("keeps the window's place, maximized and full screen beside what onboarding saved", async () => {
     const path = statePath();
     writeDesktopState({ onboarded: true, grantsSeen: [] }, path);
     const bounds = { x: 20, y: 40, width: 1200, height: 780, maximized: true, fullScreen: false };
     writeWindowBounds(bounds, path);
     expect(readWindowBounds(path)).toEqual(bounds);
-    expect(readDesktopState(path).onboarded).toBe(true);
+    expect((await readDesktopState(path)).onboarded).toBe(true);
   });
 
   it("reads nothing saved, or anything damaged, as no place", () => {

@@ -14,6 +14,7 @@ import {
   newest,
   openCodeEntries,
 } from "../../src/main/coding-jobs/transcript";
+import { COMPUTER } from "./coding-jobs-mac";
 
 const spec: SessionSpec = {
   binary: "/Users/dana/.local/bin/claude",
@@ -354,8 +355,7 @@ describe("the user's own coding agents on this Mac", () => {
     expect(fresh?.at(-1)?.["method"]).toBe("thread/start");
   });
 
-  // Codex starts in macOS's /bin/zsh, which CI's Linux hasn't.
-  it.runIf(process.platform === "darwin")(
+  it.skipIf(process.platform === "win32")(
     "starts Codex on the user's kept sign-in, else on the key in their environment in memory alone",
     () => {
       const key = "sk-proj-stand-in-0123456789";
@@ -384,7 +384,7 @@ describe("the user's own coding agents on this Mac", () => {
     },
   );
 
-  it.runIf(process.platform === "darwin")(
+  it.skipIf(process.platform === "win32")(
     "leaves CODEX_API_KEY out of Codex's environment, which Codex copies to disk, and keeps the user's OPENAI_API_KEY",
     () => {
       const key = "sk-proj-stand-in-0123456789";
@@ -525,7 +525,7 @@ describe("the user's own coding agents on this Mac", () => {
         expect(PROGRAMS[agent].outcome(ranProcess(agent, null), false)).toMatchObject({
           state: "failed",
           trouble: "not_installed",
-          error: `${PROGRAMS[agent].name} isn't installed on this Mac.`,
+          error: `${PROGRAMS[agent].name} isn't installed on this ${COMPUTER}.`,
         });
       }
     },

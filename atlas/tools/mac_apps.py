@@ -1,5 +1,17 @@
-"""The Mac app tools (`toolsets.DRIVES_THE_USERS_COMPUTER`)
-(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
+"""The Apps tools (`toolsets.DRIVES_THE_USERS_COMPUTER`): one app on the user's own computer
+driven in the background through Atlas there (the connector Apps), each call one ask over the
+device line that the desktop answers with a Helper command (`atlas/api/contracts/mac_apps.py`,
+desktop/native/contract.md). Only a chat's userComputerUse Subagent is given them
+(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). A task's
+first call goes to the computer the user used last, and every later one to the computer that
+answered it, since an app's `pid` names it on that computer alone. A request's first call into
+an app the user doesn't always allow waits on its app permission card first
+(`mac_app_permission`).
+Clicks, typing, keys, drags, set values and actions change something: Auto Review checks each
+before it runs (`AsItRuns`, `USERS_COMPUTER_INPUT`), and the floor keeps destructive keys,
+protected or unknown click/action/value targets and coordinate-only drags on their card
+(`floor.app_input_clear`,
+`mac_app_steps.aimed_element`)."""
 
 import json
 from collections.abc import Callable
@@ -7,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any, cast
 
 from atlas import files_computer
+from atlas.devices.devices import Answered
 from atlas.pictures import Picture
 from atlas.tools.arguments import text
 from atlas.tools.mac_app_permission import FIND_IT_FIRST, app_of
@@ -35,7 +48,7 @@ _WINDOW_PICTURE = (
     "1280×800 canvas; the rest is black. When your answer points at something, give its canvas "
     "pixel coordinates as (x, y) from the top-left. "
 )
-_LOOK_AGAIN = " Look again with LookAtMacApp or ReadMacAppState to see what it changed."
+_LOOK_AGAIN = " Look again with LookAtComputerApp or ReadComputerAppState to see what it changed."
 _VIA = {
     "ax": "through the app's accessibility interface",
     "ax_press": "by pressing it through the app's accessibility interface",
@@ -71,10 +84,10 @@ def _boolean(description: str) -> _Field:
     return _Field(bool, "true or false", {"type": "boolean", "description": description})
 
 
-_PID = _integer("The app's pid, from ListMacApps or FindMacApp. Required.")
-_WINDOW = _integer("A window's id from ReadMacAppState; default the app's focused window.")
-_ELEMENT = _integer("An element's id from the app's latest ReadMacAppState.")
-_SNAPSHOT = _string("The snapshot of that ReadMacAppState, which the element id belongs to.")
+_PID = _integer("The app's pid, from ListComputerApps or FindComputerApp. Required.")
+_WINDOW = _integer("A window's id from ReadComputerAppState; default the app's focused window.")
+_ELEMENT = _integer("An element's id from the app's latest ReadComputerAppState.")
+_SNAPSHOT = _string("The snapshot of that ReadComputerAppState, which the element id belongs to.")
 _X = _number("A canvas pixel, 0 to 1279 from the left, as the latest screenshot shows it.")
 _Y = _number("A canvas pixel, 0 to 799 from the top, as the latest screenshot shows it.")
 _BUTTON = _string("Default left.", "left", "right", "middle")
@@ -115,10 +128,10 @@ def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
         return f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} required."
     if spec.aimed and (refusal := _aim_refusal(params)):
         return refusal
-    if spec.name == "DragInMacApp":
+    if spec.name == "DragInComputerApp":
         params["start"] = {"x": params.pop("start_x"), "y": params.pop("start_y")}
         params["end"] = {"x": params.pop("end_x"), "y": params.pop("end_y")}
-    if spec.name == "FindMacApp" and ("name" in params) == ("bundle_id" in params):
+    if spec.name == "FindComputerApp" and ("name" in params) == ("bundle_id" in params):
         return "Give the app's name or its bundle_id, one of them."
     return params
 
@@ -129,7 +142,7 @@ def _aim_refusal(params: JsonObject) -> str | None:
     if element == point:
         return "Aim at an element with its snapshot, or at x and y; one of them."
     if element and not ("element" in params and "snapshot" in params):
-        return "An element is aimed at with its snapshot from ReadMacAppState."
+        return "An element is aimed at with its snapshot from ReadComputerAppState."
     if point and not ("x" in params and "y" in params):
         return "A point is aimed at with both x and y."
     width, height = _CANVAS
@@ -160,15 +173,18 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
         if isinstance(reply, str):
             return reply
         result = _pruned(reply.result)
-        if spec.name == "LookAtMacApp":
-            return await _looked(args, result, reply.device_name, context)
+        if spec.name == "LookAtComputerApp":
+            return await _looked(args, result, reply, context)
         said = spec.said(result, reply.device_name) if spec.said else result
         return json.dumps({**on_mac(reply), **said}, ensure_ascii=False)
 
     return invoke
 
 
-async def _looked(args: JsonObject, result: JsonObject, mac: str, context: ToolContext) -> str:
+async def _looked(
+    args: JsonObject, result: JsonObject, reply: Answered, context: ToolContext
+) -> str:
+    """The window's picture, looked at in a side call: only the answer reaches the model."""
     if context.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
     question = (
@@ -180,14 +196,17 @@ async def _looked(args: JsonObject, result: JsonObject, mac: str, context: ToolC
     except LookFailed as error:
         return tool_error(str(error))
     title = result["window"].get("title")
+    computer = reply.device_name
     return json.dumps(
         {
-            "mac": mac,
+            **on_mac(reply),
             "window": result["window"],
             "scale": result["scale"],
             "description": description,
             "untrusted": FROM_OTHERS,
-            "message": f"Looked at {title!r} on {mac}." if title else f"Looked at it on {mac}.",
+            "message": (
+                f"Looked at {title!r} on {computer}." if title else f"Looked at it on {computer}."
+            ),
         },
         ensure_ascii=False,
     )
@@ -256,7 +275,7 @@ def _waited(result: JsonObject, mac: str) -> JsonObject:
 
 _SPECS = (
     _Spec(
-        "ListMacApps",
+        "ListComputerApps",
         "apps.list",
         "List the apps running on the user's computer that have a Dock icon (on Windows, a "
         "taskbar button), each with its pid, bundle_id, whether it is in front and whether it is "
@@ -268,7 +287,7 @@ _SPECS = (
         step=("check", "the apps open on your Mac"),
     ),
     _Spec(
-        "FindMacApp",
+        "FindComputerApp",
         "apps.resolve",
         "Find one app on the user's computer by its name or its bundle_id, ignoring case, and its "
         "pid. With launch, open it when it is installed but not running. Don't use launch for a "
@@ -286,7 +305,7 @@ _SPECS = (
         step=("find", "an app on your Mac"),
     ),
     _Spec(
-        "CheckMacAppPermissions",
+        "CheckComputerAppPermissions",
         "apps.permissions",
         "Whether the user's computer lets Atlas drive apps and see their windows: on a Mac, "
         "Accessibility and Screen Recording; Windows asks for neither. Not needed before acting: "
@@ -297,25 +316,25 @@ _SPECS = (
         step=("check", "what your Mac lets Atlas do"),
     ),
     _Spec(
-        "ReadMacAppState",
+        "ReadComputerAppState",
         "apps.state",
         "Read one window of the app as its accessibility tree: every element with its id, role, "
         "title, value, frame in canvas pixels and actions, plus the window, its scale and the "
         "app's other windows. Returns them as a new snapshot: aim actions with an element id and "
         "that snapshot, and read the state again after the app changes (an older snapshot is "
         "refused). A password field's value is never read. Not for what the window looks like "
-        "(LookAtMacApp).",
+        "(LookAtComputerApp).",
         {"pid": _PID, "window": _WINDOW, "menus": _boolean("The menu bar's items too.")},
         ("pid",),
         said=_state,
         step=("read", "an app's window on your Mac"),
     ),
     _Spec(
-        "LookAtMacApp",
+        "LookAtComputerApp",
         "apps.screenshot",
         "Look at one window of the app: a picture of it on a 1280×800 canvas, drawn at its "
         "top-left, is looked at and your question answered with canvas pixel coordinates. The "
-        "picture itself never enters the conversation. Not for element ids: ReadMacAppState "
+        "picture itself never enters the conversation. Not for element ids: ReadComputerAppState "
         "gives those. Returns the answer, the window and its scale.",
         {
             "pid": _PID,
@@ -327,13 +346,13 @@ _SPECS = (
         step=("look", "at an app on your Mac"),
     ),
     _Spec(
-        "ClickInMacApp",
+        "ClickInComputerApp",
         "apps.click",
         "Click in the app in the background, without moving the user's cursor or bringing the "
         "app to the front: aim at an element (with its snapshot) or a canvas point. One left "
         "click presses a button or focuses a field; a right click opens its menu. The clicked "
-        "field is where TypeInMacApp writes next. Not for moving the pointer without clicking "
-        "(HoverInMacApp). Returns how the click was done, not what it changed.",
+        "field is where TypeInComputerApp writes next. Not for moving the pointer without clicking "
+        "(HoverInComputerApp). Returns how the click was done, not what it changed.",
         {**_AIM, "pid": _PID, "window": _WINDOW, "button": _BUTTON, "clicks": _integer("1 to 3.")},
         ("pid",),
         changes=True,
@@ -342,11 +361,11 @@ _SPECS = (
         step=("click", "in an app on your Mac"),
     ),
     _Spec(
-        "DragInMacApp",
+        "DragInComputerApp",
         "apps.drag",
         "Drag in the app from one canvas point to another, all four coordinates required. A drag "
-        "always waits on the user's card, so prefer ScrollInMacApp to scroll. Returns how it was "
-        "done.",
+        "always waits on the user's card, so prefer ScrollInComputerApp to scroll. Returns how it "
+        "was done.",
         {
             "pid": _PID,
             "window": _WINDOW,
@@ -362,7 +381,7 @@ _SPECS = (
         step=("drag", "in an app on your Mac"),
     ),
     _Spec(
-        "HoverInMacApp",
+        "HoverInComputerApp",
         "apps.move",
         "Move the app's pointer over an element or a canvas point, to show what hovering shows. "
         "The user's own cursor stays where it is. Not a click: it changes nothing. Returns how "
@@ -374,7 +393,7 @@ _SPECS = (
         step=("look", "under the pointer in an app on your Mac"),
     ),
     _Spec(
-        "ScrollInMacApp",
+        "ScrollInComputerApp",
         "apps.scroll",
         "Scroll the area at an element or a canvas point of the app, amount steps (default 3) "
         "of a tenth of its visible size each. Prefer it to dragging a scroll bar, which waits on "
@@ -392,7 +411,7 @@ _SPECS = (
         step=("scroll", "in an app on your Mac"),
     ),
     _Spec(
-        "PressKeyInMacApp",
+        "PressKeyInComputerApp",
         "apps.key",
         "Press a key in the app, with modifiers joined by +: return, tab, escape, backspace, "
         "arrows, home, end, pageup, f1 to f12 or one character, with cmd, shift, alt, ctrl or fn "
@@ -408,7 +427,7 @@ _SPECS = (
         step=("press", "a key in an app on your Mac"),
     ),
     _Spec(
-        "TypeInMacApp",
+        "TypeInComputerApp",
         "apps.type",
         "Type words into a field of the app: the element given (with its snapshot), else the "
         "field the last click selected, else the focused one; then they are read back. Click a "
@@ -422,7 +441,7 @@ _SPECS = (
         step=("type", "in an app on your Mac"),
     ),
     _Spec(
-        "SetMacAppValue",
+        "SetComputerAppValue",
         "apps.set_value",
         "Replace a settable element's whole value (a field's text, a slider's number) and read "
         "it back; prefer it to typing when the element is settable. Not for an element that "
@@ -441,12 +460,11 @@ _SPECS = (
         step=("fill", "in a field in an app on your Mac"),
     ),
     _Spec(
-        "PerformMacAppAction",
+        "PerformComputerAppAction",
         "apps.action",
-        "Do one of the actions an element lists in ReadMacAppState, such as AXPress or AXShowMenu "
-        "on a Mac, Invoke or Toggle on Windows. Not for an element that lists no actions: click "
-        "it with ClickInMacApp. "
-        "Returns how it was done.",
+        "Do one of the actions an element lists in ReadComputerAppState, such as AXPress or "
+        "AXShowMenu on a Mac, Invoke or Toggle on Windows. Not for an element that lists no "
+        "actions: click it with ClickInComputerApp. Returns how it was done.",
         {
             "pid": _PID,
             "element": _ELEMENT,
@@ -459,7 +477,7 @@ _SPECS = (
         step=("work", "in an app on your Mac"),
     ),
     _Spec(
-        "WaitForMacApp",
+        "WaitForComputerApp",
         "apps.wait",
         "Wait up to three seconds for the app to finish something before acting again; not for "
         "longer waits. Returns only that it waited: look again afterwards.",
@@ -500,7 +518,7 @@ for _spec in _SPECS:
         _schema(_spec),
         _handler(_spec),
         needs=OnTheMac(USERS_APPS),
-        namespace="mac",
+        namespace="computer",
         status=lambda _: on_your(files_computer.apps_word()),
         step=_on_the_users_computer(_spec.step),
         effects=Effects(

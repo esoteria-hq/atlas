@@ -92,6 +92,19 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     }
   });
 
+  it("is refused, making nothing, where its box can't be made, and never runs unboxed", async () => {
+    const refused = "Coding jobs on Linux run inside bubblewrap, which isn't installed.";
+    const { home, runner, ended, commands } = mac("commit", {
+      box: () => ({ around: () => ({ refused }), holdsAll: true }),
+    });
+
+    await expect(runner.handlers["coding.start"](START)).rejects.toThrow(refused);
+
+    expect(existsSync(join(home, "Atlas"))).toBe(false);
+    expect(commands).toEqual([]);
+    expect(ended).toEqual([]);
+  });
+
   it("writes nothing outside its folder", async () => {
     const { home, runner, ended } = mac();
     writeFileSync(join(home, "notes.md"), "mine");
