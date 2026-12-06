@@ -20,8 +20,8 @@ from atlas.cli import main
 from atlas.integrations.tokens import save_key, write_plain
 from atlas.store import vault
 from atlas.store.db import connect
-from atlas.vault_key_needed import refuse_without_vault_key
 from atlas.vault_entries import ContactDetails
+from atlas.vault_key_needed import refuse_without_vault_key
 from tests.fakes.unix_server import short_dir
 from tests.waits import HANG_GUARD, until
 
@@ -188,6 +188,17 @@ def test_serve_refuses_a_vault_key_that_isnt_one_and_leaves_its_words_for_the_ap
         " start Atlas again: run systemctl --user restart atlas, or run the installer again."
     ]
     assert (isolated_home / "engine-cant-start.txt").read_text() == said
+
+
+def test_worker_refuses_a_vault_key_that_isnt_one_in_one_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", "not-a-key")
+
+    said = _refused("worker").strip().splitlines()
+
+    assert len(said) == 1, said
+    assert said[0].startswith("The Vault key isn't valid.")
 
 
 def test_worker_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
