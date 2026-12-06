@@ -145,7 +145,10 @@ if args[:2] == ["chrome", "set-up"]:
     (home / "config.yaml").write_text("atlas_chrome: http://127.0.0.1:" + args[3] + "\\n")
 """,
     # Task Scheduler: a task is its definition (TASKS\\<name>.xml) and its state (<name>.state).
+    # A real task's program has exited once /End returns, so a stand-in server that listens while
+    # its task runs (<name>.listening, _serve_chrome) has stopped listening before this returns.
     "schtasks": """
+import time
 say("schtasks " + " ".join(args))
 tasks = Path(os.environ["TASKS"])
 tasks.mkdir(exist_ok=True)
@@ -170,6 +173,13 @@ elif verb == "/change":
 elif verb == "/delete":
     definition.unlink()
     state.unlink()
+listening = tasks / (name + ".listening")
+deadline = time.monotonic() + float(os.environ["HANG_GUARD"])
+while listening.exists() and not (state.exists() and state.read_text() == "running"):
+    if time.monotonic() > deadline:
+        print("schtasks: " + name + "'s stand-in still listens", file=sys.stderr)
+        sys.exit(1)
+    time.sleep(0.02)
 """,
     # Google Chrome where its installer puts it, or Chrome for Testing as this script unpacks it;
     # each fails to start when CHROME_FAILS names it.
@@ -526,10 +536,12 @@ def _serve_chrome(
     atlas_home: Path, tasks: Path, user: str, reserve: socket.socket
 ) -> threading.Event:
     """Atlas's Chrome's server, listening as the real one does: only while its task runs, on the
-    port the task's --port names. Its usual port (`reserve`'s) stays reserved while it doesn't
-    listen there. Setting the event stops it."""
+    port the task's --port names, with <task>.listening there while it does, for schtasks' /End
+    to wait on. Its usual port (`reserve`'s) stays reserved while it doesn't listen there. Setting
+    the event stops it."""
     name = f"Atlas Chrome ({user})"
     state, definition = tasks / f"{name}.state", tasks / f"{name}.xml"
+    listening_file = tasks / f"{name}.listening"
     usual = reserve.getsockname()[1]
     done = threading.Event()
 
@@ -550,6 +562,7 @@ def _serve_chrome(
             if server and listening != wanted:
                 server.shutdown()
                 server.server_close()
+                listening_file.unlink(missing_ok=True)
                 if listening == usual:
                     reserve = _reserved(usual)
                 server, listening = None, None
@@ -559,9 +572,11 @@ def _serve_chrome(
                     reserve = None
                 with contextlib.suppress(OSError):
                     server, listening = _serve(atlas_home, state, wanted)[0], wanted
+                    listening_file.write_text(str(wanted))
         if server:
             server.shutdown()
             server.server_close()
+            listening_file.unlink(missing_ok=True)
         if reserve:
             reserve.close()
 
@@ -621,6 +636,7 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
             "STANDIN": str(standin),
             "LOG": str(tmp_path / "log"),
             "TASKS": str(tasks),
+            "HANG_GUARD": str(HANG_GUARD),
         }
     )
     pc = Computer(home, source, fakes, env, engine_port, chrome_port)
