@@ -200,6 +200,8 @@ def test_names_like_a_secret_place_below_an_open_folder_are_not_off_limits(
         "home/.local/share/kwalletd/kdewallet.kwl",
         "home/.thunderbird/profile/logins.json",
         "home/Documents/copy/.pki/nssdb/key4.db",
+        "home/.local/share/pki/nssdb/key4.db",
+        "home/Documents/old-laptop/.local/share/pki/nssdb/key4.db",
         "home/Desktop/.config/autostart/notes.desktop",
         "home/snap/chromium/common/chromium/Default/Cookies",
         "home/snap/firefox/common/.mozilla/firefox/profile/logins.json",
