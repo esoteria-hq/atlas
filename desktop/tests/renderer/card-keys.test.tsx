@@ -190,7 +190,7 @@ const DRAFT: ApprovalCard = {
   },
 };
 
-describe("three keys, then More (FIX-SPEC-R5 R4)", () => {
+describe("three keys, then More", () => {
   it("an email draft: Not now, Discard, Send; More holds Save draft, which still saves it", async () => {
     const { card, user, engine } = await onApprovals(DRAFT);
 

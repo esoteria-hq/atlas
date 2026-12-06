@@ -1,4 +1,4 @@
-"""What Atlas's work is worth: the RPC descriptors of the month at a glance and of the rep's own
+"""What Atlas's work is worth: the RPC descriptors of the month at a glance and of the user's own
 figure for a card."""
 
 from atlas.api.contracts.approvals import ApprovalValueParams, ApprovalValueResult

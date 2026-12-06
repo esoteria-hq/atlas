@@ -84,9 +84,8 @@ describe("the open rail's rows under 760 px of window height", () => {
   });
 });
 
-// V-R17 (FIX-SPEC-VISUAL; live, audit/VERIFY-VISUAL.md item 4: 4.0 pt before): the open rail's
-// mark keeps the brand's clear space, 16.4 pt, under the traffic lights, whose lowest edge is at
-// 35 (main/windows.ts: y 21, 14 tall).
+// The open rail's mark keeps the brand's clear space, 16.4 pt, under the traffic lights, whose
+// lowest edge is at 35 (main/windows.ts: y 21, 14 tall).
 it("keeps the lockup's tile 16.4 pt or more under the traffic lights", () => {
   const svg = readFileSync(
     resolve(__dirname, "../../src/renderer/assets/brand/lockup-small-light.svg"),

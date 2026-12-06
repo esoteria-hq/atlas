@@ -1,14 +1,13 @@
-// An opened piece (FIX-SPEC-R6 S13; REDESIGN-R6 5.4), in place of the gallery with the box above:
-// over it `Ask about this`, which puts focus in that box, whose words go to the piece's chat; the
-// piece as a plain sheet on the paper ground at the left, as large as fits; at the right its
-// details (what was asked, the chat that made it, when, the drive it is saved in), under its
-// versions when it has two or more; under them R5's three-key foot, More at the left (Open the
-// chat, Save to Drive, Delete) and Download as the one black key, which ⌘Return presses, and beside
-// the keys the page's one invitation, to say what to change. Delete takes two presses in place, 4 s
-// apart at most; no dialog, and no Undo, since the engine keeps no deleted file. Escape closes it
-// (Rule B), and so does the Close key in the ground's corner. A piece is kept by the engine, on no
-// folder of this computer, so Show in Finder (Show in folder off a Mac) comes only once Download
-// saved a copy, and shows that copy.
+// An opened piece, in place of the gallery with the box above: over it `Ask about this`, which puts
+// focus in that box, whose words go to the piece's chat; the piece as a plain sheet on the paper
+// ground at the left, as large as fits; at the right its details (what was asked, the chat that
+// made it, when, the drive it is saved in), under its versions when it has two or more; under them
+// R5's three-key foot, More at the left (Open the chat, Save to Drive, Delete) and Download as the
+// one black key, which ⌘Return presses, and beside the keys the page's one invitation, to say what
+// to change. Delete takes two presses in place, 4 s apart at most; no dialog, and no Undo, since
+// the engine keeps no deleted file. Escape closes it (Rule B), and so does the Close key in the
+// ground's corner. A piece is kept by the engine, on no folder of this computer, so Show in Finder
+// (Show in folder off a Mac) comes only once Download saved a copy, and shows that copy.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useState } from "react";

@@ -1,13 +1,12 @@
 """Settings › What Atlas brings you over /ws (ws.HANDLERS takes them from BRINGING_ANSWERS): the
-user's one place for what Atlas brings them unasked (.scratch/proactivity-lessons/spec.md, The
-page). Each part saves through the code the user's word in chat goes through: the level and the
-hours and number as config.yaml lines (`SetWritingFirst`'s `writing_first.write`), the standing
-checks in HEARTBEAT.md (`UpdateStandingChecks`' `add_check`; a work area's Tune is its check),
-and a lesson's Remove, Correct and Undo through LESSONS.md's one writer, by the page. Lines are
-stored about "the user" and shown said to them (`addressing.as_you`); the user's words for a line
-are read back from the second person (`in_its_voice`). The Preferences are only read here: What
-Atlas knows changes them. Every change answers the whole page; one Atlas doesn't take is refused
-with why, in the page's words."""
+user's one place for what Atlas brings them unasked. Each part saves through the code the user's
+word in chat goes through: the level and the hours and number as config.yaml lines
+(`SetWritingFirst`'s `writing_first.write`), the standing checks in HEARTBEAT.md
+(`UpdateStandingChecks`' `add_check`; a work area's Tune is its check), and a lesson's Remove,
+Correct and Undo through LESSONS.md's one writer, by the page. Lines are stored about "the user" and
+shown said to them (`addressing.as_you`); the user's words for a line are read back from the second
+person (`in_its_voice`). The Preferences are only read here: What Atlas knows changes them. Every
+change answers the whole page; one Atlas doesn't take is refused with why, in the page's words."""
 
 from __future__ import annotations
 

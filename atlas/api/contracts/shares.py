@@ -1,4 +1,4 @@
-"""Shares of the user's files and Canvases (.scratch/files-and-documents/issues/20 and 21)."""
+"""Shares of the user's files and Canvases."""
 
 from typing import Literal
 

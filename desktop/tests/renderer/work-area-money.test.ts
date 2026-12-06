@@ -1,5 +1,5 @@
-// An area's money (FIX-SPEC-R6 S23): the engine counts the area's own (`financial.summary
-// { area }`), and the area says it on Home's basis, per book and per currency.
+// An area's money: the engine counts the area's own (`financial.summary { area }`), and the area
+// says it on Home's basis, per book and per currency.
 import { describe, expect, it } from "vitest";
 import type { FinancialSummary } from "../../src/contract/generated";
 import { areaMoney } from "../../src/renderer/app/work/area-money";

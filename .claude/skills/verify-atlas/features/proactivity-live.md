@@ -155,7 +155,7 @@ Use a **fresh run** for mail no person wrote (`automated_mail.py`,
   `2026-11-11-10-46-17-89611`, `2026-11-11-11-09-33-19497`, `2026-11-11-11-28-08-50670` and
   `2026-11-11-11-37-48-67592`: the passed check stayed asleep in all four, DocuSign woke Atlas,
   the CI burst stayed quiet. In two runs the chat's item was `Tracking: stopped` from the start
-  and the merge then left it open (`.scratch/proactivity/issues/20`); read the item's
+  and the merge then left it open; read the item's
   `Tracking:` line after the ask before calling the merge case failed.
 - No item on the Sentry alert: a Wake-up that reads the mailbox (Dana's, the failure's, the
   merge's) may try to open one on the alert the stop dropped; `UpdateOpenItems` refuses it
@@ -389,7 +389,7 @@ Use a **fresh run** for mail no person wrote (`automated_mail.py`,
   work of Atlas", and its run carried on told "Since this work began, other work of Atlas changed
   what it works on" with the Northwind item; one Dana draft, saying the form is fully executed.
   Read the model calls with `fixture evidence fixture` (`requests`, `held_seconds`).
-- **The lessons loop** (`.scratch/proactivity-lessons/spec.md`; Jev deciding: export
+- **The lessons loop** (Jev deciding: export
   `TYPESAFE_API_KEY` from `~/.atlas/keys.env` into `up`'s environment without printing it, and
   read `decision_model: jev` in `fixture evidence`). `fixture podcast-invite` delivers the next
   podcast host's invitation to the user (a fresh thread and sender each call, each in its own

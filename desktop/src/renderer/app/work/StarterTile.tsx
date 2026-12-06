@@ -1,14 +1,12 @@
-// A start key in `Start something` (DESIGN-ROUND-START-TILES 7.1, 7.2; FIX-SPEC-AREAS 4.3, A-R10,
-// A-R11; RULINGS-AREAS S-6; the Work redesign): a row of the right column's list, a door, not a
-// thing, so flat at rest. Its glyph at 22 px in a 34 px chalk seat; its title and its line: its
-// subject named in words when it has one (ESO-168), else the start's words (start-line.ts) or, once
-// it has made something, when it last did; one that can't run says what it needs there instead. At
-// its right end its true subject (24 px faces, or the next meeting's time) or its app's 24 px seat,
-// then, small, the pin mark or `New`. It draws no peek of what it made: that thing is already on
-// the board (C4). Hover and focus raise it and show the pin key; held, it keeps its hairline and
-// loses its lift. One that needs an app opens that app's connect steps. Return starts it; `P` pins
-// or unpins it. It shows what the user gets and the words that start it, never a skill's name,
-// description or id.
+// A start key in `Start something`: a row of the right column's list, a door, not a thing, so flat
+// at rest. Its glyph at 22 px in a 34 px chalk seat; its title and its line: its subject named in
+// words when it has one, else the start's words (start-line.ts) or, once it has made something,
+// when it last did; one that can't run says what it needs there instead. At its right end its true
+// subject (24 px faces, or the next meeting's time) or its app's 24 px seat, then, small, the pin
+// mark or `New`. It draws no peek of what it made: that thing is already on the board (C4). Hover
+// and focus raise it and show the pin key; held, it keeps its hairline and loses its lift. One that
+// needs an app opens that app's connect steps. Return starts it; `P` pins or unpins it. It shows
+// what the user gets and the words that start it, never a skill's name, description or id.
 import { type KeyboardEvent, type RefObject, useRef } from "react";
 import type { Connector } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";

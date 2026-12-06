@@ -1,7 +1,6 @@
-// What the board shows, from what the window reads (FIX-SPEC-AREAS 6 and 9): pure, so the tests can
-// feed it. Each shelf's things, in its order; a shelf with nothing is drawn nowhere. What only a
-// read of its own feeds (`Still open`, the money picture, RULINGS-AREAS S-5) arrives here as null
-// and draws nothing until its read answers.
+// What the board shows, from what the window reads: pure, so the tests can feed it. Each shelf's
+// things, in its order; a shelf with nothing is drawn nowhere. What only a read of its own feeds
+// (`Still open`, the money picture) arrives here as null and draws nothing until its read answers.
 import type {
   ArtifactView,
   CampaignView,
@@ -45,9 +44,8 @@ export type ShelfKey =
   | "vendors"
   | "routines";
 
-/** Each area's shelves, in order (RULINGS-AREAS S-9 as S-23 restates it: Sales ends with `Reads`;
- * `Deals` after `People`; A-R25: Sales leads with `Today`; A-R29: `Routines` after
- * `Under way` on every area). */
+/** Each area's shelves, in order: Sales leads with `Today`, has `Deals` after `People` and ends
+ * with `Reads`; `Routines` comes after `Under way` on every area. */
 export const SHELF_ORDER: Readonly<Record<Exclude<AreaId, "make">, readonly ShelfKey[]>> = {
   sales: [
     "today",
@@ -150,7 +148,7 @@ export interface BoardShelves {
   routines: Routine[];
 }
 
-/** A file Atlas wrote to be read: a `.doc.md`, a text document, a PDF (RULINGS-AREAS S-22). */
+/** A file Atlas wrote to be read: a `.doc.md`, a text document, a PDF. */
 const WRITTEN: ReadonlySet<string> = new Set(["doc", "markdown", "text", "pdf"]);
 
 const SHEET_NAME = /\.(xlsx?|xlsm|ods|numbers|csv|tsv)$/i;

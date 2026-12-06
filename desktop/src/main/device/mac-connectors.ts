@@ -1,12 +1,8 @@
 // The apps Atlas reaches on this Mac, as the Connectors page shows them: each switched on or off by
-// the rep (each switch told to the engine at once), and whether macOS still has to allow Atlas in:
-// Automation for Notes, asked through its prompt; Full Disk Access for Messages, and for Commands
-// to read other apps' data, which macOS only lets the user turn on in System Settings and which
-// takes hold once Atlas reopens; macOS's own prompt for each of Files' folders, shown only when
-// the user switches Files or a folder on (or allows them in onboarding), never at a moment nobody
-// pressed for; Accessibility and Screen Recording for Apps, which drives
-// any app through the Helper; Contacts for the Mac's own Contacts, asked through its prompt when
-// the user switches it on; Automation for Mail, as for Notes. Only a Mac has them.
+// the user (each switch told to the engine at once), and whether macOS still has to allow Atlas in.
+// Full Disk Access takes hold only once Atlas reopens, and macOS's prompt for a folder shows only
+// when the user switches Files or that folder on, never at a moment nobody pressed for. Only a Mac
+// has these apps.
 import {
   MAC_FOLDERS,
   type MacConnector,
@@ -59,14 +55,15 @@ export interface MacConnectorPorts {
   reopen(): void;
 }
 
-/** One app on this Mac: how Atlas finds out whether macOS lets it in, and where the rep allows it. */
+/** One app on this Mac: how Atlas finds out whether macOS lets it in, and where the user allows
+ * it. */
 interface MacApp {
   /** Whether macOS lets Atlas in now; may show macOS's prompt, and for one that only shows it
    * when asked, does so only when `asking` (the user switching it on). */
   access(asking: boolean): Promise<Access>;
-  /** The System Settings page where the rep lets Atlas in. */
+  /** The System Settings page where the user lets Atlas in. */
   settings: string;
-  /** Finding out asks nothing of the rep, so it is found out again each time the page reads. */
+  /** Finding out asks nothing of the user, so it is found out again each time the page reads. */
   checkedEachRead: boolean;
   /** macOS has no prompt for it: switched on while refused, its System Settings page opens. */
   noPrompt: boolean;
@@ -122,8 +119,6 @@ export function createMacConnectors(ports: MacConnectorPorts) {
     if (connector === "mac_files") ports.switched();
   };
 
-  /** Each app read finds out about again: one still waiting on macOS, and those switched on whose
-   * finding out asks nothing of the user. */
   const checkedAgain = () =>
     new Set<MacConnector>([
       ...needsPermission,
@@ -144,7 +139,7 @@ export function createMacConnectors(ports: MacConnectorPorts) {
 
   return {
     /** Each app here; one still waiting on macOS is checked again, so allowing it shows, and
-     * those finding out asks nothing of the rep, switched on, every time. */
+     * those finding out asks nothing of the user, switched on, every time. */
     async read(): Promise<MacConnectorState[]> {
       for (const connector of checkedAgain()) await check(connector);
       return states();
@@ -201,7 +196,6 @@ export function createMacConnectors(ports: MacConnectorPorts) {
   };
 }
 
-/** Each app on a Mac, one entry each. */
 function macApps(
   ports: MacConnectorPorts,
   folders: ReturnType<typeof filesFolders>,
@@ -264,7 +258,7 @@ function macApps(
   };
 }
 
-/** Files' folders on this Mac: which the rep leaves in, and which macOS keeps Atlas out of. */
+/** Files' folders on this Mac: which the user leaves in, and which macOS keeps Atlas out of. */
 function filesFolders(ports: MacConnectorPorts) {
   const refused = new Set<MacFolder>();
   const on = () => MAC_FOLDERS.filter((folder) => !ports.foldersOff.read().includes(folder));

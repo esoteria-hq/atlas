@@ -1,9 +1,9 @@
-// Sales' board (FIX-SPEC-AREAS 6; RULINGS-AREAS S-9, S-23): pipeline and people. Today's meetings
-// with a prospect or client and the routines added here are the page's right column. The campaigns
-// as funnels, the lists Atlas fills by how full their columns are and then its sheets by their
-// first rows, the people as faces with their deals, the open deals as a table (`DealsTable`), what
-// was made for a deal, and last what Atlas wrote (`Reads`, drawn only when it holds something).
-// Round 6's campaign rows became the campaign tiles.
+// Sales' board: pipeline and people. Today's meetings with a prospect or client and the routines
+// added here are the page's right column. The campaigns as funnels, the lists Atlas fills by how
+// full their columns are and then its sheets by their first rows, the people as faces with their
+// deals, the open deals as a table (`DealsTable`), what was made for a deal, and last what Atlas
+// wrote (`Reads`, drawn only when it holds something). Round 6's campaign rows became the campaign
+// tiles.
 import type { ProspectListView } from "../../../../contract/generated";
 import { useNavigator } from "../../../store/nav";
 import type { Piece } from "../../make";
