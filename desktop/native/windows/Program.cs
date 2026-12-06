@@ -1,6 +1,16 @@
 // atlas-helper (Windows): JSON-lines requests on stdin, replies on stdout, per desktop/native/contract.md.
+using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+
+// The app writes and reads UTF-8. The console's own encoding is the PC's OEM code page (437 in
+// the US), which reads an em dash as "ΓÇö"; setting the console's instead would change it for
+// every program sharing that console.
+var utf8 = new UTF8Encoding(false);
+Console.SetIn(new StreamReader(Console.OpenStandardInput(), utf8));
+Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
+Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
 
 if (args.Length > 0)
 {
