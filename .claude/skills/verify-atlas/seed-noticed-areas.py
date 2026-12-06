@@ -2,8 +2,7 @@
 their pages offer Weekly competitor brief and Overdue tasks without a model or the web:
 
 - Fieldline's Rolodex page at `fieldline.com`, labelled a competitor on the user's word (both
-  added to the page seed-deal-stages.py wrote, when it ran first), and a routine watching
-  `www.fieldline.com/pricing` whose runs read it three days ago and again yesterday, changed;
+  added to the page seed-deal-stages.py wrote, when it ran first), its site watched by no routine;
 - four Open items past their deadline, made by a finished chat.
 
 Usage, from the repo root, in the run's container:
@@ -14,7 +13,6 @@ It prints the evidence of each suggestion the engine's code finds (none on an en
 two templates), then `$V reload`.
 """
 
-import json
 import os
 import sqlite3
 import sys
@@ -26,7 +24,7 @@ from pathlib import Path
 from seeded_pages import added  # beside this file, on the script's path
 
 from atlas import config
-from atlas.store import db, open_items, routine_suggestions, routines, sessions, tasks
+from atlas.store import db, open_items, routine_suggestions, sessions, tasks
 from atlas.store.rolodex_pages import write
 
 # Writes test data, so only into the profile ATLAS_HOME names: never the developer's own ~/.atlas.
@@ -35,7 +33,6 @@ if not _HOME or Path(_HOME).expanduser().resolve() == (Path.home() / ".atlas").r
     sys.exit("Set ATLAS_HOME to a run's profile (.verify/<run>/home); this never writes ~/.atlas.")
 
 DAY = 86_400.0
-PRICING = "https://www.fieldline.com/pricing"
 LATE = (
     ("Acme owes the signed PO for their pilot.", 6),
     ("Initech owes the security review.", 3),
@@ -64,20 +61,6 @@ def finished_task(database: sqlite3.Connection, asked: str, at: float) -> tasks.
     return task
 
 
-def watched_run(
-    database: sqlite3.Connection, routine_id: str, trigger: dict[str, object], page: str, at: float
-) -> None:
-    task = finished_task(database, "Tell me what changed on Fieldline's pricing page.", at)
-    database.execute(
-        "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,definition_json)"
-        " VALUES(?,?,?,?,?)",
-        (task.id, routine_id, "Fieldline pricing watch", at, json.dumps({"trigger": trigger})),
-    )
-    database.execute(
-        "INSERT INTO routine_progress(task_id,quiet,observation) VALUES(?,1,?)", (task.id, page)
-    )
-
-
 def main() -> None:
     now = time.time()
     write(
@@ -98,28 +81,8 @@ def main() -> None:
         users_word="Fieldline is a competitor.",
         from_code=True,
     )
-    trigger: dict[str, object] = {
-        "kind": "schedule",
-        "cron": "0 9 * * *",
-        "timezone": "UTC",
-        "watches": [{"kind": "page", "url": PRICING}],
-    }
     with closing(db.connect()) as database:
         with db.transaction(database):
-            routine = routines.save(
-                database,
-                routine_id=None,
-                name="Fieldline pricing watch",
-                instruction="Tell me what changed on Fieldline's pricing page.",
-                schedule="0 9 * * *",
-                timezone="UTC",
-                enabled=True,
-                next_at=now + 7 * DAY,
-                now=now - 4 * DAY,
-                trigger_json=json.dumps(trigger),
-            )
-            watched_run(database, routine.id, trigger, "Team $40 a seat.", now - 3 * DAY)
-            watched_run(database, routine.id, trigger, "Team $55 a seat.", now - DAY)
             chat = finished_task(database, "Keep track of what I'm owed.", now - 30 * DAY)
             for text, days in LATE:
                 open_items.add(

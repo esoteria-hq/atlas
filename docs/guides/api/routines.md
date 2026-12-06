@@ -96,9 +96,9 @@ they owe; the calendar Atlas read; connections; the pages the user's routines wa
 items) returns its sentence, no
 equivalent routine exists and it wasn't dismissed in the last 30 days. Each template belongs to
 one work area, sent as `area`, which an area page's `Atlas noticed` shows it under; given an
-`area`, the read returns only that area's. Marketing's Weekly competitor brief holds while a page
-a routine watches, on the site (the `domains` or `website`) of a company the user labelled a
-competitor in the Rolodex, read differently from the run before in the last 7 days. Operations'
+`area`, the read returns only that area's. Marketing's Weekly competitor brief holds while a
+company the user labelled a competitor in the Rolodex has a site (its `domains` or `website`) that
+no page a routine of the user's watches is on. Operations'
 Overdue tasks holds while 3 or more open Open items are past their `deadline` and the user hasn't
 stopped tracking them. `routine.suggestion_add`
 is the user's ask: it saves the template (`routines.save_definition`) and records the routine
