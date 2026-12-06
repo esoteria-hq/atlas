@@ -1,7 +1,8 @@
 // A routine of the user's as a row on Routines (the approved design, 2026-12-06): its switch, its
 // name (which opens its runs), its area, when it runs and runs next, what its last run did, what
-// its drafts put in play this month, a stuck one's reason with its one fix, Run now and its ⋯. What it does in the user's words is said to a
-// screen reader, never the instruction Atlas keeps for its runs.
+// its drafts put in play this month, a stuck one's reason with its one fix, Run now and its ⋯.
+// What it does in the user's words is said to a screen reader, never the instruction Atlas keeps
+// for its runs.
 import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useConnectors } from "../../api/connectors";
