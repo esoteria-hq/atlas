@@ -285,7 +285,8 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
 /** What a job in a side copy of a Project folder sees of the project's git folder (C), whose
  * checkout stays hidden with the home folder. C is a throwaway folder with each thing in it bound
  * back: `objects`, `refs` and `logs` writable, so a commit, a branch, a stash, a tag, a rebase or
- * a fetch works; the rest read-only, the other worktrees' folders among them; and the side copy's
+ * a fetch works, but for the user's checkout's own reflog (`logs/HEAD`), which git outside
+ * appends to as the user switches branches, read-only; the rest read-only, the other worktrees' folders among them; and the side copy's
  * own folder writable but for the files naming where it and C are. Whatever git makes in C itself
  * (a ref deletion's `packed-refs.lock`, `gc.pid`) is made in the throwaway folder and gone with
  * the box, so nothing git outside the box would follow (a `commondir`, `config.worktree`,
@@ -313,6 +314,7 @@ function projectGit({ common, admin, held }: ProjectGit, look: Look): Mount[] {
       .filter((place) => !look.found(place))
       .map(nothing),
     look.found(info) ? read(info) : { at: info, show: "sealed" },
+    ...heldFile(join(common, "logs", "HEAD"), look),
     ...held.flatMap((branch) => heldBranch(common, branch, look)),
     ...(own ? sideCopysOwn(own, look) : []),
   ];
@@ -326,11 +328,17 @@ function projectGit({ common, admin, held }: ProjectGit, look: Look): Mount[] {
  * at the branch's next update; an empty file there instead would break the branch. */
 function heldBranch(common: string, branch: string, look: Look): Mount[] {
   const ref = join(common, "refs", "heads", branch);
-  const log = join(common, "logs", "refs", "heads", branch);
   const loose = look.found(ref);
-  if (!loose || loose.folder) return [{ at: ref, show: "sealed" }];
-  const logged = look.found(log);
-  return [read(ref), ...(logged && !logged.folder ? [read(log)] : [])];
+  const log = heldFile(join(common, "logs", "refs", "heads", branch), look);
+  if (!loose || loose.folder) return [{ at: ref, show: "sealed" }, ...log];
+  return [read(ref), ...log];
+}
+
+/** A file bound read-only onto itself, so it can't be replaced (by a link git outside the box
+ * would append through) or written; none when it isn't a plain file there. */
+function heldFile(place: string, look: Look): Mount[] {
+  const found = look.found(place);
+  return found && !found.folder && found.real === place ? [read(place)] : [];
 }
 
 /** The side copy's own folder in the project's git folder, writable but for the files naming

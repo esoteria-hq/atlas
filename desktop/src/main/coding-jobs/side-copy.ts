@@ -9,7 +9,15 @@
 // the box, with no hook and no file system monitor, and the worktree's `.git` file, which the job
 // may rewrite, is read once, before the job ever ran
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../contract/generated";
 import { DeviceRefused } from "../device/asks";
@@ -140,6 +148,31 @@ export function projectGit(copy: SideCopy | undefined): ProjectGit | null {
   if (!copy) return null;
   const { folder, common, admin } = copy;
   return { checkout: folder, common, admin, held: checkedOutElsewhere(common, admin) };
+}
+
+/** Removes every link, and every file that is neither a plain file nor a folder (a pipe, a socket),
+ * in the project's `refs` and `logs` and the side copy's own folder, following none: git outside
+ * a job's box, Atlas's or the user's, appends a reflog through a link, so one a job left there to
+ * a file of the user's (a shell's startup file) would write that file, and it would wait forever
+ * on a pipe left as a ref. Run with nothing of the job's running, before git outside reads the
+ * project after a turn and as Atlas starts again after quitting mid-turn. */
+export function clearGitLinks({ common, admin }: Pick<SideCopy, "common" | "admin">): void {
+  const clear = (place: string) => {
+    let found;
+    try {
+      found = lstatSync(place);
+    } catch {
+      return;
+    }
+    if (found.isDirectory()) {
+      for (const name of readdirOrNone(place)) clear(join(place, name));
+    } else if (!found.isFile()) {
+      rmSync(place, { force: true });
+    }
+  };
+  for (const place of [join(common, "refs"), join(common, "logs"), ...(admin ? [admin] : [])]) {
+    clear(place);
+  }
 }
 
 /** The branches checked out now in every worktree of the project but the side copy (`admin`):
