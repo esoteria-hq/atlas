@@ -55,7 +55,12 @@ _QUIET_DAYS = 12
 # Replies and promises owed: fewer than this is a to-do, not a routine.
 _OWED_AT_LEAST = 2
 # The people the user works with: never a vendor, a pitch, a colleague or someone personal.
-_AT_WORK = frozenset({"client", "prospect", "partner", "investor", "advisor"})
+_AT_WORK: frozenset[str | None] = frozenset(
+    {"client", "prospect", "partner", "investor", "advisor"}
+)
+# Who may be waiting on a reply the user owes: those, and the people no one labelled yet (no
+# relationship, or "unsure"), who are most of a first week's mail.
+_MAY_BE_OWED = _AT_WORK | {None, "unsure"}
 _CRMS = frozenset({"hubspot", "salesforce", "pipedrive", *(app.id for app in CRM_APPS)})
 # The apps that hold the user's mail: the routine reader's "email" (`ANY_APP_OF`).
 _MAIL = frozenset({"google", "microsoft"})
@@ -104,14 +109,21 @@ def _days_since(page: IndexedPage, now: float) -> int | None:
     return (user_day(now) - day).days if day else None
 
 
-def _working_with(page: IndexedPage) -> bool:
+def _working_with(page: IndexedPage, relationships: frozenset[str | None] = _AT_WORK) -> bool:
     top = page.top
     return (
-        top.get("relationship") in _AT_WORK
+        top.get("relationship") in relationships
         and top.get("colleague") is not True
         and top.get("pitch") is not True
         and not top.get("left_out")
     )
+
+
+def _named_at_work(page: IndexedPage) -> str:
+    """The person's name, with their company's when the Rolodex has its page."""
+    company = str(page.top.get("company") or "")
+    at = rolodex_pages.indexed(company if company.endswith(".md") else f"{company}.md")
+    return f"{page.name} at {at.name}" if company and at else page.name
 
 
 def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
@@ -151,15 +163,16 @@ def _deals_gone_cold(database: sqlite3.Connection, now: float) -> Found | None:
 
 
 def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
-    """People the user works with who are waiting on their reply, a day to two weeks after they
-    were last in touch, and the user's own promises still open on the pages; what is at stake is
-    the largest open deal any of them is on."""
+    """People the user works with, or no one labelled yet, who are waiting on their reply, a day
+    to two weeks after they were last in touch, the longest wait first, and the user's own
+    promises still open on the pages; what is at stake is the largest open deal any of them is
+    on."""
     people = [p for p in rolodex_pages.listed("person") if not p.top.get("left_out")]
     waiting = sorted(
         (
             (days, p)
             for p in people
-            if _working_with(p)
+            if _working_with(p, _MAY_BE_OWED)
             and p.top.get("waiting_on_user") is True
             and (days := _days_since(p, now)) is not None
             and _WAITING_FROM_DAYS <= days <= _WAITING_UNTIL_DAYS
@@ -181,12 +194,17 @@ def _replies_i_owe(database: sqlite3.Connection, now: float) -> Found | None:
     if len(waiting) + promised < _OWED_AT_LEAST:
         return None
     parts: list[str] = []
-    if waiting:
-        names = [p.name for _, p in waiting[:3]]
-        if len(waiting) > 3:
-            names.append(counted(len(waiting) - 3, "other", "others"))
-        verb = "is" if len(waiting) == 1 else "are"
-        parts.append(f"{listed(names)} {verb} waiting on your reply")
+    if len(waiting) == 1:
+        days, first = waiting[0]
+        parts.append(
+            f"{_named_at_work(first)} has waited {counted(days, 'day', 'days')} for your reply"
+        )
+    elif waiting:
+        days, first = waiting[0]
+        parts.append(
+            f"{len(waiting)} people are waiting on your reply, {_named_at_work(first)} the"
+            f" longest ({counted(days, 'day', 'days')})"
+        )
     if promised:
         verb = "is" if promised == 1 else "are"
         parts.append(f"{counted(promised, 'thing', 'things')} you promised {verb} still open")

@@ -140,11 +140,56 @@ def test_replies_i_owe_counts_who_waits_on_the_user_and_what_the_user_promised(
         person("Ada Vend", "ada@supply.com", relationship="vendor", last_touch=days_ago(3),
                waiting_on_user=True),
         client("Wes Hale", 3, owes=[owed, theirs]),
+        company("Contoso"),
     )  # fmt: skip
 
     assert shown(database)["replies-i-owe"] == (
-        "Elena Ruiz and Kai Moto are waiting on your reply, and 1 thing you promised is still open."
+        "2 people are waiting on your reply, Elena Ruiz at Contoso the longest (3 days), and 1"
+        " thing you promised is still open."
     )
+
+
+def unlabelled(name: str, touched: int, **fields: Any) -> Any:
+    """Someone Atlas read from the user's mail and no one labelled yet, last in touch `touched`
+    days ago and waiting on the user's reply."""
+    address = f"{name.split()[0].lower()}@example.org"
+    return person(name, address, last_touch=days_ago(touched), waiting_on_user=True, **fields)
+
+
+def test_replies_i_owe_counts_people_no_one_labelled_yet(database: sqlite3.Connection) -> None:
+    keep(
+        unlabelled("Noor Haddad", 4),
+        unlabelled("Theo Brandt", 2),
+        unlabelled("Ines Duarte", 1, relationship="unsure"),
+    )
+
+    assert shown(database)["replies-i-owe"] == (
+        "3 people are waiting on your reply, Noor Haddad the longest (4 days)."
+    )
+    assert named(found(database, "replies-i-owe")) == [
+        ("Noor Haddad", "people/noor-haddad.md"),
+        ("Theo Brandt", "people/theo-brandt.md"),
+        ("Ines Duarte", "people/ines-duarte.md"),
+    ]
+
+
+def test_colleagues_pitches_vendors_and_people_left_out_never_count_as_replies_owed(
+    database: sqlite3.Connection,
+) -> None:
+    keep(
+        unlabelled("Sam Lee", 3, colleague=True),
+        unlabelled("Pat Pitch", 3, pitch=True),
+        unlabelled("Ada Vend", 3, relationship="vendor"),
+        unlabelled("Mum Home", 3, relationship="personal"),
+        unlabelled(
+            "Ned Gone",
+            3,
+            left_out={"by": "them", "source": "raw/2026/10/gm-9.md", "why": "Asked to stop"},
+        ),
+        unlabelled("Old Quiet", 20),
+    )
+
+    assert "replies-i-owe" not in shown(database)
 
 
 def test_one_thing_owed_is_not_yet_a_routine(database: sqlite3.Connection) -> None:
