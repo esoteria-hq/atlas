@@ -3,7 +3,7 @@
 // Atlas starts (`clearAway`), so side copies don't pile up and the user can delete the branch. The
 // branch itself always stays in the project
 // (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
@@ -76,6 +76,37 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(existsSync(side)).toBe(false);
       expect(worktrees(project)).toHaveLength(1);
       git(project, "branch", "-d", BRANCH);
+    });
+
+    it("never takes the lock off the user's own worktree that git named as it named the side copy", async () => {
+      const { home, project, folder, restarted } = await finished("commit", "none");
+      git(project, "merge", "--quiet", "--ff-only", BRANCH);
+      await restarted();
+      const theirs = join(home, "drive", "repo");
+      git(project, "worktree", "add", "--quiet", "-b", "theirs", theirs);
+      git(project, "worktree", "lock", "--reason", "on a drive", theirs);
+
+      await restarted();
+
+      expect(git(project, "worktree", "list", "--porcelain")).toContain("locked on a drive");
+      const kept = JSON.parse(readFileSync(join(folder, "job.json"), "utf8")) as {
+        project: { admin: string | null };
+      };
+      expect(kept.project.admin).toBeNull();
+    });
+
+    it("never takes the lock off the user's own worktree that took the name of a side copy they removed", async () => {
+      const { home, project, side, restarted } = await finished("commit", "none");
+      rmSync(side, { recursive: true, force: true });
+      git(project, "worktree", "prune");
+      const theirs = join(home, "drive", "repo");
+      git(project, "worktree", "add", "--quiet", "-b", "theirs", theirs);
+      git(project, "worktree", "lock", "--reason", "on a drive", theirs);
+      git(project, "merge", "--quiet", "--ff-only", BRANCH);
+
+      await restarted();
+
+      expect(git(project, "worktree", "list", "--porcelain")).toContain("locked on a drive");
     });
 
     it("is made again from the Work branch by a follow-up, its card's transcript read meanwhile", async () => {
