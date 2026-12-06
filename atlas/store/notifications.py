@@ -10,8 +10,8 @@ A notice for a card Atlas brought unasked settles `SETTLE` before a Device may s
 second card about the same thing can join it first, and at most the day's limit of such cards
 ring (`may_ring`, the user's `writing_first.notifications_a_day`, else
 `proactivity.daily_notifications`) unless one has a stated urgent reason (`urgent`); past it a
-card arrives quietly on Home (.scratch/proactivity/spec.md), as does one Atlas chose to bring
-quietly, with its reason (`quiet`; .scratch/proactivity-lessons/spec.md). Outside the hours the
+card arrives quietly on Home, as does one Atlas chose to bring
+quietly, with its reason (`quiet`). Outside the hours the
 user lets Atlas write first (`writing_first.hours`), every notice Atlas raised without the user
 in the turn (`writes_first`: a card of work the user didn't ask for, a routine's and an Open item
 check's among them, or one Atlas posted by itself in a chat) waits until they open, urgent or

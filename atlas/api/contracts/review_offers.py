@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+type SkillAction = Literal["save", "update"]
+
 
 class SkillSuggestion(BaseModel):
     """A skill the weekly skill review offers the user (`skill.save`): a new one from work they
@@ -13,7 +15,7 @@ class SkillSuggestion(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["save", "update"]
+    action: SkillAction
     # The skill's name as it is saved: lowercase words joined by hyphens.
     name: str
     # Its one line on when to use it.
@@ -24,6 +26,10 @@ class SkillSuggestion(BaseModel):
     why: str
 
 
+type LessonsOfferKind = Literal["stop_bringing", "send_without_asking", "still_want", "set_eager"]
+type LessonsOfferTarget = Literal["preferences", "allow_automatically", "standing_checks", "level"]
+
+
 class LessonsOffer(BaseModel):
     """One change the weekly Lessons review offers the user (`lessons.offer`), or the one-time
     offer to set Eager for a Preference that asks only for more (`set_eager`): what Atlas noticed
@@ -32,11 +38,11 @@ class LessonsOffer(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    offer: Literal["stop_bringing", "send_without_asking", "still_want", "set_eager"]
+    offer: LessonsOfferKind
     # What Atlas noticed and what the yes does, in one or two plain sentences.
     said: str
     # Where the yes writes, or what it takes the line out of: the level for `set_eager`.
-    changes: Literal["preferences", "allow_automatically", "standing_checks", "level"]
+    changes: LessonsOfferTarget
     # The exact words: the Preference or the Allow rule it adds, the user's line it takes out, or
     # the level it sets ("Eager").
     change: str

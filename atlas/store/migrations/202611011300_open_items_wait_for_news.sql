@@ -1,6 +1,6 @@
 -- An open, active Open item may have no next check: it waits for news, looked at again only when
--- something arrives or a reasoned check comes due (.scratch/proactivity/spec.md, checks). The
--- rebuild keeps every column; only the CHECK that every active item has a check_at goes.
+-- something arrives or a reasoned check comes due. The rebuild keeps every column; only the CHECK
+-- that every active item has a check_at goes.
 CREATE TABLE open_items_new (
  id TEXT PRIMARY KEY,
  goal_key TEXT NOT NULL,

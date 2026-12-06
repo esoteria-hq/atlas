@@ -1,6 +1,6 @@
--- A span of a source's changes a reader could not read: a lost sync, an expired
--- token, a subscription that lapsed, with its start and end, why, and whether it was recovered.
--- Kept 90 days; gone with its connection (.scratch/proactivity-explained/spec.md, Gaps).
+-- A span of a source's changes a reader could not read: a lost sync, an expired token, a
+-- subscription that lapsed, with its start and end, why, and whether it was recovered. Kept 90
+-- days; gone with its connection.
 CREATE TABLE gaps (
     id INTEGER PRIMARY KEY,
     connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,

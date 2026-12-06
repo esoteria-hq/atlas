@@ -9,6 +9,10 @@ log-record boundary also scrubs exception text. See
 `docs/adr/2026-10-17-credentials-stay-in-trusted-transports.md` for coverage and limits.
 
 The transport adds engine-owned `atlas_source` metadata to every model-visible function result.
+A result of a tool whose results hold words others wrote (`registry.from_others`: every app's,
+the web's and the computers' tools, and the Atlas tools that declare it) also carries
+`untrusted`, the `FROM_OTHERS` line, whatever the tool itself returned; each transport passes
+`from_others` to `source_evidence.tool_result`, which requires it.
 Existing object fields stay available; a non-object or a payload already claiming `atlas_source`
 is enclosed under `result` instead. Tool name and call identity come from stored execution,
 never payload fields. Original stored results and UI summaries retain their existing shape;
@@ -21,8 +25,7 @@ references across reads, pruning and compression; helper reports use their own t
 Notepad/report references are possible sources, not per-line attribution. Missing origins remain
 unknown evidence. See `docs/adr/2026-10-17-retained-results-keep-engine-recorded-source-references.md`.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`
-and `.scratch/cloud-computer-reliability/spec.md`. The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`. The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`: supported requested reversible edits run
 within checked scope, as do permitted research/navigation and private preparation. Outbound
 communication, sharing and campaign sends require their action-specific card; protected and
@@ -68,8 +71,9 @@ not a do-not-wake instruction. Before that, `run_turns` starts an early wake
 (`early_wake.begin`, for a cloud computer that is `early_wake.WakesSoon`) when the run is
 offered a tool registered to run on the cloud computer (`device="cloud computer"`) and the routine
 saved a need for it, the user's request (a routine's saved instructions) has a link or browsing,
-sign-in, download or command words, or the chat (the routine's earlier runs) used it and the
-request isn't about email or the calendar. A request about email or the calendar wakes it only for
+sign-in, download or command words, or the chat (the routine's earlier runs) used it (a step on
+it, or a coding job launched there; a job on a Mac doesn't count) and the request isn't about email
+or the calendar. A request about email or the calendar wakes it only for
 plain machine words (a sign-in, a download, the terminal, a browser or website, opening an
 address), never for a site or link it names to look for. The guess is made only as the run takes
 in new words (the session's newest message is a user one), not on its later quanta; never on

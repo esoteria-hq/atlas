@@ -1,4 +1,4 @@
-"""A person's Rolodex page with everything its layout shows (ESO-483), through the engine's own
+"""A person's Rolodex page with everything its layout shows, through the engine's own
 writer: Arjun Kapoor, a partner who wrote last and waits on the user, owing one thing, tied to six
 pages, with an overview and seven sections; and three long suggestions kept for the page under the
 key the engine reads them by, as if Atlas had suggested them, so its Say line shows them without a

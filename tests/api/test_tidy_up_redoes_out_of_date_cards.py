@@ -1,4 +1,5 @@
-"""The hourly tidy-up redoes a card that is out of date."""
+"""The hourly tidy-up redoes a card that is out of date
+(docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md)."""
 
 import json
 import time

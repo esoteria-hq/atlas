@@ -4,8 +4,7 @@ The Rolodex's page tools, Rolodex notes, the log and a Rolodex reading's toolset
 
 - `rolodex_pages.py` (changes) and `rolodex_page_reads.py` (reads): the Rolodex's page tools, the
   only way a run reaches the folder, over
-  `store.rolodex_pages` with no provider call and no card, since the Rolodex reaches no one
-  (`.scratch/rolodex-wiki/spec.md`, Atlas uses it), except a delete, which the floor keeps on its
+  `store.rolodex_pages` with no provider call and no card, since the Rolodex reaches no one, except a delete, which the floor keeps on its
   card (`rolodex_deletes.py`, `Effects.deletes_for_good` as a function of the call): a forget of
   whole pages, a write deleting a person, company or group page that no page in the same change takes in
   (by a handle, domain or name: a merge, which still saves at once), and an undo of the change

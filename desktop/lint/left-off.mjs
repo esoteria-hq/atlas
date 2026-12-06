@@ -179,7 +179,7 @@ export const LEFT_OFF = {
   "eslint/max-statements":
     "style: 1,832 findings, written the other way here (layout is bun fmt's)",
   "eslint/new-cap": "style: 30 findings, written the other way here (layout is bun fmt's)",
-  "eslint/no-await-in-loop": "perf: 319 findings to fix first (ESO-309)",
+  "eslint/no-await-in-loop": "perf: 319 findings to fix first",
   "eslint/no-bitwise": "restriction: 92 findings, a ban on what the desktop uses on purpose",
   "eslint/no-console": "restriction: 52 findings, a ban on what the desktop uses on purpose",
   "eslint/no-continue": "style: 147 findings, written the other way here (layout is bun fmt's)",
@@ -198,24 +198,24 @@ export const LEFT_OFF = {
   "eslint/no-negated-condition": "pedantic: 74 findings, stricter than the desktop's style",
   "eslint/no-nested-ternary":
     "style: 393 findings, written the other way here (layout is bun fmt's)",
-  "eslint/no-new": "suspicious: 1 findings to fix first (ESO-309)",
+  "eslint/no-new": "suspicious: 1 findings to fix first",
   "eslint/no-new-func": "style: 1 findings, written the other way here (layout is bun fmt's)",
   "eslint/no-param-reassign": "restriction: 10 findings, a ban on what the desktop uses on purpose",
   "eslint/no-plusplus": "restriction: 191 findings, a ban on what the desktop uses on purpose",
   "eslint/no-promise-executor-return": "pedantic: 189 findings, stricter than the desktop's style",
   "eslint/no-script-url": "style: 4 findings, written the other way here (layout is bun fmt's)",
   "eslint/no-sequences": "restriction: 4 findings, a ban on what the desktop uses on purpose",
-  "eslint/no-shadow": "suspicious: 129 findings to fix first (ESO-309)",
+  "eslint/no-shadow": "suspicious: 129 findings to fix first",
   "eslint/no-template-curly-in-string":
     "style: 10 findings, written the other way here (layout is bun fmt's)",
   "eslint/no-ternary": "style: 4,964 findings, written the other way here (layout is bun fmt's)",
   "eslint/no-undefined": "restriction: 1,624 findings, a ban on what the desktop uses on purpose",
-  "eslint/no-underscore-dangle": "suspicious: 28 findings to fix first (ESO-309)",
-  "eslint/no-unmodified-loop-condition": "suspicious: 1 findings to fix first (ESO-309)",
-  "eslint/no-unneeded-ternary": "suspicious: 1 findings to fix first (ESO-309)",
+  "eslint/no-underscore-dangle": "suspicious: 28 findings to fix first",
+  "eslint/no-unmodified-loop-condition": "suspicious: 1 findings to fix first",
+  "eslint/no-unneeded-ternary": "suspicious: 1 findings to fix first",
   "eslint/no-use-before-define":
     "restriction: 2,279 findings, a ban on what the desktop uses on purpose",
-  "eslint/no-useless-concat": "suspicious: 1 findings to fix first (ESO-309)",
+  "eslint/no-useless-concat": "suspicious: 1 findings to fix first",
   "eslint/no-useless-return": "pedantic: 2 findings, stricter than the desktop's style",
   "eslint/no-void": "restriction: 652 findings, a ban on what the desktop uses on purpose",
   "eslint/object-shorthand": "style: 10 findings, written the other way here (layout is bun fmt's)",
@@ -237,7 +237,7 @@ export const LEFT_OFF = {
   "eslint/sort-vars": "pedantic: 46 findings, stricter than the desktop's style",
   "import/consistent-type-specifier-style":
     "style: 1,290 findings, written the other way here (layout is bun fmt's)",
-  "import/default": "correctness: 1 findings to fix first (ESO-309)",
+  "import/default": "correctness: 1 findings to fix first",
   "import/dynamic-import-chunkname": "133 findings, written the other way here",
   "import/exports-last": "style: 2,191 findings, written the other way here (layout is bun fmt's)",
   "import/first": "style: 31 findings, written the other way here (layout is bun fmt's)",
@@ -259,7 +259,7 @@ export const LEFT_OFF = {
   "import/no-relative-packages": "2 findings, written the other way here",
   "import/no-relative-parent-imports":
     "restriction: 4,961 findings, a ban on what the desktop uses on purpose",
-  "import/no-unassigned-import": "suspicious: 19 findings to fix first (ESO-309)",
+  "import/no-unassigned-import": "suspicious: 19 findings to fix first",
   "import/no-unresolved": "6,422 findings, written the other way here",
   "import/order": "477 findings, written the other way here",
   "import/prefer-default-export":
@@ -325,18 +325,17 @@ export const LEFT_OFF = {
   "jest/valid-expect": "the tests are Vitest's, and vitest/* checks them",
   "jest/valid-expect-in-promise": "the tests are Vitest's, and vitest/* checks them",
   "jest/valid-title": "the tests are Vitest's, and vitest/* checks them",
-  "jsx_a11y/click-events-have-key-events": "correctness: 6 findings to fix first (ESO-309)",
-  "jsx_a11y/control-has-associated-label": "correctness: 6 findings to fix first (ESO-309)",
-  "jsx_a11y/interactive-supports-focus": "correctness: 5 findings to fix first (ESO-309)",
-  "jsx_a11y/media-has-caption": "correctness: 3 findings to fix first (ESO-309)",
-  "jsx_a11y/no-autofocus": "correctness: 10 findings to fix first (ESO-309)",
-  "jsx_a11y/no-noninteractive-element-interactions":
-    "correctness: 23 findings to fix first (ESO-309)",
-  "jsx_a11y/no-noninteractive-tabindex": "correctness: 7 findings to fix first (ESO-309)",
-  "jsx_a11y/no-redundant-roles": "correctness: 1 findings to fix first (ESO-309)",
-  "jsx_a11y/no-static-element-interactions": "correctness: 32 findings to fix first (ESO-309)",
-  "jsx_a11y/prefer-tag-over-role": "correctness: 183 findings to fix first (ESO-309)",
-  "jsx_a11y/role-supports-aria-props": "correctness: 9 findings to fix first (ESO-309)",
+  "jsx_a11y/click-events-have-key-events": "correctness: 6 findings to fix first",
+  "jsx_a11y/control-has-associated-label": "correctness: 6 findings to fix first",
+  "jsx_a11y/interactive-supports-focus": "correctness: 5 findings to fix first",
+  "jsx_a11y/media-has-caption": "correctness: 3 findings to fix first",
+  "jsx_a11y/no-autofocus": "correctness: 10 findings to fix first",
+  "jsx_a11y/no-noninteractive-element-interactions": "correctness: 23 findings to fix first",
+  "jsx_a11y/no-noninteractive-tabindex": "correctness: 7 findings to fix first",
+  "jsx_a11y/no-redundant-roles": "correctness: 1 findings to fix first",
+  "jsx_a11y/no-static-element-interactions": "correctness: 32 findings to fix first",
+  "jsx_a11y/prefer-tag-over-role": "correctness: 183 findings to fix first",
+  "jsx_a11y/role-supports-aria-props": "correctness: 9 findings to fix first",
   "nextjs/google-font-display": "not a Next.js app",
   "nextjs/google-font-preconnect": "not a Next.js app",
   "nextjs/inline-script-id": "not a Next.js app",
@@ -366,30 +365,30 @@ export const LEFT_OFF = {
   "node/no-unsupported-features/es-builtins": "14 findings, written the other way here",
   "node/no-unsupported-features/es-syntax": "68 findings, written the other way here",
   "node/no-unsupported-features/node-builtins": "48 findings, written the other way here",
-  "oxc/no-accumulating-spread": "perf: 2 findings to fix first (ESO-309)",
+  "oxc/no-accumulating-spread": "perf: 2 findings to fix first",
   "oxc/no-async-await": "restriction: 6,422 findings, a ban on what the desktop uses on purpose",
-  "oxc/no-map-spread": "perf: 39 findings to fix first (ESO-309)",
+  "oxc/no-map-spread": "perf: 39 findings to fix first",
   "oxc/no-optional-chaining":
     "restriction: 3,491 findings, a ban on what the desktop uses on purpose",
   "oxc/no-rest-spread-properties":
     "restriction: 2,445 findings, a ban on what the desktop uses on purpose",
   "prettier/prettier": "the format is bun fmt's",
-  "promise/always-return": "suspicious: 71 findings to fix first (ESO-309)",
+  "promise/always-return": "suspicious: 71 findings to fix first",
   "promise/avoid-new": "style: 288 findings, written the other way here (layout is bun fmt's)",
   "promise/catch-or-return": "restriction: 28 findings, a ban on what the desktop uses on purpose",
-  "promise/no-callback-in-promise": "correctness: 2 findings to fix first (ESO-309)",
+  "promise/no-callback-in-promise": "correctness: 2 findings to fix first",
   "promise/no-nesting": "style: 4 findings, written the other way here (layout is bun fmt's)",
-  "promise/no-promise-in-callback": "suspicious: 1 findings to fix first (ESO-309)",
+  "promise/no-promise-in-callback": "suspicious: 1 findings to fix first",
   "promise/param-names": "style: 86 findings, written the other way here (layout is bun fmt's)",
   "promise/prefer-await-to-callbacks":
     "style: 86 findings, written the other way here (layout is bun fmt's)",
   "promise/prefer-await-to-then":
     "style: 285 findings, written the other way here (layout is bun fmt's)",
   "promise/prefer-catch": "style: 20 findings, written the other way here (layout is bun fmt's)",
-  "promise/valid-params": "correctness: 1 findings to fix first (ESO-309)",
+  "promise/valid-params": "correctness: 1 findings to fix first",
   "react/button-has-type": "restriction: 6 findings, a ban on what the desktop uses on purpose",
   "react/destructuring-assignment": "303 findings, written the other way here",
-  "react/exhaustive-effect-dependencies": "suspicious: 31 findings to fix first (ESO-309)",
+  "react/exhaustive-effect-dependencies": "suspicious: 31 findings to fix first",
   "react/forbid-component-props":
     "restriction: 213 findings, a ban on what the desktop uses on purpose",
   "react/function-component-definition":
@@ -405,12 +404,12 @@ export const LEFT_OFF = {
     "style: 113 findings, written the other way here (layout is bun fmt's)",
   "react/jsx-indent": "9,775 findings, written the other way here",
   "react/jsx-indent-props": "6,746 findings, written the other way here",
-  "react/jsx-key": "correctness: 11 findings to fix first (ESO-309)",
+  "react/jsx-key": "correctness: 11 findings to fix first",
   "react/jsx-max-depth": "style: 1,034 findings, written the other way here (layout is bun fmt's)",
   "react/jsx-max-props-per-line": "2,212 findings, written the other way here",
   "react/jsx-newline": "2,794 findings, written the other way here",
   "react/jsx-no-bind": "1,270 findings, written the other way here",
-  "react/jsx-no-constructed-context-values": "perf: 3 findings to fix first (ESO-309)",
+  "react/jsx-no-constructed-context-values": "perf: 3 findings to fix first",
   "react/jsx-no-leaked-render": "836 findings, written the other way here",
   "react/jsx-no-literals": "restriction: 1,120 findings, a ban on what the desktop uses on purpose",
   "react/jsx-no-useless-fragment": "pedantic: 10 findings, stricter than the desktop's style",
@@ -418,34 +417,34 @@ export const LEFT_OFF = {
   "react/jsx-props-no-spreading":
     "style: 161 findings, written the other way here (layout is bun fmt's)",
   "react/jsx-sort-props": "5,752 findings, written the other way here",
-  "react/no-array-index-key": "perf: 92 findings to fix first (ESO-309)",
+  "react/no-array-index-key": "perf: 92 findings to fix first",
   "react/no-danger": "restriction: 1 findings, a ban on what the desktop uses on purpose",
   "react/no-multi-comp": "restriction: 662 findings, a ban on what the desktop uses on purpose",
-  "react/no-object-type-as-default-prop": "perf: 17 findings to fix first (ESO-309)",
+  "react/no-object-type-as-default-prop": "perf: 17 findings to fix first",
   "react/no-react-children": "restriction: 2 findings, a ban on what the desktop uses on purpose",
   "react/no-unescaped-entities": "pedantic: 68 findings, stricter than the desktop's style",
-  "react/no-unstable-nested-components": "suspicious: 4 findings to fix first (ESO-309)",
+  "react/no-unstable-nested-components": "suspicious: 4 findings to fix first",
   "react/no-unused-prop-types": "11 findings, written the other way here",
   "react/only-export-components":
     "restriction: 370 findings, a ban on what the desktop uses on purpose",
   "react/prefer-read-only-props": "2,816 findings, written the other way here",
-  "react/react-in-jsx-scope": "suspicious: 7,150 findings to fix first (ESO-309)",
+  "react/react-in-jsx-scope": "suspicious: 7,150 findings to fix first",
   "react/require-default-props": "632 findings, written the other way here",
   "react/require-optimization": "2 findings, written the other way here",
   "react/sort-comp": "2 findings, written the other way here",
   "react/state-in-constructor":
     "style: 2 findings, written the other way here (layout is bun fmt's)",
-  "react_perf/jsx-no-jsx-as-prop": "perf: 107 findings to fix first (ESO-309)",
-  "react_perf/jsx-no-new-array-as-prop": "perf: 198 findings to fix first (ESO-309)",
-  "react_perf/jsx-no-new-function-as-prop": "perf: 1,272 findings to fix first (ESO-309)",
-  "react_perf/jsx-no-new-object-as-prop": "perf: 174 findings to fix first (ESO-309)",
+  "react_perf/jsx-no-jsx-as-prop": "perf: 107 findings to fix first",
+  "react_perf/jsx-no-new-array-as-prop": "perf: 198 findings to fix first",
+  "react_perf/jsx-no-new-function-as-prop": "perf: 1,272 findings to fix first",
+  "react_perf/jsx-no-new-object-as-prop": "perf: 174 findings to fix first",
   "typescript/array-type": "style: 7 findings, written the other way here (layout is bun fmt's)",
-  "typescript/await-thenable": "correctness: 82 findings to fix first (ESO-309)",
+  "typescript/await-thenable": "correctness: 82 findings to fix first",
   "typescript/class-methods-use-this":
     "96 findings, reported as eslint/class-methods-use-this, which is off for them",
   "typescript/consistent-indexed-object-style":
     "style: 45 findings, written the other way here (layout is bun fmt's)",
-  "typescript/consistent-return": "suspicious: 115 findings to fix first (ESO-309)",
+  "typescript/consistent-return": "suspicious: 115 findings to fix first",
   "typescript/consistent-type-definitions":
     "style: 26 findings, written the other way here (layout is bun fmt's)",
   "typescript/consistent-type-exports":
@@ -471,39 +470,38 @@ export const LEFT_OFF = {
   "typescript/naming-convention": "10,184 findings, written the other way here",
   "typescript/no-array-delete":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/no-base-to-string": "correctness: 32 findings to fix first (ESO-309)",
+  "typescript/no-base-to-string": "correctness: 32 findings to fix first",
   "typescript/no-confusing-void-expression":
     "pedantic: 3,970 findings, stricter than the desktop's style",
   "typescript/no-deprecated": "pedantic: 46 findings, stricter than the desktop's style",
-  "typescript/no-duplicate-type-constituents": "correctness: 1 findings to fix first (ESO-309)",
+  "typescript/no-duplicate-type-constituents": "correctness: 1 findings to fix first",
   "typescript/no-empty-function":
     "232 findings, reported as eslint/no-empty-function, which is off for them",
-  "typescript/no-floating-promises": "correctness: 41 findings to fix first (ESO-309)",
+  "typescript/no-floating-promises": "correctness: 41 findings to fix first",
   "typescript/no-for-in-array":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/no-generated-empty-object-type": "suspicious: 3 findings to fix first (ESO-309)",
-  "typescript/no-implied-eval": "correctness: 1 findings to fix first (ESO-309)",
+  "typescript/no-generated-empty-object-type": "suspicious: 3 findings to fix first",
+  "typescript/no-implied-eval": "correctness: 1 findings to fix first",
   "typescript/no-import-type-side-effects":
     "restriction: 8 findings, a ban on what the desktop uses on purpose",
   "typescript/no-magic-numbers":
     "14,680 findings, reported as eslint/no-magic-numbers, which is off for them",
-  "typescript/no-meaningless-void-operator": "correctness: 2 findings to fix first (ESO-309)",
+  "typescript/no-meaningless-void-operator": "correctness: 2 findings to fix first",
   "typescript/no-misused-promises": "pedantic: 7 findings, stricter than the desktop's style",
-  "typescript/no-misused-spread": "correctness: 17 findings to fix first (ESO-309)",
+  "typescript/no-misused-spread": "correctness: 17 findings to fix first",
   "typescript/no-mixed-enums":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/no-redundant-type-constituents": "correctness: 2 findings to fix first (ESO-309)",
+  "typescript/no-redundant-type-constituents": "correctness: 2 findings to fix first",
   "typescript/no-shadow": "129 findings, reported as eslint/no-shadow, which is off for them",
-  "typescript/no-unnecessary-boolean-literal-compare":
-    "suspicious: 9 findings to fix first (ESO-309)",
+  "typescript/no-unnecessary-boolean-literal-compare": "suspicious: 9 findings to fix first",
   "typescript/no-unnecessary-condition": "nursery: 220 findings, a rule still settling",
   "typescript/no-unnecessary-qualifier":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
   "typescript/no-unnecessary-template-expression":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/no-unnecessary-type-arguments": "suspicious: 4 findings to fix first (ESO-309)",
-  "typescript/no-unnecessary-type-conversion": "suspicious: 3 findings to fix first (ESO-309)",
-  "typescript/no-unnecessary-type-parameters": "suspicious: 2 findings to fix first (ESO-309)",
+  "typescript/no-unnecessary-type-arguments": "suspicious: 4 findings to fix first",
+  "typescript/no-unnecessary-type-conversion": "suspicious: 3 findings to fix first",
+  "typescript/no-unnecessary-type-parameters": "suspicious: 2 findings to fix first",
   "typescript/no-unsafe-enum-assignment":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
   "typescript/no-unsafe-enum-comparison":
@@ -512,7 +510,7 @@ export const LEFT_OFF = {
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
   "typescript/no-use-before-define":
     "2,279 findings, reported as eslint/no-use-before-define, which is off for them",
-  "typescript/no-useless-default-assignment": "correctness: 1 findings to fix first (ESO-309)",
+  "typescript/no-useless-default-assignment": "correctness: 1 findings to fix first",
   "typescript/non-nullable-type-assertion-style":
     "restriction: 152 findings, a ban on what the desktop uses on purpose",
   "typescript/only-throw-error": "pedantic: 1 findings, stricter than the desktop's style",
@@ -544,23 +542,23 @@ export const LEFT_OFF = {
     "restriction: 858 findings, a ban on what the desktop uses on purpose",
   "typescript/related-getter-setter-pairs":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/require-array-sort-compare": "correctness: 5 findings to fix first (ESO-309)",
+  "typescript/require-array-sort-compare": "correctness: 5 findings to fix first",
   "typescript/require-await": "pedantic: 949 findings, stricter than the desktop's style",
   "typescript/restrict-plus-operands":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/restrict-template-expressions": "correctness: 4 findings to fix first (ESO-309)",
+  "typescript/restrict-template-expressions": "correctness: 4 findings to fix first",
   "typescript/return-await": "pedantic: 9 findings, stricter than the desktop's style",
   "typescript/strict-boolean-expressions":
     "pedantic: 2,386 findings, stricter than the desktop's style",
   "typescript/strict-void-return": "pedantic: 541 findings, stricter than the desktop's style",
-  "typescript/unbound-method": "correctness: 688 findings to fix first (ESO-309)",
+  "typescript/unbound-method": "correctness: 688 findings to fix first",
   "typescript/use-unknown-in-catch-callback-variable":
     "restriction: 6 findings, a ban on what the desktop uses on purpose",
   "unicorn/catch-error-name":
     "style: 14 findings, written the other way here (layout is bun fmt's)",
   "unicorn/consistent-existence-index-check":
     "style: 35 findings, written the other way here (layout is bun fmt's)",
-  "unicorn/consistent-function-scoping": "suspicious: 494 findings to fix first (ESO-309)",
+  "unicorn/consistent-function-scoping": "suspicious: 494 findings to fix first",
   "unicorn/custom-error-definition":
     "style: 34 findings, written the other way here (layout is bun fmt's)",
   "unicorn/error-message": "style: 1 findings, written the other way here (layout is bun fmt's)",
@@ -578,8 +576,8 @@ export const LEFT_OFF = {
   "unicorn/no-array-method-this-argument":
     "style: 3 findings, written the other way here (layout is bun fmt's)",
   "unicorn/no-array-reduce": "restriction: 12 findings, a ban on what the desktop uses on purpose",
-  "unicorn/no-array-reverse": "suspicious: 16 findings to fix first (ESO-309)",
-  "unicorn/no-array-sort": "suspicious: 183 findings to fix first (ESO-309)",
+  "unicorn/no-array-reverse": "suspicious: 16 findings to fix first",
+  "unicorn/no-array-sort": "suspicious: 183 findings to fix first",
   "unicorn/no-await-expression-member":
     "style: 299 findings, written the other way here (layout is bun fmt's)",
   "unicorn/no-hex-escape": "pedantic: 3 findings, stricter than the desktop's style",
@@ -588,12 +586,12 @@ export const LEFT_OFF = {
   "unicorn/no-negated-condition": "pedantic: 74 findings, stricter than the desktop's style",
   "unicorn/no-nested-ternary":
     "style: 317 findings, written the other way here (layout is bun fmt's)",
-  "unicorn/no-new-array": "correctness: 2 findings to fix first (ESO-309)",
+  "unicorn/no-new-array": "correctness: 2 findings to fix first",
   "unicorn/no-null": "style: 6,010 findings, written the other way here (layout is bun fmt's)",
   "unicorn/no-object-as-default-parameter":
     "pedantic: 2 findings, stricter than the desktop's style",
   "unicorn/no-process-exit": "restriction: 1 findings, a ban on what the desktop uses on purpose",
-  "unicorn/no-thenable": "correctness: 2 findings to fix first (ESO-309)",
+  "unicorn/no-thenable": "correctness: 2 findings to fix first",
   "unicorn/no-unnecessary-array-splice-count":
     "pedantic: 1 findings, stricter than the desktop's style",
   "unicorn/no-unreadable-array-destructuring":
@@ -602,16 +600,16 @@ export const LEFT_OFF = {
     "style: 6 findings, written the other way here (layout is bun fmt's)",
   "unicorn/no-useless-promise-resolve-reject":
     "pedantic: 3 findings, stricter than the desktop's style",
-  "unicorn/no-useless-spread": "correctness: 20 findings to fix first (ESO-309)",
+  "unicorn/no-useless-spread": "correctness: 20 findings to fix first",
   "unicorn/no-useless-switch-case": "pedantic: 1 findings, stricter than the desktop's style",
   "unicorn/no-useless-undefined": "pedantic: 702 findings, stricter than the desktop's style",
   "unicorn/number-literal-case":
     "style: 48 findings, written the other way here (layout is bun fmt's)",
   "unicorn/numeric-separators-style":
     "style: 784 findings, written the other way here (layout is bun fmt's)",
-  "unicorn/prefer-add-event-listener": "suspicious: 27 findings to fix first (ESO-309)",
-  "unicorn/prefer-array-find": "perf: 31 findings to fix first (ESO-309)",
-  "unicorn/prefer-array-flat-map": "perf: 2 findings to fix first (ESO-309)",
+  "unicorn/prefer-add-event-listener": "suspicious: 27 findings to fix first",
+  "unicorn/prefer-array-find": "perf: 31 findings to fix first",
+  "unicorn/prefer-array-flat-map": "perf: 2 findings to fix first",
   "unicorn/prefer-array-index-of":
     "style: 2 findings, written the other way here (layout is bun fmt's)",
   "unicorn/prefer-at": "pedantic: 8 findings, stricter than the desktop's style",
@@ -639,7 +637,7 @@ export const LEFT_OFF = {
   "unicorn/prefer-query-selector": "pedantic: 22 findings, stricter than the desktop's style",
   "unicorn/prefer-response-static-json":
     "style: 7 findings, written the other way here (layout is bun fmt's)",
-  "unicorn/prefer-set-has": "perf: 14 findings to fix first (ESO-309)",
+  "unicorn/prefer-set-has": "perf: 14 findings to fix first",
   "unicorn/prefer-single-call": "pedantic: 3 findings, stricter than the desktop's style",
   "unicorn/prefer-spread": "style: 22 findings, written the other way here (layout is bun fmt's)",
   "unicorn/prefer-string-raw":
@@ -655,23 +653,23 @@ export const LEFT_OFF = {
     "style: 3 findings, written the other way here (layout is bun fmt's)",
   "unicorn/require-array-join-separator":
     "style: 2 findings, written the other way here (layout is bun fmt's)",
-  "unicorn/require-module-specifiers": "suspicious: 2 findings to fix first (ESO-309)",
-  "unicorn/require-post-message-target-origin": "suspicious: 5 findings to fix first (ESO-309)",
+  "unicorn/require-module-specifiers": "suspicious: 2 findings to fix first",
+  "unicorn/require-post-message-target-origin": "suspicious: 5 findings to fix first",
   "unicorn/switch-case-braces":
     "style: 341 findings, written the other way here (layout is bun fmt's)",
   "vitest/consistent-test-it":
     "style: 1,174 findings, written the other way here (layout is bun fmt's)",
-  "vitest/expect-expect": "correctness: 20 findings to fix first (ESO-309)",
+  "vitest/expect-expect": "correctness: 20 findings to fix first",
   "vitest/max-expects": "style: 1,043 findings, written the other way here (layout is bun fmt's)",
-  "vitest/no-commented-out-tests": "suspicious: 3 findings to fix first (ESO-309)",
-  "vitest/no-conditional-expect": "correctness: 44 findings to fix first (ESO-309)",
+  "vitest/no-commented-out-tests": "suspicious: 3 findings to fix first",
+  "vitest/no-conditional-expect": "correctness: 44 findings to fix first",
   "vitest/no-conditional-in-test": "pedantic: 720 findings, stricter than the desktop's style",
   "vitest/no-duplicate-hooks":
     "style: 2 findings, written the other way here (layout is bun fmt's)",
   "vitest/no-hooks": "style: 525 findings, written the other way here (layout is bun fmt's)",
   "vitest/no-importing-vitest-globals":
     "style: 665 findings, written the other way here (layout is bun fmt's)",
-  "vitest/no-standalone-expect": "correctness: 2 findings to fix first (ESO-309)",
+  "vitest/no-standalone-expect": "correctness: 2 findings to fix first",
   "vitest/padding-around-after-all-blocks":
     "style: 4 findings, written the other way here (layout is bun fmt's)",
   "vitest/padding-around-test-blocks":
@@ -716,12 +714,12 @@ export const LEFT_OFF = {
   "vitest/prefer-to-have-length":
     "style: 29 findings, written the other way here (layout is bun fmt's)",
   "vitest/require-hook": "style: 86 findings, written the other way here (layout is bun fmt's)",
-  "vitest/require-mock-type-parameters": "correctness: 249 findings to fix first (ESO-309)",
+  "vitest/require-mock-type-parameters": "correctness: 249 findings to fix first",
   "vitest/require-test-timeout":
     "restriction: 5,471 findings, a ban on what the desktop uses on purpose",
-  "vitest/require-to-throw-message": "correctness: 39 findings to fix first (ESO-309)",
+  "vitest/require-to-throw-message": "correctness: 39 findings to fix first",
   "vitest/require-top-level-describe":
     "style: 1,462 findings, written the other way here (layout is bun fmt's)",
-  "vitest/valid-expect": "correctness: 84 findings to fix first (ESO-309)",
-  "vitest/valid-title": "correctness: 1 findings to fix first (ESO-309)",
+  "vitest/valid-expect": "correctness: 84 findings to fix first",
+  "vitest/valid-title": "correctness: 1 findings to fix first",
 };

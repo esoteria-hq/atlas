@@ -78,4 +78,4 @@ The engine's services and its own work: concerns and what each needs, one-off ta
   built-in jobs of the engine too, each on a `Worker` of its own one kind
   (`atlas.api.upkeep_jobs`), so an hour's model call never holds back a purchase on
   `EngineJobs`' worker; `own_work` looks for each every pass (`engine_work.PASS_EVERY`), one
-  lease of five minutes and a longest run of 15 each (`.scratch/upkeep-job-rows/spec.md`).
+  lease of five minutes and a longest run of 15 each.

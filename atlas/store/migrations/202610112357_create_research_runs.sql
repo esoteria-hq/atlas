@@ -1,7 +1,7 @@
 -- A research the rep approved on a `credits.spend` card, carried out in Clay in runs of up to 100
--- companies (.scratch/campaign-connectors/spec.md, Tools: prospects_research). Each run's Clay id
--- is kept as soon as Clay gives it, so an engine started again carries on checking the runs
--- already started instead of starting them again. Times are Unix seconds (REAL).
+-- companies. Each run's Clay id is kept as soon as Clay gives it, so an engine started again
+-- carries on checking the runs already started instead of starting them again. Times are Unix
+-- seconds (REAL).
 
 CREATE TABLE researches (
     approval_id TEXT PRIMARY KEY REFERENCES approvals (id) ON DELETE CASCADE,

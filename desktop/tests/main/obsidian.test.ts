@@ -7,6 +7,7 @@ import { answerer } from "../../src/main/device/asks";
 import { vaultConnection } from "../../src/main/obsidian/connection";
 import { readThisDevice, writeThisDevice } from "../../src/main/device/this-device";
 import { obsidian } from "../../src/main/obsidian/notes";
+import { SYMLINKS_REFUSED } from "./symlinks";
 
 let root: string;
 let vault: string;
@@ -113,26 +114,29 @@ it("refuses stale edits and a vault changed since the read", async () => {
   await expect(tools["obsidian.write"](edit)).rejects.toThrow(/vault changed/);
 });
 
-it("rejects traversal, hidden content and escaping symlinks for reads and writes", async () => {
-  const tools = notes();
-  const read = await tools["obsidian.read"]({ path: "Pilot.md" });
-  await writeFile(join(root, "Secret.md"), "private");
-  await symlink(join(root, "Secret.md"), join(vault, "Outside.md"));
-  for (const path of ["../Secret.md", ".obsidian/settings.md", "Outside.md", "C:\\Secret.md"]) {
-    await expect(tools["obsidian.read"]({ path })).rejects.toThrow();
-    await expect(
-      tools["obsidian.write"]({
-        path,
-        vault_id: read.vault_id,
-        operation: "create",
-        text: "changed",
-        old_text: null,
-        fingerprint: null,
-      }),
-    ).rejects.toThrow();
-  }
-  expect(await readFile(join(root, "Secret.md"), "utf8")).toBe("private");
-});
+it.skipIf(SYMLINKS_REFUSED)(
+  "rejects traversal, hidden content and escaping symlinks for reads and writes",
+  async () => {
+    const tools = notes();
+    const read = await tools["obsidian.read"]({ path: "Pilot.md" });
+    await writeFile(join(root, "Secret.md"), "private");
+    await symlink(join(root, "Secret.md"), join(vault, "Outside.md"));
+    for (const path of ["../Secret.md", ".obsidian/settings.md", "Outside.md", "C:\\Secret.md"]) {
+      await expect(tools["obsidian.read"]({ path })).rejects.toThrow();
+      await expect(
+        tools["obsidian.write"]({
+          path,
+          vault_id: read.vault_id,
+          operation: "create",
+          text: "changed",
+          old_text: null,
+          fingerprint: null,
+        }),
+      ).rejects.toThrow();
+    }
+    expect(await readFile(join(root, "Secret.md"), "utf8")).toBe("private");
+  },
+);
 
 it("does nothing when the connector is switched off", async () => {
   const answer = answerer(() => [], notes());

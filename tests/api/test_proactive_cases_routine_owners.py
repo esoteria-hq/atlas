@@ -1,5 +1,4 @@
-"""Proof suite, which work an email goes to
-(.scratch/one-inbox/issues/04-proactivity-proof-suite.md): an email routine owns the change it
+"""Proof suite, which work an email goes to: an email routine owns the change it
 matches, before the Decision model is asked; its from and about filters turn a message away to
 ambient work, an unsure or failed about check runs it; a change whose only owner is paused is
 held and runs once its owner is switched on again; a stopped or deleted routine leaves its

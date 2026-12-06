@@ -42,11 +42,10 @@ Memory's blocks and the Rolodex's index, memory changes in the Task note, a Suba
   (`research_and_lookups.ATLAS_LOOKUPS`: the four finders and the data partner tools), and asking for them is refused. A Subagent's send, launch and
   spend cards never run Stacked (`tools.stacked_sales`): their drafts come back in its report.
 
-- **Memory upkeep** (`memory_upkeep.py`; Glossary: Memory upkeep): `MemoryUpkeep.tick`, one of
-  the pass loop's steps (`api.own_work`, with `create_app(own_work={"memory_upkeep"})`), claims
-  the hour's check (`store.memory_upkeep.claim`, at most once an hour per profile, any process)
-  and starts one pass as an asyncio task beside the upkeep; `aclose` cancels a pass still going,
-  whose messages the next pass reads again. A pass reads the messages past each session's stored
+- **Memory upkeep** (`memory_upkeep.py`; Glossary: Memory upkeep): `MemoryUpkeep.run` is one
+  pass, which its job runs every hour (`upkeep_jobs.memory_upkeep`, one of the own-work jobs:
+  `api.own_work`, with `create_app(own_work={"memory_upkeep"})`); a pass that fails fails the
+  run, and the next pass reads the same messages again. A pass reads the messages past each session's stored
   progress in sessions the user's own words started (`store.memory_upkeep.new_messages`, root
   tasks with trigger chat or compose or a `run_kind.DISCUSSIONS` toolset; Atlas's words carried into a chat
   left out) and the lines the Rolodex reading handed over from the user's own mail and Slack
@@ -78,4 +77,4 @@ Memory's blocks and the Rolodex's index, memory changes in the Task note, a Suba
 
 ## Evidence-backed saving (2026-10-19, retired)
 
-Retired 2026-10-23 with the move to Rolodex pages (`docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`). The nightly reading files what Atlas learns about people, companies, deals and commitments into pages; during the day a run writes a page, with the page tools, only for what changes what Atlas may do or what the user asks to change. A rebuilt session's prompt no longer pins `knowledge_save` or `knowledge_save_status`.
+Retired 2026-10-23 with the move to Rolodex pages (`docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`). The nightly reading files what Atlas learns about people, companies, deals and commitments into pages; during the day a run writes a page, with the page tools, only for what changes what Atlas may do or what the user asks to change.

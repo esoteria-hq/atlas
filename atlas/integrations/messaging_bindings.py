@@ -1,12 +1,11 @@
 """Private callback routes bind signed message events to one connected account generation."""
 
-import json
 import re
 from dataclasses import asdict, dataclass
 from typing import cast
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 
 _ID = re.compile(r"[0-9a-f]{32}")
 
@@ -31,7 +30,7 @@ def for_connection(connection_id: str) -> Binding | None:
     if not _ID.fullmatch(connection_id):
         return None
     try:
-        raw: object = json.loads(_path(connection_id).read_text())
+        raw: object = read_private(_path(connection_id))
         if not isinstance(raw, dict):
             return None
         data = cast(dict[str, object], raw)

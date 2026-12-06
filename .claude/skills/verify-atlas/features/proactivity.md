@@ -23,7 +23,7 @@ send it or close a longer outcome.
 ## How to get to it (user POV)
 
 - Needs you in the rail holds the question card. A question stops Atlas, so Home's `Stopping Atlas` lists it too (row `Which pricing should the pilot proposal use?, needs your answer`, with `All 1`).
-- A question card has its options as buttons, the last `Something else…` (it opens textbox `Your answer`), then `Not now`, `Stop` and `Answer` (disabled until an option is picked); no `Dismiss` (the card system's question card; [Atlas cards](./cards.md)). `AskUserQuestion` asks only with options since 2026-11-02, so a new card has no `Files for this question`; a question stored before then that asked for a file still shows it.
+- A question card has its options as buttons, the last `Something else…` (it opens textbox `Your answer`), then `Not now` and `Stop`, with `Answer` only once `Something else…` is open (a pick answers on its own); no `Dismiss` (the card system's question card; [Atlas cards](./cards.md)). `AskUserQuestion` asks only with options since 2026-11-02, so a new card has no `Files for this question`; a question stored before then that asked for a file still shows it.
 - A result is a row in Home's `Today` (`Pilot proposal ready, new`) that opens its result card in place.
 - Private outcome checks stay in Atlas's working document; user-facing questions and results stay on cards.
 - A card Atlas withdraws itself leaves Home and waits in What Atlas did's Dismissed list with `Withdrawn by Atlas: <reason>` under its heading and `Bring back`.
@@ -74,7 +74,7 @@ Preconditions:
   pricing should the pilot proposal use?" --timeout 120000`: top line `Linear · ENG-42`, link
   `Open in Linear`, its tag, its heading, `The 12-seat proposal outline is ready; only its pricing
   is open.`, options `Our current list price`, `Wait for my new pricing` and `Something else…`,
-  then `Not now`, `Stop`, `Answer` (disabled), and no `Files for this question`. Save
+  then `Not now` and `Stop` (no `Answer`: a pick answers), and no `Files for this question`. Save
   screenshot/snapshot and read `execution.list`, `task.questions`, `routine.list`. `fixture
   evidence <path>` saves actual model inputs and provider requests: the tools run
   `ReadEmailThread`, `UpdateOpenItems` (`read`, then `write` of the item's block), then
@@ -82,9 +82,10 @@ Preconditions:
   UI, no live-model judgment).
 - **Answer.** `fixture resume` prepares only the next scripted model responses. `$V click button
   "Our current list price" --exact --in "region:Which pricing should the pilot proposal use?"`
-  only presses the option (`[pressed]` in a snapshot). `$V click button Answer --exact --in
-  "region:Which pricing should the pilot proposal use?"`: the card reads `Telling Atlas “Our
-  current list price”` with `Undo`. Wait for the region to go before `fixture settle`.
+  (one click, no `Answer`): the card reads `Telling Atlas “Our current list price” in 5 s` with
+  `Undo`. Wait for the region to go before `fixture settle`. Driven 2026-12-06, Linux run
+  `2026-12-06-18-23-46-35`; before it, on main, run `2026-12-06-18-16-02-35` (the click only
+  pressed the option and lit `Answer`).
   Then `$V click button Home --exact --in navigation:Atlas`: region `Today` (`Today 1`, `All`)
   holds row `Pilot proposal ready, new`; clicked, its card opens in place: the row reads its tag
   `Answer`, then `Linear · ENG-42`, link `Open in Linear` (`Open`), `Prepared at your current list
@@ -282,7 +283,7 @@ Preconditions:
   you"), and `fixture evidence` the Drive requests in order and the Wake-up's model input.
   - *Past Drive's first page:* `doc-watch '{"comments": 120}'`, `doc-comment`. The one
     observation's newest kept remark is Dana's, `more` 111, and each comments list asks for
-    `pageToken=100` too; the Wake-up's input holds her ask. On main before ESO-286 the newest was
+    `pageToken=100` too; the Wake-up's input holds her ask. On an older main the newest was
     "Note 99 on the scope.", no request had a `pageToken` and no model call held the ask. Driven
     2026-11-25, runs `2026-11-25-17-14-31-35` (fixed) and `2026-11-25-17-16-26-35` (main), Linux
     container, scripted.
@@ -334,8 +335,7 @@ Preconditions:
   fix the first work's rule stayed with no reason. Driven 2026-11-25, runs
   `2026-11-25-06-24-26-20` (before, at ddd8f3109) and `2026-11-25-06-27-56-20` (Linux container,
   scripted).
-- **A failed yes isn't tried once its item moved on** (`.scratch/proactivity-lessons/spec.md`,
-  When a yes fails). A fresh `up --fixture productivity`, `fixture connect`, `fixture own-reply`,
+- **A failed yes isn't tried once its item moved on** A fresh `up --fixture productivity`, `fixture connect`, `fixture own-reply`,
   `fixture settle`, `verify exec uv run python .claude/skills/verify-atlas/seed-failed-yes-item.py`
   (the Open item the reply's work is on, citing `pilot-thread`), `fixture refuse-send-to
   '{"to":"customer@example.test"}'`, `Send` on Needs you: `Didn't send`, `failed_yeses` `due`.
@@ -565,7 +565,7 @@ Preconditions:
   `monitoring`, Needs you empty and nothing in the log. Driven 2026-11-25, runs
   `2026-11-25-08-21-18-35` (after) and `2026-11-25-08-24-44-35` (before), Linux container,
   scripted; Details' wording last driven 2026-11-25, run `2026-11-25-11-57-06-35`.
-- **Mail nothing tells Atlas about is read every three minutes** (ESO-625). The run has no route
+- **Mail nothing tells Atlas about is read every three minutes**. The run has no route
   broker, as a Self-hosted Atlas hasn't. `fixture connect`, `fixture settle`. `verify exec
   sqlite3` on the profile: `source_positions` mail's `next_at - last_observed_at` is 180, not
   253402300799. `fixture unannounced-email` (Dana's "Where should the pilot invoice go?", with no
@@ -596,8 +596,8 @@ Preconditions:
   `2026-10-25-15-05-38-63349`.
 - `UpdateOpenItems` calls are `read`, `write` (the item's whole block) and `close`; there is no
   `add`, `advance` or `resolve`.
-- An option click only presses the option; `Answer` sends it, and the answer waits 5 s with `Undo`
-  before it goes. Wait for the question's region to go before `fixture settle`.
+- One option click answers a single-choice question; the answer waits 5 s with `Undo` before it
+  goes. Wait for the question's region to go before `fixture settle`.
 - The scripted fixtures share [fixture_model.py](../fixture_model.py) since 2026-11-03: the
   Coordinator decides nothing (a report shows as drafted). An app change never reaches it: the
   change starts its Wake-up directly.

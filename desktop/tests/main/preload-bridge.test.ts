@@ -1,7 +1,7 @@
 // window.atlas reads what main answers at once as main says it, and another shape as nothing read.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
-import { DEFAULT_KEYS, type KeyChoices, keptKeyChoices } from "../../src/shared/keys";
+import { defaultKeys, type KeyChoices, keptKeyChoices } from "../../src/shared/keys";
 
 const answers = new Map<string, unknown>();
 const invocations: { channel: string; args: unknown[] }[] = [];
@@ -144,9 +144,9 @@ describe("what main answers at once", () => {
   });
 
   it("no keys from main, or keys in another shape, are the default keys", async () => {
-    expect((await bridge()).keys.now()).toEqual(DEFAULT_KEYS);
+    expect((await bridge()).keys.now()).toEqual(defaultKeys(process.platform));
     answers.set("atlas:keys-now", "fn");
-    expect((await bridge()).keys.now()).toEqual(DEFAULT_KEYS);
+    expect((await bridge()).keys.now()).toEqual(defaultKeys(process.platform));
   });
 
   it("the saved drafts with their attachments, as main read them", async () => {

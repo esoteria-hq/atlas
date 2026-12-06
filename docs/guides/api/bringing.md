@@ -1,7 +1,7 @@
 # What Atlas brings you
 
 Settings' What Atlas brings you over `/ws` (`bringing_handlers.py`, contracts in
-`contracts/bringing.py`; `.scratch/proactivity-lessons/spec.md`, The page).
+`contracts/bringing.py`).
 
 `bringing.read` answers the whole page in one model, `BringingPage`, and every change answers it
 again as it now reads, so the desktop keeps one query. A part that can't be read is `None`, never
@@ -15,7 +15,14 @@ can't disagree:
   The page sends both fields as the user now wants them (null hours is any hour, a null number the
   level's default); a refusal is `INVALID_PARAMS` with the validation's words.
 - `bringing.add_check` and `bringing.remove_check`: `tools/standing_checks.add_check` (which
-  refuses a secret) and `heartbeat_file.remove`.
+  refuses a secret) and `heartbeat_file.remove`. Each takes an optional `area` (a `WorkArea`):
+  a check with an area is what the user asked that area page's `Tune` to bring them, one per area,
+  so adding one replaces the area's check. It is kept in HEARTBEAT.md as a line led by the area's
+  name and Tune's mark ("- Marketing (Tune): Watch Fieldline's pricing page"), so the round runs it
+  and the Decision model reads it like any standing check, area included. `standing_checks` lists
+  each check's words without that lead, with its `area` (null for one with none). Only that mark
+  makes a line an area's: a check the user typed as "Sales: send me weekly numbers" is no area's,
+  and saving Sales' Tune leaves it.
 - `bringing.remove_lesson`, `bringing.correct_lesson` and `bringing.undo`: LESSONS.md's one writer
   (`memory.lessons.edit` and `undo`) with `by="page"` and `update_lessons.forgotten_in`, the chat
   tool's own check of forgotten topics. A line is addressed by its stored words

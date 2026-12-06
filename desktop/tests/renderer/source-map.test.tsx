@@ -24,7 +24,10 @@ beforeEach(() => {
 });
 
 function owners(): Map<string, Set<string>> {
-  const wiring: Wiring = { engine, connectors: engineConnectors(engine, async () => undefined) };
+  const wiring: Wiring = {
+    engine,
+    connectors: engineConnectors({ engine, openSignIn: async () => undefined }),
+  };
   const found = new Map<string, Set<string>>();
   for (const [group, servers] of Object.entries(GROUPS)) {
     const each: Partial<Record<string, (wiring: Wiring) => object>> = servers;

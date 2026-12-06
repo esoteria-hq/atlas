@@ -1,5 +1,5 @@
 """News about something the user asked Atlas to watch always wakes Atlas, which then decides what
-to tell them."""
+to tell them (docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md)."""
 
 import json
 import time

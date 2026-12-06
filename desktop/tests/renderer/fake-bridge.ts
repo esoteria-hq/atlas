@@ -145,6 +145,8 @@ export class FakeAccount {
   invite: InviteView | null = null;
   /** The invite read fails, as with the gateway out of reach or erring. */
   inviteFails = false;
+  /** The Plan's read fails, likewise. */
+  planFails = false;
   /** How many times the user asked for their invite's phone page by email. */
   invitesEmailed = 0;
   /** Stripe's card box, as the website has it; absent, as in the Mac app, unless a test says. */
@@ -158,7 +160,10 @@ export class FakeAccount {
   readonly bridge: AtlasBridge["account"] = {
     get: async () => this.view,
     signOut: async (deviceId) => this.end((d) => d.id === deviceId),
-    plan: async () => this.plan,
+    plan: async () => {
+      if (this.planFails) throw new Error("The Plan read failed with 500.");
+      return this.plan;
+    },
     openPlan: async (asked) => {
       this.plansOpened += 1;
       this.plansAsked.push(asked);
@@ -255,6 +260,7 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
     },
     connection: async () => options.server,
     openSignIn: options.openSignIn ?? (async () => undefined),
+    signInRelay: async () => null,
     reach: options.reach ?? {
       now: async () => main.reach,
       onChange: (listener) => main.onChange(listener),

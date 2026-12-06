@@ -1,5 +1,5 @@
 """The user's own cut (Ask it again, or an edit of an earlier message) past a Comeback still
-waiting for a place."""
+waiting for a place (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from contextlib import closing
 
