@@ -20,7 +20,7 @@
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 // What macOS does with it is proven on a Mac by tests/main/coding-jobs-box.test.ts and
 // tests/main/coding-jobs-box-project.test.ts.
-import { lstatSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import type { MacCodingAgent } from "../../contract/generated";
 import {
@@ -29,7 +29,9 @@ import {
   secretNameRules,
   secretPlaceRules,
 } from "../mac-commands/box";
+import { hasSandboxExec, SANDBOX_EXEC } from "../mac-commands/run";
 import { offLimitsRoots } from "../mac-files/off-limits";
+import type { JobBox } from "./job-box";
 
 /** The folders of the job's folder its coding agent writes: the repository, and its own state
  * (OpenCode's, gh's empty sign-in folder). The rest of the job's folder is the app's, which the
@@ -68,6 +70,37 @@ export interface JobBoxPlaces {
   agent: MacCodingAgent;
   /** The Project folder whose side copy the job works in; none for a clone or a new project. */
   project?: ProjectGit | null;
+}
+
+/** A Mac's box for coding jobs: sandbox-exec with the job's profile (`jobBoxProfile`), or the
+ * refusal where this Mac has no sandbox-exec. */
+export function macJobBox(
+  computer: Pick<JobBoxPlaces, "home" | "accountHome" | "atlasFolders" | "programs" | "temp">,
+  sandboxed: () => boolean = hasSandboxExec,
+): JobBox {
+  return {
+    around: ({ folder, agent, temp, project }) =>
+      sandboxed()
+        ? {
+            program: SANDBOX_EXEC,
+            args: [
+              "-p",
+              jobBoxProfile({
+                ...computer,
+                // Not made yet when a job's start is checked.
+                folder: existsSync(folder) ? realpathSync(folder) : folder,
+                ownTemp: temp,
+                agent,
+                project,
+              }),
+            ],
+          }
+        : {
+            refused:
+              "This Mac has no sandbox-exec to seal a coding job in, so the job didn't start.",
+          },
+    holdsAll: false,
+  };
 }
 
 /** What the box knows of a Project folder a job works in a side copy of, each where it really

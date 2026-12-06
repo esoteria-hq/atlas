@@ -3,7 +3,7 @@
 // Mac (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
-import { jobBoxProfile } from "../../src/main/coding-jobs/box";
+import { jobBoxProfile, macJobBox } from "../../src/main/coding-jobs/box";
 
 describe("a coding job's box profile", () => {
   const home = "/Users/dana";
@@ -172,3 +172,36 @@ function readsFile(profile: string): (path: string) => boolean {
       true,
     );
 }
+
+describe("a Mac's box for coding jobs", () => {
+  const computer = {
+    home: "/Users/dana",
+    accountHome: "/Users/dana",
+    atlasFolders: ["/Users/dana/.atlas"],
+    programs: [],
+    temp: "/private/var/folders/xy/T",
+  };
+  const job = {
+    folder: "/Users/dana/Atlas/coding-jobs/job-0123456789abcdef01234567",
+    agent: "atlas" as const,
+    temp: "/private/tmp/atlas-0123456789ab",
+    project: null,
+    path: undefined,
+  };
+
+  it("runs a job's commands in sandbox-exec, sealed by the job's profile", () => {
+    const made = macJobBox(computer, () => true).around(job);
+
+    expect(made).toMatchObject({
+      program: "/usr/bin/sandbox-exec",
+      args: ["-p", expect.any(String)],
+    });
+    expect("args" in made && made.args[1]).toContain(job.folder);
+  });
+
+  it("refuses the job, never running it unboxed, on a Mac with no sandbox-exec", () => {
+    expect(macJobBox(computer, () => false).around(job)).toEqual({
+      refused: "This Mac has no sandbox-exec to seal a coding job in, so the job didn't start.",
+    });
+  });
+});
