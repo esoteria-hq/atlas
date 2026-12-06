@@ -6,7 +6,7 @@
 // folders that cannot be read are reported as incomplete while permitted folders continue.
 import { createHash } from "node:crypto";
 import { createReadStream, type Stats } from "node:fs";
-import { open, realpath, stat } from "node:fs/promises";
+import { type FileHandle, open, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type {
   FilesScopeParams,
@@ -538,14 +538,23 @@ function readCursor(cursor: string): Cursor {
 export class Fingerprints {
   private readonly known = new Map<string, { signature: string; fingerprint: string }>();
 
-  async of(real: string, stats: Stats): Promise<string> {
+  /** `opened`, when given, is hashed rather than what is at `real` now, up to `stats.size`. */
+  async of(real: string, stats: Stats, opened?: FileHandle): Promise<string> {
     const signature = `${stats.ino}:${stats.size}:${stats.mtimeMs}:${stats.ctimeMs}`;
     const known = this.known.get(real);
     if (known?.signature === signature) return known.fingerprint;
     const hash = createHash("sha256");
-    // Without an encoding a file stream yields only Buffers.
-    for await (const chunk of createReadStream(real))
-      if (Buffer.isBuffer(chunk)) hash.update(chunk);
+    if (opened) {
+      const piece = Buffer.alloc(Math.min(stats.size, 1024 * 1024));
+      for (let at = 0, got = -1; at < stats.size && got !== 0; at += got) {
+        got = (await opened.read(piece, 0, Math.min(piece.length, stats.size - at), at)).bytesRead;
+        hash.update(piece.subarray(0, got));
+      }
+    } else {
+      // Without an encoding a file stream yields only Buffers.
+      for await (const chunk of createReadStream(real))
+        if (Buffer.isBuffer(chunk)) hash.update(chunk);
+    }
     const fingerprint = hash.digest("hex");
     this.known.delete(real);
     this.known.set(real, { signature, fingerprint });
