@@ -181,6 +181,29 @@ describe("Marketing's Going out", () => {
     expect(screen.queryByText("Atlas has nothing to show here yet.")).toBeNull();
   });
 
+  it("leaves out a Marketing card that neither publishes nor sends", async () => {
+    const engine = engineWith();
+    const posts = ["the winter launch is live", "the spring sale", "a new hire"].map((what, i) =>
+      card(`buffer-post-${i}`, {
+        kind: "tool.action",
+        summary: `Post to Buffer: ${what}`,
+        area: "marketing",
+      }),
+    );
+    const review = card("launch-review", {
+      kind: "calendar.change",
+      summary: "Move the launch review to Friday",
+      area: "marketing",
+    });
+    for (const one of [...posts, review]) engine.cards.set(one.id, structuredClone(one));
+    await open(engine, "Marketing");
+    const going = await screen.findByRole("region", { name: /^Going out/ });
+    const needs = screen.getByRole("region", { name: /^Needs you/ });
+    expect(within(needs).queryByRole("button", { name: /^Move the launch review/ })).toBeNull();
+    expect(within(going).queryByRole("button", { name: /^Move the launch review/ })).toBeNull();
+    expect(within(going).getAllByRole("button", { name: /^Post to Buffer/ })).toHaveLength(1);
+  });
+
   it("draws nothing when Needs you already shows every card going out", async () => {
     const engine = engineWith();
     engine.cards.set(BUFFER_POST.id, structuredClone(BUFFER_POST));
