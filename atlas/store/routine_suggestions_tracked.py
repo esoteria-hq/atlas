@@ -1,11 +1,12 @@
 """Routine suggestions' evidence over what Atlas watches and keeps track of for the user, beyond
-the Rolodex and the calendar: the pages of competitors their routines watch (Marketing's Weekly
-competitor brief) and the Open items past their deadline (Operations' Overdue tasks)."""
+the Rolodex and the calendar: the pages of competitors their routines read and no routine watches
+now (Marketing's Weekly competitor brief) and the Open items past their deadline (Operations'
+Overdue tasks)."""
 
 import datetime
 import json
 import sqlite3
-from typing import Any, cast
+from typing import cast
 from urllib.parse import urlparse
 
 from atlas.store import open_items, rolodex_pages
@@ -85,31 +86,51 @@ _WATCH_RUNS = (
 )
 
 
+def _watches(trigger: object) -> list[object]:
+    """What a routine's trigger watches."""
+    watches = cast(dict[str, object], trigger).get("watches") if isinstance(trigger, dict) else None
+    return cast(list[object], watches) if isinstance(watches, list) else []
+
+
+def _page_urls(watches: list[object]) -> list[str]:
+    """The address of each page among `watches`."""
+    return [
+        str(fields.get("url"))
+        for watch in watches
+        if isinstance(watch, dict)
+        and (fields := cast(dict[str, object], watch)).get("kind") == "page"
+    ]
+
+
+def _watched_now(database: sqlite3.Connection) -> set[str]:
+    """The pages a routine of the user's watches now: the brief would only repeat what it brings."""
+    return {
+        url
+        for (trigger,) in database.execute(
+            "SELECT trigger_json FROM routines WHERE deleted = 0 AND trigger_json LIKE '%\"page\"%'"
+        )
+        for url in _page_urls(_watches(json.loads(trigger)))
+    }
+
+
 def _competitor_changes(
     database: sqlite3.Connection, since: float
 ) -> list[tuple[IndexedPage, str, float]]:
-    """Each competitor's page the user's routines watch that a run read differently from the run
-    before since `since`: its company, its address and when, each page once at its latest
-    change, latest first."""
+    """Each competitor's page a routine's run read differently from the run before since `since`
+    and that no routine watches now: its company, its address and when, each page once at its
+    latest change, latest first."""
     sites = _competitor_sites()
     if not sites:
         return []
+    watched = _watched_now(database)
     read: dict[tuple[str, str], str] = {}
     changed: dict[str, tuple[IndexedPage, str, float]] = {}
     for routine_id, definition, observation, at in database.execute(_WATCH_RUNS, (since, since)):
-        trigger = cast(dict[str, Any], json.loads(definition)).get("trigger")
-        watches: object = (
-            cast(dict[str, object], trigger).get("watches") if isinstance(trigger, dict) else None
-        )
-        watched = cast(list[object], watches) if isinstance(watches, list) else []
-        for watch in watched:
-            fields = cast(dict[str, object], watch) if isinstance(watch, dict) else {}
-            if fields.get("kind") != "page":
-                continue
-            url = str(fields.get("url"))
+        watches = _watches(cast(dict[str, object], json.loads(definition)).get("trigger"))
+        for url in _page_urls(watches):
             company = _competitor_of(url, sites)
-            text = _page_read(observation, url, len(watched))
-            if company is None or text is None:
+            text = _page_read(observation, url, len(watches))
+            if company is None or text is None or url in watched:
                 continue
             before = read.get((routine_id, url))
             read[routine_id, url] = text
