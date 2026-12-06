@@ -32,7 +32,11 @@ where the engine never looks.
   checked, put at `~\.local\bin\codex.exe`; Codex's own install.ps1 puts it in a folder the engine
   doesn't look in. On a Mac or Linux, Codex's own install.sh takes the pinned version and checks
   its download against that release's digest. The engine keeps its own copy of the version and
-  sums (`plan_installs`), and a desktop test holds it equal to `plan-installs.ts`. The sign-in
+  sums (`plan_installs`), and a desktop test holds it equal to `plan-installs.ts`. Each command
+  is one line that fails as a whole: a download that fails or doesn't match its sum runs nothing,
+  and the command removes the download and ends with a failing status, so a script or `&&` after
+  it stops. A POSIX line downloads to a file before running it instead of piping into `sh`,
+  which exits 0 on an empty download. The sign-in
   command names the program where the engine found it, or where the install put it: neither
   installer puts it on the PATH of the shell it ran in.
 - **Only for Atlas on another computer.** With the engine at this computer's own address, Which
