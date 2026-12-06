@@ -169,22 +169,6 @@ const AGENTS_OWN: Record<MacCodingAgent, { folders: string[]; files: RegExp | nu
   },
   codex: { folders: [".codex"], files: null },
 };
-/** Where Linux keeps passwords and sign-ins the shared list (`off-limits.ts`) names only by their
- * Mac places: the desktop's keyrings, browsers' profiles, password managers, and NSS's
- * certificates and keys. All are in the hidden home folder; these keep a tool or cache folder
- * bound back from bringing one into the box. */
-const LINUX_SECRETS = [
-  ".local/share/keyrings",
-  ".mozilla",
-  ".config/google-chrome",
-  ".config/chromium",
-  ".config/BraveSoftware",
-  ".config/microsoft-edge",
-  ".config/1Password",
-  ".config/Bitwarden",
-  ".pki",
-];
-
 /** bubblewrap's arguments for a job's box, before the program it runs: everything after `--` is
  * the program and its own arguments. */
 export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
@@ -238,12 +222,11 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
   const offLimitsAt = homes.map((each) => offLimitsOn(each, places.atlasFolders, each));
   const roots = [
     ...offLimitsRoots(home, places.accountHome, places.atlasFolders),
-    ...homes.flatMap((each) => LINUX_SECRETS.map((place) => join(each, place))),
+    ...homes.flatMap((each) => SECRETS.map((place) => join(each, place))),
   ];
   const bindable = (real: string) =>
     !homes.some((each) => within(real, each)) &&
     !offLimitsAt.some((offLimits) => offLimits(real)) &&
-    !isLinuxSecret(real) &&
     !roots.some((root) => root !== real && within(real, root) && look.found(root));
   const fromPath = (places.path ?? "")
     .split(":")
@@ -272,7 +255,7 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
       binds.set(place, { at: place, show, from: found.real });
     }
     if (!found.folder) continue;
-    for (const secret of [...SECRETS, ...LINUX_SECRETS]) {
+    for (const secret of SECRETS) {
       const place = join(found.real, secret);
       const inside = look.found(place);
       if (inside) covers.push(inside.folder ? empty(place) : nothing(place));
@@ -390,15 +373,6 @@ function sideCopysOwn(admin: string, look: Look): Mount[] {
       .map((place) => read(place)),
     look.found(settings) ? read(settings) : nothing(settings),
   ];
-}
-
-/** Whether a path is in one of Linux's secret places (`LINUX_SECRETS`) at any depth. */
-function isLinuxSecret(path: string): boolean {
-  const names = path.split("/");
-  return LINUX_SECRETS.some((place) => {
-    const steps = place.split("/");
-    return names.some((_, at) => steps.every((step, next) => names[at + next] === step));
-  });
 }
 
 /** Whether `path` is `folder` or in it. */

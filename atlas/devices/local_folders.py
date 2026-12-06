@@ -67,7 +67,9 @@ def names_listed(listed: object) -> tuple[str, ...]:
 
 # Off-limits on every platform wherever they are, at any depth of the home folder or a folder
 # Files reads (a copy of a home among the user's documents): where keys and sign-ins are kept, by
-# names nothing else uses.
+# names nothing else uses. Linux's keyrings, browsers' and Thunderbird's profiles, password
+# managers and NSS's certificates and keys (`.pki`) are among them: a copy of an old Linux home
+# carries them anywhere.
 SECRETS: tuple[str, ...] = names_listed(_SHARED["secrets"])
 
 # Off-limits on every platform at the root of the home folder and of each folder Files reads, by
@@ -79,22 +81,7 @@ PLATFORMS: Mapping[str, Platform] = {
     "linux": Platform(
         said="linux",
         folders=(("desktop", "Desktop"), ("documents", "Documents"), ("downloads", "Downloads")),
-        secrets=(
-            # Browsers' profiles: saved passwords, cookies and sign-ins.
-            ".mozilla",
-            ".config/google-chrome",
-            ".config/chromium",
-            ".config/BraveSoftware",
-            ".config/microsoft-edge",
-            ".config/vivaldi",
-            ".config/opera",
-            # Password managers and the desktop's keyring.
-            ".config/1Password",
-            ".config/Bitwarden",
-            ".config/keepassxc",
-            ".local/share/keyrings",
-            ".local/share/kwalletd",
-        ),
+        secrets=(),
         off_limits=(
             # What the desktop starts on its own at login.
             ".config/autostart",
@@ -107,7 +94,7 @@ PLATFORMS: Mapping[str, Platform] = {
         # Apps' own data, never the user's documents: browsers' profiles (Chrome, Edge, Firefox,
         # Brave), DPAPI's keys and Credential Manager's files (Microsoft\Protect, Credentials,
         # Vault), password managers' data, what starts at sign-in, and Atlas's own install. At any
-        # depth, as Linux's browser profiles are: a copy of an old PC's profile among the user's
+        # depth, as the shared places are: a copy of an old PC's profile among the user's
         # documents carries its sign-ins too.
         secrets=("AppData",),
         off_limits=(),

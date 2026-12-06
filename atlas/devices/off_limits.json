@@ -11,7 +11,21 @@
     ".docker/config.json",
     ".netrc",
     ".git-credentials",
-    ".password-store"
+    ".password-store",
+    ".local/share/keyrings",
+    ".local/share/kwalletd",
+    ".mozilla",
+    ".thunderbird",
+    ".config/google-chrome",
+    ".config/chromium",
+    ".config/BraveSoftware",
+    ".config/microsoft-edge",
+    ".config/vivaldi",
+    ".config/opera",
+    ".config/1Password",
+    ".config/Bitwarden",
+    ".config/keepassxc",
+    ".pki"
   ],
   "at_roots": [
     ".docker",
