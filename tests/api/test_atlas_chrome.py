@@ -116,6 +116,21 @@ def test_a_click_that_reads_as_a_delete_waits_on_its_card_and_goes_once_approved
     assert _not_its_routes(fake_cloud_computer) == []
 
 
+def test_a_window_the_user_closed_reads_as_atlas_holding_it_again(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot="The Team plan is $40.")
+    session, _ = browse_heard(
+        fake_openai, rpc, "Open Acme's pricing", ToolCall("OpenUrl", {"url": PRICING})
+    )
+    taken = rpc.call("screen.take_over", {"session_id": session})
+    assert rpc.call("screen.state", {"session_id": session})["holder"] == "rep"
+
+    fake_cloud_computer.controls.switch(taken["task_id"], "atlas")
+
+    assert rpc.call("screen.state", {"session_id": session})["holder"] == "atlas"
+
+
 def test_the_screen_isnt_streamed_from_atlas_chrome_and_feeds_say_they_need_a_cloud_computer(
     rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
