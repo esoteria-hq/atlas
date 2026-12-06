@@ -191,6 +191,7 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
             not payload.get("group")
             and isinstance(to, str)
             and bool(to.strip())
+            # With no conversation yet, the Mac may send it over SMS when iMessage can't reach them.
             and bool(payload.get("chat_id"))
             and not payload.get("asked_for")
             and payload.get("service") == "iMessage"

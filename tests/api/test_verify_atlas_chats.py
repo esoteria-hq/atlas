@@ -1,5 +1,6 @@
 """The verify-atlas skill's chat seed and the card tour's scripted chats run through the engine
-as a model's would."""
+as a model's would (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md,
+docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
 import base64
 import hashlib

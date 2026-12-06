@@ -43,6 +43,7 @@ def published(
     sha512: str = "",
     signed_by: Ed25519PrivateKey | None = RELEASE_KEY,
 ) -> Path:
+    """The feed as electron-builder writes it, which may quote the sha512; `signed_by` signs it."""
     image = tmp_path / "published.AppImage"
     image.write_text(APPIMAGE)
     digest = sha512 or base64.b64encode(hashlib.sha512(image.read_bytes()).digest()).decode()

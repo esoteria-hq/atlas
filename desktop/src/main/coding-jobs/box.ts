@@ -155,6 +155,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     // A socket is checked where it is when the job connects, so none moves into the job's own
     // places.
     `(deny file-write-unlink file-link (require-all (vnode-type SOCKET) (require-not ${inOwn})))`,
+    // Nor a shared-temp folder: Chrome makes its one-instance socket there whatever TMPDIR says.
     `(deny file-write-unlink (require-all (vnode-type DIRECTORY) (require-any ${sharedTemps}) (require-not ${inOwn})))`,
     `(deny mach-lookup ${OUTSIDE.map((name) => `(global-name ${quotedPath(name)})`).join(" ")} ${OUTSIDE_XPC.map((name) => `(xpc-service-name ${quotedPath(name)})`).join(" ")})`,
     "(deny lsopen)",
@@ -229,6 +230,7 @@ export function boxEnvironment(
   );
   const settings = [
     ["core.excludesFile", places.excludes],
+    // git's own gc in a Project folder would repack the user's whole git folder unasked.
     ["gc.auto", "0"],
     ["maintenance.auto", "false"],
   ];
@@ -254,6 +256,7 @@ export function boxEnvironment(
     GCM_INTERACTIVE: "never",
     GH_PROMPT_DISABLED: "1",
     GH_CONFIG_DIR: join(places.state, "gh"),
+    // OpenCode tells its model to use $TMPDIR/opencode over /tmp, so one job's is never another's.
     TMPDIR: places.temp,
   };
 }

@@ -1,4 +1,5 @@
-"""Deal pages and Topic pages over /ws as the app reads them."""
+"""Deal pages and Topic pages over /ws as the app reads them
+(docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
 from typing import Any
 

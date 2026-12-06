@@ -1,10 +1,10 @@
 {
-  "sync": "f561e1054b42bace5bfcee5a5b5d76506a87fa63",
+  "sync": "4722b648c6dbb5c8313cf64036ca1a55e0fce8ee",
   "skill": "formal-action-floor",
   "covers": {
     "atlas/tools/action_decision/floor.py": {
       "clear_of_floor": "f2d5cf91922c546e",
-      "send_clear": "73b4b0ae602cefbc",
+      "send_clear": "443c4d001e6584d1",
       "site_send_clear": "72957b8014e41a03",
       "_tool_clear": "1ccffa7873f2a898"
     },

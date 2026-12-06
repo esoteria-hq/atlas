@@ -1,4 +1,4 @@
-"""Heard, not yet kept over /ws."""
+"""Heard, not yet kept over /ws (docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import json
 from datetime import UTC

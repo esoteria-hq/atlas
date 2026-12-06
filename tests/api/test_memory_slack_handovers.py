@@ -1,4 +1,5 @@
-"""The user's own Slack messages reach memory over /ws."""
+"""The user's own Slack messages reach memory over /ws
+(docs/adr/2026-10-31-each-source-is-read-by-one-job.md)."""
 
 import json
 import time

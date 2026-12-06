@@ -269,6 +269,7 @@ writeFileSync(
 );
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
 
+/** A Mac of the test's own: its home folder, a GitHub with acme/site, and the pretend programs. */
 export function mac(
   mode = "commit",
   {

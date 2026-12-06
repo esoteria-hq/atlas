@@ -1,4 +1,5 @@
-"""A coding job on the user's Mac, through the chat socket and the device line."""
+"""A coding job on the user's Mac, through the chat socket and the device line
+(docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md)."""
 
 import json
 import time

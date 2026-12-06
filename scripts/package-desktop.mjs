@@ -98,6 +98,7 @@ const config = {
     // The orb's logo frame on the ink tile, drawn by scripts/make-app-icon.mjs.
     icon: "build/icon.icns",
     // A smoke build is signed ad hoc: macOS ties a permission switch to a signature.
+    // No hardened runtime ad hoc: macOS would refuse the app's own frameworks and not open it.
     hardenedRuntime: !smoke, notarize: !smoke, identity: smoke ? "-" : undefined,
     entitlements: "build/entitlements.mac.plist", entitlementsInherit: "build/entitlements.mac.plist",
     binaries: ["Contents/Resources/atlas-helper"],

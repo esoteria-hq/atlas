@@ -78,6 +78,7 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
         expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, request.headers.get("x-hub-signature-256", "")):
             return refused("bad signature", 401, "Invalid signature.")
+        # GitHub never redelivers on its own, so every signed delivery is answered 200, used or not.
         event = request.headers.get("x-github-event", "")
         if event not in _KEPT:
             return unused("a kind of change Atlas doesn't follow", event[:60])

@@ -1,5 +1,6 @@
 """An Open item's check time is a time its block says, to the minute: one that is no time is
-refused with nothing changed, a valid one moves the check, and a paused item's never fires."""
+refused with nothing changed, a valid one moves the check, and a paused item's never fires
+(docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 import json
 import re

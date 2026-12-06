@@ -1,5 +1,5 @@
 """A Comeback that failed, or was let go, before it showed the user anything leaves its chat as
-it was."""
+it was (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from datetime import datetime
 from typing import Any

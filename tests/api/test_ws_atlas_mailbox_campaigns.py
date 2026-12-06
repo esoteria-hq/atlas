@@ -102,6 +102,8 @@ def switched_on(
 
 
 def campaign(fake_openai: FakeOpenAI, *, plan: Json | None = None) -> None:
+    """Script the paid task's calls through LaunchCampaign; the reply after the launch is the
+    caller's to script."""
     planned: Json = {
         "name": "Heads of sales",
         "mode": "send",

@@ -1203,6 +1203,7 @@ chrome_for_testing() {
 
 # Ubuntu 23.10 and later let only a program its AppArmor names make an unprivileged user
 # namespace, which Chrome's sandbox needs: Chrome for Testing aborts there ("No usable sandbox!").
+# A container reads its host's setting, but its own rules decide whether Chrome's sandbox starts.
 userns_restricted() {
   [ "$os" = linux ] && ! in_container &&
     [ "$(PATH="$PATH:/usr/sbin:/sbin" sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]
@@ -1250,6 +1251,7 @@ chrome_starts() {
   cat "$trial/said" >>"$log"
   if [ "$started" -ne 0 ]; then
     chrome_tried=$1
+    # Debian's Chromium logs a missing sandbox as ERROR, not FATAL; Chrome's advice after it is cut.
     chrome_said=$(sed -n -e 's/^\[[^]]*:FATAL:[^]]*\] *//p' -e 's/^\[[^]]*:ERROR:[^]]*\] *\(No usable sandbox!\)/\1/p' \
       -e '/error while loading shared libraries/p' \
       "$trial/said" | tail -n 1 | sed 's/^\(No usable sandbox!\).*/\1/' | tr '\t' ' ' | cut -c1-300)
@@ -1280,6 +1282,7 @@ installed_chrome_found() {
 
 # Unpacks zip $1 into folder $2 with unzip, or on Linux with none with Atlas's own Python.
 # shellcheck disable=SC2317 # reached through quietly
+# A Mac always has unzip, which keeps the app bundle's links (Python's zipfile doesn't).
 unpack_zip() {
   if command -v unzip >/dev/null 2>&1; then
     unzip -q "$1" -d "$2"

@@ -55,6 +55,7 @@ TABLES: dict[str, Fate] = {
         THE_SESSIONS, keeps="a kept session's files: a session's Delete takes its own"
     ),
     "message_file_transcripts": GoesWith("message_files"),
+    # An FTS5 table's shadow tables follow it, so none of them is listed.
     "chat_messages_fts": GoesWith("messages"),
     "messages_fts": GoesWith("messages"),
     "status_cards": GoesWith("execution_cards"),
