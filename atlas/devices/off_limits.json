@@ -22,6 +22,7 @@
     ".config/microsoft-edge",
     ".config/vivaldi",
     ".config/opera",
+    "snap/chromium/common/chromium",
     ".config/1Password",
     ".config/Bitwarden",
     ".config/keepassxc",
