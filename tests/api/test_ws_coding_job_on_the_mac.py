@@ -215,6 +215,27 @@ def test_a_launch_the_mac_holds_waiting_shows_so_until_the_mac_starts_it_on_its_
     assert told[-1]["payload"]["text"].startswith("The login fix is done")
 
 
+def test_a_start_that_says_no_pull_request_will_open_has_atlas_tell_the_user_as_it_starts(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    signed_out = (
+        "GitHub's command-line tool (gh) isn't signed in on this computer, so unless the user"
+        " signs in with `gh auth login` before the job ends, Atlas pushes its branch but opens no"
+        " pull request."
+    )
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        session = ask(fake_openai, rpc, ON_THE_MAC, "Fix the login loop", "On it.")
+        start = computer.next_ask()
+        job_id = start["params"]["job_id"]
+        computer.answer(start, working(job_id, not_pushed=signed_out))
+        rpc.events_until_complete(session_id=session)
+
+    message = output(fake_openai, "launch")["message"]
+    assert signed_out in message, message
+    assert "pass this on to the user" in message.split(signed_out, 1)[1].lower(), message
+
+
 def test_ask_every_time_shows_one_card_for_the_whole_job_and_allow_starts_it(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
