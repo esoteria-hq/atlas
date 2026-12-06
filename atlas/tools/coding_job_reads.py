@@ -45,8 +45,6 @@ _PROJECTS_NOT_ON_A_MAC = (
 )
 # The folders of the home folder macOS keeps Atlas out of until the user lets it in.
 _GUARDED = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}
-# A Project folder's origin when it names no GitHub repository.
-_NOT_GITHUB = {"other": "not on GitHub", "none": "none"}
 
 
 def listing(args: JsonObject, context: ToolContext) -> str:
@@ -178,7 +176,8 @@ def places(_args: JsonObject, context: ToolContext) -> str:
 
 async def projects(args: JsonObject, context: ToolContext) -> str:
     """The user's Project folders on their Mac with Commands on: each git project's name, path,
-    branch and the GitHub repository its origin names, read there without running git."""
+    branch and its remote (its origin): the GitHub repository it names, else its address, read
+    there without running git."""
     mac = the_mac(args, context, not_a_mac=_PROJECTS_NOT_ON_A_MAC)
     if isinstance(mac, str):
         return tool_error(mac)
@@ -191,11 +190,7 @@ async def projects(args: JsonObject, context: ToolContext) -> str:
             "name": each["name"],
             "path": each["path"],
             "branch": each["branch"],
-            **(
-                {"repo": each["origin"]["repo"]}
-                if each["origin"]["kind"] == "github"
-                else {"origin": _NOT_GITHUB[each["origin"]["kind"]]}
-            ),
+            **_remote(each["origin"]),
         }
         for each in found["folders"]
     ]
@@ -210,10 +205,20 @@ async def projects(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+def _remote(origin: JsonObject) -> JsonObject:
+    """A Project folder's remote, its origin: `repo` on GitHub, else `remote`, its address, or
+    null for none."""
+    if origin["kind"] == "github":
+        return {"repo": origin["repo"]}
+    return {"remote": origin["address"] if origin["kind"] == "other" else None}
+
+
 def _projects_said(folders: list[JsonObject], found: JsonObject, mac: str) -> str:
     said = (
         f"The git projects in the user's home folder on {mac}. Call one by its name to the user,"
-        " never its whole path; repo is the GitHub repository its origin names."
+        " never its whole path. repo is the GitHub repository a project's remote names; remote is"
+        " the address of a project's remote that isn't on GitHub, null where it has none. Atlas"
+        " pushes a job's branch to its project's remote, opening a pull request only on GitHub."
         if folders
         else f"No project folder (a folder holding .git) is in the user's home folder on {mac}."
     )

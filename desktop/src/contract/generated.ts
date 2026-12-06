@@ -6209,6 +6209,7 @@ export interface GitHubOrigin {
 /** `origin` is somewhere other than GitHub: another host, a folder, or a name only the user's */
 export interface OtherOrigin {
   kind: "other";
+  address: string;
 }
 
 /** The project has no `origin`. */

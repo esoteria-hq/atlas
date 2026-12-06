@@ -12,6 +12,7 @@ import type {
   ProjectFolder,
   ProjectOrigin,
 } from "../../contract/generated";
+import { withoutSignIns } from "../coding-jobs/push";
 import type { DeviceHandlers } from "../device/asks";
 
 /** How far the walk goes: a project five folders under the home folder at most (ghq's
@@ -25,6 +26,7 @@ const LONGEST_NAME = 255;
 const LONGEST_PATH = 1024;
 const LONGEST_BRANCH = 255;
 const LONGEST_REPO = 201;
+const LONGEST_ADDRESS = 1024;
 /** git's own files are small; a bigger one is read only this far. */
 const MOST_GIT_FILE_BYTES = 64 * 1024;
 /** Folders that hold what a project depends on or builds, never the user's own projects. */
@@ -152,12 +154,15 @@ async function projectAt(
   const common = await textOf(join(gitFolder, "commondir"));
   const shared = common === null ? gitFolder : await named(gitFolder, common.trim(), ports);
   if (shared === null) return null;
-  return {
-    name,
-    path,
-    branch: branchOf(await textOf(join(gitFolder, "HEAD"))),
-    origin: originOf(await textOf(join(shared, "config"))),
-  };
+  const origin = shownFrom(ports.home, originOf(await textOf(join(shared, "config"))));
+  if (origin.kind === "other" && origin.address.length > LONGEST_ADDRESS) return null;
+  return { name, path, branch: branchOf(await textOf(join(gitFolder, "HEAD"))), origin };
+}
+
+/** An origin in a folder of the home folder as the user reads it, `~/…`. */
+function shownFrom(home: string, origin: ProjectOrigin): ProjectOrigin {
+  if (origin.kind !== "other" || !origin.address.startsWith(`${home}/`)) return origin;
+  return { kind: "other", address: `~/${origin.address.slice(home.length + 1)}` };
 }
 
 /** Where `to` (from `from`) really is, unless it isn't there or is off-limits. */
@@ -204,8 +209,8 @@ function branchOf(head: string | null): string | null {
 }
 
 /** Where `origin` is, from git's config: its first `url`, as GitHub's owner/name when it is a
- * GitHub address. Sections and keys are named without case; a value may be quoted and followed by
- * a comment. */
+ * GitHub address; none when it is empty, as git pushes nowhere then. Sections and keys are named
+ * without case; a value may be quoted and followed by a comment. */
 function originOf(config: string | null): ProjectOrigin {
   let inOrigin = false;
   for (const line of (config ?? "").split(/\r?\n/)) {
@@ -222,12 +227,15 @@ function originOf(config: string | null): ProjectOrigin {
 }
 
 /** Where a remote's address is: GitHub's owner/name when it is a GitHub address (https or ssh),
- * else elsewhere. */
+ * else the address without the sign-in it may carry. */
 export function remoteOf(url: string): ProjectOrigin {
-  const [, owner, name] = GITHUB.exec(url.trim()) ?? [];
+  const address = url.trim();
+  if (!address) return { kind: "none" };
+  const elsewhere: ProjectOrigin = { kind: "other", address: withoutSignIns(address) };
+  const [, owner, name] = GITHUB.exec(address) ?? [];
   if (!owner || !name || [owner, name].some((part) => part === "." || part === "..")) {
-    return { kind: "other" };
+    return elsewhere;
   }
   const repo = `${owner}/${name}`;
-  return repo.length <= LONGEST_REPO ? { kind: "github", repo } : { kind: "other" };
+  return repo.length <= LONGEST_REPO ? { kind: "github", repo } : elsewhere;
 }

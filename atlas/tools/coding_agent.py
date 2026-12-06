@@ -193,9 +193,10 @@ _ACTIONS: dict[str, Action] = {
     "projects": Action(
         coding_job_reads.projects,
         "the user's Project folders on a {computer} with Commands on: the git projects in the"
-        " user's home folder, each with its name, path, current branch and the GitHub repository"
-        ' its origin names (repo). Use it when the user names a project by name ("my billing'
-        ' app") or asks what code projects the user has, and to find which Repository it is.',
+        " user's home folder, each with its name, path, current branch and its remote: the GitHub"
+        " repository it names (repo), else its address (remote). Use it when the user names a"
+        ' project by name ("my billing app") or asks what code projects the user has, and to find'
+        " which Repository it is.",
     ),
     "places": Action(
         coding_job_reads.places,

@@ -1,18 +1,21 @@
 """The user's Project folders over the device line (`coding.projects`, under Commands;
 `desktop/src/main/project-folders/`): the git projects in their home folder on their Mac, each
-with its name, path, current branch and the GitHub repository its `origin` names. The Mac finds
-them by a bounded walk of the home folder and reads each one's git files as text, never running
-git in it, and never sends a remote's address, which can hold a sign-in."""
+with its name, path, current branch and where its `origin` is: the GitHub repository it names, or
+its address elsewhere. The Mac finds them by a bounded walk of the home folder and reads each
+one's git files as text, never running git in it, and never sends the sign-in a remote's address
+can hold."""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# The bound: the most project folders one read gives, and the longest name, path and branch.
+# The bound: the most project folders one read gives, and the longest name, path, branch and
+# remote's address.
 MOST_PROJECT_FOLDERS = 200
 LONGEST_NAME = 255
 LONGEST_PATH = 1024
 LONGEST_BRANCH = 255
+LONGEST_ADDRESS = 1024
 
 # A folder in the home folder macOS keeps Atlas out of until the user lets it in (Files' folders but
 # iCloud Drive, which is in ~/Library, never walked).
@@ -36,11 +39,13 @@ class GitHubOrigin(BaseModel):
 
 class OtherOrigin(BaseModel):
     """`origin` is somewhere other than GitHub: another host, a folder, or a name only the user's
-    own git settings turn into an address."""
+    own git settings turn into an address. Its `address` is as git's config writes it, without
+    the sign-in an address can carry, and a folder in the home folder as `~/…`."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["other"]
+    address: Annotated[str, Field(min_length=1, max_length=LONGEST_ADDRESS)]
 
 
 class NoOrigin(BaseModel):
