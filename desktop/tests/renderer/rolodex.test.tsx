@@ -72,7 +72,14 @@ const PILOT = entryOf({
     people: [{ path: PRIYA.path, name: "Priya Shah" }],
     page: "deals/northwind-pilot.md",
   },
-  open_deal: { amount: 48000, currency: "USD" },
+  open_deal: {
+    name: "Northwind pilot",
+    amount: 48000,
+    currency: "USD",
+    stage: "negotiating",
+    close: "2026-10-30",
+    last_touch: null,
+  },
   people: [{ path: PRIYA.path, name: "Priya Shah" }],
 });
 const FUNDRAISE = entryOf({

@@ -51,8 +51,8 @@ BASE = {
     ADR: "# Every engine module sits in an import layer\n",
 }
 FIX = (
-    "moves an enforced boundary: record why in a new docs/adr/ file, or name the ADR that covers "
-    "it on a line this change adds here"
+    "moves an enforced boundary: name the ADR that covers each on a line this change adds within "
+    "it, or add a docs/adr/ file that names it"
 )
 
 
@@ -131,7 +131,8 @@ def test_another_task_with_no_owner_fails(tmp_path: Path) -> None:
         "scripts/check_background_tasks.py",
     )
     assert found == [
-        f"scripts/check_background_tasks.py:1: the tasks started with no owner (EXCEPTIONS) {FIX}"
+        "scripts/check_background_tasks.py:1: the tasks started with no owner in EXCEPTIONS "
+        f"(atlas/api/b.py) {FIX}"
     ]
 
 
@@ -143,7 +144,7 @@ def test_a_move_naming_an_adr_on_an_added_line_passes(tmp_path: Path) -> None:
 def test_a_move_adding_an_adr_passes(tmp_path: Path) -> None:
     repo_on_main(tmp_path, BASE)
     write(tmp_path, "pyproject.toml", PYPROJECT.replace('"tools | harness"', '"tools : harness"'))
-    write(tmp_path, NEW_ADR, "# The store may read the tools\n")
+    write(tmp_path, NEW_ADR, "# The store may read the tools\n\nThe engine's layers now let...\n")
     assert problems(tmp_path) == []
 
 
@@ -184,3 +185,77 @@ def test_drawing_a_boundary_tighter_passes(tmp_path: Path) -> None:
 def test_rewording_a_contract_passes(tmp_path: Path) -> None:
     reworded = changed(tmp_path, '"Fix: move it down."', '"Fix: move the code down a layer."')
     assert reworded == []
+
+
+def test_an_adr_named_in_one_loosened_contract_leaves_the_next_failing(tmp_path: Path) -> None:
+    new = PYPROJECT.replace('"tools | harness",', f'"tools : harness",  # {ADR}').replace(
+        '["atlas.tools", "atlas.harness"]', '["atlas.harness"]'
+    )
+    assert changed(tmp_path, PYPROJECT, new) == [
+        f"pyproject.toml:1: the engine's import contracts (The store imports nothing above it) "
+        f"{FIX}"
+    ]
+
+
+def test_an_adr_named_in_another_contracts_guidance_excuses_nothing(tmp_path: Path) -> None:
+    new = PYPROJECT.replace('"tools | harness"', '"tools : harness"').replace(
+        '"Fix: move it down."', f'"Fix: move it down ({ADR})."'
+    )
+    assert changed(tmp_path, PYPROJECT, new) == [
+        f"pyproject.toml:1: the engine's import contracts (The engine's layers) {FIX}"
+    ]
+
+
+def test_an_adr_named_in_the_comment_above_a_contract_covers_it(tmp_path: Path) -> None:
+    new = PYPROJECT.replace('"tools | harness"', '"tools : harness"').replace(
+        '[[tool.importlinter.contracts]]\nname = "The engine',
+        f'# {ADR}\n[[tool.importlinter.contracts]]\nname = "The engine',
+    )
+    assert changed(tmp_path, PYPROJECT, new) == []
+
+
+def test_an_adr_named_on_one_exempted_file_leaves_the_next_failing(tmp_path: Path) -> None:
+    exempt = (
+        f'"atlas/clock.py" = ["TID251"]\n"atlas/store/a.py" = ["TID251"]  # {ADR}\n'
+        '"atlas/store/b.py" = ["TID251"]'
+    )
+    assert changed(tmp_path, '"atlas/clock.py" = ["TID251"]', exempt) == [
+        f"pyproject.toml:1: ruff's per-file-ignores (atlas/store/b.py) {FIX}"
+    ]
+
+
+def test_an_adr_named_in_a_contract_excuses_no_ruff_exemption(tmp_path: Path) -> None:
+    new = PYPROJECT.replace(
+        '"atlas/clock.py" = ["TID251"]',
+        '"atlas/clock.py" = ["TID251"]\n"atlas/store/a.py" = ["TID251"]',
+    ).replace('"Fix: move it down."', f'"Fix: move it down ({ADR})."')
+    assert changed(tmp_path, PYPROJECT, new) == [
+        f"pyproject.toml:1: ruff's per-file-ignores (atlas/store/a.py) {FIX}"
+    ]
+
+
+def test_an_adr_named_on_one_task_exception_leaves_the_next_failing(tmp_path: Path) -> None:
+    more = (
+        '("atlas/tools/a.py", "_wait"): (2, "awaited"),\n'
+        f'    ("atlas/api/b.py", "go"): (1, "x"),  # {ADR}\n'
+        '    ("atlas/api/c.py", "go"): (1, "x"),'
+    )
+    found = changed(
+        tmp_path,
+        '("atlas/tools/a.py", "_wait"): (2, "awaited"),',
+        more,
+        "scripts/check_background_tasks.py",
+    )
+    assert found == [
+        "scripts/check_background_tasks.py:1: the tasks started with no owner in EXCEPTIONS "
+        f"(atlas/api/c.py) {FIX}"
+    ]
+
+
+def test_a_new_adr_that_doesnt_name_the_contract_excuses_nothing(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, BASE)
+    write(tmp_path, "pyproject.toml", PYPROJECT.replace('"tools | harness"', '"tools : harness"'))
+    write(tmp_path, NEW_ADR, "# The store may read the tools\n")
+    assert problems(tmp_path) == [
+        f"pyproject.toml:1: the engine's import contracts (The engine's layers) {FIX}"
+    ]

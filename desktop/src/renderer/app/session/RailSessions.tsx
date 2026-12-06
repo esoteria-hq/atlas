@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
 import { FadeScroll } from "../../components/fade-scroll";
+import { OutOfDateNote } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
@@ -50,7 +51,10 @@ export function RailSessions({ folded }: { folded: boolean }) {
     if (list.problem) toast(list.problem);
   }, [list.problem]);
 
-  const marks = useSessionMarks();
+  // Null where this Atlas doesn't mark sessions.
+  const { marks, outOfDate } = useSessionMarks();
+  // A mark changes as Atlas starts or ends work in any chat, the open one or not: read the list
+  // again then, so a reply it finished elsewhere shows at once.
   // Compared by value: before the first read the marks are a fresh empty object each render.
   const marksSaid = marks && JSON.stringify(marks);
   const refreshList = stores.sessions.refresh;
@@ -99,6 +103,8 @@ export function RailSessions({ folded }: { folded: boolean }) {
           <RailIcon name="plus" size="s" />
         </Button>
       </div>
+      {outOfDate && <OutOfDateNote className="px-2.5 pb-1.5" />}
+      {/* R117: until the engine has answered, the list's place, never an empty list. */}
       {!list.loaded && rows.length === 0 && (
         <div aria-hidden="true" data-chats-reading="" className="flex flex-col gap-3 px-2.5 py-2">
           {["w-3/4", "w-1/2", "w-2/3"].map((width) => (

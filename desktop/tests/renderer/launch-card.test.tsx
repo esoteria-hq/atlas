@@ -62,6 +62,8 @@ const LAUNCH: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Launch",
+  place: "approvals",
+  category: "answer",
 };
 
 const ADDING: ApprovalCard = {

@@ -124,6 +124,8 @@ SELLING_AND_FINANCE = {
     "lifecycle-email",
 }
 
+# warm-outreach's version changed when an Open item came to be closed, never resolved
+# (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md).
 PINNED_VERSIONS = {
     "account-research": "c57435e8c2aee197569e6d64d9c2b1d44a6407f2cda41aea81a0817fb8529f4f",
     "campaign": "2d5e997230df7cc9c3d8bb03a232cba44744418c4aebcc33c0bd4c331ae31783",

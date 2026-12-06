@@ -1,6 +1,6 @@
 // The mark and the orb, one rule.
 import { readFileSync, readdirSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { expect, it } from "vitest";
 
 const renderer = resolve(__dirname, "../src/renderer");
@@ -21,7 +21,7 @@ const PLACES: Record<string, { Orb?: string[]; Knot?: string[]; Lockup?: string[
   "app/session/StepLine.tsx": { Orb: ["18"] },
   "app/needs/NeedsLine.tsx": { Orb: ["24"] },
   "app/make/MakePage.tsx": { Orb: ["24"] },
-  "app/work/board/RunningTile.tsx": { Orb: ["24"] },
+  // FIX-SPEC-CODING-1 C1-R8: a change Atlas is working on, its site tile's foot and its row.
   "app/make/sites/SiteTile.tsx": { Orb: ["18"] },
   "app/make/sites/SiteView.tsx": { Orb: ["24"] },
   "components/page.tsx": { Orb: ["24"] },
@@ -43,7 +43,7 @@ function* files(dir: string): Generator<string> {
 function uses(): Record<string, Record<string, string[]>> {
   const found: Record<string, Record<string, string[]>> = {};
   for (const path of files(renderer)) {
-    const file = relative(renderer, path);
+    const file = relative(renderer, path).split(sep).join("/");
     for (const m of readFileSync(path, "utf8").matchAll(/<(Orb|Knot|Lockup)\b([^>]*)>/g)) {
       const [, what, props] = m as unknown as [string, "Orb" | "Knot" | "Lockup", string];
       const size = /size=\{([^}]*)\}/.exec(props)?.[1] ?? "(default)";
@@ -84,10 +84,8 @@ it("draws one lockup size in the app: 40 px tall", () => {
   expect(Math.round(size * 1.9)).toBe(40);
 });
 
-it("draws the lit small cut at 40 px tall and over, the flat cut under (S-39)", () => {
+it("draws the lockup at 40 px tall and the mark alone under that", () => {
   const brand = readFileSync(join(renderer, "components/brand.tsx"), "utf8");
-  expect(/export const LIT_FROM_PX = (\d+);/.exec(brand)?.[1]).toBe("40");
-  expect(brand).toMatch(/^const LIT = \{ lockup: lockupSmallLit, mark: markSmallLit \};$/m);
   const size = Number(/export const APP_LOCKUP = (\d+);/.exec(brand)?.[1]);
   for (const [file, kinds] of Object.entries(PLACES)) {
     for (const lockup of kinds.Lockup ?? [])

@@ -1,6 +1,8 @@
 # A self-hosted Atlas connects Slack through Esoteria's built-in app
 
-Status: accepted (2026-12-04).
+Status: accepted (2026-12-04). The return page's address is superseded by
+`docs/adr/2026-12-06-slack-returns-through-the-website.md`: it is
+`https://esoteria.ai/api/slack/return`.
 
 Google and Microsoft connect with one click on the Mac download through Esoteria's desktop apps
 (`docs/adr/2026-12-04-a-self-hosted-atlas-connects-google-and-microsoft-through-esoterias-built-in-app.md`).

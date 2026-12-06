@@ -182,7 +182,14 @@ const PILOT = pageOf(
     company: NORTHWIND_LINK.path,
     company_name: "Northwind",
     deal: PILOT_DEAL,
-    open_deal: { amount: 48000, currency: "USD" },
+    open_deal: {
+      name: "Northwind pilot",
+      amount: 48000,
+      currency: "USD",
+      stage: "negotiating",
+      close: "2026-10-30",
+      last_touch: null,
+    },
     people: [PRIYA_LINK],
   }),
   {

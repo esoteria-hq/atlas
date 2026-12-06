@@ -29,15 +29,16 @@ if TYPE_CHECKING:
 
 
 async def list_suggestions(
-    connection: RpcConnection, _: RoutineSuggestionsParams
+    connection: RpcConnection, params: RoutineSuggestionsParams
 ) -> RoutineSuggestionsResult:
     found = routine_suggestions.suggestions(
-        connection.database, now=connection.accounts.clock().timestamp()
+        connection.database, now=connection.accounts.clock().timestamp(), area=params.area
     )
     return RoutineSuggestionsResult(
         suggestions=[
             RoutineSuggestionView(
                 id=s.template.id,
+                area=s.template.area,
                 name=s.template.name,
                 what=s.template.what,
                 cadence=s.template.cadence,

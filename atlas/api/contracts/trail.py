@@ -12,6 +12,7 @@ from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.worth import Worth
 from atlas.store.card_dismissals import DismissReason
+from atlas.work_areas import WorkArea
 
 # What a record is: something Atlas made (a brief, a file), did (a card that went, an answer, a
 # run) or learned (a memory, a Rolodex fact).
@@ -105,6 +106,9 @@ class TrailOpens(BaseModel):
     app: str
 
 
+type TrailLive = Literal["writing", "paused"]
+
+
 class TrailRecord(BaseModel):
     """One record. `id` is stable across reads. `at`: Unix seconds it happened. `origin`: what
     made or did it, which picks its mark and sums Atlas's housekeeping in words
@@ -139,7 +143,7 @@ class TrailRecord(BaseModel):
     detail: str | None
     origin: str | None
     # A brief being written now, or waiting partway.
-    live: Literal["writing", "paused"] | None
+    live: TrailLive | None
     link: TrailLink | None
     out: bool
     by: TrailBy | None
@@ -159,6 +163,8 @@ class TrailRecord(BaseModel):
     yes_word: str | None = None
     # Its Undo (trail.undo); null for a record with none.
     undo: TrailUndo | None = None
+    # The work area of the chat it was done or made in; null for none.
+    area: WorkArea | None = None
 
 
 class TrailListParams(BaseModel):
@@ -345,10 +351,13 @@ class TrailDismissReasonResult(BaseModel):
     accepted: bool
 
 
+type TrailBroughtBack = Literal["card", "check"]
+
+
 class TrailBringBackResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     accepted: bool
     # What came back: the card itself, or, for a card whose work was stopped and said nothing
     # (an expired question, a stuck or asking card's Dismiss), its Open item's check running now,
     # which brings a fresh card only if Atlas still needs the user.
-    brought: Literal["card", "check"] = "card"
+    brought: TrailBroughtBack = "card"

@@ -1,6 +1,6 @@
 // Where the fresh-press guard must be, and what could still get past it.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { multiLineReturnFields, type Source, unmarkedReturnElements } from "./return-reach";
 
@@ -16,7 +16,7 @@ function sources(dir: string): string[] {
 const code = (text: string) =>
   text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/\/\/.*$/gm, "");
 const FILES = sources(ROOT).map((path) => ({
-  name: relative(ROOT, path),
+  name: relative(ROOT, path).split(sep).join("/"),
   text: code(readFileSync(path, "utf8")),
 }));
 const named = (pattern: RegExp) =>

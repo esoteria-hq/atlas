@@ -30,6 +30,8 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
       page_title: "Acme pricing",
       page_url: PRICING,
       held_by: "atlas",
+      route: "cloud",
+      lifecycle: "ready",
       ...(browser ? { browser } : {}),
     }),
   );

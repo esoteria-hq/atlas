@@ -3,6 +3,7 @@
 import hashlib
 import json
 import sqlite3
+from collections.abc import Collection
 from decimal import Decimal
 from typing import Any, NamedTuple
 
@@ -237,18 +238,20 @@ def figures(
     start: float,
     end: float,
     counted: dict[str, InPlay] | None = None,
+    among: Collection[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """What is in play across all periods (`in_play`, or `counted` when the reader has it), and
-    net realization in the user's month."""
+    net realization in the user's month; with `among`, realization of those benefits only."""
     potential: dict[tuple[str, str], int] = {}
     for book, currency, remaining in (in_play(database) if counted is None else counted).values():
         potential[(book, currency)] = potential.get((book, currency), 0) + remaining
+    only = "" if among is None else f"AND l.outcome_id IN ({','.join('?' * len(among))}) "
     realized = database.execute(
         "SELECT l.book,l.currency,SUM(l.amount_cents) FROM financial_ledger l "
         "WHERE l.effective_at>=? AND "
-        "l.effective_at<? "
+        f"l.effective_at<? {only}"
         "GROUP BY l.book,l.currency HAVING SUM(l.amount_cents)!=0 ORDER BY l.book,l.currency",
-        (start, end),
+        (start, end, *(among or ())),
     ).fetchall()
     return (
         [dict(book=b, currency=c, amount_cents=a) for (b, c), a in sorted(potential.items())],

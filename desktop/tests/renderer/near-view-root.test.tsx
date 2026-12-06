@@ -1,6 +1,6 @@
 // A tile that reads ahead of view asks the page's own scroller, not the window.
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PieceTile, piecesFrom } from "../../src/renderer/app/make";
@@ -207,7 +207,7 @@ describe("near-view observers under app/ and lib/ (drift 44)", () => {
   const files = [
     ...globSync("**/*.{ts,tsx}", { cwd: APP }),
     ...globSync("**/*.{ts,tsx}", { cwd: LIB }).map((f) => join("..", "lib", f)),
-  ];
+  ].map((f) => f.split(sep).join("/"));
 
   it("finds the observers", () => {
     const withOne = files.filter((f) =>

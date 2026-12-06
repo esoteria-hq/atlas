@@ -10,9 +10,12 @@ import pytest
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
+from atlas.store.rolodex_pages import write
 from tests.api.rpc import Rpc, RpcError
+from tests.fakes.fake_tavily import KEY
 from tests.store.rolodex_page_records import company, keep, person
 from tests.store.test_routine_suggestions import NOW, days_ago, on_the_calendar
+from tests.store.test_routine_suggestions_tracked import late
 
 DAY = 86_400.0
 
@@ -61,6 +64,7 @@ def test_add_saves_the_suggestion_as_the_reps_routine_and_it_is_no_longer_offere
 ) -> None:
     assert offered(rpc)["deals-gone-cold"] == {
         "id": "deals-gone-cold",
+        "area": "sales",
         "name": "Deals gone cold",
         "what": "finds the open deals whose people went quiet and drafts a check-in for each",
         "cadence": "every Monday at 9 am",
@@ -104,6 +108,8 @@ def test_add_saves_the_suggestion_as_the_reps_routine_and_it_is_no_longer_offere
         "companies-to-contact",
         "renewals-closing-soon",
         "weekly-money-read",
+        "weekly-competitor-brief",
+        "overdue-tasks",
     ],
 )
 def test_add_saves_four_fields_whose_instruction_ends_with_who_gets_it_and_nothing_new(
@@ -176,3 +182,86 @@ def test_a_suggestion_with_no_one_and_no_money_sends_neither(rpc: Rpc) -> None:
         [],
         None,
     )
+
+
+@pytest.fixture
+def overdue() -> None:
+    """Three things Atlas keeps track of for Maya are past their deadline."""
+    with maya() as database:
+        for days, text in enumerate(("Acme owes the PO.", "Initech owes the review.", "Pay Hooli")):
+            late(database, text, days + 1)
+        database.commit()
+
+
+@pytest.mark.usefixtures("gone_cold", "overdue")
+def test_each_suggestion_says_its_area_and_asked_for_one_area_only_its_own_come(
+    rpc: Rpc,
+) -> None:
+    every = offered(rpc)
+    operations = rpc.call("routine.suggestions", {"area": "operations"})["suggestions"]
+
+    assert (every["deals-gone-cold"]["area"], every["overdue-tasks"]["area"]) == (
+        "sales",
+        "operations",
+    )
+    assert [s["id"] for s in operations] == ["overdue-tasks"]
+    assert rpc.call("routine.suggestions", {"area": "marketing"})["suggestions"] == []
+
+
+def test_an_area_not_of_the_business_is_refused(rpc: Rpc) -> None:
+    with pytest.raises(RpcError) as refused:
+        rpc.call("routine.suggestions", {"area": "legal"})
+
+    assert refused.value.code == RpcErrorCode.INVALID_PARAMS
+
+
+@pytest.mark.usefixtures("overdue")
+def test_a_routine_added_from_a_suggestion_takes_the_suggestions_area(rpc: Rpc) -> None:
+    added = rpc.call("routine.suggestion_add", {"suggestion_id": "overdue-tasks"})["routine"]
+
+    routine = next(r for r in rpc.call("routine.list")["routines"] if r["id"] == added["id"])
+    assert (routine["name"], routine["area"]) == ("Overdue tasks", "operations")
+
+
+@pytest.fixture
+def a_competitor() -> None:
+    """Maya called Fieldline a competitor, and its page knows its site."""
+    write(
+        [company("Fieldline", domains=["fieldline.com"], labels=["competitor"])],
+        by="atlas",
+        why="reading",
+        users_word="Fieldline is a competitor.",
+    )
+
+
+@pytest.fixture
+def web_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TAVILY_API_KEY", KEY)
+
+
+@pytest.mark.usefixtures("a_competitor", "web_key")
+def test_a_competitor_nothing_watches_is_offered_until_a_routine_watches_its_site(
+    rpc: Rpc,
+) -> None:
+    brief = offered(rpc)["weekly-competitor-brief"]
+    assert (brief["area"], brief["evidence"], brief["subjects"]) == (
+        "marketing",
+        "Fieldline is a competitor and nothing watches its site.",
+        [{"name": "Fieldline", "page": "companies/fieldline.md"}],
+    )
+
+    rpc.call(
+        "routine.save",
+        {
+            "name": "Pricing watch",
+            "instruction": "Tell me what changed on the page.",
+            "trigger": {
+                "kind": "schedule",
+                "cron": "0 9 * * *",
+                "timezone": "UTC",
+                "watches": [{"kind": "page", "url": "https://www.fieldline.com/pricing"}],
+            },
+        },
+    )
+
+    assert "weekly-competitor-brief" not in offered(rpc)

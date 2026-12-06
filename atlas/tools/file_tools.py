@@ -712,6 +712,7 @@ register(
     step=Step(("read", "a file on the cloud computer"), about=step_words.read_file),
     status="reading",
     effects=Effects(may_run_on_users_computer=True),
+    from_others=True,
 )
 register(
     "SearchFiles",
@@ -724,6 +725,7 @@ register(
         about=step_words.on_the_notepad("search", "what it noted"),
     ),
     status="reading",
+    from_others=True,
 )
 register(
     "WriteFile",
@@ -748,6 +750,7 @@ register(
     ),
     effects=Effects(acts=_outside_the_notepad),
     in_a_run=InARun(progress=True),
+    from_others=True,
 )
 register(
     "DeleteFile",

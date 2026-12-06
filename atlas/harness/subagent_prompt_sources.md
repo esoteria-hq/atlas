@@ -124,11 +124,11 @@ The shared base, then "## Your report" (the Status line and each file's check,
 
 ## userComputerUse
 
-- **The user's computer**: "Your Mac app tools drive apps on the user's own computer, a Mac or a
-  Windows PC, through Atlas running there, not your cloud computer." Its tools: ListMacApps,
-  FindMacApp, LookAtMacApp, ReadMacAppState, WaitForMacApp, SetMacAppValue, TypeInMacApp,
-  PerformMacAppAction, PressKeyInMacApp and CheckMacAppPermissions.
-- "pass its pid on every action"; ReadMacAppState names the ids, an older snapshot is refused, and
+- **The user's computer**: "Your app tools drive apps on the user's own computer, a Mac or a
+  Windows PC, through Atlas running there, not your cloud computer." Its tools: ListComputerApps,
+  FindComputerApp, LookAtComputerApp, ReadComputerAppState, WaitForComputerApp, SetComputerAppValue, TypeInComputerApp,
+  PerformComputerAppAction, PressKeyInComputerApp and CheckComputerAppPermissions.
+- "pass its pid on every action"; ReadComputerAppState names the ids, an older snapshot is refused, and
   an action's result says how it was done, so observe again (Atlas's tools return no fresh view).
 - "after they allow it", with "for Atlas on that computer".
 - Atlas's refusal codes: a stale snapshot or missing element, a bad argument, a missing app or
