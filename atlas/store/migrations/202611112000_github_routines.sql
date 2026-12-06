@@ -1,6 +1,6 @@
--- GitHub events start routines (.scratch/coding-agents/issues/12-github-routines-and-babysit-this-pull-request.md):
--- each kept delivery is looked at once for the routines whose github trigger it matches, when
--- `routines_at` is set (`api.github_routines`). Deliveries kept before had no such routine.
+-- GitHub events start routines: each kept delivery is looked at once for the routines whose github
+-- trigger it matches, when `routines_at` is set (`api.github_routines`). Deliveries kept before had
+-- no such routine.
 ALTER TABLE github_event_receipts ADD COLUMN routines_at REAL;
 UPDATE github_event_receipts SET routines_at = received_at;
 CREATE INDEX github_event_receipts_for_routines ON github_event_receipts(received_at)
