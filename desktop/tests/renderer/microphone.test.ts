@@ -53,6 +53,21 @@ it("drains queued worklet audio before flushing the final partial chunk and clos
   expect(audio?.kind === "audio" ? [...new Int16Array(audio.pcm)] : []).toEqual([8191, 16383]);
 });
 
+it("says the mic is live with its first samples, not when its stream connects", async () => {
+  // The first press after launch connected its stream 1.3 to 2.0 s before its first samples
+  // (Linux container), and the start tone told the user to speak into that gap.
+  const { mic, events, port } = microphone();
+  await mic.open("press");
+  expect(events).toEqual([]);
+
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([]) } });
+  expect(events).toEqual([]);
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.25]) } });
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.25]) } });
+
+  expect(events).toEqual([{ takeId: "press", kind: "live" }]);
+});
+
 it("bounds a worklet that never acknowledges closing", async () => {
   const { mic, events, port } = microphone();
   await mic.open("press");
