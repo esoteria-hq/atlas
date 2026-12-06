@@ -4,6 +4,7 @@ untouched, and lets through one that records it, and a change to a prompt module
 
 from pathlib import Path
 
+import pytest
 from check_changes import problems
 
 from tests.scripts.test_check_changes import repo_on_main, write
@@ -108,3 +109,10 @@ def test_a_comment_or_docstring_in_a_module_that_does_not_parse_needs_no_record(
         + "def half_written(\n",
     )
     assert problems(tmp_path) == []
+
+
+def test_a_prompt_module_that_is_not_utf8_stops_the_check(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, ON_MAIN)
+    (tmp_path / MODULE).write_bytes(b'SAFETY = "Never send without a yes \xff."\n')
+    with pytest.raises(UnicodeDecodeError):
+        problems(tmp_path)
