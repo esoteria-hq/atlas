@@ -64,7 +64,7 @@ _AT_WORK: frozenset[str | None] = frozenset(
 # Who may be waiting on a reply the user owes: those, and the people no one labelled yet (no
 # relationship, or "unsure"), who are most of a first week's mail.
 _MAY_BE_OWED = _AT_WORK | {None, "unsure"}
-_CRMS = frozenset({"hubspot", "salesforce", "pipedrive", *(app.id for app in CRM_APPS)})
+CRMS = frozenset({"hubspot", "salesforce", "pipedrive", *(app.id for app in CRM_APPS)})
 # The apps that hold the user's mail: the routine reader's "email" (`ANY_APP_OF`).
 _MAIL = frozenset({"google", "microsoft"})
 # A Save deal (a renewal, an expansion) closes soon when its close date is this many days ahead or
@@ -261,7 +261,7 @@ def _connected(database: sqlite3.Connection, providers: frozenset[str]) -> str |
 
 def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | None:
     """A connected CRM, and open deals for a read to go over."""
-    crm = _connected(database, _CRMS)
+    crm = _connected(database, CRMS)
     if crm is None:
         return None
     open_deals = sum(1 for deal in deals() if deal.open)

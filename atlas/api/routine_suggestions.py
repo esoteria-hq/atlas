@@ -33,6 +33,7 @@ from atlas.connections.reach import Using
 from atlas.proactive.schedules import clock_zone, next_run
 from atlas.store import routine_suggestions, routines
 from atlas.store.routine_suggestions_calendar import MEETINGS_AHEAD_DAYS
+from atlas.work_areas import WorkArea
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -71,44 +72,48 @@ async def _list_the_week(connection: RpcConnection) -> None:
 async def list_suggestions(
     connection: RpcConnection, params: RoutineSuggestionsParams
 ) -> RoutineSuggestionsResult:
+    return RoutineSuggestionsResult(suggestions=await views(connection, params.area))
+
+
+async def views(connection: RpcConnection, area: WorkArea | None) -> list[RoutineSuggestionView]:
+    """The suggestions whose evidence holds now, `area`'s only when given, as the socket sends
+    them."""
     await _list_the_week(connection)
     now = connection.accounts.clock().timestamp()
-    found = routine_suggestions.suggestions(connection.database, now=now, area=params.area)
-    return RoutineSuggestionsResult(
-        suggestions=[
-            RoutineSuggestionView(
-                id=s.template.id,
-                area=s.template.area,
-                name=s.template.name,
-                what=s.template.what,
-                cadence=s.template.cadence,
-                evidence=s.evidence,
-                turns_on=s.template.turns_on,
-                subjects=[
-                    RoutineSuggestionSubject(name=subject.name, page=subject.page)
-                    for subject in s.subjects
-                ],
-                figure=(
-                    FinancialFigure(
-                        book=s.figure.book,
-                        currency=s.figure.currency,
-                        amount_cents=s.figure.amount_cents,
-                    )
-                    if s.figure
-                    else None
-                ),
-                instruction=s.template.instruction or None,
-                schedule=s.template.schedule,
-                # When a routine saved now first runs: in the user's zone, as Add saves it.
-                next_at=(
-                    next_run(s.template.schedule, clock_zone(None), now)
-                    if s.template.schedule
-                    else None
-                ),
-            )
-            for s in found
-        ]
-    )
+    found = routine_suggestions.suggestions(connection.database, now=now, area=area)
+    return [
+        RoutineSuggestionView(
+            id=s.template.id,
+            area=s.template.area,
+            name=s.template.name,
+            what=s.template.what,
+            cadence=s.template.cadence,
+            evidence=s.evidence,
+            turns_on=s.template.turns_on,
+            subjects=[
+                RoutineSuggestionSubject(name=subject.name, page=subject.page)
+                for subject in s.subjects
+            ],
+            figure=(
+                FinancialFigure(
+                    book=s.figure.book,
+                    currency=s.figure.currency,
+                    amount_cents=s.figure.amount_cents,
+                )
+                if s.figure
+                else None
+            ),
+            instruction=s.template.instruction or None,
+            schedule=s.template.schedule,
+            # When a routine saved now first runs: in the user's zone, as Add saves it.
+            next_at=(
+                next_run(s.template.schedule, clock_zone(None), now)
+                if s.template.schedule
+                else None
+            ),
+        )
+        for s in found
+    ]
 
 
 def _template(params: RoutineSuggestionParams) -> routine_suggestions.Template:

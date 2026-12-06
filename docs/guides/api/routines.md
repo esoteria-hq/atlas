@@ -127,6 +127,18 @@ the area. One whose `turns_on` names a built-in
 equivalent routine refuses it. `routine.suggestion_dismiss` and `_restore` hide and bring one
 back.
 
+Routine templates (`routine_templates.py`): `routine.templates` lists the routines to start from
+in `store.routine_templates`, the composer's Templates and the page's Ideas that fit your apps,
+each with its `description`, its `instruction` (the sentence the composer opens with, when it
+runs said in front) and its cron `schedule`. One Atlas also suggests is that suggestion's name,
+schedule and instruction, so a picked template saved under its name holds the suggestion back,
+and it carries the live `suggestion` while its evidence holds (the same read as
+`routine.suggestions`). `needs` names the apps its runs read or change in `routine_needs`' words:
+an app's id, or `email`, `calendar` or `crm` for any app that holds those. `fits` is true when
+each is connected, as `routine.save` checks a routine's needs, and `uses` names them for the
+user ("Calendar, Gmail"): each need by the connected app serving it, mail by Gmail or Outlook,
+else by what it is (`Email`, `CRM`); null when it needs no app.
+
 ## Routine memory and monitoring
 
 See `docs/specs/2026-10-11-routine-memory-and-monitoring.md`. All routines receive scoped memory
