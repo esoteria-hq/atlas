@@ -161,7 +161,7 @@ def render() -> str:
     sections = [HEADER, guards.imports()]
     for info in sorted(pkgutil.iter_modules(contracts.__path__), key=lambda m: m.name):
         module = importlib.import_module(f"{contracts.__name__}.{info.name}")
-        declarations = [_declare(value) for value in _exports(module)]
+        declarations = [declare(value) for value in _exports(module)]
         if declarations:
             sections.append(f"// {module.__name__}: {_first_line(module.__doc__)}\n")
             sections.extend(declarations)
@@ -379,7 +379,7 @@ def _exports(module: types.ModuleType) -> list[Any]:
     return [value for value in vars(module).values() if defined_here(value)]
 
 
-def _declare(value: Any) -> str:
+def declare(value: Any) -> str:
     if isinstance(value, TypeAliasType):
         return _alias(value.__name__, _ts(value.__value__), _members(value.__value__))
     model: type[BaseModel] = value

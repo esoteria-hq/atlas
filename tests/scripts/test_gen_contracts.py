@@ -1,9 +1,11 @@
 """scripts/gen_contracts.py: the desktop's generated contract is current and carries the wire's
 constants."""
 
+from typing import Literal
+
 import pytest
-from gen_contracts import HEADER, OUTPUT, Guards, render
-from pydantic import BaseModel
+from gen_contracts import HEADER, OUTPUT, Guards, declare, render
+from pydantic import BaseModel, Field
 
 from atlas.app_sites import APP_SITES
 from atlas.bearer import BEARER_SUBPROTOCOL
@@ -186,3 +188,33 @@ def test_the_screen_follows_the_steps_the_engine_names_and_no_old_name() -> None
     assert 'takeOver: "RequestTakeOver"' in screen_steps
     # The engine sends a stored step by its name now, so the desktop knows no old name.
     assert not [old for old in OLD_TOOL_NAMES if f'"{old}"' in screen_steps]
+
+
+type Pace = Literal["calm", "busy"]
+
+
+class PaceWrittenOut(BaseModel):
+    pace: Literal["calm", "busy"] = "calm"
+
+
+class PaceNamed(BaseModel):
+    pace: Pace = "calm"
+
+
+class Tagged(BaseModel):
+    type: Literal["tagged"] = "tagged"
+    pace: Pace = Field(default="calm", exclude_if=lambda pace: pace == "calm")
+
+
+def test_a_set_of_words_with_a_default_is_in_what_the_engine_sends_named_or_written_out() -> None:
+    # Pydantic writes every default, but one it leaves out while it holds its default.
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace: "calm" | "busy";' in declare(model)
+    assert '  pace?: "calm" | "busy";' in declare(Tagged)
+
+
+def test_the_desktop_may_leave_out_a_set_of_words_with_a_default_named_or_written_out() -> None:
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace?: "calm" | "busy";' in declare(model, desktop_sends=True)
+    # A tag stays: a union tells its members apart by it.
+    assert '  type: "tagged";' in declare(Tagged, desktop_sends=True)
