@@ -212,6 +212,18 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
       "/home/dana/Documents/old-laptop/.local/share/pki/nssdb/key4.db",
       "/home/dana/snap/chromium/common/chromium/Default/Cookies",
       "/home/dana/snap/firefox/common/.mozilla/firefox/abc.default/logins.json",
+      "/home/dana/.var/app/com.google.Chrome/config/google-chrome/Default/Login Data",
+      "/home/dana/.var/app/org.chromium.Chromium/config/chromium/Default/Cookies",
+      "/home/dana/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Default/Login Data",
+      "/home/dana/.var/app/com.microsoft.Edge/config/microsoft-edge/Default/Login Data",
+      "/home/dana/.var/app/com.vivaldi.Vivaldi/config/vivaldi/Default/Login Data",
+      "/home/dana/.var/app/com.opera.Opera/config/opera/Login Data",
+      "/home/dana/.var/app/com.github.Eloston.UngoogledChromium/config/chromium/Default/Cookies",
+      "/home/dana/.var/app/io.github.ungoogled_software.ungoogled_chromium/config/chromium/Local State",
+      "/home/dana/.var/app/com.bitwarden.desktop/config/Bitwarden/data.json",
+      "/home/dana/.var/app/org.keepassxc.KeePassXC/config/keepassxc/keepassxc.ini",
+      "/home/dana/.var/app/org.mozilla.firefox/.mozilla/firefox/abc.default/logins.json",
+      "/home/dana/Documents/old laptop/.var/app/com.google.Chrome/config/google-chrome/Local State",
       "/home/dana/Documents/old laptop/.mozilla/firefox/abc.default/logins.json",
       "/Users/dana/Documents/old laptop/.local/share/keyrings/login.keyring",
     ]) {
@@ -225,6 +237,8 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
       "/home/dana/code/site/config/chromium/flags.json",
       "/home/dana/snap/chromium/common/Downloads/report.pdf",
       "/home/dana/snap/project/common/chromium/notes.md",
+      "/home/dana/.var/app/org.gnome.TextEditor/config/notes.txt",
+      "/home/dana/.var/app/org.libreoffice.LibreOffice/config/libreoffice/4/user/registrymodifications.xcu",
     ]) {
       expect(linux(at), at).toBe(false);
     }
