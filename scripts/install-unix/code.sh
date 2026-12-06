@@ -74,23 +74,36 @@ uv_env() {
 # What uv says, read from stdin, goes to the log; with --machine, each download it finishes also
 # says how many MB it has downloaded for step $1 so far (`progress <step> <MB>`), so the app shows
 # the step moving. uv names each download of 1 MiB or more, and its size, as it starts it
-# ("Downloading numpy (5.2MiB)"), and names it again once it has it (" Downloaded numpy").
+# ("Downloading numpy (5.2MiB)"), and names it again once it has it (" Downloaded numpy"). Read by
+# bash a line at a time: Debian's awk (mawk) reads a pipe in blocks, so every count came at the end.
 log_downloads() {
-  awk -v out="$log" -v machine="$machine" -v step="$1" '
-    { print >> out; fflush(out) }
-    /^Downloading .* \([0-9.]+[KMG]iB\)$/ {
-      match($0, / \([0-9.]+[KMG]iB\)$/)
-      amount = substr($0, RSTART + 2, RLENGTH - 3)
-      mib = amount + 0
-      if (amount ~ /KiB$/) mib /= 1024
-      if (amount ~ /GiB$/) mib *= 1024
-      size[substr($0, 13, RSTART - 13)] = mib
-    }
-    /^ Downloaded / && (substr($0, 13) in size) {
-      got += size[substr($0, 13)] * 1.048576
-      delete size[substr($0, 13)]
-      if (machine != "") { printf "progress\t%s\t%d\n", step, got; fflush() }
-    }'
+  sizes=""
+  got=0
+  while IFS= read -r line; do
+    printf '%s\n' "$line" >>"$log"
+    case "$line" in
+      "Downloading "*" ("[0-9]*[KMG]"iB)")
+        name=${line#Downloading }
+        name=${name% (*}
+        amount=${line##* (}
+        amount=${amount%iB)}
+        number=${amount%?}
+        case "$amount" in *K) per=1 ;; *M) per=1024 ;; *) per=1048576 ;; esac
+        case "$number" in *.*) tenths=${number%%.*}${number#*.} ;; *) tenths=${number}0 ;; esac
+        sizes="$sizes$((10#$tenths * per / 10))	$name"$'\n'
+        ;;
+      " Downloaded "*)
+        while IFS='	' read -r kib known; do
+          [ "$known" = "${line# Downloaded }" ] || continue
+          got=$((got + kib))
+          [ -z "$machine" ] || printf 'progress\t%s\t%s\n' "$1" $((got * 1024 / 1000000))
+          break
+        done <<EOF
+$sizes
+EOF
+        ;;
+    esac
+  done
 }
 
 # The Agent SDK is built from its source: its wheel carries a copy of Claude Code (158 MB) that

@@ -85,6 +85,9 @@ def test_the_packages_step_says_how_many_mb_it_has_downloaded_as_each_download_e
     ]
     log = (linux.install_dir / "install.log").read_text()
     assert "\n".join(said) in log, "uv's own lines go to install.log, as before"
+    assert "uv saw what it said in install.log while it ran" in linux.log(), (
+        "each line is handled as uv says it, not once uv ends"
+    )
 
 
 def test_the_linux_unit_runs_atlas_serve_on_loopback_and_restarts_it(tmp_path: Path) -> None:

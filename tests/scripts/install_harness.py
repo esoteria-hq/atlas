@@ -63,7 +63,7 @@ FAKES = {
     # client.json and the profile's database as the installed one does, or in cloud_computer/ the
     # service's `cloud-computer`. With KILL_INSTALL there it kills the install, as a closed
     # terminal or a lost power cut it short. The engine's sync says the file UV_SAYS names, as uv
-    # says what it downloads.
+    # says what it downloads, and waits up to 5 s for its last line to reach install.log.
     "uv": f"""[ -n "${{FAIL_UV:-}}" ] && exit 1
 mkdir -p .venv/bin
 if [ "${{PWD##*/}}" = cloud_computer ]; then
@@ -80,7 +80,14 @@ SERVICE
   exit 0
 fi
 echo "uv $*" >> "$LOG"
-[ -n "${{UV_SAYS:-}}" ] && cat "$UV_SAYS" >&2
+if [ -n "${{UV_SAYS:-}}" ]; then
+  cat "$UV_SAYS" >&2
+  for _ in $(seq 50); do
+    grep -qxF -- "$(tail -n 1 "$UV_SAYS")" ../install.log &&
+      {{ echo "uv saw what it said in install.log while it ran" >> "$LOG"; break; }}
+    sleep 0.1
+  done
+fi
 printf '#!/bin/sh\nexec "%s" "$@"\n' {sys.executable} > .venv/bin/python
 chmod +x .venv/bin/python
 cp "$FAKES/atlas-engine" .venv/bin/atlas
