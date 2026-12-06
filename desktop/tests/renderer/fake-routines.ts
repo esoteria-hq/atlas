@@ -5,6 +5,7 @@ import type {
   Routine,
   RoutineReading,
   RoutineSuggestion,
+  RoutineTemplate,
   RunAnswer,
 } from "../../src/renderer/api/routines";
 import type { AtlasSources } from "../../src/renderer/api/sources";
@@ -32,6 +33,8 @@ export class FakeRoutines {
   constructor(
     public routines: Routine[],
     public suggestions: RoutineSuggestion[] = [],
+    /** What Atlas lists to start from; a template's live suggestion is the one of its id. */
+    public templates: readonly RoutineTemplate[] = [],
   ) {}
 
   get sources(): Partial<AtlasSources> {
@@ -92,6 +95,11 @@ export class FakeRoutines {
         return null;
       },
       routineSuggestions: async () => this.suggestions,
+      routineTemplates: async () =>
+        this.templates.map((t) => ({
+          ...t,
+          suggestion: this.suggestions.find((s) => s.id === t.id) ?? null,
+        })),
       addSuggestion: async (id, changed) => {
         const cron = changed?.trigger.kind === "schedule" ? changed.trigger.cron : "";
         note(

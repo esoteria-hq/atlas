@@ -66,6 +66,7 @@ import type {
   RoutineReading,
   RoutinesRead,
   RoutineSuggestion,
+  RoutineTemplate,
   SuggestionChanges,
   RoutineToSave,
   RunAnswer,
@@ -234,6 +235,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   saveRoutine(routine: RoutineToSave): Promise<string | null>;
   /** The routines Atlas suggests; none from an Atlas that suggests none. */
   routineSuggestions(): Promise<RoutineSuggestion[]>;
+  /** The routines to start from, with whether the apps each needs are connected. */
+  routineTemplates?(): Promise<RoutineTemplate[]>;
   /** Makes a suggestion a routine of the rep's own, as it was suggested or as the user changed it
    * first; a refusal is a RoutineRefusal in Atlas's words. */
   addSuggestion(id: string, changed?: SuggestionChanges): Promise<void>;

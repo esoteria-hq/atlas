@@ -4,7 +4,16 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeRoutines } from "./fake-routines";
 import { openMainWindow, railTo } from "./open-main-window";
-import { NOW, MEETING_PREP, at, routine, openRoutines, rowOf, sayRoutine } from "./routines-world";
+import {
+  NOW,
+  MEETING_PREP,
+  TEMPLATES,
+  at,
+  routine,
+  openRoutines,
+  rowOf,
+  sayRoutine,
+} from "./routines-world";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -13,7 +22,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 it("keeps missing template access in setup and retains unfinished words when reopened", async () => {
-  const routines = new FakeRoutines([]);
+  const routines = new FakeRoutines([], [], TEMPLATES);
   routines.read = () => ({
     name: "Meeting prep",
     description: "Prepare today's meetings",

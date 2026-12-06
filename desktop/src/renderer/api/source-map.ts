@@ -121,6 +121,7 @@ export interface GroupReads {
     | "readRoutine"
     | "saveRoutine"
     | "routineSuggestions"
+    | "routineTemplates"
     | "addSuggestion"
     | "dismissSuggestion"
     | "restoreSuggestion";

@@ -15,6 +15,7 @@ import {
   type RoutinesRead,
   useRoutines,
   useRoutineSuggestions,
+  useRoutineTemplates,
 } from "../../api/routines";
 import { useSettings } from "../../api/settings";
 import type { Worth } from "../../api/worth";
@@ -38,7 +39,6 @@ import { ConfirmDelete, RoutineMenu, Tag } from "./RoutineRows";
 import { RoutineRuns } from "./RoutineSheets";
 import { Ideas, SayBox, ideasFrom } from "./RoutineStarts";
 import { Suggested } from "./SuggestedRows";
-import { TEMPLATES } from "./routine-templates";
 import {
   PAGE_WORDS,
   lastRunWords,
@@ -91,6 +91,7 @@ export function RoutinesPage() {
   }
   const suggestionsRead = useRoutineSuggestions();
   const suggested = suggestionsRead.data ?? [];
+  const templates = useRoutineTemplates().data ?? [];
   const settings = useSettings().data;
   const offers = useSuggestionMoves();
   const [menu, setMenu] = useState(false);
@@ -123,6 +124,7 @@ export function RoutinesPage() {
         }}
       >
         <SayBox
+          templates={templates}
           menu={menu}
           onMenu={setMenu}
           onSay={(sentence) => page.compose(sentence ? { seed: { sentence } } : {})}
@@ -161,7 +163,8 @@ export function RoutinesPage() {
                 />
               </Section>
               <Ideas
-                ideas={ideasFrom(TEMPLATES, mine ?? [], suggested)}
+                ideas={ideasFrom(templates, mine ?? [])}
+                all={templates.length}
                 onPick={pick}
                 onAll={() => setMenu(true)}
               />

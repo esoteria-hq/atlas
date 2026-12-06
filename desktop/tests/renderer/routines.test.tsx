@@ -6,7 +6,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { phrasesSaid } from "../../src/renderer/store/say";
 import type { RoutineSuggestion, RoutineToSave } from "../../src/renderer/api/routines";
-import { TEMPLATES } from "../../src/renderer/app/routines/routine-templates";
 import { connector, FakeConnectors } from "./fake-connectors";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
@@ -16,6 +15,7 @@ import { openMainWindow, railTo, searchTo, statuses } from "./open-main-window";
 import {
   NOW,
   MEETING_PREP,
+  TEMPLATES,
   at,
   routine,
   MARKET,
@@ -404,8 +404,8 @@ describe("Routines", () => {
     expect(within(sheet).getByRole("tab", { name: "Templates" })).toBeInTheDocument();
   });
 
-  it("the + key lists every template; one picked opens New routine on it under its own name", async () => {
-    const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
+  it("the + key lists every template Atlas has; one picked opens New routine on it under its own name", async () => {
+    const routines = new FakeRoutines([MARKET, ...BUILT_INS], [], TEMPLATES);
     routines.read = () => ({
       name: "Weekday meeting briefs", // Atlas's name; its suggestion goes by the template's
       description: "Today’s meetings",
@@ -433,7 +433,7 @@ describe("Routines", () => {
   });
 
   it("the four Start from chips are the first templates, each opening New routine on it", async () => {
-    const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
+    const routines = new FakeRoutines([MARKET, ...BUILT_INS], [], TEMPLATES);
     const { user } = await openRoutines(routines);
     await screen.findByRole("button", { name: "Monday market read" });
     for (const template of TEMPLATES.slice(0, 4))
@@ -446,17 +446,26 @@ describe("Routines", () => {
     ).toHaveValue(TEMPLATES.find((t) => t.name === "Week ahead")?.sentence);
   });
 
-  it("ideas are the templates not yet the user's or suggested, and All opens the template menu", async () => {
+  it("ideas are the templates that fit the user's apps, not yet theirs or suggested, each with what it uses", async () => {
     const replies = routine({ id: "own-replies", name: "Replies I owe" });
-    const prep: RoutineSuggestion = { ...PIPELINE, id: "s-prep", name: "Meeting prep" };
-    const { user } = await openRoutines(new FakeRoutines([replies, ...BUILT_INS], [prep]));
+    const prep: RoutineSuggestion = { ...PIPELINE, id: "meeting-prep", name: "Meeting prep" };
+    const { user } = await openRoutines(
+      new FakeRoutines([replies, ...BUILT_INS], [prep], TEMPLATES),
+    );
     const ideas = await screen.findByRole("region", { name: "Ideas that fit your apps" });
+    // Pipeline recap and Deals gone quiet need a CRM, which isn't connected.
     expect(
       within(ideas)
         .getAllByRole("listitem")
         .map((item) => item.querySelector(".font-medium")?.textContent),
-    ).toEqual(["Week ahead", "Pipeline recap", "Deals gone quiet", "Customer check-ins"]);
-    await user.click(within(ideas).getByRole("button", { name: /^Pipeline recap/ }));
+    ).toEqual(["Week ahead", "Customer check-ins", "Overnight prospecting", "Account news"]);
+    expect(within(ideas).getByRole("button", { name: /^Week ahead/ })).toHaveTextContent(
+      "Uses Calendar, Gmail",
+    );
+    expect(within(ideas).getByRole("button", { name: /^Account news/ })).not.toHaveTextContent(
+      "Uses",
+    );
+    await user.click(within(ideas).getByRole("button", { name: /^Customer check-ins/ }));
     expect(await screen.findByRole("dialog", { name: "New routine" })).toBeInTheDocument();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
     await user.click(within(ideas).getByRole("button", { name: "All 10" }));
@@ -473,7 +482,9 @@ describe("Routines", () => {
       subjects: [{ name: "Dana Whitfield", page: "people/dana-whitfield.md" }],
       figure: { book: "grow", amount_cents: 4_800_000, currency: "USD" },
     };
-    const { user } = await openRoutines(new FakeRoutines([MARKET, ...BUILT_INS], [replies]));
+    const { user } = await openRoutines(
+      new FakeRoutines([MARKET, ...BUILT_INS], [replies], TEMPLATES),
+    );
     await user.click(await screen.findByRole("button", { name: "Make the routine" }));
     const sheet = await screen.findByRole("dialog", { name: "New routine" });
     await user.click(within(sheet).getByRole("tab", { name: "Templates" }));
@@ -481,7 +492,7 @@ describe("Routines", () => {
     const owed = within(list).getByRole("button", { name: /^Replies I owe/ });
     expect(owed).toHaveTextContent("Dana Whitfield and Omar Reyes are waiting on your reply.");
     expect(within(list).getByRole("button", { name: /^Meeting prep/ })).toHaveTextContent(
-      "Weekdays at 8 am, a brief on each meeting with people outside your company: who they are, where things stand, what to ask.",
+      "Weekdays at 8 am, a brief on each meeting with people outside your company.",
     );
   });
 

@@ -4,12 +4,19 @@
 import { answerOf } from "../../shared/engine-client";
 import { EngineError, type EngineClient } from "../../shared/engine-client";
 import type { Reads } from "./source-map";
-import { type Routine, RoutineRefusal, eventSaid, triggerSaid } from "./routines";
+import {
+  type Routine,
+  RoutineRefusal,
+  type RoutineSuggestion,
+  eventSaid,
+  triggerSaid,
+} from "./routines";
 import { monthWorths } from "./engine-worth";
 import { isBrief } from "./executions";
 import type {
   RoutineReadResult,
   RoutineRunWords,
+  RoutineSuggestionView,
   RoutineView,
   TaskView,
 } from "../../contract/generated";
@@ -102,6 +109,22 @@ function routineOf(r: RoutineView): Routine {
     ].sort((a, b) => b.at.localeCompare(a.at)),
   };
 }
+
+/** A routine Atlas suggests, as the page shows it. */
+const suggestionOf = (s: RoutineSuggestionView): RoutineSuggestion => ({
+  id: s.id,
+  area: s.area,
+  name: s.name,
+  what: s.what,
+  cadence: s.cadence,
+  evidence: s.evidence,
+  turnsOn: s.turns_on ?? null,
+  subjects: s.subjects ?? [],
+  figure: s.figure ?? null,
+  instruction: s.instruction ?? null,
+  schedule: s.schedule ?? null,
+  next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
+});
 
 /** A sentence as Atlas read it into a routine, for New routine. */
 function readingOf(result: RoutineReadResult) {
@@ -200,19 +223,16 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         throw new Error("Atlas could not restore the routine.");
     },
     routineSuggestions: async () =>
-      (await engine.request("routine.suggestions", {})).suggestions.map((s) => ({
-        id: s.id,
-        area: s.area,
-        name: s.name,
-        what: s.what,
-        cadence: s.cadence,
-        evidence: s.evidence,
-        turnsOn: s.turns_on ?? null,
-        subjects: s.subjects ?? [],
-        figure: s.figure ?? null,
-        instruction: s.instruction ?? null,
-        schedule: s.schedule ?? null,
-        next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
+      (await engine.request("routine.suggestions", {})).suggestions.map(suggestionOf),
+    routineTemplates: async () =>
+      (await engine.request("routine.templates", {})).templates.map((t) => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        sentence: t.instruction,
+        fits: t.fits,
+        uses: t.uses ?? null,
+        suggestion: t.suggestion ? suggestionOf(t.suggestion) : null,
       })),
     addSuggestion: async (id, changed) => {
       await inWords(

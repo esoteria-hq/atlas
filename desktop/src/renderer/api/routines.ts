@@ -143,6 +143,23 @@ export interface RoutineSuggestion {
   next?: string | null;
 }
 
+/** A routine to start from, as Atlas lists them for the say box's + menu and chips, New routine's
+ * Templates and Ideas that fit your apps. */
+export interface RoutineTemplate {
+  id: string;
+  name: string;
+  /** When it runs and what you get, in under three lines. */
+  description: string;
+  /** The sentence New routine opens with, when it runs said in front. */
+  sentence: string;
+  /** Every app it needs is connected. */
+  fits: boolean;
+  /** The apps it uses in the user's words ("Calendar, Gmail"); null when it needs none. */
+  uses: string | null;
+  /** Atlas's suggestion of the same routine, while its evidence holds. */
+  suggestion: RoutineSuggestion | null;
+}
+
 /** A suggestion as the user changed it first in New routine: what Add saves in its place. */
 export interface SuggestionChanges {
   name: string;
@@ -208,6 +225,7 @@ export const ENDED_WORDS: Record<RoutineEnd, { word: string; line: string }> = {
 /** The routines' reads, for what changes them to read again. */
 export const ROUTINES_KEY = ["routines"] as const;
 export const SUGGESTIONS_KEY = ["routine-suggestions"] as const;
+export const TEMPLATES_KEY = ["routine-templates"] as const;
 
 /** Whether a run is queued or going, so the page looks for it to land: live 2026-11-03 a Run
  * now's row read "queued" until the user left the page and came back. */
@@ -275,6 +293,18 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
   queryOptions({
     queryKey: SUGGESTIONS_KEY,
     queryFn: () => sources.routineSuggestions(),
+    ...kept,
+  });
+
+/** The templates Atlas lists; none from an Atlas that lists none. */
+export function useRoutineTemplates() {
+  return useQuery(routineTemplatesQuery(useSources()));
+}
+
+export const routineTemplatesQuery = (sources: Pick<AtlasSources, "routineTemplates">) =>
+  queryOptions({
+    queryKey: TEMPLATES_KEY,
+    queryFn: async () => (await sources.routineTemplates?.()) ?? [],
     ...kept,
   });
 

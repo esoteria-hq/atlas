@@ -1,10 +1,10 @@
 // Where a routine starts on Routines (the approved design, 2026-12-06): a box to say one, with a +
-// key whose menu lists the templates and a send key, four Start from chips under it, and Ideas that
-// fit your apps. Each opens New routine on its words for Atlas to read: what the user typed, or the
-// template's sentence under its own name.
+// key whose menu lists the templates Atlas has and a send key, four Start from chips under it, and
+// Ideas that fit your apps. Each opens New routine on its words for Atlas to read: what the user
+// typed, or the template's sentence under its own name.
 import { type FormEvent, useState } from "react";
-import type { Routine, RoutineSuggestion } from "../../api/routines";
-import { Icon } from "../../components/icon";
+import type { Routine, RoutineTemplate } from "../../api/routines";
+import { Icon, type IconName } from "../../components/icon";
 import { Section } from "../../components/page";
 import { Button, buttonVariants } from "../../components/ui/button";
 import {
@@ -14,7 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { ROVING_ROW } from "../../components/use-roving-list";
-import { type RoutineTemplate, TEMPLATES } from "./routine-templates";
 import { PAGE_WORDS, allOf } from "./routine-words";
 
 /** How many templates stand under the box as chips. */
@@ -22,25 +21,41 @@ const CHIPS = 4;
 /** How many ideas the page shows before All opens the rest. */
 const IDEAS = 4;
 
-/** The templates the page offers as ideas: those not already one of the user's routines or
- * suggested by Atlas under the same name. */
+/** Each template's mark on the chips and ideas, by its id: the engine sends none. */
+const MARKS: Readonly<Record<string, IconName>> = {
+  "replies-i-owe": "mail",
+  "meeting-prep": "cal",
+  "week-ahead": "list",
+  "pipeline-recap": "trend",
+  "deals-gone-quiet": "trend",
+  "customer-check-ins": "people",
+  "overnight-prospecting": "target",
+  "account-news": "eye",
+  "manager-one-on-one-prep": "people",
+  "companies-to-contact": "sales",
+};
+const markOf = (t: RoutineTemplate): IconName => MARKS[t.id] ?? "repeat";
+
+/** The templates the page offers as ideas: those whose apps are connected, not already one of
+ * the user's routines (by name, which a picked template keeps) nor live as Atlas's suggestion. */
 export function ideasFrom(
   templates: readonly RoutineTemplate[],
   mine: readonly Pick<Routine, "name">[],
-  suggested: readonly Pick<RoutineSuggestion, "name">[],
 ): RoutineTemplate[] {
-  const taken = new Set([...mine, ...suggested].map((one) => one.name.toLowerCase()));
-  return templates.filter((t) => !taken.has(t.name.toLowerCase()));
+  const taken = new Set(mine.map((one) => one.name.toLowerCase()));
+  return templates.filter((t) => t.fits && !t.suggestion && !taken.has(t.name.toLowerCase()));
 }
 
 /** The box, its + menu and its chips. `menu` is whether the template menu is open, which the
  * ideas' All key opens too. */
 export function SayBox({
+  templates,
   menu,
   onMenu,
   onSay,
   onPick,
 }: {
+  templates: readonly RoutineTemplate[];
   menu: boolean;
   onMenu: (open: boolean) => void;
   onSay: (sentence: string) => void;
@@ -75,7 +90,7 @@ export function SayBox({
             <span className="px-2.5 pt-1.5 pb-1 text-faint font-medium text-ink-3">
               {PAGE_WORDS.startFrom}
             </span>
-            {TEMPLATES.map((t) => (
+            {templates.map((t) => (
               <DropdownMenuItem
                 key={t.name}
                 onSelect={() => onPick(t)}
@@ -99,18 +114,20 @@ export function SayBox({
           <Icon name="up" />
         </Button>
       </form>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-0.5 text-meta text-ink-3">{PAGE_WORDS.startFrom}</span>
-        {TEMPLATES.slice(0, CHIPS).map((t) => (
-          <Button key={t.name} type="button" size="sm" onClick={() => onPick(t)}>
-            <Icon name={t.icon} size="s" />
-            {t.name}
+      {templates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-0.5 text-meta text-ink-3">{PAGE_WORDS.startFrom}</span>
+          {templates.slice(0, CHIPS).map((t) => (
+            <Button key={t.id} type="button" size="sm" onClick={() => onPick(t)}>
+              <Icon name={markOf(t)} size="s" />
+              {t.name}
+            </Button>
+          ))}
+          <Button type="button" variant="ghost" size="sm" onClick={() => onMenu(true)}>
+            {allOf(templates.length)}
           </Button>
-        ))}
-        <Button type="button" variant="ghost" size="sm" onClick={() => onMenu(true)}>
-          {allOf(TEMPLATES.length)}
-        </Button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -118,10 +135,13 @@ export function SayBox({
 /** Templates that fit, each a tile that opens New routine on it; none drawn when none is left. */
 export function Ideas({
   ideas,
+  all,
   onPick,
   onAll,
 }: {
   ideas: readonly RoutineTemplate[];
+  /** How many templates the menu All opens lists. */
+  all: number;
   onPick: (template: RoutineTemplate) => void;
   onAll: () => void;
 }) {
@@ -131,13 +151,13 @@ export function Ideas({
       label={PAGE_WORDS.ideas}
       right={
         <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={onAll}>
-          {allOf(TEMPLATES.length)}
+          {allOf(all)}
         </Button>
       }
     >
       <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5 p-0">
         {ideas.slice(0, IDEAS).map((t) => (
-          <li key={t.name} className="flex">
+          <li key={t.id} className="flex">
             <button
               data-raw="tile"
               type="button"
@@ -146,10 +166,11 @@ export function Ideas({
               className="flex flex-1 flex-col gap-1.5 rounded-[14px] bg-paper-2 px-4 py-3.5 text-left shadow-(--shadow-card) transition-shadow hover:shadow-(--shadow-raise)"
             >
               <span className="flex items-center gap-2">
-                <Icon name={t.icon} size="s" className="text-ink-3" />
+                <Icon name={markOf(t)} size="s" className="text-ink-3" />
                 <span className="text-body font-medium text-ink">{t.name}</span>
               </span>
               <span className="text-meta text-ink-3">{t.description}</span>
+              {t.uses && <span className="text-faint text-ink-3">Uses {t.uses}</span>}
             </button>
           </li>
         ))}

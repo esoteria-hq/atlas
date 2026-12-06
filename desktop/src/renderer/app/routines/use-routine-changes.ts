@@ -16,6 +16,7 @@ import {
   type RoutineToSave,
   type RunAnswer,
   SUGGESTIONS_KEY,
+  TEMPLATES_KEY,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
 import { type AtlasSources, useSources } from "../../api/sources";
@@ -44,6 +45,7 @@ function useReread() {
     await Promise.all([
       queries.invalidateQueries({ queryKey: ROUTINES_KEY }),
       queries.invalidateQueries({ queryKey: SUGGESTIONS_KEY }),
+      queries.invalidateQueries({ queryKey: TEMPLATES_KEY }),
       queries.invalidateQueries({ queryKey: SETTINGS_KEY }),
     ]);
   };

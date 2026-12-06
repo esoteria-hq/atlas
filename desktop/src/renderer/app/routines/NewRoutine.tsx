@@ -7,10 +7,11 @@ import { clearSetupDraft, type SetupSeed, useSetupDraft } from "../../store/rout
 import {
   type Routine,
   type RoutineSuggestion,
+  type RoutineTemplate,
   type RoutineToSave,
   endsSaid,
   filtersSaid,
-  useRoutineSuggestions,
+  useRoutineTemplates,
   watchingSaid,
 } from "../../api/routines";
 import { AskFrame } from "../../components/ask-frame";
@@ -23,7 +24,6 @@ import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { LIST, Named, ROW } from "./RoutineRows";
-import { type RoutineTemplate, TEMPLATES } from "./routine-templates";
 import { cadenceOf, suggestionReading, suggestionSentence } from "./routine-words";
 import { useRoutineReading } from "./use-routine-reading";
 import { Facts } from "../person";
@@ -331,14 +331,14 @@ function Reading({
   );
 }
 
-/** The templates, each by its short description, or by what Atlas saw while it suggests the
- * routine of that name; picking one fills its whole sentence for Atlas to read. */
+/** The templates Atlas lists, each by its short description, or by what Atlas saw while it
+ * suggests that routine; picking one fills its whole sentence for Atlas to read. */
 function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) {
-  const seen = new Map(useRoutineSuggestions().data?.map((s) => [s.name, s.evidence]));
+  const templates = useRoutineTemplates().data ?? [];
   return (
     <ul aria-label="Templates" className={LIST}>
-      {TEMPLATES.map((template) => (
-        <li key={template.name}>
+      {templates.map((template) => (
+        <li key={template.id}>
           <button
             data-raw="row"
             type="button"
@@ -346,7 +346,9 @@ function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) 
             className={`${ROW} w-full text-left [@media(hover:hover)]:hover:bg-paper-3`}
           >
             <Mark icon="repeat" />
-            <Named name={template.name}>{seen.get(template.name) ?? template.description}</Named>
+            <Named name={template.name}>
+              {template.suggestion?.evidence ?? template.description}
+            </Named>
             <Icon name="right" size="s" />
           </button>
         </li>

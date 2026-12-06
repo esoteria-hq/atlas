@@ -1,9 +1,8 @@
-"""Routines to start from: each says in front when its schedule runs, and one Atlas also
-suggests goes by that suggestion's name."""
+"""Routines to start from: each says in front when its schedule runs and ends on who gets the
+result and what happens when nothing is new, the list says it in a line or two, and one Atlas
+also suggests goes by that suggestion's name."""
 
-import json
 import re
-from pathlib import Path
 
 from atlas.store.routine_suggestions import CATALOGUE
 from atlas.store.routine_templates import TEMPLATES
@@ -43,25 +42,19 @@ def test_a_template_atlas_also_suggests_goes_by_the_suggestions_name() -> None:
     assert all(suggested[t.id] == t.name for t in TEMPLATES if t.id in suggested)
 
 
-def desktop_templates() -> dict[str, tuple[str, str]]:
-    """The desktop's own copy, each name to its description and sentence."""
-    source = (
-        Path(__file__).resolve().parents[2]
-        / "desktop/src/renderer/app/routines/routine-templates.ts"
-    ).read_text()
-    literal = r'"(?:[^"\\]|\\.)*"'
-    template = (
-        rf"name: ({literal}),\s*description:\s*({literal}),\s*sentence:\s*((?:{literal}\s*\+?\s*)+)"
-    )
-    return {
-        json.loads(name): (
-            json.loads(description),
-            "".join(json.loads(part) for part in re.findall(literal, sentence)),
-        )
-        for name, description, sentence in re.findall(template, source)
-    }
+def test_each_template_ends_saying_who_gets_the_result_and_what_happens_when_nothing_is_new() -> (
+    None
+):
+    for t in TEMPLATES:
+        delivered, nothing_new = re.split(r"(?<=\.) ", " ".join(t.instruction.split()))[-2:]
+        assert re.search(r" comes? to me as this routine's result", delivered), t.id
+        assert re.fullmatch(
+            r"When .+, (finish quietly without telling me|send me one line saying so)\.",
+            nothing_new,
+        ), t.id
 
 
-def test_the_desktops_copy_says_each_template_as_the_engine_does() -> None:
-    """Until the composer reads routine.templates and its copy goes."""
-    assert desktop_templates() == {t.name: (t.description, t.instruction) for t in TEMPLATES}
+def test_the_list_says_each_in_a_line_or_two_never_its_instruction() -> None:
+    for t in TEMPLATES:
+        assert 0 < len(t.description) < 150, t.id
+        assert len(t.instruction) > len(t.description), t.id
