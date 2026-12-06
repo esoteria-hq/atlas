@@ -1,6 +1,6 @@
-// The Rolodex, the Calendar and What Atlas did (with Home's Results, read from the same Trail) are
-// pages the engine follows (pages.changed): read once, then only when the engine names them, so
-// opening one never asks again and nothing reads them on a timer. An engine from before it named
+// The Rolodex, the Calendar, What Atlas did (with Home's Results, read from the same Trail) and
+// Routines' Coming up are pages the engine follows (pages.changed): read once, then only when the
+// engine names them, so opening one never asks again and nothing reads them on a timer. An engine from before it named
 // them leaves them read as they always were.
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -25,6 +25,7 @@ const PAGES = [
   ["rolodex", "Rolodex", "rolodex.pages"],
   ["calendar", "Calendar", "calendar.list"],
   ["trail", "What Atlas did", "trail.list"],
+  ["upcoming", "Routines", "routine.upcoming"],
 ] as const satisfies readonly (readonly [ChangedPage, string, string])[];
 
 /** A window open on `place` and every read it asks for on opening, done. */
