@@ -35,6 +35,7 @@ import { jobBoxProfile } from "../coding-jobs/box";
 import { linuxJobBox } from "../coding-jobs/linux-box";
 import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
+import { savedFiles } from "../coding-jobs/saved-files";
 import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
 import {
   computerName,
@@ -215,6 +216,7 @@ export async function startDeviceLine({
     home,
     anywhere,
     helper,
+    process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined,
   );
   const route = startMacRoute({
     read: () => device.macRoute,

@@ -27,8 +27,8 @@ const MOST_ARTIFACTS = 12;
 /** The limits on an attachment, and on a video. */
 const EACH_BYTES = 25_000_000;
 const VIDEO_BYTES = 15_000_000;
-const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
-const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
+export const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
+export const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
 
 /** How far the job got: its change counts against `start` and the screenshots and recordings it
  * saved (those `summary` names once it ended, every one so far without one). */
