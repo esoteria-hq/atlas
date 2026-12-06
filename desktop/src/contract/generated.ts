@@ -888,7 +888,7 @@ export interface ApprovalCard {
   execution_id?: string | null;
   own_work?: boolean;
   ends?: CardEnd | null;
-  place?: CardPlace;
+  place: CardPlace;
   kind: ApprovalKind;
   account: string;
   summary: string;
@@ -931,7 +931,7 @@ export interface ApprovalCard {
   draft_rule_outcome?: DraftRuleOutcome | null;
   allowed_recipient_outcome?: AllowedRecipientOutcome | null;
   value?: Worth | null;
-  category?: ProductivityCategory;
+  category: ProductivityCategory;
   category_reason?: string;
   about?: CardAbout | null;
   proposed_at: number;
@@ -2213,7 +2213,7 @@ export interface AskedQuestion {
   allow_custom?: boolean;
   dismiss_on_move_on?: boolean;
   option_details?: { [key: string]: QuestionOptionDetails };
-  presentation?: QuestionPresentation;
+  presentation: QuestionPresentation;
 }
 
 /** Atlas asked the rep back (1 to 3 questions) and its run ends; the rep's answer is their */
@@ -2262,9 +2262,9 @@ export interface ComputerUpdatePayload {
   page_title?: string | null;
   page_url?: string | null;
   task_id?: string | null;
-  route?: BrowsingRoute;
-  held_by?: HeldBy;
-  lifecycle?: ComputerLifecycle;
+  route: BrowsingRoute;
+  held_by: HeldBy;
+  lifecycle: ComputerLifecycle;
   browser?: BrowserPlace;
 }
 
@@ -2317,7 +2317,7 @@ export interface ScreenHandBackParams {
   session_id?: string | null;
   task_id?: string | null;
   continue_session?: boolean;
-  ending: "done" | "skipped" | "closed";
+  ending?: "done" | "skipped" | "closed";
   ask?: string | null;
 }
 
@@ -2359,7 +2359,7 @@ export interface ScreenControlResult {
   holder: ScreenHolder;
   message_id?: number | null;
   task_id?: string | null;
-  continuation?: ScreenContinuation;
+  continuation: ScreenContinuation;
 }
 
 // atlas.api.contracts.connect_cards: The Connect card on the wire: in a chat, Atlas asks the user to connect
@@ -3727,7 +3727,7 @@ export interface ExecutionCard {
   routine_id: string | null;
   origin: ExecutionOrigin;
   status_card?: boolean;
-  category?: ProductivityCategory;
+  category: ProductivityCategory;
   category_reason?: string;
   evidence?: string[];
   communication?: string | null;
@@ -4587,7 +4587,7 @@ export type CodingWire = "responses" | "messages";
 export interface CodingRelay {
   base_url: string;
   token: string;
-  wire?: CodingWire;
+  wire: CodingWire;
 }
 
 /** A file handed to the job with a launch or follow-up: put in its repository's `uploads/`, */
@@ -4619,7 +4619,7 @@ export interface CodingStartParams {
 export interface CodingReplyParams {
   job_id: JobId;
   prompt: string;
-  mode?: MacReplyMode;
+  mode: MacReplyMode;
   relay?: CodingRelay | null;
   attachments?: CodingAttachment[];
   secrets?: NamedSecrets;
@@ -5113,8 +5113,8 @@ export interface Meeting {
   briefs_enabled?: boolean;
   brief_id?: string | null;
   write_up_id?: string | null;
-  brief_state?: MeetingBriefState;
-  write_up_state?: MeetingBriefState;
+  brief_state: MeetingBriefState;
+  write_up_state: MeetingBriefState;
   transcript_state: "absent" | "pending" | "transcribing" | "ready" | "failed";
   unwritten?: WhyMeetingUnwritten | null;
 }
@@ -5780,7 +5780,7 @@ export interface ModelHealthResult {
   problem: string | null;
   since: number | null;
   allowance_used?: boolean;
-  fix?: ModelFix;
+  fix: ModelFix;
 }
 
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods (model_key.get, .models,
