@@ -49,7 +49,7 @@ import { alertsEdge } from "../preload/edges/alerts";
 import { mainWindowEdge } from "../preload/edges/main-window";
 import { keysEdge } from "../preload/edges/keys";
 import { answerAccount } from "./account";
-import { answerConnection, readConnection } from "./connection";
+import { answerConnection, readConnection, signInServer } from "./connection";
 import { NO_DEVICE_LINE, startDeviceLine } from "./device";
 import { type Glances, type MoveEvent, answerGlanceHolds, startGlances } from "./glances";
 import type { AccountsLine } from "./glances/app-accounts";
@@ -120,7 +120,7 @@ if (!packageSmoke()) {
   const log = startLogFile();
   keepMainAlive(process, (line) => console.error(line));
   app.on("web-contents-created", (_event, contents) => logWindow(log, contents));
-  guardEveryWindow();
+  guardEveryWindow(() => signInServer());
   // Electron keys its one-instance lock on userData, so a test profile gets a lock of its own.
   if (process.env["ATLAS_HOME"]) app.setPath("userData", join(atlasHome(), "desktop-data"));
   if (app.requestSingleInstanceLock()) startAtlas();

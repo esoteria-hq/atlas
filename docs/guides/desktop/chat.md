@@ -384,7 +384,8 @@ Atlas's pins, progress panel and cost quote are gone.
   shows a link's words until its address arrives, so it never changes look at the end
   (`components/markdown.tsx`, old Atlas's answer face in `markdown.css`, which documents share): raw HTML skipped, images
   shown as links, links opened in the user's browser by main (`main/window-guards.ts`). The CSP
-  lets the renderer reach `ws:`/`wss:` and nothing else outside. A link to a place in the app
+  lets the renderer reach nothing outside but sockets, which main narrows as the page loads to the
+  engine client.json names and this computer's (`main/window-guards.ts`). A link to a place in the app
   (`#atlas/<page>[/<row>]` or `#atlas/settings/<section>[/<row>]`, as the engine's app map gives
   them) opens that page or Settings section in the main window instead
   (`app/session/place-links.ts`, through `ReplyWords.tsx`), scrolled to the row and marked while it

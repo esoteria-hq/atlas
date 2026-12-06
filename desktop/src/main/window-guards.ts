@@ -5,12 +5,45 @@ import { isAppPage } from "./app-page";
 import { isOutsideLink } from "./links";
 import { SEALED_SCHEME } from "./sealed-pages";
 
-/** Guard every window made from now on, as Electron makes its page. */
-export function guardEveryWindow(): void {
+/** Guard every window made from now on, as Electron makes its page. `server` is the engine's
+ * address as client.json names it now. */
+export function guardEveryWindow(server: () => string): void {
   app.on("web-contents-created", (_event, contents) => {
     keepNavigationInside(contents);
     allowOnlyTheMic(contents.session);
+    limitSockets(contents.session, server);
   });
+}
+
+/** index.html lets the page open a socket to any host, since the user chooses the engine's address.
+ * As the page loads, main narrows that to the engine `server` names and this computer's, where a
+ * first launch sets one up while the page is open; a header's policy and the page's both hold. */
+function limitSockets(session: Session, server: () => string): void {
+  session.webRequest.onHeadersReceived((details, callback) => {
+    if (details.resourceType !== "mainFrame" || !isAppPage(details.url)) {
+      callback({});
+      return;
+    }
+    const engine = socketOrigin(server());
+    const sockets = ["'self'", ...(engine ? [engine] : []), "ws://127.0.0.1:*", "ws://localhost:*"];
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        "Content-Security-Policy": [`connect-src ${sockets.join(" ")}`],
+      },
+    });
+  });
+}
+
+/** The ws: or wss: origin of the engine at the http: or https: address `server`. */
+function socketOrigin(server: string): string | null {
+  try {
+    const url = new URL(server);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`;
+  } catch {
+    return null;
+  }
 }
 
 function keepNavigationInside(contents: WebContents): void {
