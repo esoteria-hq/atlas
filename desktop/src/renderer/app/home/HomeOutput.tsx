@@ -31,6 +31,7 @@ import { findingRead, foundToday, readFinding } from "../../store/found-today";
 import type { ExecutionCard, SeenCard } from "../../../contract/generated";
 import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { clockOf, daysFrom, shortWhenOf } from "../../lib/time";
 import { bringOpenedIntoView } from "../shell/open-in-view";
@@ -177,6 +178,7 @@ export function HomeOutput() {
   );
   const count = returning ? earlier.length : lines.length + (brief ? 1 : 0);
   const reads = [documents, cards, unseen, todays];
+  const outOfDate = useOutOfDate(reads);
   const loading = count === 0 && reads.some((read) => read.isPending);
   const failed = count === 0 && !loading && reads.some((read) => read.isError);
   const stands = count > 0 ? "some" : loading ? "reading" : failed ? "failed" : "empty";
@@ -275,6 +277,7 @@ export function HomeOutput() {
           )}
         </HomeRows>
       )}
+      {outOfDate && <OutOfDateNote />}
     </HomeSection>
   );
 }

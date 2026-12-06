@@ -7,6 +7,7 @@ import type { RpcMethod } from "../../src/contract/generated";
 import { NO_STARTERS } from "../../src/renderer/api/starters";
 import { eventually } from "./eventually";
 import type { Handler } from "./fake-approval-cards-engine";
+import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { FakeAccount } from "./fake-bridge";
@@ -201,6 +202,29 @@ it("Settings' Your plan says it may be out of date once its reads keep failing",
   expect(section).toHaveTextContent("Free from Esoteria.");
   account.planFails = false;
   await pass(5 * 60_000 + 1_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
+it("Home's Today says it may be out of date once the cards' reads keep failing", async () => {
+  const engine = new FakeEngine();
+  atlasWork(engine, "globex", {
+    title: "Globex renewed for another year",
+    communication: "Nothing new was asked; the renewal stands as it was.",
+    own_work: true,
+  });
+  await openMainWindow({ engine });
+  const today = await screen.findByRole("region", { name: "Today" });
+  await within(today).findByText("Globex renewed for another year");
+  const back = failing(engine, "execution.list");
+  await pass(25_000);
+  expect(note()).not.toBeInTheDocument();
+  await pass(10_000);
+  await eventually(() =>
+    expect(within(today).getByRole("status", { name: "Out of date" })).toBeInTheDocument(),
+  );
+  expect(today).toHaveTextContent("Globex renewed for another year");
+  back();
+  await pass(3_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());
 });
 
