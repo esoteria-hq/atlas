@@ -1,9 +1,9 @@
-// A researched figure (the financial engine's) read as a figure's line is designed (a receipt's;
-// a card shows the figure as its tag, a label; how it was worked out is under the card's Details,
+// A researched figure (the financial engine's) read as a figure's line is designed (a receipt's; a
+// card shows the figure as its tag, a label; how it was worked out is under the card's Details,
 // FigureSource.tsx, R131): the amount, its book and what the money is for ("$14,000 Grow ·
 // Contoso's Q1 expansion"), How? opening how it was worked out, where its numbers came from, what
-// it assumes, when it counts, how sure Atlas is and its history. With no figure Atlas can stand
-// behind, the line is Answer, grey and alone
+// it assumes, when it counts, how sure Atlas is and its history.
+// With no figure Atlas can stand behind, the line is Answer, grey and alone
 // (docs/adr/2026-10-18-grow-and-save-show-only-beside-a-figure.md).
 import { type ReactNode, useRef, useState } from "react";
 import type { FinancialView } from "../../../contract/generated";
