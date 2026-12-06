@@ -7424,6 +7424,7 @@ export interface UpcomingDay {
 export interface RoutineUpcomingResult {
   timezone: string;
   days: UpcomingDay[];
+  calendar_unread?: boolean;
 }
 
 /** The user's routines changed (one saved, switched, stuck or fixed, or a run of one started or */

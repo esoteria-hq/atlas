@@ -45,12 +45,11 @@ async def upcoming(
     today = now.astimezone(zone).date()
     end = datetime.combine(today + timedelta(days=params.days), time(), zone)
     scheduled, more_of = _scheduled(database, now.timestamp(), end.timestamp(), zone)
-    found = [
-        *scheduled,
-        *_mornings(database, now, end),
-        *await _pre_briefs(Using(database, connection.accounts.providers, clock), now, end),
-    ]
-    return RoutineUpcomingResult(timezone=zone.key, days=_by_day(found, more_of, zone))
+    briefs = await _pre_briefs(Using(database, connection.accounts.providers, clock), now, end)
+    found = [*scheduled, *_mornings(database, now, end), *(briefs or [])]
+    return RoutineUpcomingResult(
+        timezone=zone.key, days=_by_day(found, more_of, zone), calendar_unread=briefs is None
+    )
 
 
 def _scheduled(
@@ -98,10 +97,10 @@ def _mornings(database: sqlite3.Connection, now: datetime, end: datetime) -> Ite
         day += timedelta(days=1)
 
 
-async def _pre_briefs(using: Using, now: datetime, end: datetime) -> list[UpcomingRun]:
+async def _pre_briefs(using: Using, now: datetime, end: datetime) -> list[UpcomingRun] | None:
     """Each meeting's brief that comes before `end`: read up to a day past it, as a meeting just
     after it may have its brief the day before. One whose time has come but isn't written yet is
-    being written now."""
+    being written now. None when the selected calendar couldn't be read."""
     database = using.database
     routine = routines.find(database, "brief:pre")
     if routine is None or not routine.enabled or routine.deleted:
@@ -111,6 +110,8 @@ async def _pre_briefs(using: Using, now: datetime, end: datetime) -> list[Upcomi
         CalendarListParams(start=now, end=end + timedelta(seconds=FIRST_AHEAD)),
         include_retained=False,
     )
+    if listed.calendar_problem:
+        return None
     lead = config.brief_pre_lead()
     found: list[UpcomingRun] = []
     for meeting in listed.meetings:

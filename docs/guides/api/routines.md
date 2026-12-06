@@ -148,7 +148,9 @@ zone (`brief_delivery.morning_slot`, none while the zone is unknown); and each p
 one per meeting of the selected calendar, at the time the brief loop writes it
 (`brief_delivery.pre_brief_at`, the one rule both use: accepted, not all-day, not left out by
 which meetings get one, not briefed yet, at the user's `pre_lead`). Its calendar read runs a day
-past the last day, as a meeting just after may be briefed the day before. Each run names its
+past the last day, as a meeting just after may be briefed the day before; when that read fails,
+`calendar_unread` is true and no pre-meeting brief is listed, so Coming up says so rather than
+showing a week without briefs. Each run names its
 routine (`routine_id`, `name`) and its `kind` (`routine`, `morning`, `pre_meeting`), and a
 pre-meeting brief its `meeting` (`id`, `title`). A routine an app's event starts is left out: it
 has no time to put under a day, and its row on Routines already says when it runs. One routine

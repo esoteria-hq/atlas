@@ -206,6 +206,27 @@ def test_the_day_before_rule_briefs_a_first_outside_meeting_a_day_ahead_and_the_
     ], "a meeting just past the week whose brief comes the day before is still in it"
 
 
+def test_a_calendar_atlas_cant_read_is_said_and_its_briefs_are_not_guessed(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    rpc.call("brief.configure", {"morning": False})
+    calendar(
+        rpc,
+        browser,
+        fake_google,
+        meeting("Acme intro", datetime(2026, 10, 12, 10, 0, tzinfo=UTC), "priya@acme.com"),
+    )
+    assert rpc.call("routine.upcoming", {"days": 7})["calendar_unread"] is False
+
+    fake_google.revoke_sign_in(USER)
+    unread = rpc.call("routine.upcoming", {"days": 7})
+    rpc.call("brief.configure", {"pre": False})
+    briefs_off = rpc.call("routine.upcoming", {"days": 7})
+
+    assert (unread["calendar_unread"], runs(unread)) == (True, [])
+    assert briefs_off["calendar_unread"] is False, "with pre-meeting briefs off it isn't read"
+
+
 @pytest.mark.parametrize("days", [0, 15])
 def test_days_outside_one_to_fourteen_are_refused(rpc: Rpc, days: int) -> None:
     with pytest.raises(RpcError):

@@ -731,6 +731,8 @@ class RoutineUpcomingResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     timezone: str
     days: list[UpcomingDay]
+    # Pre-meeting briefs are on and the selected calendar couldn't be read, so none are listed.
+    calendar_unread: bool = False
 
 
 class RoutinesChangedPayload(BaseModel):
