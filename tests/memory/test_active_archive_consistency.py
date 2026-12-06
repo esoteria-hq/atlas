@@ -14,7 +14,7 @@ from atlas.memory.layout import Line
 from atlas.memory.store import MemoryRefused, MemoryStore, convert_old_files
 from atlas.memory.upkeep import Learning, apply
 from tests.memory.test_archived_memory import BOARD_RULES
-from tests.memory.test_review_regressions import AT, NOW, SAID, no_vault
+from tests.memory.test_review_regressions import AT, CLOCK, SAID, no_vault
 
 OLD = "Acme renews in May."
 NEW = "Acme renews in June."
@@ -86,7 +86,7 @@ def test_the_upkeep_does_not_add_a_fact_already_in_the_archive() -> None:
     said = replace(SAID, message_id="124", words="Reminder: Acme renews in May")
     fact = Learning("fact", "always", "add", OLD, "facts", None, said)
 
-    assert apply([fact], kept_out=no_vault, now=NOW) == ["known"]
+    assert apply([fact], kept_out=no_vault, clock=CLOCK) == ["known"]
     assert MemoryStore().entries("memory") == []
     assert archive.held() == [moved]
 
@@ -97,9 +97,9 @@ def test_the_upkeep_can_retire_an_archived_fact_but_not_from_older_words() -> No
     retirement = Learning("fact", "always", "retire", OLD, "facts", OLD, said)
     older = replace(retirement, said=replace(said, at=SAID.at.replace(day=30)))
 
-    assert apply([older], kept_out=no_vault, now=NOW) == ["left"]
+    assert apply([older], kept_out=no_vault, clock=CLOCK) == ["left"]
     assert archive.held() == [moved]
-    assert apply([retirement], kept_out=no_vault, now=NOW) == ["retired"]
+    assert apply([retirement], kept_out=no_vault, clock=CLOCK) == ["retired"]
     assert archive.held() == []
 
 
@@ -107,7 +107,7 @@ def test_an_old_archive_undo_cannot_restore_a_fact_that_has_been_updated() -> No
     moved = archived_fact()
     undo = rep_word.undo_of_archived(moved)
     update = Learning("fact", "always", "update", NEW, "facts", OLD, SAID)
-    assert apply([update], kept_out=no_vault, now=NOW) == ["updated"]
+    assert apply([update], kept_out=no_vault, clock=CLOCK) == ["updated"]
 
     with pytest.raises(MemoryRefused, match="changed"):
         rep_word.restore(undo, kept_out=no_vault, at=AT)
@@ -167,7 +167,7 @@ def test_an_archived_correction_to_an_already_active_fact_keeps_one_copy(writer:
     assert MemoryStore().add("memory", NEW)["success"]
     if writer == "upkeep":
         update = Learning("fact", "always", "update", NEW, "facts", OLD, SAID)
-        assert apply([update], kept_out=no_vault, now=NOW) == ["known"]
+        assert apply([update], kept_out=no_vault, clock=CLOCK) == ["known"]
     elif writer == "batch":
         assert MemoryStore().apply_batch(
             "memory", [{"action": "replace", "old_text": OLD, "content": NEW}]
@@ -217,7 +217,7 @@ def test_restart_finishes_a_correction_that_committed_before_its_log(
                 apply(
                     [Learning("fact", "always", "update", NEW, "facts", OLD, SAID)],
                     kept_out=no_vault,
-                    now=NOW,
+                    clock=CLOCK,
                 )
 
     convert_old_files()
@@ -250,7 +250,7 @@ def test_the_upkeep_retires_an_active_fact_as_it_retires_an_archived_one() -> No
     said = replace(SAID, message_id="124", words="Acme no longer renews in May")
     retirement = Learning("fact", "always", "retire", OLD, "facts", OLD, said)
 
-    assert apply([retirement], kept_out=no_vault, now=NOW) == ["retired"]
+    assert apply([retirement], kept_out=no_vault, clock=CLOCK) == ["retired"]
     assert MemoryStore().entries("memory") == []
 
 
@@ -270,7 +270,7 @@ def test_forget_finishes_a_committed_archive_replacement_before_purging_its_new_
         with pytest.raises(OSError):
             MemoryStore().replace("memory", OLD, correction)
 
-    forget.purge(forget.Forgetting((correction,)), now=NOW)
+    forget.purge(forget.Forgetting((correction,)), now=AT.timestamp())
     convert_old_files()
     assert MemoryStore().entries("memory") == []
     assert archive.held() == []
@@ -287,7 +287,7 @@ def test_a_new_answer_supersedes_the_archived_answer_to_the_same_selling_field(w
         assert MemoryStore().add("memory", new)["success"]
     else:
         fact = Learning("fact", "always", "add", new, "how_you_sell", None, SAID)
-        assert apply([fact], kept_out=no_vault, now=NOW) == ["updated"]
+        assert apply([fact], kept_out=no_vault, clock=CLOCK) == ["updated"]
     assert MemoryStore().entries("memory") == [new]
     assert archive.held() == []
 
@@ -302,7 +302,7 @@ def test_older_words_cannot_replace_a_newer_archived_selling_answer() -> None:
         "fact", "always", "add", "What we sell: Legacy software", "how_you_sell", None, earlier
     )
 
-    assert apply([fact], kept_out=no_vault, now=NOW) == ["left"]
+    assert apply([fact], kept_out=no_vault, clock=CLOCK) == ["left"]
     assert MemoryStore().entries("memory") == []
     assert archive.held() == [moved]
 
@@ -355,6 +355,6 @@ def test_upkeep_checks_newer_archived_evidence_even_when_it_can_replace_an_activ
     middle = replace(SAID, at=SAID.at.replace(day=30), message_id="125")
     fact = Learning("fact", "always", "add", "Who buys it: Clinics", "how_you_sell", None, middle)
 
-    assert apply([fact], kept_out=no_vault, now=NOW) == ["left"]
+    assert apply([fact], kept_out=no_vault, clock=CLOCK) == ["left"]
     assert MemoryStore().entries("memory") == [active]
     assert archive.held() == [moved]

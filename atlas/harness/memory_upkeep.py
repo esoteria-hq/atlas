@@ -277,7 +277,7 @@ class MemoryUpkeep:
         outcomes = upkeep.apply(
             [learning for _, learning in kept],
             kept_out=kept_out,
-            now=self._clock().timestamp(),
+            clock=self._clock,
             forgotten=self._forgotten,
         )
         logger.info(

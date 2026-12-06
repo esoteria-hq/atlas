@@ -8,6 +8,7 @@ from atlas.memory.daily import Said
 from atlas.memory.layout import Line
 from atlas.memory.store import MemoryStore, prompt_blocks
 from atlas.memory.upkeep import Kind, Learning, apply, may_change
+from tests.fakes.clock import MovableClock
 
 
 def no_vault(_: list[str]) -> None:
@@ -17,7 +18,7 @@ def no_vault(_: list[str]) -> None:
 KOLKATA = ZoneInfo("Asia/Kolkata")
 # When the user's changes in these tests happen: after every day `_said` gives.
 AT = datetime(2026, 11, 1, 12, tzinfo=KOLKATA)
-NOW = AT.timestamp()
+CLOCK = MovableClock(AT)
 
 
 def _said(words: str, message: int, day: int, *, inferred: bool = False) -> Said:
@@ -49,7 +50,7 @@ def test_the_users_correction_overwrites_a_line_atlas_inferred() -> None:
             )
         ],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     outcome = apply(
@@ -61,7 +62,7 @@ def test_the_users_correction_overwrites_a_line_atlas_inferred() -> None:
             )
         ],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     assert outcome == ["updated"]
@@ -72,7 +73,7 @@ def test_an_inference_never_overwrites_what_the_user_said_outright_even_when_new
     apply(
         [_learning("Sells mostly to hospitals", _said("we sell to hospitals", 1, 8))],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     outcome = apply(
@@ -84,7 +85,7 @@ def test_an_inference_never_overwrites_what_the_user_said_outright_even_when_new
             )
         ],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     assert outcome == ["left"]
@@ -95,13 +96,13 @@ def test_an_earlier_message_the_same_day_never_overwrites_a_later_one() -> None:
     apply(
         [_learning("Lives in Delhi", _said("I live in Delhi now", 7, 9))],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     outcome = apply(
         [_learning("Lives in Pune", _said("I'm in Pune", 5, 9), replaces="Lives in Delhi")],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     assert outcome == ["left"]
@@ -110,7 +111,7 @@ def test_an_earlier_message_the_same_day_never_overwrites_a_later_one() -> None:
 
 def test_the_same_day_is_ordered_by_the_time_each_was_said_whatever_its_source() -> None:
     edited = Said("what_atlas_knows", "Lives in Delhi", None, None, _at(9, 11))
-    apply([_learning("Lives in Delhi", edited)], kept_out=no_vault, now=NOW)
+    apply([_learning("Lives in Delhi", edited)], kept_out=no_vault, clock=CLOCK)
     chat = Said("chat", "I'm in Pune", "5", "s-1", _at(9, 10))
     sent = Said("email", "I'm in Pune", "msg-1a2b", None, _at(9, 9))
     noon = Said("email", "I've moved to Mumbai", "msg-3c4d", None, _at(9, 12))
@@ -122,7 +123,7 @@ def test_the_same_day_is_ordered_by_the_time_each_was_said_whatever_its_source()
             _learning("Lives in Mumbai", noon, replaces="Lives in Delhi"),
         ],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     assert outcomes == ["left", "left", "updated"]
@@ -141,12 +142,12 @@ def test_a_line_whose_evidence_holds_no_time_is_still_ordered_by_its_message() -
 
 def test_a_new_value_of_a_one_line_field_updates_it_under_the_same_rule() -> None:
     name = Learning("about_user", "always", "add", "Rowan", "name", None, _said("I'm Rowan", 1, 8))
-    apply([name], kept_out=no_vault, now=NOW)
+    apply([name], kept_out=no_vault, clock=CLOCK)
 
     newer = Learning("about_user", "always", "add", "Viv", "name", None, _said("I'm Viv", 2, 9))
     older = Learning("about_user", "always", "add", "V.", "name", None, _said("V.", 1, 7))
 
-    assert apply([newer, older], kept_out=no_vault, now=NOW) == ["updated", "left"]
+    assert apply([newer, older], kept_out=no_vault, clock=CLOCK) == ["updated", "left"]
     assert MemoryStore().entries("user") == ["Name: Viv"]
 
 
@@ -158,7 +159,7 @@ def test_the_prompt_says_a_line_was_inferred() -> None:
             )
         ],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     [block] = prompt_blocks()
@@ -173,7 +174,7 @@ def test_a_learning_on_something_the_user_forgot_is_kept_nowhere() -> None:
         learned = Learning(kind, "always", "add", "Priya is moving to Lisbon", "facts", None, said)
 
         outcome = apply(
-            [learned], forgotten=lambda text: "Lisbon" in text, kept_out=no_vault, now=NOW
+            [learned], forgotten=lambda text: "Lisbon" in text, kept_out=no_vault, clock=CLOCK
         )
 
         assert outcome == ["forgotten"]
@@ -191,13 +192,13 @@ def test_a_name_is_kept_only_when_the_user_stated_it() -> None:
             named("Dana", _said("sign the note from me as usual", 2, 9)),
         ],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
     assert outcome == ["refused", "refused"]
     assert MemoryStore().entries("user") == []
 
     assert apply(
-        [named("Dana", _said("Call me Dana from now on", 3, 9))], kept_out=no_vault, now=NOW
+        [named("Dana", _said("Call me Dana from now on", 3, 9))], kept_out=no_vault, clock=CLOCK
     ) == ["added"]
     assert MemoryStore().entries("user") == ["What to call them: Dana"]
 
@@ -207,13 +208,13 @@ def test_a_retirement_is_never_recalled_as_a_fact_the_user_just_said() -> None:
     apply(
         [Learning("fact", "always", "add", pro, "facts", None, _said("Pro is $50 a seat", 1, 9))],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
     dropped = _said("we dropped the Pro plan last week", 2, 12)
     retired = Learning("fact", "always", "retire", pro, "facts", pro, dropped)
 
-    assert apply([retired], kept_out=no_vault, now=NOW) == ["retired"]
-    assert apply([retired], kept_out=no_vault, now=NOW) == ["left"]
+    assert apply([retired], kept_out=no_vault, clock=CLOCK) == ["retired"]
+    assert apply([retired], kept_out=no_vault, clock=CLOCK) == ["left"]
 
     assert MemoryStore().entries("memory") == []
     recalled = learnings.search("Pro plan", 20, forgotten=lambda _: False)
@@ -233,7 +234,7 @@ def test_a_fact_goes_to_how_you_sell_only_when_its_line_starts_with_one_of_its_l
             fact("What we sell: payroll software", 2),
         ],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     assert outcome == ["added", "added"]
@@ -250,11 +251,13 @@ def test_words_said_later_change_a_line_though_the_users_time_zone_put_them_a_da
     in_delhi = Said(
         "chat", "I live in Delhi", "7", "s-1", datetime(2026, 11, 10, 0, 30, tzinfo=KOLKATA)
     )
-    apply([_learning("Lives in Delhi", in_delhi)], kept_out=no_vault, now=NOW)
+    apply([_learning("Lives in Delhi", in_delhi)], kept_out=no_vault, clock=CLOCK)
     in_pune = Said("chat", "I moved to Pune", "9", "s-1", datetime(2026, 11, 9, 21, tzinfo=LONDON))
 
     outcome = apply(
-        [_learning("Lives in Pune", in_pune, replaces="Lives in Delhi")], kept_out=no_vault, now=NOW
+        [_learning("Lives in Pune", in_pune, replaces="Lives in Delhi")],
+        kept_out=no_vault,
+        clock=CLOCK,
     )
 
     assert outcome == ["updated"]
@@ -265,14 +268,14 @@ def test_words_said_earlier_never_change_a_line_though_their_time_zone_put_them_
     None
 ):
     in_pune = Said("chat", "I moved to Pune", "9", "s-1", datetime(2026, 11, 9, 21, tzinfo=LONDON))
-    apply([_learning("Lives in Pune", in_pune)], kept_out=no_vault, now=NOW)
+    apply([_learning("Lives in Pune", in_pune)], kept_out=no_vault, clock=CLOCK)
     emailed = datetime(2026, 11, 10, 0, 30, tzinfo=KOLKATA)
     in_delhi = Said("email", "I live in Delhi", "msg-1a2b", None, emailed)
 
     outcome = apply(
         [_learning("Lives in Delhi", in_delhi, replaces="Lives in Pune")],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
 
     assert outcome == ["left"]
@@ -289,18 +292,18 @@ def test_a_line_the_user_removed_is_learned_again_only_from_what_they_say_after_
     apply(
         [_learning("Lives in Pune", _hours_from_now(-3, "I live in Pune now", 1))],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
     rep_word.remove_line("about", "Lives in Pune", kept_out=no_vault, at=AT)
     before = _learning("Is living in Pune", _hours_from_now(-2, "as I said, living in Pune", 2))
 
-    assert apply([before], kept_out=no_vault, now=NOW) == ["taken_out"]
+    assert apply([before], kept_out=no_vault, clock=CLOCK) == ["taken_out"]
     assert MemoryStore().entries("user") == []
     assert learnings.search("living", 20, forgotten=lambda _: False) == []
 
     again = _learning("Lives in Pune", _hours_from_now(1, "I do live in Pune", 3))
 
-    assert apply([again], kept_out=no_vault, now=NOW) == ["added"]
+    assert apply([again], kept_out=no_vault, clock=CLOCK) == ["added"]
     assert MemoryStore().entries("user") == ["Lives in Pune"]
 
 
@@ -308,7 +311,7 @@ def test_undo_of_the_users_remove_lets_the_upkeep_update_the_line_again() -> Non
     apply(
         [_learning("Lives in Delhi", _hours_from_now(-3, "I live in Delhi", 1))],
         kept_out=no_vault,
-        now=NOW,
+        clock=CLOCK,
     )
     undo = rep_word.remove_line("about", "Lives in Delhi", kept_out=no_vault, at=AT)
     assert undo is not None
@@ -317,11 +320,11 @@ def test_undo_of_the_users_remove_lets_the_upkeep_update_the_line_again() -> Non
         _hours_from_now(-2, "I moved to Pune", 2),
         replaces="Lives in Delhi",
     )
-    assert apply([moved], kept_out=no_vault, now=NOW) == ["taken_out"]
+    assert apply([moved], kept_out=no_vault, clock=CLOCK) == ["taken_out"]
 
     rep_word.restore(undo, kept_out=no_vault, at=AT)
 
-    assert apply([moved], kept_out=no_vault, now=NOW) == ["updated"]
+    assert apply([moved], kept_out=no_vault, clock=CLOCK) == ["updated"]
     assert MemoryStore().entries("user") == ["Lives in Pune since Nov 2026; Delhi before"]
 
 
@@ -337,7 +340,7 @@ def test_a_preference_that_says_only_how_much_atlas_brings_is_left_for_the_level
         _said("stop telling me about podcast invitations", 3, 3),
     )
 
-    assert apply([general, from_general_words, named], kept_out=no_vault, now=NOW) == [
+    assert apply([general, from_general_words, named], kept_out=no_vault, clock=CLOCK) == [
         "the_level",
         "the_level",
         "added",
