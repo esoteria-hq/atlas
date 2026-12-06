@@ -1449,6 +1449,9 @@ export interface BriefSettings {
   post: boolean;
   morning_time: string;
   timezone: string | null;
+  pre_lead: "15_minutes" | "30_minutes" | "60_minutes" | "day_before";
+  pre_meetings: "all" | "external";
+  post_meetings: "all" | "external";
 }
 
 export interface BriefConfigureParams {
@@ -1457,6 +1460,9 @@ export interface BriefConfigureParams {
   pre?: boolean | null;
   post?: boolean | null;
   morning_time?: string | null;
+  pre_lead?: "15_minutes" | "30_minutes" | "60_minutes" | "day_before" | null;
+  pre_meetings?: "all" | "external" | null;
+  post_meetings?: "all" | "external" | null;
 }
 
 // atlas.api.contracts.bringing: Settings › What Atlas brings you: the user's one place for what Atlas brings them unasked

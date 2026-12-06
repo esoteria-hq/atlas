@@ -87,7 +87,16 @@ describe("the morning brief on Routines", () => {
   it("says on its row that it needs the user's time zone before it can run", async () => {
     const engine = new FakeEngine();
     engine.handlers["brief.settings"] = (_, { answer }) =>
-      answer({ morning: true, pre: true, post: true, morning_time: "06:00", timezone: null });
+      answer({
+        morning: true,
+        pre: true,
+        post: true,
+        morning_time: "06:00",
+        timezone: null,
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
+      });
     await openRoutines(new FakeRoutines([MARKET, BRIEF]), {}, engine);
     const row = await briefRow();
     expect(
