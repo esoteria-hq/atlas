@@ -117,14 +117,9 @@ export function stillLanding({ meeting: m, record }: MeetingView): boolean {
 }
 
 /** What the write-up tab says while there is no write-up to show. */
-export function writeUpSaid(
-  row: DocRow,
-  record: MeetingRecord | null,
-  unreadable: boolean,
-): string {
+export function writeUpSaid(row: DocRow, record: MeetingRecord | null): string {
   if (row.state === "drafting" || record?.writing)
     return "Atlas is writing it up from the recording.";
-  if (unreadable) return "Atlas can't read this write-up right now. It tries again on its own.";
   if (record?.failed) return "Recorded, but Atlas couldn't write it up.";
   if (row.why === "failed") return "Atlas couldn't write this meeting up.";
   if (record?.skipped === "no_speech") return "Recorded, but nobody spoke.";
@@ -139,11 +134,7 @@ export function writeUpSaid(
 }
 
 /** What the transcript tab says while there is no transcript to show. */
-export function transcriptSaid(
-  row: DocRow,
-  record: MeetingRecord | null,
-  unreadable: boolean,
-): string {
+export function transcriptSaid(row: DocRow, record: MeetingRecord | null): string {
   if (record?.transcriptOnly) {
     if (record.transcriptState === "pending")
       return "The recording is saved. Waiting to transcribe it.";
@@ -152,7 +143,6 @@ export function transcriptSaid(
       return record.problem || "Atlas couldn't transcribe this recording. Try again.";
   }
   if (row.state === "drafting" || record?.writing) return "Atlas is writing it from the recording.";
-  if (unreadable) return "Atlas can't read this transcript right now. It tries again on its own.";
   if (record?.failed) return "Recorded, but Atlas couldn't write this one up.";
   if (record?.skipped === "no_speech")
     return "Nobody spoke on this recording, so there is no transcript.";
