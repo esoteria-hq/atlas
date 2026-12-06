@@ -148,7 +148,7 @@ async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<
   }
   const source = await place.entry(params.path);
   guard(source);
-  const why = await unchanged(place, source.real);
+  const why = await whyLeftAsIs(place, source.real);
   if (why) throw refusal(why, source.shown);
   if (params.action === "trash") {
     await ports.trash(source.real);
@@ -244,8 +244,9 @@ function fixedPlaces(ports: AnywherePorts): Set<string> {
 }
 
 /** Why an entry isn't changed: it holds where passwords and sign-ins are kept, or it is a folder
- * that couldn't be checked for one, too big to look through or holding a folder it can't read. */
-type Unchanged = "holds_secrets" | "too_big" | "unreadable";
+ * that couldn't be checked for one: too big to look through, one it can't read, or holding one it
+ * can't read. */
+type Unchanged = "holds_secrets" | "too_big" | "unreadable" | "holds_unreadable";
 
 function refusal(why: Unchanged, shown: string): DeviceRefused {
   switch (why) {
@@ -264,14 +265,24 @@ function refusal(why: Unchanged, shown: string): DeviceRefused {
     case "unreadable":
       return new DeviceRefused(
         "bad_request",
+        `Atlas can't look inside ${shown}, so Atlas can't check it for where passwords and` +
+          " sign-ins are kept and left it as it was.",
+      );
+    case "holds_unreadable":
+      return new DeviceRefused(
+        "bad_request",
         `${shown} holds a folder Atlas can't look inside, so Atlas can't check it for where` +
           " passwords and sign-ins are kept and left it as it was.",
       );
+    default: {
+      const _exhaustive: never = why;
+      return _exhaustive;
+    }
   }
 }
 
 /** Why the entry at `real` isn't changed, or null when it can be. Links are never followed. */
-async function unchanged(place: Places, real: string): Promise<Unchanged | null> {
+async function whyLeftAsIs(place: Places, real: string): Promise<Unchanged | null> {
   if (!(await lstat(real)).isDirectory()) return null;
   const queue = [real];
   let looked = 0;
@@ -280,7 +291,7 @@ async function unchanged(place: Places, real: string): Promise<Unchanged | null>
     try {
       entries = await readdir(folder, { withFileTypes: true });
     } catch {
-      return "unreadable";
+      return folder === real ? "unreadable" : "holds_unreadable";
     }
     for (const entry of entries) {
       looked += 1;
