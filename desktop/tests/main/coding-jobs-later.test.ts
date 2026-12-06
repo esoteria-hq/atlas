@@ -120,6 +120,18 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       });
     });
 
+    it("starts with gh signed out, saying up front that its branch is pushed but no pull request opened", async () => {
+      const { runner } = mac("sleep", { signedOut: true });
+
+      const started = await runner.handlers["coding.start"](START);
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+
+      expect(started).toMatchObject({
+        state: "working",
+        not_pushed: `GitHub's command-line tool (gh) isn't signed in on this ${COMPUTER}, so unless the user signs in with \`gh auth login\` before the job ends, Atlas pushes its branch but opens no pull request.`,
+      });
+    });
+
     it("says nothing of gh for a job that opens no pull request: a new project", async () => {
       const { runner } = mac("sleep", { missing: ["gh"] });
 

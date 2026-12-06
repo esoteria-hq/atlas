@@ -243,9 +243,10 @@ export const SKILL_NAMES = [
   "test-driven-development",
 ];
 
-/** A pretend gh: signed in unless told otherwise, opening pull request 7, whose state (OPEN,
- * MERGED or CLOSED) is what the test wrote to `FAKE_GH_PR_STATE` (asked with --jq) and whose whole
- * view is what it wrote to `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through
+/** A pretend gh: signed in unless told otherwise (`auth status`, and `auth token` printing its
+ * token), opening pull request 7, whose state (OPEN, MERGED or CLOSED) is what the test wrote to
+ * `FAKE_GH_PR_STATE` (asked with --jq) and whose whole view is what it wrote to
+ * `FAKE_GH_PR_VIEW`; none fails. Its comments on lines, read through
  * `gh api`, are the lines the test wrote to `FAKE_GH_REVIEW_COMMENTS`, none when there is none.
  * Each folder it runs in is noted in `FAKE_GH_WHERE`. */
 const GH = `#!/bin/sh
@@ -254,6 +255,7 @@ pwd -P >> "$FAKE_GH_WHERE"
 while [ -n "$FAKE_GH_GATE" ] && [ -e "$FAKE_GH_GATE" ]; do sleep 0.05; done
 case "$1 $2" in
   "auth status") [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; exit 0;;
+  "auth token") [ -n "$FAKE_GH_SIGNED_OUT" ] && exit 1; echo "gho_PRETEND"; exit 0;;
   "pr create") for word; do [ "$previous" = "--body-file" ] && cat "$word" >> "$FAKE_GH_LOG"; previous=$word; done
     echo "https://github.com/acme/site/pull/7";;
   "pr view") case "$*" in
