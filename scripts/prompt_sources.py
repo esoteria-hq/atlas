@@ -54,13 +54,16 @@ def problems(root: Path, added: dict[str, list[tuple[int, str]]], changed: set[s
 
 def _word_lines(module: Path) -> set[int]:
     """The lines a string of words in code spans: a docstring or a comment is not one. A module
-    that doesn't parse (half written) counts every line holding a quoted string of words."""
+    that doesn't parse (half written) counts every line holding a quoted string of words, except
+    one that starts with a comment or a docstring's quotes."""
     text = module.read_text(errors="ignore") if module.is_file() else ""
     try:
         tree = ast.parse(text)
     except SyntaxError:
         return {
-            number for number, line in enumerate(text.splitlines(), start=1) if _WORDS.search(line)
+            number
+            for number, line in enumerate(text.splitlines(), start=1)
+            if not line.strip().startswith(("#", '"""', "'''")) and _WORDS.search(line)
         }
     docstrings = {
         id(inner)
