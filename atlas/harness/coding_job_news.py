@@ -55,6 +55,12 @@ _USERS_COMMITS = (
     " Work branch started on top of them."
 )
 
+# A job on the user's computer has no sign-in: a push it tried itself, as a prompt may have told
+# it to, fails whatever the remote is.
+_ATLAS_PUSHES = (
+    "\nSay how the push went from Atlas's words here, never the job's summary: the job has no"
+    " sign-in, so a push it tried itself fails, which says nothing of the remote."
+)
 
 # Every end told: the message that tells the user lists the job, so its card shows whenever the
 # job is named, its result included.
@@ -138,6 +144,8 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
         said += f"\n{result.not_pushed}"
     if result.pushed_users_commits:
         said += _USERS_COMMITS.format(count=result.pushed_users_commits)
+    if job.place == MAC and (result.pr_url or result.not_pushed):
+        said += _ATLAS_PUSHES
     if result.transcript and job.place == MAC:
         said += f"\nTranscript: {result.transcript}" + files_computer.coding_said(
             " on the user's Mac (JSONL, the coding agent's own events, one a line; its final"
