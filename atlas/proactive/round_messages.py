@@ -78,7 +78,7 @@ def opening(
 
 def _standing_checks() -> str:
     """The user's standing checks from HEARTBEAT.md, each to run this round; none, nothing."""
-    found = heartbeat_file.checks()
+    found = [_said(each) for each in heartbeat_file.kept()]
     if not found:
         return ""
     return (
@@ -86,6 +86,12 @@ def _standing_checks() -> str:
         "item (write its block), and a Wake-up you start for that item with StartWakeUp brings "
         "the card; nothing found means nothing to do:\n" + "\n".join(f"- {each}" for each in found)
     )
+
+
+def _said(check: heartbeat_file.Check) -> str:
+    if check.area is None:
+        return check.words
+    return f"{check.words} (their {heartbeat_file.NAMES[check.area]} area's check)"
 
 
 def has_anything(database: sqlite3.Connection) -> bool:

@@ -63,7 +63,9 @@ register(
             "(UpdateOpenItems read), and reuse "
             "an item, its check or a routine that already covers it. Not for something with an "
             "end: that is an Open item (UpdateOpenItems). Remove one when the user says to stop "
-            "watching. Returns every standing check as it now reads."
+            "watching. A line led by a work area's name and (Tune), such as \"Marketing (Tune): "
+            "...\", is the check the user set on that area's page with its Tune key, not an app. "
+            "Returns every standing check as it now reads."
         ),
         "parameters": {
             "type": "object",
