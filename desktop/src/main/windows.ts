@@ -9,6 +9,7 @@ import { serveContextMenu } from "./context-menu";
 import { recoverRenderer, recoveryOnThisComputer } from "./renderer-recovery";
 import { keepWindowBounds, savedPlace } from "./window-bounds";
 import { loadAppPage } from "./app-page";
+import { mayOpenDevTools } from "./developer";
 import { PAPER } from "./paper";
 import type { Event } from "../preload/edge";
 import { alertsEdge } from "../preload/edges/alerts";
@@ -71,6 +72,8 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // The developer tools would read the engine's token from the page.
+      devTools: mayOpenDevTools(),
       // The page claims notifications on a timer, and closed means hidden: throttled, it would hold
       // them.
       backgroundThrottling: false,

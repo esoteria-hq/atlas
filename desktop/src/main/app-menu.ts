@@ -1,6 +1,5 @@
 // The Mac's menu bar and Dock: Atlas's app menu, Edit, View, Window and Help, and the Dock's menu
-// and
-// badge. A Linux window has no menu bar at all.
+// and badge. A Linux window has no menu bar at all, nor does a Windows one outside developer mode.
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { answer } from "./answer";
 import type { Channel } from "../preload/edge";
@@ -221,9 +220,11 @@ export const ONLY_ON_A_MAC: readonly Channel[] = [
 /** Installs the menu bar and the Dock's menu on a Mac, rebuilt when the window names a new Undo,
  * the tray's state changes or a window comes forward; serves the Dock's badge. On Linux, takes
  * away the File, Edit, View and Window menus Electron gives every window: a text field's keys
- * (copy, paste, undo) work without them. Windows keeps them. */
+ * (copy, paste, undo) work without them. Windows does too outside developer mode, since its View
+ * menu reloads the page and opens the developer tools. */
 export function startMenuBar(ports: MenuBarPorts, platform: string = process.platform): void {
-  if (platform === "linux") Menu.setApplicationMenu(null);
+  if (platform === "linux" || (platform === "win32" && !ports.developer()))
+    Menu.setApplicationMenu(null);
   if (platform !== "darwin") return;
   let undo: string | null = null;
   let redo: string | null = null;

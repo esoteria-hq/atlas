@@ -1,7 +1,7 @@
-// Developer mode: what only the team sees (a durable task's run costs); off on every user's
-// install.
-// On in a development build, with a `developer` file in user data, or ATLAS_DEVELOPER=1; =0 turns
-// it off.
+// Developer mode: what only the team sees (a durable task's run costs, the developer tools); off on
+// every user's install.
+// On in a development build or with a `developer` file in user data; an installed Atlas never takes
+// it from its environment, which whatever launched it could set. ATLAS_DEVELOPER=0 turns it off.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
@@ -10,11 +10,13 @@ import { developerEdge } from "../preload/edges/app";
 
 export function isDeveloper(): boolean {
   if (process.env.ATLAS_DEVELOPER === "0") return false;
-  return (
-    !app.isPackaged ||
-    process.env.ATLAS_DEVELOPER === "1" ||
-    existsSync(join(app.getPath("userData"), "developer"))
-  );
+  return !app.isPackaged || existsSync(join(app.getPath("userData"), "developer"));
+}
+
+/** Whether a window may open the developer tools: in development, a test copy showing what a user
+ * sees included, or in developer mode. */
+export function mayOpenDevTools(): boolean {
+  return !app.isPackaged || isDeveloper();
 }
 
 export function serveDeveloper(): void {

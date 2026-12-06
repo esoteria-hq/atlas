@@ -35,6 +35,7 @@ import type { Event } from "../preload/edge";
 import { capsuleEdge } from "../preload/edges/capsule";
 import { tell, type Told } from "./answer";
 import { loadAppPage } from "./app-page";
+import { mayOpenDevTools } from "./developer";
 
 type Telling = (contents: WebContents) => void;
 const telling =
@@ -224,6 +225,7 @@ export class CapsuleWindow implements ComposeCapsule {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        devTools: mayOpenDevTools(),
         // The mic and its worklet keep running while the capsule is parked.
         backgroundThrottling: false,
       },
