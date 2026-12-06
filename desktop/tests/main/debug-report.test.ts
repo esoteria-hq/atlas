@@ -76,7 +76,7 @@ describe("saving a debug report", () => {
     const outcome = await saveDebugReport(given);
 
     const path = join(given.downloads, "atlas-debug-report-2026-12-03.zip");
-    expect(outcome).toEqual({ kind: "saved", path, withChat: true });
+    expect(outcome).toEqual({ kind: "saved", path, withChat: true, withWords: false });
     expect(given.dialogs.includeChat).toHaveBeenCalledTimes(1);
     expect(given.dialogs.saveTo).toHaveBeenCalledWith(path);
     const [url, init] = given.post.mock.calls[0] ?? [];

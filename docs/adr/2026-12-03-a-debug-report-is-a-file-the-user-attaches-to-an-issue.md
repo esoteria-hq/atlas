@@ -42,3 +42,12 @@ again, and the user's home folder written `~`, since its name is usually theirs,
   README.txt says how to get it.
 - `trace_view` moved down an import layer, below the API, so the route can render a Trace.
 - Forget everything still empties the `desktop-logs/` folder an older Atlas kept.
+
+## Amended 2026-12-06: the chat goes without its words unless the user adds them
+
+Include this chat now puts in what Atlas did in it without its words: each model call and tool
+by name, when, for how long, what it cost and any error (`trace_view.outline`). Its messages,
+Atlas's answers and what Atlas read for it (emails, pages, records) go in only when the user
+presses Include its words too, and README.txt says which the report holds. A report goes on a
+public issue, and the first button of a dialog is the one pressed without reading, so a chat's
+email text never goes by default.

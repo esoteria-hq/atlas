@@ -50,8 +50,12 @@ background work. Recovery and routine rewrites then reuse the admitted package s
 - Debug reports (`debug_reports.py`, `atlas/debug_report.py`): `POST /client/debug-report` (Help,
   Save a debug report…) takes the desktop's log files, gzipped, at most 10 MiB (413 past it, 400
   when not gzip), or an empty body, and `?session=<id>` when the user included the open chat (404
-  for a session the engine no longer holds). It answers with one zip and keeps nothing:
-  README.txt, the chat's newest runs that fit in about 10 MB of Trace (at most 500, each sized
+  for a session the engine no longer holds), with `&words=1` when they included its words too.
+  It answers with one zip and keeps nothing: README.txt, then the chat. Without its words, its
+  newest 500 runs' outlines, oldest first, as `trace.txt` (`trace_view.outline`) and `trace.json`
+  (`trace_view.outlined`): each call and tool by name, its timings, cost and error, and nothing
+  sent, answered, read or written, since the report goes on a public issue. With its words, its
+  newest runs that fit in about 10 MB of Trace (at most 500, each sized
   by `traces.run_size` before it is read) as `trace.txt` (`trace_view.shown`) and `trace.json`
   (`trace_view.exported`), oldest first, with README.txt naming how many of the chat's runs they
   hold; when the newest run alone is past that, `trace.txt` holds it with its middle cut out and

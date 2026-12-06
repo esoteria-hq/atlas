@@ -103,15 +103,20 @@ def test_the_app_is_answered_while_a_report_reads_a_long_chats_trace(
     answered_while_reading: list[bool] = []
     read = debug_report.chat_trace
 
-    def held(database: sqlite3.Connection, found: Session, key_file: Path) -> debug_report.Chat:
+    def held(
+        database: sqlite3.Connection, found: Session, key_file: Path, *, words: bool
+    ) -> debug_report.Chat:
         reading.set()
         answered_while_reading.append(answered.wait(HANG_GUARD))
-        return read(database, found, key_file)
+        return read(database, found, key_file, words=words)
 
     monkeypatch.setattr(debug_report, "chat_trace", held)
     with ThreadPoolExecutor(1) as making:
         made = making.submit(
-            client.post, f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP
+            client.post,
+            f"/client/debug-report?session={session}&words=1",
+            content=LOG,
+            headers=DESKTOP,
         )
         assert reading.wait(HANG_GUARD), "the report never read the chat's Trace"
         listed = rpc.call("session.list")["sessions"]
@@ -140,7 +145,9 @@ def report_of(session: str, most_bytes: int) -> dict[str, str]:
     with closing(db.open_database()) as database:
         found = sessions.find_session(database, session)
         assert found is not None
-        chat = debug_report.chat_trace(database, found, paths.key_file(), most_bytes=most_bytes)
+        chat = debug_report.chat_trace(
+            database, found, paths.key_file(), most_bytes=most_bytes, words=True
+        )
     places = debug_report.Places.here()
     return opened(debug_report.built(made=MADE, chat=chat, desktop_log=None, places=places))
 
