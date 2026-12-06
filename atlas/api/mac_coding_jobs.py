@@ -14,6 +14,7 @@ import logging
 import sqlite3
 from collections.abc import Callable
 
+from atlas import files_computer
 from atlas.api import mac_pull_requests
 from atlas.api.contracts.mac_coding_jobs import (
     CodingJobOnTheMac,
@@ -40,10 +41,7 @@ STOP_S = 15
 STOP_TRIES = 3
 # How long the Mac has to say how a waiting job stands; the next pass asks again.
 READ_S = 10
-GAVE_UP = Result(
-    state="unknown",
-    error="Atlas couldn't read how it ended: the user's Mac didn't say by its time limit.",
-)
+_GAVE_UP = "Atlas couldn't read how it ended: the user's Mac didn't say by its time limit."
 
 type Ended = Callable[[OnTheLine, CodingJobOnTheMac], None]
 
@@ -85,7 +83,8 @@ async def follow(
     for job in coding_jobs.waiting_on_the_mac(database, devices.on_line()):
         await _read_waiting(database, devices, job, now)
     for job_id in coding_jobs.mac_overdue(database, now=now):
-        coding_jobs.observed(database, job_id, GAVE_UP, now=now)
+        gave_up = Result(state="unknown", error=files_computer.coding_said(_GAVE_UP))
+        coding_jobs.observed(database, job_id, gave_up, now=now)
     coding_jobs.wake(database, now=now)
     for job in coding_jobs.mac_pull_requests_unchecked(database) if using else []:
         assert using is not None and job.result is not None and job.result.pr_url

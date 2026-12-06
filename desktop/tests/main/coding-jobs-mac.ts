@@ -4,6 +4,7 @@
 // when a test asks, a Project folder of the user's (coding-jobs-project.test.ts).
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   chmodSync,
   mkdirSync,
   mkdtempSync,
@@ -28,9 +29,12 @@ import { offLimitsOn } from "../../src/main/mac-files/off-limits";
 export const JOB = "job-0123456789abcdef01234567";
 
 /** Whether this computer can stand in for a Mac in a test: the pretend programs are shell
- * scripts, which Windows doesn't run, and coding jobs run on the Mac alone
+ * scripts, which Windows doesn't run, and coding jobs run on a Mac and on Linux alone
  * (src/main/device/index.ts). */
 export const STANDS_IN_FOR_A_MAC = process.platform !== "win32";
+
+/** What a job's words call the computer it runs on: a Mac, else a computer. */
+export const COMPUTER = process.platform === "darwin" ? "Mac" : "computer";
 
 /** The Python the pretend coding agents run on: the real program, not macOS's /usr/bin/python3,
  * whose xcrun shim writes caches outside a job's box. Asked for only by a test that makes a Mac,
@@ -85,6 +89,12 @@ case "$FAKE_AGENT" in
   links) ln -s "$FAKE_OUTSIDE/kept" escape && ln -s "$FAKE_OUTSIDE/kept" ../state/escape
     echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Fix the login loop";;
   leftover) echo "$prompt" > half-done.txt;;
+  git-links) echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop"
+    common=$(git rev-parse --path-format=absolute --git-common-dir); own=$(git rev-parse --absolute-git-dir)
+    mkdir -p "$common/logs/refs/remotes/origin/atlas"
+    for log in "$common/logs/HEAD" "$common/logs/refs/remotes/origin/$(git rev-parse --abbrev-ref HEAD)" "$own/logs/HEAD"; do
+      ln -sf "$(dirname "$FAKE_AGENT_LOG")/bashrc" "$log"; done
+    mkfifo "$common/refs/heads/stuck";;
   branch-new) git checkout -q -b feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   on-main) git checkout -q main && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   branch-follow) git checkout -q -b feature/x origin/feature/x && echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
@@ -287,6 +297,7 @@ export function mac(
     env = {},
     engine = null,
     project,
+    missing = [],
   }: {
     claude?: boolean;
     signedOut?: boolean;
@@ -301,6 +312,8 @@ export function mac(
      * with an edit and a file not yet committed, its origin GitHub's acme/site (reached, through
      * the project's own settings, at the test's GitHub), another place, or none. */
     project?: "github" | "other" | "none";
+    /** Programs the user's shell finds none of (`command -v`), as on a computer without them. */
+    missing?: string[];
   } = {},
 ) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-coding-home-")));
@@ -360,6 +373,8 @@ export function mac(
     home,
     shell: (command) => {
       commands.push(command);
+      const looked = /^command -v (\S+)$/.exec(command)?.[1];
+      if (looked && missing.includes(looked)) return { program: "/bin/sh", args: ["-c", "exit 1"] };
       return { program: "/bin/sh", args: ["-c", exported + command] };
     },
     env: {
@@ -439,14 +454,13 @@ function madeProject(home: string, github: string, origin: "github" | "other" | 
 }
 
 /** The job's box as the app makes it, around the test Mac's shell. */
-export const boxed =
-  ({ home }: { home: string }): CodingJobPorts["box"] =>
-  (folder, agent, temp) => ({
+export const boxed = ({ home }: { home: string }): CodingJobPorts["box"] => ({
+  around: ({ folder, agent, temp }) => ({
     program: "/usr/bin/sandbox-exec",
     args: [
       "-p",
       jobBoxProfile({
-        folder: realpathSync(folder),
+        folder: existsSync(folder) ? realpathSync(folder) : folder,
         home,
         accountHome: home,
         atlasFolders: [join(home, ".atlas")],
@@ -456,7 +470,9 @@ export const boxed =
         agent,
       }),
     ],
-  });
+  }),
+  holdsAll: false,
+});
 
 export const START: CodingStartParams = {
   job_id: JOB,

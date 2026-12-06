@@ -350,6 +350,7 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
     """A command for the user's computer on its card, held for the computer it was chosen for, so
     the user's Allow runs it there and their Always allow or Never sets that computer; a coding
     job on the user's Mac is held the same way, the whole job on one card."""
+    from atlas.coding_agent_kinds import TAKES_CODING_JOBS
     from atlas.tools.computer_commands import chosen_computer
 
     command = args.get("command")
@@ -358,7 +359,8 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
         return tool_error(floor.COMPUTER_COMMAND_REFUSED[refusal])
     devices = context.devices
     on_line = devices.switched_on("mac_commands") if isinstance(devices, Devices) else []
-    device = chosen_computer(args, context)
+    takes = TAKES_CODING_JOBS if name == "CodingAgent" else ()
+    device = chosen_computer(args, context, preferring=takes)
     chosen = next((d for d in on_line if d.device_id == device), None)
     if chosen is None:
         return tool_error("No computer with Commands switched on is connected.")

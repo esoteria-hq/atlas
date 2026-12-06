@@ -1,7 +1,7 @@
 // A card's state once the user has done their part: the pill at the right of its top line and the
 // one line of why under its heading.
 import { cn } from "../lib/utils";
-import { CardDetails } from "./card-details";
+import { CardFolded } from "./card-details";
 import { Icon, type IconName } from "./icon";
 
 /** How a card stands once the user has done their part, as the pill at the right of its top line
@@ -111,9 +111,9 @@ export function CardWhy({ state }: { state: CardState | null }) {
         <p className="m-0 text-meta leading-[18px] text-ink-2 [overflow-wrap:anywhere]">{reason}</p>
       )}
       {details && (
-        <CardDetails>
+        <CardFolded>
           <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{details}</p>
-        </CardDetails>
+        </CardFolded>
       )}
     </>
   );

@@ -2,6 +2,7 @@
 // differently, as Linux does; a Mac's keys are the user's choice (`src/shared/keys.ts`); Linux asks
 // for nothing; the website (a browser, `web/bridge.ts`) has no keys and asks only for the
 // microphone.
+import { type ComputerWord, computerWordOf } from "../../shared/computer-word";
 import { keyNameFor, pcKeyNames } from "../../shared/keys";
 
 export const onWindows = (): boolean => window.atlas.platform === "win32";
@@ -23,9 +24,8 @@ export const asksOnlyTheMic = (): boolean => onWindows() || onTheWeb();
 
 /** What the copy calls this computer: "this Mac", on Windows "this PC", on Linux "this
  * computer". */
-export type ComputerWord = "Mac" | "PC" | "computer";
-export const computerWord = (): ComputerWord =>
-  onWindows() ? "PC" : onLinux() ? "computer" : "Mac";
+export type { ComputerWord };
+export const computerWord = (): ComputerWord => computerWordOf(window.atlas.platform);
 
 /** What the copy calls this computer where a Mac's app is Windows' too (Commands): "this Mac" on a
  * Mac, "this computer" elsewhere. */

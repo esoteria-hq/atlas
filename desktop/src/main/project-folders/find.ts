@@ -1,8 +1,8 @@
-// The user's Project folders on this Mac (`coding.projects`, under Commands): the git projects in
-// the home folder, found by a walk nearest-first that skips hidden folders, ~/Library, off-limits
-// places, dependency folders, macOS packages and links, and stops at a project's .git, at its depth,
-// its count and its time. Each project's HEAD and config are read as text, never by running git:
-// a project's config can name programs git would run.
+// The user's Project folders on this computer (`coding.projects`, under Commands): the git projects
+// in the home folder, found by a walk nearest-first that skips hidden folders, the system's own
+// (~/Library, ~/snap), off-limits places, dependency folders, macOS packages and links, and stops
+// at a project's .git, at its depth, its count and its time. Each project's HEAD and config are
+// read as text, never by running git: a project's config can name programs git would run.
 import { constants, type Dirent } from "node:fs";
 import { open, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
@@ -38,8 +38,15 @@ const DEPENDENCIES = new Set([
   "__pycache__",
 ]);
 /** macOS packages: an app's or a media library's insides are never a project, and Photos' library
- * is a place macOS guards. */
+ * is a place macOS guards. A Mac's alone: elsewhere a folder so named is the user's own. */
 const PACKAGE = /\.(?:app|photoslibrary|musiclibrary)$/i;
+/** The home folder's own folders that hold the system's, never the user's projects: macOS's
+ * Library; on Linux, snap's apps' data (Flatpak's, Wine's and Steam's are hidden, so skipped
+ * already). */
+const SYSTEMS: Partial<Record<NodeJS.Platform, ReadonlySet<string>>> = {
+  darwin: new Set(["Library"]),
+  linux: new Set(["snap"]),
+};
 /** The folders of the home folder macOS keeps Atlas out of until the user lets it in. */
 const GUARDED = new Map<string, GuardedFolder>([
   ["Desktop", "desktop"],
@@ -53,6 +60,8 @@ const GITHUB =
 export interface ProjectFolderPorts {
   /** The user's home folder, where it really is: `~` in every path sent. */
   home: string;
+  /** The computer's system, which keeps folders of its own in the home folder. */
+  platform: NodeJS.Platform;
   /** Whether a real path is off-limits (`offLimitsOn`), Atlas's own folders among them. */
   offLimits(real: string): boolean;
   /** Whether macOS lets Atlas into one of the folders it guards, never bringing up its prompt. */
@@ -72,6 +81,8 @@ export async function findProjectFolders(ports: ProjectFolderPorts): Promise<Cod
   const folders: ProjectFolder[] = [];
   const notAllowed: GuardedFolder[] = [];
   const ended = (cut: boolean) => ({ folders, cut, not_allowed: notAllowed });
+  const systems = SYSTEMS[ports.platform];
+  const mac = ports.platform === "darwin";
   let level = [ports.home];
   for (let depth = 0; level.length > 0; depth += 1) {
     const next: string[] = [];
@@ -88,9 +99,11 @@ export async function findProjectFolders(ports: ProjectFolderPorts): Promise<Cod
       }
       if (depth === MOST_DEPTH) continue;
       for (const entry of entries) {
-        if (!entry.isDirectory() || isSkipped(entry.name)) continue;
+        if (!entry.isDirectory() || isSkipped(entry.name) || (mac && PACKAGE.test(entry.name))) {
+          continue;
+        }
         const path = join(folder, entry.name);
-        if ((depth === 0 && entry.name === "Library") || ports.offLimits(path)) continue;
+        if ((depth === 0 && systems?.has(entry.name)) || ports.offLimits(path)) continue;
         const guarded = depth === 0 ? GUARDED.get(entry.name) : undefined;
         if (guarded && (await ports.access(guarded)) === "needs_permission") {
           notAllowed.push(guarded);
@@ -105,7 +118,7 @@ export async function findProjectFolders(ports: ProjectFolderPorts): Promise<Cod
 }
 
 function isSkipped(name: string): boolean {
-  return name.startsWith(".") || DEPENDENCIES.has(name) || PACKAGE.test(name);
+  return name.startsWith(".") || DEPENDENCIES.has(name);
 }
 
 /** A folder's entries by name; none when it can't be read. */
