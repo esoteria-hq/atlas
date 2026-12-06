@@ -664,14 +664,17 @@ def github(
     """GitHub's stand-in, with the files `missing` names (`install.sh`, or `<step>.sh`) not found
     at `commit`, and the paths `to_plain` names redirected to the same path over plain http."""
     files: dict[str, bytes] = {}
+    # Each path `to_plain` names, and the plain http address it redirects to.
+    redirects: dict[str, str] = {}
 
     def answers(requests: list[str], secure: bool) -> type[BaseHTTPRequestHandler]:
         class Answers(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 requests.append(self.path)
-                if secure and self.path in to_plain:
+                moved = redirects.get(self.path) if secure else None
+                if moved is not None:
                     self.send_response(302)
-                    self.send_header("Location", f"{seen.plain}{self.path}")
+                    self.send_header("Location", moved)
                     self.end_headers()
                     return
                 body = files.get(self.path)
@@ -690,6 +693,7 @@ def github(
     plain_requests: list[str] = []
     server = ThreadingHTTPServer(("127.0.0.1", 0), answers(requests, secure=True))
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(cert_file, key_file)
     server.socket = tls.wrap_socket(server.socket, server_side=True)
     plain_server = ThreadingHTTPServer(("127.0.0.1", 0), answers(plain_requests, secure=False))
@@ -703,6 +707,7 @@ def github(
     reach = {"REAL_PORTS": str(port), "CURL_CA_BUNDLE": str(cert_file)}
     plain = f"http://127.0.0.1:{plain_server.server_address[1]}"
     seen = GitHub(script, requests, address, port, reach, plain, plain_requests)
+    redirects.update({path: f"{plain}{path}" for path in to_plain})
     at = f"/files/{commit}/scripts"
     files["/repository.git/info/refs?service=git-upload-pack"] = refs
     files[f"{at}/install.sh"] = script.encode()
