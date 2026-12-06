@@ -14,6 +14,9 @@ const MAC_MINI: Connection = {
 };
 const STATE = `v1.dana.${"a".repeat(64)}`;
 const CONSENT = `https://accounts.google.com/o/oauth2/v2/auth?client_id=x&state=${STATE}`;
+const MICROSOFT = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=x&state=${STATE}`;
+/** The admin link's state, which the engine mints and the app never opens. */
+const ADMIN = `v1.dana.${"c".repeat(64)}`;
 
 let relay: SignInRelay | null = null;
 const servers: Server[] = [];
@@ -199,6 +202,49 @@ describe("the sign-in relay", () => {
     expect(other.heard).toHaveLength(1);
     expect(elsewhere.heard).toEqual([]);
     expect(logged).toHaveLength(1);
+  });
+
+  it("tells an IT admin back from Microsoft's admin link whether they approved Atlas", async () => {
+    const { relay, handedOn, browser } = world();
+    const port = await listening(relay);
+    relay.expect(MICROSOFT);
+    await browser(port, `/?error=access_denied&error_description=AADSTS90094&state=${STATE}`);
+
+    const approved = await browser(port, `/?admin_consent=True&tenant=contoso&state=${ADMIN}`);
+    const refused = await browser(
+      port,
+      `/?admin_consent=True&error=consent_required&error_description=AADSTS65004&state=${ADMIN}`,
+    );
+
+    expect(approved.status).toBe(200);
+    expect(approved.text).toContain("<h1>Approved</h1>");
+    expect(approved.text).toContain("Atlas is approved for your company.");
+    expect(refused.status).toBe(200);
+    expect(refused.text).toContain("<h1>Not approved</h1>");
+    expect(refused.text).not.toContain("Atlas is approved");
+    expect(handedOn).toHaveLength(1);
+  });
+
+  it("turns away an admin's return no Microsoft sign-in led to, or one without a company", async () => {
+    const { relay, handedOn, clock, browser } = world();
+    const port = await listening(relay);
+    const approved = `/?admin_consent=True&tenant=contoso&state=${ADMIN}`;
+
+    const noSignIn = await browser(port, approved);
+    relay.expect(CONSENT);
+    await browser(port, `/?code=c-1&state=${STATE}`);
+    const afterGoogle = await browser(port, approved);
+    relay.expect(MICROSOFT);
+    await browser(port, `/?error=access_denied&error_description=AADSTS90094&state=${STATE}`);
+    const noCompany = await browser(port, `/?admin_consent=True&state=${ADMIN}`);
+    clock.now += 10 * 60_000 + 1;
+    const late = await browser(port, approved);
+
+    for (const page of [noSignIn, afterGoogle, noCompany, late]) {
+      expect(page.status).toBe(400);
+      expect(page.text).toContain("expired or was already used");
+    }
+    expect(handedOn).toHaveLength(2);
   });
 
   it("doesn't listen where Atlas runs on this computer or Esoteria's server", async () => {
