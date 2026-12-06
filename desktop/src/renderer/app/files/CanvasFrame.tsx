@@ -12,6 +12,7 @@ import { appTheme } from "../../lib/app-theme";
 import { cn } from "../../lib/utils";
 import type { OpenFile } from "../../api/files";
 import { useSources } from "../../api/sources";
+import { ReadFailed } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import type { CanvasView } from "../../../contract/generated";
 import { frameSaid, useCanvasHost } from "./canvas-host";
@@ -27,7 +28,10 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
   const frames = useCanvasFrames();
   const theme = appTheme();
   // A follow-up or a routine writes a new version while it is open; the pane follows it.
-  const canvas = useQuery({ ...canvasQuery(sources, file.id), refetchInterval: FOLLOW_MS });
+  const canvas = useQuery({
+    ...canvasQuery(sources, file.id),
+    refetchInterval: (query) => (query.state.status === "error" ? false : FOLLOW_MS),
+  });
   const shown = canvas.data;
   // The frame drawn ahead when there is one (kept-canvas-frames.tsx), shown in the pane's first
   // render; else a new one.
@@ -41,7 +45,15 @@ export function CanvasFrame({ file }: { file: OpenFile }) {
     // A frame is the window's own object, never copied.
     structuralSharing: false,
   });
-  if (canvas.isError || drawn.isError)
+  if (canvas.isError)
+    return (
+      <ReadFailed
+        what="this Canvas"
+        onRetry={() => void canvas.refetch()}
+        busy={canvas.isFetching}
+      />
+    );
+  if (drawn.isError)
     return (
       <p role="alert" className="m-0 text-meta text-ink-2">
         This Canvas can&apos;t be shown right now.

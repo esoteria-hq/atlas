@@ -8,8 +8,6 @@ docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
 
 import asyncio
 import logging
-import os
-import shutil
 import sqlite3
 import tempfile
 from collections.abc import AsyncGenerator, Callable
@@ -96,10 +94,7 @@ def chosen(database: sqlite3.Connection | None) -> bool:
 def users_codex() -> Path | None:
     """The user's own Codex program: `codex` on the engine's PATH, else where its installers put
     it; None when it isn't installed. Atlas never bundles one."""
-    if found := shutil.which("codex"):
-        return Path(found)
-    places = (Path(place).expanduser() for place in INSTALL_PLACES)
-    return next((place for place in places if place.is_file() and os.access(place, os.X_OK)), None)
+    return paths.users_program("codex", INSTALL_PLACES)
 
 
 def work_folder() -> tempfile.TemporaryDirectory[str]:

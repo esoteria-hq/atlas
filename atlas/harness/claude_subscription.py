@@ -12,7 +12,6 @@ import importlib.util
 import json
 import logging
 import os
-import shutil
 import sqlite3
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
@@ -214,10 +213,7 @@ def users_claude() -> Path | None:
     """The user's own Claude Code program: `claude` on the engine's PATH, else where its installers
     put it; None when it isn't installed. Never the copy the Agent SDK bundles, which would run
     the turn on a Claude Code the user never installed."""
-    if found := shutil.which("claude"):
-        return Path(found)
-    places = (Path(place).expanduser() for place in INSTALL_PLACES)
-    return next((place for place in places if place.is_file() and os.access(place, os.X_OK)), None)
+    return paths.users_program("claude", INSTALL_PLACES)
 
 
 async def program(token: SecretStr | None) -> subscription_choice.Program:
