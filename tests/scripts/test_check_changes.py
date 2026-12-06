@@ -513,3 +513,12 @@ def test_the_page_effects_rules_are_never_suppressed_even_with_a_reason(tmp_path
             (6, "no-effect-wrapper"),
         ]
     ]
+
+
+def test_a_moved_files_lines_are_not_added_but_its_edits_are(tmp_path: Path) -> None:
+    old = "# A hack, already on main.\nx = 1\n" + lines(20)
+    repo_on_main(tmp_path, {"atlas/old.py": old})
+    git(tmp_path, "mv", "atlas/old.py", "atlas/new.py")
+    assert problems(tmp_path) == []
+    write(tmp_path, "atlas/new.py", old + "# Another hack.\n")
+    assert where(problems(tmp_path)) == [["atlas/new.py", "23"]]

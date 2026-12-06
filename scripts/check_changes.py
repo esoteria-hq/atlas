@@ -7,7 +7,7 @@ Older files break both in places, so a change fails only when it makes a file, f
 cross its limit or grow further past it, adds a line that says "rep", adds words a user reads that
 name the server's insides (`user_facing_words`), adds a lint suppression that doesn't name its rule
 and say why (`suppressions`), adds a comment or desktop test title naming a Linear issue or a spec's
-code, or a comment excusing a stopgap or telling history with no record of why it stays
+code, or a comment making an excuse or telling history with no record of why it stays
 (`workaround_comments`), changes a prompt's words without recording them in its sources file
 (`prompt_sources`), edits or deletes a migration the base holds, loosens an enforced boundary
 without an ADR (`boundary_moves`), says a phrase `glossary_words.json` avoids (`glossary_words`),
@@ -110,11 +110,14 @@ class Repo:
         return self.git("rev-parse", "--verify", "-q", "HEAD^1", check=False).strip() or None
 
     def added_lines(self, base: str) -> dict[str, list[tuple[int, str]]]:
-        """Each changed file's added lines (number in the new file, text); untracked files whole."""
+        """Each changed file's added lines (number in the new file, text); untracked files whole.
+        A moved file's lines are added only where the move changed them."""
         added: dict[str, list[tuple[int, str]]] = {}
         path = ""
         number = 0
-        diff = self.git("diff", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", base)
+        diff = self.git(
+            "diff", "--unified=0", "--no-color", "--find-renames", "--no-ext-diff", base
+        )
         for line in diff.splitlines():
             if line.startswith("+++ "):
                 path = line[6:] if line.startswith("+++ b/") else ""

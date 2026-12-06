@@ -22,9 +22,12 @@ MIGRATIONS_DIR = "atlas/store/migrations/"
 ADR_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md")
 MIGRATION_NAME = re.compile(r"\d{12}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql")
 SPECS_DIR = "docs/specs/"
-RECORD_REFERENCE = re.compile(r"docs/(?:adr|specs)/[A-Za-z0-9_.-]*[A-Za-z0-9](?![\w.-]*\*)")
 TOPICS_DIR = "docs/guides/"
 # This repo's path, not another site's address that happens to hold one ("…/docs/guides/x.md").
+# `workaround_comments` reads a comment's record with RECORD_REFERENCE too.
+RECORD_REFERENCE = re.compile(
+    r"(?<![\w./-])docs/(?:adr|specs)/[A-Za-z0-9_.-]*[A-Za-z0-9](?![\w.-]*\*)"
+)
 TOPIC_REFERENCE = re.compile(r"(?<![\w./-])docs/guides/[A-Za-z0-9_/.-]*\.md")
 GUIDE = "AGENTS.md"
 UNNAMED_TOPIC = (

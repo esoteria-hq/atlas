@@ -254,7 +254,7 @@ def test_stopgap_band_aid_kludge_and_the_other_excuses_fail(tmp_path: Path) -> N
         "desktop/src/renderer/app/work/next-moves.ts",
         "// in the generated contract yet, so the interim reads below are the only ones (S24).\n",
     )
-    found = problems(tmp_path) or []
+    found = [problem for problem in problems(tmp_path) or [] if ": a comment says " in problem]
     assert [problem.split(": a comment says ")[1].split(" and")[0] for problem in found] == [
         '"stopgap"',
         '"band-aid"',
@@ -292,8 +292,11 @@ def test_a_scripts_strings_are_not_read_as_comments(tmp_path: Path) -> None:
     assert problems(tmp_path) == []
 
 
-def dead(reference: str, why: str) -> str:
-    return f"a comment names {reference}, {why}: delete the reference, or name {RECORDS}"
+DELETE = "delete the reference and keep what the sentence still says true"
+
+
+def dead(reference: str, why: str, said_in: str = "a comment") -> str:
+    return f"{said_in} names {reference}, {why}: {DELETE}"
 
 
 def test_an_added_comment_naming_a_linear_issue_or_a_spec_code_fails(tmp_path: Path) -> None:
@@ -318,6 +321,7 @@ def test_an_added_comment_naming_a_linear_issue_or_a_spec_code_fails(tmp_path: P
         f"desktop/src/renderer/app/shell/palette-rows.ts:2: {dead('FIX-SPEC-R6', SPEC_CODE)}",
     ]
     assert [problem.split("a comment names ")[1].split(",")[0] for problem in found[2:]] == [
+        "S18",
         "RULINGS-AREAS",
         "S-5",
         "REDESIGN-R5",
@@ -395,8 +399,7 @@ def test_a_desktop_test_title_naming_a_spec_code_or_a_linear_issue_fails(tmp_pat
         ["desktop/tests/renderer/app-menu.test.ts", "7"],
     ]
     assert found[0] == (
-        "desktop/tests/renderer/app-menu.test.ts:1: a test title names P-R202, "
-        f"{SPEC_CODE}: delete the reference, or name {RECORDS}"
+        f"desktop/tests/renderer/app-menu.test.ts:1: {dead('P-R202', SPEC_CODE, 'a test title')}"
     )
     assert "a test title names ESO-101, a Linear issue" in found[4]
 
@@ -411,7 +414,7 @@ def test_codes_that_are_no_spec_old_lines_and_strings_pass(tmp_path: Path) -> No
         '# Its short reference in its app ("ENG-412", "atlas#12", "1042").\n'
         "# The spec's variable names, in its order (SEP-1865 draft as kept on 2026-11-10).\n"
         "# A domain search asks 10 at most, Tomba's own default.\n"
-        "# A vendor's W-9 or I-9, grades K-12, row N-1, a P-256 key, SHA-256 (P8, V7, N4, S24).\n"
+        "# A vendor's W-9 or I-9, grades K-12, row N-1, a P-256 key, SHA-256 (RFC 5322).\n"
         'NOTE = "see ESO-12"\n'
         'SAID = """A string: ESO-12, FIX-SPEC-R6."""\n',
     )
@@ -479,7 +482,7 @@ def test_an_added_comment_telling_history_or_a_stall_without_its_record_fails(
         "until the engine serves",
         "until ESO-308",
         "engine does not send\n  * them yet",
-        "engine's field is not in the\n contract yet",
+        "not in the\n contract yet",
         "engine doesn't serve yet",
         "old Atlas",
     ]
@@ -623,3 +626,200 @@ def test_a_docstrings_port_note_and_stopgap_words_and_its_old_lines_pass(tmp_pat
         '    """A legacy Office file becomes its Google kind; Twilio signs a legacy form."""\n',
     )
     assert problems(tmp_path) == []
+
+
+def test_a_bracketed_section_code_fails_as_a_spec_code(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "# The pill keeps its place (P34).\n"
+        "x = 1\n"
+        "# Each row says when (S29); the strip (C4) and the head (H9).\n"
+        "y = 2\n"
+        "# Day one is a quiet page (7.1, ruling 2).\n"
+        "z = 3\n"
+        "# Read once (P8, V7, N4, S24).\n"
+        "w = 4\n"
+        "# Read twice (see R24).\n"
+        "v = 5\n"
+        "# The fade is one row (10.21 ruling 1).\n",
+    )
+    write(
+        tmp_path,
+        "desktop/tests/renderer/strip.test.tsx",
+        'it("keeps the strip steady (S12)", () => {});\nit("R97: prints the stats", () => {});\n',
+    )
+    found = problems(tmp_path) or []
+    assert [problem.split(" names ")[1].split(",")[0] for problem in found] == [
+        "P34",
+        "S29",
+        "C4",
+        "H9",
+        "ruling 2",
+        "P8",
+        "V7",
+        "N4",
+        "S24",
+        "R24",
+        "10.21 ruling 1",
+        "S12",
+        "R97",
+    ]
+    assert found[0] == f"atlas/a.py:1: {dead('P34', SPEC_CODE)}"
+
+
+def test_a_term_that_only_looks_like_a_section_code_passes(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "# DeepSeek R1 thinks before it answers; Cloudflare R2 holds the uploads.\n"
+        "# Release R1 of the vendor SDK fixed this.\n"
+        "# Waits T-1 day before the meeting; Q-1 revenue lands in the first column.\n"
+        "# The F-1 visa field, an A-4 page, the B-2 field and the C-3 bracket.\n"
+        "# Keys VERIFY-PEER and VERIFY-HOST come from libcurl.\n"
+        "# See ADR-0003 in the upstream LangChain repo.\n"
+        "# The engine asks 3 times before it gives up.\n"
+        "# The user typed `(R24)` and we keep it.\n"
+        "# The bucket's name (R2) is the vendor's.  allow-word: R2\n"
+        "# Phone keypads put R and S on 7; R0 is no key.\n"
+        "# Profiles need an M1 Mac (M1 or later).\n",
+    )
+    write(
+        tmp_path,
+        "desktop/tests/renderer/icons.test.tsx",
+        'it("draws the B-52 icon", () => {});\n'
+        'it("sorts R2 before R10", () => {});\n'
+        'it("keeps the pill", () => {\n  render(foo)("Page (R2)");\n});\n',
+    )
+    assert problems(tmp_path) == []
+
+
+def test_an_allow_marker_never_lets_a_linear_issue_through(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    write(tmp_path, "atlas/a.py", "# Read once (ESO-12).  allow-word: ESO-12\n")
+    assert where(problems(tmp_path)) == [["atlas/a.py", "1"], ["atlas/a.py", "1"]]
+
+
+def test_a_linear_issue_in_lower_case_or_with_a_space_fails(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "# Per eso-123 we keep this.\nx = 1\n# Linear ESO 123 asks for this.\n",
+    )
+    assert problems(tmp_path) == [
+        f"atlas/a.py:1: {dead('eso-123', 'a Linear issue')}",
+        f"atlas/a.py:3: {dead('ESO 123', 'a Linear issue')}",
+    ]
+
+
+def test_more_ways_of_telling_history_fail(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "# We used to sort by date; now we sort by name.\n"
+        "x = 1\n"
+        "# Previously this read the old table; it was changed in the rework.\n"
+        "x = 2\n"
+        "# Added for the hotfix.\n"
+        "x = 3\n"
+        "# Added in PR #140 to stop the double send (PR #141, left for later).\n"
+        "x = 4\n"
+        "# Kept for backwards compatibility.\n"
+        "x = 5\n"
+        "# Reviewer asked for this in round 2.\n"
+        "x = 6\n"
+        "# Section 4.2 of the work-areas spec says so.\n",
+    )
+    assert said(problems(tmp_path)) == [
+        "We used to",
+        "Previously",
+        "hotfix",
+        "Added in PR #140",
+        "backwards compatibility",
+        "Reviewer asked for this",
+        "Section 4.2 of the work-areas spec",
+    ]
+
+
+def test_present_tense_facts_and_a_vendors_legacy_pass(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "# The engine is not on the network yet when the window opens.\n"
+        "x = 1\n"
+        "# Electron 33's crash: the backend doesn't flush yet when we quit, so we flush.\n"
+        "x = 2\n"
+        "# Legacy mode in the browser keeps cookies.\n"
+        "x = 3\n"
+        "# Microsoft's legacy auth endpoint still takes this.\n"
+        "x = 4\n"
+        "# The key used to sign the token; the previously selected row stays.\n"
+        "x = 5\n"
+        "# Section 3.6 of RFC 5322 says so; the OpenAPI spec names it.\n"
+        "x = 6\n"
+        "# Lines run to 100 (E501); pylint's R0913 counts arguments.\n"
+        "x = 7\n"
+        "# Previously inspected copies stay; the reviewer said the call is blocked.\n"
+        "x = 8\n"
+        "# A result card about PR #94's review; the engine doesn't have that message yet.\n"
+        "def f() -> None:\n"
+        '    """Message bodies remain temporary."""\n',
+    )
+    assert problems(tmp_path) == []
+
+
+def test_the_checks_own_files_may_name_what_it_looks_for(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    write(tmp_path, "scripts/workaround_comments.py", '"""A hack (R24), ESO-1, "used to"."""\n')
+    write(tmp_path, "tests/scripts/test_check_changes_comments.py", "# A hack (R24), ESO-1.\n")
+    assert problems(tmp_path) == []
+
+
+def test_a_docstrings_stopgap_words_fail_but_for_now_and_temporarily_pass(
+    tmp_path: Path,
+) -> None:
+    repo_on_main(tmp_path, {})
+    on_github(tmp_path)
+    write(
+        tmp_path,
+        "atlas/a.py",
+        "def a() -> None:\n"
+        '    """TODO: read the second key."""\n'
+        "\n"
+        "\n"
+        "def b() -> None:\n"
+        '    """A hack over the provider\'s empty page."""\n'
+        "\n"
+        "\n"
+        "def c() -> None:\n"
+        '    """A workaround: the provider drops the event."""\n'
+        "\n"
+        "\n"
+        "def d() -> None:\n"
+        '    """Kept for now until the migration runs."""\n'
+        "\n"
+        "\n"
+        "def e() -> None:\n"
+        '    """The orders to look for now, oldest first; temporarily held."""\n',
+    )
+    assert said(problems(tmp_path)) == ["TODO", "hack", "workaround", "for now"]
+
+
+def test_a_curried_calls_string_in_a_test_is_no_title(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {})
+    write(
+        tmp_path,
+        "desktop/tests/renderer/page.test.tsx",
+        'it("keeps the pill", () => {\n  render(foo)("Page (R2)");\n});\n'
+        'it.each([[1, f(2)]])("keeps the pill (R24) %s", () => {});\n',
+    )
+    assert where(problems(tmp_path)) == [["desktop/tests/renderer/page.test.tsx", "4"]]
