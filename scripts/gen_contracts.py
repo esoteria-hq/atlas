@@ -307,13 +307,14 @@ def _card_constants() -> list[str]:
         _alias("CardFamily", _ts(Family.__value__), _members(Family.__value__)),
         "/** The facts about a card kind that the app reads (atlas.card_kinds): its family,"
         " whether its yes messages someone, whether what it adds stays on the user's own"
-        " things, whether it launches a campaign, and the providers whose connection it acts"
-        " through. */",
+        " things, whether it launches a campaign, whether it carries out an app's own action,"
+        " and the providers whose connection it acts through. */",
         "export interface CardKindFacts {",
         "  family: CardFamily;",
         "  messagesSomeone: boolean;",
         "  staysWithTheUser: boolean;",
         "  launchesCampaign: boolean;",
+        "  publishes: boolean;",
         "  accountProviders: readonly string[];",
         "}\n",
         "/** Each card kind's facts (atlas.card_kinds). */",
@@ -500,6 +501,7 @@ def _kind_facts() -> list[str]:
             f"    messagesSomeone: {_literal(each.messages_someone)},",
             f"    staysWithTheUser: {_literal(each.stays_with_the_user)},",
             f"    launchesCampaign: {_literal(each.launches_campaign)},",
+            f"    publishes: {_literal(each.publishes)},",
             f"    accountProviders: [{providers}],",
             "  },",
         ]

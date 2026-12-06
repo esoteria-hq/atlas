@@ -9958,12 +9958,13 @@ export const HELD_ACTIONS: readonly ApprovalKind[] = [
 /** How a chat card holds the turn (atlas.card_kinds). */
 export type CardFamily = "draft" | "held_action" | "payment" | "rule" | "atlas_own";
 
-/** The facts about a card kind that the app reads (atlas.card_kinds): its family, whether its yes messages someone, whether what it adds stays on the user's own things, whether it launches a campaign, and the providers whose connection it acts through. */
+/** The facts about a card kind that the app reads (atlas.card_kinds): its family, whether its yes messages someone, whether what it adds stays on the user's own things, whether it launches a campaign, whether it carries out an app's own action, and the providers whose connection it acts through. */
 export interface CardKindFacts {
   family: CardFamily;
   messagesSomeone: boolean;
   staysWithTheUser: boolean;
   launchesCampaign: boolean;
+  publishes: boolean;
   accountProviders: readonly string[];
 }
 
@@ -9974,6 +9975,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google", "microsoft"],
   },
   "calendar.change": {
@@ -9981,6 +9983,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google", "microsoft"],
   },
   "google.request": {
@@ -9988,6 +9991,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google"],
   },
   "microsoft.request": {
@@ -9995,6 +9999,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["microsoft"],
   },
   "slack.send": {
@@ -10002,6 +10007,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["slack"],
   },
   "crm.change": {
@@ -10009,6 +10015,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "notes.append": {
@@ -10016,6 +10023,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: true,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "imessage.send": {
@@ -10023,6 +10031,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "credits.spend": {
@@ -10030,6 +10039,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "instantly.send": {
@@ -10037,6 +10047,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: true,
+    publishes: false,
     accountProviders: [],
   },
   "browser.send": {
@@ -10044,6 +10055,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "app.launch": {
@@ -10051,6 +10063,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: true,
+    publishes: false,
     accountProviders: [],
   },
   "finance.write": {
@@ -10058,6 +10071,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "finance.buy": {
@@ -10065,6 +10079,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "tool.action": {
@@ -10072,6 +10087,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: true,
     accountProviders: [],
   },
   "sales.quote": {
@@ -10079,6 +10095,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "rule.change": {
@@ -10086,6 +10103,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "auto_review.action": {
@@ -10093,6 +10111,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "mac_app.use": {
@@ -10100,6 +10119,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "skill.save": {
@@ -10107,6 +10127,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "lessons.offer": {
@@ -10114,6 +10135,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
 };

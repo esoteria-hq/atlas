@@ -105,6 +105,7 @@ def test_the_generated_contract_carries_each_card_kinds_facts_the_app_reads() ->
             f"    messagesSomeone: {str(each.messages_someone).lower()},",
             f"    staysWithTheUser: {str(each.stays_with_the_user).lower()},",
             f"    launchesCampaign: {str(each.launches_campaign).lower()},",
+            f"    publishes: {str(each.publishes).lower()},",
             f"    accountProviders: [{providers}],",
         ]
 
