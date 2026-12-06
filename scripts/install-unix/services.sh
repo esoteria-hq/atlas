@@ -181,9 +181,12 @@ EOF
 }
 
 # bootout returns while the engine is still stopping, and until launchd has dropped the job it
-# refuses to bootstrap the label again; it kills the engine once ExitTimeOut has passed.
+# refuses to bootstrap the label again; it kills the engine once ExitTimeOut has passed. A job
+# launchd doesn't have (a first install) isn't booted out, whose "Boot-out failed" in install.log
+# read as an error.
 stop_mac_service() {
   target="gui/$(id -u)/${1:-$MAC_LABEL}"
+  launchctl print "$target" >/dev/null 2>&1 || return 0
   quietly launchctl bootout "$target"
   deadline=$((SECONDS + MAC_EXIT_TIMEOUT + 10))
   while launchctl print "$target" >/dev/null 2>&1; do

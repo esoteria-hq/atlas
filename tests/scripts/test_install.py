@@ -95,6 +95,10 @@ def test_the_mac_launch_agent_runs_atlas_serve_at_login_and_keeps_it_alive(
     assert agent["RunAtLoad"] is True and agent["KeepAlive"] is True
     assert f"launchctl bootstrap gui/{os.getuid()} {plist_path}" in mac.log()
     assert not any(line.startswith("systemctl") for line in mac.log())
+    assert not any(line.startswith("launchctl bootout") for line in mac.log())
+    assert "Boot-out failed" not in (mac.install_dir / "install.log").read_text(), (
+        "a first install boots out no service launchd doesn't have"
+    )
 
 
 def test_running_it_again_updates_the_code_and_keeps_the_data(tmp_path: Path) -> None:
