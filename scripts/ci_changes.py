@@ -58,6 +58,7 @@ SUITES = {
         "desktop/tests/main/mac-commands-box.test.ts",
         "desktop/tests/main/coding-jobs-box.test.ts",
         "desktop/tests/main/coding-jobs-box-project.test.ts",
+        "desktop/tests/main/coding-jobs-box-diagnose.test.ts",
         "desktop/tests/main/coding-jobs-mac.ts",
         "desktop/tests/main/processes.ts",
         ".github/workflows/mac-commands.yml",

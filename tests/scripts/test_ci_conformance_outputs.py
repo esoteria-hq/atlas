@@ -108,7 +108,8 @@ def test_conformance_exports_the_test_outcome_and_checked_out_commit() -> None:
             mac,
             "box",
             "bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts"
-            " tests/main/coding-jobs-box-project.test.ts",
+            " tests/main/coding-jobs-box-project.test.ts"
+            " tests/main/coding-jobs-box-diagnose.test.ts",
         ),
         (helpers, "mac", "python3 desktop/native/conformance/mac_selection_copy.py"),
         (
