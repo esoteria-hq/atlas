@@ -1,6 +1,7 @@
 """The notices apps send Atlas's receivers: each one refused before anything was read,
-kept 7 days with its provider, route and reason and never its content; and when
-each provider's last notice was taken, for the alarm that one went silent."""
+kept 7 days with its provider, route and reason and never its content, at most `MOST_AN_HOUR` an
+hour, since anyone can post one; and when each provider's last notice was taken, for the alarm
+that one went silent."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -8,6 +9,9 @@ from dataclasses import dataclass
 from atlas.store.db import transaction
 
 KEEP_DAYS = 7
+# The most refusals kept in any hour: a refused notice needs no token, so a flood of them would
+# otherwise fill the profile's disk.
+MOST_AN_HOUR = 100
 
 
 @dataclass(frozen=True)
@@ -29,9 +33,15 @@ def refused(
     status: int,
     detail: str = "",
     now: float,
-) -> None:
-    """Keep a refusal; the oldest past 7 days go as it is kept."""
+) -> bool:
+    """Keep a refusal, unless the last hour already kept `MOST_AN_HOUR`; whether it was kept. The
+    oldest past 7 days go as it is kept."""
     with transaction(database):
+        (this_hour,) = database.execute(
+            "SELECT count(*) FROM rejected_notices WHERE received_at > ?", (now - 3600,)
+        ).fetchone()
+        if this_hour >= MOST_AN_HOUR:
+            return False
         database.execute(
             "INSERT INTO rejected_notices (provider, route, reason, detail, status, received_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",
@@ -40,6 +50,7 @@ def refused(
         database.execute(
             "DELETE FROM rejected_notices WHERE received_at < ?", (now - KEEP_DAYS * 86400,)
         )
+    return True
 
 
 def taken(database: sqlite3.Connection, provider: str, *, now: float) -> None:

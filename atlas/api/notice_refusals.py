@@ -1,5 +1,6 @@
 """A receiver's refusal of a notice, kept for Admins (`store.notices`) and logged, never with the
-notice's content, then answered as the receiver always answered it."""
+notice's content, then answered as the receiver always answered it. One past the hour's most kept
+is neither kept nor logged."""
 
 import logging
 import sqlite3
@@ -41,11 +42,15 @@ def note(
     detail: str = "",
 ) -> None:
     """Keep and log a refusal answered some other way (Linear's 200 "unused")."""
-    logger.warning("%s notice refused on route %s: %s %s", provider, route, reason, detail)
     try:
-        notices.refused(database, provider, route, reason, status=status, detail=detail, now=now)
+        kept = notices.refused(
+            database, provider, route, reason, status=status, detail=detail, now=now
+        )
     except sqlite3.Error:
         logger.exception("Could not keep a refused %s notice", provider)
+        kept = True
+    if kept:
+        logger.warning("%s notice refused on route %s: %s %s", provider, route, reason, detail)
 
 
 class Refuser(Protocol):
