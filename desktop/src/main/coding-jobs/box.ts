@@ -260,11 +260,14 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
  * checkout's own `HEAD` and `index` (its branch and staged work); each worktree's folder itself and
  * the files naming where it and C are, and its `locked`, which would keep `git worktree prune` from
  * ever clearing the side copy away; every other worktree's `HEAD`, `index` and `modules/` (the
- * user's other checkouts, other jobs' side copies); and the loose ref of each branch one of them
- * has checked out (`held`), so git can't make, replace or remove it; and `packed-refs`, so git
- * can't drop or edit a held branch that is only packed. Its lock stays makeable, since every ref
- * deletion takes it (a stash dropped, a cherry-pick's state cleared); replacing `packed-refs` with
- * it fails, so deleting a branch or tag, `git pack-refs` and `git gc` fail, as in a Linux box. No
+ * user's other checkouts, other jobs' side copies); the loose ref of each branch one of them has
+ * checked out (`held`), so git can't make, replace or remove it, and `refs`, `refs/heads` and each
+ * folder from there down to it, since the sandbox checks a renamed folder's own path, not those of
+ * what it holds, so moving one aside, or a folder made elsewhere into its place, would drop or move
+ * the branch; and `packed-refs`, so git can't drop or edit a held branch that is only packed. Its
+ * lock stays makeable, since every ref deletion takes it (a stash dropped, a cherry-pick's state
+ * cleared); renaming or linking anything onto `packed-refs` fails, so deleting a branch or tag git
+ * has packed and `git pack-refs` fail, and `git gc` packs no ref. No
  * link is made anywhere in C: git outside the box appends a reflog through one, so a link to a file
  * of the user's would write it (the app also clears any after each turn, `clearLinks`). The user's
  * checkout is written by nothing. Denied first whatever an earlier rule allowed (a project in a
@@ -297,11 +300,17 @@ function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[
     `(deny file-write* (require-all (regex #"${othersState}")${admin ? ` (require-not (subpath ${quotedPath(admin)}))` : ""}))`,
     ...(held.length > 0
       ? [
-          `(deny file-write* ${held.map((branch) => `(literal ${at(join("refs", "heads", branch))})`).join(" ")})`,
+          `(deny file-write* ${[...new Set(held.flatMap(heldPlaces))].map((place) => `(literal ${at(place)})`).join(" ")})`,
         ]
       : []),
     `(deny file-write-create (require-all (vnode-type SYMLINK) (subpath ${quotedPath(common)})))`,
   ];
+}
+
+/** A checked-out branch's loose ref and every folder above it up to and including `refs`. */
+function heldPlaces(branch: string): string[] {
+  const steps = ["refs", "heads", ...branch.split("/")];
+  return steps.map((_, at) => join(...steps.slice(0, at + 1)));
 }
 
 /** The user's environment a job's commands get, by name: where their programs are, their language and time zone, and how they reach the network (a proxy, their
