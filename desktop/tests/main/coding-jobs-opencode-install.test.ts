@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import lockfile from "../../../cloud_computer/coding_agent/package-lock.json";
 import {
   installedOpenCode,
@@ -76,6 +76,56 @@ describe("Atlas's coding agent's install on this computer", () => {
     });
 
     await expect(installing).rejects.toThrow(/didn't match its checksum/);
+  });
+
+  describe("when the network drops mid-download", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A download that fails `failures` times as a network change fails it, then brings a file
+     * that isn't OpenCode. */
+    const flaky = (failures: number) => {
+      const asked = { times: 0 };
+      const fetch = async () => {
+        asked.times += 1;
+        if (asked.times <= failures) throw new Error("net::ERR_NETWORK_CHANGED");
+        return new TextEncoder().encode("not OpenCode");
+      };
+      return { asked, fetch };
+    };
+
+    it("downloads again after a short pause, still checking what it brings", async () => {
+      vi.useFakeTimers();
+      const { asked, fetch } = flaky(2);
+
+      const installing = installedOpenCode({
+        ...neverFetched,
+        folder: "/nonexistent/atlas-coding-agent-retried",
+        fetch,
+      });
+      const settled = expect(installing).rejects.toThrow(/didn't match its checksum/);
+      await vi.runAllTimersAsync();
+
+      await settled;
+      expect(asked.times).toBe(3);
+    });
+
+    it("gives up after three tries, saying what the network said", async () => {
+      vi.useFakeTimers();
+      const { asked, fetch } = flaky(5);
+
+      const installing = installedOpenCode({
+        ...neverFetched,
+        folder: "/nonexistent/atlas-coding-agent-offline",
+        fetch,
+      });
+      const settled = expect(installing).rejects.toThrow("net::ERR_NETWORK_CHANGED");
+      await vi.runAllTimersAsync();
+
+      await settled;
+      expect(asked.times).toBe(3);
+    });
   });
 
   it("deletes every other version's download once the pinned one is in place", async () => {
