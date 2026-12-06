@@ -13,6 +13,7 @@ from atlas.integrations.crm_types import (
     CrmField,
     CrmObject,
     CrmPerson,
+    amount_text,
     day_text,
 )
 from atlas.integrations.errors import ProviderError
@@ -76,7 +77,7 @@ def editable(
         own = {s.label: id for id, s in stages.items() if not pipeline or s.pipeline == pipeline}
         values: dict[CrmField, str] = {
             "stage": record.stage_label,
-            "amount": text("amount"),
+            "amount": amount_text(record.amount),
             "close_date": day_text(record.close_date),
             "next_step": text("hs_next_step"),
         }
