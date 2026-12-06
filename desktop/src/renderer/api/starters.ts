@@ -8,6 +8,7 @@
 // within `OWED_WITHIN_MS` of the visit. Read again on each visit, as the day's facts move.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useOutOfDate } from "../components/out-of-date";
 import type {
   DayStarter,
   StartersTodayResult,
@@ -80,17 +81,22 @@ export function againAfter(
  * read says whether any will come. */
 const NOT_READ: StartersTodayResult = { ...NO_STARTERS, preparing: true };
 
-export function useStarters(): StartersTodayResult {
+export function useStarters(): {
+  starters: StartersTodayResult;
+  /** Their reads have kept failing while Atlas writes them, so they may be out of date. */
+  outOfDate: boolean;
+} {
   const [visitedAt] = useState(() => Date.now());
   const read = useQuery(startersQuery(useSources(), visitedAt));
-  return read.data ?? (read.isError ? NO_STARTERS : NOT_READ);
+  const outOfDate = useOutOfDate([read]);
+  return { starters: read.data ?? (read.isError ? NO_STARTERS : NOT_READ), outOfDate };
 }
 
 /** What Home's door line and an empty Needs you say: the first starter from the user's day, else
  * "What did you do today?" (ESO-159); a starter reported shown once a visit, and `picked` reports
  * it picked by click or by voice (the fixed line reports nothing). */
 export function useDayAsk(): { words: string; picked: (how: SuggestionPickedBy) => void } {
-  const first = useStarters().from_day[0];
+  const first = useStarters().starters.from_day[0];
   const chip = first ? fromDayChip(first) : null;
   const pick = usePlaceReports(STARTERS_PLACE, chip ? [chip] : []);
   return {
