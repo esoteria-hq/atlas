@@ -16,6 +16,7 @@ import { useProspectLists } from "../../../api/prospect-lists";
 import { allPublishedQuery } from "../../../api/published-files";
 import { useGuestPages, useListRows } from "../../../api/rolodex-pages";
 import { useRoutines } from "../../../api/routines";
+import { useRepZone } from "../../../api/settings";
 import { useNow } from "../../../lib/use-now";
 import { useReachNow } from "../../../store/reach";
 import { useAddedHere } from "../added-here";
@@ -64,6 +65,7 @@ export function useBoardReads(
 ): BoardReads {
   const engine = useEngine();
   const now = useNow(60_000);
+  const zone = useRepZone();
   const chats = useStore(useChatStores().sessions.$sessions).sessions.filter(
     (chat) => chat.area === area.id,
   );
@@ -99,6 +101,7 @@ export function useBoardReads(
   return {
     area,
     now,
+    zone,
     chats,
     working,
     progress,

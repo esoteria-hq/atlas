@@ -17,6 +17,7 @@ export interface PageFacts {
   reminder: PersonReminder | null;
   meeting: Meeting | null;
   now: number;
+  zone: string | undefined;
 }
 
 export interface PageMoves {
@@ -86,7 +87,7 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
 }
 
 function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): Line {
-  const { page, short, meeting, now } = facts;
+  const { page, short, meeting, now, zone } = facts;
   const { entry } = page;
   const lapsed = page.owes.find((owed) => owed.who === "user" && owed.lapsed);
   if (meeting) {
@@ -107,19 +108,19 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
     return {
       text: (
         <>
-          <b>Quiet since {inSentence(dayOf(entry.last_touch, now))}.</b> Still open from then:{" "}
+          <b>Quiet since {inSentence(dayOf(entry.last_touch, now, zone))}.</b> Still open from then:{" "}
           {lower(lapsed.what)}.
         </>
       ),
       acts: [mainMove("Draft a check-in", () => moves.doIt("Draft a check-in"))],
     };
   }
-  if (isCold(entry, now)) {
+  if (isCold(entry, now, zone)) {
     return {
       text: (
         <>
           <b>
-            {short} has been quiet since {inSentence(dayOf(entry.last_touch, now))}.
+            {short} has been quiet since {inSentence(dayOf(entry.last_touch, now, zone))}.
           </b>
         </>
       ),
@@ -138,7 +139,7 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
   }
   if (entry.waiting_on_user)
     return { text: `${short} wrote last and is waiting on you.`, acts: [] };
-  const last = inSentence(dayOf(entry.last_touch, now));
+  const last = inSentence(dayOf(entry.last_touch, now, zone));
   return {
     text: last ? `Last in touch ${last}.` : null,
     acts: [],
