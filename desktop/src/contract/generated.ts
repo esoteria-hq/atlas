@@ -7363,6 +7363,37 @@ export interface RoutineSuggestionParams {
   suggestion_id: string;
 }
 
+export interface RoutineUpcomingParams {
+  days?: number;
+}
+
+export type UpcomingRunKind = "routine" | "morning" | "pre_meeting";
+
+export interface UpcomingMeeting {
+  id: string;
+  title: string;
+}
+
+export interface UpcomingRun {
+  at: number;
+  routine_id: string;
+  name: string;
+  kind: UpcomingRunKind;
+  meeting?: UpcomingMeeting | null;
+}
+
+export interface UpcomingDay {
+  date: string;
+  runs: UpcomingRun[];
+  more_of?: string[];
+}
+
+/** What runs in the user's next days, earliest first, by the day it falls on in `timezone`: */
+export interface RoutineUpcomingResult {
+  timezone: string;
+  days: UpcomingDay[];
+}
+
 /** The user's routines changed (one saved, switched, stuck or fixed, or a run of one started or */
 export type RoutinesChangedPayload = Record<string, never>;
 
@@ -9388,6 +9419,8 @@ export interface RpcMethods {
   "routine.suggestion_restore": { params: RoutineSuggestionParams; result: RoutineActionResult };
   /** Read the routines Atlas suggests, each with what it found in the user's work. */
   "routine.suggestions": { params: RoutineSuggestionsParams; result: RoutineSuggestionsResult };
+  /** Read what runs in the user's next days, Atlas's own briefs included, by day. */
+  "routine.upcoming": { params: RoutineUpcomingParams; result: RoutineUpcomingResult };
   /** The user's Allow, by click only, on a Vault login's ask before filling a website it isn't saved for: the website is added to the login, the page in front is filled if still on it, and the chat carries on with the outcome. Refused (invalid params) for a row no longer asking. */
   "saved_login.allow": { params: SavedLoginParams; result: SavedLoginResult };
   /** The user's Don't allow on a Vault login's ask: nothing is filled or saved, and the chat carries on told so. Refused (invalid params) for a row no longer asking. */

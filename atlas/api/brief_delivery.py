@@ -11,7 +11,7 @@ import json
 import logging
 import sqlite3
 from collections.abc import Callable
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from functools import partial
 
 from atlas import config
@@ -326,7 +326,7 @@ def morning(agent: Agent, database: sqlite3.Connection, now: datetime) -> None:
     if zone is None or routine is None or not routine.enabled or routine.deleted:
         return
     local = now.astimezone(zone)
-    slot = datetime.combine(local.date(), time.fromisoformat(config.brief_morning_time()), zone)
+    slot = morning_slot(local.date(), zone)
     key, since = "day:" + local.date().isoformat(), (now - slot).total_seconds()
     if since < 0:
         briefs.await_slot(database, key, slot.isoformat())
@@ -340,6 +340,12 @@ def morning(agent: Agent, database: sqlite3.Connection, now: datetime) -> None:
     except (ValueError, OSError) as error:
         if "queue is full" not in str(error):
             reject(agent, database, "morning", now, key, str(error))
+
+
+def morning_slot(day: date, zone: tzinfo) -> datetime:
+    """When the morning brief of the user's `day` is due: every day, weekends too, at their
+    morning time in `zone`."""
+    return datetime.combine(day, time.fromisoformat(config.brief_morning_time()), zone)
 
 
 def _missed_morning(

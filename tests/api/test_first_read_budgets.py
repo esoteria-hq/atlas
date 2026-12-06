@@ -204,3 +204,17 @@ def test_the_area_pages_own_reads_stay_within_budget(
     assert len(items["items"]) == 50
     assert sent(lists) < 12 * KB
     assert len(lists["lists"]) == 25
+
+
+def test_a_week_of_routines_running_all_day_stays_within_budget(rpc: Rpc) -> None:
+    rpc.call("brief.configure", {"morning": False, "pre": False})
+    for n in range(12):
+        name = f"Watch the inbox {n}"
+        trigger = {"kind": "schedule", "cron": "*/5 * * * *"}
+        rpc.call("routine.save", {"name": name, "instruction": name, "trigger": trigger})
+
+    answer = rpc.call("routine.upcoming", {"days": 7})
+
+    # 58 KB: each routine's first four runs a day, of the 288 it has.
+    assert sent(answer) < 58 * KB
+    assert all(len(day["runs"]) == 12 * 4 for day in answer["days"])

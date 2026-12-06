@@ -31,6 +31,8 @@ from atlas.api.contracts.routines import (
     RoutineSuggestionParams,
     RoutineSuggestionsParams,
     RoutineSuggestionsResult,
+    RoutineUpcomingParams,
+    RoutineUpcomingResult,
 )
 
 ROUTINE_LIST = MethodContract(
@@ -38,6 +40,12 @@ ROUTINE_LIST = MethodContract(
     RoutineListParams,
     RoutineListResult,
     "Read routines and actual runs.",
+)
+ROUTINE_UPCOMING = MethodContract(
+    "routine.upcoming",
+    RoutineUpcomingParams,
+    RoutineUpcomingResult,
+    "Read what runs in the user's next days, Atlas's own briefs included, by day.",
 )
 ROUTINE_RUN_WORDS = MethodContract(
     "routine.run_words",
@@ -158,6 +166,7 @@ EVENT_INGEST = MethodContract(
 
 ROUTINE_METHODS = (
     ROUTINE_LIST,
+    ROUTINE_UPCOMING,
     ROUTINE_RUN_WORDS,
     ROUTINE_SAVE,
     ROUTINE_RUN,

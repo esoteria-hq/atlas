@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from atlas.api import card_attention, executions, routine_run_words, routine_suggestions, routines
+from atlas.api import (
+    card_attention,
+    executions,
+    routine_run_words,
+    routine_suggestions,
+    routine_upcoming,
+    routines,
+)
 from atlas.api.contracts.registry_routines import (
     EVENT_INGEST,
     EXECUTION_ASK,
@@ -26,6 +33,7 @@ from atlas.api.contracts.registry_routines import (
     ROUTINE_SUGGESTION_DISMISS,
     ROUTINE_SUGGESTION_RESTORE,
     ROUTINE_SUGGESTIONS,
+    ROUTINE_UPCOMING,
 )
 from atlas.api.method_answers import answered_by
 
@@ -41,6 +49,7 @@ ROUTINE_ANSWERS = (
     answered_by(ROUTINE_CARDS, routines.cards),
     answered_by(ROUTINE_READ, routines.read),
     answered_by(ROUTINE_LIST, routines.list_routines),
+    answered_by(ROUTINE_UPCOMING, routine_upcoming.upcoming),
     answered_by(ROUTINE_RUN_WORDS, routine_run_words.run_words),
     answered_by(ROUTINE_SAVE, routines.save),
     answered_by(ROUTINE_RUN, routines.run),

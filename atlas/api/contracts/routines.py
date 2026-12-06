@@ -631,6 +631,55 @@ class RoutineSuggestionParams(Keyed):
     suggestion_id: str = Field(min_length=1, max_length=64)
 
 
+class RoutineUpcomingParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # How many of the user's days, today first.
+    days: int = Field(default=7, ge=1, le=14)
+
+
+# A run of the user's own routine, Atlas's morning brief, or its brief before one meeting.
+type UpcomingRunKind = Literal["routine", "morning", "pre_meeting"]
+
+
+class UpcomingMeeting(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    title: str
+
+
+class UpcomingRun(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Unix seconds: a scheduled routine's time, a brief's time to be written.
+    at: float
+    routine_id: str
+    # The routine's name, as Routines lists it.
+    name: str
+    kind: UpcomingRunKind
+    # The meeting a pre-meeting brief is for; null for every other run.
+    meeting: UpcomingMeeting | None = None
+
+
+class UpcomingDay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # The user's local date, YYYY-MM-DD.
+    date: str
+    runs: list[UpcomingRun]
+    # The routines that run more often that day than `runs` lists (`routine_upcoming.RUNS_A_DAY`),
+    # by id: their first runs are listed, the rest left out.
+    more_of: list[str] = Field(default_factory=list[str])
+
+
+class RoutineUpcomingResult(BaseModel):
+    """What runs in the user's next days, earliest first, by the day it falls on in `timezone`:
+    each scheduled or one-off routine that is on, each morning brief, and each pre-meeting brief at
+    the time the brief loop writes it. A day with nothing to run is left out, and so is a routine
+    an app's event starts, which has no time until that event comes."""
+
+    model_config = ConfigDict(extra="forbid")
+    timezone: str
+    days: list[UpcomingDay]
+
+
 class RoutinesChangedPayload(BaseModel):
     """The user's routines changed (one saved, switched, stuck or fixed, or a run of one started or
     ended, whoever did it): read them again."""
