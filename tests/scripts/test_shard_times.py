@@ -16,6 +16,8 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for path, text in ((engine, '{"tests/test_a.py": 9.0}'), (desktop, '{"files": {}}')):
         path.parent.mkdir(parents=True)
         path.write_text(text)
+    (tmp_path / "tests" / "test_a.py").write_text("")
+    (tmp_path / "desktop" / "tests" / "a.test.ts").write_text("")
     monkeypatch.setattr(shard_times, "FILES", {"engine.json": engine, "desktop.json": desktop})
     return tmp_path
 
@@ -121,3 +123,20 @@ def test_each_shard_keeps_committed_times_when_the_selector_found_no_cache(
 
     assert json.loads(shard_times.FILES["engine.json"].read_text()) == {"tests/test_a.py": 9.0}
     assert json.loads(shard_times.FILES["desktop.json"].read_text()) == {"files": {}}
+
+
+def test_a_full_runs_times_leave_out_test_files_this_checkout_deleted(repo: Path) -> None:
+    folder = kept(repo / "test-times")
+    (folder / "engine.json").write_text('{"tests/test_a.py": 1.0, "tests/test_gone.py": 2.0}')
+    (folder / "desktop.json").write_text(
+        '{"version": 1, "files": {"tests/a.test.ts": 5, "tests/gone.test.ts": 7}}'
+    )
+
+    shard_times.chosen(folder, "test-times-12")
+    shard_times.use(folder)
+
+    assert json.loads((repo / "tests" / "durations.json").read_text()) == {"tests/test_a.py": 1.0}
+    assert json.loads((repo / "desktop" / "tests" / "bun-durations.json").read_text()) == {
+        "version": 1,
+        "files": {"tests/a.test.ts": 5},
+    }
