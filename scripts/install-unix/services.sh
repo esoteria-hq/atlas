@@ -113,10 +113,10 @@ write_mac_service() {
   # can't start to say why there.
   launcher='set -a && . "$0" && set +a && if [ -z "${ATLAS_VAULT_KEY:-}" ]; then'
   launcher="$launcher ATLAS_VAULT_KEY=\$(security find-generic-password -s $KEYCHAIN_SERVICE"
-  launcher="$launcher -a $(keychain_account) -w) || { said=\"Atlas won't start: it has no Vault"
-  launcher="$launcher key, none in \$0 or the login Keychain ($KEYCHAIN_SERVICE). Unlock the login"
-  launcher="$launcher Keychain, or add the line ATLAS_VAULT_KEY=<the profile's key> to \$0, and"
-  launcher="$launcher Atlas starts again by itself.\"; echo \"\$said\" >&2;"
+  launcher="$launcher -a $(keychain_account) -w) || { said=\"The Vault key is missing. There's"
+  launcher="$launcher none in \$0 or the login Keychain ($KEYCHAIN_SERVICE). Unlock the login"
+  launcher="$launcher Keychain, or add the line ATLAS_VAULT_KEY=<the profile's key> to \$0. Atlas"
+  launcher="$launcher then starts again by itself within 10 seconds.\"; echo \"\$said\" >&2;"
   launcher="$launcher echo \"\$said\" >\"\$ATLAS_HOME/engine-cant-start.txt\"; exit 78; };"
   launcher="$launcher export ATLAS_VAULT_KEY; fi; exec \"\$@\""
   cat >"$plist" <<EOF

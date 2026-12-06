@@ -8,10 +8,11 @@ import { FakeEngine } from "./fake-engine";
 import { engineStart, openMainWindow, signIn } from "./open-main-window";
 
 const SAID =
-  "Atlas won't start: /home/dana/.atlas holds sign-ins or Vault items sealed with its Vault key," +
-  " and this engine has no ATLAS_VAULT_KEY, so each of them would fail. Put the profile's key" +
-  " back: add the line ATLAS_VAULT_KEY=<the profile's key> to /home/dana/.atlas/keys.env and" +
-  " start Atlas again. A new key won't open them.";
+  "The Vault key is missing. /home/dana/.atlas holds sign-ins or Vault items sealed with its" +
+  " Vault key, and this engine has no ATLAS_VAULT_KEY, so each of them would fail. Put the" +
+  " profile's key back, as a new key won't open them: add the line" +
+  " ATLAS_VAULT_KEY=<the profile's key> to /home/dana/.atlas/keys.env. Then start Atlas again:" +
+  " run systemctl --user restart atlas, or run the installer again.";
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const why = () => screen.queryByRole("status", { name: "Atlas didn't start" });

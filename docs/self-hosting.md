@@ -156,10 +156,21 @@ docker rm -f atlas
 ```
 
 The volume `atlas-data` holds your profile (`/data/atlas`) with its `keys.env`,
-the key to your Vault and your saved sign-ins: back it up securely. A volume
-restored without its `keys.env` line won't start: the container stops and its
-log (`docker logs atlas`) says to add `ATLAS_VAULT_KEY=<your key>` back. To keep it
-in a folder of your own instead, give the folder to the container's user, uid 1000
+the key to your Vault and your saved sign-ins: back it up securely. Once it
+holds a saved sign-in or a Vault item, a volume restored without the
+`ATLAS_VAULT_KEY` line in its `keys.env` won't start: the container stops as it
+starts, and with `--restart unless-stopped` Docker starts it again and again,
+waiting longer each time. Each start says why in `docker logs atlas`, and none
+makes a new key, which couldn't open what the old one sealed. Put the line back
+from a container of its own on the same volume, then start Atlas:
+
+```sh
+docker run --rm -v atlas-data:/data --entrypoint sh ghcr.io/esoteria-hq/atlas \
+  -c 'umask 077 && echo "ATLAS_VAULT_KEY=<your key>" >> /data/atlas/keys.env'
+docker restart atlas
+```
+
+To keep it in a folder of your own instead, give the folder to the container's user, uid 1000
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
 Choose your AI in **Settings → Model**: your own AI key works as it is. Take
 over can't show Atlas's browser from a container, which has no screen.
@@ -217,11 +228,12 @@ it won't make a new key for sign-ins or Vault items sealed with an old one.
 
 Once your profile holds a saved sign-in or a Vault item, Atlas won't start
 without that key. Its engine stops at once and says which profile and which
-`keys.env` need the key back; the app shows the same words, and so do the
-engine's log and `journalctl --user -u atlas`. Put the line back and start
-Atlas again: run the installer again, or `systemctl --user restart atlas` on
-Linux. On a Mac, Atlas starts again by itself within 10 seconds once the key is
-in `keys.env` or the login Keychain can be read.
+`keys.env` need the key back; the app shows the same words under "Atlas didn't
+start", and so do the engine's log and `journalctl --user -u atlas`. Put the
+line back and start Atlas again: `systemctl --user restart atlas` on Linux, or
+run the installer again where Linux has no systemd. On a Mac or a Windows PC,
+Atlas starts again by itself within 10 seconds once the key is in `keys.env`
+(or, on a Mac, once the login Keychain can be read).
 
 Meeting recordings are transcribed on your Atlas engine by default. The first
 recording downloads about 800 MiB of local models. Transcription runs offline

@@ -59,10 +59,10 @@ def _refusal() -> str:
     home = paths.atlas_home()
     key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
     words = (
-        f"Atlas won't start: {home} holds sign-ins or Vault items sealed with its Vault key, and"
-        f" this engine has no {tokens.VAULT_KEY_NAME}, so each of them would fail. Put the"
-        f" profile's key back: add the line {tokens.VAULT_KEY_NAME}=<the profile's key> to"
-        f" {key_file} and start Atlas again. A new key won't open them."
+        f"The Vault key is missing. {home} holds sign-ins or Vault items sealed with its Vault key,"
+        f" and this engine has no {tokens.VAULT_KEY_NAME}, so each of them would fail. Put the"
+        " profile's key back, as a new key won't open them: add the line"
+        f" {tokens.VAULT_KEY_NAME}=<the profile's key> to {key_file}."
     )
     if sys.platform == "darwin":
         words += (
@@ -70,4 +70,17 @@ def _refusal() -> str:
             " (Keychain Access shows it): unlock the Keychain, or put the key in"
             f" {paths.key_file()}."
         )
-    return words
+    return f"{words} {_starting_again()}"
+
+
+def _starting_again() -> str:
+    """How Atlas starts again once the key is back, by what starts its engine: the server's
+    service for a profile there; on a Mac and a PC, the launch agent and the Scheduled Task's
+    runner (scripts/windows_service.py), which start it again at most every 10 s, reading the key
+    again; on Linux, the installer's systemd unit, which doesn't start again an engine that exited
+    with NO_VAULT_KEY, or its loop where there's no systemd, which stops."""
+    if not config.self_hosted():
+        return "Then restart this profile's engine service."
+    if sys.platform in ("darwin", "win32"):
+        return "Atlas then starts again by itself within 10 seconds."
+    return "Then start Atlas again: run systemctl --user restart atlas, or run the installer again."

@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SAID =
-  "Atlas won't start: /home/dana/.atlas holds sign-ins or Vault items sealed with its Vault key.";
+  "The Vault key is missing. /home/dana/.atlas holds sign-ins or Vault items sealed with its" +
+  " Vault key.";
 
 let home = "";
 
