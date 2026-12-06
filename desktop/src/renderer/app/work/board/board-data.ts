@@ -76,6 +76,9 @@ export type AreaChat = Pick<SessionListEntry, "id" | "title" | "preview">;
 export interface BoardReads {
   area: Area;
   now: number;
+  /** The user's time zone, whose calendar quiet days are counted on; absent until read, when this
+   * computer's clock stands in. */
+  zone?: string | undefined;
   /** The chats the engine says are this area's (`session.list`'s `area`), newest first. */
   chats: readonly AreaChat[];
   /** The chats whose work goes on now. */
@@ -216,7 +219,11 @@ export function vendorsOf(pages: readonly RolodexPageEntry[]): RolodexPageEntry[
 
 /** Sales' deals: each prospect's or client's open deal once, named by whoever on it was in touch
  * last; the deals gone quiet first, longest quiet first, then the larger. */
-export function dealsOf(pages: readonly RolodexPageEntry[], now: number): DealRow[] {
+export function dealsOf(
+  pages: readonly RolodexPageEntry[],
+  now: number,
+  zone: string | undefined,
+): DealRow[] {
   const rows = new Map<string, DealRow>();
   for (const entry of pages) {
     const deal = entry.open_deal;
@@ -225,7 +232,7 @@ export function dealsOf(pages: readonly RolodexPageEntry[], now: number): DealRo
     const lastOnIt = (one: RolodexPageEntry) => one.last_touch === deal.last_touch;
     const held = rows.get(key);
     if (!held || (lastOnIt(entry) && !lastOnIt(held.entry)))
-      rows.set(key, { key, deal, entry, quiet: daysGoneQuiet(deal.last_touch, now) });
+      rows.set(key, { key, deal, entry, quiet: daysGoneQuiet(deal.last_touch, now, zone) });
   }
   return [...rows.values()].sort(
     (a, b) => (b.quiet ?? -1) - (a.quiet ?? -1) || b.deal.amount - a.deal.amount,
@@ -299,7 +306,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
     prospectLists: holds("lists") ? [...(reads.prospectLists ?? [])] : [],
     lists: holds("lists") ? lists : [],
     people: holds("people") ? peopleOf(reads.pages) : [],
-    deals: holds("deals") ? dealsOf(reads.pages, reads.now) : [],
+    deals: holds("deals") ? dealsOf(reads.pages, reads.now, reads.zone) : [],
     made: holds("made") ? made : [],
     goingOut: holds("goingOut") ? [...reads.going].sort((a, b) => a.at - b.at) : [],
     reads: placedReads.filter((doc) => !doc.file || !shown.has(doc.file)),

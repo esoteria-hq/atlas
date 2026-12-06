@@ -56,7 +56,14 @@ export function OperationsBoard({ reads, shelves, arrived }: BoardProps) {
         keyOf={(entry) => entry.path}
         all={() => navigator.go("rolodex", { tab: "vendors" })}
       >
-        {(entry) => <PersonTile entry={entry} now={now} onOpen={() => openPage(entry.path)} />}
+        {(entry) => (
+          <PersonTile
+            entry={entry}
+            now={now}
+            zone={reads.zone}
+            onOpen={() => openPage(entry.path)}
+          />
+        )}
       </Shelf>
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />
       <ReadsShelf reads={shelves.reads} now={now} arrived={arrived} />

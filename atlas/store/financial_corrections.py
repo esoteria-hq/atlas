@@ -5,6 +5,7 @@ import sqlite3
 from decimal import Decimal
 from typing import Any
 
+from atlas.store import financial_accounting
 from atlas.store.db import transaction
 from atlas.store.financial_models import AmountInputs, Assessment, BenefitIdentity, Evidence
 from atlas.store.financial_words import money_words
@@ -143,7 +144,13 @@ def _clear(
         database.execute("UPDATE financial_cards SET outcome_id=NULL WHERE card_key=?", (key,))
         database.execute("DELETE FROM financial_outcomes WHERE id=?", (outcome,))
         return
-    _publish(database, outcome, Assessment.model_validate_json(prior[0]), now)
+    research = Assessment.model_validate_json(prior[0])
+    kept = financial_accounting.kept_goal(database, outcome)
+    settled_by_research = kept if kept and kept.status != "achieved" else None
+    restored = financial_accounting.with_goal(
+        database, outcome, research, research.amount, settled_by_research
+    )
+    _publish(database, outcome, restored.finding, now, closed=restored.closed)
     _back_to_its_research(database, key, outcome)
 
 
@@ -237,26 +244,35 @@ def _said(cents: int, currency: str, book: str | None) -> Assessment:
     )
 
 
-def _publish(database: sqlite3.Connection, outcome: str, finding: Assessment, now: float) -> None:
+def _publish(
+    database: sqlite3.Connection,
+    outcome: str,
+    finding: Assessment,
+    now: float,
+    *,
+    closed: bool | None = None,
+) -> None:
+    """`closed`: the goal's closed flag when it changes with `finding`, None to keep it."""
     amount = finding.amount
     aggregate = amount.aggregate() if amount else None
-    credited = database.execute(
-        "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?", (outcome,)
-    ).fetchone()[0]
-    if aggregate is not None and aggregate < credited:
-        raise ValueError(
-            "The correction is below recognized value; reconcile an evidenced adjustment first."
-        )
+    financial_accounting.realized_within(
+        database,
+        outcome,
+        aggregate,
+        "The correction is below recognized value; reconcile an evidenced adjustment first.",
+    )
     encoded = finding.model_dump_json()
     database.execute(
         "UPDATE financial_outcomes SET assessment=?,amount_cents=?,aggregate_cents=?,book=?,"
-        "currency=COALESCE(?,currency),revision=revision+1,updated_at=? WHERE id=?",
+        "currency=COALESCE(?,currency),closed=COALESCE(?,closed),revision=revision+1,"
+        "updated_at=? WHERE id=?",
         (
             encoded,
             amount.cents() if amount else None,
             aggregate,
             finding.category,
             amount.currency if amount else None,
+            closed,
             now,
             outcome,
         ),

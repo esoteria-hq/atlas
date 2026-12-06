@@ -6,7 +6,8 @@
 // one black key, which ⌘Return presses, and beside the keys the page's one invitation, to say what
 // to change. Delete takes two presses in place, 4 s apart at most; no dialog, and no Undo, since
 // the engine keeps no deleted file. Escape closes it (Rule B), and so does the Close key in the
-// ground's corner. No Show in Finder: a piece is kept by the engine, on no folder of this computer.
+// ground's corner. A piece is kept by the engine, on no folder of this computer, so Show in Finder
+// (Show in folder off a Mac) comes only once Download saved a copy, and shows that copy.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -29,6 +30,7 @@ import { useComposeKey } from "../../lib/compose-key";
 import { pastWhenOf } from "../../lib/time";
 import { after } from "../../lib/timers";
 import { attempt } from "../../lib/attempt";
+import { showInFolderWord } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import { bringOpenedIntoView } from "../../lib/scroll-into-view";
 import { useReach } from "../../store/reach";
@@ -136,7 +138,7 @@ export function PieceView({
           </aside>
         </div>
         <div data-piece-foot="">
-          <Foot file={shown} piece={piece} onDeleted={onDeleted} />
+          <Foot key={shown.id} file={shown} piece={piece} onDeleted={onDeleted} />
         </div>
       </section>
     </OpenLayer>
@@ -248,11 +250,18 @@ function Foot({
   const navigator = useNavigator();
   const offline = useStore(useReach().$reach) === "offline";
   const [saving, setSaving] = useState(false);
+  const [copy, setCopy] = useState<string | null>(null);
   const opened = openFile(file);
   const download = async () => {
     setSaving(true);
-    await downloadFile(sources, opened);
+    const saved = await downloadFile(sources, opened);
     setSaving(false);
+    if (saved) setCopy(saved);
+  };
+  const showDownload = window.atlas.files.showDownload;
+  const showCopy = async (path: string) => {
+    if (!(await showDownload?.(path).catch(() => false)))
+      toast("Atlas couldn't find the copy in your Downloads.");
   };
   const saveToDrive = async () => {
     const placed = await attempt(sources.saveFileToDrive(file.id));
@@ -292,6 +301,11 @@ function Foot({
         </>
       }
     >
+      {copy && showDownload && (
+        <Button size="sm" variant="ghost" onClick={() => void showCopy(copy)}>
+          {showInFolderWord()}
+        </Button>
+      )}
       <CardMainKey disabled={saving || offline} onClick={() => void download()}>
         <Icon name="download" size="xs" />
         {MAKE_WORDS.download}

@@ -78,7 +78,14 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
         keyOf={(entry) => entry.path}
         all={() => navigator.go("rolodex")}
       >
-        {(entry) => <PersonTile entry={entry} now={now} onOpen={() => openPage(entry.path)} />}
+        {(entry) => (
+          <PersonTile
+            entry={entry}
+            now={now}
+            zone={reads.zone}
+            onOpen={() => openPage(entry.path)}
+          />
+        )}
       </Shelf>
       <Shelf
         id="deals"
@@ -89,7 +96,9 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
         all={() => navigator.go("rolodex")}
         table={{ head: <DealsHead />, rows: DEAL_ROWS }}
       >
-        {(row) => <DealLine row={row} now={now} onOpen={() => openPage(row.entry.path)} />}
+        {(row) => (
+          <DealLine row={row} now={now} zone={reads.zone} onOpen={() => openPage(row.entry.path)} />
+        )}
       </Shelf>
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />
       <ReadsShelf reads={shelves.reads} now={now} arrived={arrived} />

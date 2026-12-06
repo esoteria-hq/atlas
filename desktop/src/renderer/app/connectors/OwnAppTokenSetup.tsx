@@ -124,7 +124,7 @@ function Manifest({ name, manifest }: { name: string; manifest: string }) {
   const save = async () => {
     const saved = await window.atlas.files
       .saveToDownloads(`${name} app manifest.json`, new TextEncoder().encode(manifest))
-      .catch(() => false);
+      .catch(() => null);
     toast(saved ? "Saved the manifest to Downloads." : "Atlas couldn't save it to Downloads.");
   };
   return (
