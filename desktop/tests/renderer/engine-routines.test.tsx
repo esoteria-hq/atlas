@@ -336,6 +336,60 @@ it("Coming up says each day and time in the user's own time zone, not this compu
   expect(days[1]).toHaveTextContent("7:30 amMarket read");
 });
 
+it("the page says every engine time in the user's own time zone, not this computer's", async () => {
+  // 8 pm on Thursday in Los Angeles; Friday 3 am on this computer's clock (UTC).
+  vi.setSystemTime(new Date("2026-10-09T03:00:00Z"));
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  const engine = new FakeEngine();
+  const settings = engine.handlers["brief.settings"];
+  engine.handlers["brief.settings"] = (params, reply) =>
+    settings?.(params, {
+      ...reply,
+      answer: (value) => reply.answer({ ...value, timezone: "America/Los_Angeles" }),
+    });
+  engine.work.suggestions = [{ ...COLD, next_at: at("2026-10-09T09:00:00Z") }];
+  engine.routines.set("market-read", {
+    skipped: [],
+    id: "market-read",
+    name: "Market read",
+    instruction: "Read the market",
+    trigger: { kind: "schedule", cron: "30 7 * * *" },
+    timezone: "America/Los_Angeles",
+    enabled: true,
+    next_at: at("2026-10-09T14:30:00Z"),
+    runs: [],
+  });
+  builtInBrief(engine, "post", "Post-meeting brief");
+  const post = engine.routines.get("brief:post");
+  if (post) post.skipped = [{ at: at("2026-10-08T15:00:00Z"), reason: "Nothing to write up." }];
+  engine.handlers["routine.upcoming"] = (_params, { answer }) =>
+    answer({
+      timezone: "America/Los_Angeles",
+      days: [
+        {
+          date: "2026-10-09",
+          runs: [
+            {
+              at: at("2026-10-09T14:30:00Z"),
+              routine_id: "market-read",
+              name: "Market read",
+              kind: "routine",
+            },
+          ],
+        },
+      ],
+    });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, "Routines");
+
+  const offer = await screen.findByRole("article", { name: "Deals gone cold" });
+  expect(offer).toHaveTextContent("Would run every Monday at 9 am · first tomorrow 2:00 am");
+  expect(await screen.findByText(/next is Market read, tomorrow 7:30 am/)).toBeInTheDocument();
+  expect(await rowNamed("Market read")).toHaveTextContent("tomorrow 7:30 am");
+  const own = screen.getByRole("region", { name: "Atlas's own" });
+  expect(within(own).getByText(/^Last run today 8:00 am/)).toBeInTheDocument();
+});
+
 function builtInBrief(engine: FakeEngine, kind: "pre" | "post", name: string) {
   engine.routines.set(`brief:${kind}`, {
     skipped: [],
