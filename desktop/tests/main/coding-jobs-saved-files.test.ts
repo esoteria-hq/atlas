@@ -1,6 +1,8 @@
 // A coding job's screenshots and recordings on a computer whose window has no Files anywhere
-// (Linux): its file cards read and open what the job saved in its repository's atlas-artifacts/,
-// and nothing else in the home folder, the job's own record and a link the job made included.
+// (Linux): its file cards, and the engine's ask for the website's (`coding.artifact`), read and
+// open what the job saved in its repository's atlas-artifacts/, and nothing else in the home
+// folder, the job's own record and a link the job made included.
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,6 +13,8 @@ import { ON_WINDOWS } from "./posix-only";
 const JOB = "job-60b7b94cbb72b4fa0089db3f";
 const SAVED = `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/heading.png`;
 const PICTURE = Buffer.from("\x89PNG\r\n\x1a\nheading");
+const FIRST = { fingerprint: null, offset: 0 };
+const NOT_FOUND = { code: "not_found", message: expect.not.stringMatching(/Mac/) };
 
 function computer() {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-home-")));
@@ -50,6 +54,34 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
     ]);
   });
 
+  it("answers the engine's ask for a picture the job saved, a chunk at a time", async () => {
+    const { put, files } = computer();
+    const big = Buffer.concat([PICTURE, Buffer.alloc(1_500_000, 7)]);
+    put(SAVED, big);
+    const fingerprint = createHash("sha256").update(big).digest("hex");
+
+    const first = await files.chunk({ path: SAVED, ...FIRST });
+    const second = await files.chunk({ path: SAVED, fingerprint, offset: 1_048_576 });
+
+    expect(first).toMatchObject({ path: SAVED, size: big.length, end: false, fingerprint });
+    expect(second).toMatchObject({ path: SAVED, size: big.length, end: true, fingerprint });
+    const read = Buffer.concat(
+      [first.data, second.data].map((data) => Buffer.from(data, "base64")),
+    );
+    expect(read.equals(big)).toBe(true);
+  });
+
+  it("refuses a later chunk of a picture changed since the first", async () => {
+    const { put, files } = computer();
+    put(SAVED, PICTURE);
+    const { fingerprint } = await files.chunk({ path: SAVED, ...FIRST });
+    put(SAVED, Buffer.concat([PICTURE, PICTURE]));
+
+    await expect(files.chunk({ path: SAVED, fingerprint, offset: 0 })).rejects.toMatchObject({
+      code: "changed",
+    });
+  });
+
   it("reaches nothing else in the home folder or the job's folder", async () => {
     const { put, files, opened } = computer();
     const elsewhere = [
@@ -67,6 +99,7 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
       expect(await files.here(path)).toBeNull();
       expect(await files.read(path)).toBeNull();
       expect(await files.open(path, "app")).toBe(false);
+      await expect(files.chunk({ path, ...FIRST })).rejects.toMatchObject(NOT_FOUND);
     }
     expect(opened).toEqual([]);
   });
@@ -88,6 +121,7 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
       expect(await files.here(path)).toBeNull();
       expect(await files.read(path)).toBeNull();
       expect(await files.open(path, "app")).toBe(false);
+      await expect(files.chunk({ path, ...FIRST })).rejects.toMatchObject(NOT_FOUND);
     }
   });
 });
