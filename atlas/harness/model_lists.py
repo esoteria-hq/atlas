@@ -7,7 +7,7 @@ server lists what it has (`model_server.listed`). The key is used for this one r
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -107,11 +107,16 @@ class _GeminiList(_Answer):
 
 
 async def offered(
-    chosen: Provider, key: SecretStr | None, address: ServerAddress | None = None
+    chosen: Provider,
+    key: SecretStr | None,
+    address: ServerAddress | None,
+    tried: Mapping[str, bool],
 ) -> ModelList:
     """The models to offer for `chosen` on `key`: its list's tool-calling chat models, newest
     first, or Atlas's suggestions when there is no key (none needed on a model server, which
-    needs its `address` instead), the provider can't be asked or its list has none Atlas runs."""
+    needs its `address` instead), the provider can't be asked or its list has none Atlas runs.
+    A model Save has tried (`tried`: whether it ran) is offered by that try, before the list's own
+    rule: the name rules of OpenAI's and Gemini's lists are only a guess."""
     listed: list[_Listed] | None
     if chosen.base_url is None:
         listed = await _on_server(address, key or SecretStr(""))
@@ -119,7 +124,7 @@ async def offered(
         listed = None
     else:
         listed = await _from_provider(chosen, key)
-    runnable = [each for each in listed or () if each.runs]
+    runnable = [each for each in listed or () if tried.get(each.name, each.runs)]
     if not runnable:
         return suggested(chosen)
     _newest_first(runnable)
