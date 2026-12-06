@@ -54,7 +54,7 @@ export function SessionPage() {
   const named = nav.id;
   const state = useStore(chat.$chat);
   const screen = useScreenStore();
-  useEffect(() => screen.follow(state.sessionId), [screen, state.sessionId]);
+  useEffect(() => screen.follow(state.sessionId, "chat"), [screen, state.sessionId]);
   // Every time the user opens a chat (`nav.opened`; arriving anew mounts the page), the one already
   // open included: opened again while Atlas is out of reach, it says it may be out of date.
   const opened = nav.opened;

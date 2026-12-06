@@ -102,6 +102,8 @@ export interface SidePane {
   open(sessionId: string | null, item: PaneItem): void;
   /** Shows `item` only if the pane is empty and the rep hasn't closed it in this session. */
   offer(sessionId: string | null, item: PaneItem): void;
+  /** Removes an unavailable item without treating it as a user closing the pane. */
+  forget(sessionId: string | null, item: PaneItem): void;
   /** Shows `item` in place of the file the pane shows when that is another version of it (the
    * same name, as Atlas writes a file again under its name): Atlas sent a newer version of what
    * the user is reading. The switcher's line for it turns to `item`. */
@@ -148,6 +150,15 @@ export function createSidePane(): SidePane {
     offer(sessionId, item) {
       const pane = of($pane.get(), sessionId);
       if (!pane.showing && !pane.closed) open(sessionId, item);
+    },
+    forget(sessionId, item) {
+      const pane = of($pane.get(), sessionId);
+      if (!pane.opened.some((each) => sameItem(each, item))) return;
+      change(sessionId, (current) => ({
+        ...current,
+        showing: sameItem(current.showing, item) ? null : current.showing,
+        opened: current.opened.filter((each) => !sameItem(each, item)),
+      }));
     },
     follow(sessionId, item) {
       const shown = of($pane.get(), sessionId).showing;
