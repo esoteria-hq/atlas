@@ -2,7 +2,8 @@
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
 never activates; `window-text` reads it too (`windows_window_text.py`), and apps are launched
-by `windows_app_launch.py`.
+by `windows_app_launch.py`. In CI, `insert-text` then types into a Notepad of its own in front
+(`windows_insert.py`).
 Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
 helper answers, so their effects are read back until they show, for up to two seconds.
 """
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import IO, Any, cast
 
 import windows_app_launch
+import windows_insert
 import windows_window_text
 from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, jpeg_size, middle
 from windows_app_launch import NOTEPAD, eventually
@@ -134,6 +136,7 @@ def checks(binary: str) -> int:
                 session.foreground = None
             windows_window_text.web_browsers(session, report, lambda: fixture(short_folder=True))
         windows_app_launch.checks(session, report)
+        windows_insert.checks(session, report)
     finally:
         session.close()
     return report.failures

@@ -2,8 +2,9 @@
 
 Usage: python desktop/native/conformance/run.py <path-to-atlas-helper>
 
-`insert-text` with real text is never run, and `paste` runs only in CI (`CI` set): both would
-type into whatever app is in front of whoever runs this. Key events need a person at the
+`insert-text` with real text and `paste` run only in CI (`CI` set): both would type into
+whatever app is in front of whoever runs this, so `insert-text` types into a Notepad it brings to
+the front (`windows_insert.py`) and never on a Mac. Key events need a person at the
 keyboard, so `keys` is checked only for arming (granted or a named denial) and its arguments.
 `capture` runs everywhere and is checked for its reply's shape; with a browser in front it may
 send ⌘C (Ctrl+C on Windows) there and put the pasteboard back. `window-text` reads the front

@@ -532,10 +532,16 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   every window's system menu) unless `compose` names another, its `keycode` a Windows virtual key (or physical scan code)
   and its modifiers `control`, `option` (Alt), `shift` and `command` (the Windows key). No
   permission is needed; a hook Windows refuses is `tap_refused`.
-- `insert-text`: Unicode `SendInput`, only into a focused control UI Automation says is editable
-  (`no_focused_field`, `not_insertable` otherwise), never a line break or more than 4,000
-  characters (`not_insertable`: paste instead, as Enter sends in chat boxes), never into an
-  administrator's window (`elevated_window`); fewer events taken than sent is `not_confirmed`.
+- `insert-text`: only into a focused control UI Automation says is editable (`no_focused_field`,
+  `not_insertable` otherwise), never a line break or more than 4,000 characters (`not_insertable`:
+  paste instead, as Enter sends in chat boxes), never into an administrator's window
+  (`elevated_window`). A rich edit control in focus (Notepad's included) takes the text as one
+  undoable `EM_REPLACESEL`, answered `ok` once Windows has it, even while the app is still slow to
+  take it: it then goes in when the app gets to it, as key events do, and any other answer would
+  have the app paste it again. Windows refusing the message is `not_confirmed`. Any other field, a
+  classic edit included, gets Unicode `SendInput`, which keeps the app's own rules (a numbers-only
+  box takes only digits), where fewer events taken than sent is `not_confirmed`. Windows 11 Notepad
+  turns a fast run of Unicode key events after a space into one character repeated.
 - `paste`: Ctrl+V; `elevated_window` as above.
 - `frontmost`: the foreground window's process, a Store app unwrapped from ApplicationFrameHost,
   named by its executable's description ("Google Chrome"); a frame holding no app (a minimized
@@ -621,10 +627,12 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
 `conformance/run.py <path-to-binary>` runs the same checks against either binary, picking the
 cases for the platform `ping` names. CI runs it on a macOS runner and a Windows runner
 (`.github/workflows/helpers.yml`). A command is **done** only when it is in the conformance
-suite. `insert-text` with real text never runs there and `paste` runs only in CI, because both
-type into whatever is in front; `capture` runs everywhere and checks the reply's shape, and may
-send ⌘C to a browser in front (the pasteboard is put back). Real key presses, clicks, windows and
-highlights need a person. Check those by hand.
+suite. `insert-text` with real text and `paste` run only in CI, because both type into whatever
+is in front: on Windows `insert-text` types a long line of mixed scripts into a Notepad and a
+fixture's slow rich edit and numbers-only box that it brings to the front, and reads each back
+(`conformance/windows_insert.py`), and never runs on a Mac; `capture` runs everywhere and checks
+the reply's shape, and may send ⌘C to a browser in front (the pasteboard is put back). Real key
+presses, clicks, windows and highlights need a person. Check those by hand.
 
 `conformance/press_start.py` (run by `run.py`) asks `clock` twice and checks it moved forward, and
 asks `frontmost` then `capture`: when

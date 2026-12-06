@@ -40,6 +40,7 @@ internal static class AppWin32
     public const uint EM_REPLACESEL = 0x00C2;
     public const uint EM_GETSEL = 0x00B0;
     public const uint EM_SETSEL = 0x00B1;
+    public const uint SMTO_NORMAL = 0x0000;
     public const uint SMTO_ABORTIFHUNG = 0x0002;
     public const uint CWP_SKIPINVISIBLE = 0x0001;
     public const uint CWP_SKIPTRANSPARENT = 0x0004;
