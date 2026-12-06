@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { MeetingCaptureState } from "../../../contract/generated";
 import { NeedsTheApp } from "../../components/needs-the-app";
 import { toast } from "../../components/toast";
-import { onTheWeb } from "../../lib/platform";
+import { computerWord, onTheWeb } from "../../lib/platform";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 
@@ -73,7 +73,7 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
   const calendarLine =
     meetingId === null && state.state !== "idle"
       ? state.state === "recording"
-        ? "Recording on this Mac."
+        ? `Recording on this ${computerWord()}.`
         : state.state === "starting"
           ? "Starting to record…"
           : "Saving the recording. The transcript follows from it."
