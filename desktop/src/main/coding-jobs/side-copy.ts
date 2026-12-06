@@ -18,9 +18,7 @@ import type { ProjectGit } from "./box";
 import { realLook } from "./linux-box";
 import { quoted } from "./programs";
 import { pushWorkBranch, type Pushed, type Run, type WorkBranch } from "./push";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 /** git on the user's project, outside the box: no hook it holds runs, and no file system monitor
  * starts. */

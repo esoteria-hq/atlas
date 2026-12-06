@@ -12,9 +12,7 @@ import { quoted } from "./programs";
 import type { Run } from "./push";
 import { branchNamed } from "./side-copy";
 import type { Kept } from "./turn";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 /** Clones the job's Repository (or makes a new repository) in the job's `folder` and takes the
  * Work branch, keeping in `kept` the commit it starts from and the branch its pull request goes

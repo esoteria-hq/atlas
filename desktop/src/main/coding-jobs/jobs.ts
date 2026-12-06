@@ -93,9 +93,7 @@ import {
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
 import { foundBy, refuseWithoutGit, withoutGh } from "./user-tools";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 /** Where every job's folder is, from the home folder. */
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";

@@ -1,12 +1,10 @@
 // The user's own programs a coding job uses outside its box, found by their login shell: their
 // coding agent, git, which every job works with, and gh, which opens its pull request at its end
 // (`push.ts`).
-import { computerWordOf } from "../../shared/computer-word";
+import { COMPUTER } from "../computer-word";
 import { DeviceRefused } from "../device/asks";
 import type { Run } from "./push";
 import { onGitHub, type SideCopy } from "./side-copy";
-
-const COMPUTER = computerWordOf(process.platform);
 
 /** Where the user's shell finds `command`; null where it finds none. */
 export async function foundBy(run: Run, home: string, command: string): Promise<string | null> {

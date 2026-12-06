@@ -21,9 +21,7 @@ import {
   type Said,
   type TurnPorts,
 } from "./turn";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 // How long Atlas's coding agent's server has to start answering, how long its event stream may be
 // quiet before the server is checked on, and how long to wait again after it didn't answer.
