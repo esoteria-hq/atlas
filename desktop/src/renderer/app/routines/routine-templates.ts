@@ -6,8 +6,12 @@
 // (atlas/store/routine_suggestions.py) goes by the suggestion's name and says its instruction
 // after when it runs; tests/store/test_routine_suggestions.py holds the two copies together.
 
+import type { IconName } from "../../components/icon";
+
 export interface RoutineTemplate {
   name: string;
+  /** Its mark on the page's chips and ideas. */
+  icon: IconName;
   /** What the list says of it: when it runs and what you get, in under three lines. */
   description: string;
   /** The instruction Atlas reads once it is picked. */
@@ -17,6 +21,7 @@ export interface RoutineTemplate {
 export const TEMPLATES: readonly RoutineTemplate[] = [
   {
     name: "Replies I owe",
+    icon: "mail",
     description:
       "Weekdays at 8 am, who's waiting on your reply by email or Slack and what you promised, most urgent first, each with a draft.",
     sentence:
@@ -31,6 +36,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Meeting prep",
+    icon: "cal",
     description:
       "Weekdays at 8 am, a brief on each meeting with people outside your company: who they are, where things stand, what to ask.",
     sentence:
@@ -42,6 +48,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Week ahead",
+    icon: "list",
     description:
       "Sundays at 6 pm, your coming week day by day: meetings, deadlines, deals closing and anything overdue.",
     sentence:
@@ -52,6 +59,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Pipeline recap",
+    icon: "trend",
     description:
       "Mondays at 8 am, what changed in your pipeline last week: deals moved, won or lost, and the ones that slipped.",
     sentence:
@@ -63,6 +71,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Deals gone quiet",
+    icon: "trend",
     description:
       "Fridays at 4 pm, your open deals with no contact in 14 days, each with its next step and a draft follow-up.",
     sentence:
@@ -74,6 +83,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Customer check-ins",
+    icon: "people",
     description:
       "On the 1st of each month, customers you haven't talked to in 60 days, most valuable first, with a reason to reach out.",
     sentence:
@@ -85,6 +95,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Overnight prospecting",
+    icon: "target",
     description:
       "Weekdays at 3 am, new people worth reaching out to, each researched, with a draft email ready by morning. Nothing is sent.",
     sentence:
@@ -100,6 +111,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Account news",
+    icon: "eye",
     description:
       "Mondays at 7 am, what's new at your key accounts since last week: posts by their leaders, talks they gave, company news.",
     sentence:
@@ -113,6 +125,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Manager 1:1 prep",
+    icon: "people",
     description:
       "The morning of your 1:1 with your manager, what changed in your deals and what you promised last time.",
     sentence:
@@ -125,6 +138,7 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
   },
   {
     name: "Companies to contact this week",
+    icon: "sales",
     description:
       "Mondays at 8 am, the companies most worth contacting this week, ranked, with why now and who to contact.",
     sentence:

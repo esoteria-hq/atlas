@@ -3,7 +3,7 @@
 // are kept until it saves.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { clearSetupDraft, useSetupDraft } from "../../store/routine-setup-drafts";
+import { clearSetupDraft, type SetupSeed, useSetupDraft } from "../../store/routine-setup-drafts";
 import {
   type Routine,
   type RoutineToSave,
@@ -33,6 +33,8 @@ type RoutineFormProps = {
   /** The routine Edit changes; none for a new one. */
   edit?: Routine;
   start?: Start;
+  /** The words a new routine opens with: a template picked on the page, or a suggestion's. */
+  seed?: SetupSeed;
   /** The save; null once Atlas has it, else the words it answered with. */
   onSave: (routine: RoutineToSave) => Promise<string | null>;
   onClose: () => void;
@@ -67,13 +69,14 @@ async function setupProfile() {
 function RoutineForm({
   edit,
   start = "say",
+  seed,
   onSave,
   onClose,
   profile,
 }: RoutineFormProps & { profile: string }) {
   const offline = useOffline();
   const [tab, setTab] = useState<Start>(edit ? "say" : start);
-  const sheet = useRoutineSheet(edit, onSave, onClose, profile);
+  const sheet = useRoutineSheet(edit, onSave, onClose, profile, seed);
   return (
     <Drawer
       title={edit ? "Edit routine" : "New routine"}
@@ -138,9 +141,10 @@ function useRoutineSheet(
   onSave: (routine: RoutineToSave) => Promise<string | null>,
   onClose: () => void,
   profile: string,
+  seed?: SetupSeed,
 ) {
   const offline = useOffline();
-  const { text, setText, name, setName } = useSetupDraft(edit, profile);
+  const { text, setText, name, setName } = useSetupDraft(edit, profile, seed);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const typed = text.trim();

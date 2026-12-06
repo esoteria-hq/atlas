@@ -13,6 +13,7 @@ import type {
   RoutineSuggestionSubject,
   RoutineSuggestionView,
   RoutineTrigger,
+  RoutineView,
   RoutineWatch,
 } from "../../contract/generated";
 import { clockWords } from "../../shared/clock-words";
@@ -83,6 +84,8 @@ export interface Routine {
   does: string;
   /** How often it runs, as its row says it: "every weekday at 5 pm". */
   cadence: string;
+  /** The work area it serves, as the engine says; none for one it hasn't placed. */
+  area?: RoutineView["area"];
   /** Built into Atlas, rather than one of the rep's own. */
   builtIn: boolean;
   /** A built-in's mark. */

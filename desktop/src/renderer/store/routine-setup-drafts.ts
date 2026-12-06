@@ -15,10 +15,20 @@ type SetupDraft = {
 const setupDraftKey = (profile: string, routineId: string | null) =>
   `routine-setup:${profile}:${routineId ?? "new"}`;
 
-/** The setup of `edit` (undefined: a new routine) for `profile`, kept as it is typed. */
-export function useSetupDraft(edit: Routine | undefined, profile: string) {
+/** Words a new routine's setup opens with, in place of any kept: a template's, or a suggestion's
+ * to change first. */
+export interface SetupSeed {
+  sentence: string;
+  name?: string | null;
+}
+
+/** The setup of `edit` (undefined: a new routine) for `profile`, kept as it is typed; a `seed`
+ * replaces what was kept. */
+export function useSetupDraft(edit: Routine | undefined, profile: string, seed?: SetupSeed) {
   const key = setupDraftKey(profile, edit?.id ?? null);
-  const [draft] = useState(() => readDraft(key));
+  const [draft] = useState(() =>
+    seed ? { text: seed.sentence, name: seed.name ?? null } : readDraft(key),
+  );
   const [text, setText] = useState(draft?.text ?? (edit ? sentenceOf(edit) : ""));
   const [name, setName] = useState<string | null>(draft?.name ?? edit?.name ?? null);
   useEffect(() => {

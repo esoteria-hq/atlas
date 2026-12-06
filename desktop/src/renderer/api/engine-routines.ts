@@ -72,6 +72,7 @@ function routineOf(r: RoutineView): Routine {
     revision: r.revision,
     memory: r.memory,
     name: r.name,
+    area: r.area ?? null,
     // The user's words for it, never the instruction Atlas keeps for its runs.
     does: BUILT_IN_DOES[r.id] ?? r.description ?? "",
     cadence: r.cadence ?? triggerSaid(r.trigger),
