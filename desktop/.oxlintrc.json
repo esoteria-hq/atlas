@@ -637,11 +637,11 @@
           "error",
           {
             "selector": "ObjectExpression:matches(CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, :has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/])) > Property[key.name='retry']:not([value.type='Literal'][value.raw='false'])",
-            "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why."
+            "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why, and its view says when it may be out of date (OutOfDate, components/out-of-date.tsx)."
           },
           {
             "selector": "ObjectExpression:matches(CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, :has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/])) > Property[key.name='refetchInterval']",
-            "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why."
+            "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why, and its view says when it may be out of date (OutOfDate, components/out-of-date.tsx)."
           }
         ]
       }

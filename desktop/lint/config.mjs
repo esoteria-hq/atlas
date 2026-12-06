@@ -314,7 +314,8 @@ const QUERY_READS = [
     "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show " +
     "the failure with Try again (ReadFailed, components/page.tsx). A read that follows something " +
     "changing (a running task) or retries on purpose adds its file to READS_AGAIN in " +
-    "lint/config.mjs, saying why.",
+    "lint/config.mjs, saying why, and its view says when it may be out of date (OutOfDate, " +
+    "components/out-of-date.tsx).",
 }));
 /** The files whose reads are asked again on purpose, and why. */
 const READS_AGAIN = {
