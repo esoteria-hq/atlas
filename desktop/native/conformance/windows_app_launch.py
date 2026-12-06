@@ -1,14 +1,17 @@
 """Launching apps with the Windows helper's `app-resolve`, as ../contract.md says.
 
 Notepad is launched twice, by the name the Start menu shows and by its executable, and closed each
-time; Calculator by its launcher, `calc.exe`, then brought to the front, minimized and closed; then
-`calc.exe` and `rundll32.exe` beside Character Map, all closed after.
+time; Calculator by its launcher, `calc.exe`, then brought to the front, minimized, brought back
+from behind Character Map and closed; then `calc.exe` and `rundll32.exe` beside Character Map and
+`powercfg.exe` beside Settings, all closed after.
 """
 
 from __future__ import annotations
 
 import ctypes
+import json
 import os
+import queue
 import signal
 import subprocess
 import sys
@@ -26,11 +29,16 @@ CALCULATOR_NAME = "Calculator"
 CHARACTER_MAP = "charmap.exe"
 CHARACTER_MAP_NAME = "Character Map"
 FRAME_HOST_NAME = "Application Frame Host"
+SETTINGS_NAME = "Settings"
 SW_SHOWMINNOACTIVE = 7
+SW_RESTORE = 9
 SETTLE_SECONDS = 2.0
 
 
 class Asks(Protocol):
+    # The helper's lines as they arrive, events among them.
+    lines: queue.Queue[bytes]
+
     def ask(self, request: dict[str, Any]) -> dict[str, Any]: ...
 
 
@@ -87,12 +95,7 @@ def launch_calculator(session: Asks, report: Report) -> None:
     if stores:
         store = stores[0]
         # The launch can answer while Calculator's window is cloaked, before its frame shows it.
-        window = eventually(
-            lambda: (
-                session.ask({"cmd": "app-screenshot", "pid": store}).get("window", {}).get("id")
-            ),
-            lambda found: isinstance(found, int),
-        )
+        window = window_of(session, store)
         fronted = isinstance(window, int) and to_front(window)
         if isinstance(window, int) and sys.platform == "win32":
             ctypes.WinDLL("user32").ShowWindow(ctypes.c_void_p(window), SW_SHOWMINNOACTIVE)
@@ -116,46 +119,130 @@ def launch_calculator(session: Asks, report: Report) -> None:
             report.check(in_front, front.get("app") in (CALCULATOR_NAME, None), front)
         else:
             report.skip(in_front, "Calculator's minimized frame wasn't in front")
+        # Only once it was in front: Windows announces no foreground for the restored frame of a
+        # Store app that never was (measured on the dev VM, 2026-12-06).
+        restored = "watch-focus names a minimized Store app brought back to the front"
+        if fronted and (events := focus_on_restore(session, cast(int, window))) is not None:
+            report.check(restored, ("focus.app", CALCULATOR_NAME) in events, events)
+        else:
+            report.skip(restored, "Character Map or Calculator didn't come to the front")
     for pid in fresh:
         os.kill(pid, signal.SIGTERM)
     eventually(lambda: running_pids(session), lambda pids: not pids & fresh.keys())
 
 
+def focus_on_restore(session: Asks, window: int) -> list[tuple[str, Any]] | None:
+    """The focus events, as (event, app), from Character Map in front to the minimized window
+    restored and in front; None when either didn't come to the front. Closes Character Map."""
+    before = running_pids(session)
+    open_character_map()
+    listed = eventually(
+        lambda: session.ask({"cmd": "app-list"}).get("apps", []),
+        lambda apps: any(
+            a.get("name") == CHARACTER_MAP_NAME and a.get("pid") not in before for a in apps
+        ),
+    )
+    other = {cast(int, a["pid"]) for a in listed if a.get("pid") not in before}
+    shown = [window_of(session, pid) for pid in other]
+    events: list[tuple[str, Any]] | None = None
+    if any(isinstance(each, int) and to_front(each) for each in shown):
+        session.ask({"cmd": "watch-focus", "on": True})
+        if sys.platform == "win32":
+            ctypes.WinDLL("user32").ShowWindow(ctypes.c_void_p(window), SW_RESTORE)
+        if to_front(window):
+            events = focus_events(session, SETTLE_SECONDS)
+        session.ask({"cmd": "watch-focus", "on": False})
+    for pid in other:
+        os.kill(pid, signal.SIGTERM)
+    eventually(lambda: running_pids(session), lambda pids: not pids & other)
+    return events
+
+
+def window_of(session: Asks, pid: int) -> int | None:
+    """The app's front window once it shows one, or None after SETTLE_SECONDS."""
+    found = eventually(
+        lambda: session.ask({"cmd": "app-screenshot", "pid": pid}).get("window", {}).get("id"),
+        lambda found: isinstance(found, int),
+    )
+    return found if isinstance(found, int) else None
+
+
+def focus_events(session: Asks, seconds: float) -> list[tuple[str, Any]]:
+    """The helper's focus events, as (event, app), over the next seconds, asking it nothing."""
+    deadline = time.monotonic() + seconds
+    events: list[tuple[str, Any]] = []
+    while (left := deadline - time.monotonic()) > 0:
+        try:
+            line = json.loads(session.lines.get(timeout=left))
+        except queue.Empty:
+            break
+        if str(line.get("event", "")).startswith("focus."):
+            events.append((line["event"], line.get("app")))
+    return events
+
+
 def launch_beside_another_app(session: Asks, report: Report) -> None:
     """A launcher that exits takes only the app it opened, never one that showed meanwhile:
     Character Map started just before `calc.exe`, or a second after `rundll32.exe`, which opens
-    none. Character Map and not Notepad, as Windows 11 opens Notepad in a running Notepad.
-    Windows Server's `calc.exe` opens the classic "Windows Calculator", so any app but Character
-    Map passes."""
+    none; nor Settings opened a second after `powercfg.exe`, which opens none though its
+    description, "Power Settings Command-Line Tool", names Settings. Character Map and not
+    Notepad, as Windows 11 opens Notepad in a running Notepad. Windows Server's `calc.exe` opens
+    the classic "Windows Calculator", so any app but Character Map passes."""
     if session.ask({"cmd": "app-resolve", "name": CALCULATOR_NAME}).get("error") == "app_not_found":
         report.skip("a launch takes only the app its launcher opened", "Calculator isn't installed")
         return
-    opened, seen = launch_beside(session, CALCULATOR, -0.1, {CHARACTER_MAP_NAME})
+    opened, seen = launch_beside(
+        session, CALCULATOR, -0.1, open_character_map, {CHARACTER_MAP_NAME}
+    )
     report.check(
         "app-resolve calc.exe, Character Map opened 0.1 s before: never Character Map",
         opened.get("ok") is not True or opened["app"].get("name") != CHARACTER_MAP_NAME,
         seen,
     )
-    opened, seen = launch_beside(session, "rundll32.exe", 1.0, {CHARACTER_MAP_NAME})
+    opened, seen = launch_beside(
+        session, "rundll32.exe", 1.0, open_character_map, {CHARACTER_MAP_NAME}
+    )
     report.check(
         "app-resolve rundll32.exe, which opens no app, fails with Character Map opened 1 s after",
         opened.get("ok") is not True,
         seen,
     )
+    opened, seen = launch_beside(session, "powercfg.exe", 1.0, open_settings, {SETTINGS_NAME})
+    report.check(
+        "app-resolve powercfg.exe, whose description names Settings, never takes Settings opened"
+        " 1 s after",
+        opened.get("ok") is not True or opened["app"].get("name") != SETTINGS_NAME,
+        seen,
+    )
+
+
+def open_character_map() -> None:
+    subprocess.Popen([CHARACTER_MAP])
+
+
+def open_settings() -> None:
+    """Through the shell from this process: `explorer.exe ms-settings:` leaves an Explorer behind
+    whose window can take the front."""
+    if sys.platform == "win32":
+        os.startfile("ms-settings:")
 
 
 def launch_beside(
-    session: Asks, launcher: str, other_after: float, showing: set[str]
+    session: Asks,
+    launcher: str,
+    other_after: float,
+    open_other: Callable[[], None],
+    showing: set[str],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The launcher's app-resolve, with Character Map started that many seconds after the request
+    """The launcher's app-resolve, with the other app opened that many seconds after the request
     (before it when negative), and the apps that came up once those `showing` have; then closes
     them."""
     before = running_pids(session)
     if other_after < 0:
-        subprocess.Popen([CHARACTER_MAP])
+        open_other()
         time.sleep(-other_after)
     else:
-        threading.Timer(other_after, lambda: subprocess.Popen([CHARACTER_MAP])).start()
+        threading.Timer(other_after, open_other).start()
     began = time.monotonic()
     opened = session.ask({"cmd": "app-resolve", "bundle_id": launcher, "launch": True})
     took = round(time.monotonic() - began, 1)
@@ -172,16 +259,21 @@ def launch_beside(
 
 def to_front(window: int) -> bool:
     """Brings the window to the front through the front window's input queue, as Windows lets a
-    background process do; whether it is in front."""
+    background process do, trying again until SETTLE_SECONDS pass, as Windows sometimes refuses
+    one; whether it is in front."""
     if sys.platform != "win32":
         return False
     user32 = ctypes.WinDLL("user32")
     mine = ctypes.WinDLL("kernel32").GetCurrentThreadId()
-    theirs = user32.GetWindowThreadProcessId(ctypes.c_void_p(foreground()), None)
-    user32.AttachThreadInput(mine, theirs, True)
-    user32.SetForegroundWindow(ctypes.c_void_p(window))
-    user32.AttachThreadInput(mine, theirs, False)
-    return foreground() == window
+
+    def attempt() -> bool:
+        theirs = user32.GetWindowThreadProcessId(ctypes.c_void_p(foreground()), None)
+        user32.AttachThreadInput(mine, theirs, True)
+        user32.SetForegroundWindow(ctypes.c_void_p(window))
+        user32.AttachThreadInput(mine, theirs, False)
+        return foreground() == window
+
+    return cast(bool, eventually(attempt, bool))
 
 
 def foreground() -> int | None:
