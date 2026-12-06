@@ -4,12 +4,13 @@
 // for good. Nothing shows where no gateway answers (development).
 import type { PlanView } from "../../../contract/generated";
 import { dayOf, useAccountView, usePlan } from "../../api/plan";
-import { OutOfDate } from "../../components/out-of-date";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import { CARD, Group } from "./settings-parts";
 
 export function PlanSection({ onKeep }: { onKeep: () => void }) {
   const read = usePlan();
+  const outOfDate = useOutOfDate([read]);
   const plan = read.data;
   const email = useAccountView().data?.email ?? null;
   if (!plan) return null;
@@ -40,7 +41,7 @@ export function PlanSection({ onKeep }: { onKeep: () => void }) {
           </dl>
         )}
       </div>
-      <OutOfDate reads={[read]} />
+      {outOfDate && <OutOfDateNote />}
     </Group>
   );
 }

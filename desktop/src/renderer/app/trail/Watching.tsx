@@ -7,7 +7,7 @@ import { type Connector, useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
 import { useRoutines } from "../../api/routines";
-import { OutOfDate } from "../../components/out-of-date";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { cap } from "../../lib/words";
 import { cn } from "../../lib/utils";
 
@@ -110,6 +110,7 @@ export function Watching({
     ...kept,
     refetchInterval: 15_000,
   });
+  const outOfDate = useOutOfDate([read]);
   if (!read.data) return null;
   const on = (routines.data?.routines ?? []).filter((routine) => routine.on).length;
   const said = watchingSaid(read.data, connectors.data?.connectors ?? [], on, {
@@ -120,7 +121,7 @@ export function Watching({
   return (
     <>
       <p className={cn("m-0 text-meta text-ink-2", className)}>{said}</p>
-      <OutOfDate reads={[read]} className={className} />
+      {outOfDate && <OutOfDateNote className={className} />}
     </>
   );
 }

@@ -42,7 +42,8 @@ export function useOutOfDate(reads: readonly FollowedRead[]): boolean {
   return due !== null && reached === due && !offline;
 }
 
-/** The words, quiet, under or beside what may be out of date. */
+/** The words, quiet, under or beside what may be out of date; drawn only while `useOutOfDate`
+ * says so, so a view in date renders nothing more. */
 export function OutOfDateNote({ className }: { className?: string }) {
   return (
     <p
@@ -54,15 +55,4 @@ export function OutOfDateNote({ className }: { className?: string }) {
       This may be out of date. Atlas will refresh it when it can.
     </p>
   );
-}
-
-/** The note, drawn once `reads` are out of date (`useOutOfDate`). */
-export function OutOfDate({
-  reads,
-  className,
-}: {
-  reads: readonly FollowedRead[];
-  className?: string;
-}) {
-  return useOutOfDate(reads) ? <OutOfDateNote className={className} /> : null;
 }

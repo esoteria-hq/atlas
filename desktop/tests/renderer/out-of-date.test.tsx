@@ -4,7 +4,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { OutOfDate } from "../../src/renderer/components/out-of-date";
+import { OutOfDateNote, useOutOfDate } from "../../src/renderer/components/out-of-date";
 
 let failing = false;
 let reads = 0;
@@ -19,10 +19,11 @@ function Followed({ every }: { every: number }) {
     },
     refetchInterval: every,
   });
+  const outOfDate = useOutOfDate([read]);
   return (
     <>
       <p>{read.data ?? "nothing yet"}</p>
-      <OutOfDate reads={[read]} />
+      {outOfDate && <OutOfDateNote />}
     </>
   );
 }
