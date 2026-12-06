@@ -284,32 +284,19 @@ def web_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("web_key")
-def test_a_competitors_watched_page_that_changed_suggests_a_weekly_competitor_brief(
+def test_a_routine_already_watching_a_competitors_changed_page_stands_for_the_brief(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_tavily: FakeTavily, clock: MovableClock
 ) -> None:
     called_a_competitor("Fieldline", "fieldline.com")
     pricing = PageWatch(rpc, fake_openai, fake_tavily, "https://www.fieldline.com/pricing")
     pricing.reads("Team $40 a seat.")
     clock.now += timedelta(days=1)
-    pricing.reads("Team $40 a seat.")
-    assert "weekly-competitor-brief" not in offered(rpc)
-
-    clock.now += timedelta(days=1)
-    pricing.reads("Team $55 a seat.")
-    clock.now += timedelta(days=1)
     pricing.reads("Team $55 a seat.")
     clock.now += timedelta(days=1)
 
-    brief = offered(rpc)["weekly-competitor-brief"]
-    assert (brief["area"], brief["evidence"], brief["subjects"], brief["figure"]) == (
-        "marketing",
-        "Fieldline's page fieldline.com/pricing changed 2 days ago.",
-        [{"name": "Fieldline", "page": "companies/fieldline.md"}],
-        None,
+    assert "weekly-competitor-brief" not in offered(rpc), (
+        "the routine watching the page already brings its changes"
     )
-
-    clock.now += timedelta(days=6)
-    assert "weekly-competitor-brief" not in offered(rpc)
 
 
 @pytest.mark.usefixtures("web_key")
