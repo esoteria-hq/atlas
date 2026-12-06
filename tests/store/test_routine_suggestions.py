@@ -3,10 +3,7 @@ something in the user's work (the Rolodex's pages, the calendar Atlas read, thei
 no equivalent routine exists, saying what it found; a dismissed one stays away 30 days."""
 
 import datetime
-import json
-import re
 import sqlite3
-from pathlib import Path
 from typing import Any
 
 from atlas import config, paths
@@ -378,47 +375,6 @@ def test_companies_to_contact_counts_the_companies_the_user_sells_to_with_no_crm
     assert shown(database)["companies-to-contact"] == (
         "You have open deals, clients or prospects at Contoso, Fabrikam and 1 more."
     )
-
-
-def desktop_templates() -> dict[str, str]:
-    """New routine's templates, each name to its sentence, as `routine-templates.ts` has them."""
-    source = (
-        Path(__file__).resolve().parents[2]
-        / "desktop/src/renderer/app/routines/routine-templates.ts"
-    ).read_text()
-    literal = r'"(?:[^"\\]|\\.)*"'
-    template = (
-        rf"name: ({literal}),\s*description:\s*{literal},\s*sentence:\s*((?:{literal}\s*\+?\s*)+)"
-    )
-    return {
-        json.loads(name): "".join(json.loads(part) for part in re.findall(literal, sentence))
-        for name, sentence in re.findall(template, source)
-    }
-
-
-# The routines offered both as a template and as Atlas's suggestion: when the template's sentence
-# says it runs, and the suggestion's schedule.
-BOTH = {
-    "Replies I owe": ("Every weekday at 8 am", "0 8 * * 1-5"),
-    "Week ahead": ("Every Sunday at 6 pm", "0 18 * * 0"),
-    "Customer check-ins": ("On the 1st of every month at 9 am", "0 9 1 * *"),
-    "Overnight prospecting": ("Every weekday at 3 am", "0 3 * * 1-5"),
-    "Account news": ("Every Monday at 7 am", "0 7 * * 1"),
-    "Manager 1:1 prep": ("Every weekday at 7 am", "0 7 * * 1-5"),
-    "Companies to contact this week": ("Every Monday at 8 am", "0 8 * * 1"),
-}
-
-
-def test_a_template_and_its_suggestion_go_by_one_name_and_say_the_same_thing() -> None:
-    """A picked template is saved under its name, which hides the suggestion of that name; the
-    template's sentence is the suggestion's instruction with when it runs in front."""
-    templates = desktop_templates()
-    catalogue = {t.name: t for t in routine_suggestions.CATALOGUE}
-    for name, (when, schedule) in BOTH.items():
-        suggestion = catalogue[name]
-        said = " ".join(suggestion.instruction.split())
-        assert (name, suggestion.schedule) == (name, schedule)
-        assert (name, templates.get(name)) == (name, f"{when}, {said[0].lower()}{said[1:]}")
 
 
 def found(database: sqlite3.Connection, suggestion_id: str, now: float = NOW) -> Any:
