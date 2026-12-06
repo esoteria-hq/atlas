@@ -12,6 +12,7 @@ import {
   STEP_ANSWER_GONE,
   UNSURE,
 } from "../../src/shared/engine-client";
+import { FIRST_WAIT_MS } from "../../src/shared/redial";
 import { KEPT_MS, type RequestKey, RequestKeys } from "../../src/shared/request-keys";
 import { FakeEngine } from "./fake-engine";
 
@@ -25,6 +26,7 @@ let engine: FakeEngine;
 let client: EngineClient;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   engine = new FakeEngine();
   vi.stubGlobal("WebSocket", engine.WebSocket);
   client = new EngineClient({
@@ -40,7 +42,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const opened = () => vi.waitFor(() => expect(client.state).toBe("open"), { timeout: 3_000 });
+const opened = async () => {
+  await vi.advanceTimersByTimeAsync(FIRST_WAIT_MS);
+  await vi.waitFor(() => expect(client.state).toBe("open"));
+};
 const saves = () => engine.requests.filter(({ method }) => method === "routine.save").length;
 const keysOf = (method: string) =>
   engine.requestKeys.sent.filter((sent) => sent.method === method).map(({ key }) => key);

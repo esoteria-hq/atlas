@@ -18,7 +18,7 @@ import { type Build, type Served, sourcesFor } from "../../src/renderer/api/sour
 import type { CopyShelf } from "../../src/renderer/api/page-copy";
 import { MainWindow } from "../../src/renderer/app/MainWindow";
 import { WORK } from "../../src/renderer/app/shell/nav";
-import { setPressUndoMs } from "../../src/renderer/store/voice";
+import { setPressUndoMs, UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 
@@ -64,6 +64,9 @@ export const main = { atlasReach: new AtlasReach() };
 /** A fresh one for each window opened. */
 export const mainWindow = { shown: new FakeWindowShown() };
 
+/** A spoken yes's Undo runs out, on a fake clock: what it held goes. */
+export const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(UNDO_MS + 1));
+
 /** The main window was shown (true), or hidden or minimised (false). */
 export function windowShown(shown: boolean): void {
   act(() => mainWindow.shown.show(shown));
@@ -101,7 +104,7 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
   // A pressed yes acts at once in the tests (its undo is tested on its own); spoken ones keep theirs.
   setPressUndoMs(0);
   window.atlas = { ...bridge, ...options.bridge };
-  render(
+  const { container } = render(
     <MainWindow
       pageCopy={options.pageCopy ?? null}
       sources={(client) => ({
@@ -110,7 +113,7 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
       })}
     />,
   );
-  await settle();
+  await drawn(container);
   /**
    * The user says these words with the Compose key over the window: what the window answers they
    * did.
@@ -146,6 +149,22 @@ function allowed(): FakeComputer {
   computer.allowAll();
   return computer;
 }
+
+/** The window draws nothing until its page copy is read (`usePageCopy`): waits for its first
+ * draw. Settling draws it on any clock; a copy given up on after its real-time wait outlasts the
+ * settles, and waitFor sees it, as long as `setTimeout` isn't faked. */
+async function drawn(container: HTMLElement): Promise<void> {
+  for (let settles = 0; settles < DRAW_SETTLES; settles += 1) {
+    await settle();
+    if (container.hasChildNodes()) return;
+  }
+  await waitFor(() => {
+    if (!container.hasChildNodes()) throw new Error("The window hasn't drawn yet");
+  });
+  await settle();
+}
+
+const DRAW_SETTLES = 20;
 
 /** Let promises and the frames they set off land. */
 export async function settle(): Promise<void> {
@@ -288,7 +307,7 @@ export async function shownCard(name: string | RegExp): Promise<HTMLElement> {
 
 /** Goes to a page that isn't in the rail as the user does: ⌘K, its name, Enter. */
 export async function searchTo(user: ReturnType<typeof userEvent.setup>, page: string) {
-  await user.click(await screen.findByRole("button", { name: "Search or ask" }));
+  await user.click(screen.getByRole("button", { name: "Search or ask" }));
   const dialog = await screen.findByRole("dialog", { name: "Search" });
   await user.type(within(dialog).getByRole("combobox", { name: "Search" }), page);
   await user.click(await within(dialog).findByRole("option", { name: new RegExp(`^${page}`) }));

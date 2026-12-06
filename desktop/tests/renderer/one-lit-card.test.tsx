@@ -16,7 +16,7 @@ import {
   show,
 } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { openCard, openMainWindow, railTo, rowOf } from "./open-main-window";
+import { openCard, openMainWindow, railTo, rowOf, undoRunsOut } from "./open-main-window";
 import { openFromRail } from "./open-session";
 import { brought } from "../../src/renderer/lib/scroll-into-view";
 
@@ -247,7 +247,7 @@ describe("the lit card in view", () => {
     await say("next");
 
     await say("not now");
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
 
     await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
     expect(scrolls()).toEqual([
@@ -439,7 +439,7 @@ describe("a change said to a card Atlas put forward", () => {
       notice: "This one can't be put aside here.",
     });
 
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+    await undoRunsOut();
     expect(screen.queryByText(/Heard/)).toBeNull();
     expect(screen.getByRole("button", { name: /^Ask Atlas to do it/ })).toBeInTheDocument();
     expect(submitted(engine)).toEqual([]);
@@ -580,12 +580,15 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
     await waitFor(() => expect($target.get()).toBe(OLDER.id));
     const read = engine.handlers["compose.app_act"];
     let answer: () => void = () => undefined;
-    engine.handlers["compose.app_act"] = (params, exchange) => {
-      answer = () => read(params, exchange);
-    };
+    const asked = new Promise<void>((heard) => {
+      engine.handlers["compose.app_act"] = (params, exchange) => {
+        answer = () => read(params, exchange);
+        heard();
+      };
+    });
     const said = say("send it");
     await waitFor(() => expect(engine.reader.asked).toEqual([]));
-    await new Promise((done) => setTimeout(done, 50));
+    await asked;
     act(() => show(EMAIL.id));
     answer();
     const outcome = await said;

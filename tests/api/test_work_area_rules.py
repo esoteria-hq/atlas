@@ -221,6 +221,53 @@ def test_a_card_takes_the_area_of_its_apps_business_category(
     assert _task_areas(rpc, crm) == {"sales"}
 
 
+def test_a_held_write_takes_the_area_of_the_app_its_tool_works_in(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    """A held Notion edit names Notion only by its tool, as the edit's card stores it: Notion is a
+    docs app, so the edit is Operations' though its chat is Sales'."""
+    prospecting = _chat(fake_openai, rpc, ToolCall("Skill", {"name": "prospecting"}))
+    edit: Json = {
+        "tool": "EditNotionPage",
+        "arguments": {
+            "page_id": "Acme pilot plan",
+            "old_text": "Kickoff: to be set",
+            "new_text": "Kickoff: Thursday at 2",
+            "connection": "conn-notion",
+        },
+        "context": None,
+    }
+
+    notion = _card(prospecting, "tool.action", edit, account="Northwind Notion")
+
+    assert _card_area(rpc, notion) == "operations"
+    assert _task_areas(rpc, prospecting) == {"sales"}
+
+
+def test_a_slack_post_to_a_channel_takes_its_chats_area(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    prospecting = _chat(fake_openai, rpc, ToolCall("Skill", {"name": "prospecting"}))
+    post: Json = {
+        "workspace": "Northwind",
+        "workspace_address": "northwind.slack.com",
+        "destination": {
+            "channel_id": "C0DEALS",
+            "label": "#deals",
+            "kind": "channel",
+            "shared": False,
+            "members": 6,
+        },
+        "thread": None,
+        "text": "Acme pilot: kickoff held.",
+        "people": {},
+        "channels": {},
+        "files": [],
+    }
+
+    channel = _card(prospecting, "slack.send", post)
+
+    assert _card_area(rpc, channel) == "sales"
+
+
 def _hosted(preset: str, name: str, url: str) -> str:
     """The user's connection to the hosted app `preset`; its id."""
     with closing(db.connect()) as database:

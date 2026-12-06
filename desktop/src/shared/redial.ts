@@ -8,10 +8,16 @@ export type Redial = "failed" | "closed" | "network-returned";
  * down) and service restart. Any other close is the network's, or a refusal of the line's own. */
 export const CLOSED_BY_THE_ENGINE: ReadonlySet<number> = new Set([1000, 1001, 1012]);
 
+/** The first wait after a failed try, and the most any later one waits. */
+export const FIRST_WAIT_MS = 1_000;
+export const LONGEST_WAIT_MS = 60_000;
+/** The most a dial waits once the network returns. */
+export const NETWORK_BACK_MS = 250;
+
 /** The wait before the next dial; `random` is in [0, 1). After `failures` failed tries in a row
- * (1 for the first): 1 s, twice as long after each failure, never past 60 s; with `spread`, less
- * up to half of it at random. After the engine closed an open line: 0.5 to 3 s at random. When
- * the network returns: up to 250 ms. */
+ * (1 for the first): FIRST_WAIT_MS, twice as long after each failure, never past LONGEST_WAIT_MS;
+ * with `spread`, less up to half of it at random. After the engine closed an open line: 0.5 to 3 s
+ * at random. When the network returns: up to NETWORK_BACK_MS. */
 export function redialWait(
   why: Redial,
   failures: number,
@@ -20,13 +26,13 @@ export function redialWait(
 ): number {
   switch (why) {
     case "failed": {
-      const wait = doublingWait({ failures, firstMs: 1_000, longestMs: 60_000 });
+      const wait = doublingWait({ failures, firstMs: FIRST_WAIT_MS, longestMs: LONGEST_WAIT_MS });
       return spread ? wait - (wait / 2) * random() : wait;
     }
     case "closed":
       return 500 + random() * 2_500;
     case "network-returned":
-      return random() * 250;
+      return random() * NETWORK_BACK_MS;
     default: {
       const _exhaustive: never = why;
       return _exhaustive;

@@ -21,7 +21,7 @@ import { OUT_OF_REACH } from "../../../shared/reach";
 import { barHeights, useWaveLevel } from "./wave";
 
 /** `#root`'s padding in capsule.css: room for the light over the stack and the shadow under it. */
-const ROOM_PX = 40 + 38;
+export const ROOM_PX = 40 + 38;
 const FOOT_ROOM_PX = 38;
 
 export function orbStateFor(view: Shown): CapsuleOrbState {
