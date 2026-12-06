@@ -176,9 +176,10 @@ export function signOutDevice(server: Connection | null, deviceId: string): Prom
   return post(server, `/account/devices/${encodeURIComponent(deviceId)}/sign-out`);
 }
 
-/** This computer's own Device, ended at the gateway as it signs out. A desktop key never
- * expires, so a gateway out of reach fails the sign-out, nothing changed; a key the gateway no
- * longer takes, or a server with no gateway (development), has nothing left to end. */
+/** This computer's own Device, ended at the gateway as it signs out, or, on an engine no gateway
+ * fronts, the engine's token. A desktop key never expires, so a server out of reach fails the
+ * sign-out, nothing changed, and so does one with no sign-out to answer (404): its key would keep
+ * working. A key the server no longer takes has nothing left to end. */
 export async function signOutHere(server: Connection | null): Promise<void> {
   if (!server) return;
   const response = await fetch(`${server.serverUrl}/account/sign-out`, {
@@ -186,7 +187,7 @@ export async function signOutHere(server: Connection | null): Promise<void> {
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok && response.status !== 401 && response.status !== 404)
+  if (!response.ok && response.status !== 401)
     throw new Error(`The server answered ${response.status}.`);
 }
 

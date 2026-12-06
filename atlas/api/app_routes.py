@@ -19,7 +19,7 @@ from atlas.api import (
     messaging_callbacks,
     slack_events,
 )
-from atlas.api.auth import RequireProfileToken
+from atlas.api.auth import RequireProfileToken, add_sign_out_route
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.compatibility import RequireDesktopVersion, compatibility
 from atlas.api.contracts.health import Health
@@ -76,6 +76,7 @@ def http_routes(
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
     add_screen_routes(app, using.cloud_computer)
+    add_sign_out_route(app)
     app.add_middleware(RequireDesktopVersion)
     app.add_middleware(RequireProfileToken)
 

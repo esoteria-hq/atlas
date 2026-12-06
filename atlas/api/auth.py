@@ -3,12 +3,20 @@
 import hmac
 import os
 
+from fastapi import FastAPI, HTTPException, Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
 from atlas import paths
+from atlas.api.contracts.account import AccountSignOutResult
 from atlas.api.sign_ins import CALLBACK_PATH
-from atlas.bearer import BEARER_SUBPROTOCOL, presented_token, refuse, token_digest
+from atlas.bearer import (
+    BEARER_SUBPROTOCOL,
+    DEVICE_KIND_HEADER,
+    presented_token,
+    refuse,
+    token_digest,
+)
 from atlas.model_relay_route import profile_of as model_relay_profile
 from atlas.sign_in_return import ADMIN_LINK_PREFIX, LOOPBACK_PATH, is_share
 from atlas.source_event_route import route_of
@@ -23,6 +31,25 @@ def save_token(token: str) -> None:
     with os.fdopen(fd, "w") as file:
         file.write(token_digest(token) + "\n")
     os.replace(staged, path)
+
+
+def forget_token() -> None:
+    """No token works until `save_token` sets a new one, as `atlas setup` does."""
+    paths.token_hash().unlink(missing_ok=True)
+
+
+def add_sign_out_route(app: FastAPI) -> None:
+    """`POST /account/sign-out`, the desktop's Sign out on an engine no gateway fronts: it ends the
+    profile's token, so a copy of it stops working too. The gateway answers this path for its own
+    Devices; one it forwarded anyway names its Device, and is refused, since the profile's token
+    is the gateway's to present."""
+
+    @app.post("/account/sign-out")
+    async def sign_out(request: Request) -> AccountSignOutResult:
+        if DEVICE_KIND_HEADER in request.headers:
+            raise HTTPException(404)
+        forget_token()
+        return AccountSignOutResult(signed_out=1)
 
 
 def is_profile_token(presented: str | None) -> bool:
