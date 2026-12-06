@@ -49,7 +49,7 @@ rules do. The Linux box is shaped around that.
   (`atlas/devices/off_limits.json`) since 2026-12-06, so they keep a tool or cache folder from
   bringing one in too: `~/.local/share/keyrings`, `~/.local/share/kwalletd`, `~/.mozilla`,
   `~/.thunderbird`, the Chromium browsers' folders in `~/.config`, `~/.config/1Password`,
-  `~/.config/Bitwarden`, `~/.config/keepassxc`, `~/.pki`.
+  `~/.config/Bitwarden`, `~/.config/keepassxc`, `~/.pki`, `~/.local/share/pki`.
 - **The system's shared places are hidden too.** `/tmp` and `/var/tmp` are fresh throwaway folders
   with the job's own temporary folder bound back writable. `/run` is a throwaway folder, which
   hides the user's session in `/run/user/<uid>` (an SSH or GPG agent's socket, D-Bus, rootless

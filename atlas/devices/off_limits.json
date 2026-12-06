@@ -26,7 +26,8 @@
     ".config/1Password",
     ".config/Bitwarden",
     ".config/keepassxc",
-    ".pki"
+    ".pki",
+    ".local/share/pki"
   ],
   "at_roots": [
     ".docker",
