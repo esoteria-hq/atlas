@@ -617,7 +617,7 @@ _WORK: tuple[NativeConnector, ...] = (
         built_in=BuiltInApp(
             client_id="SLACK_DESKTOP_CLIENT_ID",
             client_secret=None,
-            returns=ReturnThrough("https://atlas.esoteria.ai/slack/return"),
+            returns=ReturnThrough("https://esoteria.ai/api/slack/return"),
         ),
         own_app=OWN_APPS["slack"],
         tile=Tile(
