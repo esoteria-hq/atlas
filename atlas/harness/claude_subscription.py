@@ -3,9 +3,13 @@
 Claude Code is, whether it is signed in to a Claude plan (`check`, as Settings chooses it), a
 run's turn and a call beside it there when the Agent SDK (the engine's `claude` extra) and Claude
 Code are installed, and what Atlas says when they aren't or of the work Claude can't do
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md); and what
+Claude Code says of its own sign-in (`program`), for an app on another computer
+(docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md)."""
 
+import asyncio
 import importlib.util
+import json
 import logging
 import os
 import shutil
@@ -13,7 +17,7 @@ import sqlite3
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 from pydantic import SecretStr
 
@@ -34,6 +38,8 @@ NOT_INSTALLED = (
     "Atlas can't use your Claude subscription: Claude Code isn't on this computer. Install it and"
     " run `claude` once to sign in, or choose another in Settings › Model."
 )
+# Starting Claude Code to read its sign-in takes about a second; a slow machine gets far longer.
+_STATUS_SECONDS = 20.0
 # The engine was installed without its `claude` extra, the Agent SDK a turn runs through.
 NO_AGENT_SDK = (
     "Atlas can't use your Claude subscription: this Atlas was installed without what it needs for"
@@ -212,6 +218,65 @@ def users_claude() -> Path | None:
         return Path(found)
     places = (Path(place).expanduser() for place in INSTALL_PLACES)
     return next((place for place in places if place.is_file() and os.access(place, os.X_OK)), None)
+
+
+async def program(token: SecretStr | None) -> subscription_choice.Program:
+    """Whether the user's own Claude Code is installed and signed in to a Claude plan, as
+    `claude auth status --json` says, signed in with `token` when the user pasted one: the plan's
+    own sign-in, or a token from `claude setup-token`. No turn is spent; Atlas never reads Claude
+    Code's login."""
+    claude = users_claude()
+    if claude is None:
+        return "missing"
+    try:
+        status = await asyncio.create_subprocess_exec(
+            claude,
+            "auth",
+            "status",
+            "--json",
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+            env=_own_environment(token),
+            cwd=Path.home(),
+        )
+    except OSError:
+        return "missing"
+    try:
+        async with asyncio.timeout(_STATUS_SECONDS):
+            said, _ = await status.communicate()
+    except TimeoutError:
+        status.kill()
+        await status.wait()
+        logger.warning("Claude Code's sign-in status didn't answer in time")
+        return "signed-out"
+    try:
+        found: object = json.loads(said)
+    except ValueError:
+        return "signed-out"
+    if not isinstance(found, dict):
+        return "signed-out"
+    status = cast(dict[str, object], found)
+    on_the_plan = status.get("loggedIn") is True and status.get("authMethod") in _ON_THE_PLAN
+    return "signed-in" if on_the_plan else "signed-out"
+
+
+# How `claude auth status` names a sign-in to a Claude plan: its own, or CLAUDE_CODE_OAUTH_TOKEN's.
+_ON_THE_PLAN = ("claude.ai", "oauth_token")
+
+
+def _own_environment(token: SecretStr | None) -> dict[str, str]:
+    """The whole environment Claude Code starts with when the engine starts it itself, not through
+    the Agent SDK: what `_CLAUDE_SEES` names of the engine's, and on a PC Windows's own folders,
+    with no Anthropic key; signed in with `token` when the user pasted one."""
+    sees = _CLAUDE_SEES.union(paths.windows_own()).difference(_NEVER)
+    own = {
+        name: value
+        for name, value in os.environ.items()
+        if name in sees or name.startswith(_CLAUDE_SEES_ALL_OF)
+    }
+    signed = {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
+    return {**own, **signed}
 
 
 def environment(token: SecretStr | None = None) -> dict[str, str]:

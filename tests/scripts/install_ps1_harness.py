@@ -75,8 +75,9 @@ def say(line):
 """
 
 FAKES = {
-    # `uv sync` makes the environment: the engine's `atlas`, the pythonw its tasks run and the
-    # pyvenv.cfg naming the Python it runs on, or in cloud_computer\ the service's `cloud-computer`.
+    # `uv sync` makes the environment: the engine's `atlas`, its Python, the pythonw its tasks run
+    # and the pyvenv.cfg naming the Python it runs on, or in cloud_computer\ the service's
+    # `cloud-computer`.
     "uv": """
 if os.environ.get("FAIL_UV"):
     sys.exit(1)
@@ -96,6 +97,13 @@ else:
     (here / ".venv" / "pyvenv.cfg").write_text("home = " + str(home) + "\\n")
     shutil.copy(standin, scripts / "atlas.exe")
     shutil.copy(standin, scripts / "pythonw.exe")
+    shutil.copy(standin, scripts / "python.exe")
+""",
+    # The environment's Python is the tests' own, which reads the profile's database as the
+    # installed one does.
+    "python": """
+import subprocess
+sys.exit(subprocess.run([sys.executable, *args]).returncode)
 """,
     "atlas": """
 home = Path(os.environ["ATLAS_HOME"])

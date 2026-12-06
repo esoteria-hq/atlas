@@ -1,6 +1,8 @@
 # Google Drive is read-only, plus the files Atlas makes
 
-Status: accepted.
+Status: accepted; its `drive.readonly` part superseded by
+`docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md`,
+which asks for `drive.file` alone.
 
 Atlas asks Google for these Drive and document scopes: `drive.readonly` to search
 and read every file, `drive.file` to make files and change the ones it made, and `documents`,

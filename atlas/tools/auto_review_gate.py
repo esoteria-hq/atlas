@@ -40,7 +40,7 @@ from atlas.tools.action_decision.decision import (
 )
 from atlas.tools.action_decision.floor import app_input_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
-from atlas.tools.action_decision.sends import direct_sends, reaches_people
+from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
     APP_TOOL,
     AUTO_REVIEW_CARD,
@@ -70,6 +70,9 @@ from atlas.tools.step_words import asked
 from atlas.tools.tool_context import no_reviewer
 from atlas.tools.tool_effects import private_work
 
+# The calls that open or read a page by the address they name, whose Allow once covers that
+# site alone.
+_BY_ADDRESS = frozenset({"OpenUrl", "WebFetch"})
 # The execution surface of a command run on the cloud computer, never the user's own computer.
 ISOLATED_BOX = "isolated_box"
 # A command run on the user's own computer, as the user (`RunComputerCommand`).
@@ -216,6 +219,8 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     once earlier in the turn), or None when nothing checked it."""
     check = effects(name).auto_review
     if not isinstance(check, AsItRuns) or only_looks(name, parsed):
+        return None
+    if check.could_carry_out is not None and not check.could_carry_out(parsed, context):
         return None
     effect = check.effect
     command = parsed.get("command")
@@ -436,14 +441,19 @@ async def _checked(
 ) -> Review | ReviewAnswer | Allowance | None:
     """What the check says in the call's place (the block, its card); else the reviewer's ALLOW, the
     user's earlier Allow that lets it go unreviewed (`Allowance`), or None when nothing checked it:
-    outside a run, on a decided card, or for an action set to Always allow or Needs approval. With
+    outside a run, on a decided card, or for an action set to Always allow or Needs approval (but
+    a card reaching people after outside content, `sends.skips_review`). With
     no reviewer every review fails into the user's card (`tool_context.AutoReviewer`). A call the
     floor `kept` (its reason) is blocked with no review, whatever the level, the rules or the
     reviewer, and only the user's Allow on its card lets it go."""
     task = context.task
     if task is None or context.run.decided_card:
         return None
-    if kept is None and context.permission_level not in (None, "auto_review"):
+    if kept is None and (
+        skips_review(holds, context)
+        if holds is not None
+        else context.permission_level not in (None, "auto_review")
+    ):
         return None
     # The user allowed exactly this call on its card, and the run makes it again now.
     if auto_review_blocks.use_allowance(
@@ -465,18 +475,19 @@ async def _checked(
         )
         return _card(held, context, holds, account, said=f"{kept}\n\n{COMPUTER_WAITS}")
     # The user allowed a call of this kind on its card earlier in the turn; a cloud computer
-    # input only on the same site, and never when its site can't be known.
+    # input or a page read by its address only on the same site, and never when its site can't be
+    # known.
     site = (
-        # A page the browser opens is on the site its address names.
+        # A page the browser opens or WebFetch reads is on the site its address names.
         site_of({"url": arguments.get("url")})
-        if name == "OpenUrl"
+        if name in _BY_ADDRESS
         else site_of(context.action_evidence)
         if works_the_computer(name)
         else None
     )
     # A block is kept under the task that made the call: a Subagent's own, else the root's.
     turn = {task.id, tasks.root(context.database, task).id}
-    if (site is not None or not works_a_screen(name)) and any(
+    if (site is not None or not (works_a_screen(name) or name in _BY_ADDRESS)) and any(
         auto_review_blocks.allowed_this_turn(context.database, each, name, account, effect, site)
         for each in turn
     ):

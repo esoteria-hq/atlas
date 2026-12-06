@@ -255,6 +255,7 @@ register(
     namespace="atlas",
     step=Step(("search", "your Rolodex"), about=step_words.looked_up(" in your Rolodex", "words")),
     status="people",
+    from_others=True,
 )
 register(
     "ReadRolodexFile",
@@ -285,6 +286,7 @@ register(
     namespace="atlas",
     step=("read", "a page in your Rolodex"),
     status="people",
+    from_others=True,
 )
 register(
     "ListRolodexLinks",

@@ -1,7 +1,7 @@
 // Settings › Model: whose AI Atlas runs on. Atlas's own, included in the Plan, the user's own
 // key to OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini, with the model they choose
-// and a provider's free tier said beside its key box, or for their chats a subscription of the
-// user's own.
+// from those the provider serves that key (`ModelChoice`) and a provider's free tier said
+// beside its key box, or for their chats a subscription of the user's own.
 // Four groups: Runs on, its one row; Claude subscription and ChatGPT subscription,
 // offered where no gateway names a Plan (the engine is the user's own), each Use it checking the
 // user's own Claude Code or Codex is signed in (`model_key.use_subscription`) and saying plainly
@@ -11,7 +11,8 @@
 // if it asks for one, the server checked before it is kept and the engine's notes on what Atlas
 // can't do on the model said in Runs on. A key or token goes in a masked box, is checked
 // before it is kept, and never comes back: the section shows only the provider, the model and when
-// it was saved. Changing only the model leaves the key box empty to keep the saved key, which the
+// it was saved. A key typed stays in its box until Save keeps it, and goes when the provider
+// changes. Changing only the model leaves the key box empty to keep the saved key, which the
 // engine checks again (a server's only at the same address). On the own-key plan, no key (or a refused one) says plainly that Atlas waits for
 // one; where no gateway names a Plan, Atlas's AI is the key file's, and with none there Atlas waits
 // for a key or a subscription. Remove key goes back to Atlas's AI (`model_key.remove`); choosing one subscription leaves
@@ -27,19 +28,21 @@ import type {
 } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
-import { MODEL_KEY, modelKeyQuery } from "../../api/model-key";
+import { MODEL_KEY, type ModelsAsked, modelKeyQuery, modelListQuery } from "../../api/model-key";
 import { dayOf } from "../../api/plan";
 import { useEngineComputer } from "../../api/self-hosted";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
+import { type ChosenModel, choicesOf, ModelChoice, modelWords } from "./ModelChoice";
 import { SettingsFrame } from "./SettingsPage";
-import { Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
+import { FIELD, Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 
-// The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end.
-const FIELD =
-  "w-[260px] max-w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+/** The fewest characters of a key the engine takes (`store.model_keys.LEAST_KEY`): a shorter one
+ * typed so far lists nothing with it. */
+const LEAST_KEY = 8;
 
 /** The provider that is the user's own model server, which they run themselves. */
 const MODEL_SERVER = "model-server" satisfies ModelProviderName;
@@ -371,47 +374,72 @@ export function KeyForm({
     shown.providers[0];
   const [name, setName] = useState<ModelProviderName | undefined>(first?.name);
   const chosen: ModelProviderView | undefined = shown.providers.find((each) => each.name === name);
-  const [model, setModel] = useState(
-    shown.provider === name && shown.model ? shown.model : (chosen?.models[0] ?? ""),
-  );
+  const [model, setModel] = useState<ChosenModel>({
+    from: "choice",
+    name: shown.provider === name && shown.model ? shown.model : (chosen?.models[0] ?? ""),
+  });
   const [address, setAddress] = useState(
     shown.provider === MODEL_SERVER && shown.address ? typedAddress(shown.address) : "",
   );
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // The model list is asked again a moment after the key or the address stops changing, so each
+  // keystroke doesn't reach the provider.
+  const [asked, setAsked] = useState<ModelsAsked>({ key: "", address, asked: 0 });
+  const settle = useTimer();
+  const ask = (next: { key: string; address: string }) =>
+    setAsked((before) => ({
+      key: next.key.trim().length >= LEAST_KEY ? next.key.trim() : "",
+      address: next.address.trim(),
+      asked: before.asked + 1,
+    }));
+  const askSoon = (next: { key: string; address: string }) => settle.start(600, () => ask(next));
+  const server = chosen !== undefined && isModelServer(chosen);
+  const list = useQuery({
+    ...modelListQuery({ engine, provider: chosen?.name ?? "openai", asked, server }),
+    enabled: chosen !== undefined && (!server || asked.address !== ""),
+  });
   if (!chosen) return null;
-  const server = isModelServer(chosen);
   // An empty key box keeps the key saved for this provider (a server's only at its address), so
   // changing the model alone needs no key pasted again; the engine checks it again.
   const keepsKey =
     shown.provider === chosen.name &&
     (!server || address.trim() === typedAddress(shown.address ?? "")) &&
     !key.trim();
+  // A key is typed for one provider: choosing another empties it, and its list is read with no
+  // key typed, so the key never goes to another provider.
   const pick = (picked: string) => {
     const next = shown.providers.find((each) => each.name === picked);
     if (!next) return;
     setName(next.name);
-    setModel(next.models[0] ?? "");
+    setModel({
+      from: "choice",
+      name: shown.provider === next.name && shown.model ? shown.model : (next.models[0] ?? ""),
+    });
+    setKey("");
+    settle.cancel();
+    ask({ key: "", address });
     setProblem(null);
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const sent = key;
-    // Emptied as it goes: nothing typed stays on the page once sent.
-    setKey("");
     setBusy(true);
     setProblem(null);
     const asked: ModelKeySaveParams = {
       provider: chosen.name,
-      model: model.trim(),
-      key: keepsKey ? null : sent,
+      model: model.name.trim(),
+      key: keepsKey ? null : key,
     };
     const saved = await attempt(
       engine.once("model_key.save", server ? { ...asked, address: address.trim() } : asked),
     );
     if (saved.ok) {
       queries.setQueryData(MODEL_KEY, saved.value);
+      // Emptied once kept: the key stays only while Save may be pressed again with it.
+      setKey("");
+      ask({ key: "", address });
+      setModel({ from: "choice", name: asked.model });
       toast(
         server
           ? "Atlas now runs on your own model."
@@ -420,7 +448,6 @@ export function KeyForm({
     } else setProblem(reason(saved.error));
     setBusy(false);
   };
-  const models = `models-${chosen.name}`;
   return (
     <form aria-label="Your own key" autoComplete="off" onSubmit={(event) => void save(event)}>
       <Group title={shown.provider ? "Change your key" : "Your own key"} anchor="own-key">
@@ -453,32 +480,28 @@ export function KeyForm({
                 disabled={busy}
                 spellCheck={false}
                 placeholder="http://localhost:11434"
-                onChange={(event) => setAddress(event.target.value)}
+                onChange={(event) => {
+                  setAddress(event.target.value);
+                  askSoon({ key, address: event.target.value });
+                }}
               />
             </Row>
           )}
           <Row
             title="Model"
-            sub={
-              server
-                ? "One your server has that can call tools. Atlas tries it before saving."
-                : "One it suggests, or any other your provider serves."
-            }
+            sub={modelWords({
+              chosen,
+              server,
+              list: list.data,
+              keyed: key.trim().length >= LEAST_KEY || shown.provider === chosen.name,
+            })}
           >
-            <input
-              aria-label="Model"
-              className={FIELD}
-              list={models}
-              value={model}
+            <ModelChoice
+              choices={choicesOf(chosen, list.data)}
+              chosen={model}
               disabled={busy}
-              spellCheck={false}
-              onChange={(event) => setModel(event.target.value)}
+              onChoose={setModel}
             />
-            <datalist id={models}>
-              {chosen.models.map((each) => (
-                <option key={each} value={each} />
-              ))}
-            </datalist>
           </Row>
           <Row
             title={server ? "Key" : `${chosen.shown} key`}
@@ -504,7 +527,10 @@ export function KeyForm({
               placeholder={
                 shown.provider === chosen.name ? "Leave empty to keep your saved key" : ""
               }
-              onChange={(event) => setKey(event.target.value)}
+              onChange={(event) => {
+                setKey(event.target.value);
+                askSoon({ key: event.target.value, address });
+              }}
             />
           </Row>
         </ul>
@@ -526,8 +552,8 @@ export function KeyForm({
             disabled={
               busy ||
               offline ||
-              !model.trim() ||
-              (server ? !address.trim() : !keepsKey && key.trim().length < 8)
+              !model.name.trim() ||
+              (server ? !address.trim() : !keepsKey && key.trim().length < LEAST_KEY)
             }
           >
             {busy

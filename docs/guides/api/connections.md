@@ -465,6 +465,20 @@ port, with no path, on the loopback host its vendor takes (`sign_in_return.loopb
 `/oauth/callback`, with no token (`auth._is_sign_in_return`). Microsoft's built-in app is a public
 client: its token requests carry no secret (`oauth._client`).
 
+While the app uses Atlas on another computer, the browser that signs in is on the user's computer,
+so `connection.start` carries `relay_port`, where the desktop's sign-in relay listens there
+(`desktop/src/main/sign-in-relay.ts`; docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md). Through a built-in app the return names that port in
+place of the engine's (`http://127.0.0.1:<relay>`, `http://localhost:<relay>`, Slack's state ending
+`.<relay>`), and the relay brings the return to the engine's root unchanged, where the state is
+checked as for any other. Linear's built-in app is registered at port 8700 alone
+(`Loopback.port`), so a relayed start for it is refused (invalid params) before anything is sent.
+The signed Mac app offers the built-in apps' IDs it carries to a Self-hosted Atlas whenever its own
+socket opens there (`connector.built_in.offer`): `integrations.built_in_apps.keep` writes each name
+the engine's environment and the key file's own lines don't hold to the key file (`atlas.key_file`)
+as `<name>_OFFERED`, replacing an earlier offer's line but never a line under the name itself, and
+`Providers.take_built_ins` sets those connectors up at once, a rotated ID in place of the old. The engine reads
+the IDs from its environment, else from the key file, as `Providers` is made and at each offer.
+
 Linear's built-in app is a public client with PKCE, returning to `http://localhost:<port>` like
 Microsoft's (`Loopback("localhost")`); its exchange, refreshes and sign-out send the client ID or
 the token, never a secret (`linear.revoke`). GitHub's is an OAuth app that signs in by code, with

@@ -96,9 +96,10 @@ async def add_key(
                 crm=account.crm,
                 notice=account.notice,
             )
+            # A file another Vault key sealed is refused (CredentialsShut), never written over.
+            save_key(connection.id, key, secrets=secrets)
     except ValueError as refused:
         return _refused(str(refused))
-    save_key(connection.id, key, secrets=secrets)
     saved = save_settings(database, connection.id, settings) if settings else connection
     setup = None
     if params.connector in {"twilio", "whatsapp_business"}:

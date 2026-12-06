@@ -16,9 +16,9 @@ class Line(Protocol):
     """What a provider's clients use of a connection (its `Reach`): the account, the CRM account
     a CRM's connection is in (where its API is reached, when that differs by account), the
     answers the user gave when connecting it (an app at their own address: where it is), the
-    provider's HTTP client, the time, a call made with a fresh token and the headers that carry
-    it, a wait that keeps the next request of a kind within the provider's published limits, and
-    a cap on its requests in flight at once."""
+    scopes it granted, the provider's HTTP client, the time, a call made with a fresh token and
+    the headers that carry it, a wait that keeps the next request of a kind within the provider's
+    published limits, and a cap on its requests in flight at once."""
 
     @property
     def account(self) -> str: ...
@@ -28,6 +28,9 @@ class Line(Protocol):
 
     @property
     def settings(self) -> Mapping[str, str]: ...
+
+    @property
+    def scopes(self) -> tuple[str, ...]: ...
 
     @property
     def http(self) -> httpx.AsyncClient: ...

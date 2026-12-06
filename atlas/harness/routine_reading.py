@@ -61,10 +61,11 @@ timezone.
 time"); otherwise null, and the routine follows the user's own zone wherever they are.
 - event: for work that starts when something changes, {source, connection_id, resource, \
 event_kinds, sent_by, about}: the app (mail.changed, slack.thread, linear.issue, google.calendar, \
-google.drive, graph.mail, graph.calendar, graph.drive, graph.teams, or custom.webhook for a \
-webhook the user sets up), the id from connections it comes through (null for custom.webhook), \
-the exact item when the sentence names one (a thread, channel, calendar, file or folder), else \
-null, and the kinds of change ([] for any). For email (mail.changed, graph.mail) and Slack \
+google.drive (in Google Drive, Atlas may see only the files it made), graph.mail, graph.calendar, \
+graph.drive, graph.teams, or custom.webhook for a webhook the user sets up), the id from \
+connections it comes through (null for custom.webhook), the exact item when the sentence names \
+one (a thread, channel, calendar, file or folder), else null, and the kinds of change ([] for \
+any). For email (mail.changed, graph.mail) and Slack \
 (slack.thread) only: sent_by, the people, addresses or domains the sentence says the message is \
 from ("from Kofi", "from anyone at acme.com"; [] when it names none), and about, the topic it \
 says the message is about, in one sentence of its words ("replies about the field visit dates"; \

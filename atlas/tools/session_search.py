@@ -364,6 +364,7 @@ register(
     namespace="atlas",
     step=("search", "past conversations"),
     status="remembering",
+    from_others=True,
 )
 register(
     "ReadTranscript",
@@ -372,4 +373,5 @@ register(
     namespace="atlas",
     step=("read", "a past conversation"),
     status="reading",
+    from_others=True,
 )

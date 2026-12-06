@@ -10,6 +10,10 @@ declare module "../bridge" {
     /** Open a provider's sign-in page in the user's browser; rejects any other page. `own`: for an
      * app at the user's own address (n8n), the host `connection.start` named for its page. */
     openSignIn(url: string, own?: OwnSignIn): Promise<void>;
+    /** Where main's sign-in relay takes a sign-in's return on this computer while Atlas runs on
+     * another (main/sign-in-relay.ts): its port, for `connection.start`'s `relay_port`; null where
+     * Atlas runs on this computer or Esoteria's server. */
+    signInRelay(): Promise<number | null>;
     signIn: {
       /** Asks the server, with this computer's token, whether it takes it; main hears the answer
        * into its one state. */
@@ -31,6 +35,7 @@ declare module "../bridge" {
 }
 
 export const openSignInEdge = edge("openSignIn", invoke("atlas:open-sign-in", 2));
+export const signInRelayEdge = edge("signInRelay", invoke("atlas:sign-in-relay"));
 
 /** Opens Atlas again: signIn's, which grants asks on too (edges/grants.ts). */
 export const reopen = invoke<NonNullable<AtlasBridge["signIn"]>["reopen"]>("atlas:reopen");

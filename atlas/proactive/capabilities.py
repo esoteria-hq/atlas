@@ -28,7 +28,7 @@ class Capability:
 _INSTANT: dict[str, tuple[str, tuple[str, ...]]] = {
     "google": (
         "Gmail, Calendar and Drive tell Atlas the moment something changes, set up as you "
-        "connect. Contacts, Tasks, Forms, Chat and Meet don't tell Atlas of changes.",
+        "connect. Contacts, Tasks, Forms and Meet don't tell Atlas of changes.",
         ("Gmail", "Calendar", "Drive"),
     ),
     "microsoft": (

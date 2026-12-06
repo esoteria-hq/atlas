@@ -54,9 +54,12 @@ These rules in full, with the floor and Auto Review as this guide first held the
   provider.
 - Read arguments with `arguments.py` (`text`, `exact_text`, `count`, `flag`, `moment` in the
   user's timezone), not from `args` by hand.
-- The web tools and the browser label every result holding a page's text, a picture's answer or
-  tab titles (`untrusted.FROM_THE_WEB`), and `Read`, `SearchFiles` and `EditFile` every result
-  holding a file's words (`FROM_OTHERS`).
+- Every result of a tool whose results hold words others wrote is labelled `untrusted` in its
+  `atlas_source` by the evidence wrapper (`registry.from_others`, `tests/tools/test_others_words.py`):
+  every app's, the web's and the computers' tools by their namespace, an Atlas tool that reads
+  others' words by `register(from_others=True)`. The same declaration decides whether a chat has
+  read outside content, which brings an Always allow send to Auto Review (`outside_content`).
+  The web tools and the browser also label a page's text (`untrusted.FROM_THE_WEB`).
 - Every provider retry rechecks the task's ownership and authority. A send cut off midway is
   uncertain: it pauses the task for reconciliation and is never repeated automatically. A result
   for an action that waits or is uncertain never claims it is done.
@@ -87,15 +90,17 @@ its Subagent group: `docs/adr/2026-11-14-tools-are-found-by-folder.md`.
    the handler (`tests/tools/test_card_heading_input.py`). A run that isn't Atlas's own work (a
    routine's run, a check finishing the user's request) is offered no `quiet` at all,
    PublishResultCard's and AskUserQuestion's own included (`frozen_prompt.on_the_line`).
-5. `open_items=` for a tool whose call names an Open item by id (reads, cites, writes it, or
+5. An Atlas tool whose results hold words others wrote (a file, a message, a Subagent's report,
+   bought data) says `from_others=True`: no check that a new one does.
+6. `open_items=` for a tool whose call names an Open item by id (reads, cites, writes it, or
    joins or withdraws a card of it): dispatch holds the item for Atlas's own work and parks the
    run while other work is at work on it (`store.open_item_runs.touch`): no check that a tool
    naming one declares it. `in_thread=` for a tool whose call acts in a conversation (a reply
    drafted, sent or saved in an email or Slack thread), named as that app's change names its
    thread: dispatch holds it the same way once the call is bound to its account; no check.
-6. Its description names only tools each toolset that lists it offers: no check
+7. Its description names only tools each toolset that lists it offers: no check
    (`docs/guides/tools/toolsets.md`).
-7. Task words in `discovery_tools._TASK_WORDS` when a request would miss it;
+8. Task words in `discovery_tools._TASK_WORDS` when a request would miss it;
    `tests/tools/test_tool_search.py` holds the requests that must find their tool in the first
    three: no check that a new tool is among them.
 

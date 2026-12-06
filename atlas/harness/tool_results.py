@@ -11,7 +11,7 @@ from atlas.source_refs import capture_sources, read_sources, sources_json
 from atlas.store import task_sources, tasks, traces
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, add_message
-from atlas.tools.registry import ToolOutcome, concrete_call, parse_arguments
+from atlas.tools.registry import ToolOutcome, concrete_call, from_others, parse_arguments
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -68,6 +68,7 @@ def save_result(
         else tool_result(
             result.api_content if result.api_content is not None else result.content,
             tool=name,
+            from_others=from_others(name),
             call_id=call.call_id,
             references=read_sources(sources_json(result.source_refs)),
         ),

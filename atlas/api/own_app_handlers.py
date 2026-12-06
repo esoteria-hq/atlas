@@ -4,7 +4,11 @@ secret of the app the user registered there themselves, saved or removed
 (`Providers.save_own_app`, `integrations.own_apps`). Neither while an account is connected through
 it, whose next refresh would break. Where the vendor's sign-in can't return to this Atlas (Slack),
 the token the user's own app showed connects its account instead, each token a connection. A
-secret or token comes in only on the user's own paste and never goes out; nothing here logs it."""
+secret or token comes in only on the user's own paste and never goes out; nothing here logs it.
+
+Beside them, the IDs of Esoteria's desktop apps the signed Mac app offers the Self-hosted Atlas it
+connects to, kept where this Atlas holds none (`integrations.built_in_apps`), never logged
+either."""
 
 from __future__ import annotations
 
@@ -12,6 +16,8 @@ from typing import TYPE_CHECKING
 
 from atlas.api.connections import connection_view
 from atlas.api.contracts.connectors import (
+    BuiltInAppsOfferParams,
+    BuiltInAppsOfferResult,
     OwnAppConnectParams,
     OwnAppConnectResult,
     OwnAppRemoveParams,
@@ -20,6 +26,7 @@ from atlas.api.contracts.connectors import (
     OwnAppSaveResult,
 )
 from atlas.api.contracts.registry_connections import (
+    CONNECTOR_BUILT_IN_OFFER,
     CONNECTOR_OWN_APP_CONNECT,
     CONNECTOR_OWN_APP_REMOVE,
     CONNECTOR_OWN_APP_SAVE,
@@ -28,6 +35,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_ins import CantStart, NotSetUp, Refused
+from atlas.integrations import built_in_apps
 from atlas.integrations.own_apps import OwnApp
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 
@@ -66,6 +74,14 @@ async def remove(connection: RpcConnection, params: OwnAppRemoveParams) -> OwnAp
     return OwnAppRemoveResult()
 
 
+async def offer(
+    connection: RpcConnection, params: BuiltInAppsOfferParams
+) -> BuiltInAppsOfferResult:
+    kept = built_in_apps.keep({each.name: each.value for each in params.apps})
+    connection.accounts.providers.take_built_ins()
+    return BuiltInAppsOfferResult(kept=[each.name for each in params.apps if each.name in kept])
+
+
 def _changeable(connection: RpcConnection, provider: str) -> str:
     """The provider's name, as the user knows it. Raises RpcError where this Atlas offers no own
     app with it, or while an account of the user's is connected to it."""
@@ -90,4 +106,5 @@ OWN_APP_ANSWERS = (
     answered_by(CONNECTOR_OWN_APP_SAVE, save),
     answered_by(CONNECTOR_OWN_APP_REMOVE, remove),
     answered_by(CONNECTOR_OWN_APP_CONNECT, connect),
+    answered_by(CONNECTOR_BUILT_IN_OFFER, offer),
 )

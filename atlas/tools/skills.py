@@ -558,6 +558,7 @@ register(
         review="mixed",
         auto_review=AsItRuns("runs a skill's helper on the cloud computer"),
     ),
+    from_others=True,
 )
 
 

@@ -259,6 +259,7 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
     },
     connection: async () => options.server,
     openSignIn: options.openSignIn ?? (async () => undefined),
+    signInRelay: async () => null,
     reach: options.reach ?? {
       now: async () => main.reach,
       onChange: (listener) => main.onChange(listener),

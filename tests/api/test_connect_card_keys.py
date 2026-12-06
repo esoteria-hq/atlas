@@ -11,6 +11,7 @@ import pytest
 
 from atlas import paths
 from tests.api.rpc import Json, Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.fake_instantly import FakeInstantly
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
@@ -100,14 +101,7 @@ def test_save_connects_the_app_as_connectors_does_and_atlas_carries_on_never_see
     assert KEY not in json.dumps([events, rpc.received(), saved])
     assert KEY not in json.dumps(rpc.call("session.history", {"session_id": session}))
     assert KEY not in caplog.text
-    keys = paths.credentials_dir()
-    kept = [
-        each
-        for each in isolated_home.rglob("*")
-        if each.is_file() and keys not in each.parents and KEY.encode() in each.read_bytes()
-    ]
-    assert kept == []
-    assert any(KEY.encode() in each.read_bytes() for each in keys.rglob("*") if each.is_file())
+    assert [each.parent for each in files_holding(isolated_home, KEY)] == [paths.credentials_dir()]
 
 
 def test_save_is_only_for_a_waiting_card_that_asks_for_a_key(

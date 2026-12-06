@@ -5,7 +5,9 @@ message asking Atlas to remember something is answered with an UpdateMemory call
 stand for a free tier at its limit: Google takes each, then answers every call with its 429 for
 the day's or the minute's quota, and one for a model too busy: every call answered with Google's
 503 "high demand", each logged as a turn or a side call to `stand-in-gemini-calls.log` in the
-profile's home, so a run can count the tries."""
+profile's home, so a run can count the tries. Each provider lists its models for the good key as
+its API reference documents (`tests/fakes/provider_model_lists.py`), and Save's try refuses
+`MISSING` as no such model and `TOOLLESS` as taking no tools."""
 
 import argparse
 import json
@@ -35,6 +37,9 @@ USED_UP_TODAY = "AIza-verify-free-allowance-used-up-today"
 LIMIT_THIS_MINUTE = "AIza-verify-free-limit-this-minute"
 # A Gemini key Google takes whose model answers every call as too busy.
 TOO_BUSY = "AIza-verify-model-too-busy"
+# A model name with a typo, which no provider has, and a model that takes no tools.
+MISSING = "claude-sonet-5-5"
+TOOLLESS = "some-lab/roleplay-13b"
 # What the user's own model answers in a chat, and Atlas's own model, so each says whose it is.
 ON_THE_USERS_KEY = "This answer came from your own model key."
 ON_ATLASS_KEY = "This answer came from Atlas's own model."
@@ -104,6 +109,8 @@ def app_factory():
     if home.name != "home" or home.parent.parent != Path(__file__).resolve().parents[3] / ".verify":
         raise ValueError("This fixture requires a disposable verify-atlas profile.")
     providers = FakeProviders(keys={GOOD_KEY}, fallback=(ON_THE_USERS_KEY,))
+    providers.missing.add(MISSING)
+    providers.toolless.add(TOOLLESS)
     own_model.use_http(_Gemini(providers, home / "stand-in-gemini-calls.log"))
     model = scripted_model()
     model.fallback_reply(ON_ATLASS_KEY, when=_a_chats_turn)

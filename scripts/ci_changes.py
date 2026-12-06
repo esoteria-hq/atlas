@@ -95,6 +95,9 @@ READ_BY_DESKTOP = (
     # The Codex the engine's switches were proven on, which the desktop pins
     # (desktop/tests/main/self-hosting-plans.test.ts)
     "atlas/harness/codex_program.py",
+    # The engine's copy of the desktop's pinned builds, for Atlas on another computer
+    # (desktop/tests/main/self-hosting-plans.test.ts)
+    "atlas/harness/plan_installs.py",
     # The engine's words for a refused MCP app change, which the view's foot reads the same way
     # (desktop/tests/renderer/view-foot.test.tsx)
     "atlas/api/mcp_app_cards.py",

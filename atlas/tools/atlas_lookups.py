@@ -344,6 +344,7 @@ register(
     namespace="atlas",
     step=("find", "work emails"),
     status="prospecting",
+    from_others=True,
 )
 register(
     "FindProspectPhones",
@@ -354,4 +355,5 @@ register(
     namespace="atlas",
     step=("find", "phone numbers"),
     status="prospecting",
+    from_others=True,
 )

@@ -93,7 +93,7 @@ def test_files_search_turns_its_fields_into_a_drive_search_and_labels_each_file(
             "link": "https://drive.google.com/file/d/d1/view",
         }
     ]
-    assert result["message"] == "Found 1 file."
+    assert result["message"].startswith("Found 1 file.")
 
 
 def test_a_search_inside_files_takes_drives_best_matches_and_one_by_name_its_newest(
