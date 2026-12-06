@@ -27,6 +27,7 @@ _DATE = re.compile(
     r"(?:\s\d{1,2},?)?\s\d{4}\b|\b\d{4}-\d{2}-\d{2}",
     re.IGNORECASE,
 )
+_ID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[a-z]+-\d+", re.IGNORECASE)
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
@@ -101,7 +102,7 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 def _figures(source: str) -> list[float]:
     figures: list[float] = []
-    for found in _FIGURE.finditer(_DATE.sub(" ", source)):
+    for found in _FIGURE.finditer(_ID.sub(" ", _DATE.sub(" ", source))):
         digits = found.group("digits")
         money = found.group("sign") or found.group("scale") or found.group("word") or "," in digits
         value = float(digits.replace(",", ""))
