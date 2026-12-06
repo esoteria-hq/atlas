@@ -47,6 +47,7 @@ def test_a_client_first_hears_every_page_the_engine_follows(rpc: Rpc) -> None:
                 "cards",
                 "documents",
                 "routines",
+                "upcoming",
                 "connections",
                 "money",
                 "rolodex",
