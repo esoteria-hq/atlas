@@ -168,14 +168,18 @@ class OnScreen(BaseModel):
     card: OnScreenCard | None = None
 
 
+type QuestionOptionStyle = Literal["default", "primary", "danger"]
+
+
 class QuestionOptionDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     description: str | None = None
-    style: Literal["default", "primary", "danger"] = "default"
+    style: QuestionOptionStyle = "default"
 
 
 type QuestionPresentation = Literal["question", "widget"]
+type AnswerKind = Literal["choice", "text", "file"]
 
 
 class AskedQuestion(BaseModel):
@@ -186,7 +190,7 @@ class AskedQuestion(BaseModel):
     options: list[str]
     # How the rep answers: one of the options, their own words, or a file they attach. A question
     # kept from before answer kinds reads as a choice with options, text without.
-    answer_kind: Literal["choice", "text", "file"] = "text"
+    answer_kind: AnswerKind = "text"
     # "Choose all that apply": the user picks several options, sent one per line.
     multi_select: bool = False
     # The option that destroys something, shown in red; null for none.

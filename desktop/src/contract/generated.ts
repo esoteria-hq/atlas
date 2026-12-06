@@ -2196,17 +2196,21 @@ export interface OnScreen {
   card?: OnScreenCard | null;
 }
 
+export type QuestionOptionStyle = "default" | "primary" | "danger";
+
 export interface QuestionOptionDetails {
   description?: string | null;
-  style: "default" | "primary" | "danger";
+  style: QuestionOptionStyle;
 }
 
 export type QuestionPresentation = "question" | "widget";
 
+export type AnswerKind = "choice" | "text" | "file";
+
 export interface AskedQuestion {
   question: string;
   options: string[];
-  answer_kind: "choice" | "text" | "file";
+  answer_kind: AnswerKind;
   multi_select?: boolean;
   danger?: string | null;
   help_text?: string | null;
@@ -2311,21 +2315,21 @@ export interface ScreenTakeOverParams {
   task_id?: string | null;
 }
 
+export type ScreenStepEnding = "done" | "skipped" | "closed";
+
 /** Explicit Hand back resumes the session's selected waiting human-step task when requested. */
 export interface ScreenHandBackParams {
   request_key?: string | null;
   session_id?: string | null;
   task_id?: string | null;
   continue_session?: boolean;
-  ending?: "done" | "skipped" | "closed";
+  ending?: ScreenStepEnding;
   ask?: string | null;
 }
 
 export interface ScreenEndingsParams {
   session_id: string;
 }
-
-export type ScreenStepEnding = "done" | "skipped" | "closed";
 
 export interface ScreenEnding {
   ask: string;
@@ -5076,6 +5080,8 @@ export type Wire = Record<string, never>;
 
 export type MeetingBriefState = "absent" | "drafting" | "ready" | "failed";
 
+export type TranscriptState = "absent" | "pending" | "transcribing" | "ready" | "failed";
+
 export type WhyUnwritten = "no_speech";
 
 export type WhyMeetingUnwritten = WhyUnwritten | "failed";
@@ -5115,7 +5121,7 @@ export interface Meeting {
   write_up_id?: string | null;
   brief_state: MeetingBriefState;
   write_up_state: MeetingBriefState;
-  transcript_state: "absent" | "pending" | "transcribing" | "ready" | "failed";
+  transcript_state: TranscriptState;
   unwritten?: WhyMeetingUnwritten | null;
 }
 
@@ -5331,9 +5337,11 @@ export interface MeetingAskParams {
   on_screen?: OnScreen | null;
 }
 
+export type AnswerStatus = "complete" | "streaming";
+
 export interface MeetingAnswerResult {
   text: string;
-  status: "complete" | "streaming";
+  status: AnswerStatus;
   session_id?: string | null;
   task_id?: string | null;
 }
@@ -5353,8 +5361,10 @@ export interface RecordingUploadResult {
   stored: boolean;
 }
 
+export type MeetingCaptureStage = "idle" | "starting" | "recording" | "saving";
+
 export interface MeetingCaptureState {
-  state: "idle" | "starting" | "recording" | "saving";
+  state: MeetingCaptureStage;
   meeting_id?: string | null;
   title?: string;
   started_at?: string | null;
@@ -6029,7 +6039,7 @@ export interface PageAskParams {
 
 export interface PageAnswerResult {
   text: string;
-  status: "complete" | "streaming";
+  status: AnswerStatus;
   session_id?: string | null;
   task_id?: string | null;
 }
@@ -8384,9 +8394,11 @@ export interface TrailDismissReasonResult {
   accepted: boolean;
 }
 
+export type TrailBroughtBack = "card" | "check";
+
 export interface TrailBringBackResult {
   accepted: boolean;
-  brought: "card" | "check";
+  brought: TrailBroughtBack;
 }
 
 // atlas.api.contracts.turns: A chat's turn state (`turn.state`): what the chat's newest turn is doing now, one of the states

@@ -349,10 +349,13 @@ class TrailDismissReasonResult(BaseModel):
     accepted: bool
 
 
+type TrailBroughtBack = Literal["card", "check"]
+
+
 class TrailBringBackResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     accepted: bool
     # What came back: the card itself, or, for a card whose work was stopped and said nothing
     # (an expired question, a stuck or asking card's Dismiss), its Open item's check running now,
     # which brings a fresh card only if Atlas still needs the user.
-    brought: Literal["card", "check"] = "card"
+    brought: TrailBroughtBack = "card"
