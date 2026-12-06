@@ -228,6 +228,9 @@ export function SessionMessages({
       // A long chat draws its messages again as the user scrolls back to them: no news, so its log
       // says nothing, and the chat's live region says Atlas's new words (`Announcer`).
       aria-live={long ? "off" : undefined}
+      // A click in the chat focuses the log, not main, which doesn't scroll on a wide window: Home,
+      // End and the Page keys scroll what holds focus. -1 adds no Tab stop.
+      tabIndex={-1}
       // Relative, so what sits absolutely inside a message (a step's "(done)" for screen readers)
       // scrolls with the log: placed by the page instead, it hung below the chat and gave the
       // page a long empty scroll (live 2026-10-20).
@@ -238,7 +241,7 @@ export function SessionMessages({
       // outer dots, already faded there, are clipped at the edge instead.
       // Under 900 px the page scrolls as one (the log grows, never shrinks): a short chat's log
       // still fills the column, so the box is at the foot, not under the one message (R89).
-      className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-[18px] pb-11 min-[901px]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] max-[900px]:flex-[1_0_auto] max-[900px]:overflow-visible"
+      className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-[18px] pb-11 outline-none min-[901px]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] max-[900px]:flex-[1_0_auto] max-[900px]:overflow-visible"
     >
       {/* R63: the page's reading column, the same string; the log scrolls at the pane's edge. A
           long chat's header, messages and footer sit in it too (merge B1, test pair P6). */}
