@@ -176,7 +176,7 @@ function AreaPage({ area }: { area: Area }) {
     acts.length === 0;
   useDayOneFocus(field, dayOne && !disabled);
   // ESO-170: an app the right column already invites the user to connect is not offered again at
-  // the end of `Start something`. Day one draws no right column, so there `Start something` offers it.
+  // the end of `Start something`. Day one draws no right column, so `Start something` offers it.
   const invitedOnBoard = new Set(
     dayOne
       ? []

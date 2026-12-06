@@ -174,7 +174,7 @@ describe("day one with the area's apps offered but none connected", () => {
       );
       expect(within(main()).getByText("Atlas has nothing to show here yet.")).toBeVisible();
       expect(main().querySelector("[data-area-side]")).toBeNull();
-      const wide = must(main().querySelector("[data-area-wide]"));
+      const wide = must(main().querySelector<HTMLElement>("[data-area-wide]"));
       expect(wide.contains(main().querySelector("[data-start-gallery]"))).toBe(true);
       expect(within(main()).queryByRole("region", { name: new RegExp(`^${shelf}`) })).toBeNull();
       expect(within(wide).getByRole("button", { name: app.name })).toHaveTextContent("Connect");
