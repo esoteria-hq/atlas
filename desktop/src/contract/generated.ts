@@ -6124,6 +6124,7 @@ export type ChangedPage =
   | "cards"
   | "documents"
   | "routines"
+  | "upcoming"
   | "connections"
   | "money"
   | "rolodex"

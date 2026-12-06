@@ -32,6 +32,7 @@ from atlas.api import (
     financial,
     model_health,
     rolodex_pages,
+    routine_upcoming,
     routines,
 )
 from atlas.api.background_loops import passed
@@ -202,6 +203,13 @@ def _routines(looking: _Looking) -> object:
     return routines.routines_shown(looking, RoutineListParams(run_results=False, run_words="start"))
 
 
+def _upcoming(looking: _Looking) -> object:
+    """What routine.upcoming's answer rests on, its calendar's live answer aside: the meetings
+    Atlas keeps for the days ahead, which the calendar's own look keeps up to date, Atlas's
+    brief settings, and the routines' runs to come (`routine_upcoming.rests_on`)."""
+    return routine_upcoming.rests_on(looking.database, looking.accounts.clock())
+
+
 def _connections(looking: _Looking) -> object:
     database, accounts = looking.database, looking.accounts
     # An own app's return address is the socket's, the same at every read, so a look leaves it out.
@@ -295,6 +303,7 @@ _LOOKS = (
             _Watched("cards", _Stored(_cards)),
             _Watched("documents", _Stored(_documents, settle=briefs.publish)),
             _Watched("routines", _Stored(_routines), event=RoutinesChangedPayload()),
+            _Watched("upcoming", _Stored(_upcoming)),
             _Watched(
                 "connections",
                 _Served(_connections, ready=_whys),

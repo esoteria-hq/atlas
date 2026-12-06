@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from atlas import config
 from atlas.api import calendar_ahead
-from atlas.api.brief_delivery import morning_slot, pre_brief_at
+from atlas.api.brief_delivery import FIRST_AHEAD, morning_slot, pre_brief_at
 from atlas.api.contracts.routines import (
     RoutineUpcomingParams,
     RoutineUpcomingResult,
@@ -23,7 +23,7 @@ from atlas.api.contracts.routines import (
     UpcomingRun,
 )
 from atlas.proactive.schedules import clock_zone, next_run
-from atlas.store import routine_stuck, routines
+from atlas.store import brief_notes, briefs, meetings, routine_stuck, routines
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -31,11 +31,14 @@ if TYPE_CHECKING:
 # The most runs of one routine a day lists: a routine that runs more often is named in the day's
 # `more_of`, so one every few minutes neither buries the day nor takes seconds to list.
 RUNS_A_DAY = 4
-# How long Coming up reuses a listing of the calendar: the page reads it at each visit, each time
-# Atlas says what it shows changed, and as the pointer comes to Routines in the rail.
+# How long Coming up reuses a listing of the calendar while the meetings Atlas keeps for its days
+# stay as it left them: the page reads it at each visit, each time Atlas says what it shows
+# changed, and as the pointer comes to Routines in the rail.
 CALENDAR_LISTED_FOR_SECONDS = 300.0
 # How long a read waits on that listing before it says the calendar unread, as suggestions wait.
 CALENDAR_WITHIN_SECONDS = 5.0
+# The most days a read lists (`RoutineUpcomingParams.days`).
+MOST_DAYS = 14
 
 
 async def upcoming(
@@ -52,6 +55,28 @@ async def upcoming(
     found = [*scheduled, *_mornings(database, now, end), *(briefs or [])]
     return RoutineUpcomingResult(
         timezone=zone.key, days=_by_day(found, more_of, zone), calendar_unread=briefs is None
+    )
+
+
+def rests_on(database: sqlite3.Connection, now: datetime) -> object:
+    """What Coming up's answer rests on but the calendar's live answer, as pages.changed watches
+    it (`upcoming`): the runs of the user's routines and the morning briefs to come, whether
+    pre-meeting briefs are on, their lead and which meetings get one, and the meetings Atlas keeps
+    from the calendar for the days ahead with the pre-meeting brief written of each. Every
+    listing of the calendar keeps its meetings (the Calendar's look, the brief loop's, Coming
+    up's own), so a meeting added or moved changes them."""
+    zone = ZoneInfo(clock_zone(None))
+    end = datetime.combine(now.astimezone(zone).date() + timedelta(days=MOST_DAYS), time(), zone)
+    pre = routines.find(database, "brief:pre")
+    kept = meetings.kept_between(database, now.timestamp(), end.timestamp() + FIRST_AHEAD)
+    return (
+        _scheduled(database, now.timestamp(), end.timestamp(), zone),
+        list(_mornings(database, now, end)),
+        bool(pre and pre.enabled and not pre.deleted),
+        config.brief_pre_lead(),
+        brief_notes.meetings(database, "pre"),
+        kept,
+        [briefs.newest_pre(database, meeting_id) for meeting_id, _ in kept],
     )
 
 
@@ -112,7 +137,10 @@ async def _pre_briefs(
     if routine is None or not routine.enabled or routine.deleted:
         return []
     listed = await calendar_ahead.ahead(
-        connection, fresh_for=CALENDAR_LISTED_FOR_SECONDS, within=CALENDAR_WITHIN_SECONDS
+        connection,
+        fresh_for=CALENDAR_LISTED_FOR_SECONDS,
+        within=CALENDAR_WITHIN_SECONDS,
+        as_kept=True,
     )
     if listed is None or listed.calendar_problem:
         return None

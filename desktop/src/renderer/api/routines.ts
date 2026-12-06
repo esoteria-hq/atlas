@@ -321,8 +321,8 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
     ...kept,
   });
 
-/** What runs in the next seven days, read again when the routines change; null from an Atlas that
- * lists none. */
+/** What runs in the next seven days, read again when Atlas says it changed (a meeting on the
+ * calendar, a routine, the brief settings); null from an Atlas that lists none. */
 export function useUpcoming() {
   return useQuery(upcomingQuery(useSources()));
 }
@@ -331,7 +331,7 @@ export const upcomingQuery = (sources: Pick<AtlasSources, "upcomingRuns">) =>
   queryOptions({
     queryKey: UPCOMING_KEY,
     queryFn: async () => (await sources.upcomingRuns?.(UPCOMING_DAYS)) ?? null,
-    ...followed("routines", RECHECK_MS),
+    ...followed("upcoming", RECHECK_MS),
   });
 
 /** The templates Atlas lists; none from an Atlas that lists none. */

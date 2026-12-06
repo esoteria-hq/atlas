@@ -97,10 +97,13 @@ items) returns its sentence, no
 equivalent routine exists and it wasn't dismissed in the last 30 days. Each template belongs to
 one work area, sent as `area`, which an area page's `Atlas noticed` shows it under; given an
 `area`, the read returns only that area's. Before it checks, the read lists the selected
-calendar's next seven days into the meetings Atlas keeps (`calendar.listing`), which the brief
+calendar's coming days into the meetings Atlas keeps (`calendar_ahead.py`), which the brief
 loop lists only two days ahead: at most once an hour per calendar connection, waiting at most 5 s
 (measured 2026-12-06: about 9 ms of the engine's own work for 25 meetings, besides the provider's
-round trip), and a listing that failed or ran out of time isn't tried again within the hour.
+round trip), and a listing that failed isn't tried again within the hour. One listing of a
+calendar goes at a time, run beside the read: every read wanting it (suggestions, templates,
+Coming up) waits on that one, a read that stops waiting at its cap leaves it going, and its hour
+starts when it ends, so its meetings are there for the next read.
 Sales' Replies I owe counts people the user works with and people no one labelled yet (no
 relationship, or `unsure`) who wrote last and have waited one to fourteen days, never colleagues,
 pitches, vendors, personal contacts or people left out. Sales' Customer check-ins holds while a
@@ -148,9 +151,13 @@ zone (`brief_delivery.morning_slot`, none while the zone is unknown); and each p
 one per meeting of the selected calendar, at the time the brief loop writes it
 (`brief_delivery.pre_brief_at`, the one rule both use: accepted, not all-day, not left out by
 which meetings get one, not briefed yet, at the user's `pre_lead`). Its calendar read runs a day
-past the last day, as a meeting just after may be briefed the day before; when that read fails,
-`calendar_unread` is true and no pre-meeting brief is listed, so Coming up says so rather than
-showing a week without briefs. Each run names its
+past the last day, as a meeting just after may be briefed the day before. It is the
+suggestions' listing (`calendar_ahead.py`), reused for five minutes while the meetings Atlas keeps
+for those days stay as it left them (the Calendar's own look keeps a change it sees), and waited
+on at most 5 s; when that read fails or runs out of time, `calendar_unread` is true and no
+pre-meeting brief is listed, so Coming up says so rather than showing a week without briefs.
+pages.changed names `upcoming` when its meetings, the brief settings or the routines' runs to
+come change (`routine_upcoming.rests_on`). Each run names its
 routine (`routine_id`, `name`) and its `kind` (`routine`, `morning`, `pre_meeting`), and a
 pre-meeting brief its `meeting` (`id`, `title`). A routine an app's event starts is left out: it
 has no time to put under a day, and its row on Routines already says when it runs. One routine
