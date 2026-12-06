@@ -1,7 +1,15 @@
 // Changing files on this Mac for chat (files.change): rename, move, copy, trash and make a folder, in
 // a home folder made for the test, never overwriting what is there unless asked to replace it (and
 // then it goes to the Trash first), never where passwords are kept or inside an Obsidian vault.
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { FilesChangeParams } from "../../src/contract/generated";
 import { TestMac } from "./anywhere-mac";
@@ -335,6 +343,51 @@ describe("what the review found", () => {
       ]);
       expect(existsSync(mac.at("~/Desktop/.config"))).toBe(false);
       expect(mac.trashed).toEqual([]);
+    },
+  );
+
+  it.skipIf(ON_WINDOWS)(
+    "says a folder too big to look through is too big, not that it holds passwords",
+    async () => {
+      const mac = new TestMac();
+      mkdirSync(mac.at("~/Work/Photos"), { recursive: true });
+      for (let n = 0; n <= 100_000; n += 1) writeFileSync(mac.at(`~/Work/Photos/${n}.jpg`), "");
+
+      const refused = await mac.refusal(
+        "files.change",
+        change({ action: "trash", path: "~/Work/Photos" }),
+      );
+
+      expect(refused.message).toBe(
+        "~/Work/Photos holds more than 100,000 files and folders, too many for Atlas to check" +
+          " for where passwords and sign-ins are kept, so Atlas left it as it was.",
+      );
+      expect(mac.trashed).toEqual([]);
+    },
+    60_000,
+  );
+
+  it.skipIf(ON_WINDOWS)(
+    "says a folder it can't look inside can't be checked, not that it holds passwords",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/Server/locked/notes.md", "notes");
+      chmodSync(mac.at("~/Work/Server/locked"), 0o000);
+
+      try {
+        const refused = await mac.refusal(
+          "files.change",
+          change({ action: "trash", path: "~/Work/Server" }),
+        );
+
+        expect(refused.message).toBe(
+          "~/Work/Server holds a folder Atlas can't look inside, so Atlas can't check it for" +
+            " where passwords and sign-ins are kept and left it as it was.",
+        );
+        expect(mac.trashed).toEqual([]);
+      } finally {
+        chmodSync(mac.at("~/Work/Server/locked"), 0o755);
+      }
     },
   );
 
