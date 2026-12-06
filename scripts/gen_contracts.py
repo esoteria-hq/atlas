@@ -437,7 +437,21 @@ def _members(annotation: Any) -> list[str] | None:
     if origin is Literal:
         return [_literal(arg) for arg in args]
     if origin in (Union, types.UnionType):
-        return list(dict.fromkeys(_wrap(_ts(arg)) for arg in args))
+        # A Literal's members join the union's, so the formatter has no nested union to break.
+        return list(
+            dict.fromkeys(
+                member for arg in args for member in (_literals(arg) or [_wrap(_ts(arg))])
+            )
+        )
+    return None
+
+
+def _literals(annotation: Any) -> list[str] | None:
+    """A Literal's members, through an alias written out inline; None for anything else."""
+    if isinstance(annotation, TypeAliasType) and not _in_contracts(annotation):
+        return _literals(annotation.__value__)
+    if get_origin(annotation) is Literal:
+        return [_literal(arg) for arg in get_args(annotation)]
     return None
 
 

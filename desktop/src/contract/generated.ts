@@ -1738,21 +1738,19 @@ export interface CanStart {
   kind: string;
   acts: boolean;
   needs:
-    | (
-        | "communication"
-        | "sales"
-        | "marketing"
-        | "finance"
-        | "productivity"
-        | "support"
-        | "operations"
-        | "hr"
-        | "research"
-        | "data"
-        | "design"
-        | "engineering"
-        | "automation"
-      )
+    | "communication"
+    | "sales"
+    | "marketing"
+    | "finance"
+    | "productivity"
+    | "support"
+    | "operations"
+    | "hr"
+    | "research"
+    | "data"
+    | "design"
+    | "engineering"
+    | "automation"
     | null;
   app: string | null;
   mark: string | null;

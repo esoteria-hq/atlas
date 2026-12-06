@@ -73,6 +73,16 @@ def test_a_long_field_literal_union_wraps_one_member_a_line_like_prettier() -> N
     ) in declaration
 
 
+def test_a_long_literal_alias_or_null_wraps_one_member_a_line_as_the_formatter_keeps_it() -> None:
+    declaration = render().split("export interface CanStart {")[1].split("}")[0]
+    assert (
+        '  needs:\n    | "communication"\n    | "sales"\n    | "marketing"\n    | "finance"\n'
+        '    | "productivity"\n    | "support"\n    | "operations"\n    | "hr"\n'
+        '    | "research"\n    | "data"\n    | "design"\n    | "engineering"\n'
+        '    | "automation"\n    | null;'
+    ) in declaration
+
+
 def test_the_desktops_generated_contract_holds_the_engines_held_actions_and_no_others() -> None:
     declaration = (
         OUTPUT.read_text()
