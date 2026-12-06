@@ -5,6 +5,7 @@ profile with nothing sealed starts without a key, as a fresh install does."""
 
 import io
 import os
+import sqlite3
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -19,6 +20,7 @@ from atlas.cli import main
 from atlas.integrations.tokens import save_key, write_plain
 from atlas.store import vault
 from atlas.store.db import connect
+from atlas.vault_key_needed import refuse_without_vault_key
 from atlas.vault_entries import ContactDetails
 from tests.fakes.unix_server import short_dir
 from tests.waits import HANG_GUARD, until
@@ -94,6 +96,31 @@ def _a_vault_item_is_sealed() -> None:
         vault.save_contact(
             database, ContactDetails(label="Home", emails=["dana@example.com"]), now=1.0
         )
+
+
+def _a_write_was_cut_short() -> None:
+    """The database as a process killed mid-write leaves it outside WAL: a hot journal, which only
+    a connection that may write rolls back."""
+    with closing(sqlite3.connect(paths.database())) as database:
+        database.execute("PRAGMA journal_mode=DELETE")
+        database.execute("CREATE TABLE notes (body)")
+        database.executemany("INSERT INTO notes VALUES (?)", [(b"x" * 1000,)] * 2000)
+        database.commit()
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import os, sqlite3, sys\n"
+            "database = sqlite3.connect(sys.argv[1], isolation_level=None)\n"
+            "database.execute('PRAGMA cache_size=1')\n"
+            "database.execute('BEGIN')\n"
+            "database.execute('UPDATE notes SET body = randomblob(1000)')\n"
+            "os._exit(0)",
+            str(paths.database()),
+        ],
+        check=True,
+    )
+    assert Path(f"{paths.database()}-journal").exists()
 
 
 def _profile(home: Path) -> dict[str, bytes]:
@@ -208,6 +235,18 @@ def test_serve_with_its_key_takes_the_words_away_before_it_loads_the_engine(
         main(["serve", "--port", "0"])
 
     assert not (isolated_home / "engine-cant-start.txt").exists()
+
+
+def test_a_database_a_write_left_unfinished_never_stops_an_engine_without_a_key(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path
+) -> None:
+    _a_write_was_cut_short()
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    before = _profile(isolated_home)
+
+    refuse_without_vault_key()
+
+    assert _profile(isolated_home) == before
 
 
 def test_serve_starts_without_a_vault_key_when_nothing_is_sealed(
