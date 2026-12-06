@@ -101,6 +101,12 @@ describe("Sales' deals", () => {
     expect(shelf.textContent).not.toContain(fmtAmount(60_000, "USD"));
   });
 
+  it("count quiet days on the user's calendar, as Atlas noticed counts them", () => {
+    const morning = Date.UTC(2026, 10, 13, 9, 0);
+    drawSales(emptyReads("sales", { pages: PAGES, now: morning }));
+    expect(screen.getByRole("button", { name: "Keel, Dan Keel" })).toHaveTextContent("24 days ago");
+  });
+
   it("say no close date and Never for a deal with neither", () => {
     const { container } = drawSales(emptyReads("sales", { pages: PAGES }));
     const renewal = screen.getByRole("button", { name: "Wingtip, Cara Lin" });
