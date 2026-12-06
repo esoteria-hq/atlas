@@ -127,9 +127,9 @@ app, Apple chip and Intel in one (`desktop/native/mac/build-universal.sh` joins 
 builds), a Linux AppImage on each Linux chip, x64 and arm64, and a Windows installer for each
 PC chip, x64 and arm64, each built on its own chip (an ARM PC's on GitHub's `windows-11-arm`), from
 that commit, signs packages (Windows once its signing settings are given, below), notarizes Mac
-packages, checks a Windows release's fuses, launches each packaged process in isolation and runs
-native helper conformance. It checks the desktop's types but runs none of the tests: the tag is
-on `main`, whose merge queue already ran the desktop's suite on that commit on Linux, a Mac
+packages, checks every release's fuses, launches each packaged process in isolation (refusing
+one that runs as Node) and runs native helper conformance. It checks the desktop's types but runs
+none of the tests: the tag is on `main`, whose merge queue already ran the desktop's suite on that commit on Linux, a Mac
 (`mac-desktop.yml`) and an x64 PC (`windows-desktop.yml`). On an x64 and an ARM PC it starts the
 engine and installs Atlas for real with `install.ps1` (`windows-engine.yml`, `install_only`); the
 engine's tests that hold on Windows run on an x64 PC for each PR that reaches them, and on both

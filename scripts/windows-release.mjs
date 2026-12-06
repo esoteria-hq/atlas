@@ -41,10 +41,11 @@ export function windowsSigning(env) {
   return { signed: true, win: { verifyUpdateCodeSignature: true, ...way.win(env) } };
 }
 
-/** The Electron fuses a build gets, or null for Electron's defaults: a Windows release turns off
- * running Atlas as Node and loads only its checked app.asar. */
-export function releaseFuses(platform, release) {
-  if (platform !== "win32" || !release) return null;
+/** The Electron fuses a build gets, or null for Electron's defaults: every release turns off
+ * running Atlas as Node and loads only its checked app.asar; a smoke build stays open for
+ * verify-atlas, which drives it through Node's inspector. */
+export function releaseFuses(_platform, release) {
+  if (!release) return null;
   return {
     runAsNode: false,
     enableNodeOptionsEnvironmentVariable: false,

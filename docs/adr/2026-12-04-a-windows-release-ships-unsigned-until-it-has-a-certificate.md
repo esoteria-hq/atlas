@@ -44,4 +44,5 @@ Atlas went public for everyone on any computer.
   2026-12-04). Edge flags the download too.
 - An unsigned Atlas accepts a signed update, since it checks no publisher. Once releases are
   signed they must stay signed by the same publisher: a signed Atlas refuses an unsigned update.
-- Mac and Linux releases keep Electron's default fuses until each is proven with them.
+- Mac and Linux releases kept Electron's default fuses until each was proven with them; since
+  2026-12-06 every release sets the fuses a Windows release does (`scripts/windows-release.mjs`).

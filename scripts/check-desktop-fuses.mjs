@@ -1,7 +1,7 @@
 // Checks a packaged Atlas's Electron fuses against what its release should have
 // (windows-release.mjs, releaseFuses), read from the binary itself, as the release workflow's
 // package check does.
-//   node scripts/check-desktop-fuses.mjs <Atlas.exe> <platform>
+//   node scripts/check-desktop-fuses.mjs <Atlas.exe, Atlas.app or Linux's Atlas> <platform>
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
