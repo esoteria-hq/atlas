@@ -675,6 +675,26 @@ def test_a_job_on_a_linux_app_is_told_and_told_of_as_on_a_linux_computer(
     assert "user's Mac" not in note
 
 
+def test_a_linux_job_is_told_to_screenshot_with_playwrights_headless_browser_and_reach_tcp(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # Full Chrome can't start in the Linux box, whose seccomp filter fails every local socket,
+    # Chrome's single-instance one among them; Playwright's headless shell needs none.
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        _, _, on_linux = launched_always(client, rpc, fake_openai, computer)
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, on_a_mac = launched_always(client, rpc, fake_openai, mac)
+
+    linux, mac_brief = on_linux["brief"], on_a_mac["brief"]
+    assert "with Playwright's own headless browser" in linux
+    assert "full Chrome can't start" in linux
+    assert "Local sockets can't be opened here" in linux
+    assert "over TCP on localhost" in linux
+    assert "--no-sandbox" not in linux
+    assert "--no-sandbox" in mac_brief
+    assert "Local sockets" not in mac_brief
+
+
 def test_a_launch_naming_no_computer_goes_to_the_mac_though_a_windows_pc_was_used_last(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
