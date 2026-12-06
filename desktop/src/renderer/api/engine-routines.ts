@@ -50,8 +50,8 @@ const cutWords = (routineId: string, words?: RoutineRunWords): boolean =>
  * (and names a skill, which the app never shows: ADR 2026-10-12), and they have no description. */
 const BUILT_IN_DOES: Record<string, string> = {
   "brief:morning": "What needs you, each morning.",
-  "brief:pre": "A brief on each meeting, before it starts.",
-  "brief:post": "A write-up of each meeting you record, once it's over.",
+  "brief:pre": "A brief on your meetings, before they start.",
+  "brief:post": "A write-up of the meetings you record, once they're over.",
 };
 
 /** What the engine answered; a refusal comes back as a RoutineRefusal in the engine's own words,

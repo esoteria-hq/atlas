@@ -72,7 +72,7 @@ import type {
   RunAnswer,
 } from "./routines";
 import type { ChatExtras, SessionMark } from "./chat-extras";
-import type { Device, Forgotten, AccountTimeZone, SettingsRead } from "./settings";
+import type { AccountTimeZone, BriefChanges, Device, Forgotten, SettingsRead } from "./settings";
 import type { TrailPage } from "./trail";
 import type { VaultSources } from "./engine-vault";
 import type { FeedbackSources } from "./feedback";
@@ -378,6 +378,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   settings(): Promise<SettingsRead | null>;
   setMorningBrief(on: boolean): Promise<void>;
   setMorningTime?(time: string): Promise<void>;
+  /** Sets when the meeting briefs come and which meetings get them. */
+  configureBriefs?(changes: BriefChanges): Promise<void>;
   /** The rep's name, as every page says it. */
   renameRep(name: string): Promise<void>;
   /** The computers and phones signed in to the rep's Atlas. */

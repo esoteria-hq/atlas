@@ -10,7 +10,13 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   `setMorningTime`, the brief's settings the built-in routine reads); with no such row, they stand
   as a small Morning brief group at the page's top. Under its name the row says what holds it
   (`useMorningBriefLine`): its settings couldn't be read (Try again stands in for its keys), Atlas
-  needs the user's time zone before it can run, or changing it waits until Atlas answers. A routine's schedule and runs in words are
+  needs the user's time zone before it can run, or changing it waits until Atlas answers. The
+  pre-meeting brief's row has Change when (how long before: 15, 30 or 60 minutes or the day before
+  a first outside meeting; and every meeting or only those with someone outside) and the
+  post-meeting brief's Change what (which meetings get a write-up), each a menu that saves at once
+  through `configureBriefs` (`brief.configure`) and then reads the settings and the routines again,
+  so the row's words, written by the engine from the settings, follow (`BriefChanges.tsx`; none
+  while the settings can't be read). A routine's schedule and runs in words are
   `routine-words.ts` (tested on their own); New routine and Edit read a sentence through
   `readRoutine` once the user pauses, and templates use that same source-aware reading. The
   templates are the engine's (`routine.templates` through `routineTemplates`; their words live in

@@ -1,6 +1,7 @@
 // Atlas's own on Routines (the approved design, 2026-12-06): the briefs built into Atlas, each with
 // its switch, when it runs, what it did last and Latest, which opens its runs. The morning brief's
-// switch and time are its settings' (MorningBrief.tsx); the others switch as any routine does. One
+// switch and time are its settings' (MorningBrief.tsx); the others switch as any routine does, and
+// the meeting briefs' Change when and Change what set their settings (BriefChanges.tsx). One
 // waiting on a tool offers Connect where Latest would be. "Turn off the <name>", said, stops one
 // that is on after its Undo, which counts down in the rows' place, and "Turn on the <name>" starts
 // one that is off the same way.
@@ -19,13 +20,14 @@ import {
   MorningBriefTime,
   useMorningBriefLine,
 } from "./MorningBrief";
+import { POST_MEETING, PRE_MEETING, PostMeetingWhat, PreMeetingWhen } from "./BriefChanges";
 import { PAGE_WORDS, howOften, waitsOn } from "./routine-words";
 
 /** Each brief's mark, by its id: the engine sends none. */
 const MARKS: Readonly<Record<string, IconName>> = {
   [MORNING_BRIEF]: "sun",
-  "brief:pre": "cal",
-  "brief:post": "doc",
+  [PRE_MEETING]: "cal",
+  [POST_MEETING]: "doc",
 };
 
 export function AtlasOwn({
@@ -99,6 +101,8 @@ export function AtlasOwn({
                   <span className="text-faint text-ink-2">{line}</span>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     {morning && <MorningBriefTime />}
+                    {r.id === PRE_MEETING && <PreMeetingWhen />}
+                    {r.id === POST_MEETING && <PostMeetingWhat />}
                     {tool ? (
                       <Button
                         type="button"
