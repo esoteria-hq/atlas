@@ -165,6 +165,10 @@ def test_each_run_that_can_start_a_coding_job_reads_code_changes(
     assert 'come from CodingAgent action "projects", never from searching a Mac' in changes
     # Atlas once briefed a Mac job "Do not commit or push", then told the user it disobeyed.
     assert "The job commits its work and Atlas pushes it when the job ends" in changes
+    # Asked to push, Atlas once briefed a Linux job "Push the work branch to origin"; with no
+    # sign-in its push failed, and Atlas told the user the remote was broken.
+    assert "never tell the job to push, even when the user asks for a push" in changes
+    assert "never tell it not to commit or push" in changes
     assert ("SendToUser" in changes) == (name == "chat")
     assert ("never on a repository or problem nobody asked about" in changes) == (name != "chat")
 
