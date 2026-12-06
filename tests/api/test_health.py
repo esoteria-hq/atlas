@@ -1,4 +1,5 @@
-"""GET /health: the running version, and whether each of the engine's background loops is going."""
+"""GET /health: the running version, and whether each of the engine's background loops is going
+(docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md)."""
 
 import asyncio
 import itertools

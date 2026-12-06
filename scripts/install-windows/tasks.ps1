@@ -64,10 +64,11 @@ function Start-Task([string]$Service) {
 }
 
 # Every program running from the install folder: the service runners, the engine, Atlas's
-# Chrome's service and Chrome for Testing.
+# Chrome's service and Chrome for Testing. Windows answers each path afresh, and with none once its
+# program has ended, so each is read once: a program that ends meanwhile isn't one of these.
 function Get-InstallProcesses {
   $prefix = $script:InstallDir.TrimEnd("\") + "\"
-  return @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
+  return @(Get-Process | Where-Object { ([string]$_.Path).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
 }
 
 # Its programs hold their files open, so the code and packages change only once they have stopped.
@@ -93,11 +94,18 @@ function Wait-Stopped {
   for ($try = 0; $try -lt 10 -and (Get-InstallProcesses).Count -gt 0; $try++) { Start-Sleep 1 }
 }
 
+# The address the engine listens on: every one of this PC's with -Listen, so other computers reach
+# it, else this PC's own only.
+function Get-EngineHost {
+  if ($script:Listen) { return "0.0.0.0" }
+  return "127.0.0.1"
+}
+
 function Start-Engine {
   Say-Step service "Starting the engine and keeping it running"
   $home_ = $script:AtlasHome
   $runner = @("--log", "$($script:InstallDir)\logs\engine.log", "--cwd", $home_, "--keys", "$home_\keys.env",
-    "--atlas-home", $home_, "--path", (Get-GitFolder), "--", $script:Atlas, "serve", "--host", "127.0.0.1", "--port", [string]$script:Port)
+    "--atlas-home", $home_, "--path", (Get-GitFolder), "--", $script:Atlas, "serve", "--host", (Get-EngineHost), "--port", [string]$script:Port)
   if (-not (Register-Task "engine" "Atlas's engine, started when you sign in and kept running (scripts/install.ps1)" $home_ $runner)) {
     Fail 8 "Task Scheduler wouldn't start the engine ($(Get-TaskName "engine"))."
   }
@@ -108,10 +116,10 @@ function Add-ServiceLog([string]$Name) {
   if (Test-Path $file) { Add-Log ((Get-Content $file -Tail 30) -join "`n") }
 }
 
-# Up once /health answers: 200 with the token client.json holds, any answer without one.
+# Up once /health answers: 200 with the token EngineClient holds, any answer without one.
 function Wait-Engine {
   $token = ""
-  if ((Test-Path $script:Client) -and -not $script:AppElsewhere) { $token = Get-ClientField "token" }
+  if ($script:EngineClient) { $token = Get-ClientField "token" $script:EngineClient }
   for ($try = 0; $try -lt 120; $try++) {
     $status = Get-Status "http://127.0.0.1:$($script:Port)/health" $token
     if (($token -and $status -eq 200) -or (-not $token -and $status -ne 0)) { return }

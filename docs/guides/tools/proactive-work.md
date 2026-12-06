@@ -52,7 +52,7 @@ Stacked execution
 (`docs/adr/2026-10-14-proactive-work-brings-cards-before-external-action.md`).
 
 A card of Atlas's own work (`execution_cards.atlas_initiated`, a saved routine's run aside) belongs
-to the Open item it is about (`.scratch/proactive-rounds/spec.md`, Cards belong to Open items): the
+to the Open item it is about: the
 first open item its work adds or writes with `UpdateOpenItems` claims a card that has none
 (`execution_cards.claim`, from `api/open_items_control._invoke`; a later write to another item
 leaves it, and the user's own work claims nothing), so a card waiting on a draft is its item's
@@ -82,7 +82,7 @@ proposed, as `also_waiting` or a thread read's `waiting_cards` names it: withdra
 work waiting on it hearing "withdrawn by Atlas"), only when `id` is the item the draft's own card
 belongs to, and never a draft of work the user asked for, a brief's, or one that is theirs
 (`thread_replies.theirs`); each refusal says the card still waits. An item closed as merged names
-the item it was merged into, for joining and withdrawing alike (`item_cards._surviving`). Closing an
+the item it was merged into, for joining and withdrawing alike (`one_card.surviving`). Closing an
 item takes its cards on Home, set
 aside to come back the next morning, or still to come (never yet shown: its work at it, its
 delivery time, the Coordinator), with it, whoever closes it, in the closing transaction

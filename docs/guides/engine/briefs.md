@@ -5,8 +5,9 @@ Briefs: brief skills, morning, pre-meeting and transcript-ready write-ups, meeti
 See `docs/specs/2026-10-12-brief-skills-and-delivery.md`: effective personal skills replace bundled
 brief packages completely, with enforced source queries. Built-in routine occurrences produce
 morning, pre-meeting and transcript-ready write-ups through independent durable Tasks: one
-pre-meeting brief a meeting, the day before a first meeting with someone from outside the user's
-company (`brief_delivery.FIRST_AHEAD`) and an hour before any other (`AHEAD`); a calendar removed
+pre-meeting brief a meeting, at the user's lead (`brief_delivery.AHEAD`, by `config.brief_pre_lead`:
+15, 30 or 60 minutes before, or, the default, the day before a first meeting with someone from
+outside the user's company (`FIRST_AHEAD`) and an hour before any other); a calendar removed
 and the same account connected again keeps its meetings and their briefs (a meeting names its
 account, `meetings.save_meeting`), and no brief goes stale while no calendar is connected; one due on its
 schedule is handed the brief the user was last given of a meeting with its title and people that

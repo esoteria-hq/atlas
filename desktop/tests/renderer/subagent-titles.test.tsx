@@ -49,6 +49,7 @@ it("names each Subagent of a task by its title", async () => {
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });
   const card = within(await shownCard("Pipeline review"));

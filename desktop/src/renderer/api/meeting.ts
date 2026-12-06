@@ -112,8 +112,9 @@ export interface MeetingView {
 
 export const RECHECK_MS = 30_000;
 
-/** One meeting; null when Atlas can't find it on the calendars it reads. Read again while `landing`
- * says Atlas is still on it, and after a read of it fails. */
+/** One meeting; null when Atlas can't find it on the calendars it reads. Read again only while
+ * `landing` says what was recorded is still arriving; a failed read waits for Try again. Kept
+ * (ESO-484): after a relaunch its page said "Reading your calendar." for one round trip. */
 export function useMeeting(id: string, landing: (view: MeetingView) => boolean = () => false) {
   const sources = useSources();
   return useQuery({
@@ -122,8 +123,6 @@ export function useMeeting(id: string, landing: (view: MeetingView) => boolean =
     ...kept,
     staleTime: 0,
     refetchInterval: ({ state }) =>
-      sources.createMeeting || (state.data && (state.status === "error" || landing(state.data)))
-        ? RECHECK_MS
-        : false,
+      state.status !== "error" && state.data && landing(state.data) ? RECHECK_MS : false,
   });
 }

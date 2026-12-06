@@ -186,6 +186,7 @@ it("a question card outside a chat has Not now, which sets it aside until the mo
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -232,6 +233,7 @@ it.each([
             question: "Which region should Atlas look in?",
             options: ["Europe"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });
@@ -428,6 +430,7 @@ it("a question card's set-aside toast has Undo, which brings the same question b
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

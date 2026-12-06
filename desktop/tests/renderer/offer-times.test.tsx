@@ -24,6 +24,8 @@ function engineWithMeeting() {
       attendees: ["buyer@example.com"],
       join_url: "https://meet.google.com/abc-defg-hij",
       transcript_state: "absent",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   return engine;

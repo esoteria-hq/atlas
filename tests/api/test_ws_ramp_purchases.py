@@ -1,5 +1,6 @@
 """Buying with the user's Ramp Agent Card: with Ramp connected, `RequestCardPurchase` pays with
-the Agent Card unless asked for a Link card, Link's cards listed after it under Pay with."""
+the Agent Card unless asked for a Link card, Link's cards listed after it under Pay with
+(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md)."""
 
 import json
 import logging

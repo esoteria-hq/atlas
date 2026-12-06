@@ -1,21 +1,31 @@
-// What the board shows, from what the window reads: pure, so tests can feed it.
-import type { ArtifactView, CampaignView, RolodexPageEntry } from "../../../../contract/generated";
+// What the board shows, from what the window reads (FIX-SPEC-AREAS 6 and 9): pure, so the tests can
+// feed it. Each shelf's things, in its order; a shelf with nothing is drawn nowhere. What only a
+// read of its own feeds (`Still open`, the money picture, RULINGS-AREAS S-5) arrives here as null
+// and draws nothing until its read answers.
+import type {
+  ArtifactView,
+  CampaignView,
+  OpenDeal,
+  OpenItemView,
+  ProspectListView,
+  RolodexPageEntry,
+  SessionListEntry,
+} from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
-import { chatOf } from "../../../api/published-files";
 import type { Meeting } from "../../../api/meetings";
 import type { Need } from "../../../api/needs";
+import type { OpenItems } from "../../../api/open-items";
 import type { Routine } from "../../../api/routines";
 import { connectorCategory } from "../../connectors";
 import { type Piece, pieceKindOf, piecesFrom } from "../../make";
+import { daysGoneQuiet } from "../../rolodex";
 import type { AddedHere } from "../added-here";
 import type { AreaMoney } from "../area-money";
 import type { Area, AreaId } from "../areas";
-import { type StartedHere, startedChats } from "../started-here";
 import { campaignsUnderWay } from "./CampaignTile";
-import { balancesOf, type Figure, figuresOf, type FinancePicture } from "./FigureTile";
-import { meetingsToday } from "./MeetingTile";
-import { type OpenItem, openOrder } from "./OpenRows";
+import { type Figure, figuresOf, type PictureRead, picturesOf } from "./FigureTile";
+import { meetingsToday } from "./meetings";
 import { newestUnreadFirst, readsOf } from "./reads-of";
 
 export type ShelfKey =
@@ -35,6 +45,9 @@ export type ShelfKey =
   | "vendors"
   | "routines";
 
+/** Each area's shelves, in order (RULINGS-AREAS S-9 as S-23 restates it: Sales ends with `Reads`;
+ * `Deals` after `People`; A-R25: Sales leads with `Today`; A-R29: `Routines` after
+ * `Under way` on every area). */
 export const SHELF_ORDER: Readonly<Record<Exclude<AreaId, "make">, readonly ShelfKey[]>> = {
   sales: [
     "today",
@@ -58,13 +71,16 @@ export interface RunProgress {
   step: string | null;
 }
 
+/** A chat the engine says is this area's, as the chat list sends it. */
+export type AreaChat = Pick<SessionListEntry, "id" | "title" | "preview">;
+
+/** What the board reads, from the window's queries. */
 export interface BoardReads {
   area: Area;
   now: number;
-  /** The starts made on this area's page, newest first. */
-  started: readonly StartedHere[];
-  /** The chats started on every other area's page: what they made is theirs alone. */
-  startedElsewhere: ReadonlySet<string>;
+  /** The chats the engine says are this area's (`session.list`'s `area`), newest first. */
+  chats: readonly AreaChat[];
+  /** The chats whose work goes on now. */
   working: ReadonlySet<string>;
   /** How far each working chat has got, when its task says; absent for most. */
   progress?: ReadonlyMap<string, RunProgress>;
@@ -88,22 +104,37 @@ export interface BoardReads {
   /** The day's meetings; null with the calendar off. */
   meetings: readonly Meeting[] | null;
   going: readonly Need[];
-  /** Open items; null until `open_item.list` answers. */
-  open: readonly OpenItem[] | null;
-  /** The money picture; null until `finance.picture` answers. */
-  picture: FinancePicture | null;
+  /** Atlas's open items, its first page of them and how many in all (`open_item.list`); null
+   * until it answers, and on every page but Operations'. */
+  open: OpenItems | null;
+  /** Finance's money picture (`finance.picture`); null where it is not asked: off Finance, or with
+   * no money app connected. */
+  picture: PictureRead | null;
+  /** The lists Atlas fills, newest first (`prospect_list.list`); null until it answers or when it
+   * fails. */
+  prospectLists: readonly ProspectListView[] | null;
 }
 
-export type StagedEntry = RolodexPageEntry & {
-  open_deal: NonNullable<RolodexPageEntry["open_deal"]> & { stage: string; close?: string | null };
-};
+/** One open deal on Sales' Deals table: the deal as `rolodex.pages` sends it, the row of the
+ * person on it the user was last in touch with, and how many days it has gone quiet (null while
+ * it has not). */
+export interface DealRow {
+  /** Its company and name: a deal several people carry is one row. */
+  key: string;
+  deal: OpenDeal;
+  entry: RolodexPageEntry;
+  quiet: number | null;
+}
 
 export interface BoardShelves {
-  underWay: StartedHere[];
+  underWay: AreaChat[];
   campaigns: CampaignView[];
+  /** The lists Atlas fills, drawn first in `Lists`. */
+  prospectLists: ProspectListView[];
+  /** The sheets Atlas published, drawn in `Lists` after the lists it fills. */
   lists: Piece[];
   people: RolodexPageEntry[];
-  deals: StagedEntry[];
+  deals: DealRow[];
   made: Piece[];
   goingOut: Need[];
   reads: DocSummary[];
@@ -111,18 +142,12 @@ export interface BoardShelves {
   money: Figure[];
   moneyApps: Connector[];
   today: Meeting[];
-  open: OpenItem[];
+  open: OpenItemView[];
   vendors: RolodexPageEntry[];
   routines: Routine[];
 }
 
-/** Chats whose files are this area's: its campaigns' on Sales, and those started on its page. */
-export function chatsOf(reads: Pick<BoardReads, "area" | "campaigns" | "started">): Set<string> {
-  const chats = new Set(startedChats(reads.started));
-  if (reads.area.id === "sales") for (const c of reads.campaigns) chats.add(c.session_id);
-  return chats;
-}
-
+/** A file Atlas wrote to be read: a `.doc.md`, a text document, a PDF (RULINGS-AREAS S-22). */
 const WRITTEN: ReadonlySet<string> = new Set(["doc", "markdown", "text", "pdf"]);
 
 const SHEET_NAME = /\.(xlsx?|xlsm|ods|numbers|csv|tsv)$/i;
@@ -143,12 +168,11 @@ const pieceOf = (file: ArtifactView, kind: Piece["kind"]): Piece => ({
 /** The files placed on this area as pieces: a sheet to `Lists`, the rest to `Made`, but a written
  * document this area reads, which is a `Reads` tile. */
 export function piecesOf(
-  reads: Pick<BoardReads, "area" | "campaigns" | "started" | "files">,
+  reads: Pick<BoardReads, "area" | "files">,
   readFiles: ReadonlySet<string> = new Set(),
 ): { lists: Piece[]; made: Piece[] } {
-  const chats = chatsOf(reads);
   const mine = reads.files.filter(
-    (file) => chats.has(chatOf(file)) && !(isWritten(file) && readFiles.has(file.id)),
+    (file) => file.area === reads.area.id && !(isWritten(file) && readFiles.has(file.id)),
   );
   const sheets = mine.filter(isSheetFile).map((file) => pieceOf(file, "sheet"));
   const rest = mine.filter((file) => !isSheetFile(file));
@@ -192,21 +216,26 @@ export function vendorsOf(pages: readonly RolodexPageEntry[]): RolodexPageEntry[
     .sort((a, b) => Number(b.user_owes > 0) - Number(a.user_owes > 0) || newer(a, b));
 }
 
-export function dealsOf(pages: readonly RolodexPageEntry[]): StagedEntry[] {
-  return pages
-    .filter((p): p is StagedEntry => {
-      const stage: unknown = p.open_deal ? Reflect.get(p.open_deal, "stage") : undefined;
-      return typeof stage === "string" && stage.trim() !== "";
-    })
-    .sort((a, b) => a.open_deal.stage.localeCompare(b.open_deal.stage) || dealOf(b) - dealOf(a));
+/** Sales' deals: each prospect's or client's open deal once, named by whoever on it was in touch
+ * last; the deals gone quiet first, longest quiet first, then the larger. */
+export function dealsOf(pages: readonly RolodexPageEntry[], now: number): DealRow[] {
+  const rows = new Map<string, DealRow>();
+  for (const entry of pages) {
+    const deal = entry.open_deal;
+    if (!deal || entry.kind !== "person" || !PIPELINE_TABS.has(entry.tab ?? "")) continue;
+    const key = `${entry.company ?? entry.path}#${deal.name}`;
+    const lastOnIt = (one: RolodexPageEntry) => one.last_touch === deal.last_touch;
+    const held = rows.get(key);
+    if (!held || (lastOnIt(entry) && !lastOnIt(held.entry)))
+      rows.set(key, { key, deal, entry, quiet: daysGoneQuiet(deal.last_touch, now) });
+  }
+  return [...rows.values()].sort(
+    (a, b) => (b.quiet ?? -1) - (a.quiet ?? -1) || b.deal.amount - a.deal.amount,
+  );
 }
 
 function readsFor(reads: BoardReads): DocSummary[] {
-  const here = chatsOf(reads);
-  const elsewhere = new Set(reads.startedElsewhere);
-  if (reads.area.id !== "sales") for (const c of reads.campaigns) elsewhere.add(c.session_id);
-  for (const chat of here) elsewhere.delete(chat);
-  const placed = readsOf(reads.area, reads.documents, { here, elsewhere });
+  const placed = readsOf(reads.area, reads.documents);
   if (reads.area.id !== "operations") return placed;
   const isBrief = (doc: DocSummary) => doc.kind === "pre" && doc.forDate === reads.today;
   const briefs = reads.documents.filter(isBrief).sort(newestUnreadFirst);
@@ -238,7 +267,7 @@ export function routinesOf(added: readonly AddedHere[], routines: readonly Routi
   return placed;
 }
 
-const ofCategory = (apps: readonly Connector[], category: string) =>
+export const ofCategory = (apps: readonly Connector[], category: string) =>
   apps.filter((app) => connectorCategory(app) === category);
 
 const whyFirst = (apps: readonly Connector[]) =>
@@ -267,18 +296,18 @@ export function boardShelves(reads: BoardReads): BoardShelves {
   );
   const moneyApps = ofCategory(reads.connected, "finance");
   return {
-    underWay: holds("underWay")
-      ? reads.started.filter((one) => !!one.session && reads.working.has(one.session))
-      : [],
+    underWay: holds("underWay") ? reads.chats.filter((chat) => reads.working.has(chat.id)) : [],
     campaigns: holds("campaigns") ? campaignsUnderWay(reads.campaigns) : [],
+    prospectLists: holds("lists") ? [...(reads.prospectLists ?? [])] : [],
     lists: holds("lists") ? lists : [],
     people: holds("people") ? peopleOf(reads.pages) : [],
-    deals: holds("deals") ? dealsOf(reads.pages) : [],
+    deals: holds("deals") ? dealsOf(reads.pages, reads.now) : [],
     made: holds("made") ? made : [],
     goingOut: holds("goingOut") ? [...reads.going].sort((a, b) => a.at - b.at) : [],
     reads: placedReads.filter((doc) => !doc.file || !shown.has(doc.file)),
     channels: holds("channels") ? channelsOf(reads) : [],
-    money: holds("money") ? [...figuresOf(reads.money), ...balancesOf(reads.picture)] : [],
+    money: holds("money") ? [...picturesOf(reads.picture), ...figuresOf(reads.money)] : [],
+    // With no money app connected, the not-connected ones lead the shelf as connect tiles (7).
     moneyApps: holds("moneyApps")
       ? moneyApps.length > 0
         ? moneyApps
@@ -290,7 +319,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
             (m) => reads.area.id !== "sales" || withPipeline(m, reads.pages),
           )
         : [],
-    open: holds("open") && reads.open ? openOrder(reads.open) : [],
+    open: holds("open") && reads.open ? reads.open.items : [],
     vendors: holds("vendors") ? vendorsOf(reads.pages) : [],
     routines: holds("routines") ? routinesOf(reads.added ?? [], reads.routines ?? []) : [],
   };
@@ -301,7 +330,22 @@ export function boardCount(shelves: BoardShelves): number {
   return all.reduce((sum, things) => sum + things.length, 0);
 }
 
-export const boardHolds = (reads: BoardReads): boolean => boardCount(boardShelves(reads)) > 0;
+/** The shelves the area page draws outside the board: `Under way` over it, and in the page's right
+ * column the area's day or apps and its routines. */
+export const OFF_BOARD = ["underWay", "today", "channels", "moneyApps", "routines"] as const;
+
+/** How many tiles the board itself draws: every shelf but those the page draws elsewhere. */
+export function onBoardCount(shelves: BoardShelves): number {
+  return boardCount(shelves) - OFF_BOARD.reduce((sum, key) => sum + shelves[key].length, 0);
+}
+
+/** Whether the board holds any tile (A-R23). An app offered but not connected is an invitation, not
+ * the user's work: day one offers it in `Start something` instead. */
+export function boardHolds(reads: BoardReads): boolean {
+  const shelves = boardShelves(reads);
+  const offered = [...shelves.channels, ...shelves.moneyApps].filter((app) => app.status === "off");
+  return boardCount(shelves) - offered.length > 0;
+}
 
 export interface BoardProps {
   reads: BoardReads;

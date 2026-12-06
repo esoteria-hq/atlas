@@ -15,7 +15,7 @@ from openai import AsyncOpenAI
 from evals import rolodex
 from evals.engine import REP_ADDRESS, Press, recorded_steps
 from evals.mailbox import MAIL
-from evals.runner import models, trial_switches, write_report
+from evals.runner import models, trial_switches, vault_key, write_report
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
@@ -41,6 +41,7 @@ def run_case(model: str, case: dict[str, Any], *, openai: AsyncOpenAI | None = N
     try:
         with tempfile.TemporaryDirectory() as home:
             os.environ["ATLAS_HOME"] = home
+            os.environ["ATLAS_VAULT_KEY"] = vault_key()
             paths.config_file().write_text(
                 "execution:\n  task_usd: 1\n  profile_day_usd: 2\n  iterations: 12\n"
                 + trial_switches()

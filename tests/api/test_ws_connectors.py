@@ -250,7 +250,7 @@ SAY_WHAT_ATLAS_READS: list[Json] = [
         "key_help": None,
         "settings": [],
         "offered": True,
-        "reads": "Gmail, Calendar, Drive, Contacts, Tasks, Meet, Chat and Forms",
+        "reads": "Gmail, Calendar, Drive, Contacts, Tasks, Meet and Forms",
         "may_draft": "Emails and invites",
         "admin_invite": False,
         "connections": [],

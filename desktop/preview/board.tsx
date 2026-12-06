@@ -14,8 +14,8 @@ import { createRoot } from "react-dom/client";
 import { SourcesContext } from "../src/renderer/api/sources";
 import "../src/renderer/app/main-window.css";
 import type { AreaId } from "../src/renderer/app/work/areas";
-import { type BoardReads, boardShelves, BoardView, ListView } from "../src/renderer/app/work/board";
-import { LIST_FIXTURE, LIST_SOURCES } from "../src/renderer/app/work/board/list-fixture";
+import { type BoardReads, boardShelves, BoardView } from "../src/renderer/app/work/board";
+import { ListSheet } from "../src/renderer/app/work/board/ListView";
 import { createNavigator, NavigatorContext } from "../src/renderer/store/nav";
 import type { Person } from "../src/renderer/api/people";
 import type { Routine } from "../src/renderer/api/routines";
@@ -24,14 +24,18 @@ import { GRID } from "../src/renderer/app/make";
 import { StarterTile } from "../src/renderer/app/work/StarterTile";
 import {
   campaign,
+  chat,
   doc,
   emptyReads,
   fakeSources,
   file,
   meeting,
   NOW,
+  openDeal,
+  openItem,
   page,
-  started,
+  REVOPS,
+  REVOPS_ROWS,
 } from "../tests/renderer/board-fixtures";
 import { TuneCard } from "../src/renderer/app/work/Noticed";
 import { createJoined, JoinedContext } from "../src/renderer/store/joined";
@@ -39,7 +43,8 @@ import { card, cardNeed, connector } from "../tests/renderer/work-fixtures";
 
 const hoursAgo = (n: number) => NOW / 1000 - n * 3600;
 const read = new Date(NOW).toISOString();
-const usd = (amount: number) => ({ amount, currency: "USD" });
+const usd = (amount: number, extra: Parameters<typeof openDeal>[1] = {}) =>
+  openDeal(amount, { last_touch: "2026-11-10", ...extra });
 
 const SHEETS: Record<string, string[][]> = {
   "sheet-ny": [
@@ -70,6 +75,7 @@ const TEXTS: Record<string, string> = {
 const plan = (name: string) => ({ ...campaign("x").plan, name });
 
 const SALES = emptyReads("sales", {
+  prospectLists: [REVOPS],
   campaigns: [
     campaign("c1", {
       plan: plan("Series B RevOps heads"),
@@ -120,20 +126,23 @@ const SALES = emptyReads("sales", {
 });
 
 const MARKETING = emptyReads("marketing", {
-  started: [
-    started("m1", "marketing", "chat-m1", {
-      words: "Put together a marketing plan for the Q1 launch",
-    }),
-    started("m2", "marketing", "chat-m2", { words: "Write me a LinkedIn ad for the Q1 webinar" }),
+  chats: [
+    chat("chat-m1", { preview: "Put together a marketing plan for the Q1 launch" }),
+    chat("chat-m2", { preview: "Write me a LinkedIn ad for the Q1 webinar" }),
   ],
   working: new Set(["chat-m2"]),
   files: [
-    file("deck-launch", "Q1 launch plan.pptx", "chat-m1", { created_at: hoursAgo(6) }),
+    file("deck-launch", "Q1 launch plan.pptx", "chat-m1", {
+      area: "marketing",
+      created_at: hoursAgo(6),
+    }),
     file("doc-landing", "Webinar landing page copy.doc.md", "chat-m1", {
+      area: "marketing",
       created_at: hoursAgo(30),
     }),
     // M-20: a picture whose bytes fail wears its kind's 28 px glyph.
     file("pic-webinar", "Q1 webinar ad.png", "chat-m2", {
+      area: "marketing",
       created_at: hoursAgo(8),
       media_type: "image/png",
     }),
@@ -143,17 +152,20 @@ const MARKETING = emptyReads("marketing", {
       title: "What competitors changed this month",
       line: "Globex cut its entry price by 20% and added a free tier for teams under ten.",
       session: "chat-m1",
+      area: "marketing",
     }),
     doc("r2", {
       title: "Which posts worked",
       line: "Your two posts on pipeline hygiene drew three times the comments of the rest.",
       session: "chat-m1",
+      area: "marketing",
       readAt: read,
     }),
     doc("r3", {
       title: "The words buyers use",
       line: "Buyers say a forecast they can trust far more than visibility.",
       session: "chat-m1",
+      area: "marketing",
       readAt: read,
     }),
   ],
@@ -167,20 +179,25 @@ const MARKETING = emptyReads("marketing", {
 });
 
 const FINANCE = emptyReads("finance", {
-  started: [
-    started("f1", "finance", "chat-f1", { words: "Project our cash for the next 13 weeks." }),
+  chats: [chat("chat-f1", { preview: "Project our cash for the next 13 weeks." })],
+  files: [
+    file("deck-cash", "13-week cash view.pptx", "chat-f1", {
+      area: "finance",
+      created_at: hoursAgo(26),
+    }),
   ],
-  files: [file("deck-cash", "13-week cash view.pptx", "chat-f1", { created_at: hoursAgo(26) })],
   documents: [
     doc("fr1", {
       title: "Cash for the next 13 weeks",
       line: "You stay above $180,000 through February; the low point is week 7.",
       session: "chat-f1",
+      area: "finance",
     }),
     doc("fr2", {
       title: "Where the money went",
       line: "Software spend rose 14% this quarter; Ramp shows three tools nobody opened.",
       session: "chat-f1",
+      area: "finance",
       readAt: read,
     }),
   ],
@@ -243,9 +260,7 @@ const OPERATIONS = emptyReads("operations", {
       at: NOW - 86_400_000,
     },
   ],
-  started: [
-    started("o1", "operations", "chat-o1", { words: "We're choosing between Wingtip and Globex" }),
-  ],
+  chats: [chat("chat-o1", { preview: "We're choosing between Wingtip and Globex" })],
   meetings: [
     meeting("mt1", 16, {
       title: "Contoso onboarding",
@@ -284,19 +299,21 @@ const OPERATIONS = emptyReads("operations", {
       title: "Two vendors compared",
       line: "Wingtip is cheaper by $4,200 a year; Globex answers support in half the time.",
       session: "chat-o1",
+      area: "operations",
       readAt: read,
     }),
     doc("or2", {
       title: "What still needs your answer",
       line: "Four emails this week still wait on you; the Globex contract is the oldest.",
       session: "chat-o1",
+      area: "operations",
       readAt: read,
     }),
   ],
 });
 
-const negotiating = { ...usd(42_000), stage: "Negotiating", close: "2026-12-15" };
-const proposal = { ...usd(18_000), stage: "Proposal", close: "2026-12-30" };
+const negotiating = usd(42_000, { name: "Renewal", stage: "negotiating", close: "2026-12-15" });
+const proposal = usd(18_000, { stage: "replied", close: "2026-12-30", last_touch: "2026-10-20" });
 
 /** What only a coming read feeds (S-5), from typed fixtures: shown here, never in the product. */
 /** A card the engine files under marketing, once areas ask 1 (V29) sends `area` on cards. */
@@ -308,42 +325,52 @@ const GOING = cardNeed(
 
 const LATER = {
   going: emptyReads("marketing", { going: [GOING] }),
-  balances: emptyReads("finance", {
+  picture: emptyReads("finance", {
     picture: {
-      owed_to_you: 1_250_000,
-      due_from_you: 300_000,
-      cash: 18_000_000,
-      currency: "USD",
-      as_of: hoursAgo(0.2),
+      state: "read",
+      again: false,
+      picture: {
+        cash: {
+          amounts: [{ currency: "USD", amount_minor: 41_230_000, apps: ["Stripe"] }],
+          apps: ["Stripe"],
+        },
+        owed_to_you: {
+          amounts: [
+            { currency: "USD", amount_minor: 3_650_000, apps: ["Stripe"] },
+            { currency: "EUR", amount_minor: 420_000, apps: ["Stripe"] },
+          ],
+          apps: ["Stripe"],
+        },
+        overdue: { amounts: [], apps: ["Stripe"] },
+        spent_this_month: { amounts: [], apps: [] },
+        read_at: hoursAgo(0.2),
+        failed: ["QuickBooks"],
+        cut: [],
+      },
     },
   }),
+  reading: emptyReads("finance", { picture: { state: "reading" } }),
   open: emptyReads("operations", {
-    open: [
-      {
-        id: "o1",
-        what: "Send Contoso the signed order form",
-        whose: "user",
-        look_again: "tomorrow",
-        mine: true,
-      },
-      {
-        id: "o2",
-        what: "Wingtip's revised quote",
-        whose: "other",
-        who: "Ana",
-        look_again: "Friday",
-      },
-    ],
+    open: {
+      items: [
+        openItem("o1", "Send Contoso the signed order form", {
+          whose_move: "user",
+          deadline: hoursAgo(-30),
+        }),
+        openItem("o2", "Wingtip's revised quote", { people: ["Ana"] }),
+      ],
+      total: 2,
+    },
   }),
   deals: emptyReads("sales", {
     pages: [
       page("people/priya-shah.md", {
-        tab: "partners",
+        tab: "clients",
         company_name: "Fabrikam",
         open_deal: negotiating,
       }),
       page("people/dana-ortiz.md", {
-        tab: "partners",
+        tab: "clients",
         company_name: "Contoso",
         open_deal: proposal,
       }),
@@ -406,16 +433,11 @@ const START_PART = (
   </section>
 );
 
-/** The list view (V66), alone with `?area=list` for its capture. */
+/** The list view's sheet, alone with `?area=list` for its capture. */
 const LIST_PART = (
   <section className="flex flex-col gap-3">
-    <h1 className="m-0 text-page font-medium text-ink">Sales: the list view (V66)</h1>
-    <ListView
-      list={LIST_FIXTURE}
-      sources={LIST_SOURCES}
-      now={(LIST_FIXTURE.updated_at + 3600) * 1000}
-      onWaiting={() => undefined}
-    />
+    <h1 className="m-0 text-page font-medium text-ink">Sales: a list Atlas fills</h1>
+    <ListSheet list={REVOPS} rows={REVOPS_ROWS} now={NOW} />
   </section>
 );
 
@@ -433,7 +455,8 @@ const PARTS: Record<string, ReactNode> = {
         <h1 className="m-0 text-page font-medium text-ink">Every area: Tune (V68)</h1>
         <TuneCard brief={{ text: "", save: () => undefined }} onClose={() => undefined} />
       </section>
-      <Board title="Finance: balances (V34)" of={LATER.balances} />
+      <Board title="Finance: the money picture, read" of={LATER.picture} />
+      <Board title="Finance: the money picture, reading" of={LATER.reading} />
       <Board title="Operations: Open (V33)" of={LATER.open} />
       <Board title="Sales: Deals (V67)" of={LATER.deals} />
       {LIST_PART}

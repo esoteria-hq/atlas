@@ -8,6 +8,7 @@ import { answerer, type DeviceMethod } from "../../src/main/device/asks";
 import { macFiles } from "../../src/main/mac-files/files";
 import { offLimitsOn } from "../../src/main/mac-files/off-limits";
 import { SEARCH, TestMac } from "./anywhere-mac";
+import { ON_WINDOWS } from "./posix-only";
 
 const PROJECT = "~/Documents/my-project";
 const SECRETS = [
@@ -41,48 +42,54 @@ function macWithSecrets(): TestMac {
 const read = (path: string) => ({ path, fingerprint: null, offset: 0 });
 
 describe("a secret place below the home folder", () => {
-  it("is left out of a folder's listing, hidden entries shown or not", async () => {
-    const mac = macWithSecrets();
+  it.skipIf(ON_WINDOWS)(
+    "is left out of a folder's listing, hidden entries shown or not",
+    async () => {
+      const mac = macWithSecrets();
 
-    const listed = await mac.ask("files.list", { path: PROJECT, hidden: true, limit: 100 });
-    const docker = await mac.ask("files.list", {
-      path: `${PROJECT}/.docker`,
-      hidden: true,
-      limit: 100,
-    });
-    const config = await mac.ask("files.list", {
-      path: `${PROJECT}/.config`,
-      hidden: true,
-      limit: 100,
-    });
+      const listed = await mac.ask("files.list", { path: PROJECT, hidden: true, limit: 100 });
+      const docker = await mac.ask("files.list", {
+        path: `${PROJECT}/.docker`,
+        hidden: true,
+        limit: 100,
+      });
+      const config = await mac.ask("files.list", {
+        path: `${PROJECT}/.config`,
+        hidden: true,
+        limit: 100,
+      });
 
-    expect(listed.entries.map((entry) => entry.name).sort()).toEqual([
-      ".config",
-      ".docker",
-      "ssh-notes",
-    ]);
-    expect(docker.entries.map((entry) => entry.name)).toEqual(["Dockerfile"]);
-    expect(config.entries.map((entry) => entry.name).sort()).toEqual(["app.yaml", "git"]);
-  });
+      expect(listed.entries.map((entry) => entry.name).sort()).toEqual([
+        ".config",
+        ".docker",
+        "ssh-notes",
+      ]);
+      expect(docker.entries.map((entry) => entry.name)).toEqual(["Dockerfile"]);
+      expect(config.entries.map((entry) => entry.name).sort()).toEqual(["app.yaml", "git"]);
+    },
+  );
 
-  it("is refused when listed, searched in or read, by name or through a link", async () => {
-    const mac = macWithSecrets();
-    symlinkSync(mac.at(`${PROJECT}/.ssh`), mac.at("~/Documents/keys"));
-    symlinkSync(mac.at(`${PROJECT}/.aws/credentials`), mac.at("~/Documents/notes.txt"));
+  it.skipIf(ON_WINDOWS)(
+    "is refused when listed, searched in or read, by name or through a link",
+    async () => {
+      const mac = macWithSecrets();
+      symlinkSync(mac.at(`${PROJECT}/.ssh`), mac.at("~/Documents/keys"));
+      symlinkSync(mac.at(`${PROJECT}/.aws/credentials`), mac.at("~/Documents/notes.txt"));
 
-    const refusals = await Promise.all([
-      mac.refusal("files.list", { path: `${PROJECT}/.ssh`, hidden: true, limit: 9 }),
-      mac.refusal("files.list", { path: `${PROJECT}/.config/gcloud`, hidden: true, limit: 9 }),
-      mac.refusal("files.list", { path: "~/Documents/keys", hidden: true, limit: 9 }),
-      mac.refusal("files.search", { ...SEARCH, words: "zebra", folder: `${PROJECT}/.aws` }),
-      mac.refusal("files.read", read("~/Documents/notes.txt")),
-      ...SECRETS.map((path) => mac.refusal("files.read", read(path))),
-    ]);
+      const refusals = await Promise.all([
+        mac.refusal("files.list", { path: `${PROJECT}/.ssh`, hidden: true, limit: 9 }),
+        mac.refusal("files.list", { path: `${PROJECT}/.config/gcloud`, hidden: true, limit: 9 }),
+        mac.refusal("files.list", { path: "~/Documents/keys", hidden: true, limit: 9 }),
+        mac.refusal("files.search", { ...SEARCH, words: "zebra", folder: `${PROJECT}/.aws` }),
+        mac.refusal("files.read", read("~/Documents/notes.txt")),
+        ...SECRETS.map((path) => mac.refusal("files.read", read(path))),
+      ]);
 
-    expect(refusals.map((refused) => refused.code)).toEqual(refusals.map(() => "off_limits"));
-  });
+      expect(refusals.map((refused) => refused.code)).toEqual(refusals.map(() => "off_limits"));
+    },
+  );
 
-  it("is never found by a search, Spotlight's hits filtered too", async () => {
+  it.skipIf(ON_WINDOWS)("is never found by a search, Spotlight's hits filtered too", async () => {
     const mac = macWithSecrets();
 
     const found = await mac.ask("files.search", { ...SEARCH, words: "zebra" });
@@ -99,7 +106,7 @@ describe("a secret place below the home folder", () => {
     }
   });
 
-  it("is never written into, nor a folder holding one moved", async () => {
+  it.skipIf(ON_WINDOWS)("is never written into, nor a folder holding one moved", async () => {
     const mac = macWithSecrets();
     mac.put("~/Documents/plan.md", "plan");
     const change = (params: Partial<DeviceMethods["files.change"]["params"]>) => ({
@@ -132,33 +139,36 @@ describe("a secret place below the home folder", () => {
     expect(readdirSync(mac.at(`${PROJECT}/.ssh`))).toEqual(["config"]);
   });
 
-  it("is never among the files changed that Files reads in the background", async () => {
-    const mac = new TestMac();
-    mac.put("~/Documents/old mac/notes.md", "notes");
-    mac.put("~/Documents/old mac/Library/Application Support/1Password/export.csv", "a,b");
-    const answer = answerer(
-      () => ["mac_files"],
-      macFiles({
-        home: mac.home,
-        foldersOn: () => ["documents"],
-        foldersOpen: () => true,
-        spotlight: {
-          changed: async (folders) => folders.flatMap(everyFile),
-          sized: async () => [],
-          pages: async () => new Map(),
-        },
-        notDownloaded: async () => new Set(),
-      }),
-    );
-    const ask = { type: "ask", id: "1", method: "files.changed" as DeviceMethod } as const;
+  it.skipIf(ON_WINDOWS)(
+    "is never among the files changed that Files reads in the background",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Documents/old mac/notes.md", "notes");
+      mac.put("~/Documents/old mac/Library/Application Support/1Password/export.csv", "a,b");
+      const answer = answerer(
+        () => ["mac_files"],
+        macFiles({
+          home: mac.home,
+          foldersOn: () => ["documents"],
+          foldersOpen: () => true,
+          spotlight: {
+            changed: async (folders) => folders.flatMap(everyFile),
+            sized: async () => [],
+            pages: async () => new Map(),
+          },
+          notDownloaded: async () => new Set(),
+        }),
+      );
+      const ask = { type: "ask", id: "1", method: "files.changed" as DeviceMethod } as const;
 
-    const listed = (await answer({
-      ...ask,
-      params: { since: null, before: null, cursor: null, most_bytes: 1e7, most_pages: 250 },
-    } as DeviceAsk)) as DeviceMethods["files.changed"]["result"];
+      const listed = (await answer({
+        ...ask,
+        params: { since: null, before: null, cursor: null, most_bytes: 1e7, most_pages: 250 },
+      } as DeviceAsk)) as DeviceMethods["files.changed"]["result"];
 
-    expect(listed.files.map((file) => file.path)).toEqual(["~/Documents/old mac/notes.md"]);
-  });
+      expect(listed.files.map((file) => file.path)).toEqual(["~/Documents/old mac/notes.md"]);
+    },
+  );
 });
 
 describe("the names off-limits on the Mac and on the engine's own Device", () => {
@@ -176,14 +186,17 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
     }
   });
 
-  it("refuses every shared name off-limits at a root only at the home folder's", () => {
-    for (const name of shared.at_roots) {
-      expect(offLimits(`/Users/dana/${name}`), name).toBe(true);
-      expect(offLimits(`/Users/dana/Documents/project/${name}`), name).toBe(false);
-    }
-  });
+  it.skipIf(ON_WINDOWS)(
+    "refuses every shared name off-limits at a root only at the home folder's",
+    () => {
+      for (const name of shared.at_roots) {
+        expect(offLimits(`/Users/dana/${name}`), name).toBe(true);
+        expect(offLimits(`/Users/dana/Documents/project/${name}`), name).toBe(false);
+      }
+    },
+  );
 
-  it("refuses a place at home where it really is, when it is a link", () => {
+  it.skipIf(ON_WINDOWS)("refuses a place at home where it really is, when it is a link", () => {
     const home = realpathSync(new TestMac().home);
     mkdirSync(join(home, "Documents/dotfiles"), { recursive: true });
     symlinkSync(join(home, "Documents/dotfiles"), join(home, ".docker"));

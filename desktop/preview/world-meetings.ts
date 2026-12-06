@@ -21,6 +21,7 @@ export function seedRecordedCall(engine: FakeEngine): void {
     write_up_state: "ready",
     write_up_id: "acme-pricing-write-up",
     transcript_state: "ready",
+    brief_state: "absent",
   });
   engine.calendar.records.set("acme-pricing", {
     id: "acme-pricing-take",

@@ -1,5 +1,6 @@
 """A Check-in (Hermes's iteration budget wrap-up, `agent/context_compressor.py`
-`MAX_ITERATIONS_SUMMARY_REQUEST`, commit 517b5e1)."""
+`MAX_ITERATIONS_SUMMARY_REQUEST`, commit 517b5e1)
+(docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
 
 import time
 from collections.abc import Callable

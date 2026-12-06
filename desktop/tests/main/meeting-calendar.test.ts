@@ -58,6 +58,8 @@ it("discards a late calendar reply from a previous profile", async () => {
         end: "2026-10-10T10:00:00Z",
         attendees: [],
         transcript_state: "absent",
+        brief_state: "absent",
+        write_up_state: "absent",
       },
     ],
   });

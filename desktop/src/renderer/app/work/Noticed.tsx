@@ -1,4 +1,16 @@
-// `Atlas noticed`: what the engine saw in the user's own work and offers to do on a schedule.
+// `Atlas noticed` (FIX-SPEC-AREAS 4.4, A-R7, A-R8): what the engine saw in this user's own work and
+// offers to do on a schedule. Two tiles at most, in the engine's order; the rest wait their turn.
+// No count, no badge. A tile is one button (FIX-SPEC-VISUAL section 3; DESIGN-ROUND-START-TILES 2.5):
+// the faces of the people the finding names lead it, two at most, else its sentence starts at its
+// left edge; then the engine's evidence sentence, then at rest one line: the repeat glyph at 13 px
+// in the third ink and the cadence, and its money when the engine sends a figure. The engine's
+// `what` is the opened card's (and the tile's description). No mark leads it: the shelf's own glyph
+// on every tile would only repeat its name. Raised only raises it. Pressed, it opens in place as the opening's card (R212), 760 px wide, directly
+// under the label, the tile not drawn while it is open: the sentence once as the heading, `Not now`
+// and `Add routine` (the black key). `Not now` retires it at once, before the engine answers.
+// The words are all the engine's: the desktop writes no suggestion (A-R8).
+// With nothing noticed it is not drawn at all; `Tune`, which says what to bring here, stands beside
+// the page's title (WorkPage.tsx), so an empty heading never holds it.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -40,6 +52,7 @@ export function subjectsOf(opening: object): string[] {
     .slice(0, 3);
 }
 
+/** The steering sentence the user gives an area: its standing check (`useAreaBrief`). */
 export interface AreaBrief {
   text: string;
   save: (text: string) => void;
@@ -49,41 +62,20 @@ export function Noticed({
   area,
   openings,
   columns,
-  brief = null,
 }: {
   area: Area;
   openings: readonly RoutineSuggestion[];
   columns: number;
-  brief?: AreaBrief | null;
 }) {
   const [settled, setSettled] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [tuning, setTuning] = useState(false);
   const shown = openings.filter((one) => !settled.includes(one.id)).slice(0, MOST_NOTICED);
   if (!shown.length) return null;
   const opened = shown.find((one) => one.id === open) ?? null;
   const span = columns >= 4 ? "col-span-2" : "col-span-full";
   return (
     <section aria-label={SECTION.noticed} data-noticed="" className="flex flex-col gap-3">
-      <SectionLabel
-        as="h2"
-        after={
-          brief ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={tuning}
-              onClick={() => setTuning((was) => !was)}
-            >
-              {TUNE.key}
-            </Button>
-          ) : undefined
-        }
-      >
-        {SECTION.noticed}
-      </SectionLabel>
-      {tuning && brief && <TuneCard brief={brief} onClose={() => setTuning(false)} />}
+      <SectionLabel as="h2">{SECTION.noticed}</SectionLabel>
       {opened && (
         <OpeningCard
           key={opened.id}
@@ -273,8 +265,10 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
     onClose();
   };
   return (
-    <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
-      <OpenLayer onClose={onClose}>
+    // The layer holds the card's own element: CardFrame takes no ref, and a layer without one
+    // never hears Escape.
+    <OpenLayer onClose={onClose}>
+      <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
         <CardFrame id="tune" label={TUNE.heading} lit={false}>
           <CardHeading>{TUNE.heading}</CardHeading>
           <form onSubmit={save} className="flex flex-col gap-3">
@@ -282,6 +276,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
               aria-label={TUNE.placeholder}
               placeholder={TUNE.placeholder}
               value={text}
+              maxLength={300}
               onChange={(event) => setText(event.target.value)}
               className="w-full rounded-[6px] bg-paper px-3 py-2 text-body text-ink outline-none placeholder:text-ink-3"
             />
@@ -293,7 +288,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
             </div>
           </form>
         </CardFrame>
-      </OpenLayer>
-    </div>
+      </div>
+    </OpenLayer>
   );
 }

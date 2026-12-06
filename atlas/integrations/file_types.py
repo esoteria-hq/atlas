@@ -23,6 +23,9 @@ class FileItem:
     # A number the provider raises with every change to the file on its servers, even one nobody
     # sees in it (Drive's `version`); "" when it didn't say.
     server_version: str = ""
+    # Drive doesn't show it to Atlas (it holds `drive.file`), so it was found, and is read,
+    # through Docs, Sheets or Slides themselves (`google_documents`).
+    drive_hides: bool = False
 
     @property
     def native(self) -> bool:

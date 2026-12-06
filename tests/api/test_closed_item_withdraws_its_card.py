@@ -1,5 +1,5 @@
 """An Open item that closes takes its live card with it, in code, whoever closed it (the tidy-up,
-the Round, a chat)."""
+the Round, a chat) (docs/adr/2026-11-07-a-done-items-result-card-stays.md)."""
 
 import time
 from collections.abc import Callable

@@ -5,10 +5,8 @@ import { expect, it } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { FakeRoutines } from "./fake-routines";
 import { FakeSettings } from "./fake-settings";
-import { cardOf, openCard, openMainWindow, openOffer, railTo } from "./open-main-window";
-import { BUILT_INS, MARKET, openRoutines, PIPELINE } from "./routines-world";
+import { cardOf, openCard, openMainWindow, railTo } from "./open-main-window";
 
 const pause = (ms = 400) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
@@ -52,6 +50,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 it("a card a notice opened leaves focus on the rail key the user moved to while it was looked for", async () => {
@@ -118,20 +118,6 @@ it("Escape pressed from the rail closes a card on Needs you and puts focus on it
   const row = await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
   await pause();
   expect(document.activeElement).toBe(row);
-});
-
-it("a suggestion on Routines closed by Escape leaves focus on the rail key moved to before its row draws", async () => {
-  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
-  const { user } = await openRoutines(routines);
-  const offer = await openOffer(user, "Friday pipeline recap");
-  const dismiss = within(offer).getByRole("button", { name: "Dismiss" });
-  act(() => dismiss.focus());
-  fireEvent.keyDown(dismiss, { key: "Escape", code: "Escape" });
-  const calendar = railKey("Calendar");
-  act(() => calendar.focus());
-  await screen.findByRole("button", { name: "Friday pipeline recap" });
-  await pause();
-  expect(document.activeElement).toBe(calendar);
 });
 
 const ASK = "Always ask me before emailing anyone at Acme.";

@@ -59,6 +59,8 @@ const BASE: ApprovalCard = {
   click_only: false,
   yes_word: "Allow once",
   no_word: "Deny",
+  place: "approvals",
+  category: "answer",
 };
 
 interface Kind {
@@ -577,6 +579,7 @@ const QUESTION = {
   options: ["Q4 Outbound", "Enterprise renewals"],
   answer_kind: "choice" as const,
   multi_select: true,
+  presentation: "question" as const,
 };
 
 const asks = (engine: FakeEngine) => {

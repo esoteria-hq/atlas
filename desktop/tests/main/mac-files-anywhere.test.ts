@@ -7,92 +7,105 @@ import type { DeviceAsk } from "../../src/contract/generated";
 import { answerer, type DeviceMethod, DeviceRefused } from "../../src/main/device/asks";
 import { macFilesAnywhere } from "../../src/main/mac-files/anywhere";
 import { SEARCH, T, TestMac } from "./anywhere-mac";
+import { ON_WINDOWS } from "./posix-only";
 
 describe("searching the whole Mac", () => {
-  it("finds files by words in them anywhere in the home folder and on mounted drives, newest first", async () => {
-    const mac = new TestMac();
-    mac.put("~/Work/Clients/Acme/Acme pricing.pptx", "Acme pricing for 2027", T + 20);
-    mac.put("/Volumes/T7/Archive/old pricing.pdf", "Acme pricing, 2024", T - 500);
-    mac.put("~/Desktop/lunch.txt", "sandwiches", T);
+  it.skipIf(ON_WINDOWS)(
+    "finds files by words in them anywhere in the home folder and on mounted drives, newest first",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/Clients/Acme/Acme pricing.pptx", "Acme pricing for 2027", T + 20);
+      mac.put("/Volumes/T7/Archive/old pricing.pdf", "Acme pricing, 2024", T - 500);
+      mac.put("~/Desktop/lunch.txt", "sandwiches", T);
 
-    const found = await mac.ask("files.search", { ...SEARCH, words: "acme pricing" });
+      const found = await mac.ask("files.search", { ...SEARCH, words: "acme pricing" });
 
-    expect(found).toEqual({
-      files: [
-        {
-          path: "~/Work/Clients/Acme/Acme pricing.pptx",
-          size: 21,
-          changed: T + 20,
-          kind: "presentation",
-          only_in_icloud: false,
-        },
-        {
-          path: "/Volumes/T7/Archive/old pricing.pdf",
-          size: 18,
-          changed: T - 500,
-          kind: "pdf",
-          only_in_icloud: false,
-        },
-      ],
-      more: false,
-      walked: false,
-    });
-    expect(mac.scopes).toEqual([[mac.home, mac.volumes]]);
-  });
+      expect(found).toEqual({
+        files: [
+          {
+            path: "~/Work/Clients/Acme/Acme pricing.pptx",
+            size: 21,
+            changed: T + 20,
+            kind: "presentation",
+            only_in_icloud: false,
+          },
+          {
+            path: "/Volumes/T7/Archive/old pricing.pdf",
+            size: 18,
+            changed: T - 500,
+            kind: "pdf",
+            only_in_icloud: false,
+          },
+        ],
+        more: false,
+        walked: false,
+      });
+      expect(mac.scopes).toEqual([[mac.home, mac.volumes]]);
+    },
+  );
 
-  it("never finds where passwords and sign-ins are kept, however a file is reached", async () => {
-    const mac = new TestMac();
-    mac.put("~/.ssh/id_ed25519", "acme deploy key");
-    mac.put("~/Library/Keychains/login.keychain-db", "acme");
-    mac.put("~/Library/Application Support/Google/Chrome/Default/Login Data", "acme");
-    mac.put("~/Library/Application Support/Atlas/client.json", "acme");
-    mac.put("~/.atlas/device.json", "acme");
-    mac.put("~/Work/.env", "ACME_TOKEN=1");
-    mac.put("~/Work/acme-server.pem", "acme");
-    symlinkSync(mac.at("~/.ssh"), mac.at("~/Work/keys"));
-    mac.put("~/Work/acme brief.md", "acme");
+  it.skipIf(ON_WINDOWS)(
+    "never finds where passwords and sign-ins are kept, however a file is reached",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/.ssh/id_ed25519", "acme deploy key");
+      mac.put("~/Library/Keychains/login.keychain-db", "acme");
+      mac.put("~/Library/Application Support/Google/Chrome/Default/Login Data", "acme");
+      mac.put("~/Library/Application Support/Atlas/client.json", "acme");
+      mac.put("~/.atlas/device.json", "acme");
+      mac.put("~/Work/.env", "ACME_TOKEN=1");
+      mac.put("~/Work/acme-server.pem", "acme");
+      symlinkSync(mac.at("~/.ssh"), mac.at("~/Work/keys"));
+      mac.put("~/Work/acme brief.md", "acme");
 
-    const found = await mac.ask("files.search", { ...SEARCH, words: "acme" });
+      const found = await mac.ask("files.search", { ...SEARCH, words: "acme" });
 
-    expect(found.files.map((file) => file.path)).toEqual(["~/Work/acme brief.md"]);
-  });
+      expect(found.files.map((file) => file.path)).toEqual(["~/Work/acme brief.md"]);
+    },
+  );
 
-  it("narrows to a folder, a name, a kind and a window of change, whatever Spotlight gives", async () => {
-    const mac = new TestMac();
-    mac.put("~/Work/Acme deck.pptx", "deck", T);
-    mac.put("~/Work/Acme deck notes.md", "deck", T);
-    mac.put("~/Work/Acme deck 2023.pptx", "deck", T - 86_400 * 400);
-    mac.put("~/Desktop/Acme deck.pptx", "deck", T);
+  it.skipIf(ON_WINDOWS)(
+    "narrows to a folder, a name, a kind and a window of change, whatever Spotlight gives",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/Acme deck.pptx", "deck", T);
+      mac.put("~/Work/Acme deck notes.md", "deck", T);
+      mac.put("~/Work/Acme deck 2023.pptx", "deck", T - 86_400 * 400);
+      mac.put("~/Desktop/Acme deck.pptx", "deck", T);
 
-    const found = await mac.ask("files.search", {
-      ...SEARCH,
-      name: "deck",
-      kind: "presentation",
-      folder: "~/Work",
-      changed_after: T - 86_400,
-    });
+      const found = await mac.ask("files.search", {
+        ...SEARCH,
+        name: "deck",
+        kind: "presentation",
+        folder: "~/Work",
+        changed_after: T - 86_400,
+      });
 
-    expect(found.files.map((file) => file.path)).toEqual(["~/Work/Acme deck.pptx"]);
-    expect(mac.scopes).toEqual([[mac.at("~/Work")]]);
-  });
+      expect(found.files.map((file) => file.path)).toEqual(["~/Work/Acme deck.pptx"]);
+      expect(mac.scopes).toEqual([[mac.at("~/Work")]]);
+    },
+  );
 
-  it("finds folders too, and marks a file macOS keeps only in iCloud", async () => {
-    const mac = new TestMac();
-    mkdirSync(mac.at("~/Work/Acme"), { recursive: true });
-    const plan = mac.put("~/Work/Acme plan.docx", "plan");
-    mac.inICloudOnly.add(plan);
+  it.skipIf(ON_WINDOWS)(
+    "finds folders too, and marks a file macOS keeps only in iCloud",
+    async () => {
+      const mac = new TestMac();
+      mkdirSync(mac.at("~/Work/Acme"), { recursive: true });
+      const plan = mac.put("~/Work/Acme plan.docx", "plan");
+      mac.inICloudOnly.add(plan);
 
-    const found = await mac.ask("files.search", { ...SEARCH, name: "acme" });
+      const found = await mac.ask("files.search", { ...SEARCH, name: "acme" });
 
-    expect(found.files).toContainEqual(
-      expect.objectContaining({ path: "~/Work/Acme", kind: "folder", size: 0 }),
-    );
-    expect(found.files).toContainEqual(
-      expect.objectContaining({ path: "~/Work/Acme plan.docx", only_in_icloud: true }),
-    );
-  });
+      expect(found.files).toContainEqual(
+        expect.objectContaining({ path: "~/Work/Acme", kind: "folder", size: 0 }),
+      );
+      expect(found.files).toContainEqual(
+        expect.objectContaining({ path: "~/Work/Acme plan.docx", only_in_icloud: true }),
+      );
+    },
+  );
 
-  it("says more matched than it gives", async () => {
+  it.skipIf(ON_WINDOWS)("says more matched than it gives", async () => {
     const mac = new TestMac();
     for (let n = 0; n < 4; n += 1) mac.put(`~/Work/acme ${n}.txt`, "acme", T + n);
 
@@ -106,26 +119,30 @@ describe("searching the whole Mac", () => {
     expect(found.more).toBe(true);
   });
 
-  it("finds the newest of more than 5,000 matches Spotlight gives in no order, ~/Library left out", async () => {
-    const mac = new TestMac();
-    mac.put("~/Library/Caches/acme cache.txt", "acme", T + 900);
-    for (let n = 0; n < 5_100; n += 1) {
-      mac.put(`~/Work/Old/acme ${String(n).padStart(4, "0")}.txt`, "acme", T - 86_400 - n);
-    }
-    mac.put("~/Work/zz/acme newest.txt", "acme", T + 2);
-    mac.put("~/Work/zz/acme newer.txt", "acme", T + 1);
+  it.skipIf(ON_WINDOWS)(
+    "finds the newest of more than 5,000 matches Spotlight gives in no order, ~/Library left out",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Library/Caches/acme cache.txt", "acme", T + 900);
+      for (let n = 0; n < 5_100; n += 1) {
+        mac.put(`~/Work/Old/acme ${String(n).padStart(4, "0")}.txt`, "acme", T - 86_400 - n);
+      }
+      mac.put("~/Work/zz/acme newest.txt", "acme", T + 2);
+      mac.put("~/Work/zz/acme newer.txt", "acme", T + 1);
 
-    const found = await mac.ask("files.search", { ...SEARCH, words: "acme", limit: 3 });
+      const found = await mac.ask("files.search", { ...SEARCH, words: "acme", limit: 3 });
 
-    expect(found.files.map((file) => file.path)).toEqual([
-      "~/Work/zz/acme newest.txt",
-      "~/Work/zz/acme newer.txt",
-      "~/Work/Old/acme 0000.txt",
-    ]);
-    expect(found.more).toBe(true);
-  }, 30_000);
+      expect(found.files.map((file) => file.path)).toEqual([
+        "~/Work/zz/acme newest.txt",
+        "~/Work/zz/acme newer.txt",
+        "~/Work/Old/acme 0000.txt",
+      ]);
+      expect(found.more).toBe(true);
+    },
+    30_000,
+  );
 
-  it("finds in ~/Library when the folder asked is in it", async () => {
+  it.skipIf(ON_WINDOWS)("finds in ~/Library when the folder asked is in it", async () => {
     const mac = new TestMac();
     mac.put("~/Library/Mobile Documents/com~apple~CloudDocs/acme plan.md", "acme");
 
@@ -140,37 +157,43 @@ describe("searching the whole Mac", () => {
     ]);
   });
 
-  it("walks drives Spotlight doesn't index alongside what Spotlight finds", async () => {
-    const mac = new TestMac();
-    mac.unindexed.add("NAS");
-    mac.put("~/Work/acme brief.md", "acme", T);
-    mac.put("/Volumes/NAS/Clients/Acme contract.pdf", "signed", T - 60);
-    mac.put("/Volumes/T7/acme old.pdf", "acme", T - 120);
+  it.skipIf(ON_WINDOWS)(
+    "walks drives Spotlight doesn't index alongside what Spotlight finds",
+    async () => {
+      const mac = new TestMac();
+      mac.unindexed.add("NAS");
+      mac.put("~/Work/acme brief.md", "acme", T);
+      mac.put("/Volumes/NAS/Clients/Acme contract.pdf", "signed", T - 60);
+      mac.put("/Volumes/T7/acme old.pdf", "acme", T - 120);
 
-    const found = await mac.ask("files.search", { ...SEARCH, words: "acme" });
+      const found = await mac.ask("files.search", { ...SEARCH, words: "acme" });
 
-    expect(found.files.map((file) => file.path)).toEqual([
-      "~/Work/acme brief.md",
-      "/Volumes/NAS/Clients/Acme contract.pdf",
-      "/Volumes/T7/acme old.pdf",
-    ]);
-    expect(found.walked).toBe(true);
-  });
+      expect(found.files.map((file) => file.path)).toEqual([
+        "~/Work/acme brief.md",
+        "/Volumes/NAS/Clients/Acme contract.pdf",
+        "/Volumes/T7/acme old.pdf",
+      ]);
+      expect(found.walked).toBe(true);
+    },
+  );
 
-  it("reads the rep's words apart from punctuation, case and accents", async () => {
-    const mac = new TestMac();
-    mac.put("~/Work/Résumé Dana.pdf", "cv", T);
-    mac.put("~/Work/resume notes.md", "cv", T - 1);
-    mac.put("~/Work/resumes.txt", "acme, inc", T - 2);
+  it.skipIf(ON_WINDOWS)(
+    "reads the user's words apart from punctuation, case and accents",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/Résumé Dana.pdf", "cv", T);
+      mac.put("~/Work/resume notes.md", "cv", T - 1);
+      mac.put("~/Work/resumes.txt", "acme, inc", T - 2);
 
-    const named = await mac.ask("files.search", { ...SEARCH, name: "RESUME, dana" });
-    const said = await mac.ask("files.search", { ...SEARCH, words: "Acme," });
+      const named = await mac.ask("files.search", { ...SEARCH, name: "RESUME, dana" });
+      const said = await mac.ask("files.search", { ...SEARCH, words: "Acme," });
 
-    expect(named.files.map((file) => file.path)).toEqual(["~/Work/Résumé Dana.pdf"]);
-    expect(said.files.map((file) => file.path)).toEqual(["~/Work/resumes.txt"]);
-  });
+      expect(named.files.map((file) => file.path)).toEqual(["~/Work/Résumé Dana.pdf"]);
+      expect(said.files.map((file) => file.path)).toEqual(["~/Work/resumes.txt"]);
+    },
+  );
 
-  it("walks names apart from punctuation, case and accents", async () => {
+  it.skipIf(ON_WINDOWS)("walks names apart from punctuation, case and accents", async () => {
     const mac = new TestMac();
     mac.spotlightOff = true;
     mac.put("~/Work/Résumé - Dana.docx", "cv");
@@ -181,18 +204,21 @@ describe("searching the whole Mac", () => {
     expect(found.files.map((file) => file.path)).toEqual(["~/Work/Résumé - Dana.docx"]);
   });
 
-  it("walks the folder by names when Spotlight can't search, never looking inside files", async () => {
-    const mac = new TestMac();
-    mac.spotlightOff = true;
-    mac.put("~/Work/Acme proposal.docx", "Northwind");
-    mac.put("~/Work/other.docx", "Acme proposal inside");
-    mac.put("~/.ssh/acme proposal", "key");
+  it.skipIf(ON_WINDOWS)(
+    "walks the folder by names when Spotlight can't search, never looking inside files",
+    async () => {
+      const mac = new TestMac();
+      mac.spotlightOff = true;
+      mac.put("~/Work/Acme proposal.docx", "Northwind");
+      mac.put("~/Work/other.docx", "Acme proposal inside");
+      mac.put("~/.ssh/acme proposal", "key");
 
-    const found = await mac.ask("files.search", { ...SEARCH, words: "acme proposal" });
+      const found = await mac.ask("files.search", { ...SEARCH, words: "acme proposal" });
 
-    expect(found.files.map((file) => file.path)).toEqual(["~/Work/Acme proposal.docx"]);
-    expect(found.walked).toBe(true);
-  });
+      expect(found.files.map((file) => file.path)).toEqual(["~/Work/Acme proposal.docx"]);
+      expect(found.walked).toBe(true);
+    },
+  );
 
   it("is refused while macOS keeps Atlas out of a folder it would search, naming it", async () => {
     const mac = new TestMac();
@@ -207,7 +233,7 @@ describe("searching the whole Mac", () => {
     );
   });
 
-  it("is refused for an off-limits folder named outright", async () => {
+  it.skipIf(ON_WINDOWS)("is refused for an off-limits folder named outright", async () => {
     const mac = new TestMac();
     mkdirSync(mac.at("~/.ssh"));
 
@@ -250,17 +276,20 @@ describe("listing a folder", () => {
     expect(listed.more).toBe(0);
   });
 
-  it("shows hidden entries when asked, never off-limits ones, and counts what it left out", async () => {
-    const mac = new TestMac();
-    mac.put("~/Work/.notes.md", "x");
-    mac.put("~/Work/.env", "TOKEN=1");
-    for (const name of ["a.md", "b.md", "c.md"]) mac.put(`~/Work/${name}`, "x");
+  it.skipIf(ON_WINDOWS)(
+    "shows hidden entries when asked, never off-limits ones, and counts what it left out",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/.notes.md", "x");
+      mac.put("~/Work/.env", "TOKEN=1");
+      for (const name of ["a.md", "b.md", "c.md"]) mac.put(`~/Work/${name}`, "x");
 
-    const listed = await mac.ask("files.list", { path: "~/Work", hidden: true, limit: 2 });
+      const listed = await mac.ask("files.list", { path: "~/Work", hidden: true, limit: 2 });
 
-    expect(listed.entries.map((entry) => entry.name)).toEqual([".notes.md", "a.md"]);
-    expect(listed.more).toBe(2);
-  });
+      expect(listed.entries.map((entry) => entry.name)).toEqual([".notes.md", "a.md"]);
+      expect(listed.more).toBe(2);
+    },
+  );
 
   it("lists the home folder itself and a mounted drive", async () => {
     const mac = new TestMac();
@@ -274,21 +303,24 @@ describe("listing a folder", () => {
     expect(drive.entries.map((entry) => entry.name)).toEqual(["deck.pdf"]);
   });
 
-  it("refuses an off-limits folder, one that isn't there, and a path that isn't one", async () => {
-    const mac = new TestMac();
-    mkdirSync(mac.at("~/.ssh"));
-    symlinkSync(mac.at("~/.ssh"), mac.at("~/keys"));
+  it.skipIf(ON_WINDOWS)(
+    "refuses an off-limits folder, one that isn't there, and a path that isn't one",
+    async () => {
+      const mac = new TestMac();
+      mkdirSync(mac.at("~/.ssh"));
+      symlinkSync(mac.at("~/.ssh"), mac.at("~/keys"));
 
-    expect((await mac.refusal("files.list", { path: "~/keys", hidden: true, limit: 9 })).code).toBe(
-      "off_limits",
-    );
-    expect((await mac.refusal("files.list", { path: "~/Nope", hidden: true, limit: 9 })).code).toBe(
-      "not_found",
-    );
-    expect((await mac.refusal("files.list", { path: "Work", hidden: true, limit: 9 })).code).toBe(
-      "bad_request",
-    );
-  });
+      expect(
+        (await mac.refusal("files.list", { path: "~/keys", hidden: true, limit: 9 })).code,
+      ).toBe("off_limits");
+      expect(
+        (await mac.refusal("files.list", { path: "~/Nope", hidden: true, limit: 9 })).code,
+      ).toBe("not_found");
+      expect((await mac.refusal("files.list", { path: "Work", hidden: true, limit: 9 })).code).toBe(
+        "bad_request",
+      );
+    },
+  );
 
   it("is refused while macOS keeps Atlas out of the folder, naming it", async () => {
     const mac = new TestMac();
@@ -308,37 +340,40 @@ describe("listing a folder", () => {
 describe("reading a file", () => {
   const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
-  it("sends it a chunk at a time with its fingerprint, where it really is and when it changed", async () => {
-    const mac = new TestMac();
-    const big = Buffer.alloc(1024 * 1024 + 10, 7);
-    mac.put("~/Work/Clients/big.pdf", big.toString("latin1"), T);
-    symlinkSync(mac.at("~/Work/Clients"), mac.at("~/Desktop/Clients"));
+  it.skipIf(ON_WINDOWS)(
+    "sends it a chunk at a time with its fingerprint, where it really is and when it changed",
+    async () => {
+      const mac = new TestMac();
+      const big = Buffer.alloc(1024 * 1024 + 10, 7);
+      mac.put("~/Work/Clients/big.pdf", big.toString("latin1"), T);
+      symlinkSync(mac.at("~/Work/Clients"), mac.at("~/Desktop/Clients"));
 
-    const first = await mac.ask("files.read", {
-      path: "~/Desktop/Clients/big.pdf",
-      fingerprint: null,
-      offset: 0,
-    });
-    const second = await mac.ask("files.read", {
-      path: "~/Desktop/Clients/big.pdf",
-      fingerprint: first.fingerprint,
-      offset: 1024 * 1024,
-    });
+      const first = await mac.ask("files.read", {
+        path: "~/Desktop/Clients/big.pdf",
+        fingerprint: null,
+        offset: 0,
+      });
+      const second = await mac.ask("files.read", {
+        path: "~/Desktop/Clients/big.pdf",
+        fingerprint: first.fingerprint,
+        offset: 1024 * 1024,
+      });
 
-    const whole = readFileSync(mac.at("~/Work/Clients/big.pdf"));
-    expect(first).toMatchObject({
-      path: "~/Work/Clients/big.pdf",
-      size: whole.length,
-      end: false,
-      fingerprint: sha256(whole),
-      changed: T,
-    });
-    expect(Buffer.from(first.data, "base64").length).toBe(1024 * 1024);
-    expect(second.end).toBe(true);
-    // Compared by fingerprint: toEqual walks a megabyte byte by byte, which takes seconds.
-    const joined = Buffer.concat([first, second].map((c) => Buffer.from(c.data, "base64")));
-    expect([joined.length, sha256(joined)]).toEqual([whole.length, sha256(whole)]);
-  });
+      const whole = readFileSync(mac.at("~/Work/Clients/big.pdf"));
+      expect(first).toMatchObject({
+        path: "~/Work/Clients/big.pdf",
+        size: whole.length,
+        end: false,
+        fingerprint: sha256(whole),
+        changed: T,
+      });
+      expect(Buffer.from(first.data, "base64").length).toBe(1024 * 1024);
+      expect(second.end).toBe(true);
+      // Compared by fingerprint: toEqual walks a megabyte byte by byte, which takes seconds.
+      const joined = Buffer.concat([first, second].map((c) => Buffer.from(c.data, "base64")));
+      expect([joined.length, sha256(joined)]).toEqual([whole.length, sha256(whole)]);
+    },
+  );
 
   it("is refused once the file no longer matches its fingerprint", async () => {
     const mac = new TestMac();
@@ -383,40 +418,46 @@ describe("reading a file", () => {
     expect(refused.message).toContain("Ask again");
   });
 
-  it("refuses off-limits files, folders, missing files and places past the end", async () => {
-    const mac = new TestMac();
-    mac.put("~/.ssh/id_ed25519", "key");
-    mac.put("~/Work/a.md", "abc");
-    const read = (path: string, offset = 0) =>
-      mac.refusal("files.read", { path, fingerprint: null, offset });
+  it.skipIf(ON_WINDOWS)(
+    "refuses off-limits files, folders, missing files and places past the end",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/.ssh/id_ed25519", "key");
+      mac.put("~/Work/a.md", "abc");
+      const read = (path: string, offset = 0) =>
+        mac.refusal("files.read", { path, fingerprint: null, offset });
 
-    expect((await read("~/.ssh/id_ed25519")).code).toBe("off_limits");
-    expect((await read("~/Work")).code).toBe("bad_request");
-    expect((await read("~/Work/b.md")).code).toBe("not_found");
-    expect((await read("~/Work/a.md", 9)).code).toBe("bad_request");
-  });
+      expect((await read("~/.ssh/id_ed25519")).code).toBe("off_limits");
+      expect((await read("~/Work")).code).toBe("bad_request");
+      expect((await read("~/Work/b.md")).code).toBe("not_found");
+      expect((await read("~/Work/a.md", 9)).code).toBe("bad_request");
+    },
+  );
 });
 
 describe("opening a file on the screen", () => {
-  it("opens it in its app, or shows it in Finder, where it really is", async () => {
-    const mac = new TestMac();
-    const deck = mac.put("~/Work/Acme deck.pptx", "deck");
-    symlinkSync(mac.at("~/Work"), mac.at("~/Desktop/Work"));
+  it.skipIf(ON_WINDOWS)(
+    "opens it in its app, or shows it in Finder, where it really is",
+    async () => {
+      const mac = new TestMac();
+      const deck = mac.put("~/Work/Acme deck.pptx", "deck");
+      symlinkSync(mac.at("~/Work"), mac.at("~/Desktop/Work"));
 
-    const opened = await mac.ask("files.open", {
-      path: "~/Desktop/Work/Acme deck.pptx",
-      how: "app",
-    });
-    await mac.ask("files.open", { path: "~/Work", how: "finder" });
+      const opened = await mac.ask("files.open", {
+        path: "~/Desktop/Work/Acme deck.pptx",
+        how: "app",
+      });
+      await mac.ask("files.open", { path: "~/Work", how: "finder" });
 
-    expect(opened).toEqual({ path: "~/Work/Acme deck.pptx" });
-    expect(mac.opened).toEqual([
-      [deck, "app"],
-      [mac.at("~/Work"), "finder"],
-    ]);
-  });
+      expect(opened).toEqual({ path: "~/Work/Acme deck.pptx" });
+      expect(mac.opened).toEqual([
+        [deck, "app"],
+        [mac.at("~/Work"), "finder"],
+      ]);
+    },
+  );
 
-  it("never opens where passwords and sign-ins are kept", async () => {
+  it.skipIf(ON_WINDOWS)("never opens where passwords and sign-ins are kept", async () => {
     const mac = new TestMac();
     mac.put("~/Library/Keychains/login.keychain-db", "x");
 
@@ -507,40 +548,43 @@ describe("Atlas started with a stand-in home folder", () => {
     expect(own("/Volumes/T7/acme.txt")).toBe(false);
   });
 
-  it("finds and reads nothing outside the stand-in, however a path is named", async () => {
-    const mac = new TestMac();
-    mac.put("~/files-home/Documents/acme brief.md", "acme brief");
-    mac.put("~/outside/acme decoy.txt", "acme decoy");
-    mac.put("~/.atlas/keys.env", "ACME_KEY=1");
-    mac.put("/Volumes/T7/acme drive.txt", "acme drive");
-    const ask = answerer(
-      () => ["mac_files"],
-      macFilesAnywhere({ ...mac.ports, home: mac.at("~/files-home"), accountHome: mac.home }),
-    );
-    const asked = (method: DeviceMethod, params: unknown) =>
-      ask({ type: "ask", id: "1", method, params } as DeviceAsk);
-    const refusal = (method: DeviceMethod, params: unknown) =>
-      asked(method, params).then(
-        () => "answered",
-        (error: unknown) => (error instanceof DeviceRefused ? error.code : String(error)),
+  it.skipIf(ON_WINDOWS)(
+    "finds and reads nothing outside the stand-in, however a path is named",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/files-home/Documents/acme brief.md", "acme brief");
+      mac.put("~/outside/acme decoy.txt", "acme decoy");
+      mac.put("~/.atlas/keys.env", "ACME_KEY=1");
+      mac.put("/Volumes/T7/acme drive.txt", "acme drive");
+      const ask = answerer(
+        () => ["mac_files"],
+        macFilesAnywhere({ ...mac.ports, home: mac.at("~/files-home"), accountHome: mac.home }),
       );
-    const read = (path: string) => refusal("files.read", { path, fingerprint: null, offset: 0 });
+      const asked = (method: DeviceMethod, params: unknown) =>
+        ask({ type: "ask", id: "1", method, params } as DeviceAsk);
+      const refusal = (method: DeviceMethod, params: unknown) =>
+        asked(method, params).then(
+          () => "answered",
+          (error: unknown) => (error instanceof DeviceRefused ? error.code : String(error)),
+        );
+      const read = (path: string) => refusal("files.read", { path, fingerprint: null, offset: 0 });
 
-    const found = (await asked("files.search", { ...SEARCH, words: "acme" })) as {
-      files: { path: string }[];
-    };
+      const found = (await asked("files.search", { ...SEARCH, words: "acme" })) as {
+        files: { path: string }[];
+      };
 
-    expect(found.files.map((file) => file.path)).toEqual(["~/Documents/acme brief.md"]);
-    expect(await read("~/Documents/acme brief.md")).toBe("answered");
-    expect(await read(mac.at("~/outside/acme decoy.txt"))).toBe("off_limits");
-    expect(await read("~/../outside/acme decoy.txt")).toBe("off_limits");
-    expect(await read(mac.at("~/.atlas/keys.env"))).toBe("off_limits");
-    expect(await read("/Volumes/T7/acme drive.txt")).toBe("off_limits");
-  });
+      expect(found.files.map((file) => file.path)).toEqual(["~/Documents/acme brief.md"]);
+      expect(await read("~/Documents/acme brief.md")).toBe("answered");
+      expect(await read(mac.at("~/outside/acme decoy.txt"))).toBe("off_limits");
+      expect(await read("~/../outside/acme decoy.txt")).toBe("off_limits");
+      expect(await read(mac.at("~/.atlas/keys.env"))).toBe("off_limits");
+      expect(await read("/Volumes/T7/acme drive.txt")).toBe("off_limits");
+    },
+  );
 });
 
 describe("a drive macOS keeps Atlas out of", () => {
-  it("says where to allow removable and network volumes", async () => {
+  it.skipIf(ON_WINDOWS)("says where to allow removable and network volumes", async () => {
     const mac = new TestMac();
     mkdirSync(mac.at("/Volumes/T7"));
     chmodSync(mac.at("/Volumes/T7"), 0o000);

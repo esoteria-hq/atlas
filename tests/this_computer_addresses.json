@@ -1,0 +1,32 @@
+{
+  "about": "Whether an Atlas at an address runs on this computer: its host, as written, is a loopback one: any of 127.0.0.0/8 as four plain numbers, ::1 or localhost. Any other spelling of a loopback address (127.1, one number, hex, leading zeros, a trailing dot) is elsewhere, so no teller's parser decides it. atlas connect (atlas/connect_command.py), the desktop (desktop/src/shared/where-atlas-runs.ts), install.sh and install.ps1 must each take every `this_computer` address and refuse every `elsewhere` one.",
+  "this_computer": [
+    { "address": "http://127.0.0.1:8700", "kind": "the address atlas setup writes" },
+    { "address": "https://127.0.0.1", "kind": "over https, with no port" },
+    { "address": "http://127.0.0.2:8700", "kind": "another address of 127.0.0.0/8" },
+    { "address": "http://127.255.255.254:8700", "kind": "the end of 127.0.0.0/8" },
+    { "address": "http://localhost:8700", "kind": "localhost" },
+    { "address": "http://LOCALHOST:8700", "kind": "localhost in capitals" },
+    { "address": "http://[::1]:8700", "kind": "IPv6 loopback" },
+    { "address": "http://[0:0:0:0:0:0:0:1]:8700", "kind": "IPv6 loopback written out" }
+  ],
+  "elsewhere": [
+    { "address": "http://192.168.1.20:8700", "kind": "a computer on the home network" },
+    { "address": "http://10.0.0.5:8700", "kind": "a private address" },
+    { "address": "http://100.64.0.9:8700", "kind": "a Tailscale address" },
+    { "address": "http://mac-mini.tail1234.ts.net:8700", "kind": "a Tailscale name" },
+    { "address": "https://atlas.esoteria.ai", "kind": "Esoteria's server" },
+    { "address": "http://128.0.0.1:8700", "kind": "just past 127.0.0.0/8" },
+    { "address": "http://0.0.0.0:8700", "kind": "every address, not loopback" },
+    { "address": "http://[::]:8700", "kind": "every IPv6 address, not loopback" },
+    { "address": "http://[::2]:8700", "kind": "next to IPv6 loopback" },
+    { "address": "http://127.0.0.1.nip.io:8700", "kind": "a name that starts like loopback" },
+    { "address": "http://localhost.example.com:8700", "kind": "a name that starts with localhost" },
+    { "address": "http://127.1:8700", "kind": "loopback in short form, written other than as four numbers" },
+    { "address": "http://2130706433:8700", "kind": "loopback as one number" },
+    { "address": "http://0x7f.0.0.1:8700", "kind": "loopback in hex" },
+    { "address": "http://127.000.0.1:8700", "kind": "loopback with leading zeros" },
+    { "address": "http://127.0.0.1.:8700", "kind": "loopback with a trailing dot" },
+    { "address": "not an address", "kind": "not an address" }
+  ]
+}

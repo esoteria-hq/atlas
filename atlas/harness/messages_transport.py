@@ -141,6 +141,7 @@ def _blocks(item: JsonObject) -> list[tuple[str, JsonObject]]:
         case {"type": "function_call_output", "call_id": str() as call_id}:
             result = {"type": "tool_result", "tool_use_id": call_id, "content": item["output"]}
             return [("user", result)]
+        # The Messages API wants a tool turn's thinking blocks back unchanged, to the same model.
         case {"type": str() as kind} if kind in _THINKING:
             return [("assistant", item)]
         case _:
