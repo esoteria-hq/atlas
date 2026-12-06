@@ -283,7 +283,16 @@ describe("Routines", () => {
   it("Coming up lists the next seven days' runs by day, the morning brief at its time", async () => {
     const engine = new FakeEngine();
     engine.handlers["brief.settings"] = (_, { answer }) =>
-      answer({ morning: true, pre: true, post: true, morning_time: "07:30", timezone: "UTC" });
+      answer({
+        morning: true,
+        pre: true,
+        post: true,
+        morning_time: "07:30",
+        timezone: "UTC",
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
+      });
     const daily = routine({
       id: "own-daily",
       name: "Replies I owe",

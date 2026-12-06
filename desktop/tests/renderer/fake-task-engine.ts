@@ -131,6 +131,7 @@ export class FakeTaskEngine {
     | "routine.delete"
     | "routine.restore"
     | "routine.suggestions"
+    | "routine.upcoming"
     | "routine.suggestion_add"
     | "routine.suggestion_dismiss"
     | "routine.suggestion_restore"
@@ -269,6 +270,7 @@ export class FakeTaskEngine {
       answer({ accepted: this.routines.delete(routine_id) }),
     "routine.restore": (_params, { answer }) => answer({ accepted: false }),
     "routine.suggestions": (_params, { answer }) => answer({ suggestions: this.suggestions }),
+    "routine.upcoming": (_params, { answer }) => answer({ timezone: "UTC", days: [] }),
     "routine.suggestion_add": ({ suggestion_id }, { answer, refuse }) => {
       const offer = this.suggestions.find((s) => s.id === suggestion_id);
       if (!offer) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Not suggested" });

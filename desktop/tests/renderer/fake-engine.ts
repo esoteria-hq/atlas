@@ -479,6 +479,9 @@ export class FakeEngine extends FakeWorkEngine {
         post: true,
         morning_time: this.morningTime,
         timezone: "Asia/Kolkata",
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
       }),
     "brief.configure": ({ morning, morning_time }, { answer }) => {
       if (morning_time != null) this.morningTime = morning_time;
@@ -489,6 +492,9 @@ export class FakeEngine extends FakeWorkEngine {
         post: true,
         morning_time: this.morningTime,
         timezone: "Asia/Kolkata",
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
       });
     },
     "brief.generate": (params, reply) => this.calendar.tryBriefAgain(params, reply),

@@ -10,6 +10,7 @@ from atlas.api import (
     routine_run_words,
     routine_suggestions,
     routine_templates,
+    routine_upcoming,
     routines,
 )
 from atlas.api.contracts.registry_routines import (
@@ -34,6 +35,7 @@ from atlas.api.contracts.registry_routines import (
     ROUTINE_SUGGESTION_RESTORE,
     ROUTINE_SUGGESTIONS,
     ROUTINE_TEMPLATES,
+    ROUTINE_UPCOMING,
 )
 from atlas.api.method_answers import answered_by
 
@@ -49,6 +51,7 @@ ROUTINE_ANSWERS = (
     answered_by(ROUTINE_CARDS, routines.cards),
     answered_by(ROUTINE_READ, routines.read),
     answered_by(ROUTINE_LIST, routines.list_routines),
+    answered_by(ROUTINE_UPCOMING, routine_upcoming.upcoming),
     answered_by(ROUTINE_RUN_WORDS, routine_run_words.run_words),
     answered_by(ROUTINE_SAVE, routines.save),
     answered_by(ROUTINE_RUN, routines.run),

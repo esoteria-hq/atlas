@@ -139,6 +139,23 @@ each is connected, as `routine.save` checks a routine's needs, and `uses` names 
 user ("Calendar, Gmail"): each need by the connected app serving it, mail by Gmail or Outlook,
 else by what it is (`Email`, `CRM`); null when it needs no app.
 
+Coming up (`routine_upcoming.py`): `routine.upcoming { days }` (1 to 14, today first; more is
+refused) answers what runs in the user's next days, grouped by their local date in `timezone`
+and earliest first; a day with nothing is left out. It lists each run of the user's routines that
+are on and not stuck, from the `next_at` the scheduler holds and on by their cron (`next_run`),
+until their end date; each morning brief, every day weekends included, at its time in the user's
+zone (`brief_delivery.morning_slot`, none while the zone is unknown); and each pre-meeting brief,
+one per meeting of the selected calendar, at the time the brief loop writes it
+(`brief_delivery.pre_brief_at`, the one rule both use: accepted, not all-day, not left out by
+which meetings get one, not briefed yet, at the user's `pre_lead`). Its calendar read runs a day
+past the last day, as a meeting just after may be briefed the day before. Each run names its
+routine (`routine_id`, `name`) and its `kind` (`routine`, `morning`, `pre_meeting`), and a
+pre-meeting brief its `meeting` (`id`, `title`). A routine an app's event starts is left out: it
+has no time to put under a day, and its row on Routines already says when it runs. One routine
+lists at most four runs a day (`RUNS_A_DAY`); a day's `more_of` names the routines it cut, so one
+every five minutes neither buries the day nor takes seconds to list
+(`tests/api/test_routine_upcoming.py`, `test_first_read_budgets.py`).
+
 ## Routine memory and monitoring
 
 See `docs/specs/2026-10-11-routine-memory-and-monitoring.md`. All routines receive scoped memory

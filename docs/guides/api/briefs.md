@@ -11,7 +11,14 @@ the ones kept before move once into the user's version of their brief's skill at
 (`brief_notes_moved.move`), its `sources` kept.
 Which meetings get a pre-meeting brief or a write-up (`brief_notes.leaves_out`: every meeting, or
 only those with someone outside the user's company) is checked in `brief_delivery` before an
-automatic edition is admitted, so a meeting left out starts no run; asked-for editions ignore it. Built-in routine occurrences produce
+automatic edition is admitted, so a meeting left out starts no run; asked-for editions ignore it.
+The chat (`UpdateBriefNotes`) and Routines (`brief.configure`'s `pre_meetings`, `post_meetings`)
+set that one switch, which `brief.settings` reads back. `brief.settings` / `brief.configure` also
+carry `pre_lead`, how long before a meeting its brief comes (`config.brief_pre_lead`, config.yaml's
+`brief_pre_lead`): `15_minutes`, `30_minutes`, `60_minutes`, or `day_before` (the default, what
+every profile had before the choice: a first meeting with someone outside the day before, the rest
+an hour before). The built-ins' `cadence` on `routine.list` is written from these settings
+(`brief_cadence.built_in_cadence`). Built-in routine occurrences produce
 morning, pre-meeting and transcript-ready write-ups through independent durable Tasks. A brief
 names things the way the user does: its source data (the invite, the recording, earlier editions)
 carries no internal id (`brief_execution._without_ids` drops every `id`, `…_id`, `…_ids`), its
