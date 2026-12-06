@@ -4,7 +4,7 @@ using System.Windows.Automation;
 internal static class AppButton
 {
     private const uint Command = 0x0111;
-    private const uint TimeoutMs = 500;
+    private const uint TimeoutMs = 2_000;
 
     public static bool Invoke(int pid, AutomationElement element)
     {

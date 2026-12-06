@@ -8,6 +8,7 @@ using ScreenPoint = System.Windows.Point;
 internal static class AppEdit
 {
     private const uint TimeoutMs = 500;
+    private const uint BusyReadbackMs = 2_000;
     private const int PasswordStyle = 0x20;
     private const int ReadOnlyStyle = 0x800;
 
@@ -42,11 +43,11 @@ internal static class AppEdit
         var elapsed = Stopwatch.StartNew();
         do
         {
-            var left = (uint)Math.Max(1, Math.Ceiling(TimeoutMs - elapsed.Elapsed.TotalMilliseconds));
+            var left = (uint)Math.Max(1, Math.Ceiling(BusyReadbackMs - elapsed.Elapsed.TotalMilliseconds));
             if (ReadText(pid, handle, expected.Length + 2, left) == expected) return true;
-            if (elapsed.Elapsed.TotalMilliseconds >= TimeoutMs) break;
+            if (elapsed.Elapsed.TotalMilliseconds >= BusyReadbackMs) break;
             Thread.Sleep(10);
-        } while (elapsed.Elapsed.TotalMilliseconds < TimeoutMs);
+        } while (elapsed.Elapsed.TotalMilliseconds < BusyReadbackMs);
         throw new Refusal("not_confirmed");
     }
 
