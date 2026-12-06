@@ -39,13 +39,23 @@ describe("bubblewrap for a coding job on Linux", () => {
     expect(started).toEqual(["/usr/bin/bwrap"]);
   });
 
-  it("is found on the PATH when the system keeps it elsewhere", () => {
-    const { ready } = computer({
-      installed: ["/run/current-system/sw/bin/bwrap"],
-      path: "/run/current-system/sw/bin",
+  it("is /bin's where /usr/bin has none", () => {
+    const { ready } = computer({ installed: ["/bin/bwrap"] });
+
+    expect(ready()).toEqual({ bwrap: "/bin/bwrap" });
+  });
+
+  it("is never one found on the PATH, which the user's own programs could put first", () => {
+    const { ready, started } = computer({
+      installed: ["/home/dana/.local/bin/bwrap", "/usr/local/bin/bwrap"],
+      path: "/home/dana/.local/bin:/usr/local/bin:/usr/bin:/bin",
     });
 
-    expect(ready()).toEqual({ bwrap: "/run/current-system/sw/bin/bwrap" });
+    expect(ready()).toEqual({
+      refused:
+        "Coding jobs on Linux run inside bubblewrap, which isn't installed on this computer, so the job didn't start. Install it with `sudo apt install bubblewrap`, then try again.",
+    });
+    expect(started).toEqual([]);
   });
 
   it.each([
