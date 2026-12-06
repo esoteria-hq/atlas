@@ -106,14 +106,16 @@ async def test_every_audio_and_video_kind_chat_takes_is_heard(
     speech_on_disk: None, ending: str
 ) -> None:
     container, codec, rate, picture = WRITTEN[ending]
-    sent_file = recording(container, tone(3, rate, [(0, 3)]), codec=codec, rate=rate, video=picture)
+    # Half a second more than three whole seconds: Windows Media's encoder shortens the end.
+    clip = tone(3.5, rate, [(0, 3.5)])
+    sent_file = recording(container, clip, codec=codec, rate=rate, video=picture)
 
     heard = await ParakeetFiles(PARAKEET_V3).transcribe(
         sent(sent_file), message_files.media_type_of(f"clip{ending}", ""), about="f-1"
     )
 
     assert heard.turns == (Turn(0.1, "Speaker 1", "Hi Sarah, the"),)
-    assert heard.seconds == pytest.approx(3.0, abs=0.1)
+    assert heard.seconds == pytest.approx(3.5, abs=0.1)
 
 
 async def test_a_video_with_no_sound_says_so(speech_on_disk: None) -> None:

@@ -1,6 +1,7 @@
 """The one log line every session of listening to the user leaves as it ends, whoever listened:
 Deepgram (its live takes, `voice.deepgram_stt`, and its batch requests, `integrations.deepgram`)
-or Parakeet on this computer (`voice.local_stt`). Never its audio or its words."""
+or Parakeet on this computer (`voice.local_stt`'s takes, `voice.local_meeting_stt`'s chat files).
+Never its audio or its words."""
 
 import logging
 from dataclasses import dataclass

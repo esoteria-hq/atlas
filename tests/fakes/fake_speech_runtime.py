@@ -77,9 +77,12 @@ def recording(
     import av
 
     written = io.BytesIO()
-    with av.open(written, "w", format=container) as out:
+    # av's stubs leave its packets' type open; these files are only written here.
+    out: Any = av.open(written, "w", format=container)
+    film: Any = None
+    with out:
         if video:
-            film: Any = out.add_stream(video, rate=10)
+            film = out.add_stream(video, rate=10)
             film.width, film.height, film.pix_fmt = 64, 64, "yuv420p"
         if sound is not None:
             audio: Any = out.add_stream(codec, rate=rate, layout="mono")

@@ -28,8 +28,9 @@ SENTENCE_ENDS = (".", "?", "!")
 
 
 class ListenFailed(Exception):
-    """Deepgram refused or didn't answer; the message says so in words for the model, which a failed
-    step also shows the user, so it calls Deepgram "Atlas's transcription"."""
+    """A recording couldn't be heard: Deepgram refused or didn't answer, or the local model
+    couldn't hear it. The message says so in words for the model, which a failed step also shows
+    the user, so it calls Deepgram "Atlas's transcription"."""
 
 
 @dataclass(frozen=True)
@@ -55,8 +56,9 @@ class Transcript:
 
 @runtime_checkable
 class Transcriber(Protocol):
-    """Hears one recording the user sent (`Deepgram`, or a test's fake), `about` naming it (the
-    message file's id) in the log, never its contents."""
+    """Hears one recording the user sent (`Deepgram`, the local model's
+    `voice.local_meeting_stt.ParakeetFiles`, or a test's fake), `about` naming it (the message
+    file's id) in the log, never its contents. Raises ListenFailed."""
 
     async def transcribe(
         self, audio: AsyncIterable[bytes], media_type: str, *, about: str | None = None
@@ -200,11 +202,18 @@ def deepgram_from_config() -> Deepgram | None:
 
 
 def transcript_from(body: Json) -> Transcript:
-    """The turns of a one-channel answer: a new turn when the speaker changes, or after a
-    sentence that ends `TURN_SECONDS` or more into the turn."""
+    """The turns of a one-channel answer (`transcript_of`)."""
     channels: list[Json] = body.get("results", {}).get("channels", [])
     alternatives: list[Json] = channels[0].get("alternatives", []) if channels else []
     words: list[Json] = alternatives[0].get("words", []) if alternatives else []
+    return transcript_of(words, float(body.get("metadata", {}).get("duration") or 0))
+
+
+def transcript_of(words: Sequence[Json], seconds: float) -> Transcript:
+    """The turns of one channel's words, each with its `start` and `end`, its `speaker` number
+    and its `punctuated_word` or `word`, as Deepgram and the local model give them: a new turn
+    when the speaker changes, or after a sentence that ends `TURN_SECONDS` or more into the
+    turn."""
     numbers: dict[int, str] = {}
     turns: list[Turn] = []
     end = 0.0
@@ -219,7 +228,6 @@ def transcript_from(body: Json) -> Transcript:
         else:
             turns.append(Turn(at, speaker, text))
         end = float(word.get("end", at))
-    seconds = float(body.get("metadata", {}).get("duration") or 0)
     return Transcript(tuple(turns), seconds)
 
 
@@ -228,6 +236,10 @@ def _ended(turn: Turn, end: float) -> bool:
 
 
 # Shown to the model and, on a failed step, to the user: Deepgram is "Atlas's transcription".
+UNREADABLE = (
+    "Atlas couldn't hear this file's audio: it may be damaged, or not a recording it reads. Ask"
+    " the user for an MP3, M4A or WAV of it."
+)
 _NO_ANSWER = (
     "Atlas's transcription didn't answer, so Atlas couldn't listen to the recording. "
     "Try again soon."
@@ -242,10 +254,7 @@ def _refusal(status: int) -> str:
                 " fixed on Atlas's server. Tell the user that's on Atlas's side."
             )
         case 400 | 413 | 415:
-            return (
-                "Atlas couldn't hear this file's audio: it may be damaged, or not a recording"
-                " it reads. Ask the user for an MP3, M4A or WAV of it."
-            )
+            return UNREADABLE
         case 429:
             return "Atlas's transcription is busy listening to other audio. Try again in a minute."
         case _:

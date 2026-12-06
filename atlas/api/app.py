@@ -90,7 +90,7 @@ from atlas.tools.action_evidence import inspect_action
 from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
-from atlas.voice.local_meeting_stt import ParakeetMeetings
+from atlas.voice.local_meeting_stt import ParakeetFiles, ParakeetMeetings
 from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscriber
 from atlas.voice.stt import SpeechToText
 from atlas.your_voice.learn import YourVoice
@@ -160,7 +160,7 @@ def create_app(
         followers,
         desk,
         paid,
-        transcriber or deepgram_from_config(),
+        transcriber or _file_stt(),
         routine_control,
         one_offs,
     )
@@ -214,6 +214,15 @@ def _meeting_stt() -> MeetingTranscriber:
     if not isinstance(chosen, LocalModel):
         return DeepgramMeetings()
     return ParakeetMeetings(chosen, lambda: local_models.ENGINE.fetch(chosen, SPEAKER_LABELS))
+
+
+def _file_stt() -> Transcriber | None:
+    """A recording or video the user sends in chat heard by the speech model they chose, as
+    Dictate, Compose and meetings are; None when they chose Deepgram and the server has no key."""
+    chosen = speech_model()
+    if isinstance(chosen, LocalModel):
+        return ParakeetFiles(chosen)
+    return deepgram_from_config()
 
 
 def _side_work(

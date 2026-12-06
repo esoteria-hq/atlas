@@ -112,8 +112,9 @@ async def _read(
 
 
 async def transcript(file: MessageFile, context: ToolContext) -> KeptTranscript | str:
-    """A recording's or a video's transcript: the one kept with it, else heard now (a video's
-    sound, by Deepgram, which takes the video as it is) and kept; or why it can't be heard."""
+    """A recording's or a video's transcript: the one kept with it, else heard now by the
+    speech model the user chose (a video's sound: it takes the video as it is) and kept; or why
+    it can't be heard."""
     kept_one = message_files.transcript_of(context.database, file)
     if kept_one is not None:
         return kept_one
