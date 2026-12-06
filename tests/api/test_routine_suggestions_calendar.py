@@ -70,6 +70,25 @@ def test_meetings_days_past_the_briefs_window_earn_week_ahead(
     )
 
 
+def test_a_guest_with_no_rolodex_page_goes_by_the_name_their_calendar_gives(
+    rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock
+) -> None:
+    fake_google.calendar(MAYA).add(
+        meeting(clock, "e1", "Lumen intro", 3, "Noor Haddad <noor@lumen.example>"),
+        meeting(clock, "e2", "Harbor demo", 4, "Theo Brandt <theo@harbor.example>"),
+        meeting(clock, "e3", "Partner call", 6, "jo@fieldline.example"),
+        meeting(clock, "e4", "Team sync", 2, "Ana Ito <ana@northwind.io>"),
+    )
+
+    assert offered(rpc)["week-ahead"] == (
+        "You have 3 meetings with people outside your company in the next 7 days, the first with"
+        " Noor Haddad on Monday at 3 pm (Lumen intro), then Theo Brandt and jo@fieldline.example."
+    ), "an address only for a guest whose calendar gives no name"
+    assert offered(rpc)["manager-one-on-one-prep"] == (
+        "You have a one-on-one with Ana Ito from your company this week (Team sync)."
+    )
+
+
 def test_a_quiet_week_on_the_calendar_offers_no_week_ahead(
     rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
