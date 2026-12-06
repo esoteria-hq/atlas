@@ -2,15 +2,19 @@
 euros, open invoices, two of them late) and a scripted QuickBooks (its company in dollars, unpaid
 invoices, this month's profit and loss), no live accounts and no model. `fixture connect` connects
 both as the user would (Stripe's restricted key, QuickBooks' sign-in); `fixture stripe-down` and
-`fixture stripe-up` take Stripe away and bring it back, for an app that doesn't answer."""
+`fixture stripe-up` take Stripe away and bring it back, for an app that doesn't answer;
+`fixture stripe-slow` has Stripe answer each request 8 s late (`stripe-up` ends it), so the
+picture's placeholders stay long enough to be focused."""
 
 import argparse
+import asyncio
 import logging
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -37,8 +41,18 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _stripe(now: datetime) -> FakeStripe:
-    stripe = FakeStripe(_now)
+class _SlowStripe(FakeStripe):
+    """The pretend Stripe, answering `late` seconds after each request."""
+
+    late = 0.0
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(self.late)
+        return await super().handle_async_request(request)
+
+
+def _stripe(now: datetime) -> _SlowStripe:
+    stripe = _SlowStripe(_now)
     stripe.add_account(STRIPE_ACCOUNT)
     stripe.add_key(STRIPE_KEY, STRIPE_ACCOUNT.id)
     stripe.set_balance(
@@ -113,7 +127,9 @@ def app_factory() -> FastAPI:
             case "stripe-down":
                 stripe.down = True
             case "stripe-up":
-                stripe.down = False
+                stripe.down, stripe.late = False, 0.0
+            case "stripe-slow":
+                stripe.late = 8.0
             case "reads":
                 return JSONResponse(
                     {

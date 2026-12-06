@@ -104,7 +104,7 @@ export async function scenarioFixture({ state, args, token, fail }) {
 // The fixtures whose controls are their own: first-discovery's, or the named scenarios of
 // live-crm, live-briefs, live-suggestions, two-macs, rolodex (whose `connect` is
 // first-discovery's), switched-off-computer (`wake [seconds]`), hosted-mcp (`sign-out`,
-// `sign-in`, `change-tool`) and money-apps (`connect`, `stripe-down`, `stripe-up`, `reads`).
+// `sign-in`, `change-tool`) and money-apps (`connect`, `stripe-down`, `stripe-slow`, `stripe-up`, `reads`).
 const NAMED = new Set([
   "first-discovery",
   "hosted-mcp",
