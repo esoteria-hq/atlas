@@ -322,6 +322,15 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     }
   });
 
+  it("can't start io_uring, which opens sockets where the filter never sees it", () => {
+    const ran = boxed(
+      `python3 -c 'import ctypes; libc = ctypes.CDLL(None, use_errno=True); print(libc.syscall(425, 1, ctypes.create_string_buffer(120)), ctypes.get_errno())'`,
+    );
+
+    expect(ran.stderr).toBe("");
+    expect(ran.stdout).toBe("-1 38\n");
+  });
+
   it("still reaches a local program over TCP, and runs children it talks to over a socket pair", async () => {
     const server = createServer((socket) => socket.end("LOCAL\n")).listen(0, "127.0.0.1");
     await once(server, "listening");
