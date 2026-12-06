@@ -9,7 +9,9 @@ sources file naming it untouched, and a sources file naming a module that isn't 
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from pathlib import Path
 from typing import TypeGuard
 
@@ -71,7 +73,16 @@ def _word_lines(module: Path) -> set[int]:
             source = ast.get_source_segment(text, node) or ""
             if " " in source or "\t" in source:
                 lines.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
-    return lines
+    return lines - _comment_lines(text)
+
+
+def _comment_lines(text: str) -> set[int]:
+    """The lines holding only a comment, such as one between the pieces of a split string."""
+    return {
+        token.start[0]
+        for token in tokenize.generate_tokens(io.StringIO(text).readline)
+        if token.type == tokenize.COMMENT and not token.line[: token.start[1]].strip()
+    }
 
 
 def _is_text(node: ast.AST) -> TypeGuard[ast.Constant | ast.JoinedStr]:
