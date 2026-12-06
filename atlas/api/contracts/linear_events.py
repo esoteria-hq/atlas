@@ -21,12 +21,15 @@ class LinearIssueEventData(BaseModel):
     subscriberIds: list[str] = Field(default_factory=list[str])
 
 
+type LinearIssueAction = Literal["create", "update", "remove"]
+
+
 class LinearIssueEvent(BaseModel):
     model_config = ConfigDict(extra="ignore")
     organizationId: str = Field(min_length=1, max_length=128)
     webhookTimestamp: int
     type: Literal["Issue"]
-    action: Literal["create", "update", "remove"]
+    action: LinearIssueAction
     data: LinearIssueEventData
 
 

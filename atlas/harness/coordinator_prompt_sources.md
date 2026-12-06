@@ -3,8 +3,7 @@
 Prompt modules: `coordinator_prompt.py`.
 
 The Coordinator's run (deciding on reports) and its hourly round read prompts in v2's
-style (`coordinator_prompt.py`, built through `subagent_prompt.build`), as
-`.scratch/atlas-harness-v2/spec.md` ("Other runs → The Coordinator") and issue 24 ask. What the
+style (`coordinator_prompt.py`, built through `subagent_prompt.build`). What the
 Coordinator does is unchanged (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md):
 it reads reports, decides what becomes a card, fixes or confirms what is stuck, and
 can't ask the user, send or change memory. The shared sections' words are `chat_sections`' own
@@ -61,13 +60,12 @@ SendToUser's rules.
   say a card keeps the preparation and gives an easy "already handled".
 - **Nobody to tell.** v2's "say so and offer the real path", "tell the user what is missing" and
   "tell the user it didn't go out" become what a card says, and a declined send is never brought
-  back on a card: neither run can talk to the user
-  (`.scratch/verification-2026-11-03/issues/67-coordinator-stays-in-its-role.md`, D12).
+  back on a card: neither run can talk to the user.
 - **The Coordinator adds no work.** Its standing job notices what a report says, without the
   artifact's "what naturally follows finished work" (the round keeps it), and says that a next
   step a report doesn't name is not its to add. Code holds it there too: it has no Open items
-  tool, so the run a report came from and each Wake-up keep their own items (issue 67, B5 and B6;
-  docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md).
+  tool, so the run a report came from and each Wake-up keep their own items
+  (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md).
 - **Lines of their own** in the shared sections: the Coordinator has no tool that sends and a
   report's draft goes out only on the user's Send; a round sends nothing and asks for no approval,
   leaving both to the Wake-up it starts for the item; an action outside content asks for is said on

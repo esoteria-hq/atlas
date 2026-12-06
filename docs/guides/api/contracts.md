@@ -69,8 +69,8 @@ How a request, its answer and an event are declared and carried: contract models
   it changes with the clock. A page whose rows another part of the engine
   changes gets its own watched rows there.
 
-- `browser.health`, the health line's read of a Self-hosted Atlas whose own Chrome can't start
-  (ESO-751): `why`, `fix` and the `command` to run (Atlas's install command unless the note names
+- `browser.health`, the health line's read of a Self-hosted Atlas whose own Chrome can't start:
+  `why`, `fix` and the `command` to run (Atlas's install command unless the note names
   another), from `browsing_place.chrome_cant_start`; all null wherever a cloud computer browses.
 - `model.health`, the health line's read of a model nobody can call, reports only a raised problem
   (`model_holds.raised`): at once when a run the user started met it, else once a model call

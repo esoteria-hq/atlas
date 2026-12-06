@@ -166,7 +166,7 @@ def _no_ids(value: bool) -> bool:
 
 
 class ImessageReadParams(BaseModel):
-    """One conversation, by its id from a search, or the rep's one-to-one with `person`: its
+    """One conversation, by its id from a search, or the user's one-to-one with `person`: its
     newest texts before `before` (ISO 8601; null: now), newest first; with `cursor` (a page's
     `next_cursor`), those older than the oldest text that page showed, to the nanosecond and then
     in Messages' own order, so none sent the same second is skipped."""
@@ -234,7 +234,7 @@ def _no_files(files: list[str]) -> bool:
 
 
 class ImessageSendParams(BaseModel):
-    """A text sent from Messages as the rep: into the conversation `chat_id` (a group, or a
+    """A text sent from Messages as the user: into the conversation `chat_id` (a group, or a
     one-to-one over the service it uses: iMessage, SMS or RCS), else to `to`'s handle over
     iMessage. The words go first (none when `text` is empty), then each of `files` as its own
     bubble, each a path `imessage.stage` gave; a path anywhere else is refused before anything

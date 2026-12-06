@@ -191,6 +191,7 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
             not payload.get("group")
             and isinstance(to, str)
             and bool(to.strip())
+            # With no conversation yet, the Mac may send it over SMS when iMessage can't reach them.
             and bool(payload.get("chat_id"))
             and not payload.get("asked_for")
             and payload.get("service") == "iMessage"
@@ -206,13 +207,13 @@ def app_input_clear(name: str, arguments: JsonObject, element: JsonObject | None
     an element whose words read as sending, paying, deleting or changing access (`element`, as the
     app's latest state named it)."""
     name = current_name(name)
-    if name == "DragInMacApp":
+    if name == "DragInComputerApp":
         return False
-    if name == "PressKeyInMacApp":
+    if name == "PressKeyInComputerApp":
         parts = str(arguments.get("key") or "").lower().replace("_", "").replace("-", "")
         pressed = frozenset(_KEY_NAMES.get(part, part) for part in parts.split("+"))
         return pressed not in _DELETES_FOR_GOOD
-    if name in {"ClickInMacApp", "PerformMacAppAction", "SetMacAppValue"}:
+    if name in {"ClickInComputerApp", "PerformComputerAppAction", "SetComputerAppValue"}:
         if element is None:
             return False
         words = " ".join(str(element.get(key) or "") for key in ("title", "description"))

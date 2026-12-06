@@ -19,7 +19,7 @@ type CardFileSource = Literal[
 
 
 class EmailReplyingTo(BaseModel):
-    """The email a reply answers, as its card shows it before the rep opens it whole."""
+    """The email a reply answers, as its card shows it before the user opens it whole."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -117,7 +117,7 @@ class EmailDraft(BaseModel):
 
 
 class EmailEdits(BaseModel):
-    """The rep's changes to an email card; a field left out stays as Atlas wrote it."""
+    """The user's changes to an email card; a field left out stays as Atlas wrote it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -156,7 +156,7 @@ class ThreadMessage(BaseModel):
 
 
 class ApprovalThreadResult(BaseModel):
-    """A reply card's thread, read from the rep's mailbox, oldest first."""
+    """A reply card's thread, read from the user's mailbox, oldest first."""
 
     model_config = ConfigDict(extra="forbid")
 

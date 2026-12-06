@@ -45,7 +45,7 @@ from atlas.api import contracts
 from atlas.api.card_decisions import ANOTHER_DECISION
 from atlas.api.contracts.account import AccountSignOutResult, AccountView
 from atlas.api.contracts.billing import BillingView
-from atlas.api.contracts.device import DeviceAsk
+from atlas.api.contracts.device import DeviceAsk, DeviceFrame
 from atlas.api.contracts.invite import InviteView
 from atlas.api.contracts.plan import PlanView
 from atlas.api.contracts.registry import DEVICE_METHODS, EVENTS, METHODS, PROFILE_EVENTS
@@ -165,6 +165,7 @@ _PRIMITIVES: dict[Any, str] = {
 
 def render() -> str:
     guards = Guards(_GUARDED)
+    desktop_sends = _desktop_sends()
     sections = [HEADER, guards.imports()]
     constants: dict[str, str] = {}
     for info in sorted(pkgutil.iter_modules(contracts.__path__), key=lambda m: m.name):
@@ -177,7 +178,7 @@ def render() -> str:
                     f"{module.__name__}; name one of them for its own module"
                 )
             constants[constant.name] = module.__name__
-        declarations = [_declare(value) for value in exports]
+        declarations = [declare(value, desktop_sends=value in desktop_sends) for value in exports]
         if declarations:
             sections.append(_module_doc(module))
             sections.extend(declarations)
@@ -400,13 +401,14 @@ def _card_constants() -> list[str]:
         _alias("CardFamily", _ts(Family.__value__), _members(Family.__value__)),
         "/** The facts about a card kind that the app reads (atlas.card_kinds): its family,"
         " whether its yes messages someone, whether what it adds stays on the user's own"
-        " things, whether it launches a campaign, and the providers whose connection it acts"
-        " through. */",
+        " things, whether it launches a campaign, whether it carries out an app's own action,"
+        " and the providers whose connection it acts through. */",
         "export interface CardKindFacts {",
         "  family: CardFamily;",
         "  messagesSomeone: boolean;",
         "  staysWithTheUser: boolean;",
         "  launchesCampaign: boolean;",
+        "  publishes: boolean;",
         "  accountProviders: readonly string[];",
         "}\n",
         "/** Each card kind's facts (atlas.card_kinds). */",
@@ -508,7 +510,12 @@ def _own_constants(module: types.ModuleType) -> dict[str, str | None]:
     return found
 
 
-def _declare(value: Any) -> str:
+def declare(value: Any, *, desktop_sends: bool = False) -> str:
+    """A constant's value, an alias's type, or a model's interface. A set of words with a default,
+    named or written out, is optional in what the desktop sends the engine (`desktop_sends`), which
+    may leave it out, and there in anything else, which pydantic writes in full, unless `exclude_if`
+    leaves it out; a tag, a set of one word, is always there, since a union tells its members apart
+    by it. Any other field with a default is optional."""
     if isinstance(value, _Constant):
         return "\n".join(
             [*_doc(value.doc), f"export const {value.name} = {_literal(value.value)};\n"]
@@ -522,15 +529,54 @@ def _declare(value: Any) -> str:
         )
     lines = [*_doc(model.__doc__), f"export interface {model.__name__} {{"]
     for name, field in model.model_fields.items():
-        tag = get_origin(field.annotation) is Literal
-        optional = (
-            field.default is not PydanticUndefined or field.default_factory is not None
-        ) and not tag
+        words = _words(field.annotation)
+        defaulted = field.default is not PydanticUndefined or field.default_factory is not None
+        written = bool(words) and not desktop_sends and field.exclude_if is None
+        optional = defaulted and len(words) != 1 and not written
         wire_name = field.serialization_alias or field.alias or name
         lines.extend(_doc(field.description, "  "))
         lines.extend(_field(_key(wire_name) + ("?" if optional else ""), field.annotation))
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def _words(annotation: Any) -> tuple[Any, ...]:
+    """The words a set of words holds, named (`type X = Literal[...]`) or written out; () for any
+    other type."""
+    if isinstance(annotation, TypeAliasType):
+        return _words(annotation.__value__)
+    return get_args(annotation) if get_origin(annotation) is Literal else ()
+
+
+def _desktop_sends() -> set[type[BaseModel]]:
+    """The models the desktop sends the engine: its requests, a method's params, its device
+    line's frames and a device method's answer, and every model they hold."""
+    return _reached(
+        RpcRequest,
+        DeviceFrame,
+        *(method.params for method in METHODS.values()),
+        *(method.result for method in DEVICE_METHODS.values()),
+    )
+
+
+def _reached(*roots: Any) -> set[type[BaseModel]]:
+    """The models `roots` are or hold, however deep."""
+    models: set[type[BaseModel]] = set()
+    seen: set[int] = set()
+    todo = list(roots)
+    while todo:
+        annotation = todo.pop()
+        if id(annotation) in seen:
+            continue
+        seen.add(id(annotation))
+        if isinstance(annotation, TypeAliasType):
+            todo.append(annotation.__value__)
+        elif isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            models.add(annotation)
+            todo.extend(field.annotation for field in annotation.model_fields.values())
+        else:
+            todo.extend(get_args(annotation))
+    return models
 
 
 def _field(name: str, annotation: Any) -> list[str]:
@@ -540,10 +586,6 @@ def _field(name: str, annotation: Any) -> list[str]:
         return [line]
     if ts.startswith("(") and ts.endswith(")[]"):
         return [f"  {name}: (", *(f"    | {member}" for member in ts[1:-3].split(" | ")), "  )[];"]
-    if members := _members(annotation):
-        lines = [f"  {name}:", *(f"    | {member}" for member in members)]
-        lines[-1] += ";"
-        return lines
     return [line]
 
 
@@ -615,6 +657,7 @@ def _kind_facts() -> list[str]:
             f"    messagesSomeone: {_literal(each.messages_someone)},",
             f"    staysWithTheUser: {_literal(each.stays_with_the_user)},",
             f"    launchesCampaign: {_literal(each.launches_campaign)},",
+            f"    publishes: {_literal(each.publishes)},",
             f"    accountProviders: [{providers}],",
             "  },",
         ]

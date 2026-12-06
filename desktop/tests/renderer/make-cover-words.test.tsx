@@ -144,7 +144,7 @@ describe("a cover", () => {
   });
 });
 
-describe("a cover whose read Atlas never answered (ESO-188)", () => {
+describe("a cover whose read Atlas never answered", () => {
   function failingFirst(failure: () => Error, times: number, text: string) {
     const { sources: base } = fakeSources({}, false, { f1: text });
     const reads: string[] = [];

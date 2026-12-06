@@ -17,7 +17,7 @@ export interface LoginItems {
 
 export interface OpenAtLogin {
   /** Switches it on, the first time an installed Atlas starts here; after that, never. */
-  setDefaultOnce(): void;
+  setDefaultOnce(): Promise<void>;
   /** Whether Atlas opens at login; null where it can't (development, a test profile). */
   read(): boolean | null;
   /** Turns it on or off: what it is now, or null where it can't. */
@@ -43,8 +43,8 @@ export function openAtLogin(ports: {
     return read();
   };
   return {
-    setDefaultOnce: () => {
-      if (!installed || readOpenAtLoginSet(statePath)) return;
+    setDefaultOnce: async () => {
+      if (!installed || (await readOpenAtLoginSet(statePath))) return;
       set(true);
       writeOpenAtLoginSet(statePath);
     },

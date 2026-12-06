@@ -38,7 +38,7 @@ type SettingAsked = Literal["with_key", "after_key", "before_sign_in"]
 
 
 class KeyHelp(BaseModel):
-    """Where the rep finds a key connector's key."""
+    """Where the user finds a key connector's key."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -213,19 +213,21 @@ class OwnAppTokenView(BaseModel):
     kind: Literal["token"]
 
 
+type OwnAppOffer = Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")]
+
+
 class SignInConnectorView(_ConnectorTile):
     """A connector the user signs in to, a tile on the Connectors page."""
 
     id: Provider
     connects_by: Literal["sign_in"]
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = Field(
+    own_app: OwnAppOffer | None = Field(
         default=None,
         description=(
-            "The user's own app, where this Atlas offers one; null where it signs in "
-            "through Esoteria's hosted app or offers none. `offered` turns true once a "
-            "client is saved, or at once through Esoteria's desktop app (`built_in`); an "
-            "app whose token is pasted leaves it false, as each token is a connection of "
-            "its own."
+            "The user's own app, where this Atlas offers one; null where it signs in through "
+            "Esoteria's hosted app or offers none. `offered` turns true once a client is saved, "
+            "or at once through Esoteria's desktop app (`built_in`); an app whose token is "
+            "pasted leaves it false, as each token is a connection of its own."
         ),
     )
 
@@ -250,7 +252,7 @@ class SignInOrKeyConnectorView(_ConnectorTile):
 
     id: SignInOrKeyProvider
     connects_by: Literal["sign_in_or_key"]
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
+    own_app: OwnAppOffer | None = None
 
 
 # One connector, a tile on the Connectors page: its id is a provider of the kind it connects by.
@@ -317,3 +319,46 @@ class OwnAppConnectResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     connection: ConnectionView
+
+
+# The key file's name for each ID of Esoteria's desktop apps (`BuiltInApp`'s `client_id` and
+# `client_secret`), as the signed Mac app carries them and the installer writes them.
+type BuiltInAppKey = Literal[
+    "GOOGLE_DESKTOP_CLIENT_ID",
+    "GOOGLE_DESKTOP_CLIENT_SECRET",
+    "MS_DESKTOP_CLIENT_ID",
+    "SLACK_DESKTOP_CLIENT_ID",
+    "LINEAR_DESKTOP_CLIENT_ID",
+    "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
+]
+
+
+class BuiltInAppId(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: BuiltInAppKey
+    value: str = Field(
+        min_length=1,
+        max_length=500,
+        pattern=r"^[A-Za-z0-9._~-]+$",
+        repr=False,
+        description=(
+            "Only what a shell reading the key file takes as written, as the installer keeps it."
+        ),
+    )
+
+
+class BuiltInAppsOfferParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    apps: list[BuiltInAppId] = Field(max_length=6)
+
+
+class BuiltInAppsOfferResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kept: list[BuiltInAppKey] = Field(
+        description=(
+            "The names this Atlas kept: those neither its environment nor its key file held before."
+        )
+    )

@@ -77,11 +77,29 @@ class RolodexChangedPayload(BaseModel):
 
 
 class OpenDeal(BaseModel):
-    """An open deal's amount, in its own currency."""
+    """An open deal: amount in its own currency, stage, close and when anyone on it was in touch."""
 
     model_config = ConfigDict(extra="forbid")
+    name: str = Field(
+        description=(
+            "Its name in its company's deals: the company and this name are the deal, however "
+            "many people's rows carry it."
+        )
+    )
     amount: float
     currency: str
+    stage: str
+    close: str | None = Field(
+        description=(
+            "The day it is expected to close (YYYY-MM-DD); None when the CRM or page names none."
+        ),
+    )
+    last_touch: str | None = Field(
+        description=(
+            "The latest last touch among its people, or everyone at its company when it names no "
+            "one (YYYY-MM-DD); None when none of them was ever in touch."
+        )
+    )
 
 
 class PageLink(BaseModel):
@@ -299,12 +317,13 @@ class PageOwed(BaseModel):
     )
 
 
+type WhoseMove = Literal["user", "them", "none"]
+
+
 class PageStanding(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    move: Literal["user", "them", "none"] = Field(
-        description=(
-            "Whose move it is: the user's, theirs, or nobody's (where things simply stand)."
-        )
+    move: WhoseMove = Field(
+        description="Whose move it is: the user's, theirs, or nobody's (where things simply stand)."
     )
     text: str
 

@@ -1,7 +1,7 @@
 """What Atlas suggests the user ask on a page: the page as it asks (`page.suggest`), with its
 subject when it is one thing, and each suggestion's icon, the few words said over the window and
-the whole question it asks; and what the user was shown and picked of them, by the place they
-were shown in (`suggestion.shown`, `suggestion.picked`)."""
+the whole question it asks; and what the user was shown and picked of them, by the place they were
+shown in (`suggestion.shown`, `suggestion.picked`)."""
 
 from typing import Annotated, Literal
 

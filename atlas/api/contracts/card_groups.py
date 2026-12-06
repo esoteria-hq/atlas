@@ -32,6 +32,9 @@ class GroupMember(BaseModel):
     expected_revision: int = Field(default=1, ge=1)
 
 
+type GroupDecision = Literal["approve", "dismiss"]
+
+
 class ApprovalDecideAllParams(BaseModel):
     """The user's one press on a card group's Allow all (or Send all) or Deny all (or Dismiss
     all). Only a press: there is no spoken "approve all"."""
@@ -43,14 +46,14 @@ class ApprovalDecideAllParams(BaseModel):
         max_length=50,
         description="The group's cards as the window showed them, at least two, all of one group.",
     )
-    decision: Literal["approve", "dismiss"]
+    decision: GroupDecision
     decision_id: str | None = Field(
         default=None,
         min_length=1,
         max_length=64,
         description=(
-            "Each card's decision is kept under this identity and the card's id, so a "
-            "press sent again decides nothing twice."
+            "Each card's decision is kept under this identity and the card's id, so a press sent "
+            "again decides nothing twice."
         ),
     )
 

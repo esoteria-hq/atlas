@@ -4,7 +4,7 @@ import type { Connector } from "../../src/renderer/api/connectors";
 import type { Need } from "../../src/renderer/api/needs";
 import type { TrailRecord } from "../../src/renderer/api/trail";
 import { screen } from "@testing-library/react";
-import { AREAS } from "../../src/renderer/app/work/areas";
+import { type AreaId, AREAS } from "../../src/renderer/app/work/areas";
 import { waitingPart } from "../../src/renderer/store/approvals";
 import { FakeEngine } from "./fake-engine";
 import { engineSkill } from "./fake-skills";
@@ -103,8 +103,10 @@ export async function open(
   return opened;
 }
 
-export const quiet = (id: string, evidence: string) => ({
+/** A routine suggestion as the engine sends one, with `evidence`, in `area`. */
+export const quiet = (id: string, evidence: string, area: AreaId = "sales") => ({
   id,
+  area,
   name: id,
   what: "Finds the open deals with no word from the buyer in two weeks.",
   cadence: "every Monday",

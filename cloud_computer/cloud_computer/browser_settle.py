@@ -254,7 +254,7 @@ def operating(operation: Operation) -> Generator[None]:
 async def settled(until: Callable[[], bool] = lambda: False) -> None:
     """Wait for the page to settle after the input just sent, or until `until` holds, inside the
     running action (before its new-tab watch looks for what the input opened); nothing outside
-    one."""
+    one. Never raises but on cancellation; a page that won't settle is read as it stands."""
     operation = _OPERATION.get()
     if operation is not None:
         await operation.settle(until)

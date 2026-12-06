@@ -16,10 +16,11 @@ The memory page's reads and changes: `memory.overview`, `memory.files`, Recently
   with its title, Compose, or a routine as `reader`; a line the memory upkeep learned from an
   email the user sent, `email` with its subject as `title` and whom it went to as `to`, and one
   from a Slack message the user wrote, `slack` with its `channel` (`#deals`) or whom its DM is
-  with as `to`, and one from what the user wrote on their Mac, read in a Glance, `glance` with the
-  app as `channel` and the window's title as `title` ("From what you wrote on your Mac in
-  WhatsApp" on What Atlas did), from the record's daily line, so it outlives the Glance,
-  `memory_origin.py`); Facts' dropped lines are the log's too.
+  with as `to`, and one from what the user wrote on their computer, read in a Glance, `glance`
+  with the app as `channel` and the window's title as `title` ("From what you wrote on your Mac in
+  WhatsApp" on What Atlas did), from the record's daily line, so it outlives the Glance, and as
+  `computer` the one the Glance was taken on (Mac, PC or computer), once it is gone the one whose
+  app records Glances, `memory_origin.py`); Facts' dropped lines are the log's too.
   Recently learned is the daily files' learnings in memory or once in it (never one still heard
   or dismissed; `key` the learning id, `said` the user's words, `file` where the line pointing to
   it lives now, its source from the memory log's record naming it), then the log's writes from
@@ -38,7 +39,7 @@ The memory page's reads and changes: `memory.overview`, `memory.files`, Recently
   `text`, which names it in every change, and as `shown`, said to the user (`to_shown`;
   `memory.addressing.as_you`; `docs/adr/2026-11-03-memory-is-stored-about-the-user-and-shown-as-you.md`); What Atlas did's memory
   records show it the same way. Your voice's lines are shown as written.
-  `memory.files.archived` is the complete current archive across both files, newest moved first,
+  `memory.files`'s `archived` is the complete current archive across both files, newest moved first,
   with each line's original page file, source, time, `moved_at` and version-fenced `undo`. It is
   null when unreadable, never an assumed empty list. The desktop's Archived memory section uses
   it for Restore and Forget; Recently learned offers Forget even when `file` is null.

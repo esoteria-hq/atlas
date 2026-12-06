@@ -12,6 +12,7 @@ from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.worth import Worth
 from atlas.store.card_dismissals import DismissReason
+from atlas.work_areas import WorkArea
 
 # What a record is: something Atlas made (a brief, a file), did (a card that went, an answer, a
 # run) or learned (a memory, a Rolodex fact).
@@ -97,7 +98,7 @@ class TrailRun(BaseModel):
 
 
 class TrailSent(BaseModel):
-    """What went out, exactly as the rep approved it: who to, the subject, the words (an email's
+    """What went out, exactly as the user approved it: who to, the subject, the words (an email's
     body, a message's text, a CRM change's fields), or an answer's words."""
 
     model_config = ConfigDict(extra="forbid")
@@ -113,6 +114,9 @@ class TrailOpens(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str
     app: str
+
+
+type TrailLive = Literal["writing", "paused"]
 
 
 class TrailRecord(BaseModel):
@@ -148,9 +152,7 @@ class TrailRecord(BaseModel):
     text: str
     detail: str | None
     origin: str | None
-    live: Literal["writing", "paused"] | None = Field(
-        description="A brief being written now, or waiting partway."
-    )
+    live: TrailLive | None = Field(description="A brief being written now, or waiting partway.")
     link: TrailLink | None
     out: bool
     by: TrailBy | None
@@ -168,13 +170,16 @@ class TrailRecord(BaseModel):
     yes_word: str | None = Field(
         default=None,
         description=(
-            'The yes word a decided card\'s yes said ("Accept", "Cancel meeting"), which '
-            "its Result says gone through; null where the Trail doesn't know it, and for "
-            "anything but a card."
+            'The yes word a decided card\'s yes said ("Accept", "Cancel meeting"), which its '
+            "Result says gone through; null where the Trail doesn't know it, and for anything "
+            "but a card."
         ),
     )
     undo: TrailUndo | None = Field(
         default=None, description="Its Undo (trail.undo); null for a record with none."
+    )
+    area: WorkArea | None = Field(
+        default=None, description="The work area of the chat it was done or made in; null for none."
     )
 
 
@@ -202,7 +207,7 @@ class TrailCounts(BaseModel):
 
 
 class TrailToday(BaseModel):
-    """What Atlas did and made today, in the rep's day."""
+    """What Atlas did and made today, in the user's day."""
 
     model_config = ConfigDict(extra="forbid")
     did: int
@@ -235,7 +240,7 @@ class TrailListResult(BaseModel):
 
 
 class TrailReadParams(Keyed):
-    """The rows the rep has now seen, by id."""
+    """The rows the user has now seen, by id."""
 
     model_config = ConfigDict(extra="forbid")
     ids: list[str] = Field(min_length=1, max_length=500)
@@ -368,15 +373,17 @@ class TrailDismissReasonResult(BaseModel):
     accepted: bool
 
 
+type TrailBroughtBack = Literal["card", "check"]
+
+
 class TrailBringBackResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     accepted: bool
-    brought: Literal["card", "check"] = Field(
+    brought: TrailBroughtBack = Field(
         default="card",
         description=(
-            "What came back: the card itself, or, for a card whose work was stopped and "
-            "said nothing (an expired question, a stuck or asking card's Dismiss), its "
-            "Open item's check running now, which brings a fresh card only if Atlas still "
-            "needs the user."
+            "What came back: the card itself, or, for a card whose work was stopped and said "
+            "nothing (an expired question, a stuck or asking card's Dismiss), its Open item's "
+            "check running now, which brings a fresh card only if Atlas still needs the user."
         ),
     )

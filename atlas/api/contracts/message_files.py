@@ -1,4 +1,4 @@
-"""Files the rep sends with a chat message, sent over the socket in chunks before it goes.
+"""Files the user sends with a chat message, sent over the socket in chunks before it goes.
 
 The side pane reads them back: their bytes, words and sheets.
 """
@@ -9,7 +9,7 @@ from atlas.api.contracts.request_keys import Keyed
 
 
 class MessageFileView(BaseModel):
-    """A file on one of the rep's messages, as the session shows it."""
+    """A file on one of the user's messages, as the session shows it."""
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     id: str
@@ -73,7 +73,7 @@ class MessageFileFinishResult(BaseModel):
 
 
 class MessageFileRemoveParams(Keyed):
-    """A file sent for a card's waiting question, taken back before the rep answers: refused
+    """A file sent for a card's waiting question, taken back before the user answers: refused
     once that question is no longer the one waiting."""
 
     model_config = ConfigDict(extra="forbid")
@@ -92,7 +92,7 @@ class MessageFileRemoveResult(BaseModel):
 
 
 class MessageFileParams(BaseModel):
-    """A file the rep sent in `session_id`, whose words, sheets or picture the side pane reads.
+    """A file the user sent in `session_id`, whose words, sheets or picture the side pane reads.
 
     Sent with a message, or with an answer to the question of the session's task; refused for one
     not sent there.
@@ -104,7 +104,7 @@ class MessageFileParams(BaseModel):
 
 
 class MessageFileReadParams(MessageFileParams):
-    """A file the rep sent in `session_id`, read back a chunk (at most 1 MiB) at `offset`: to
+    """A file the user sent in `session_id`, read back a chunk (at most 1 MiB) at `offset`: to
     show a picture they sent in the chat, or play a recording."""
 
     offset: int = Field(default=0, ge=0)

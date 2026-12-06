@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from atlas.api.contracts.compose import OnScreen
-from atlas.api.contracts.meetings import AnsweredAsk, Wire
+from atlas.api.contracts.meetings import AnsweredAsk, AnswerStatus, Wire
 from atlas.api.contracts.request_keys import Keyed
 
 type PageAskKind = Literal["person", "document", "rolodex"]
@@ -32,7 +32,7 @@ class PageAskParams(Keyed, PageParams):
 
 class PageAnswerResult(Wire):
     text: str
-    status: Literal["complete", "streaming"] = "complete"
+    status: AnswerStatus = "complete"
     session_id: str | None = None
     task_id: str | None = None
 

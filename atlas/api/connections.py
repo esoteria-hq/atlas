@@ -21,9 +21,10 @@ from atlas.api.sign_ins import SignIns
 from atlas.config import finance_switched_on, forget_calendar_timezone
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.figma import AUTHORING_NOTICE
+from atlas.integrations.mcp_sign_in import forget_registrations
 from atlas.integrations.oauth import OAuthError
 from atlas.integrations.providers import Providers, products
-from atlas.integrations.tokens import delete_tokens
+from atlas.integrations.tokens import CredentialsShut, delete_tokens
 from atlas.store.connections import (
     Connection,
     delete_connection,
@@ -90,10 +91,13 @@ async def remove_connection(
     before_sign_out: Callable[[str], Awaitable[None]] | None = None,
 ) -> None:
     """Sign Atlas out at the provider where it can, its tokens refreshed first when they have
-    run out, then forget the connection and its tokens or key. The connection goes even when the
-    provider can't be reached or refuses, the refresh included. `before_sign_out` runs while the
-    sign-in still works (the app's notices stopped at the app). Raises NoSuchConnection, for an
-    Atlas-supplied one too."""
+    run out, then forget the connection and its tokens or key, and with its last connection the
+    provider's sign-in registration (a custom app's goes with each, in api.custom_mcp), so a
+    registration this Vault key can't open never blocks connecting again. The connection goes
+    even when the provider can't be reached or refuses, the refresh included, and when its
+    sign-in won't open with this Vault key. `before_sign_out` runs while the sign-in still works
+    (the app's notices stopped at the app). Raises NoSuchConnection, for an Atlas-supplied one
+    too."""
     connection = find_connection(database, connection_id)
     if connection is None or connection.atlas_supplied:
         raise NoSuchConnection(f"No connection {connection_id!r}.")
@@ -109,6 +113,10 @@ async def remove_connection(
             logger.warning("%s refused to sign Atlas out: %s", connection.in_logs, refused.error)
         except httpx.HTTPError as error:
             logger.warning("signing out of %s failed: %s", connection.in_logs, error)
+        except CredentialsShut:
+            logger.warning(
+                "couldn't sign Atlas out of %s: its sign-in won't open", connection.in_logs
+            )
     if connection.provider == "linear":
         from atlas.integrations.linear_events import remove_connection as remove_event_bindings
 
@@ -137,4 +145,8 @@ async def remove_connection(
         messaging_bindings.remove(connection.id)
     delete_tokens(connection.id)
     delete_connection(database, connection.id)
+    if not connection.custom and not any(
+        each.provider == connection.provider for each in list_connections(database)
+    ):
+        forget_registrations(connection.provider)
     logger.info("removed %s", connection.in_logs)

@@ -1,69 +1,8 @@
 # cloud_computer/: the user's task-owned computer service
 
-The rules every change to the service keeps, a checklist for a new route, then a map: one line
-per topic, naming the file that holds its detail. Read the rules before you touch the service,
-and open the topic's file before you change that topic.
-
-## The project
-
-- The browser driver's modules use browser-use as a driver, never an agent.
-- Check this project with `uv run ruff format --check .`, `ruff check`, `pyright`, `lint-imports`
-  and `pytest` in `cloud_computer/`; `scripts/check cloud-computer` runs them all. What runs on
-  the machine itself is checked by `infra/cloud-computer/conformance/in-docker.sh` (CI's
-  `cloud-computer` workflow).
-- Tests use local pages and real headless Chrome on isolated task profiles. Externally controlled
-  fixture changes use one acknowledged handler per scenario: an acknowledgment must follow every
-  state change that scenario requires. The budgets and fault cases the fixtures keep:
-  `docs/guides/cloud-computer/checks.md`.
-
-## Requests and routes
-
-- WebSockets pass by `answer_hiding.py`, the outermost middleware, which replaces every held value
-  in each JSON answer over HTTP only, so a socket hides any held value itself: no check.
-- Session/task identity and execution epoch travel together. Claims and persistent lease fences
-  reject superseded, stopped and deleted work. Route authorization precedes resource allocation.
-
-## Privacy and limits
-
-- The credential check (`credentials.py`, `docs/guides/cloud-computer/private-fill.md`): raw
-  credentials and screenshots never enter logs or model history. A picture the check passes is
-  returned to the caller (`/browser/picture`). No check holds new code to it.
-- LinkedIn pacing and daily limits remain per user; background work cannot acquire chat-only
-  permissions through delegation.
-
-## A new route's checklist
-
-In order: the steps only review holds. The tests name any other piece a new route leaves out.
-
-1. A model the engine parses by hand gets one full answer in `wire_examples.py`: no check asks a
-   new model for one.
-2. Its line in `routes.py` uses `_reads` for a browser route that never types, clicks, presses or
-   submits, `_acts` or `_browser` for input.
-3. What it returns from a page rechecks protection after capture before returning it, as DOM
-   results, ordinary pictures and action evidence do
-   (`docs/guides/cloud-computer/private-fill.md`); recordings, which check each frame before
-   and after it (`docs/guides/cloud-computer/home-folder.md`), and the Screen stream are not
-   among them: no check.
-4. An input whose outcome the service can't be sure of answers uncertain and is never replayed, as
-   clicks, commands, reconnects and dialogs do (their topic files): no check.
-5. Its tests (on local pages and real headless Chrome for a browser route), then
-   `scripts/check cloud-computer`.
-
-## Where it is written down
-
-Current behavior: `docs/specs/2026-10-10-atlas-task-runtime.md`. Architecture decisions:
-`docs/adr/2026-10-10-tasks-own-cloud-browsers-and-displays.md`,
-`docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md` (superseding
-`docs/adr/2026-10-10-site-sign-ins-are-explicit-private-selections.md`), and
-`docs/adr/2026-10-10-native-apps-use-task-private-display-capabilities.md`. Linux
-provisioning/conformance lives in `infra/cloud-computer/`. AWS live acceptance remains a separate
-authorized run.
+A map of this area's topic files.
 
 ## Map
-
-Each topic's detail, moved from this guide. A module's topic is the file that names it:
-`rg -l '<module>' docs/guides/cloud-computer` finds it. A module found in none has no detail
-beyond its own docstring.
 
 - `docs/guides/cloud-computer/checks.md`: the service's checks and tests: the project's
   boundary, the commands, local pages and real Chrome, and the budgets and fault cases its

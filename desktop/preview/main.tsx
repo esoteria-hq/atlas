@@ -64,9 +64,9 @@ createRoot(root).render(
   </StrictMode>,
 );
 
-/** The acting-starter scene (FIX-SPEC-AREAS fix round, item 9): opens Sales and presses the tile
- * of a start that acts in HubSpot, as the user would. Against the preview's fake engine; nothing is
- * sent, and the press only fills the box (S-6): Return is never pressed. */
+/** The acting-starter scene: opens Sales and presses the tile of a start that acts in HubSpot, as
+ * the user would. Against the preview's fake engine; nothing is sent, and the press only fills the
+ * box: Return is never pressed. */
 async function seedActingStarter(): Promise<void> {
   const find = async (pick: () => HTMLElement | undefined): Promise<HTMLElement | null> => {
     for (let tries = 0; tries < 100; tries += 1) {

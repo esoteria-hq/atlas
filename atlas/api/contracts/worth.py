@@ -14,7 +14,7 @@ type ProductivityCategory = Literal["grow", "save", "answer"]
 
 
 class Worth(BaseModel):
-    """What some work is worth: the open deal it reaches, or the rep's own figure ("You said").
+    """What some work is worth: the open deal it reaches, or the user's own figure ("You said").
 
     A figure in its book and its own currency; a client never adds it to one in another."""
 

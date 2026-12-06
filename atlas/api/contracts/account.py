@@ -1,4 +1,4 @@
-"""The rep's Account as the gateway answers it, not the engine: `GET /account`, and signing its
+"""The user's Account as the gateway answers it, not the engine: `GET /account`, and signing its
 Devices out (`POST /account/devices/<id>/sign-out`, `POST /account/sign-out-others`, `POST
 /account/sign-out` for the Device asking); and the desktop app's own key, traded for the one-time
 code its sign-in through the browser brought back (`POST /desktop/token`)."""

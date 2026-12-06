@@ -59,7 +59,7 @@ type SlackMembershipChange = Literal[
 
 
 class SlackMembershipEvent(BaseModel):
-    """The rep joined or left a conversation, or opened a DM: their routing follows."""
+    """The user joined or left a conversation, or opened a DM: their routing follows."""
 
     model_config = ConfigDict(extra="ignore")
     type: SlackMembershipChange
@@ -74,9 +74,13 @@ class SlackAuthorization(BaseModel):
     user_id: str | None = Field(default=None, max_length=100)
 
 
+type SlackEnvelopeType = Literal["url_verification", "event_callback"]
+type SlackEvent = SlackMessageEvent | SlackMembershipEvent
+
+
 class SlackEnvelope(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    type: Literal["url_verification", "event_callback"]
+    type: SlackEnvelopeType
     team_id: str | None = Field(
         default=None,
         max_length=100,
@@ -89,7 +93,7 @@ class SlackEnvelope(BaseModel):
     )
     event_id: str | None = Field(default=None, max_length=200)
     api_app_id: str | None = Field(default=None, max_length=100)
-    event: SlackMessageEvent | SlackMembershipEvent | None = None
+    event: SlackEvent | None = None
     challenge: str | None = Field(default=None, max_length=2000)
 
     def names_workspace(self, workspace_id: str) -> bool:

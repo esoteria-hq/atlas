@@ -1,9 +1,11 @@
 """scripts/gen_contracts.py: the desktop's generated contract is current and carries the wire's
 constants."""
 
+from typing import Literal
+
 import pytest
-from gen_contracts import HEADER, OUTPUT, Guards, render
-from pydantic import BaseModel
+from gen_contracts import HEADER, OUTPUT, Guards, declare, render
+from pydantic import BaseModel, Field
 
 from atlas.api.contracts import compose, desktop_glances
 from atlas.api.contracts.account import AccountView
@@ -68,15 +70,6 @@ def test_the_generated_contract_carries_every_apps_signed_in_hosts() -> None:
             assert f'"{host}"' in rendered
 
 
-def test_a_long_field_literal_union_wraps_one_member_a_line_like_prettier() -> None:
-    declaration = render().split("export interface ComposeAppActResult {")[1].split("}")[0]
-    assert (
-        '  verb:\n    | "approve"\n    | "confirm"\n    | "cancel"\n    | "not_now"\n'
-        '    | "dismiss"\n    | "revise"\n    | "next"\n    | "value"\n'
-        '    | "phrase"\n    | "none";'
-    ) in declaration
-
-
 def test_the_desktops_generated_contract_holds_the_engines_held_actions_and_no_others() -> None:
     declaration = (
         OUTPUT.read_text()
@@ -99,6 +92,7 @@ def test_the_generated_contract_carries_each_card_kinds_facts_the_app_reads() ->
             f"    messagesSomeone: {str(each.messages_someone).lower()},",
             f"    staysWithTheUser: {str(each.stays_with_the_user).lower()},",
             f"    launchesCampaign: {str(each.launches_campaign).lower()},",
+            f"    publishes: {str(each.publishes).lower()},",
             f"    accountProviders: [{providers}],",
         ]
 
@@ -241,3 +235,33 @@ def test_the_engine_values_the_desktop_reads_are_the_engines() -> None:
     assert '  oldTaskFolder: "^/data/tasks/([0-9a-f]{64})/",\n' in home_folder
     assert f"  chunkBytes: {message_files.CHUNK_BYTES},\n" in rendered
     assert 'export const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;\n' in rendered
+
+
+type Pace = Literal["calm", "busy"]
+
+
+class PaceWrittenOut(BaseModel):
+    pace: Literal["calm", "busy"] = "calm"
+
+
+class PaceNamed(BaseModel):
+    pace: Pace = "calm"
+
+
+class Tagged(BaseModel):
+    type: Literal["tagged"] = "tagged"
+    pace: Pace = Field(default="calm", exclude_if=lambda pace: pace == "calm")
+
+
+def test_a_set_of_words_with_a_default_is_in_what_the_engine_sends_named_or_written_out() -> None:
+    # Pydantic writes every default, but one it leaves out while it holds its default.
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace: "calm" | "busy";' in declare(model)
+    assert '  pace?: "calm" | "busy";' in declare(Tagged)
+
+
+def test_the_desktop_may_leave_out_a_set_of_words_with_a_default_named_or_written_out() -> None:
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace?: "calm" | "busy";' in declare(model, desktop_sends=True)
+    # A tag stays: a union tells its members apart by it.
+    assert '  type: "tagged";' in declare(Tagged, desktop_sends=True)

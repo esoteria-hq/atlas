@@ -155,6 +155,9 @@ type MacPermissionConnector = Literal[
 ]
 
 
+type MacPermission = Literal["full_disk_access", "automation", "files_and_folders", "contacts"]
+
+
 class MacPermissionWait(BaseModel):
     """A Mac tool waiting for the user to let Atlas in on that Mac."""
 
@@ -163,16 +166,16 @@ class MacPermissionWait(BaseModel):
     device_id: str
     device_name: str = Field(description='The Mac as the user named it: "Work MacBook".')
     connector: MacPermissionConnector
-    permission: Literal["full_disk_access", "automation", "files_and_folders", "contacts"] = Field(
+    permission: MacPermission = Field(
         description=(
-            "What macOS has to allow: Full Disk Access, Automation (of Notes or Mail), "
-            "Files and Folders, or Contacts."
+            "What macOS has to allow: Full Disk Access, Automation (of Notes or Mail), Files and "
+            "Folders, or Contacts."
         )
     )
 
 
 class ProviderWait(BaseModel):
-    """Atlas waiting before it tries a busy provider again, as the rep is told of it."""
+    """Atlas waiting before it tries a busy provider again, as the user is told of it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -227,7 +230,7 @@ class ReasoningThoughtPayload(BaseModel):
 
 
 class MessageCorrectionPayload(BaseModel):
-    """The run took in a message the rep sent while it worked; the reply goes on with it.
+    """The run took in a message the user sent while it worked; the reply goes on with it.
 
     `message_id` is the message as stored, the id session.history and an edit name it by.
     """
@@ -239,7 +242,7 @@ class MessageCorrectionPayload(BaseModel):
 
 
 class StatusUpdatePayload(BaseModel):
-    """A passing line on what the run is doing besides writing, `text` worded for the rep.
+    """A passing line on what the run is doing besides writing, `text` worded for the user.
 
     `compacting`: the session's earlier conversation is being summarized before the next model
     call. `compacted`: done; every message shown up to `compacted_through` (an id from

@@ -39,6 +39,7 @@ const ASKING: ApprovalCard = {
   no_word: "Don't allow",
   always_allow: true,
   place: "chat",
+  category: "answer",
 };
 
 const card = () => screen.getByRole("region", { name: cardOf(ASKING.summary) });

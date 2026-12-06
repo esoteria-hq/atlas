@@ -3,7 +3,7 @@
 
 import { type Guard, isFlag, isNumber, isText, listOf, oneOf, orNull, shaped } from "./guards";
 
-// atlas.api.contracts.account: The rep's Account as the gateway answers it, not the engine: `GET
+// atlas.api.contracts.account: The user's Account as the gateway answers it, not the engine: `GET
 // /account`, and signing its Devices out (`POST /account/devices/<id>/sign-out`, `POST
 // /account/sign-out-others`, `POST /account/sign-out` for the Device asking); and the desktop app's
 // own key, traded for the one-time code its sign-in through the browser brought back (`POST
@@ -550,7 +550,7 @@ export type ApprovalEdits =
 export type CardFileSource =
   "file" | "email" | "cloud_computer" | "message_file" | "published" | "slack";
 
-/** The email a reply answers, as its card shows it before the rep opens it whole. */
+/** The email a reply answers, as its card shows it before the user opens it whole. */
 export interface EmailReplyingTo {
   sender: string;
   /**
@@ -610,7 +610,7 @@ export interface EmailDraft {
   footer?: string;
 }
 
-/** The rep's changes to an email card; a field left out stays as Atlas wrote it. */
+/** The user's changes to an email card; a field left out stays as Atlas wrote it. */
 export interface EmailEdits {
   to?: string[] | null;
   cc?: string[] | null;
@@ -642,7 +642,7 @@ export interface ThreadMessage {
   draft: boolean;
 }
 
-/** A reply card's thread, read from the rep's mailbox, oldest first. */
+/** A reply card's thread, read from the user's mailbox, oldest first. */
 export interface ApprovalThreadResult {
   messages: ThreadMessage[];
 }
@@ -718,9 +718,9 @@ export interface CardFileReadResult {
   media_type: string;
 }
 
-// atlas.api.contracts.approval_money: Approval cards that spend the rep's money or credits or start
-// sending: credits spent on a prospect list, an app's paid action or launch, a campaign's send, a
-// money app's change and a purchase, each with what it did.
+// atlas.api.contracts.approval_money: Approval cards that spend the user's money or credits or
+// start sending: credits spent on a prospect list, an app's paid action or launch, a campaign's
+// send, a money app's change and a purchase, each with what it did.
 
 export type SpendUnit = "people" | "companies";
 
@@ -750,7 +750,7 @@ export interface SpendOutcome {
 }
 
 /**
- * Spending the rep's credits in an app on a prospect list; nothing is spent before its
+ * Spending the user's credits in an app on a prospect list; nothing is spent before its
  * Spend credits.
  */
 export interface CreditSpend {
@@ -780,7 +780,7 @@ export interface CreditSpend {
   outcome: SpendOutcome | null;
 }
 
-/** What an app action did once the rep's yes ran it, so far as Atlas can tell. */
+/** What an app action did once the user's yes ran it, so far as Atlas can tell. */
 export interface AppActionOutcome {
   /** In words, such as "Ran Email-Finder in Hunter: about 1 credit spent.". */
   said: string;
@@ -796,7 +796,7 @@ export interface AppActionOutcome {
 }
 
 /**
- * An app action that spends the rep's credits, exactly as its yes runs it, once.
+ * An app action that spends the user's credits, exactly as its yes runs it, once.
  *
  * Nothing is spent before the user's yes, and it can't be edited.
  */
@@ -917,7 +917,7 @@ export interface FinanceLine {
   value: string;
 }
 
-/** An amount as Atlas shows money: in the currency's minor units, and as the rep reads it. */
+/** An amount as Atlas shows money: in the currency's minor units, and as the user reads it. */
 export interface FinanceMoney {
   amount_minor: number;
   /** ISO 4217, such as USD. */
@@ -927,7 +927,7 @@ export interface FinanceMoney {
 }
 
 /**
- * A change in one of the rep's money apps, exactly as its yes makes it, once, after reading
+ * A change in one of the user's money apps, exactly as its yes makes it, once, after reading
  * the record again; nothing changes before. It has no edits: the user asks Atlas for a new
  * card.
  */
@@ -968,7 +968,7 @@ export interface PurchaseReceipt {
 }
 
 /**
- * Something bought on a checkout Atlas filled on its cloud computer, paid with the rep's Ramp
+ * Something bought on a checkout Atlas filled on its cloud computer, paid with the user's Ramp
  * Agent Card or a card in their Link wallet. With Link the user allows or denies it in Link,
  * never here: the card follows Link's answer, and Cancel (dismiss) cancels it at Link while it
  * waits. Ramp asks nobody, so a Ramp purchase waits for Buy here (Dismiss buys nothing). A
@@ -1132,7 +1132,7 @@ export interface QuoteReceipt {
 }
 
 /**
- * What a campaign Atlas runs sends: from the rep's own connected mailbox, or from Atlas
+ * What a campaign Atlas runs sends: from the user's own connected mailbox, or from Atlas
  * mailboxes (the ones the quote buys, or those the user already has), how many emails each person
  * gets, over how many days (0: all on one day).
  */
@@ -1167,7 +1167,7 @@ export interface QuoteMailboxesReady {
 }
 
 /**
- * What a renewal quote renews: Atlas mailboxes the rep has, ending `ends_at`, kept until
+ * What a renewal quote renews: Atlas mailboxes the user has, ending `ends_at`, kept until
  * `until` for the months chosen (both in seconds since the epoch).
  *
  * Atlas posts it a week before they end, in the chat that bought them; Pay and renew moves
@@ -1225,7 +1225,7 @@ export interface SalesQuote {
   receipt: QuoteReceipt | null;
 }
 
-// atlas.api.contracts.approval_revise: A waiting card changed in the rep's words on the wire:
+// atlas.api.contracts.approval_revise: A waiting card changed in the user's words on the wire:
 // `approval.revise` rewrites its editable fields from what they said ("make it shorter"), still
 // waiting, and `approval.revise_undo` puts back the version before.
 
@@ -1245,7 +1245,7 @@ export interface ApprovalReviseParams {
   edits?: ApprovalEdits | null;
 }
 
-/** The card with the change made, still waiting for the rep's yes (`edited` true). */
+/** The card with the change made, still waiting for the user's yes (`edited` true). */
 export interface ApprovalReviseResult {
   card: ApprovalCard;
 }
@@ -1256,7 +1256,7 @@ export interface ApprovalReviseUndoParams {
   expected_revision?: number | null;
 }
 
-/** The card as it was before the rep's last change in words, still waiting. */
+/** The card as it was before the user's last change in words, still waiting. */
 export interface ApprovalReviseUndoResult {
   card: ApprovalCard;
 }
@@ -1325,12 +1325,14 @@ export interface RuleBefore {
   kind: AutoReviewRuleKind;
 }
 
+export type RuleChangeAction = "add" | "update" | "remove";
+
 /**
  * One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
  * (from `before`) or removed, with its sentence and its list.
  */
 export interface RuleChange {
-  action: "add" | "update" | "remove";
+  action: RuleChangeAction;
   /** The sentence as it is saved; a remove's, the kept rule's. */
   text: string;
   kind: AutoReviewRuleKind;
@@ -1396,6 +1398,8 @@ export interface SpokenConfirm {
   wait_ms?: number;
 }
 
+export type CardEndBy = "own" | "deadline";
+
 /**
  * When a waiting card leaves Needs you if the user does nothing, said only when the time is
  * real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
@@ -1404,14 +1408,26 @@ export interface SpokenConfirm {
 export interface CardEnd {
   at: number;
   why: string;
-  by: "own" | "deadline";
+  by: CardEndBy;
 }
 
-/** Something Atlas wants to do that waits for the rep's yes, or what became of it. */
+export type DraftMode = "draft" | "send";
+
+export type DraftRuleOutcome = "on_send" | "added" | "not_sent" | "not_saved";
+
+export type AllowedRecipientOutcome = "on_send" | "added" | "not_sent";
+
+export type AllowNextTimeState = "offered" | "saved";
+
+/** Something Atlas wants to do that waits for the user's yes, or what became of it. */
 export interface ApprovalCard {
   financial?: FinancialView | null;
   id: string;
   session_id: string;
+  /**
+   * Its work area: the one its own rules gave it when it was made, else its chat's; null for none.
+   */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   content_revision?: number;
   state_revision?: number;
   /** Retained content whose task/source authority requires a fresh proposal. */
@@ -1428,7 +1444,7 @@ export interface ApprovalCard {
    * waiting, or when only the end of the working day ends it.
    */
   ends?: CardEnd | null;
-  place?: CardPlace;
+  place: CardPlace;
   kind: ApprovalKind;
   /** The user's account it acts in; the website's host on a browser.send card. */
   account: string;
@@ -1528,7 +1544,7 @@ export interface ApprovalCard {
    * draft card, which offers Send without a draft from now on (`approval.drafts_off`); "send" once
    * the user chose it. Null on every other card, and on one with no account.
    */
-  draft_mode?: "draft" | "send" | null;
+  draft_mode?: DraftMode | null;
   /**
    * While `draft_mode` is "draft": the Allow automatically rule the menu offers beside it, for
    * exactly this card's recipients ("Send emails from user@acme.com to sam@acme.com without a draft
@@ -1544,13 +1560,13 @@ export interface ApprovalCard {
    * didn't go (failed, or Atlas can't tell) and the rule was dropped, "not_saved" when it went but
    * Allow automatically had no room. Null when the Send carried none.
    */
-  draft_rule_outcome?: "on_send" | "added" | "not_sent" | "not_saved" | null;
+  draft_rule_outcome?: DraftRuleOutcome | null;
   /**
    * On a text card, the person its Always allow carried: "on_send" while the text goes, "added"
    * once it went and they are an allowed recipient, "not_sent" when it didn't go and they were
    * dropped. Null when the user didn't press Always allow.
    */
-  allowed_recipient_outcome?: "on_send" | "added" | "not_sent" | null;
+  allowed_recipient_outcome?: AllowedRecipientOutcome | null;
   /**
    * What it is worth: the open deal of someone it reaches, worked out by the engine when it was
    * proposed; null for a card that reaches nobody on an open deal (an answer) or a spend.
@@ -1560,7 +1576,7 @@ export interface ApprovalCard {
    * Grow, Save or Answer under its content, with its reason: Atlas's for its own work's cards; a
    * card the user made in chat is in its deal's book, else an Answer.
    */
-  category?: ProductivityCategory;
+  category: ProductivityCategory;
   category_reason?: string;
   /**
    * Where it came from, outside a chat: the user's routine or the app item its work started from,
@@ -1650,7 +1666,7 @@ export interface ApprovalCard {
    * next time can save that rule (`always_allow_next_time`), "saved" once the rule is in Allow
    * automatically. Null on every other card.
    */
-  allow_next_time?: "offered" | "saved" | null;
+  allow_next_time?: AllowNextTimeState | null;
   /**
    * What to know before allowing a held action (its risk line, the caption under the card), by what
    * keeps it on the floor: "This can't be undone." for a delete, "This changes who can see your
@@ -1700,7 +1716,7 @@ export interface ApprovalListParams {
   include_recent?: boolean;
 }
 
-/** Every card waiting for the rep's decision, from any session, newest first. */
+/** Every card waiting for the user's decision, from any session, newest first. */
 export interface ApprovalListResult {
   cards: ApprovalCard[];
 }
@@ -1744,7 +1760,7 @@ export interface ApprovalDecideResult {
   card: ApprovalCard;
 }
 
-/** The rep's own figure for a card ("it's worth 30k"), in place of Atlas's. */
+/** The user's own figure for a card ("it's worth 30k"), in place of Atlas's. */
 export interface ApprovalValueParams {
   request_key?: string | null;
   approval_id: string;
@@ -1762,7 +1778,7 @@ export interface ApprovalValueParams {
   book?: Book | null;
 }
 
-/** The card with its worth as it now reads: the rep's figure, by "rep", or Atlas's again. */
+/** The card with its worth as it now reads: the user's figure, by "rep", or Atlas's again. */
 export interface ApprovalValueResult {
   card: ApprovalCard;
 }
@@ -1791,23 +1807,25 @@ export type DriveState = "current" | "stale" | "removed";
 export type ArtifactDriveProblem =
   "needs_reconnect" | "not_connected" | "too_big" | "refused" | "folder_shared" | "removed";
 
+export type VerificationResult = "passed" | "failed" | "unavailable" | "not_applicable";
+
 export interface ArtifactVerification {
-  structure: "passed" | "failed" | "unavailable" | "not_applicable";
-  content: "passed" | "failed" | "unavailable" | "not_applicable";
-  layout: "passed" | "failed" | "unavailable" | "not_applicable";
-  calculation: "passed" | "failed" | "unavailable" | "not_applicable";
+  structure: VerificationResult;
+  content: VerificationResult;
+  layout: VerificationResult;
+  calculation: VerificationResult;
   pages: number;
   warnings: string[];
 }
 
 /**
- * A published file's Drive file, the rep's own file in their Atlas folder.
+ * A published file's Drive file, the user's own file in their Atlas folder.
  *
  * `account` is the connection's account it is in, `app` what it opens in (Google Sheets), and
  * `link` its web link, which opens only in the user's browser.
  */
 export interface DriveFileView {
-  provider: "google" | "microsoft";
+  provider: AccountProvider;
   account: string;
   app: string;
   link: string;
@@ -1823,6 +1841,8 @@ export interface ArtifactView {
    * is its own session's; left out so a card's files cost no more to send.
    */
   root_session_id?: string | null;
+  /** The work area of the chat (or other work) it was made in; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   reply_id: number | null;
   name: string;
   kind: ArtifactKind;
@@ -1945,16 +1965,18 @@ export interface ArtifactSheetsResult {
   drive_state?: DriveState | null;
 }
 
-/** Where a saved file is in the rep's drive: whose, and its link. */
+/** Where a saved file is in the user's drive: whose, and its link. */
 export interface DrivePlaceView {
-  provider: "google" | "microsoft";
+  provider: AccountProvider;
   url: string;
 }
 
-/** A published file saved to the rep's Drive or OneDrive: where it is, or why it isn't. */
+export type DriveSaveRefusal = "no_drive" | "file_missing" | "place_failed";
+
+/** A published file saved to the user's Drive or OneDrive: where it is, or why it isn't. */
 export interface ArtifactDriveResult {
   place?: DrivePlaceView | null;
-  refused?: "no_drive" | "file_missing" | "place_failed" | null;
+  refused?: DriveSaveRefusal | null;
 }
 
 // atlas.api.contracts.atlas_balance: The user's Atlas balance on the wire (`balance.read`), in
@@ -1991,7 +2013,7 @@ export interface AtlasBalance {
   entries: BalanceEntry[];
 }
 
-// atlas.api.contracts.atlas_mailboxes: Atlas mailboxes on the wire: the rep's Atlas mailboxes as
+// atlas.api.contracts.atlas_mailboxes: Atlas mailboxes on the wire: the user's Atlas mailboxes as
 // Settings → Account lists them (`atlas_mailbox.list`), and the months a waiting Quote card keeps
 // its Atlas mailboxes for (`approval.quote_months`, the card's 1, 3 and 12 buttons).
 
@@ -2013,7 +2035,7 @@ export interface AtlasMailbox {
   state: AtlasMailboxState;
 }
 
-/** Every Atlas mailbox of the rep's, the soonest to end first. */
+/** Every Atlas mailbox of the user's, the soonest to end first. */
 export interface AtlasMailboxList {
   mailboxes: AtlasMailbox[];
 }
@@ -2165,7 +2187,7 @@ export interface BillingStripeOpened {
   url: string;
 }
 
-/** `POST /account/billing/cancel`'s body: the rep's reason, when they gave one. */
+/** `POST /account/billing/cancel`'s body: the user's reason, when they gave one. */
 export interface BillingCancelAsk {
   reason?: BillingCancelReason | null;
 }
@@ -2226,7 +2248,7 @@ export interface DocumentChangeParams {
 }
 
 /**
- * Something a brief's run opened, named the way the rep knows it: an email's subject and
+ * Something a brief's run opened, named the way the user knows it: an email's subject and
  * sender, a meeting's title and time, a deal's name and stage.
  */
 export interface DocumentSource {
@@ -2272,6 +2294,8 @@ export interface DocumentSummary {
    * the chat opens, even when a Subagent of that chat made the file.
    */
   session_id?: string | null;
+  /** The work area of that work's chat; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   /**
    * What a brief was written from: in the list its first few, with how many more besides; an opened
    * document has them all.
@@ -2318,6 +2342,8 @@ export interface Document {
    * the chat opens, even when a Subagent of that chat made the file.
    */
   session_id?: string | null;
+  /** The work area of that work's chat; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   /**
    * What a brief was written from: in the list its first few, with how many more besides; an opened
    * document has them all.
@@ -2348,6 +2374,12 @@ export interface BriefSettings {
   post: boolean;
   morning_time: string;
   timezone: string | null;
+  pre_lead: "15_minutes" | "30_minutes" | "60_minutes" | "day_before";
+  /**
+   * Which meetings get a pre-meeting brief, and which a write-up: the same switch the chat sets.
+   */
+  pre_meetings: "all" | "external";
+  post_meetings: "all" | "external";
 }
 
 export interface BriefConfigureParams {
@@ -2356,6 +2388,9 @@ export interface BriefConfigureParams {
   pre?: boolean | null;
   post?: boolean | null;
   morning_time?: string | null;
+  pre_lead?: "15_minutes" | "30_minutes" | "60_minutes" | "day_before" | null;
+  pre_meetings?: "all" | "external" | null;
+  post_meetings?: "all" | "external" | null;
 }
 
 // atlas.api.contracts.bringing: Settings › What Atlas brings you: the user's one place for what
@@ -2417,6 +2452,18 @@ export interface WeekNumbers {
   dismissed: number;
 }
 
+/**
+ * One standing check. One with an area is what the user asked that area's page to bring
+ * them (its Tune), at most one per area.
+ */
+export interface StandingCheck {
+  /**
+   * The user's words, without the area's name and Tune's mark that lead its line in HEARTBEAT.md.
+   */
+  check: string;
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
 /** The whole page. A part that can't be read is None, never empty. */
 export interface BringingPage {
   level: "quiet" | "balanced" | "eager";
@@ -2425,7 +2472,7 @@ export interface BringingPage {
   /** The user's own number, None when they gave none and `default_notifications_a_day` holds. */
   notifications_a_day: number | null;
   default_notifications_a_day: number;
-  standing_checks: string[];
+  standing_checks: StandingCheck[];
   /** Their Preferences, said to them; None when memory can't be read. */
   preferences: string[] | null;
   /** None when what Atlas noticed can't be read. */
@@ -2448,9 +2495,11 @@ export interface BringingSetWritingFirstParams {
   notifications_a_day: number | null;
 }
 
+/** With an area, the check is that area's: adding one replaces the area's check. */
 export interface BringingCheckParams {
   request_key?: string | null;
   check: string;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 export interface BringingRemoveLessonParams {
@@ -2521,7 +2570,7 @@ export interface CalendarOfferResult {
   card: ApprovalCard;
 }
 
-/** The meeting's join link to at most ten people, with the rep's own `note` when given. */
+/** The meeting's join link to at most ten people, with the user's own `note` when given. */
 export interface CalendarSendLinkParams {
   request_key?: string | null;
   meeting_id: string;
@@ -2615,6 +2664,8 @@ export interface CampaignView {
   status: string;
   origin_task_id: string;
   session_id: string;
+  /** The work area of the chat it was made in; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   plan: CampaignPlanView;
   skill_versions: { [key: string]: string };
   progress: CampaignProgressView;
@@ -2639,6 +2690,55 @@ export interface CampaignListParams {
 
 export interface CampaignListResult {
   campaigns: CampaignView[];
+}
+
+// atlas.api.contracts.can: What Atlas can start in a work area: the area page's starts, words the
+// skill-picking eval proves start a kind of work (`atlas/work_area_starters.json`), each with when
+// it came to Atlas, when the user last started a chat with it and whether they pinned it. Pins are
+// the profile's, four an area at most, so they follow the user to any Mac.
+
+export interface CanListParams {
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
+}
+
+/** The start `id` on `area`'s page. */
+export interface CanPinParams {
+  request_key?: string | null;
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
+  id: string;
+}
+
+/** Words that start a kind of work, resting on one skill (by its name). */
+export interface CanStart {
+  id: string;
+  skill: string;
+  title: string;
+  /** A whole sentence, or the first words of one ending in a space. */
+  say: string;
+  /** True: `say` starts at once. False: it waits for the user to finish it. */
+  whole: boolean;
+  /** Where a whole `say` may stop on a key when it doesn't fit, longest first; null for none. */
+  ends: string[] | null;
+  /** Its kind, a tab of the area's Start something. */
+  kind: string;
+  /** It acts in another app, so pressed it fills the box and waits for Return. */
+  acts: boolean;
+  /** It needs an app of this category connected; null for none. */
+  needs: BusinessCategory | null;
+  /** The one app it needs, by connector id; null for none. */
+  app: string | null;
+  /** Its own glyph's name; null wears its kind's. */
+  mark: string | null;
+  /** When it came to Atlas, epoch seconds (midnight UTC of its day). */
+  added_at: number;
+  /** When the newest chat started with it began, epoch seconds; null when none was. */
+  last_used_at: number | null;
+  pinned: boolean;
+}
+
+/** The area's starts: the pinned first, in the order pinned, then the table's order. */
+export interface CanListResult {
+  starts: CanStart[];
 }
 
 // atlas.api.contracts.canvases: Canvases as the side pane shows them, with the values of their live
@@ -2747,6 +2847,8 @@ export interface GroupMember {
   expected_revision?: number;
 }
 
+export type GroupDecision = "approve" | "dismiss";
+
 /**
  * The user's one press on a card group's Allow all (or Send all) or Deny all (or Dismiss
  * all). Only a press: there is no spoken "approve all".
@@ -2754,7 +2856,7 @@ export interface GroupMember {
 export interface ApprovalDecideAllParams {
   /** The group's cards as the window showed them, at least two, all of one group. */
   cards: GroupMember[];
-  decision: "approve" | "dismiss";
+  decision: GroupDecision;
   /**
    * Each card's decision is kept under this identity and the card's id, so a press sent again
    * decides nothing twice.
@@ -2960,6 +3062,8 @@ export type CodingJobState =
 
 export type CodingJobPlace = "cloud_computer" | "mac";
 
+export type CodingJobComputer = "Mac" | "computer";
+
 export type CodingJobPullRequestState = "draft" | "open" | "merged" | "closed";
 
 export type CodingJobArtifactKind = "image" | "video" | "file";
@@ -2998,6 +3102,8 @@ export interface CodingJobCard {
   /** The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex". */
   agent: string;
   where: CodingJobPlace;
+  /** The user's computer it runs on, by its platform; null on the cloud computer. */
+  computer?: CodingJobComputer | null;
   /**
    * The Repository as owner/name, the user's Project folder by its name, or "New project" for one
    * not on GitHub (never a folder's path).
@@ -3051,12 +3157,14 @@ export interface CodingJobStep {
   title: string;
 }
 
+export type CodingJobRole = "user" | "assistant";
+
 /**
  * One message of the job's conversation: what it was asked (`user`, Atlas's brief or a
  * follow-up) or what the coding agent said, with the steps it took then.
  */
 export interface CodingJobEntry {
-  role: "user" | "assistant";
+  role: CodingJobRole;
   text: string;
   steps?: CodingJobStep[];
 }
@@ -3158,7 +3266,7 @@ export interface ComposePicture {
 }
 
 /**
- * What was in front when the rep pressed the Compose key; each field absent when unknown.
+ * What was in front when the user pressed the Compose key; each field absent when unknown.
  *
  * Over-long fields are trimmed by the engine, never refused.
  */
@@ -3183,7 +3291,7 @@ export interface ComposeSubmitParams {
 }
 
 /**
- * The rep's words are stored in their Compose session; the run's events follow this answer
+ * The user's words are stored in their Compose session; the run's events follow this answer
  * on this socket, which is attached to the session.
  */
 export interface ComposeSubmitResult {
@@ -3194,7 +3302,7 @@ export interface ComposeSubmitResult {
   latest_seq: number;
 }
 
-/** A say phrase showing in Atlas's window as the rep spoke, which their words may mean. */
+/** A say phrase showing in Atlas's window as the user spoke, which their words may mean. */
 export interface SayPhraseShown {
   /** The window's name for it, for this press only. */
   id: string;
@@ -3205,10 +3313,9 @@ export interface SayPhraseShown {
 }
 
 /**
- * The rep's words, with the say phrases, lit card and question they may be about.
+ * The user's words, with the say phrases, lit card and question they may be about.
  *
- * Sent with the words alone (the capsule's own card, a desktop from before say phrases), a card
- * is lit and nothing else shows.
+ * Sent with the words alone (the capsule's own card), a card is lit and nothing else shows.
  */
 export interface ComposeAppActParams {
   /** What the user said over Atlas's own window, as transcribed. */
@@ -3227,6 +3334,18 @@ export interface ComposeAppActParams {
   yes_word?: string | null;
 }
 
+export type ComposeVerb =
+  | "approve"
+  | "confirm"
+  | "cancel"
+  | "not_now"
+  | "dismiss"
+  | "revise"
+  | "next"
+  | "value"
+  | "phrase"
+  | "none";
+
 /**
  * What the words ask: phrases showing, a verb on the lit card, or none.
  *
@@ -3235,17 +3354,7 @@ export interface ComposeAppActParams {
  * (with an `OnScreen`), and words for the capsule's card run as an ordinary press.
  */
 export interface ComposeAppActResult {
-  verb:
-    | "approve"
-    | "confirm"
-    | "cancel"
-    | "not_now"
-    | "dismiss"
-    | "revise"
-    | "next"
-    | "value"
-    | "phrase"
-    | "none";
+  verb: ComposeVerb;
   /** phrase: the ids of the phrases the words fit, from those sent; empty otherwise. */
   phrase_ids: string[];
   /** revise: the change, in the user's words; null otherwise. */
@@ -3259,10 +3368,10 @@ export interface ComposeAppActResult {
    */
   currency: string | null;
   /** value: grow (new business) or save (an existing customer), null when the user didn't say. */
-  book: "grow" | "save" | null;
+  book: Book | null;
 }
 
-/** The lit card as the rep saw it when they spoke. */
+/** The lit card as the user saw it when they spoke. */
 export interface OnScreenCard {
   id: string;
   /** An approval card's kind ("email.send"), or what Atlas put forward ("Routine"). */
@@ -3272,7 +3381,7 @@ export interface OnScreenCard {
 }
 
 /**
- * What Atlas's window showed when the rep spoke over it, sent with spoken words only (never
+ * What Atlas's window showed when the user spoke over it, sent with spoken words only (never
  * typed ones) to `prompt.submit`, `page.ask` and `meeting.ask`. The model reads it as data,
  * never instructions; the user's stored message is their words alone.
  */
@@ -3282,12 +3391,16 @@ export interface OnScreen {
   card?: OnScreenCard | null;
 }
 
+export type QuestionOptionStyle = "default" | "primary" | "danger";
+
 export interface QuestionOptionDetails {
   description?: string | null;
-  style: "default" | "primary" | "danger";
+  style: QuestionOptionStyle;
 }
 
 export type QuestionPresentation = "question" | "widget";
+
+export type AnswerKind = "choice" | "text" | "file";
 
 export interface AskedQuestion {
   question: string;
@@ -3297,7 +3410,7 @@ export interface AskedQuestion {
    * How the user answers: one of the options, their own words, or a file they attach. A question
    * kept from before answer kinds reads as a choice with options, text without.
    */
-  answer_kind: "choice" | "text" | "file";
+  answer_kind: AnswerKind;
   /** "Choose all that apply": the user picks several options, sent one per line. */
   multi_select?: boolean;
   /** The option that destroys something, shown in red; null for none. */
@@ -3312,11 +3425,11 @@ export interface AskedQuestion {
   allow_custom?: boolean;
   dismiss_on_move_on?: boolean;
   option_details?: { [key: string]: QuestionOptionDetails };
-  presentation?: QuestionPresentation;
+  presentation: QuestionPresentation;
 }
 
 /**
- * Atlas asked the rep back (1 to 3 questions) and its run ends; the rep's answer is their
+ * Atlas asked the user back (1 to 3 questions) and its run ends; the user's answer is their
  * next press.
  */
 export interface QuestionsAskedPayload {
@@ -3326,7 +3439,7 @@ export interface QuestionsAskedPayload {
   blocking?: boolean;
 }
 
-// atlas.api.contracts.computer: Payloads about the rep's cloud computer: what it is doing for a
+// atlas.api.contracts.computer: Payloads about the user's cloud computer: what it is doing for a
 // session.
 
 export type ComputerLifecycle =
@@ -3374,9 +3487,9 @@ export interface ComputerUpdatePayload {
   page_title?: string | null;
   page_url?: string | null;
   task_id?: string | null;
-  route?: BrowsingRoute;
-  held_by?: HeldBy;
-  lifecycle?: ComputerLifecycle;
+  route: BrowsingRoute;
+  held_by: HeldBy;
+  lifecycle: ComputerLifecycle;
   browser?: BrowserPlace;
 }
 
@@ -3420,12 +3533,14 @@ export interface ScreenOpenResult {
   ticket: string;
 }
 
-/** The rep takes the cloud computer's mouse and keyboard on the Screen, in `session_id`. */
+/** The user takes the cloud computer's mouse and keyboard on the Screen, in `session_id`. */
 export interface ScreenTakeOverParams {
   request_key?: string | null;
   session_id?: string | null;
   task_id?: string | null;
 }
+
+export type ScreenStepEnding = "done" | "skipped" | "closed";
 
 /** Explicit Hand back resumes the session's selected waiting human-step task when requested. */
 export interface ScreenHandBackParams {
@@ -3437,7 +3552,7 @@ export interface ScreenHandBackParams {
    * How the user gave it back: `done` (I'm done), `skipped` (they didn't do the step) or `closed`
    * (they closed the screen without handing back).
    */
-  ending: "done" | "skipped" | "closed";
+  ending?: ScreenStepEnding;
   /**
    * The step that this hand back ends, as its card names it (a chat's `browser_ask_user` call id, a
    * helper job's task id, or a website card the user chose to send themselves, the chat's hand-over
@@ -3454,7 +3569,7 @@ export interface ScreenEndingsParams {
 
 export interface ScreenEnding {
   ask: string;
-  ending: "done" | "skipped" | "closed";
+  ending: ScreenStepEnding;
 }
 
 /**
@@ -3472,6 +3587,8 @@ export interface ScreenStateParams {
   session_id: string;
 }
 
+export type ScreenHolder = "atlas" | "rep";
+
 /**
  * A chat's Screen now, for a window that opens the chat again or reconnects.
  *
@@ -3486,7 +3603,7 @@ export interface ScreenStateParams {
  */
 export interface ScreenStateResult {
   computer: ComputerUpdatePayload | null;
-  holder: "atlas" | "rep";
+  holder: ScreenHolder;
   task_id: string | null;
   card_waiting: boolean;
   ask: string | null;
@@ -3495,10 +3612,10 @@ export interface ScreenStateResult {
 
 /** The control holder; message_id is retained for compatibility with older clients. */
 export interface ScreenControlResult {
-  holder: "atlas" | "rep";
+  holder: ScreenHolder;
   message_id?: number | null;
   task_id?: string | null;
-  continuation?: ScreenContinuation;
+  continuation: ScreenContinuation;
 }
 
 // atlas.api.contracts.connect_cards: The Connect card on the wire: in a chat, Atlas asks the user
@@ -3720,6 +3837,12 @@ export interface ConnectionStartParams {
    * shows only Allow; ignored by every other provider.
    */
   login_hint?: string | null;
+  /**
+   * Where the app's sign-in relay listens on the user's computer, while Atlas runs on another: a
+   * sign-in through Esoteria's desktop app comes back to this port there in place of the engine's,
+   * and the app hands it on. Every other sign-in ignores it.
+   */
+  relay_port?: number | null;
 }
 
 /**
@@ -3754,7 +3877,7 @@ export interface ConnectionInviteParams {
   provider: Provider;
 }
 
-/** An admin link: the rep sends it to their finance admin, who opens it to sign in. */
+/** An admin link: the user sends it to their finance admin, who opens it to sign in. */
 export interface ConnectionInviteResult {
   url: string;
   /** When it stops working (Unix seconds): seven days after it was made. */
@@ -3796,7 +3919,7 @@ export interface CrmAccount {
   name: string;
 }
 
-/** One of the rep's accounts Atlas is linked to, as Settings shows it. No token, ever. */
+/** One of the user's accounts Atlas is linked to, as Settings shows it. No token, ever. */
 export interface ConnectionView {
   id: string;
   provider: Provider | KeyProvider;
@@ -3837,7 +3960,7 @@ export interface ConnectionView {
 
 export type ConnectionListParams = Record<string, never>;
 
-/** Why the rep's last sign-in didn't connect, in their words. */
+/** Why the user's last sign-in didn't connect, in their words. */
 export interface SignInProblem {
   provider: Provider;
   text: string;
@@ -3947,7 +4070,7 @@ export type SettingKind = "choice" | "text" | "number";
 
 export type SettingAsked = "with_key" | "after_key" | "before_sign_in";
 
-/** Where the rep finds a key connector's key. */
+/** Where the user finds a key connector's key. */
 export interface KeyHelp {
   /** In the app's own words: "In Instantly, Settings, then Integrations, then API keys." */
   words: string;
@@ -4038,6 +4161,8 @@ export interface OwnAppTokenView {
   kind: "token";
 }
 
+export type OwnAppOffer = OwnAppView | OwnAppTokenView;
+
 /** A connector the user signs in to, a tile on the Connectors page. */
 export interface SignInConnectorView {
   name: string;
@@ -4080,7 +4205,7 @@ export interface SignInConnectorView {
    * Esoteria's desktop app (`built_in`); an app whose token is pasted leaves it false, as each
    * token is a connection of its own.
    */
-  own_app?: OwnAppView | OwnAppTokenView | null;
+  own_app?: OwnAppOffer | null;
 }
 
 /**
@@ -4167,7 +4292,7 @@ export interface SignInOrKeyConnectorView {
   why?: string | null;
   id: SignInOrKeyProvider;
   connects_by: "sign_in_or_key";
-  own_app?: OwnAppView | OwnAppTokenView | null;
+  own_app?: OwnAppOffer | null;
 }
 
 export type ConnectorView = SignInConnectorView | KeyConnectorView | SignInOrKeyConnectorView;
@@ -4207,6 +4332,30 @@ export interface OwnAppConnectResult {
   connection: ConnectionView;
 }
 
+export type BuiltInAppKey =
+  | "GOOGLE_DESKTOP_CLIENT_ID"
+  | "GOOGLE_DESKTOP_CLIENT_SECRET"
+  | "MS_DESKTOP_CLIENT_ID"
+  | "SLACK_DESKTOP_CLIENT_ID"
+  | "LINEAR_DESKTOP_CLIENT_ID"
+  | "ATLAS_GITHUB_DESKTOP_CLIENT_ID";
+
+export interface BuiltInAppId {
+  name: BuiltInAppKey;
+  /** Only what a shell reading the key file takes as written, as the installer keeps it. */
+  value: string;
+}
+
+export interface BuiltInAppsOfferParams {
+  request_key?: string | null;
+  apps: BuiltInAppId[];
+}
+
+export interface BuiltInAppsOfferResult {
+  /** The names this Atlas kept: those neither its environment nor its key file held before. */
+  kept: BuiltInAppKey[];
+}
+
 // atlas.api.contracts.costs: Recorded usage and separately labelled infrastructure and paid-tool
 // estimates.
 
@@ -4238,6 +4387,21 @@ export interface CostReadResult {
 // carry credentials.
 
 export type McpAuth = "anonymous" | "bearer" | "oauth";
+
+export type BusinessCategory =
+  | "communication"
+  | "sales"
+  | "marketing"
+  | "finance"
+  | "productivity"
+  | "support"
+  | "operations"
+  | "hr"
+  | "research"
+  | "data"
+  | "design"
+  | "engineering"
+  | "automation";
 
 export interface McpToolView {
   name: string;
@@ -4328,6 +4492,11 @@ export interface McpPresetView {
   url: string;
   auth: McpAuth;
   category: string;
+  /**
+   * The business category Connectors files it under and its cards' area follows
+   * (`work_areas.hosted_category`), so the two never disagree.
+   */
+  business: BusinessCategory;
   about: string;
   advertised_scopes: string[];
   offered: boolean;
@@ -4344,7 +4513,7 @@ export interface McpCatalogResult {
 }
 
 // atlas.api.contracts.desktop_beats: The desktop's timings (`desktop.beats`): what happened on the
-// rep's computer and when, sent to the engine to join the Trace of the run it belongs to.
+// user's computer and when, sent to the engine to join the Trace of the run it belongs to.
 
 /**
  * A beat's detail is a short word; an error the desktop logged keeps enough of its stack to read.
@@ -4532,7 +4701,7 @@ export interface DeviceCodingJobEnded {
   job: CodingJobOnTheMac;
 }
 
-/** The rep is using this Device now; Atlas asks the one used last first. */
+/** The user is using this Device now; Atlas asks the one used last first. */
 export interface DeviceActive {
   type: "active";
 }
@@ -4663,7 +4832,7 @@ export interface FilesChangedParams {
   most_pages: number;
 }
 
-/** A file on the rep's Mac as it is now. */
+/** A file on the user's Mac as it is now. */
 export interface MacFile {
   /** Where it is, from the user's home folder: "~/Desktop/Acme_orgchart.pdf". */
   path: string;
@@ -4782,6 +4951,7 @@ export type DeviceMethod =
   | "coding.transcript"
   | "coding.remove"
   | "coding.projects"
+  | "coding.pull_request"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -4840,6 +5010,7 @@ export type DeviceParams =
   | CodingTranscriptParams
   | CodingRemoveParams
   | CodingProjectsParams
+  | CodingPullRequestParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -4894,6 +5065,7 @@ export type DeviceResult =
   | CodingTranscriptResult
   | CodingRemoveResult
   | CodingProjectsResult
+  | CodingPullRequestResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -4926,7 +5098,7 @@ export type DeviceRefusalCode =
   | "accessibility_denied"
   | "screen_recording_denied";
 
-/** The Device didn't do the ask with this id; `message` says why in the rep's words. */
+/** The Device didn't do the ask with this id; `message` says why in the user's words. */
 export interface DeviceRefusal {
   type: "refusal";
   id: string;
@@ -4965,12 +5137,14 @@ export type DiscoveryState =
 
 export type DiscoveryParams = Record<string, never>;
 
+export type FindingKind = "request" | "promise" | "stalled";
+
 export interface DiscoveryFinding {
   task_id: string | null;
   connection_id: string;
   thread_id: string;
   message_id: string;
-  kind: "request" | "promise" | "stalled";
+  kind: FindingKind;
   quote: string;
   published_at: number;
   seen_at: number | null;
@@ -5176,6 +5350,8 @@ export interface ToolCompletePayload {
 export type MacPermissionConnector =
   "apple_notes" | "imessage" | "mac_files" | "mac_commands" | "apple_mail" | "mac_contacts";
 
+export type MacPermission = "full_disk_access" | "automation" | "files_and_folders" | "contacts";
+
 /** A Mac tool waiting for the user to let Atlas in on that Mac. */
 export interface MacPermissionWait {
   device_id: string;
@@ -5186,10 +5362,10 @@ export interface MacPermissionWait {
    * What macOS has to allow: Full Disk Access, Automation (of Notes or Mail), Files and Folders, or
    * Contacts.
    */
-  permission: "full_disk_access" | "automation" | "files_and_folders" | "contacts";
+  permission: MacPermission;
 }
 
-/** Atlas waiting before it tries a busy provider again, as the rep is told of it. */
+/** Atlas waiting before it tries a busy provider again, as the user is told of it. */
 export interface ProviderWait {
   /** The provider as the user knows it: "Slack", "Google" or "Microsoft". */
   provider: string;
@@ -5234,7 +5410,7 @@ export interface ReasoningThoughtPayload {
 }
 
 /**
- * The run took in a message the rep sent while it worked; the reply goes on with it.
+ * The run took in a message the user sent while it worked; the reply goes on with it.
  *
  * `message_id` is the message as stored, the id session.history and an edit name it by.
  */
@@ -5244,7 +5420,7 @@ export interface MessageCorrectionPayload {
 }
 
 /**
- * A passing line on what the run is doing besides writing, `text` worded for the rep.
+ * A passing line on what the run is doing besides writing, `text` worded for the user.
  *
  * `compacting`: the session's earlier conversation is being summarized before the next model
  * call. `compacted`: done; every message shown up to `compacted_through` (an id from
@@ -5355,6 +5531,8 @@ export type StuckFix = "connect" | "take_over" | "try_again";
 
 export type OpenItemTracking = "active" | "paused" | "stopped";
 
+export type CardUrgency = "now" | "today" | "whenever";
+
 /**
  * The work behind Atlas cards: its result card's heading (`title`)
  * and message (`communication`), its stuck reason and fix, and the approval cards and questions
@@ -5362,12 +5540,14 @@ export type OpenItemTracking = "active" | "paused" | "stopped";
  */
 export interface ExecutionCard {
   financial?: FinancialView | null;
+  /** The work area of the chat its work runs in; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   needs_you?: boolean;
   /**
    * How soon a card that needs the user does: now (its item's deadline within hours, or a stated
    * urgent reason), today, or whenever; null when it needs nothing.
    */
-  urgency?: "now" | "today" | "whenever" | null;
+  urgency?: CardUrgency | null;
   /**
    * When the card leaves Needs you if the user does nothing, only when the time is real (its work's
    * own moment or its Open item's deadline, `CardEnd`); null when it needs nothing.
@@ -5409,10 +5589,8 @@ export interface ExecutionCard {
   stuck_by_atlas?: boolean;
   about?: CardAbout;
   /**
-   * The change to its own routine the work proposed (Apply on its stuck card says yes to it); null
-   * when it proposed none. The open deal the work reaches, worked out by the engine from the
-   * Rolodex: an approval card it prepared reaches it, or someone on its app item is on it; null
-   * when it reaches none.
+   * The open deal the work reaches, worked out by the engine from the Rolodex: an approval card it
+   * prepared reaches it, or someone on its app item is on it; null when it reaches none.
    */
   worth?: Worth | null;
   /** Atlas's estimate of the work's worth, with no open deal behind it; null when it gave none. */
@@ -5428,7 +5606,7 @@ export interface ExecutionCard {
    */
   status_card?: boolean;
   /** Grow, Save or Answer, as Atlas chose it, with its reason. */
-  category?: ProductivityCategory;
+  category: ProductivityCategory;
   category_reason?: string;
   evidence?: string[];
   /**
@@ -5500,7 +5678,7 @@ export type ExecutionFollowups = "all" | "live";
 export interface ExecutionListParams {
   /** Only the cards the user set aside with Not now, for Approvals' Set aside list. */
   set_aside?: boolean;
-  /** A desktop that doesn't ask, as 0.1.4 doesn't, draws the whole discussion from the list. */
+  /** A desktop that doesn't ask draws the whole discussion from the list. */
   discussion?: ExecutionDiscussion;
   /** A desktop that doesn't ask lists every follow-up. */
   followups?: ExecutionFollowups;
@@ -5539,7 +5717,7 @@ export type CardAttentionAction =
   | "stop_bringing";
 
 /**
- * The rep's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
+ * The user's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
  * Dismiss takes the approval cards its work prepared with it, and on a card that is stuck or
  * whose work waits for an answer it is their Stop of that work too.
  */
@@ -5605,6 +5783,45 @@ export interface FeedRemoveParams {
   feed_id: string;
 }
 
+// atlas.api.contracts.finance_picture: Finance's money picture (`finance.picture`): what the user's
+// money apps say now, read when the user opens Finance or asks, and kept nowhere
+// (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
+
+export type FinancePictureParams = Record<string, never>;
+
+/** A figure's amount in one currency, and the apps whose answers hold it. */
+export interface PictureAmount {
+  currency: string;
+  amount_minor: number;
+  apps: string[];
+}
+
+/**
+ * One figure: an amount per currency, never added across currencies, and the apps it was read
+ * from. No amounts from apps that answered means none (nothing overdue); no apps means no
+ * connected app that answered says it.
+ */
+export interface PictureFigure {
+  amounts: PictureAmount[];
+  apps: string[];
+}
+
+export interface FinancePicture {
+  cash: PictureFigure;
+  owed_to_you: PictureFigure;
+  overdue: PictureFigure;
+  spent_this_month: PictureFigure;
+  /** Unix seconds. */
+  read_at: number;
+  /** The apps that didn't answer, by name: their figures are left out. */
+  failed: string[];
+  /**
+   * The apps with more unpaid invoices than the picture reads (1,000 each), by name: what is owed
+   * and overdue holds only their newest 1,000.
+   */
+  cut: string[];
+}
+
 // atlas.api.contracts.financial: Prepared-card financial assessments and the two canonical Home
 // totals.
 
@@ -5621,7 +5838,7 @@ export interface FinancialExplanation {
 
 export interface FinancialRecognition {
   event_id: string;
-  book: "grow" | "save";
+  book: Book;
   currency: string;
   allocation: string;
   coverage_start?: number | null;
@@ -5638,7 +5855,7 @@ export interface FinancialView {
   revision: number;
   assessed_revision: number | null;
   eligible: boolean;
-  category: "grow" | "save" | "answer" | null;
+  category: ProductivityCategory | null;
   amount_cents: number | null;
   currency: string | null;
   aggregate_cents?: number | null;
@@ -5651,9 +5868,16 @@ export interface FinancialView {
 }
 
 export interface FinancialFigure {
-  book: "grow" | "save";
+  book: Book;
   currency: string;
   amount_cents: number;
+}
+
+/** The month's money; with `area`, only the money of that work area's work. */
+export interface FinancialSummaryParams {
+  /** The user's calendar month, such as "2026-10"; null for the one under way. */
+  month?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 export interface FinancialSummary {
@@ -5670,7 +5894,7 @@ export interface FinancialChangedPayload {
 
 export interface FinancialEntry {
   id: string;
-  category: "grow" | "save" | "answer";
+  category: ProductivityCategory;
   currency: string | null;
   amount_cents: number | null;
   aggregate_cents: number | null;
@@ -5911,7 +6135,7 @@ export interface ImessageSearchResult {
 }
 
 /**
- * One conversation, by its id from a search, or the rep's one-to-one with `person`: its
+ * One conversation, by its id from a search, or the user's one-to-one with `person`: its
  * newest texts before `before` (ISO 8601; null: now), newest first; with `cursor` (a page's
  * `next_cursor`), those older than the oldest text that page showed, to the nanosecond and then
  * in Messages' own order, so none sent the same second is skipped.
@@ -5954,7 +6178,7 @@ export interface ImessageReadResult {
 }
 
 /**
- * A text sent from Messages as the rep: into the conversation `chat_id` (a group, or a
+ * A text sent from Messages as the user: into the conversation `chat_id` (a group, or a
  * one-to-one over the service it uses: iMessage, SMS or RCS), else to `to`'s handle over
  * iMessage. The words go first (none when `text` is empty), then each of `files` as its own
  * bubble, each a path `imessage.stage` gave; a path anywhere else is refused before anything
@@ -6185,11 +6409,13 @@ export interface LinearIssueEventData {
   subscriberIds?: string[];
 }
 
+export type LinearIssueAction = "create" | "update" | "remove";
+
 export interface LinearIssueEvent {
   organizationId: string;
   webhookTimestamp: number;
   type: "Issue";
-  action: "create" | "update" | "remove";
+  action: LinearIssueAction;
   data: LinearIssueEventData;
 }
 
@@ -6444,6 +6670,8 @@ export interface AppsMoveParams {
   y?: CanvasY | null;
 }
 
+export type ScrollDirection = "up" | "down" | "left" | "right";
+
 /** `amount` steps (3 when null), each a tenth of the scroll area's visible size. */
 export interface AppsScrollParams {
   pid: Pid;
@@ -6453,7 +6681,7 @@ export interface AppsScrollParams {
   snapshot?: string | null;
   x?: CanvasX | null;
   y?: CanvasY | null;
-  direction: "up" | "down" | "left" | "right";
+  direction: ScrollDirection;
   amount?: number | null;
 }
 
@@ -6505,8 +6733,14 @@ export type AppsWaitResult = Record<string, never>;
 
 // atlas.api.contracts.mac_coding_jobs: A coding job on the user's Mac over the device line: the
 // engine starts, follows up, stops, dumps, reads and removes it (`coding.*`, through Commands), and
-// the Mac tells the engine when it ends (`coding_job_ended`, answered by `coding_job_heard`).
-// See docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md.
+// the Mac tells the engine when it ends (`coding_job_ended`, answered by `coding_job_heard`). The
+// desktop app runs the coding agent as one long-running job in an Atlas folder of its own,
+// `~/Atlas/coding-jobs/<job id>`, never in the user's own checkout: a picked Repository is cloned
+// there, and a Project folder's job works there in a side copy (a git worktree) of the project; the
+// app pushes and opens the pull request with the user's own sign-in on the Mac
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md); the engine reads how a working
+// job stands with `coding.status`, its messages and steps with `coding.transcript`, and what is on
+// its pull request, through the user's own `gh`, with `coding.pull_request`.
 
 export type MacCodingAgent = "atlas" | "claude_code" | "codex";
 
@@ -6536,7 +6770,7 @@ export interface CodingRelay {
    */
   base_url: string;
   token: string;
-  wire?: CodingWire;
+  wire: CodingWire;
 }
 
 /**
@@ -6598,7 +6832,7 @@ export interface CodingStartParams {
 export interface CodingReplyParams {
   job_id: JobId;
   prompt: string;
-  mode?: MacReplyMode;
+  mode: MacReplyMode;
   /** A fresh token for Atlas's coding agent's model calls; none for the user's own. */
   relay?: CodingRelay | null;
   attachments?: CodingAttachment[];
@@ -6662,7 +6896,7 @@ export interface CodingToolStep {
  * the tools it ran then.
  */
 export interface CodingTranscriptEntry {
-  role: "user" | "assistant";
+  role: CodingJobRole;
   text: string;
   tools?: CodingToolStep[];
 }
@@ -6695,13 +6929,15 @@ export interface CodingChangesOnTheMac {
   files: number;
 }
 
+export type MacCodingArtifactKind = "image" | "video";
+
 /**
  * A screenshot or recording the job's coding agent saved in its repository's
  * `atlas-artifacts/`: where it is on the Mac (`~/…`), an image or a video, and its size.
  */
 export interface CodingArtifactOnTheMac {
   path: string;
-  kind: "image" | "video";
+  kind: MacCodingArtifactKind;
   bytes: number;
 }
 
@@ -6741,6 +6977,87 @@ export interface CodingDumpResult {
   /** Where the transcript was written on the Mac (`~/…`), and its size. */
   path: string;
   bytes: number;
+}
+
+/**
+ * What is on the pull request the job's last push opened, read with the user's own `gh` on
+ * the Mac, outside the job's box: for a pull request whose GitHub news doesn't reach Atlas (a
+ * Repository the user didn't pick). Refused as `not_found` for a job the Mac doesn't have or one
+ * that opened no pull request, and as `failed` when `gh` can't read it now (not there, signed
+ * out, GitHub not answering).
+ */
+export interface CodingPullRequestParams {
+  job_id: JobId;
+}
+
+export type PullRequestState = "open" | "draft" | "merged" | "closed";
+
+export type PullRequestReviewState = "approved" | "changes_requested" | "commented" | "dismissed";
+
+export type FailedCheckConclusion = "failure" | "timed_out" | "startup_failure";
+
+export type PullRequestItemId = string;
+
+export type PullRequestItemAt = string | null;
+
+/** A comment on the pull request's conversation. */
+export interface PullRequestComment {
+  kind: "comment";
+  id: PullRequestItemId;
+  login: string;
+  body: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+/**
+ * A review submitted on the pull request, with its words (none for a review that only
+ * carries comments on lines).
+ */
+export interface PullRequestReview {
+  kind: "review";
+  id: PullRequestItemId;
+  login: string;
+  state: PullRequestReviewState;
+  body: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+/** A comment on a line of the pull request's changes. */
+export interface PullRequestReviewComment {
+  kind: "review_comment";
+  id: PullRequestItemId;
+  login: string;
+  path: string;
+  line?: number | null;
+  body: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+/** A check that failed on the pull request's head commit (`head_sha`). */
+export interface PullRequestFailedCheck {
+  kind: "failed_check";
+  id: PullRequestItemId;
+  name: string;
+  conclusion: FailedCheckConclusion;
+  head_sha: string;
+  url?: string | null;
+  at?: PullRequestItemAt;
+}
+
+export type PullRequestItem =
+  PullRequestComment | PullRequestReview | PullRequestReviewComment | PullRequestFailedCheck;
+
+/**
+ * The job's pull request as `gh` read it: its state, and everything on it now, oldest first,
+ * as plain words with no sign-in in them.
+ */
+export interface CodingPullRequestResult {
+  job_id: JobId;
+  state: PullRequestState;
+  items?: PullRequestItem[];
 }
 
 // atlas.api.contracts.mac_commands: What chat asks of Commands on the user's Mac over the device
@@ -6891,7 +7208,7 @@ export interface MacExecutionSetParams {
   mode: MacExecution;
 }
 
-// atlas.api.contracts.mac_file_reads: `mac_file.read`: a file on the rep's Mac read through the
+// atlas.api.contracts.mac_file_reads: `mac_file.read`: a file on the user's Mac read through the
 // engine, a chunk at a time, from the Mac that has it, for a window with no Mac of its own to read
 // from (the website).
 
@@ -6923,8 +7240,8 @@ export interface MacFileReadResult {
   device_name: string;
 }
 
-// atlas.api.contracts.mac_files: What chat asks of Files on the rep's Mac over the device line,
-// anywhere on the Mac the rep asks
+// atlas.api.contracts.mac_files: What chat asks of Files on the user's Mac over the device line,
+// anywhere on the Mac the user asks
 // (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); the LLM wiki's own asks,
 // kept to the Wiki folders, are files.changed, files.present and files.fetch in device.py.
 
@@ -7022,13 +7339,15 @@ export interface FilesReadResult {
   changed: number;
 }
 
+export type OpenWith = "app" | "finder";
+
 /**
- * Open a file or folder on the rep's screen: in its own app (`app`), or shown selected in a
+ * Open a file or folder on the user's screen: in its own app (`app`), or shown selected in a
  * Finder window (`finder`).
  */
 export interface FilesOpenParams {
   path: string;
-  how: "app" | "finder";
+  how: OpenWith;
 }
 
 export interface FilesOpenResult {
@@ -7039,11 +7358,12 @@ export interface FilesOpenResult {
 export type MacFileChange = "rename" | "move" | "copy" | "trash" | "make_folder";
 
 /**
- * Change one file or folder on the rep's Mac. A name already taken where it would go is
+ * Change one file or folder on the user's Mac. A name already taken where it would go is
  * refused as `exists`, unless `replace`, and then what is there goes to the Trash first.
  * Refused as `off_limits` where passwords and sign-ins are kept, and `bad_request` inside a
- * connected Obsidian vault (Obsidian's own tools change it) or for the home folder, its own
- * folders (Desktop, Documents, …) and a drive itself.
+ * connected Obsidian vault (Obsidian's own tools change it), for the home folder, its own
+ * folders (Desktop, Documents, …) and a drive itself, and for a folder that can't be checked for
+ * such a place: over 100,000 files and folders, or it or a folder in it can't be looked inside.
  */
 export interface FilesChangeParams {
   action: MacFileChange;
@@ -7162,13 +7482,15 @@ export type Wire = Record<string, never>;
 
 export type MeetingBriefState = "absent" | "drafting" | "ready" | "failed";
 
+export type TranscriptState = "absent" | "pending" | "transcribing" | "ready" | "failed";
+
 export type WhyUnwritten = "no_speech";
 
 export type WhyMeetingUnwritten = WhyUnwritten | "failed";
 
 export interface CalendarAccount {
   id: string;
-  provider: "google" | "microsoft";
+  provider: AccountProvider;
   address: string;
 }
 
@@ -7200,9 +7522,9 @@ export interface Meeting {
   briefs_enabled?: boolean;
   brief_id?: string | null;
   write_up_id?: string | null;
-  brief_state?: MeetingBriefState;
-  write_up_state?: MeetingBriefState;
-  transcript_state: "absent" | "pending" | "transcribing" | "ready" | "failed";
+  brief_state: MeetingBriefState;
+  write_up_state: MeetingBriefState;
+  transcript_state: TranscriptState;
   unwritten?: WhyMeetingUnwritten | null;
 }
 
@@ -7212,8 +7534,10 @@ export interface CalendarListParams {
   connection_id?: string | null;
 }
 
+export type CalendarState = "connected" | "off";
+
 export interface CalendarListResult {
-  calendar: "connected" | "off";
+  calendar: CalendarState;
   connection_id?: string | null;
   accounts: CalendarAccount[];
   meetings: Meeting[];
@@ -7300,6 +7624,8 @@ export interface TimeSpan {
   end: number;
 }
 
+export type RecordingEndedBy = "schedule" | "quit" | "external";
+
 export interface RecordingRegisterParams {
   recording_id: string;
   meeting_id?: string | null;
@@ -7308,7 +7634,7 @@ export interface RecordingRegisterParams {
   ended_at: string;
   sha256: string;
   speakers?: SpeakerTurn[];
-  ended_by?: "schedule" | "quit" | "external" | null;
+  ended_by?: RecordingEndedBy | null;
   capture_loss_ms?: number;
   stalled_ms?: number;
   mic_silent?: boolean;
@@ -7319,12 +7645,18 @@ export interface RecordingRegisterParams {
   asides?: TimeSpan[];
 }
 
+export type WhosePromise = "user" | "theirs" | "unclear";
+
+export type PromiseDoer = "atlas" | "you";
+
+export type PromiseFiled = "pending" | "waiting" | "done" | "failed";
+
 /** Something promised in the meeting, with the transcript's words it was said in. */
 export interface MeetingPromise {
   /** Its place among the write-up's promises, which an answer about it names. */
   index: number;
   /** The user's own, someone else's, or no one's for sure. */
-  whose: "user" | "theirs" | "unclear";
+  whose: WhosePromise;
   /** The other side of it as the write-up names them: whom the user promised, or who promised. */
   who: string;
   task: string;
@@ -7334,7 +7666,7 @@ export interface MeetingPromise {
   /** A YYYY-MM-DD day, or the words it was said in ("next week"). */
   due: string | null;
   /** For the user's own: Atlas can do it when asked, or only the user can. */
-  doer: "atlas" | "you" | null;
+  doer: PromiseDoer | null;
   /** What Atlas needs from the user before it can. */
   needs: string | null;
   /**
@@ -7342,8 +7674,10 @@ export interface MeetingPromise {
    * the user (a card or question in its chat, or the chat ended with nothing done), done once
    * something of it went out or was made, or failed or stopped with nothing done.
    */
-  filed?: "pending" | "waiting" | "done" | "failed" | null;
+  filed?: PromiseFiled | null;
 }
+
+export type RiskBasis = "said" | "inferred";
 
 /** What could still go wrong or stays open, raised in the meeting or Atlas's own reading. */
 export interface MeetingRisk {
@@ -7352,15 +7686,19 @@ export interface MeetingRisk {
    * "said": someone in the meeting raised it, in the transcript's words (quote); "inferred":
    * Atlas's own reading of the transcript (no quote).
    */
-  basis: "said" | "inferred";
+  basis: RiskBasis;
   quote: string | null;
 }
 
+export type UnbackedSection = "decisions" | "actions";
+
 /** A line of the write-up the transcript doesn't back, taken out of its parts. */
 export interface UnbackedLine {
-  section: "decisions" | "actions";
+  section: UnbackedSection;
   line: string;
 }
+
+export type WriteUpVerdict = "up" | "down";
 
 /**
  * The meeting's newest write-up in parts, each decision and promise backed by the
@@ -7374,7 +7712,7 @@ export interface WriteUpParts {
   promises: MeetingPromise[];
   unbacked: UnbackedLine[];
   /** The user's thumbs up or down on this write-up. */
-  verdict?: "up" | "down" | null;
+  verdict?: WriteUpVerdict | null;
   /** It is a rewrite, and the write-up it replaced can be put back. */
   rewritten?: boolean;
   /**
@@ -7384,16 +7722,18 @@ export interface WriteUpParts {
   moments?: string[] | null;
 }
 
+export type RecordingState = "pending" | "transcribing" | "ready" | "failed";
+
 export interface Recording {
   id: string;
   meeting_id: string;
   title: string;
   started_at: string;
   ended_at: string;
-  state: "pending" | "transcribing" | "ready" | "failed";
+  state: RecordingState;
   problem?: string | null;
   turns: TranscriptTurn[];
-  ended_by?: "schedule" | "quit" | "external" | null;
+  ended_by?: RecordingEndedBy | null;
   capture_loss_ms?: number;
   stalled_ms?: number;
   mic_silent?: boolean;
@@ -7456,9 +7796,11 @@ export interface MeetingAskParams {
   on_screen?: OnScreen | null;
 }
 
+export type AnswerStatus = "complete" | "streaming";
+
 export interface MeetingAnswerResult {
   text: string;
-  status: "complete" | "streaming";
+  status: AnswerStatus;
   session_id?: string | null;
   task_id?: string | null;
 }
@@ -7478,8 +7820,10 @@ export interface RecordingUploadResult {
   stored: boolean;
 }
 
+export type MeetingCaptureStage = "idle" | "starting" | "recording" | "saving";
+
 export interface MeetingCaptureState {
-  state: "idle" | "starting" | "recording" | "saving";
+  state: MeetingCaptureStage;
   meeting_id?: string | null;
   title?: string;
   started_at?: string | null;
@@ -7494,6 +7838,8 @@ export interface MeetingCaptureState {
 
 export type MemorySourceKind =
   "chat" | "told" | "corrected" | "kept" | "email" | "slack" | "glance";
+
+export type GlanceComputer = "Mac" | "PC" | "computer";
 
 export type MemoryPointKind =
   | "about"
@@ -7517,6 +7863,7 @@ export interface MemorySource {
   title?: string | null;
   to?: string | null;
   channel?: string | null;
+  computer?: GlanceComputer | null;
 }
 
 /**
@@ -7608,7 +7955,7 @@ export interface VoiceLearned {
 }
 
 /**
- * Your voice, line by line, with when it was read from the rep's sent mail.
+ * Your voice, line by line, with when it was read from the user's sent mail.
  *
  * `read_on`: that date (YYYY-MM-DD, the user's time zone); `learned_at`: when, in Unix seconds,
  * which says whether its lines are new this week; `read_from`: how many emails, when known.
@@ -7834,11 +8181,11 @@ export interface MemoryRemoveMarkerParams {
   id: number;
 }
 
-// atlas.api.contracts.message_files: Files the rep sends with a chat message, sent over the socket
+// atlas.api.contracts.message_files: Files the user sends with a chat message, sent over the socket
 // in chunks before it goes.
 // The side pane reads them back: their bytes, words and sheets.
 
-/** A file on one of the rep's messages, as the session shows it. */
+/** A file on one of the user's messages, as the session shows it. */
 export interface MessageFileView {
   id: string;
   name: string;
@@ -7897,7 +8244,7 @@ export interface MessageFileFinishResult {
 }
 
 /**
- * A file sent for a card's waiting question, taken back before the rep answers: refused
+ * A file sent for a card's waiting question, taken back before the user answers: refused
  * once that question is no longer the one waiting.
  */
 export interface MessageFileRemoveParams {
@@ -7913,7 +8260,7 @@ export interface MessageFileRemoveResult {
 }
 
 /**
- * A file the rep sent in `session_id`, whose words, sheets or picture the side pane reads.
+ * A file the user sent in `session_id`, whose words, sheets or picture the side pane reads.
  *
  * Sent with a message, or with an answer to the question of the session's task; refused for one
  * not sent there.
@@ -7924,7 +8271,7 @@ export interface MessageFileParams {
 }
 
 /**
- * A file the rep sent in `session_id`, read back a chunk (at most 1 MiB) at `offset`: to
+ * A file the user sent in `session_id`, read back a chunk (at most 1 MiB) at `offset`: to
  * show a picture they sent in the chat, or play a recording.
  */
 export interface MessageFileReadParams {
@@ -7967,10 +8314,14 @@ export interface MetaChallenge {
   "hub.challenge": string;
 }
 
+export type MessagingProvider = "twilio" | "whatsapp_business";
+
+export type CallbackDirection = "inbound" | "status";
+
 export interface MessagingCallbackEvent {
-  provider: "twilio" | "whatsapp_business";
+  provider: MessagingProvider;
   message_id: string;
-  direction: "inbound" | "status";
+  direction: CallbackDirection;
   status: string;
   from?: string;
   to?: string;
@@ -7999,14 +8350,17 @@ export interface ModelHealthResult {
   problem: string | null;
   since: number | null;
   allowance_used?: boolean;
-  fix?: ModelFix;
+  fix: ModelFix;
 }
 
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods
-// (model_key.get, .save, .remove), and the user's choice to run their chats on their own Claude or
-// ChatGPT subscription instead (.use_subscription, .leave_subscription).
-// See docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md and
-// docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md.
+// (model_key.get, .models, .save, .remove), and the user's choice to run their chats on their own
+// Claude or ChatGPT subscription instead (.use_subscription, .leave_subscription), and whether the
+// program each subscription runs through is on the engine's computer (.programs). The key, and a
+// sign-in token from `claude setup-token`, cross the wire only into the engine, on the user's own
+// save; no answer ever holds either
+// (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md,
+// docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md).
 
 export type ModelProviderName =
   "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi" | "gemini" | "model-server";
@@ -8023,6 +8377,8 @@ export type SubscriptionName = "claude" | "chatgpt";
 
 export type ModelPlan = "atlas-key" | "own-key";
 
+export type ProgramState = "missing" | "signed-out" | "signed-in";
+
 /**
  * A provider the user can bring a key to: the models offered, the first the default, where
  * its keys are made (None: the user's own model server, which takes a key only if it asks for
@@ -8035,6 +8391,26 @@ export interface ModelProviderView {
   models: string[];
   keys_page: string | null;
   free_tier: string | null;
+}
+
+/**
+ * A model the user can choose: its name as the provider takes it, the provider's own name for
+ * it when it gives one, and whether it is the one Atlas recommends.
+ */
+export interface ModelChoiceView {
+  name: string;
+  shown: string | null;
+  recommended: boolean;
+}
+
+/**
+ * The models to choose from for one provider: with `listed`, the ones it serves to the key
+ * that are chat models calling tools, newest first; without, Atlas's suggestions, as when there
+ * is no key yet or the provider can't be asked. The user may still type any other name.
+ */
+export interface ModelListView {
+  models: ModelChoiceView[];
+  listed: boolean;
 }
 
 /**
@@ -8074,11 +8450,23 @@ export interface ModelKeyView {
 export type ModelKeyGetParams = Record<string, never>;
 
 /**
- * The key the user typed, checked with its provider before it is kept; for their own model
- * server, its address and the key only when the server asks for one, the server checked
- * before it is kept (`harness.model_server`). A null key keeps the one saved before, for a
- * change of model alone: the same provider's, and a model server's only at the same address;
- * it is checked again before the new model is kept (`store.model_keys.kept`).
+ * The provider whose models to list, with the key the user typed; a null key lists them with
+ * the key saved for that provider, if any (a model server's only at the same address). For the
+ * user's own model server, its address. The key is used for this one read and never kept.
+ */
+export interface ModelKeyModelsParams {
+  provider: ModelProviderName;
+  key?: string | null;
+  address?: string | null;
+}
+
+/**
+ * The key the user typed, checked with its provider before it is kept, and the model tried
+ * with one small call that offers it a tool; for their own model server, its address and the
+ * key only when the server asks for one, the server checked before it is kept
+ * (`harness.model_server`). A null key keeps the one saved before, for a change of model alone:
+ * the same provider's, and a model server's only at the same address; it is checked again
+ * before the new model is kept (`store.model_keys.kept`).
  *
  * The engine trims the model, the key and the address and says plainly when one is the wrong
  * size or shape (`store.model_keys.checked`, `model_providers.server_address`); these bounds
@@ -8111,6 +8499,25 @@ export interface ModelKeyUseSubscriptionParams {
 
 export interface ModelKeyLeaveSubscriptionParams {
   request_key?: string | null;
+}
+
+export type ModelKeyProgramsParams = Record<string, never>;
+
+/**
+ * A subscription's program on the engine's computer, as the program itself says, and the
+ * commands the user runs there: the one that installs it, and the one that signs it in with no
+ * browser on that computer.
+ */
+export interface SubscriptionProgramView {
+  state: ProgramState;
+  install: string;
+  sign_in: string;
+}
+
+/** Claude Code, for the Claude subscription, and Codex, for ChatGPT's. */
+export interface ModelKeyProgramsView {
+  claude: SubscriptionProgramView;
+  chatgpt: SubscriptionProgramView;
 }
 
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
@@ -8247,6 +8654,44 @@ export interface ObsidianWriteResult {
   fingerprint: string;
 }
 
+// atlas.api.contracts.open_items: Open items on the wire: `open_item.list`, what Operations' `Open`
+// draws of each. The items stay Atlas's private record otherwise: no notes, sources, check reasons
+// or history leave the engine, and the list changes nothing.
+
+export type OpenItemMove = "user" | "them" | "atlas" | "none";
+
+/** The open items from `offset`, at most `limit`; with `area`, only that work area's. */
+export interface OpenItemListParams {
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  offset?: number;
+  limit?: number;
+}
+
+export interface OpenItemView {
+  id: string;
+  /** At most 120 characters. */
+  heading: string;
+  whose_move: OpenItemMove;
+  /** The people it names, as Atlas wrote them. */
+  people: string[];
+  /** When it was opened, Unix seconds. */
+  since: number;
+  deadline: number | null;
+  /** When Atlas looks at it again; null while following it is paused or stopped. */
+  next_check: number | null;
+  /** The work area of the task that started it; null for none. */
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  /** The chat the work that started it is for; null when no task started it. */
+  session_id: string | null;
+}
+
+export interface OpenItemListResult {
+  items: OpenItemView[];
+  total: number;
+  /** Null on the last page. */
+  next_offset: number | null;
+}
+
 // atlas.api.contracts.page_asks: Asking about a Rolodex page or a document: the page, the question,
 // and its kept answers.
 
@@ -8275,7 +8720,7 @@ export interface PageAskParams {
 
 export interface PageAnswerResult {
   text: string;
-  status: "complete" | "streaming";
+  status: AnswerStatus;
   session_id?: string | null;
   task_id?: string | null;
 }
@@ -8292,6 +8737,7 @@ export type ChangedPage =
   | "cards"
   | "documents"
   | "routines"
+  | "upcoming"
   | "connections"
   | "money"
   | "rolodex"
@@ -8664,8 +9110,75 @@ export interface CodingProjectsResult {
   not_allowed: GuardedFolder[];
 }
 
-// atlas.api.contracts.rep: The rep's own methods: the rep as Account shows them (rep.get,
-// rep.rename, rep.forget_device), their business address (`rep.business_address`,
+// atlas.api.contracts.prospect_lists: The prospect lists Atlas fills, as Sales' list view reads
+// them: each list's columns with how full they are and which Atlas is filling now, and its kept
+// rows with each row's signal.
+
+export type ProspectColumnKind = "given" | "filled" | "signal";
+
+export interface ProspectColumnView {
+  id: "name" | "title" | "company" | "place" | "email" | "phone" | "signal";
+  kind: ProspectColumnKind;
+  /** Of the list's kept rows, how many hold it, and how many there are. */
+  filled: number;
+  total: number;
+  /** Atlas is filling it now: a spend the user approved on it is under way. */
+  filling: boolean;
+}
+
+export interface ProspectListView {
+  id: string;
+  name: string;
+  created_at: number;
+  /** Its kept rows: the list's dropped rows are no longer the user's list. */
+  rows: number;
+  columns: ProspectColumnView[];
+  /** The cards waiting on the user's yes to fill a column of it, oldest first. */
+  waiting_card_ids: string[];
+}
+
+export type ProspectListListParams = Record<string, never>;
+
+export interface ProspectListListResult {
+  /** Newest first. */
+  lists: ProspectListView[];
+}
+
+export interface ProspectSignalView {
+  /** The question research asked, its answer and why. */
+  question: string;
+  answer: string;
+  why: string;
+  /** When it was found (Unix seconds); null for an answer found before Atlas kept the time. */
+  at: number | null;
+}
+
+export interface ProspectRowView {
+  /** Its place in the list, from 1. */
+  row: number;
+  name: string;
+  title: string;
+  company: string;
+  place: string;
+  email: string;
+  phone: string;
+  signal: ProspectSignalView | null;
+}
+
+export interface ProspectListRowsParams {
+  list_id: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface ProspectListRowsResult {
+  /** The page of kept rows, in list order, and how many kept rows the list has in all. */
+  rows: ProspectRowView[];
+  total: number;
+}
+
+// atlas.api.contracts.rep: The user's own methods: the user as Account shows them (`rep.get`,
+// `rep.rename`, `rep.forget_device`), their business address (`rep.business_address`,
 // `rep.save_business_address`), and Privacy's two doors: every session the user had with Atlas and
 // its memory of them, exported (`rep.export`) or forgotten (`rep.forget`).
 
@@ -8673,14 +9186,14 @@ export type MailProvider = "google" | "microsoft";
 
 export type RepGetParams = Record<string, never>;
 
-/** The rep's first Google or Microsoft connection: the mailbox Atlas reads. */
+/** The user's first Google or Microsoft connection: the mailbox Atlas reads. */
 export interface RepMailbox {
   provider: MailProvider;
   address: string;
 }
 
 /**
- * A computer signed in to the rep's Atlas, as it last said on the device line.
+ * A computer signed in to the user's Atlas, as it last said on the device line.
  * `signed_in_as`: the gateway Device (`AccountDevice.id`) whose key its line last came through;
  * null for one on the shared key.
  */
@@ -8693,7 +9206,7 @@ export interface RepDevice {
   signed_in_as: string | null;
 }
 
-/** The rep's time zone: the zone of the computer whose own clock moved there last. */
+/** The user's time zone: the zone of the computer whose own clock moved there last. */
 export interface RepTimezone {
   /** The zone's current IANA name, such as "Asia/Kolkata". */
   name: string;
@@ -8702,7 +9215,7 @@ export interface RepTimezone {
 }
 
 /**
- * `name`: the one the rep saved, else their first Google or Microsoft connection's; null when
+ * `name`: the one the user saved, else their first Google or Microsoft connection's; null when
  * neither gives one. `addresses`: every address that is the user (each connection's and the
  * aliases found for them), lowercase and sorted. `devices`: the one seen last first. `timezone`:
  * null until a computer says its zone.
@@ -8728,7 +9241,7 @@ export interface RepRenameResult {
 export type RepBusinessAddressParams = Record<string, never>;
 
 /**
- * The rep's company and its postal address on one line, which end every email of a campaign
+ * The user's company and its postal address on one line, which end every email of a campaign
  * Atlas runs (its footer, with the reply-stop line).
  */
 export interface BusinessAddress {
@@ -8736,7 +9249,7 @@ export interface BusinessAddress {
   address: string;
 }
 
-/** null until the rep saves one, in Account or when Atlas asks in chat. */
+/** null until the user saves one, in Account or when Atlas asks in chat. */
 export interface RepBusinessAddress {
   business_address: BusinessAddress | null;
 }
@@ -8767,7 +9280,7 @@ export interface RepClockParams {
   timezone: string;
 }
 
-/** `moved`: the rep's time zone moved to it, this browser's own zone having changed. */
+/** `moved`: the user's time zone moved to it, this browser's own zone having changed. */
 export interface RepClockResult {
   moved: boolean;
 }
@@ -8778,7 +9291,7 @@ export type ExportedSpeaker = "you" | "atlas";
 
 export type ExportedSessionKind = "chat" | "compose";
 
-/** A message as the rep saw it: theirs or Atlas's words, never a tool's output. */
+/** A message as the user saw it: theirs or Atlas's words, never a tool's output. */
 export interface ExportedMessage {
   said_by: ExportedSpeaker;
   text: string;
@@ -8829,7 +9342,7 @@ export interface ExportedGlanceDay {
 }
 
 /**
- * Every session the rep had with Atlas (their chats and Compose, the newest first; a
+ * Every session the user had with Atlas (their chats and Compose, the newest first; a
  * meeting's page asks are the meeting's), its memory of them, the Rolodex's files and the
  * Glances kept, by day (the newest first), as one file.
  */
@@ -8947,13 +9460,15 @@ export interface ResearchEnableParams {
 // wire: a skill to save (`skill.save`, `ApprovalCard.skill`) and a Lessons offer (`lessons.offer`,
 // `ApprovalCard.offer`).
 
+export type SkillAction = "save" | "update";
+
 /**
  * A skill the weekly skill review offers the user (`skill.save`): a new one from work they
  * asked for again and again, or an update to one of their own they kept correcting. Nothing is
  * saved until they press it.
  */
 export interface SkillSuggestion {
-  action: "save" | "update";
+  action: SkillAction;
   /** The skill's name as it is saved: lowercase words joined by hyphens. */
   name: string;
   /** Its one line on when to use it. */
@@ -8964,6 +9479,11 @@ export interface SkillSuggestion {
   why: string;
 }
 
+export type LessonsOfferKind = "stop_bringing" | "send_without_asking" | "still_want" | "set_eager";
+
+export type LessonsOfferTarget =
+  "preferences" | "allow_automatically" | "standing_checks" | "level";
+
 /**
  * One change the weekly Lessons review offers the user (`lessons.offer`), or the one-time
  * offer to set Eager for a Preference that asks only for more (`set_eager`): what Atlas noticed
@@ -8971,11 +9491,11 @@ export interface SkillSuggestion {
  * keeps things as they are, and the offer is never made again.
  */
 export interface LessonsOffer {
-  offer: "stop_bringing" | "send_without_asking" | "still_want" | "set_eager";
+  offer: LessonsOfferKind;
   /** What Atlas noticed and what the yes does, in one or two plain sentences. */
   said: string;
   /** Where the yes writes, or what it takes the line out of: the level for `set_eager`. */
-  changes: "preferences" | "allow_automatically" | "standing_checks" | "level";
+  changes: LessonsOfferTarget;
   /**
    * The exact words: the Preference or the Allow rule it adds, the user's line it takes out, or the
    * level it sets ("Eager").
@@ -9005,7 +9525,7 @@ export interface RolodexUploadCsvResult {
 // in.
 
 /**
- * LinkedIn's Connections.csv as the rep handed it in (the desktop takes it out of the zip):
+ * LinkedIn's Connections.csv as the user handed it in (the desktop takes it out of the zip):
  * its file name and text, LinkedIn's notes and header first. A large file goes in parts, each
  * with the header; every part after the first `continues` the file.
  */
@@ -9094,10 +9614,23 @@ export type ListTab =
 /** The Rolodex changed (a reading, a change Atlas made, or the user's): read it again. */
 export type RolodexChangedPayload = Record<string, never>;
 
-/** An open deal's amount, in its own currency. */
+/** An open deal: amount in its own currency, stage, close and when anyone on it was in touch. */
 export interface OpenDeal {
+  /**
+   * Its name in its company's deals: the company and this name are the deal, however many people's
+   * rows carry it.
+   */
+  name: string;
   amount: number;
   currency: string;
+  stage: string;
+  /** The day it is expected to close (YYYY-MM-DD); None when the CRM or page names none. */
+  close: string | null;
+  /**
+   * The latest last touch among its people, or everyone at its company when it names no one
+   * (YYYY-MM-DD); None when none of them was ever in touch.
+   */
+  last_touch: string | null;
 }
 
 export interface PageLink {
@@ -9264,9 +9797,11 @@ export interface PageOwed {
   lapsed: boolean;
 }
 
+export type WhoseMove = "user" | "them" | "none";
+
 export interface PageStanding {
   /** Whose move it is: the user's, theirs, or nobody's (where things simply stand). */
-  move: "user" | "them" | "none";
+  move: WhoseMove;
   text: string;
 }
 
@@ -9481,13 +10016,15 @@ export interface FeedWatch {
   feed_id: string;
 }
 
+export type HackerNewsTarget = "story" | "topic";
+
 /**
  * A Hacker News story (its id or link) or topic a schedule watches; a topic reads the newest
  * stories indexed in the last `lookback_seconds`.
  */
 export interface HackerNewsWatch {
   kind: "hacker_news";
-  story_or_topic: "story" | "topic";
+  story_or_topic: HackerNewsTarget;
   value: string;
   lookback_seconds?: number;
   limit?: number;
@@ -9698,13 +10235,15 @@ export interface RoutineScheduleParams {
   unbounded?: boolean;
 }
 
+export type RoutineStuckFix = "connect" | "take_over" | "try_again" | "answer";
+
 /**
  * Why a routine the user set up is stuck, and its one fix:
  * `connector` names the app to reconnect for `connect`.
  */
 export interface RoutineStuck {
   reason: string;
-  fix: "connect" | "take_over" | "try_again" | "answer";
+  fix: RoutineStuckFix;
   connector?: string | null;
   /** What it asks the user, for the fix `answer`; their answer goes to routine.fix. */
   question?: string | null;
@@ -9742,6 +10281,11 @@ export interface RoutineView {
   cadence?: string | null;
   id: string;
   name: string;
+  /**
+   * The work area its runs take: the suggestion's it was added from, the chat's it was made in, or
+   * the task's it finishes; null for none.
+   */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   instruction: string;
   description?: string | null;
   trigger: RoutineTrigger | null;
@@ -9841,6 +10385,9 @@ export interface RoutineActionResult {
   accepted: boolean;
 }
 
+export type RoutineRunStatus =
+  "started" | "running" | "attached" | "off" | "saturated" | "deduplicated" | "nothing";
+
 export interface RoutineRunResult {
   /**
    * `nothing`: there is nothing for it to run on now (no meeting with outside guests in the next 7
@@ -9848,7 +10395,7 @@ export interface RoutineRunResult {
    * the event joined the routine's run that waits to start (`task_id`), which handles it with the
    * rest.
    */
-  status: "started" | "running" | "attached" | "off" | "saturated" | "deduplicated" | "nothing";
+  status: RoutineRunStatus;
   task_id?: string | null;
   said?: string | null;
   /**
@@ -9889,7 +10436,10 @@ export interface EventIngestParams {
   payload?: { [key: string]: JsonValue };
 }
 
-export type RoutineSuggestionsParams = Record<string, never>;
+export interface RoutineSuggestionsParams {
+  /** Only this work area's suggestions; every area's when null. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
 
 /** A Rolodex page a suggestion's evidence names: a person or a company. */
 export interface RoutineSuggestionSubject {
@@ -9901,6 +10451,8 @@ export interface RoutineSuggestionSubject {
 /** A routine Atlas suggests from its fixed catalogue, while its evidence holds. */
 export interface RoutineSuggestionView {
   id: string;
+  /** The work area whose page offers it; the routine its Add saves runs in that area. */
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
   name: string;
   /** What it does and when it runs, in the user's words. */
   what: string;
@@ -9919,15 +10471,129 @@ export interface RoutineSuggestionView {
    * currency; null when no deal is behind it (a colleague's one-on-one) or none has an amount.
    */
   figure?: FinancialFigure | null;
+  /**
+   * The instruction its Add saves, which Change it first opens the composer with; its five-field
+   * cron, run in the user's time zone; and its first run if added now (Unix seconds). All null for
+   * one that `turns_on` a built-in: brief settings hold that one's timing, and its personal skill
+   * its workflow.
+   */
+  instruction?: string | null;
+  schedule?: string | null;
+  next_at?: number | null;
 }
 
 export interface RoutineSuggestionsResult {
   suggestions: RoutineSuggestionView[];
 }
 
+export type RoutineTemplatesParams = Record<string, never>;
+
+/** A routine to start from, as the composer's Templates and the page's Ideas list it. */
+export interface RoutineTemplateView {
+  id: string;
+  name: string;
+  /** When it runs and what you get, in under three lines. */
+  description: string;
+  /**
+   * The sentence the composer opens with, when it runs said in front, and its five-field cron, run
+   * in the user's time zone.
+   */
+  instruction: string;
+  schedule: string;
+  /**
+   * The apps its runs read or change: an app by its id, or email, calendar or crm for any app that
+   * holds those.
+   */
+  needs: string[];
+  /** Every app it needs is connected, as `routine.save` checks a routine's. */
+  fits: boolean;
+  /**
+   * The apps it uses in the user's words ("Calendar, Gmail"), each need by the connected app
+   * serving it, else by what it is ("CRM"); null when it needs no app.
+   */
+  uses?: string | null;
+  /**
+   * Atlas's suggestion of the same work (of the same id, or Deals gone cold for Deals gone quiet),
+   * while its evidence holds.
+   */
+  suggestion?: RoutineSuggestionView | null;
+  /**
+   * Atlas's own routine that does this work, by its id ("brief:pre" for Meeting prep): while it is
+   * on, the page leaves it out of its ideas.
+   */
+  done_by?: string | null;
+}
+
+export interface RoutineTemplatesResult {
+  templates: RoutineTemplateView[];
+}
+
 export interface RoutineSuggestionParams {
   request_key?: string | null;
   suggestion_id: string;
+}
+
+/**
+ * A suggestion's Add, with the composer's draft when the user changed it first.
+ *
+ * Each field left out is kept as the suggestion has it; its description only while its
+ * instruction and trigger are. Refused for a suggestion that `turns_on` a built-in when any is
+ * given.
+ */
+export interface RoutineSuggestionAddParams {
+  request_key?: string | null;
+  suggestion_id: string;
+  name?: string | null;
+  instruction?: string | null;
+  description?: string | null;
+  trigger?: RoutineTrigger | null;
+}
+
+export interface RoutineUpcomingParams {
+  /** How many of the user's days, today first. */
+  days?: number;
+}
+
+export type UpcomingRunKind = "routine" | "morning" | "pre_meeting";
+
+export interface UpcomingMeeting {
+  id: string;
+  title: string;
+}
+
+export interface UpcomingRun {
+  /** Unix seconds: a scheduled routine's time, a brief's time to be written. */
+  at: number;
+  routine_id: string;
+  /** The routine's name, as Routines lists it. */
+  name: string;
+  kind: UpcomingRunKind;
+  /** The meeting a pre-meeting brief is for; null for every other run. */
+  meeting?: UpcomingMeeting | null;
+}
+
+export interface UpcomingDay {
+  /** The user's local date, YYYY-MM-DD. */
+  date: string;
+  runs: UpcomingRun[];
+  /**
+   * The routines that run more often that day than `runs` lists (`routine_upcoming.RUNS_A_DAY`), by
+   * id: their first runs are listed, the rest left out.
+   */
+  more_of?: string[];
+}
+
+/**
+ * What runs in the user's next days, earliest first, by the day it falls on in `timezone`:
+ * each scheduled or one-off routine that is on, each morning brief, and each pre-meeting brief at
+ * the time the brief loop writes it. A day with nothing to run is left out, and so is a routine
+ * an app's event starts, which has no time until that event comes.
+ */
+export interface RoutineUpcomingResult {
+  timezone: string;
+  days: UpcomingDay[];
+  /** Pre-meeting briefs are on and the selected calendar couldn't be read, so none are listed. */
+  calendar_unread?: boolean;
 }
 
 /**
@@ -10150,8 +10816,14 @@ export interface SecureFormResult {
 // atlas.api.contracts.sessions: WebSocket methods for live sessions: session.create, .resume,
 // .interrupt and prompt.submit.
 
+/**
+ * A new chat; one started from an area page says the `area`, and the `starter` (its skill's
+ * id) when a start began it. The chat keeps them from its first message, never changed after.
+ */
 export interface SessionCreateParams {
   request_key?: string | null;
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  starter?: string | null;
 }
 
 /**
@@ -10185,7 +10857,7 @@ export interface InflightComeback {
 }
 
 /**
- * A run in progress: the rep's message that started it and the reply so far.
+ * A run in progress: the user's message that started it and the reply so far.
  *
  * `text` is every word it streamed; `parts` are those words and its tool steps in order, as
  * `session.history` shows a reply. `waiting` is the step waiting on a busy provider now, as
@@ -10262,7 +10934,7 @@ export interface PromptSubmitParams {
 
 export type SubmitStatus = "streaming" | "redirected" | "steered";
 
-/** The rep's message is stored; the run's events follow this answer. */
+/** The user's message is stored; the run's events follow this answer. */
 export interface PromptSubmitResult {
   status: SubmitStatus;
   /**
@@ -10323,13 +10995,15 @@ export interface ShareCreateParams {
   expires_in_days?: number | null;
 }
 
+export type ShareKind = "people" | "link";
+
 /**
  * One share: with whom (`people`) or as a link, its address, and when it ends (None: when the
  * user revokes it).
  */
 export interface ShareView {
   id: string;
-  kind: "people" | "link";
+  kind: ShareKind;
   people: string[];
   url: string;
   created_at: number;
@@ -10449,7 +11123,7 @@ export interface SlackMessageEvent {
 export type SlackMembershipChange =
   "member_joined_channel" | "member_left_channel" | "channel_left" | "group_left" | "im_created";
 
-/** The rep joined or left a conversation, or opened a DM: their routing follows. */
+/** The user joined or left a conversation, or opened a DM: their routing follows. */
 export interface SlackMembershipEvent {
   type: SlackMembershipChange;
   user?: string | null;
@@ -10461,14 +11135,18 @@ export interface SlackAuthorization {
   user_id?: string | null;
 }
 
+export type SlackEnvelopeType = "url_verification" | "event_callback";
+
+export type SlackEvent = SlackMessageEvent | SlackMembershipEvent;
+
 export interface SlackEnvelope {
-  type: "url_verification" | "event_callback";
+  type: SlackEnvelopeType;
   /** The workspace where the event happened: another company's in a Slack Connect channel. */
   team_id?: string | null;
   authorizations?: SlackAuthorization[];
   event_id?: string | null;
   api_app_id?: string | null;
-  event?: SlackMessageEvent | SlackMembershipEvent | null;
+  event?: SlackEvent | null;
   challenge?: string | null;
 }
 
@@ -10580,7 +11258,7 @@ export interface SessionListParams {
   limit?: number;
 }
 
-/** One chat session in the rep's list; its title is empty until it is named ("New chat"). */
+/** One chat session in the user's list; its title is empty until it is named ("New chat"). */
 export interface SessionListEntry {
   id: string;
   title: string;
@@ -10594,9 +11272,13 @@ export interface SessionListEntry {
    * the rail mark a chat new.
    */
   last_reply_at: number | null;
+  /** The work area it was started from; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+  /** The starter it was started with (its id); null for none. */
+  starter?: string | null;
 }
 
-/** The rep's chat sessions, most recently active first. */
+/** The user's chat sessions, most recently active first. */
 export interface SessionListResult {
   sessions: SessionListEntry[];
 }
@@ -10641,7 +11323,7 @@ export interface HistoryToolStep {
   info_cards?: InfoCard[];
 }
 
-/** A message the rep sent while Atlas worked on the reply, where the run took it in. */
+/** A message the user sent while Atlas worked on the reply, where the run took it in. */
 export interface HistoryCorrection {
   kind: "correction";
   /** The user's message as stored; Atlas reads it from the next model call on. */
@@ -10723,7 +11405,7 @@ export interface HistoryComeback {
 }
 
 /**
- * One message as the rep sees it: what they wrote, or Atlas's whole reply to it.
+ * One message as the user sees it: what they wrote, or Atlas's whole reply to it.
  *
  * A reply's `parts` are its words and tool steps in order, as they streamed, with the user's
  * corrections where the run took them in; its `text` is its answer, the last words Atlas
@@ -10791,13 +11473,13 @@ export interface SessionRenameParams {
   title: string;
 }
 
-/** The rep's title as stored: whitespace runs collapsed to one space, ends trimmed. */
+/** The user's title as stored: whitespace runs collapsed to one space, ends trimmed. */
 export interface SessionRenameResult {
   title: string;
 }
 
 /**
- * The rep's thumbs on the reply to one of their messages; null takes them off.
+ * The user's thumbs on the reply to one of their messages; null takes them off.
  *
  * `message_id` is the user's message the reply answers: its id in session.history, or from
  * prompt.submit.
@@ -10814,7 +11496,7 @@ export interface ReplyRateResult {
   rating: ReplyRating | null;
 }
 
-/** The session's new title: the model's or the rep's own. */
+/** The session's new title: the model's or the user's own. */
 export interface SessionTitlePayload {
   title: string;
 }
@@ -10861,6 +11543,8 @@ export type SessionDeleteResult = Record<string, never>;
 
 export type TaskState = "ready" | "running" | "waiting" | "completed" | "failed" | "stopped";
 
+export type TaskStepStatus = "started" | "completed" | "uncertain";
+
 export interface TaskStepView {
   call_id: string;
   name: string;
@@ -10870,14 +11554,16 @@ export interface TaskStepView {
    */
   doing: string;
   did: string;
-  status: "started" | "completed" | "uncertain";
+  status: TaskStepStatus;
   summary: string;
 }
+
+export type TaskTodoStatus = "pending" | "in_progress" | "blocked" | "completed" | "cancelled";
 
 export interface TaskTodoItemView {
   id: string;
   text: string;
-  status: "pending" | "in_progress" | "blocked" | "completed" | "cancelled";
+  status: TaskTodoStatus;
   note?: string;
 }
 
@@ -10906,6 +11592,8 @@ export interface TaskView {
   steps?: TaskStepView[];
   id: string;
   session_id: string;
+  /** The work area of the chat it works in, a Subagent's its chat's; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   instruction: string;
   parent_id: string | null;
   /** A Subagent's type and the short title its parent gave it; a root task has neither. */
@@ -10974,11 +11662,13 @@ export interface TaskContinueResult {
   accepted: boolean;
 }
 
+export type TaskResolveOutcome = "completed" | "failed";
+
 export interface TaskResolveParams {
   request_key?: string | null;
   task_id: string;
   call_id: string;
-  outcome: "completed" | "failed";
+  outcome: TaskResolveOutcome;
   receipt: string;
 }
 
@@ -11186,7 +11876,7 @@ export interface TrailRun {
 }
 
 /**
- * What went out, exactly as the rep approved it: who to, the subject, the words (an email's
+ * What went out, exactly as the user approved it: who to, the subject, the words (an email's
  * body, a message's text, a CRM change's fields), or an answer's words.
  */
 export interface TrailSent {
@@ -11203,6 +11893,8 @@ export interface TrailOpens {
   url: string;
   app: string;
 }
+
+export type TrailLive = "writing" | "paused";
 
 /**
  * One record. `id` is stable across reads. `at`: Unix seconds it happened. `origin`: what
@@ -11238,7 +11930,7 @@ export interface TrailRecord {
   detail: string | null;
   origin: string | null;
   /** A brief being written now, or waiting partway. */
-  live: "writing" | "paused" | null;
+  live: TrailLive | null;
   link: TrailLink | null;
   out: boolean;
   by: TrailBy | null;
@@ -11260,6 +11952,8 @@ export interface TrailRecord {
   yes_word?: string | null;
   /** Its Undo (trail.undo); null for a record with none. */
   undo?: TrailUndo | null;
+  /** The work area of the chat it was done or made in; null for none. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 /**
@@ -11282,7 +11976,7 @@ export interface TrailCounts {
   learned: number;
 }
 
-/** What Atlas did and made today, in the rep's day. */
+/** What Atlas did and made today, in the user's day. */
 export interface TrailToday {
   did: number;
   made: number;
@@ -11313,7 +12007,7 @@ export interface TrailListResult {
   unreadable: TrailStore[];
 }
 
-/** The rows the rep has now seen, by id. */
+/** The rows the user has now seen, by id. */
 export interface TrailReadParams {
   request_key?: string | null;
   ids: string[];
@@ -11431,6 +12125,8 @@ export interface TrailDismissReasonResult {
   accepted: boolean;
 }
 
+export type TrailBroughtBack = "card" | "check";
+
 export interface TrailBringBackResult {
   accepted: boolean;
   /**
@@ -11438,7 +12134,7 @@ export interface TrailBringBackResult {
    * expired question, a stuck or asking card's Dismiss), its Open item's check running now, which
    * brings a fresh card only if Atlas still needs the user.
    */
-  brought: "card" | "check";
+  brought: TrailBroughtBack;
 }
 
 // atlas.api.contracts.turns: A chat's turn state (`turn.state`): what the chat's newest turn is
@@ -11784,7 +12480,7 @@ export interface DictateStart {
   app?: string | null;
 }
 
-/** The rep let go: flush and answer TranscriptFinal. */
+/** The user let go: flush and answer TranscriptFinal. */
 export interface DictateStop {
   type: "stop";
 }
@@ -11860,7 +12556,7 @@ export interface VoiceMemoAudioResult {
   media_type: string;
 }
 
-// atlas.api.contracts.webhooks: Rep-owned custom webhook configuration and bounded signed delivery
+// atlas.api.contracts.webhooks: User-owned custom webhook configuration and bounded signed delivery
 // contracts.
 
 export type WebhookFieldKind = "string" | "number" | "boolean";
@@ -11946,7 +12642,7 @@ export type SaidBy = "atlas" | "rep";
 export type ProductivityCategory = "grow" | "save" | "answer";
 
 /**
- * What some work is worth: the open deal it reaches, or the rep's own figure ("You said").
+ * What some work is worth: the open deal it reaches, or the user's own figure ("You said").
  *
  * A figure in its book and its own currency; a client never adds it to one in another.
  */
@@ -12031,10 +12727,8 @@ export interface WorthTallyResult {
   answers: number;
 }
 
-// atlas.api.contracts.write_ups: Acting on a meeting's write-up: Tell Atlas to do one of the rep's
-// promises, the rep's verdict, and a rewrite with its Undo.
-
-export type WriteUpVerdict = "up" | "down";
+// atlas.api.contracts.write_ups: Acting on a meeting's write-up: Tell Atlas to do one of the user's
+// promises, the user's verdict, and a rewrite with its Undo.
 
 export interface WriteUpTellParams {
   recording_id: string;
@@ -12045,12 +12739,14 @@ export interface WriteUpTellParams {
   answer: string;
 }
 
+export type WriteUpTellStatus = "filed" | "busy";
+
 /**
  * `filed`: Atlas runs it as a task in a chat of its own (the same task when it already was);
  * `busy`: Atlas's task queue is full, so nothing was filed.
  */
 export interface WriteUpTellResult {
-  status: "filed" | "busy";
+  status: WriteUpTellStatus;
   session_id?: string | null;
   task_id?: string | null;
 }
@@ -12287,7 +12983,10 @@ export interface RpcMethods {
   "brief.generate": { params: BriefParams; result: BriefRunResult };
   /** Read built-in brief switches and delivery time. */
   "brief.settings": { params: EmptyParams; result: BriefSettings };
-  /** Add a standing check in the user's words, as UpdateStandingChecks adds one. */
+  /**
+   * Add a standing check in the user's words, as UpdateStandingChecks adds one; with an area, it is
+   * that area's Tune and replaces the area's check.
+   */
   "bringing.add_check": { params: BringingCheckParams; result: BringingPage };
   /**
    * Give a line of what Atlas noticed the user's words, read back from the second person it was
@@ -12300,7 +12999,7 @@ export interface RpcMethods {
    * number and changes to what Atlas noticed.
    */
   "bringing.read": { params: BringingReadParams; result: BringingPage };
-  /** Take out the standing check saying these words. */
+  /** Take out the standing check saying these words, the area's with an area. */
   "bringing.remove_check": { params: BringingCheckParams; result: BringingPage };
   /**
    * Take a line out of what Atlas noticed; the weekly review learns it again only from later cards.
@@ -12355,6 +13054,18 @@ export interface RpcMethods {
   "campaign.get": { params: CampaignGetParams; result: CampaignGetResult };
   /** Read the latest 100 campaigns, optionally selected by source chat or linked task. */
   "campaign.list": { params: CampaignListParams; result: CampaignListResult };
+  /**
+   * The area's starts, each with when it came to Atlas, when a chat was last started with it and
+   * whether the user pinned it; the pinned first, in the order pinned, then the table's order.
+   */
+  "can.list": { params: CanListParams; result: CanListResult };
+  /**
+   * Pin a start on its area's page; one already pinned stays where it is. A fifth pin on an area,
+   * or a start the area doesn't offer, is refused (invalid params) and nothing changes.
+   */
+  "can.pin": { params: CanPinParams; result: CanListResult };
+  /** Unpin a start from its area's page; one not pinned changes nothing. */
+  "can.unpin": { params: CanPinParams; result: CanListResult };
   /** The Canvas a file card names, at its newest version, with its live sources' values. */
   "canvas.get": { params: CanvasParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */
@@ -12467,6 +13178,15 @@ export interface RpcMethods {
    */
   "connection.update": { params: ConnectionUpdateParams; result: ConnectionUpdateResult };
   /**
+   * The IDs of Esoteria's desktop apps the signed Mac app carries, offered to the Self-hosted Atlas
+   * it connects to: each one neither this Atlas's environment nor a line of its own in its key file
+   * holds is kept in the key file as an offer's line, replacing an earlier offer's but never a line
+   * the user or the installer wrote, and its connector signs in through it at once where nothing
+   * else is set up. Answers the names whose ID changed; offering the same again keeps nothing more.
+   * Refused (invalid params) for an ID a shell would read as more than its letters.
+   */
+  "connector.built_in.offer": { params: BuiltInAppsOfferParams; result: BuiltInAppsOfferResult };
+  /**
    * Every connector this Atlas knows, in the order the Connectors page lists them: its shelf, how
    * it connects, whether this server offers it (one whose client ID or secret isn't in the key file
    * is listed, never connectable), and the user's connections to it.
@@ -12524,7 +13244,7 @@ export interface RpcMethods {
   /** Discuss a selected execution. */
   "execution.ask": { params: ExecutionAskParams; result: ExecutionAskResult };
   /**
-   * Not now sets the card aside until 8am the next morning in the rep's time zone; Dismiss removes
+   * Not now sets the card aside until 8am the next morning in the user's time zone; Dismiss removes
    * it for good with the approval cards its work prepared. Work, Open items and action permission
    * stay as they are.
    */
@@ -12535,8 +13255,19 @@ export interface RpcMethods {
   "execution.list": { params: ExecutionListParams; result: ExecutionListResult };
   /** Keep a few words the user wrote in Tell us, for Esoteria; refused when only spaces. */
   "feedback.send": { params: FeedbackSendParams; result: FeedbackSendResult };
-  /** In play and realized financial benefits, each counted once in its own currency. */
-  "financial.summary": { params: WorthTallyParams; result: FinancialSummary };
+  /**
+   * Cash, what is owed to the user, what of it is overdue and what was spent this month, read now
+   * from each connected money app's reads (Stripe, QuickBooks, Xero). Each figure is one amount per
+   * currency, never added across currencies, with the apps it was read from. An app that doesn't
+   * answer leaves its figures out and is named under failed. Nothing is kept: Finance asks when it
+   * opens and when the user refreshes, never on a timer.
+   */
+  "finance.picture": { params: FinancePictureParams; result: FinancePicture };
+  /**
+   * In play and realized financial benefits, each counted once in its own currency; with an area,
+   * only the benefits of that work area's cards and work.
+   */
+  "financial.summary": { params: FinancialSummaryParams; result: FinancialSummary };
   /** List available and selected GitHub repositories. */
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */
@@ -12691,15 +13422,29 @@ export interface RpcMethods {
    */
   "model_key.leave_subscription": { params: ModelKeyLeaveSubscriptionParams; result: ModelKeyView };
   /**
+   * The models a provider serves to the key that are chat models calling tools, newest first,
+   * Atlas's recommended one marked, read from the provider's own model list with the key typed or
+   * the one saved; Atlas's suggestions when there is no key or the list can't be read. Refused
+   * (invalid params) for a provider this Atlas takes no key for. Keeps nothing.
+   */
+  "model_key.models": { params: ModelKeyModelsParams; result: ModelListView };
+  /**
+   * Whether the user's own Claude Code and Codex are installed and signed in to their plan on the
+   * engine's computer, as each program says, with no turn spent; and the commands that install and
+   * sign in each there. For an app on another computer, whose own programs the engine never runs.
+   */
+  "model_key.programs": { params: ModelKeyProgramsParams; result: ModelKeyProgramsView };
+  /**
    * Forget the user's key: calls go out on Atlas's key again, unless the Plan is the own-key one.
    */
   "model_key.remove": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /**
-   * Check the user's key with its provider in one free read, then keep it, sealed, for every later
-   * model call; a null key keeps the one saved for the same provider (and a model server's at the
-   * same address), checked again with the new model. Refused (invalid params) when the provider
-   * refuses it or there is no key to keep; unavailable when the provider can't be asked or the
-   * Vault can't be opened. Nothing is kept unless it works.
+   * Check the user's key with its provider in one free read and try the model with one small call
+   * that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps
+   * the one saved for the same provider (and a model server's at the same address), checked again
+   * with the new model. Refused (invalid params) when the provider refuses the key, has no such
+   * model or won't run it, the model can't call tools, or there is no key to keep; unavailable when
+   * the provider can't be asked or the Vault can't be opened. Nothing is kept unless it works.
    */
   "model_key.save": { params: ModelKeySaveParams; result: ModelKeyView };
   /**
@@ -12717,6 +13462,13 @@ export interface RpcMethods {
   "notification.ack": { params: NotificationAckParams; result: NotificationAckResult };
   /** Claim useful task notifications once across Devices; suppress the actively viewed chat. */
   "notification.claim": { params: NotificationClaimParams; result: NotificationClaimResult };
+  /**
+   * The open items, read-only: each one's heading, whose move it is, since when, its deadline, its
+   * next check, its people, the work area of the task that started it and the chat that task is
+   * for. The user's moves first, then the nearest deadline, then the oldest; paged, and with an
+   * area, only that area's.
+   */
+  "open_item.list": { params: OpenItemListParams; result: OpenItemListResult };
   /**
    * Ask about a person's page or a document, grounded in that page's own record; starts the work
    * before progress events, as meeting.ask does. A page Atlas can't find is refused.
@@ -12773,6 +13525,13 @@ export interface RpcMethods {
    * landed, nothing runs again and the answer is the first one.
    */
   "prompt.submit": { params: PromptSubmitParams; result: PromptSubmitResult };
+  /**
+   * Read every prospect list, newest first: each column's filled and total kept rows, whether Atlas
+   * is filling it now, and the cards waiting on the user's yes to fill one.
+   */
+  "prospect_list.list": { params: ProspectListListParams; result: ProspectListListResult };
+  /** Read a page of a prospect list's kept rows in list order, each with its signal and its age. */
+  "prospect_list.rows": { params: ProspectListRowsParams; result: ProspectListRowsResult };
   /** Register completed audio before its authenticated upload; a repeated id is idempotent. */
   "recording.register": { params: RecordingRegisterParams; result: RecordingRegisterResult };
   /** Rename an off-calendar meeting without changing its recording or saved Page ask. */
@@ -12900,14 +13659,23 @@ export interface RpcMethods {
   "routine.set": { params: RoutineActionParams; result: RoutineActionResult };
   /** Stop this goal and its derived future work. */
   "routine.stop": { params: RoutineActionParams; result: RoutineActionResult };
-  /** Save a suggestion as the user's routine; their Add is the ask. */
-  "routine.suggestion_add": { params: RoutineSuggestionParams; result: RoutineSaveResult };
+  /**
+   * Save a suggestion as the user's routine, in the words they changed it to; their Add is the ask.
+   */
+  "routine.suggestion_add": { params: RoutineSuggestionAddParams; result: RoutineSaveResult };
   /** Hide a suggestion for 30 days. */
   "routine.suggestion_dismiss": { params: RoutineSuggestionParams; result: RoutineActionResult };
   /** Bring back a dismissed suggestion. */
   "routine.suggestion_restore": { params: RoutineSuggestionParams; result: RoutineActionResult };
   /** Read the routines Atlas suggests, each with what it found in the user's work. */
   "routine.suggestions": { params: RoutineSuggestionsParams; result: RoutineSuggestionsResult };
+  /**
+   * Read the routines to start from, each with the apps it needs, whether they are connected and
+   * Atlas's suggestion of it while that holds.
+   */
+  "routine.templates": { params: RoutineTemplatesParams; result: RoutineTemplatesResult };
+  /** Read what runs in the user's next days, Atlas's own briefs included, by day. */
+  "routine.upcoming": { params: RoutineUpcomingParams; result: RoutineUpcomingResult };
   /**
    * The user's Allow, by click only, on a Vault login's ask before filling a website it isn't saved
    * for: the website is added to the login, the page in front is filled if still on it, and the
@@ -13217,7 +13985,7 @@ export interface RpcMethods {
 
 export interface EventPayloads {
   /**
-   * A tool step proposed something that waits for the rep's yes: the card follows that step's
+   * A tool step proposed something that waits for the user's yes: the card follows that step's
    * tool.complete. Every client gets it, attached to the session or not.
    */
   "approval.request": ApprovalRequestPayload;
@@ -13234,7 +14002,7 @@ export interface EventPayloads {
    */
   "coding_job.card": CodingJobCardPayload;
   /**
-   * What the rep's cloud computer is doing for this session: starting up, waiting for another
+   * What the user's cloud computer is doing for this session: starting up, waiting for another
    * session to finish with its browser, or using it on the page named.
    */
   "computer.update": ComputerUpdatePayload;
@@ -13256,7 +14024,7 @@ export interface EventPayloads {
   "mcp_app.card": McpAppCardPayload;
   /** The run ended: its answer and how it ended (complete, error, or interrupted by a stop). */
   "message.complete": MessageCompletePayload;
-  /** The run took in a message the rep sent while it worked; the reply goes on with it. */
+  /** The run took in a message the user sent while it worked; the reply goes on with it. */
   "message.correction": MessageCorrectionPayload;
   /**
    * The next piece of the reply's text; never from a chat's run, which talks only in message.sent.
@@ -13316,7 +14084,7 @@ export interface EventPayloads {
   "secure_form.card": SecureFormPayload;
   /**
    * The session has a new title: the model's, seconds after a message while the session has none,
-   * or the rep's rename. Every client gets it, whether or not it has the session open.
+   * or the user's rename. Every client gets it, whether or not it has the session open.
    */
   "session.title": SessionTitlePayload;
   /**
@@ -13366,7 +14134,7 @@ export interface ProfileEventPayloads {
    */
   "pages.changed": PagesChangedPayload;
   /**
-   * The Rolodex changed, whoever changed it (the worker's reading, an email Atlas sent, the rep):
+   * The Rolodex changed, whoever changed it (the worker's reading, an email Atlas sent, the user):
    * sent to every client that has read it on this socket (rolodex.list, rolodex.find, person.get,
    * company.get or reach.list), within seconds, so open pages read it again; after the answer to
    * the change that caused it.
@@ -13426,6 +14194,12 @@ export interface DeviceMethods {
    * git's files as text and never runs git.
    */
   "coding.projects": { params: CodingProjectsParams; result: CodingProjectsResult };
+  /**
+   * Read a coding job's pull request on the Mac with the user's own gh, outside the job's box: its
+   * state, comments, reviews, comments on lines and failed checks, as plain words with no sign-in
+   * in them.
+   */
+  "coding.pull_request": { params: CodingPullRequestParams; result: CodingPullRequestResult };
   /**
    * Remove a coding job's folder on the Mac, a job still working stopped first: its record and its
    * repository, or its side copy of a Project folder, whose git is told it is gone; its Work branch
@@ -13496,7 +14270,7 @@ export interface DeviceMethods {
   "files.fetch": { params: FilesFetchParams; result: FilesFetchResult };
   /** List one folder anywhere on the Mac, folders first, with how many entries were left out. */
   "files.list": { params: FilesListParams; result: FilesListResult };
-  /** Open a file or folder on the rep's screen, in its own app or shown in Finder. */
+  /** Open a file or folder on the user's screen, in its own app or shown in Finder. */
   "files.open": { params: FilesOpenParams; result: FilesOpenResult };
   /**
    * Say whether each listed file is still at its path, moved (found again by size and fingerprint)
@@ -13504,7 +14278,7 @@ export interface DeviceMethods {
    */
   "files.present": { params: FilesPresentParams; result: FilesPresentResult };
   /**
-   * Send up to 1 MiB of any file the rep may reach on the Mac from an offset, base64, with its
+   * Send up to 1 MiB of any file the user may reach on the Mac from an offset, base64, with its
    * fingerprint; a later chunk is refused once the file changed. A file only in iCloud is
    * downloaded first.
    */
@@ -13535,7 +14309,7 @@ export interface DeviceMethods {
   /** List the user's conversations in Messages newest first, or find them by name or person. */
   "imessage.chats": { params: ImessageChatsParams; result: ImessageChatsResult };
   /**
-   * Read one conversation's texts before a time, newest first: by its id, or the rep's one-to-one
+   * Read one conversation's texts before a time, newest first: by its id, or the user's one-to-one
    * with a person.
    */
   "imessage.read": { params: ImessageReadParams; result: ImessageReadResult };
@@ -13545,7 +14319,7 @@ export interface DeviceMethods {
    */
   "imessage.search": { params: ImessageSearchParams; result: ImessageSearchResult };
   /**
-   * Send a text from Messages as the rep, into a conversation or to a handle, the words then each
+   * Send a text from Messages as the user, into a conversation or to a handle, the words then each
    * staged file, each file confirmed by its outgoing row in Messages' database; only ever asked for
    * an approved card.
    */
@@ -13803,12 +14577,13 @@ export const HELD_ACTIONS: readonly ApprovalKind[] = [
 /** How a chat card holds the turn (atlas.card_kinds). */
 export type CardFamily = "draft" | "held_action" | "payment" | "rule" | "atlas_own";
 
-/** The facts about a card kind that the app reads (atlas.card_kinds): its family, whether its yes messages someone, whether what it adds stays on the user's own things, whether it launches a campaign, and the providers whose connection it acts through. */
+/** The facts about a card kind that the app reads (atlas.card_kinds): its family, whether its yes messages someone, whether what it adds stays on the user's own things, whether it launches a campaign, whether it carries out an app's own action, and the providers whose connection it acts through. */
 export interface CardKindFacts {
   family: CardFamily;
   messagesSomeone: boolean;
   staysWithTheUser: boolean;
   launchesCampaign: boolean;
+  publishes: boolean;
   accountProviders: readonly string[];
 }
 
@@ -13819,6 +14594,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google", "microsoft"],
   },
   "calendar.change": {
@@ -13826,6 +14602,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google", "microsoft"],
   },
   "google.request": {
@@ -13833,6 +14610,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["google"],
   },
   "microsoft.request": {
@@ -13840,6 +14618,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["microsoft"],
   },
   "slack.send": {
@@ -13847,6 +14626,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: ["slack"],
   },
   "crm.change": {
@@ -13854,6 +14634,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "notes.append": {
@@ -13861,6 +14642,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: true,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "imessage.send": {
@@ -13868,6 +14650,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "credits.spend": {
@@ -13875,6 +14658,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "instantly.send": {
@@ -13882,6 +14666,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: true,
+    publishes: false,
     accountProviders: [],
   },
   "browser.send": {
@@ -13889,6 +14674,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: true,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "app.launch": {
@@ -13896,6 +14682,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: true,
+    publishes: false,
     accountProviders: [],
   },
   "finance.write": {
@@ -13903,6 +14690,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "finance.buy": {
@@ -13910,6 +14698,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "tool.action": {
@@ -13917,6 +14706,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: true,
     accountProviders: [],
   },
   "sales.quote": {
@@ -13924,6 +14714,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "rule.change": {
@@ -13931,6 +14722,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "auto_review.action": {
@@ -13938,6 +14730,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "mac_app.use": {
@@ -13945,6 +14738,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "skill.save": {
@@ -13952,6 +14746,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
   "lessons.offer": {
@@ -13959,6 +14754,7 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     messagesSomeone: false,
     staysWithTheUser: false,
     launchesCampaign: false,
+    publishes: false,
     accountProviders: [],
   },
 };

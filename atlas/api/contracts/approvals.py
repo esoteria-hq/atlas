@@ -39,6 +39,7 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.worth import Book, ProductivityCategory, Worth
 from atlas.card_kinds import CardKind
+from atlas.work_areas import WorkArea
 
 # The kinds of card, one closed list (`atlas.card_kinds`).
 type ApprovalKind = CardKind
@@ -111,13 +112,16 @@ class RuleBefore(BaseModel):
     kind: AutoReviewRuleKind
 
 
+type RuleChangeAction = Literal["add", "update", "remove"]
+
+
 class RuleChange(BaseModel):
     """One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
     (from `before`) or removed, with its sentence and its list."""
 
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["add", "update", "remove"]
+    action: RuleChangeAction
     text: str = Field(description="The sentence as it is saved; a remove's, the kept rule's.")
     kind: AutoReviewRuleKind
     before: RuleBefore | None = Field(
@@ -193,6 +197,9 @@ class SpokenConfirm(BaseModel):
     wait_ms: int = 30000
 
 
+type CardEndBy = Literal["own", "deadline"]
+
+
 class CardEnd(BaseModel):
     """When a waiting card leaves Needs you if the user does nothing, said only when the time is
     real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
@@ -201,17 +208,30 @@ class CardEnd(BaseModel):
     model_config = ConfigDict(extra="forbid")
     at: float
     why: str
-    by: Literal["own", "deadline"]
+    by: CardEndBy
+
+
+type DraftMode = Literal["draft", "send"]
+type DraftRuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
+type AllowedRecipientOutcome = Literal["on_send", "added", "not_sent"]
+type AllowNextTimeState = Literal["offered", "saved"]
 
 
 class ApprovalCard(BaseModel):
-    """Something Atlas wants to do that waits for the rep's yes, or what became of it."""
+    """Something Atlas wants to do that waits for the user's yes, or what became of it."""
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
 
     id: str
     session_id: str
+    area: WorkArea | None = Field(
+        default=None,
+        description=(
+            "Its work area: the one its own rules gave it when it was made, else its chat's; "
+            "null for none."
+        ),
+    )
     content_revision: int = Field(default=1, ge=1)
     state_revision: int = Field(default=1, ge=1)
     review_problem: str | None = Field(
@@ -279,33 +299,32 @@ class ApprovalCard(BaseModel):
     edited: bool = Field(
         description=(
             "The user changed it before approving; never a Quote card, which takes no edits."
-        )
+        ),
     )
     problem: str | None = Field(
         description="Why it failed, or why Atlas can't tell whether it went; null otherwise."
     )
     link: str | None = Field(
         description=(
-            "Where the user sees what it did in its own app once it went, wherever the "
-            "provider gives a way there: the sent email in its thread, the calendar "
-            "event, the Slack message, the CRM record, the item a tool's write made (a "
-            "Linear issue, a Notion page, a GitHub pull request); null before it goes and "
-            "when the provider gives none."
+            "Where the user sees what it did in its own app once it went, wherever the provider "
+            "gives a way there: the sent email in its thread, the calendar event, the Slack "
+            "message, the CRM record, the item a tool's write made (a Linear issue, a Notion "
+            "page, a GitHub pull request); null before it goes and when the provider gives none."
         )
     )
     link_app: str | None = Field(
         default=None,
         description=(
-            'The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google '
-            "Calendar, Slack, HubSpot, Linear; null with no link."
+            'The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google Calendar, '
+            "Slack, HubSpot, Linear; null with no link."
         ),
     )
     email: EmailDraft | None = Field(description="The email, on an email.send card.")
     calendar: CalendarChange | None = Field(description="The change, on a calendar.change card.")
     request: ApiRequest | None = Field(
         description=(
-            "The exact request, on a google.request or microsoft.request card, or a "
-            "tool.action card running a raw Google or Microsoft request."
+            "The exact request, on a google.request or microsoft.request card, or a tool.action "
+            "card running a raw Google or Microsoft request."
         )
     )
     slack: SlackMessage | None = Field(description="The message, on a slack.send card.")
@@ -351,94 +370,91 @@ class ApprovalCard(BaseModel):
     auto_review_reason: str | None = Field(
         default=None,
         description=(
-            "Why Auto Review didn't let it go at once, on a card reaching people that a "
-            "block brought the user instead (an email or Slack message Atlas meant to "
-            "send now, an invitation, a comment, a website send); null on every other "
-            "card."
+            "Why Auto Review didn't let it go at once, on a card reaching people that a block "
+            "brought the user instead (an email or Slack message Atlas meant to send now, an "
+            "invitation, a comment, a website send); null on every other card."
         ),
     )
     paused_by_rule: str | None = Field(
         default=None,
         description=(
-            "The user's Ask first rule, as saved, that paused this card's action (its "
-            '"Paused by your Ask first rule"), on an Auto Review card or a card a block '
-            "kept waiting; null otherwise."
+            "The user's Ask first rule, as saved, that paused this card's action (its \"Paused by "
+            'your Ask first rule"), on an Auto Review card or a card a block kept waiting; null '
+            "otherwise."
         ),
     )
-    draft_mode: Literal["draft", "send"] | None = Field(
+    draft_mode: DraftMode | None = Field(
         default=None,
         description=(
-            'The mode on an email or Slack draft card: "draft" while that account\'s sends '
-            "wait on their draft card, which offers Send without a draft from now on "
-            '(`approval.drafts_off`); "send" once the user chose it. Null on every other '
-            "card, and on one with no account."
+            'The mode on an email or Slack draft card: "draft" while that account\'s sends wait '
+            "on their draft card, which offers Send without a draft from now on "
+            '(`approval.drafts_off`); "send" once the user chose it. Null on every other card, '
+            "and on one with no account."
         ),
     )
     draft_rule: str | None = Field(
         default=None,
         description=(
-            'While `draft_mode` is "draft": the Allow automatically rule the menu offers '
-            "beside it, for exactly this card's recipients (\"Send emails from "
-            'user@acme.com to sam@acme.com without a draft card"), saved only by the '
-            "user's click (`approval.save_send_rule`); null on every other card, and on "
-            "one reaching no one it can name or more people than the floor lets go."
+            'While `draft_mode` is "draft": the Allow automatically rule the menu offers beside '
+            "it, for exactly this card's recipients (\"Send emails from user@acme.com to "
+            "sam@acme.com without a draft card\"), saved only by the user's click "
+            "(`approval.save_send_rule`); null on every other card, and on one reaching no one "
+            "it can name or more people than the floor lets go."
         ),
     )
     draft_rule_saved: bool = Field(
         default=False,
         description="Whether that rule is in the user's Allow automatically list now.",
     )
-    draft_rule_outcome: Literal["on_send", "added", "not_sent", "not_saved"] | None = Field(
+    draft_rule_outcome: DraftRuleOutcome | None = Field(
         default=None,
         description=(
-            "The rule a Send carried (Allow these recipients, `allow_recipients`): "
-            '"on_send" while that send goes, "added" once it went and the rule is in '
-            'Allow automatically, "not_sent" when the send didn\'t go (failed, or Atlas '
-            'can\'t tell) and the rule was dropped, "not_saved" when it went but Allow '
-            "automatically had no room. Null when the Send carried none."
+            'The rule a Send carried (Allow these recipients, `allow_recipients`): "on_send" '
+            'while that send goes, "added" once it went and the rule is in Allow automatically, '
+            "\"not_sent\" when the send didn't go (failed, or Atlas can't tell) and the rule was "
+            'dropped, "not_saved" when it went but Allow automatically had no room. Null when '
+            "the Send carried none."
         ),
     )
-    allowed_recipient_outcome: Literal["on_send", "added", "not_sent"] | None = Field(
+    allowed_recipient_outcome: AllowedRecipientOutcome | None = Field(
         default=None,
         description=(
-            'On a text card, the person its Always allow carried: "on_send" while the '
-            'text goes, "added" once it went and they are an allowed recipient, '
-            '"not_sent" when it didn\'t go and they were dropped. Null when the user '
-            "didn't press Always allow."
+            'On a text card, the person its Always allow carried: "on_send" while the text goes, '
+            '"added" once it went and they are an allowed recipient, "not_sent" when it didn\'t '
+            "go and they were dropped. Null when the user didn't press Always allow."
         ),
     )
     value: Worth | None = Field(
         default=None,
         description=(
-            "What it is worth: the open deal of someone it reaches, worked out by the "
-            "engine when it was proposed; null for a card that reaches nobody on an open "
-            "deal (an answer) or a spend."
+            "What it is worth: the open deal of someone it reaches, worked out by the engine "
+            "when it was proposed; null for a card that reaches nobody on an open deal (an "
+            "answer) or a spend."
         ),
     )
     category: ProductivityCategory = Field(
         default="answer",
         description=(
-            "Grow, Save or Answer under its content, with its reason: Atlas's for its own "
-            "work's cards; a card the user made in chat is in its deal's book, else an "
-            "Answer."
+            "Grow, Save or Answer under its content, with its reason: Atlas's for its own work's "
+            "cards; a card the user made in chat is in its deal's book, else an Answer."
         ),
     )
     category_reason: str = ""
     about: CardAbout | None = Field(
         default=None,
         description=(
-            "Where it came from, outside a chat: the user's routine or the app item its "
-            "work started from, its own whatever becomes of the work's other cards. Null "
-            "for a card made in a chat, where the user's message is the context."
+            "Where it came from, outside a chat: the user's routine or the app item its work "
+            "started from, its own whatever becomes of the work's other cards. Null for a card "
+            "made in a chat, where the user's message is the context."
         ),
     )
     proposed_at: float = Field(description="When Atlas proposed it, in seconds since the epoch.")
     decided_at: float | None = Field(
         default=None,
         description=(
-            "When it was decided, in seconds since the epoch: for a send, when the user's "
-            "yes sent it on its way. This is approval time, never provider-confirmation "
-            "time. Null while it waits."
+            "When it was decided, in seconds since the epoch: for a send, when the user's yes "
+            "sent it on its way. This is approval time, never provider-confirmation time. Null "
+            "while it waits."
         ),
     )
     decided_by: CardDecidedBy | None = Field(
@@ -450,122 +466,119 @@ class ApprovalCard(BaseModel):
     set_aside_until: float | None = Field(
         default=None,
         description=(
-            "Set aside by the user's Not now until this moment, when it is back on "
-            "Approvals and Home and told again; null while it isn't. It still waits for "
-            "the user's yes."
+            "Set aside by the user's Not now until this moment, when it is back on Approvals and "
+            "Home and told again; null while it isn't. It still waits for the user's yes."
         ),
     )
     stuck: bool = Field(
         default=False,
         description=(
-            "Its yes failed with nothing gone and the user hasn't dismissed it: it stays "
-            "in front of them as a stuck card, with Try again and Dismiss."
+            "Its yes failed with nothing gone and the user hasn't dismissed it: it stays in "
+            "front of them as a stuck card, with Try again and Dismiss."
         ),
     )
     checking: bool = Field(
         default=False,
         description=(
-            "Atlas is checking whether it went, in Sent or on the calendar, by its card "
-            "stamp: one whose outcome is unknown (its `problem` is null meanwhile), or "
-            "one tried again (`sending`) that waits until its last try could no longer "
-            "land. Nobody is asked about it while this holds."
+            "Atlas is checking whether it went, in Sent or on the calendar, by its card stamp: "
+            "one whose outcome is unknown (its `problem` is null meanwhile), or one tried again "
+            "(`sending`) that waits until its last try could no longer land. Nobody is asked "
+            "about it while this holds."
         ),
     )
     changed_in_revision: list[str] = Field(
         default_factory=list[str],
         description=(
             'The fields this version changed from the one before it, its "Changed in this '
-            "revision\": after a change in words, or Atlas's newer draft in place of one "
-            'still waiting. Its kind\'s field names ("subject", "body", "start"); empty '
-            "for a first version."
+            "revision\": after a change in words, or Atlas's newer draft in place of one still "
+            'waiting. Its kind\'s field names ("subject", "body", "start"); empty for a first '
+            "version."
         ),
     )
     rate_limited: CardRateLimited | None = Field(
         default=None,
         description=(
-            "Its send is waiting out the provider's rate limit before Atlas tries again; "
-            "null otherwise."
+            "Its send is waiting out the provider's rate limit before Atlas tries again; null "
+            "otherwise."
         ),
     )
     click_only: bool = Field(
         description=(
-            "Only a click approves it, never a spoken word: it spends money or credits (a "
-            "Sales quote's Pay and start among them), changes a money app, buys, or "
-            "changes an Auto Review rule. The engine decides; the app only reads it."
+            "Only a click approves it, never a spoken word: it spends money or credits (a Sales "
+            "quote's Pay and start among them), changes a money app, buys, or changes an Auto "
+            "Review rule. The engine decides; the app only reads it."
         )
     )
     spoken_confirm: SpokenConfirm | None = Field(
         default=None,
         description=(
-            "Set while a spoken yes on this card asks first: it is not click-only and its "
-            "kind has fewer than three confirmed spoken yeses. The engine still decides "
-            "on the yes itself."
+            "Set while a spoken yes on this card asks first: it is not click-only and its kind "
+            "has fewer than three confirmed spoken yeses. The engine still decides on the yes "
+            "itself."
         ),
     )
     charge: CardCharge | None = Field(
         default=None,
         description=(
-            "What it pays (shop, exact amount, payment method) when it spends money or "
-            "credits: its Approve then also needs the user's passkey (`passkey.begin`). "
-            "Null for every other card."
+            "What it pays (shop, exact amount, payment method) when it spends money or credits: "
+            "its Approve then also needs the user's passkey (`passkey.begin`). Null for every "
+            "other card."
         ),
     )
     yes_word: str = Field(
         description=(
-            "What its yes does, on its key, in Compose, in the spoken hint and in the "
-            "countdown: Send, Book, Update, Cancel meeting, Accept, Add to note, Spend "
-            "credits, Launch, Buy, Run, or the word a tool's write declares (Comment, "
-            "Create issue). The engine names it."
+            "What its yes does, on its key, in Compose, in the spoken hint and in the countdown: "
+            "Send, Book, Update, Cancel meeting, Accept, Add to note, Spend credits, Launch, "
+            "Buy, Run, or the word a tool's write declares (Comment, Create issue). The engine "
+            "names it."
         )
     )
     yes_key: str | None = Field(
         default=None,
         description=(
-            "The words on its yes key where they say more than the yes word: a message "
-            'names who it reaches ("Send to Sam", "Send to Sam and 2 others"). Null: the '
-            "key says the yes word. Never spoken: saying the yes word still approves it."
+            "The words on its yes key where they say more than the yes word: a message names who "
+            'it reaches ("Send to Sam", "Send to Sam and 2 others"). Null: the key says the yes '
+            "word. Never spoken: saying the yes word still approves it."
         ),
     )
     always_allow: bool = Field(
         default=False,
         description=(
-            "The words on its no: Dismiss, or Deny on a card that only allows or refuses "
-            "one call (a routine change from a run someone else's message started: Allow "
-            "once or Deny). Whether Always allow can be pressed on a card holding one "
-            "action (an Auto Review card with a rule to save, or an action off the floor "
-            "its level held); never on the floor or money."
+            "The words on its no: Dismiss, or Deny on a card that only allows or refuses one "
+            "call (a routine change from a run someone else's message started: Allow once or "
+            "Deny). Whether Always allow can be pressed on a card holding one action (an Auto "
+            "Review card with a rule to save, or an action off the floor its level held); never "
+            "on the floor or money."
         ),
     )
     never_allow: bool = Field(
         default=False,
         description=(
-            "Whether Never can be pressed: a command for the user's computer, whose Never "
-            "sets that computer's Execution setting to Never allow and runs nothing."
+            "Whether Never can be pressed: a command for the user's computer, whose Never sets "
+            "that computer's Execution setting to Never allow and runs nothing."
         ),
     )
     always_allowed: bool = Field(
         default=False,
         description=(
-            'A held action the user decided with Always allow (its card reads "Always '
-            'allowed"), not once.'
+            'A held action the user decided with Always allow (its card reads "Always allowed"), '
+            "not once."
         ),
     )
-    allow_next_time: Literal["offered", "saved"] | None = Field(
+    allow_next_time: AllowNextTimeState | None = Field(
         default=None,
         description=(
-            'On a chat\'s Auto Review card that expired with a rule to save: "offered" '
-            "while its Always allow next time can save that rule "
-            '(`always_allow_next_time`), "saved" once the rule is in Allow automatically. '
-            "Null on every other card."
+            'On a chat\'s Auto Review card that expired with a rule to save: "offered" while its '
+            'Always allow next time can save that rule (`always_allow_next_time`), "saved" once '
+            "the rule is in Allow automatically. Null on every other card."
         ),
     )
     risk: str | None = Field(
         default=None,
         description=(
-            "What to know before allowing a held action (its risk line, the caption under "
-            'the card), by what keeps it on the floor: "This can\'t be undone." for a '
-            'delete, "This changes who can see your files" for an access change; null '
-            "when nothing stands out."
+            "What to know before allowing a held action (its risk line, the caption under the "
+            'card), by what keeps it on the floor: "This can\'t be undone." for a delete, "This '
+            'changes who can see your files" for an access change; null when nothing stands out.'
         ),
     )
     no_word: str = "Dismiss"
@@ -646,7 +659,7 @@ class ApprovalListParams(BaseModel):
 
 
 class ApprovalListResult(BaseModel):
-    """Every card waiting for the rep's decision, from any session, newest first."""
+    """Every card waiting for the user's decision, from any session, newest first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -720,7 +733,7 @@ class ApprovalDecideResult(BaseModel):
 
 
 class ApprovalValueParams(Keyed):
-    """The rep's own figure for a card ("it's worth 30k"), in place of Atlas's."""
+    """The user's own figure for a card ("it's worth 30k"), in place of Atlas's."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -746,7 +759,7 @@ class ApprovalValueParams(Keyed):
 
 
 class ApprovalValueResult(BaseModel):
-    """The card with its worth as it now reads: the rep's figure, by "rep", or Atlas's again."""
+    """The card with its worth as it now reads: the user's figure, by "rep", or Atlas's again."""
 
     model_config = ConfigDict(extra="forbid")
 

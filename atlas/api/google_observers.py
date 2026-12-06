@@ -34,8 +34,6 @@ PRODUCT_NAMES = {
     "gmail": "Gmail",
     "calendar": "Calendar",
     "drive": "Drive",
-    "chat": "Chat",
-    "meet": "Meet",
 }
 
 
@@ -174,11 +172,8 @@ async def _resource(
             next_marker,
             catchup,
         )
-    elif accepted.product == "drive":
-        read = await _drive_page(reach, resource, position, marker, cursor)
     else:
-        # Chat and Meet don't tell Atlas of changes; nothing checks them.
-        return
+        read = await _drive_page(reach, resource, position, marker, cursor)
     authorize()
     quiet = accepted.product == "calendar" and (position is None or position.marker is None)
     if not await _read_items(

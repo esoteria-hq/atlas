@@ -3744,7 +3744,7 @@
     },
     "FileUploadRequest": {
       "additionalProperties": false,
-      "description": "A chunk of a new file from elsewhere (the rep's Mac), any bytes, all of one file in order:\n`offset` 0 starts it, and the chunk that `end`s it puts it in place, never over a file\nalready there.",
+      "description": "A chunk of a new file from elsewhere (the user's Mac), any bytes, all of one file in order:\n`offset` 0 starts it, and the chunk that `end`s it puts it in place, never over a file\nalready there.",
       "properties": {
         "content_base64": {
           "maxLength": 6000000,
@@ -5401,7 +5401,7 @@
     },
     "Parked": {
       "additionalProperties": false,
-      "description": "A page held still with its words, waiting for the rep's yes to click `button`.",
+      "description": "A page held still with its words, waiting for the user's yes to click `button`.",
       "properties": {
         "button": {
           "title": "Button",
@@ -7633,7 +7633,7 @@
     },
     "SendParkedRequest": {
       "additionalProperties": false,
-      "description": "Send a parked page, typing the rep's `edits` (field label -> words) in first.",
+      "description": "Send a parked page, typing the user's `edits` (field label -> words) in first.",
       "properties": {
         "edits": {
           "additionalProperties": {

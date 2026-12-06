@@ -31,7 +31,7 @@ const SHADOW = /shadow-\[0_0_0_1px/g;
 // Every shadow-[...] arbitrary value; one with a px length fails unless each of its parts is inset.
 const ARBITRARY = /(?<![\w-])shadow-\[([^\]\s]+)\]/g;
 const insetOnly = (value) => value.split(/,(?![^(]*\))/).every((part) => part.startsWith("inset"));
-// The nine shadow tokens (FIX-SPEC-R5 R44).
+// The nine shadow tokens.
 const SHADOWS = new Set([
   "lift",
   "pop",

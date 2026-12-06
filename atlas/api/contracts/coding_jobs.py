@@ -15,8 +15,11 @@ from atlas.api.contracts.request_keys import Keyed
 type CodingJobState = Literal[
     "waiting", "starting", "working", "done", "failed", "stopped", "unknown"
 ]
-# Where the coding agent runs: the user's cloud computer, or their Mac.
+# Where the coding agent runs: the user's cloud computer, or a computer of theirs whose Atlas app
+# takes coding jobs (a Mac or a Linux computer), "mac" as when only a Mac's did.
 type CodingJobPlace = Literal["cloud_computer", "mac"]
+# What the user calls that computer of theirs, as "On your …" names it.
+type CodingJobComputer = Literal["Mac", "computer"]
 # A pull request's state as GitHub last told it.
 type CodingJobPullRequestState = Literal["draft", "open", "merged", "closed"]
 # A file the job saved: a picture or recording shows as a tile, anything else as a file chip.
@@ -63,6 +66,10 @@ class CodingJobCard(BaseModel):
         )
     )
     where: CodingJobPlace
+    computer: CodingJobComputer | None = Field(
+        default=None,
+        description="The user's computer it runs on, by its platform; null on the cloud computer.",
+    )
     project: str = Field(
         description=(
             "The Repository as owner/name, the user's Project folder by its name, or \"New "
@@ -129,12 +136,15 @@ class CodingJobStep(BaseModel):
     title: str
 
 
+type CodingJobRole = Literal["user", "assistant"]
+
+
 class CodingJobEntry(BaseModel):
     """One message of the job's conversation: what it was asked (`user`, Atlas's brief or a
     follow-up) or what the coding agent said, with the steps it took then."""
 
     model_config = ConfigDict(extra="forbid")
-    role: Literal["user", "assistant"]
+    role: CodingJobRole
     text: str
     steps: list[CodingJobStep] = Field(default_factory=list[CodingJobStep])
 

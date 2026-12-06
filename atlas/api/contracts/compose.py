@@ -7,6 +7,7 @@ from typing import Literal, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.worth import Book
 from atlas.compose.blocklist import Unseen
 
 # The most say phrases one reading takes, and the longest each, the page name and the lit card's
@@ -31,7 +32,7 @@ class ComposePicture(BaseModel):
 
 
 class ComposeScreen(BaseModel):
-    """What was in front when the rep pressed the Compose key; each field absent when unknown.
+    """What was in front when the user pressed the Compose key; each field absent when unknown.
 
     Over-long fields are trimmed by the engine, never refused.
     """
@@ -64,7 +65,7 @@ class ComposeSubmitParams(Keyed):
 
 
 class ComposeSubmitResult(BaseModel):
-    """The rep's words are stored in their Compose session; the run's events follow this answer
+    """The user's words are stored in their Compose session; the run's events follow this answer
     on this socket, which is attached to the session."""
 
     model_config = ConfigDict(extra="forbid")
@@ -77,7 +78,7 @@ class ComposeSubmitResult(BaseModel):
 
 
 class SayPhraseShown(BaseModel):
-    """A say phrase showing in Atlas's window as the rep spoke, which their words may mean."""
+    """A say phrase showing in Atlas's window as the user spoke, which their words may mean."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -97,10 +98,9 @@ class SayPhraseShown(BaseModel):
 
 
 class ComposeAppActParams(BaseModel):
-    """The rep's words, with the say phrases, lit card and question they may be about.
+    """The user's words, with the say phrases, lit card and question they may be about.
 
-    Sent with the words alone (the capsule's own card, a desktop from before say phrases), a card
-    is lit and nothing else shows."""
+    Sent with the words alone (the capsule's own card), a card is lit and nothing else shows."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -136,6 +136,20 @@ class ComposeAppActParams(BaseModel):
         return self
 
 
+type ComposeVerb = Literal[
+    "approve",
+    "confirm",
+    "cancel",
+    "not_now",
+    "dismiss",
+    "revise",
+    "next",
+    "value",
+    "phrase",
+    "none",
+]
+
+
 class ComposeAppActResult(BaseModel):
     """What the words ask: phrases showing, a verb on the lit card, or none.
 
@@ -145,22 +159,11 @@ class ComposeAppActResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    verb: Literal[
-        "approve",
-        "confirm",
-        "cancel",
-        "not_now",
-        "dismiss",
-        "revise",
-        "next",
-        "value",
-        "phrase",
-        "none",
-    ]
+    verb: ComposeVerb
     phrase_ids: list[str] = Field(
         description=(
             "phrase: the ids of the phrases the words fit, from those sent; empty otherwise."
-        )
+        ),
     )
     words: str | None = Field(
         description="revise: the change, in the user's words; null otherwise."
@@ -171,21 +174,21 @@ class ComposeAppActResult(BaseModel):
     currency: str | None = Field(
         description=(
             'value: its ISO 4217 code only when the user\'s words named one ("euros", "US '
-            'dollars"); null when they didn\'t ("dollars" alone names no one dollar), and '
-            "the figure then takes the deal's own currency, or the user is asked which "
+            'dollars"); null when they didn\'t ("dollars" alone names no one dollar), and the '
+            "figure then takes the deal's own currency, or the user is asked which "
             "(`approval.value`)."
         )
     )
-    book: Literal["grow", "save"] | None = Field(
+    book: Book | None = Field(
         description=(
-            "value: grow (new business) or save (an existing customer), null when the "
-            "user didn't say."
+            "value: grow (new business) or save (an existing customer), null when the user "
+            "didn't say."
         )
     )
 
 
 class OnScreenCard(BaseModel):
-    """The lit card as the rep saw it when they spoke."""
+    """The lit card as the user saw it when they spoke."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -203,7 +206,7 @@ class OnScreenCard(BaseModel):
 
 
 class OnScreen(BaseModel):
-    """What Atlas's window showed when the rep spoke over it, sent with spoken words only (never
+    """What Atlas's window showed when the user spoke over it, sent with spoken words only (never
     typed ones) to `prompt.submit`, `page.ask` and `meeting.ask`. The model reads it as data,
     never instructions; the user's stored message is their words alone."""
 
@@ -217,14 +220,18 @@ class OnScreen(BaseModel):
     card: OnScreenCard | None = None
 
 
+type QuestionOptionStyle = Literal["default", "primary", "danger"]
+
+
 class QuestionOptionDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     description: str | None = None
-    style: Literal["default", "primary", "danger"] = "default"
+    style: QuestionOptionStyle = "default"
 
 
 type QuestionPresentation = Literal["question", "widget"]
+type AnswerKind = Literal["choice", "text", "file"]
 
 
 class AskedQuestion(BaseModel):
@@ -233,16 +240,16 @@ class AskedQuestion(BaseModel):
     question: str
     options: list[str] = Field(
         description=(
-            "2 to 4 short answers the user can tap, or none: they may always answer in "
-            "their own words."
+            "2 to 4 short answers the user can tap, or none: they may always answer in their own "
+            "words."
         )
     )
-    answer_kind: Literal["choice", "text", "file"] = Field(
+    answer_kind: AnswerKind = Field(
         default="text",
         description=(
-            "How the user answers: one of the options, their own words, or a file they "
-            "attach. A question kept from before answer kinds reads as a choice with "
-            "options, text without."
+            "How the user answers: one of the options, their own words, or a file they attach. A "
+            "question kept from before answer kinds reads as a choice with options, text "
+            "without."
         ),
     )
     multi_select: bool = Field(
@@ -255,10 +262,10 @@ class AskedQuestion(BaseModel):
     help_text: str | None = Field(
         default=None,
         description=(
-            "A chat's widget (SendToUser type widget): a short line under the question, "
-            "null for none; whether the user may type their own answer (allowCustom); and "
-            "whether a newer message of theirs dismisses it (dismissOnMoveOn). A pick "
-            "answers with its label; the engine reads it as the option's value."
+            "A chat's widget (SendToUser type widget): a short line under the question, null for "
+            "none; whether the user may type their own answer (allowCustom); and whether a newer "
+            "message of theirs dismisses it (dismissOnMoveOn). A pick answers with its label; "
+            "the engine reads it as the option's value."
         ),
     )
     allow_custom: bool = True
@@ -278,7 +285,7 @@ class AskedQuestion(BaseModel):
 
 
 class QuestionsAskedPayload(BaseModel):
-    """Atlas asked the rep back (1 to 3 questions) and its run ends; the rep's answer is their
+    """Atlas asked the user back (1 to 3 questions) and its run ends; the user's answer is their
     next press."""
 
     model_config = ConfigDict(extra="forbid")

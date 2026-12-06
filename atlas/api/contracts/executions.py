@@ -14,6 +14,7 @@ from atlas.api.contracts.secure_forms import SecureForm
 from atlas.api.contracts.stored_sessions import HistoryMessage
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import ProductivityCategory, Worth, WorthEstimate
+from atlas.work_areas import WorkArea
 
 
 class ExecutionAnswer(BaseModel):
@@ -28,7 +29,7 @@ class ExecutionAnswer(BaseModel):
 
 # What started the work: the user's routine, something in their apps, a connection's review, an
 # Open item's check run, something Atlas follows with no run of its own (an offer, a promise, a
-# job), or the user's ask.
+# job), or the user's ask (`rep`).
 type ExecutionOriginKind = Literal["routine", "event", "connection", "check", "follow", "rep"]
 
 
@@ -45,6 +46,7 @@ class ExecutionOrigin(BaseModel):
 type StuckFix = Literal["connect", "take_over", "try_again"]
 # An open Open item's tracking (its `monitoring`).
 type OpenItemTracking = Literal["active", "paused", "stopped"]
+type CardUrgency = Literal["now", "today", "whenever"]
 
 
 class ExecutionCard(BaseModel):
@@ -54,52 +56,54 @@ class ExecutionCard(BaseModel):
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
+    area: WorkArea | None = Field(
+        default=None, description="The work area of the chat its work runs in; null for none."
+    )
     needs_you: bool = False
-    urgency: Literal["now", "today", "whenever"] | None = Field(
+    urgency: CardUrgency | None = Field(
         default=None,
         description=(
-            "How soon a card that needs the user does: now (its item's deadline within "
-            "hours, or a stated urgent reason), today, or whenever; null when it needs "
-            "nothing."
+            "How soon a card that needs the user does: now (its item's deadline within hours, or "
+            "a stated urgent reason), today, or whenever; null when it needs nothing."
         ),
     )
     ends: CardEnd | None = Field(
         default=None,
         description=(
-            "When the card leaves Needs you if the user does nothing, only when the time "
-            "is real (its work's own moment or its Open item's deadline, `CardEnd`); null "
-            "when it needs nothing."
+            "When the card leaves Needs you if the user does nothing, only when the time is real "
+            "(its work's own moment or its Open item's deadline, `CardEnd`); null when it needs "
+            "nothing."
         ),
     )
     open_item_id: str | None = Field(
         default=None,
         description=(
-            "The Open item the card follows, by id; null for a card no item owns (Pause "
-            "and Stop act on it)."
+            "The Open item the card follows, by id; null for a card no item owns (Pause and Stop "
+            "act on it)."
         ),
     )
     tracking: OpenItemTracking | None = Field(
         default=None,
         description=(
-            "How Atlas follows that item while it is open: active (Pause and Stop), "
-            "paused or stopped (Resume); null for a card no open item owns, or whose item "
-            "closed: nothing to follow."
+            "How Atlas follows that item while it is open: active (Pause and Stop), paused or "
+            "stopped (Resume); null for a card no open item owns, or whose item closed: nothing "
+            "to follow."
         ),
     )
     own_work: bool = Field(
         default=False,
         description=(
-            "Work Atlas started itself, nobody asking: Dismiss asks the user why for a "
-            "few seconds (trail.dismiss_reason), and Stop bringing these is offered. "
-            "False for a chat's work, a routine the user made, and work they asked for."
+            "Work Atlas started itself, nobody asking: Dismiss asks the user why for a few "
+            "seconds (trail.dismiss_reason), and Stop bringing these is offered. False for a "
+            "chat's work, a routine the user made, and work they asked for."
         ),
     )
     stuck_reason: str | None = Field(
         default=None,
         description=(
-            "Why the work can't go on, in Atlas's words, while it is stuck (it then needs "
-            "the user), and the one fix the engine can carry out, which every stuck card "
-            "has; both null while it isn't."
+            "Why the work can't go on, in Atlas's words, while it is stuck (it then needs the "
+            "user), and the one fix the engine can carry out, which every stuck card has; both "
+            "null while it isn't."
         ),
     )
     stuck_fix: StuckFix | None = None
@@ -130,17 +134,16 @@ class ExecutionCard(BaseModel):
     worth: Worth | None = Field(
         default=None,
         description=(
-            "The change to its own routine the work proposed (Apply on its stuck card "
-            "says yes to it); null when it proposed none. The open deal the work reaches, "
-            "worked out by the engine from the Rolodex: an approval card it prepared "
-            "reaches it, or someone on its app item is on it; null when it reaches none."
+            "The open deal the work reaches, worked out by the engine from the Rolodex: an "
+            "approval card it prepared reaches it, or someone on its app item is on it; null "
+            "when it reaches none."
         ),
     )
     estimate: WorthEstimate | None = Field(
         default=None,
         description=(
-            "Atlas's estimate of the work's worth, with no open deal behind it; null when "
-            "it gave none."
+            "Atlas's estimate of the work's worth, with no open deal behind it; null when it "
+            "gave none."
         ),
     )
     id: str
@@ -286,10 +289,7 @@ class ExecutionListParams(BaseModel):
     )
     discussion: ExecutionDiscussion = Field(
         default="all",
-        description=(
-            "A desktop that doesn't ask, as 0.1.4 doesn't, draws the whole discussion "
-            "from the list."
-        ),
+        description="A desktop that doesn't ask draws the whole discussion from the list.",
     )
     followups: ExecutionFollowups = Field(
         default="all", description="A desktop that doesn't ask lists every follow-up."
@@ -338,7 +338,7 @@ type CardAttentionAction = Literal[
 
 
 class ExecutionAttentionParams(Keyed, ExecutionParams):
-    """The rep's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
+    """The user's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
     Dismiss takes the approval cards its work prepared with it, and on a card that is stuck or
     whose work waits for an answer it is their Stop of that work too."""
 

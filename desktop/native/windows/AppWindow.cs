@@ -16,7 +16,9 @@ internal sealed class Refusal(string code) : Exception(code)
 /// A top-level window and the app it belongs to (a Store app's, not ApplicationFrameHost's).
 internal readonly record struct TopWindow(IntPtr Handle, int Pid)
 {
-    /// Every top-level window, in z-order (the frontmost first).
+    /// Every top-level window, in z-order (the frontmost first). An ApplicationFrameHost frame
+    /// holding no app's window is left out: a minimized Store app's frame lets go of it, and the
+    /// app's own window, a top-level one again, stands for the app.
     public static List<TopWindow> All()
     {
         var windows = new List<TopWindow>();
@@ -24,11 +26,24 @@ internal readonly record struct TopWindow(IntPtr Handle, int Pid)
         {
             Win32.GetWindowThreadProcessId(handle, out var pid);
             if (AppWin32.ClassOf(handle) == "ApplicationFrameWindow")
-                pid = (uint)(Front.HostedApp(handle, (int)pid)?.Id ?? (int)pid);
+            {
+                if (Front.HostedApp(handle, (int)pid) is { } hosted) pid = (uint)hosted.Id;
+                else if (IsFrameHost((int)pid)) return true;
+            }
             windows.Add(new TopWindow(handle, (int)pid));
             return true;
         }, IntPtr.Zero);
         return windows;
+    }
+
+    private static bool IsFrameHost(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException) { return false; }
     }
 
     /// A window the taskbar shows a button for, minimized or not: Atlas's analog of a Dock app.

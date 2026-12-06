@@ -7,9 +7,9 @@ import { boardShelves } from "../../src/renderer/app/work/board";
 import { peopleOf, vendorsOf } from "../../src/renderer/app/work/board/board-data";
 import { PersonTile } from "../../src/renderer/app/work/board/PersonTile";
 import { fmtAmount, initials, touchWords } from "../../src/renderer/app/rolodex";
-import { draw, emptyReads, must, NOW, page } from "./board-fixtures";
+import { draw, emptyReads, must, NOW, openDeal, page } from "./board-fixtures";
 
-const deal = (amount: number) => ({ open_deal: { amount, currency: "USD" } });
+const deal = (amount: number) => ({ open_deal: openDeal(amount) });
 
 describe("Sales' people", () => {
   it("are prospects and clients who wait on the user, are owed or have a deal, in order", () => {
@@ -122,7 +122,7 @@ describe("a person tile", () => {
     const entry = page("people/sarah-chen.md", {
       title: "VP Eng",
       company_name: "Wingtip",
-      open_deal: { amount: 9_500, currency: "USD" },
+      open_deal: openDeal(9_500),
     });
     const { container } = draw(<PersonTile entry={entry} now={NOW} onOpen={() => {}} />);
     const tile = screen.getByRole("button", { name: "Sarah Chen" });

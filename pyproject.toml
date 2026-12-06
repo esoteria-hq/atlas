@@ -1,6 +1,6 @@
 [project]
 name = "atlas"
-version = "0.1.10"
+version = "0.1.11"
 description = "Atlas engine: the proactive sales agent that runs per profile on the server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -22,8 +22,8 @@ dependencies = [
     "openai>=3.26.1,<4",
     "openpyxl>=3.1.5,<4",
     "phonenumbers>=9,<10",
-    "pillow>=12.3.0,<13",
-    "pillow-heif>=1.8.1,<2",
+    "pillow>=13.0.0,<14",
+    "pillow-heif>=1.9.0,<2",
     "publicsuffixlist>=1.1.2,<2",
     "pydantic>=2.14.0,<3",
     "pypdf>=6.20.0,<7",
@@ -234,7 +234,7 @@ layers = [
     # import each other.
     """apps : bringing : browsing_place : business_address : config : connector_lines : \
     hosted_mcp_catalog : langfuse_config : \
-    phone_numbers : rolodex_sources : sales_apps : skills""",
+    phone_numbers : rolodex_sources : sales_apps : skills : work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
@@ -250,10 +250,11 @@ layers = [
     # The base: small modules that import nothing of Atlas outside this layer.
     """apollo_scopes : app_sites : apps_entry : authority : bearer : browser_state : card_kinds : \
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
-    config_profile : config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
+    config_briefs : config_profile : config_proactivity : config_text : connection_problems : connector_tiles : \
+    credential_shapes : \
     credential_values : crm_account : desktop_version : document_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
-    http_pools : install_git : item_links : \
+    http_pools : install_git : item_links : key_file : \
     linear_event_route : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     one_off_tasks : \
@@ -263,7 +264,7 @@ layers = [
     sales_access : sealed_commands : server_disk : \
     sign_in_return : slack_event_signing : source_event_route : source_refs : supplier_words : \
     time_zones : tool_names : units : user_feedback : vault_passwords : web_bot_auth : \
-    web_origins : workspace""",
+    web_origins : work_areas : workspace""",
 ]
 broken_contract_guidance = """\
 Fix: import only from the layers below. For an import that points up, move the code it needs \

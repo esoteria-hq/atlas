@@ -68,6 +68,7 @@ async def signed_in(claude: Path, token: SecretStr | None) -> SignIn:
         logger.warning("the Claude sign-in check broke: %s", type(broke).__name__)
         return "unreached"
     logger.info("Claude sign-in check: apiKeySource=%s error=%s", source, error)
+    # Signed out, Claude Code answers authentication_failed while its init still reports `none`.
     if error == "authentication_failed":
         return "token-refused" if token else "not-signed-in"
     if source in _ON_AN_API_KEY:

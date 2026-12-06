@@ -1,4 +1,5 @@
-"""Work on the user's Claude subscription when their plan reaches its usage limit."""
+"""Work on the user's Claude subscription when their plan reaches its usage limit
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import time
 from collections.abc import Callable

@@ -16,8 +16,11 @@ type Place = Literal["cloud_computer", "mac"]
 ATLAS: CodingAgentName = "atlas"
 USERS: tuple[UsersAgent, ...] = ("claude_code", "codex")
 CLOUD_COMPUTER: Place = "cloud_computer"
+# A desktop app of the user's: "mac" from when only a Mac's took coding jobs, kept as stored.
 MAC: Place = "mac"
 PLACES: tuple[Place, ...] = (CLOUD_COMPUTER, MAC)
+# The platforms, as the device line names them, whose app with Commands on takes a coding job.
+TAKES_CODING_JOBS = frozenset({"macos", "linux"})
 # The longest one run of a job works, in seconds, wherever it runs: then its coding agent is
 # stopped.
 LONGEST_JOB = 24 * 60 * 60
