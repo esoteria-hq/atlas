@@ -126,9 +126,9 @@ stored word for a computer of the user's, and `coding_agent_kinds.TAKES_CODING_J
 platforms). A launch naming no computer goes to the one with Commands on the user used last of
 those that take a job (`computer_commands.chosen_computer`'s `preferring`), before a Windows PC
 used later; the gate and the card's hold pick it the same way. What the model reads names that
-computer: `files_computer.coding_said` swaps "Mac" for "Linux computer" (or "Mac or Linux
-computer") in words written of a Mac, by the platforms whose app has Commands on
-(`coding_computer`), the job's own platform in its brief; on a Mac it reads as before. The job
+computer: words written of a job's computer fill their `{computer}` with
+`files_computer.coding_computer`, "Linux computer" (or "Mac or Linux computer") by the platforms
+whose app has Commands on, the job's own platform in its brief; on a Mac it reads "Mac". The job
 card carries `computer` ("Mac" or "computer") for its "On your …". It is asked
 over the device line through Commands (`coding.start`, `.reply`, `.stop`, `.dump`), it runs in
 `~/Atlas/coding-jobs/<job id>` with the user's own GitHub sign-in, so the server pushes nothing,

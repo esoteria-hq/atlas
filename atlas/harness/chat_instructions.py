@@ -227,37 +227,38 @@ def _code_changes(names: frozenset[str], *, live: bool) -> str:
     """Code changes for a run that has CodingAgent: the user's chat acknowledges a job
     in a message beside its card; a run nobody watches starts one only on work someone asked for.
     Of the user's own coding agents it names those config.yaml switches on, and it names the
-    computer a coding job of the user's runs on (`files_computer.coding_said`)."""
+    computer a coding job of the user's runs on."""
     if "CodingAgent" not in names:
         return ""
     own = users_coding_agents_on()
     if not live:
         return code_changes_unwatched(own)
-    lines = "\n".join(
+    computer = files_computer.coding_computer()
+    return "\n".join(
         [
             CODE_CHANGES_HEADING,
             hand_repository_work_off(own),
             CHECKOUTS_STAY_OFF,
             THE_PROBLEM_NOT_A_FIX,
-            f"{NEW_REPO_OR_A_REPOSITORY} Ask with a widget only when the repository is unknown.",
+            f"{NEW_REPO_OR_A_REPOSITORY.format(computer=computer)} Ask with a widget only when the"
+            " repository is unknown.",
             f"{WOKEN_WHEN_IT_ENDS} Acknowledge a launch with one short text SendToUser, a line on "
             "what it is building, that lists the job's id in coding_jobs, so its card shows under "
             "your words; the card shows the rest, so don't restate the brief. List each job a "
             "message mentions, hands off to or reports on (its result too), every time. The card "
             f"never replaces the text, and in your words it is the job, never a card. {DONT_POLL}"
             " Share the pull request when it's done.",
-            "- A launch or follow-up that waits on its card (a Mac of the user's set to Ask every "
-            "time, or an Auto Review block): the card is the ask, so send no "
+            f"- A launch or follow-up that waits on its card (a {computer} of the user's set to Ask"
+            " every time, or an Auto Review block): the card is the ask, so send no "
             "message about it, and run nothing first that needs a card of its own (a command "
             "on the user's computer to look around); the job does its own looking.",
             FOLLOW_UP_THE_SAME_JOB,
             LEAVE_A_JOBS_WORK_TO_IT,
             JOBS_QUESTION,
-            PUBLISH_A_NEW_PROJECT,
+            PUBLISH_A_NEW_PROJECT.format(computer=computer),
             NEVER_OPEN_ITS_PULL_REQUEST,
         ]
     )
-    return files_computer.coding_said(lines)
 
 
 def _with_rules(

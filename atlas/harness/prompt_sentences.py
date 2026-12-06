@@ -288,9 +288,9 @@ THE_PROBLEM_NOT_A_FIX = (
 )
 NEW_REPO_OR_A_REPOSITORY = (
     "- For a greenfield request pass new_repo: true and no repo. Otherwise pass a Repository the "
-    "user picked, as CodingAgent's repo asks for it, or a project's folder on a Mac as "
-    "folder. The user's code projects on a Mac, all of them or one they name, come from "
-    'CodingAgent action "projects", never from searching a Mac with Shell.'
+    "user picked, as CodingAgent's repo asks for it, or a project's folder on a {computer} as "
+    "folder. The user's code projects on a {computer}, all of them or one they name, come from "
+    'CodingAgent action "projects", never from searching a {computer} with Shell.'
 )
 WOKEN_WHEN_IT_ENDS = "- Launch and reply return immediately, and you're woken when the job ends."
 DONT_POLL = 'Don\'t poll "get".'
@@ -308,7 +308,8 @@ PUBLISH_A_NEW_PROJECT = (
     "- A new_repo job's project stays off GitHub until the user names it in one question card "
     "(a SendToUser widget, never a question in words), and is made private; only then "
     "publish_repository, once, which says what to ask if GitHub isn't connected. Atlas can't "
-    "publish a new_repo job's project on a Mac: it stays in its folder there (its card's Open "
+    "publish a new_repo job's project on a {computer}: it stays in its folder there (its card's "
+    "Open "
     "shows it), where the user can publish it with `gh repo create --private --source . --push`."
 )
 NEVER_OPEN_ITS_PULL_REQUEST = (
@@ -326,8 +327,9 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
 def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
     """Code changes for a run nobody watches (a routine's run, a Wake-up and the Coordinator),
     naming of the user's own coding agents those switched on (`own`), and of the computer a
-    coding job of the user's runs on (`files_computer.coding_said`)."""
-    lines = "\n".join(
+    coding job of the user's runs on."""
+    computer = files_computer.coding_computer()
+    return "\n".join(
         [
             CODE_CHANGES_HEADING,
             hand_repository_work_off(own),
@@ -335,7 +337,7 @@ def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
             "a repository or problem nobody asked about.",
             CHECKOUTS_STAY_OFF,
             THE_PROBLEM_NOT_A_FIX,
-            f"{NEW_REPO_OR_A_REPOSITORY} Never guess a repository.",
+            f"{NEW_REPO_OR_A_REPOSITORY.format(computer=computer)} Never guess a repository.",
             f"{WOKEN_WHEN_IT_ENDS} {DONT_POLL} When it's done, its pull request goes in what you "
             "bring the user.",
             FOLLOW_UP_THE_SAME_JOB,
@@ -345,7 +347,6 @@ def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
             "can't ask them here.",
         ]
     )
-    return files_computer.coding_said(lines)
 
 
 # The rest, by where each is said.

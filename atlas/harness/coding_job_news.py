@@ -147,9 +147,9 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
     if job.place == MAC and (result.pr_url or result.not_pushed):
         said += _ATLAS_PUSHES
     if result.transcript and job.place == MAC:
-        said += f"\nTranscript: {result.transcript}" + files_computer.coding_said(
-            " on the user's Mac (JSONL, the coding agent's own events, one a line; its final"
-            " report is near the end)."
+        said += (
+            f"\nTranscript: {result.transcript} on the user's {files_computer.coding_computer()}"
+            " (JSONL, the coding agent's own events, one a line; its final report is near the end)."
         )
     elif result.transcript:
         said += (
@@ -161,7 +161,7 @@ def _ended(job: Job, result: Result, *, watched: bool = False) -> str:
         said += f"\nChanges: +{counted.added} −{counted.removed}, {counted.files} files."
     if result.artifacts:
         where = (
-            files_computer.coding_said("the user's Mac")
+            f"the user's {files_computer.coding_computer()}"
             if job.place == MAC
             else "the cloud computer"
         )

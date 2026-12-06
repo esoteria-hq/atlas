@@ -169,9 +169,9 @@ def places(_args: JsonObject, context: ToolContext) -> str:
         )
     said: JsonObject = {"places": listed}
     if not listed:
-        said["message"] = files_computer.coding_said(
+        said["message"] = (
             "No place can run a coding job: this Atlas has no cloud computer and none of the"
-            " user's Macs has Commands on."
+            f" user's {files_computer.coding_computer()}s has Commands on."
         )
     return json.dumps(said, ensure_ascii=False)
 
@@ -239,7 +239,9 @@ def list_artifacts(args: JsonObject, context: ToolContext) -> str:
         return job
     found = job.result.artifacts if job.result else ()
     where = (
-        files_computer.coding_said("the user's Mac") if job.place == MAC else "the cloud computer"
+        f"the user's {files_computer.coding_computer()}"
+        if job.place == MAC
+        else "the cloud computer"
     )
     return json.dumps(
         {
