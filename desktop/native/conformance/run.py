@@ -771,4 +771,6 @@ def is_made_passkey(reply: dict[str, Any]) -> bool:
 
 
 if __name__ == "__main__":
+    # A Windows console's code page (cp1252 on CI) can't print the CJK and emoji the checks type.
+    cast(Any, sys.stdout).reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1]))

@@ -28,6 +28,13 @@ rewritten history included, on every Mac job. Deleting a job removes
 its folder on the Mac (`coding.remove`), and a finished job's side copy is cleared away once its
 Work branch is done.
 
+Amended on 5 Dec 2026 (`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`): the
+Linux desktop app with Commands on takes coding jobs too, approved once as here and boxed with
+bubblewrap. `where: mac` and the stored place stay "mac", meaning a computer of the user's whose
+app takes coding jobs; a launch naming none goes to a Mac or Linux computer before a Windows PC,
+which still takes none, as a server with no app doesn't. What the model and the user read names a
+Linux computer as such, and reads as before on a Mac.
+
 Amended on 5 Dec 2026, the developer's call: GitHub's news of a Mac job's pull request reaches its
 run even when no webhook brings it. A Mac job mostly works in the user's own Project folder and
 opens its pull request with their own `gh`, often in a Repository the user never picked for Atlas

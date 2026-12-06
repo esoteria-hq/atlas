@@ -74,7 +74,7 @@ def test_the_read_waits_on_the_users_allow_then_gives_what_the_mac_found(
     assert (ask["method"], ask["params"]) == ("coding_tools.read", {"source": "claude_code"})
     assert result["found"] is True
     assert result["session_count"] == 12
-    assert result["mac"] == "Rowan's MacBook Pro"
+    assert result["computer"] == "Rowan's MacBook Pro"
     assert result["items"] == [
         {"kind": "mcp_server", "title": "linear", "excerpt": "http"},
         {"kind": "skill", "title": "deploy"},

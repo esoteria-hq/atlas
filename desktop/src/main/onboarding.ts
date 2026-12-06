@@ -136,45 +136,53 @@ export function createOnboarding(ports: OnboardingPorts) {
   };
 }
 
-/** Serves the window's onboarding and permission calls; call once, at launch. Starts Dictate at
- * once on a computer that already finished onboarding, and checks for lost permissions soon after
- * and whenever the rep comes back to the window. */
+/** Serves the window's onboarding and permission calls; call once, at launch. Each answer waits
+ * for this computer's state to be read: another program holding the file at launch (Windows)
+ * never makes an onboarded computer look new, and a permission read then never writes over the
+ * state. Starts Dictate on a computer that already finished onboarding, and checks for lost
+ * permissions soon after and whenever the user comes back to the window. */
 export function startOnboarding(
   grants: GrantPorts,
   onOnboarded: () => void,
   observations: Pick<Helper, "onScreenRecording">,
 ): void {
-  const onboarding = createOnboarding({
-    grants,
-    state: { read: () => readDesktopState(), write: (state) => writeDesktopState(state) },
-    onOnboarded,
-    showLostGrants,
-  });
-  const unsubscribe = observations.onScreenRecording(onboarding.observeScreenRecording);
+  const ready = readDesktopState().then((saved) =>
+    createOnboarding({
+      grants,
+      state: { read: () => saved, write: (state) => writeDesktopState(state) },
+      onOnboarded,
+      showLostGrants,
+    }),
+  );
+  const unsubscribe = observations.onScreenRecording(
+    (value) => void ready.then((onboarding) => onboarding.observeScreenRecording(value)),
+  );
   app.once("will-quit", unsubscribe);
   answer(grantsEdge, {
-    read: (_event, keys?: readonly GrantKey[]) =>
-      onboarding.grants(
+    read: async (_event, keys?: readonly GrantKey[]) =>
+      (await ready).grants(
         Array.isArray(keys) ? GRANT_KEYS.filter((key) => keys.includes(key)) : undefined,
       ),
-    ask: (_event, key: GrantKey) => onboarding.ask(key),
-    openSettings: (_event, key: GrantKey) => onboarding.openSettings(key),
-    lost: () => onboarding.lost(),
-    letLostGo: () => onboarding.letLostGo(),
+    ask: async (_event, key: GrantKey) => (await ready).ask(key),
+    openSettings: async (_event, key: GrantKey) => (await ready).openSettings(key),
+    lost: async () => (await ready).lost(),
+    letLostGo: async () => (await ready).letLostGo(),
   });
   answer(onboardingEdge, {
-    isFinished: () => onboarding.isFinished(),
-    finish: () => onboarding.finish(),
+    isFinished: async () => (await ready).isFinished(),
+    finish: async () => (await ready).finish(),
   });
-  let checkedAt = 0;
-  const check = () => {
-    checkedAt = Date.now();
-    void onboarding.checkForLost();
-  };
-  app.on("browser-window-focus", () => {
-    if (Date.now() - checkedAt >= RECHECK_MS) check();
+  void ready.then((onboarding) => {
+    let checkedAt = 0;
+    const check = () => {
+      checkedAt = Date.now();
+      void onboarding.checkForLost();
+    };
+    app.on("browser-window-focus", () => {
+      if (Date.now() - checkedAt >= RECHECK_MS) check();
+    });
+    if (!onboarding.isFinished()) return;
+    onOnboarded();
+    setTimeout(check, LAPSE_CHECK_MS);
   });
-  if (!onboarding.isFinished()) return;
-  onOnboarded();
-  setTimeout(check, LAPSE_CHECK_MS);
 }

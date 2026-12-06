@@ -11,16 +11,18 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { jobTemp } from "../../src/main/coding-jobs/box";
+import { jobTemp, makeTemp, removeTemp } from "../../src/main/coding-jobs/box";
 import { readText } from "../../src/main/coding-jobs/turn";
 import { answerer } from "../../src/main/device/asks";
 import { isRecord } from "../../src/shared/narrow";
 import {
   boxed,
   BRANCH,
+  COMPUTER,
   JOB,
   mac,
   outside,
@@ -91,9 +93,22 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job on this Mac", { timeout: 30_00
     },
   );
 
-  it("names each job's temporary folder in /private/tmp by its id, short enough for a Unix socket in it", () => {
-    expect(jobTemp(JOB)).toBe("/private/tmp/atlas-0123456789ab");
+  it("names each job's temporary folder in the shared /tmp by its id, short enough for a Unix socket in it", () => {
+    // On a Mac, /tmp is a link to /private/tmp, which the box's profile names.
+    const shared = process.platform === "darwin" ? "/private/tmp" : "/tmp";
+    expect(jobTemp(JOB)).toBe(`${shared}/atlas-0123456789ab`);
     expect(`${jobTemp(JOB)}/pymp-abcdefgh/listener-abcdefgh`.length).toBeLessThan(104);
+  });
+
+  it("makes the job's temporary folder where this computer has one, open to the user alone", () => {
+    const temp = jobTemp(`job-${randomBytes(6).toString("hex")}`);
+    try {
+      makeTemp(temp);
+      expect(lstatSync(temp).mode & 0o777).toBe(0o700);
+    } finally {
+      removeTemp(temp);
+    }
+    expect(existsSync(temp)).toBe(false);
   });
 
   it("keeps the job's temporary folder past a Stop, for a follow-up to start it again", async () => {
@@ -274,7 +289,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       await until(() => ended.length === 1);
 
       const gh = readText(join(scratch, "gh.log"));
-      expect(gh).toContain("Made by a coding job Atlas ran on the user's Mac.");
+      expect(gh).toContain(`Made by a coding job Atlas ran on the user's ${COMPUTER}.`);
       expect(gh).not.toContain(`(${JOB})`);
     });
   },

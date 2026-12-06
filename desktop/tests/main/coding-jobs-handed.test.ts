@@ -152,8 +152,7 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
     },
   );
 
-  // Codex starts in macOS's /bin/zsh, which CI's Linux hasn't.
-  it.runIf(process.platform === "darwin")(
+  it.runIf(STANDS_IN_FOR_A_MAC)(
     "reach the user's Codex as its repository's skills, which git leaves out",
     async () => {
       const { home, scratch, runner, ended } = mac();

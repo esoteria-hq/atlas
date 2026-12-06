@@ -41,7 +41,7 @@ def test_every_checked_tool_but_a_screens_takes_the_retry_fields_and_no_other_do
     assert "request_approval" not in offered["DraftExternalMessage"]
     assert "request_approval" not in offered["SaveEmailDraft"]
     assert not any("send_now" in fields for fields in offered.values())
-    for screen in ("OpenUrl", "ClickElement", "TypeIntoElement", "ClickInMacApp", "Computer"):
+    for screen in ("OpenUrl", "ClickElement", "TypeIntoElement", "ClickInComputerApp", "Computer"):
         tool = declared_now(screen)
         assert tool is not None and reviewed(screen), screen
         assert "request_approval" not in offered_parameters(screen, tool.schema)["properties"]

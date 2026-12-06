@@ -525,7 +525,7 @@ def _numbers_listed(context: ToolContext) -> ToolContext:
         ]
     }
     assert context.task is not None
-    listing = _call(context, "ListMacApps", {}, "call-0")
+    listing = _call(context, "ListComputerApps", {}, "call-0")
     tasks.complete_step(context.database, context.task, "call-0", json.dumps(listed))
     return replace(listing, tool_call_id=context.tool_call_id)
 
@@ -533,7 +533,7 @@ def _numbers_listed(context: ToolContext) -> ToolContext:
 def test_an_app_atlas_hasnt_found_yet_is_refused_until_it_finds_it(
     database: sqlite3.Connection,
 ) -> None:
-    decision = _decide("ReadMacAppState", {"pid": 42}, _context(database))
+    decision = _decide("ReadComputerAppState", {"pid": 42}, _context(database))
 
     assert decision == Refused.because(mac_app_permission.FIND_IT_FIRST)
 
@@ -543,8 +543,10 @@ def test_the_first_use_of_an_app_waits_on_the_card_asking_for_it_and_ends_the_ru
 ) -> None:
     context = _numbers_listed(_context(database))
 
-    asked = _decide("ReadMacAppState", {"pid": 42}, context)
-    again = _decide("ReadMacAppState", {"pid": 42}, _call(context, "ReadMacAppState", {}, "c-2"))
+    asked = _decide("ReadComputerAppState", {"pid": 42}, context)
+    again = _decide(
+        "ReadComputerAppState", {"pid": 42}, _call(context, "ReadComputerAppState", {}, "c-2")
+    )
 
     assert isinstance(asked, WaitsOnCard) and asked.card_id is not None
     card = find_card(database, asked.card_id)
@@ -557,11 +559,13 @@ def test_the_first_use_of_an_app_waits_on_the_card_asking_for_it_and_ends_the_ru
 
 def test_an_app_the_user_didnt_allow_is_refused(database: sqlite3.Connection) -> None:
     context = _numbers_listed(_context(database))
-    asked = _decide("ReadMacAppState", {"pid": 42}, context)
+    asked = _decide("ReadComputerAppState", {"pid": 42}, context)
     assert isinstance(asked, WaitsOnCard) and asked.card_id is not None
     approvals.dismiss(database, asked.card_id, now=NOW, by="pressed")
 
-    decision = _decide("ReadMacAppState", {"pid": 42}, _call(context, "ReadMacAppState", {}, "c-2"))
+    decision = _decide(
+        "ReadComputerAppState", {"pid": 42}, _call(context, "ReadComputerAppState", {}, "c-2")
+    )
 
     assert decision == Refused.because(
         mac_app_permission.NOT_ALLOWED.format(app="Numbers"), "denied"
@@ -577,6 +581,24 @@ def test_a_call_the_task_already_has_a_card_for_repeats_that_card(
     context = _call(
         _context(database, ScriptedReviewer(otherwise=fail()), trigger="job"),
         "UpdateRoutine",
+        ROUTINE,
+        "call-1",
+    )
+    assert isinstance(_decide("UpdateRoutine", ROUTINE, context), WaitsOnCard)
+
+    decision = _decide("UpdateRoutine", ROUTINE, _call(context, "UpdateRoutine", ROUTINE, "call-2"))
+
+    assert decision == Repeats("pending")
+
+
+def test_a_call_repeated_by_its_tools_new_name_repeats_the_card_held_by_its_old_one(
+    database: sqlite3.Connection,
+) -> None:
+    # The step ran before the tool was renamed (`routine`, UpdateRoutine now): the same call by
+    # the name the tool has now is the same reviewed effect, not a second card.
+    context = _call(
+        _context(database, ScriptedReviewer(otherwise=fail()), trigger="job"),
+        "routine",
         ROUTINE,
         "call-1",
     )

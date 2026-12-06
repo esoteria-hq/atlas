@@ -2,7 +2,7 @@
 
 One small native binary per OS — `mac/` (Swift) and `windows/` (C#) — implementing the
 same commands. The Electron main process (`src/main/helper/`) spawns it and talks
-line-delimited JSON over stdin/stdout: one request object per line in, one reply object
+line-delimited JSON over stdin/stdout, in UTF-8 both ways: one request object per line in, one reply object
 per line out, in order. Closing stdin ends the helper.
 
 Every reply is either `{"ok": true, ...}` or `{"ok": false, "error": "<code>"}`. Each

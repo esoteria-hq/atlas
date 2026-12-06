@@ -7,7 +7,8 @@
 // and Show in Finder, carried out by this Mac's main. A file
 // that isn't on this computer (it is on another Mac, or gone) says so. At the website it is read
 // from the Mac that has it, through the engine (`sources.macFiles`): Open preview and Download,
-// never Open or Show in Finder, and a Mac out of reach says so.
+// never Open or Show in Finder, and a Mac out of reach says so. On Linux main reaches only what a
+// coding job there saved (`main/coding-jobs/saved-files.ts`), and no word names a Mac.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { FilesOpenParams } from "../../../contract/generated";
@@ -18,6 +19,7 @@ import { type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { inHomeFolder } from "../../lib/cloud-path";
+import { deviceWord, onLinux, onMac } from "../../lib/platform";
 import { sizeOf } from "../files/file-words";
 import { PictureViewer } from "../files/PictureViewer";
 import { usePaneToggle } from "../side-pane/pane-toggle";
@@ -77,11 +79,13 @@ export function MacFileCard({
         <span className="truncate text-faint text-ink-3">
           {here === undefined
             ? mac.here
-              ? "Looking on this Mac"
+              ? `Looking on this ${deviceWord()}`
               : "Looking on your Mac"
             : here === null
               ? mac.here
-                ? "Not on this computer: it's on the Mac Atlas found it on"
+                ? onLinux()
+                  ? "Not on this computer"
+                  : "Not on this computer: it's on the Mac Atlas found it on"
                 : "Your Mac isn't reachable right now: it may be asleep, or Atlas isn't running on it"
               : [shownFolder(here.folder), here.kind === "folder" ? "" : sizeOf(here.size)]
                   .filter(Boolean)
@@ -121,7 +125,7 @@ export function MacFileCard({
                 className="flex-none"
                 onClick={() => void open("finder")}
               >
-                Show in Finder
+                {onMac() ? "Show in Finder" : "Show in folder"}
               </Button>
             </>
           ) : (

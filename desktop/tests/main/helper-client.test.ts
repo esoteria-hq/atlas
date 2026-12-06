@@ -52,6 +52,17 @@ describe("the helper client", () => {
     expect(keys).toEqual([{ event: "dictate.down" }, { event: "dictate.up", clean: true }]);
   });
 
+  it("gives the exact text of a reply whose characters are split across reads", async () => {
+    const { client, current } = startClient();
+    const text = "Café — 北京 😀";
+
+    const read = client.request({ cmd: "focused-text" });
+    for (const byte of Buffer.from(JSON.stringify({ ok: true, text }) + "\n"))
+      current().stdout.emit("data", Buffer.from([byte]));
+
+    await expect(read).resolves.toEqual({ ok: true, text });
+  });
+
   it("keeps each key's own time on the helper's clock, and drops one that isn't a number", () => {
     const { current, keys } = startClient();
     current().print(

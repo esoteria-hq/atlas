@@ -257,6 +257,7 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
         "formal": "false",
         "cloud-computer": "false",
         "mac-commands": "false",
+        "windows-desktop": "false",
         "python-tests-shards": "[]",
     }
 
@@ -334,6 +335,7 @@ def test_a_merge_candidate_runs_the_cloud_computer_suite_only_for_a_change_to_it
     assert suites_for(["cloud_computer/cloud_computer/browser.py"]) == {
         "cloud-computer": True,
         "mac-commands": False,
+        "windows-desktop": False,
     }
     assert suites_for(["infra/cloud-computer/provision.sh"])["cloud-computer"]
     assert suites_for(["scripts/check"])["cloud-computer"]
@@ -344,16 +346,44 @@ def test_a_merge_candidate_runs_the_mac_commands_check_only_for_a_change_to_them
     assert suites_for(["desktop/src/main/mac-commands/run.ts"]) == {
         "cloud-computer": False,
         "mac-commands": True,
+        "windows-desktop": True,
     }
     assert suites_for(["desktop/tests/main/processes.ts"])["mac-commands"]
 
 
-def test_a_change_to_neither_runs_neither_suite() -> None:
-    changed = ["atlas/harness/agent.py", "desktop/src/renderer/app/Home.tsx", "docs/notes.md"]
+@pytest.mark.parametrize(
+    "path",
+    [
+        "desktop/src/renderer/app/Home.tsx",
+        "atlas/harness/codex_program.py",
+        "tests/api/card_outcome_examples.json",
+        "cloud_computer/tests/tunnel_frames.json",
+        ".github/actions/desktop-packages/action.yml",
+        ".github/workflows/ci.yml",
+        ".gitattributes",
+    ],
+)
+def test_a_merge_candidate_runs_the_desktops_tests_on_windows_for_a_file_they_read(
+    path: str,
+) -> None:
+    assert suites_for([path])["windows-desktop"]
+
+
+@pytest.mark.parametrize(
+    "path", ["atlas/harness/agent.py", "tests/test_config.py", "scripts/check_docs.py"]
+)
+def test_a_merge_candidate_skips_the_desktops_tests_on_windows_for_the_engine_alone(
+    path: str,
+) -> None:
+    assert not suites_for([path])["windows-desktop"]
+
+
+def test_a_change_to_none_runs_no_suite() -> None:
+    changed = ["atlas/harness/agent.py", "docs/notes.md"]
     assert suites_for(changed) == dict.fromkeys(SUITES, False)
 
 
-def test_a_change_it_cant_read_runs_both_suites() -> None:
+def test_a_change_it_cant_read_runs_every_suite() -> None:
     assert suites_for(None) == dict.fromkeys(SUITES, True)
 
 
@@ -374,10 +404,14 @@ def test_a_merge_candidate_runs_every_job_and_the_suites_its_change_touches(
     found = outputs(tmp_path / "out")
     assert all(found[job] == "true" for job in JOBS)
     assert shards(tmp_path / "out") == EVERY_SHARD
-    assert (found["cloud-computer"], found["mac-commands"]) == ("true", "false")
+    assert (found["cloud-computer"], found["mac-commands"], found["windows-desktop"]) == (
+        "true",
+        "false",
+        "false",
+    )
 
 
-def test_a_merge_candidate_whose_base_cant_be_read_runs_both_suites(
+def test_a_merge_candidate_whose_base_cant_be_read_runs_every_suite(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     merge_of(tmp_path, {"docs/notes.md": "notes\n"})
@@ -389,4 +423,4 @@ def test_a_merge_candidate_whose_base_cant_be_read_runs_both_suites(
     main()
 
     found = outputs(tmp_path / "out")
-    assert (found["cloud-computer"], found["mac-commands"]) == ("true", "true")
+    assert {found[suite] for suite in SUITES} == {"true"}

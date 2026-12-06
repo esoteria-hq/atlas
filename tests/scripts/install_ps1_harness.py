@@ -422,6 +422,13 @@ def lines(output: str) -> list[list[str]]:
     return [line.split("\t") for line in output.splitlines()]
 
 
+def windows_powershell_environment() -> dict[str, str]:
+    """This process's environment without PSModulePath. Inherited from a PowerShell 7 that started
+    the tests, as CI's does, it points Windows PowerShell 5.1 at modules it can't load, such as the
+    one holding Get-AuthenticodeSignature. A PowerShell started on its own finds its own modules."""
+    return {name: value for name, value in os.environ.items() if name.upper() != "PSMODULEPATH"}
+
+
 def call(part: str, command: str) -> str:
     """What `command` prints in Windows PowerShell with one of install.ps1's steps loaded as
     install.ps1 loads it: for what the harness can't make real, such as an old PowerShell."""
@@ -435,6 +442,7 @@ def call(part: str, command: str) -> str:
             "-Command",
             f"{load}; {command}",
         ],
+        env=windows_powershell_environment(),
         capture_output=True,
         encoding="utf-8",
         errors="replace",
@@ -503,7 +511,7 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     engine_port, chrome_port = engine.server_address[1], chrome.server_address[1]
     env = {
         name: value
-        for name, value in os.environ.items()
+        for name, value in windows_powershell_environment().items()
         if name.upper() not in ("ATLAS_HOME", "ATLAS_INSTALL_DIR", "VIRTUAL_ENV", "PYTHONUTF8")
     }
     env.update(

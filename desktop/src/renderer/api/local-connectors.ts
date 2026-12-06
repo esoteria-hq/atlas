@@ -16,7 +16,7 @@ import type {
 import type { MacConnector, MacConnectorState } from "../../preload/bridge";
 import type { IconName } from "../components/icon";
 import { folderNames } from "../../shared/mac-folders";
-import { onWindows, thisMacOrComputer } from "../lib/platform";
+import { onLinux, onWindows, thisMacOrComputer } from "../lib/platform";
 import { type Connector, needsYou, useConnectors } from "./connectors";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
@@ -139,16 +139,25 @@ export const MAC_APP_WORDS: Record<
   },
 };
 
+/** Commands' tile line and what it does off a Mac, where no sealed box reads: commands run as the
+ * user on `computer`. */
+const commandsAsYou = (computer: string) => ({
+  what: `Commands on ${computer}, run as you`,
+  does: `When you ask, Atlas runs commands on ${computer} as you: to install a tool, run a script or change files you asked about, under Execution on this computer below. Atlas never runs one that deletes files for good or changes permissions.`,
+});
+
 /** What a tile says on a Windows PC where the Mac's words name a Mac or its apps. */
 const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> = {
-  mac_commands: {
-    what: "Commands on this PC, run as you",
-    does: "When you ask, Atlas runs commands on this PC as you: to install a tool, run a script or change files you asked about, under Execution on this computer below. Atlas never runs one that deletes files for good or changes permissions.",
-  },
+  mac_commands: commandsAsYou("this PC"),
   mac_apps: {
     what: "Any app on this PC, in the background",
     does: "When you ask in a chat, Atlas works in an app on this PC for you, such as Notepad, File Explorer or Excel, in the background: it doesn't take your screen or move your cursor. It stops and asks you before it deletes anything, messages anyone, pays, installs software or changes a setting, and it never types a password. It can't work in an app running as administrator.",
   },
+};
+
+/** What a tile says on Linux, where Commands is the one app here. */
+const ON_LINUX: Partial<Record<MacConnector, { what: string; does: string }>> = {
+  mac_commands: commandsAsYou("this computer"),
 };
 
 /** What a public research source reads, where Atlas has words for it. */
@@ -236,12 +245,13 @@ const TILE_STATUS = { off: "off", on: "on", kept: "need" } as const satisfies Re
 >;
 
 /** An app's words as this computer shows them: Commands names it by `thisMacOrComputer`, and on
- * Windows the PC's own words (`ON_WINDOWS`) replace a Mac's. */
+ * Windows and Linux their own words (`ON_WINDOWS`, `ON_LINUX`) replace a Mac's. */
 export function macAppWords(connector: MacConnector): (typeof MAC_APP_WORDS)[MacConnector] {
   const words = MAC_APP_WORDS[connector];
   const here =
     connector === "mac_commands" ? { ...words, ...commandsWords(thisMacOrComputer()) } : words;
-  return onWindows() ? { ...here, ...ON_WINDOWS[connector] } : here;
+  const offAMac = onWindows() ? ON_WINDOWS : onLinux() ? ON_LINUX : {};
+  return { ...here, ...offAMac[connector] };
 }
 
 function macTile(app: MacConnectorState): Connector {

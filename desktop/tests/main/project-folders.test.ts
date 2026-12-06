@@ -56,6 +56,7 @@ function project(
 function portsFor(home: string, more: Partial<ProjectFolderPorts> = {}): ProjectFolderPorts {
   return {
     home,
+    platform: "darwin",
     offLimits: offLimitsOn(home, [join(home, "Atlas/coding-jobs")], home),
     access: async () => "allowed",
     now: () => 0,
@@ -207,6 +208,24 @@ describe("where the walk never looks", () => {
       const found = await findProjectFolders(portsFor(home));
 
       expect(found.folders.map((each) => each.path)).toEqual(["~/code/billing"]);
+    },
+  );
+
+  it.skipIf(ON_WINDOWS)(
+    "on Linux, leaves out snap's folder, and walks ~/Library and a folder named like a Mac app",
+    async () => {
+      const home = newHome();
+      project(home, "snap/code/common/kept");
+      project(home, "Library/notes");
+      project(home, "code/billing.app");
+      project(home, ".var/app/com.example.Editor/data/kept");
+
+      const found = await findProjectFolders(portsFor(home, { platform: "linux" }));
+
+      expect(found.folders.map((each) => each.path)).toEqual([
+        "~/Library/notes",
+        "~/code/billing.app",
+      ]);
     },
   );
 

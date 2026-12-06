@@ -2,7 +2,7 @@
 // launchd's short PATH (main/login-environment.ts).
 import { describe, expect, it } from "vitest";
 import { loginEnvironment, withFullPath } from "../../src/main/login-environment";
-import { shellOf } from "../../src/main/mac-commands/shell";
+import { boxShellOf, shellOf } from "../../src/main/mac-commands/shell";
 
 describe("the computer's own shell", () => {
   it("is zsh as a login shell on a Mac, PowerShell on Windows", () => {
@@ -23,6 +23,16 @@ describe("the computer's own shell", () => {
         program: "/bin/bash",
         args: ["-l", "-c", "ls"],
       });
+  });
+});
+
+describe("the shell inside a coding job's box", () => {
+  it("reads no startup file: zsh on a Mac, bash on Linux, where zsh is often missing", () => {
+    expect(boxShellOf("darwin")("ls")).toEqual({ program: "/bin/zsh", args: ["-f", "-c", "ls"] });
+    expect(boxShellOf("linux")("ls")).toEqual({
+      program: "/bin/bash",
+      args: ["--noprofile", "--norc", "-c", "ls"],
+    });
   });
 });
 

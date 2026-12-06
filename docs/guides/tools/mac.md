@@ -176,10 +176,10 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   Mac's sealed box with its own approval card. The time limit is 120 seconds, plus 15 seconds
   to set up the box and receive the answer. Output beyond 12,000 characters is kept for the
   session (`saved.kept`); it is marked `untrusted`.
-  `mac_apps.py`: the Mac app tools (`toolsets.DRIVES_THE_USERS_COMPUTER`: `ListMacApps`,
-  `FindMacApp`, `CheckMacAppPermissions`, `ReadMacAppState`, `LookAtMacApp`, `ClickInMacApp`,
-  `DragInMacApp`, `HoverInMacApp`, `ScrollInMacApp`, `PressKeyInMacApp`, `TypeInMacApp`,
-  `SetMacAppValue`, `PerformMacAppAction`, `WaitForMacApp`; named apart from the cloud computer's
+  `mac_apps.py`: the Apps tools (`toolsets.DRIVES_THE_USERS_COMPUTER`: `ListComputerApps`,
+  `FindComputerApp`, `CheckComputerAppPermissions`, `ReadComputerAppState`, `LookAtComputerApp`, `ClickInComputerApp`,
+  `DragInComputerApp`, `HoverInComputerApp`, `ScrollInComputerApp`, `PressKeyInComputerApp`, `TypeInComputerApp`,
+  `SetComputerAppValue`, `PerformComputerAppAction`, `WaitForComputerApp`; named apart from the cloud computer's
   `Computer`, and told apart by that set, never by a prefix) drive one app on the user's computer over
   Apps (`mac_apps`, `apps.*`), each call one ask to the computer that answered the task's first
   app call, the first to the one the user used last (`on_the_mac.used_last`), its arguments
@@ -194,7 +194,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   (`AsItRuns(mac_apps.USERS_COMPUTER_INPUT)`, account "the user's computer"), a block raises its card on its own and
   an Allow once lets no other app input go (`auto_review_calls.works_a_screen`). The floor keeps
   a key that deletes for good, and a click, action or value change on an element the task's latest
-  `ReadMacAppState` names with a send, pay, delete or access word (`mac_app_steps.aimed_element`,
+  `ReadComputerAppState` names with a send, pay, delete or access word (`mac_app_steps.aimed_element`,
   `floor.app_input_clear`), on its Auto Review card with no review (`auto_review_gate.APP_FLOOR`),
   whatever the level, a rule or the reviewer says, kept as the floor's with no review recorded
   (`auto_review_blocks.held_by_floor`); unknown or unnamed targets and coordinate-only drags also
@@ -207,7 +207,7 @@ Apps on the user's Mac, asked of it as a tool runs, and files anywhere on it. Mo
   ("Let Atlas use Notes on your Mac?", or "on your PC" when the task's app calls go to a
   Windows PC: `mac_app_steps.on_a_pc`, kept in the card's `platform`)
   through `WaitsOnCard.ends_run`; the app is known by the `pid` the task's latest
-  list, resolve or state named. Call `ListMacApps` or `FindMacApp` first. The native helper must
+  list, resolve or state named. Call `ListComputerApps` or `FindComputerApp` first. The native helper must
   support checking that the PID still belongs to the expected app before it reads or acts. Allow lets the request's tasks use that app (the card itself, sent,
   is the grant: `mac_app_grants.in_request`); Always allow (a click only) keeps it in
   `mac_app_grants` until the user removes it in Settings › Auto-review
