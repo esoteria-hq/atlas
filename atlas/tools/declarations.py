@@ -360,9 +360,6 @@ def row_of(name: str) -> Row | None:
     return tool.row if (tool := declared_now(name)) else None
 
 
-connector_action_words.rows_from(row_of)
-
-
 def _on_the_screen() -> dict[str, OnTheScreen]:
     return {name: tool.screen for name, tool in _TOOLS.items() if tool.screen is not None}
 
@@ -438,6 +435,9 @@ def makes_file(name: str) -> bool:
 def namespace_of(name: str) -> Namespace | None:
     """The namespace the tool named `name` was registered in; None for no such tool."""
     return tool.namespace if (tool := declaration(name)) else None
+
+
+connector_action_words.rows_from(row_of, namespace_of)
 
 
 def status_kind(name: str, args: JsonObject | None = None) -> StatusKind | None:

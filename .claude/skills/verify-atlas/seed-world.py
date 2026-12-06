@@ -37,6 +37,7 @@ from typing import Any
 
 import seeded_link  # beside this file, on the script's path
 
+import atlas.tools  # noqa: F401  a card's area reads its tool's app from the tools, as in the engine
 from atlas import config
 from atlas.approvals import card_worth
 from atlas.integrations import tokens

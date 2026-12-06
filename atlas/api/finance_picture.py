@@ -74,6 +74,22 @@ def _stripe_balance(answer: Json, _now: datetime) -> Iterable[tuple[Figure, Mone
         yield "cash", available["amount"]
 
 
+def _bank_balances(
+    key: str, available: str, more: str | None = None
+) -> Callable[[Json, datetime], Iterable[tuple[Figure, Money]]]:
+    """A bank's accounts under `key`: each one's `available` balance is cash. An answer whose
+    `more` says another page follows is half the bank's cash, since its accounts read takes no
+    page to ask for, so it is read as one the picture can't read."""
+
+    def amounts(answer: Json, _now: datetime) -> Iterable[tuple[Figure, Money]]:
+        if more is not None and answer.get(more):
+            raise ValueError(f"the accounts go on past this page: {more}")
+        for account in cast(list[Json], answer[key]):
+            yield "cash", account[available]
+
+    return amounts
+
+
 def _stripe_after(arguments: Json, answer: Json) -> Json | None:
     invoices = cast(list[Json], answer["data"])
     if not answer.get("has_more") or not invoices:
@@ -188,6 +204,22 @@ READS: Mapping[str, tuple[Read, ...]] = MappingProxyType(
                 lambda _: {"statuses": ["AUTHORISED"]},
                 _unpaid("Invoices", "AmountDue", _xero_due),
                 following=_xero_after,
+            ),
+        ),
+        "mercury": (
+            Read(
+                "accounts_list",
+                frozenset({"cash"}),
+                lambda _: {},
+                _bank_balances("accounts", "availableBalance"),
+            ),
+        ),
+        "brex": (
+            Read(
+                "accounts_list",
+                frozenset({"cash"}),
+                lambda _: {},
+                _bank_balances("items", "available_balance", more="next_cursor"),
             ),
         ),
     }
