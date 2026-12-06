@@ -116,7 +116,7 @@ describe("reading pages before they open", () => {
     expect(asked(engine, "finance.picture")).toBe(0);
   });
 
-  // ESO-484: a page reached by the keyboard was read only once opened, as only the pointer read
+  // A page reached by the keyboard was read only once opened, as only the pointer read
   // ahead.
   it("reads a page as the keyboard comes to it in the rail", async () => {
     const engine = engineWithPriya();

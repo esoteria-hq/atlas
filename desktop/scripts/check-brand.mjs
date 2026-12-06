@@ -143,13 +143,13 @@ const MEANING = {
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
     // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
-    // Work design (spec story 20: which deals are moving and which have gone quiet).
+    // Work design.
     ["renderer/app/work/board/DealsTable.tsx", 2],
     // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
-    // the developer's approved Work design (spec story 24: whose move it is).
+    // the developer's approved Work design.
     ["renderer/app/work/board/OpenTable.tsx", 2],
-    // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
-    // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
+    // Disconnect, the key that stops Atlas reading an app (red in the developer's design): the
+    // `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the
     // failure tone, so it is drawn through card-state.tsx above and counted there.

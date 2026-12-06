@@ -28,8 +28,7 @@ export function useChatExtras(): ChatExtras {
 }
 
 /** Read again every few seconds while shown: a session's marks change on their own, as the
- * meeting page's state does. Kept (ESO-484): the rail says a chat waits on the user before Atlas
- * answers. */
+ * meeting page's state does. Kept: the rail says a chat waits on the user before Atlas answers. */
 export function useSessionMarks(): {
   marks: Record<string, SessionMark> | null;
   /** The marks' reads have kept failing, so they may be out of date. */

@@ -1,4 +1,4 @@
-"""Acme's website and a second email domain on its Rolodex page (ESO-546), through the engine's own
+"""Acme's website and a second email domain on its Rolodex page, through the engine's own
 writer, as a reading would put them there: `$V seed`'s CSV gives a company its name and the domain
 of its people's addresses only. Run after `$V seed` with ATLAS_HOME set to the run's home
 (`verify exec` in the container), then `$V reload`."""

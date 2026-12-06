@@ -283,7 +283,7 @@ Preconditions:
   you"), and `fixture evidence` the Drive requests in order and the Wake-up's model input.
   - *Past Drive's first page:* `doc-watch '{"comments": 120}'`, `doc-comment`. The one
     observation's newest kept remark is Dana's, `more` 111, and each comments list asks for
-    `pageToken=100` too; the Wake-up's input holds her ask. On main before ESO-286 the newest was
+    `pageToken=100` too; the Wake-up's input holds her ask. On an older main the newest was
     "Note 99 on the scope.", no request had a `pageToken` and no model call held the ask. Driven
     2026-11-25, runs `2026-11-25-17-14-31-35` (fixed) and `2026-11-25-17-16-26-35` (main), Linux
     container, scripted.
@@ -335,8 +335,7 @@ Preconditions:
   fix the first work's rule stayed with no reason. Driven 2026-11-25, runs
   `2026-11-25-06-24-26-20` (before, at ddd8f3109) and `2026-11-25-06-27-56-20` (Linux container,
   scripted).
-- **A failed yes isn't tried once its item moved on** (`.scratch/proactivity-lessons/spec.md`,
-  When a yes fails). A fresh `up --fixture productivity`, `fixture connect`, `fixture own-reply`,
+- **A failed yes isn't tried once its item moved on** A fresh `up --fixture productivity`, `fixture connect`, `fixture own-reply`,
   `fixture settle`, `verify exec uv run python .claude/skills/verify-atlas/seed-failed-yes-item.py`
   (the Open item the reply's work is on, citing `pilot-thread`), `fixture refuse-send-to
   '{"to":"customer@example.test"}'`, `Send` on Needs you: `Didn't send`, `failed_yeses` `due`.
@@ -566,7 +565,7 @@ Preconditions:
   `monitoring`, Needs you empty and nothing in the log. Driven 2026-11-25, runs
   `2026-11-25-08-21-18-35` (after) and `2026-11-25-08-24-44-35` (before), Linux container,
   scripted; Details' wording last driven 2026-11-25, run `2026-11-25-11-57-06-35`.
-- **Mail nothing tells Atlas about is read every three minutes** (ESO-625). The run has no route
+- **Mail nothing tells Atlas about is read every three minutes**. The run has no route
   broker, as a Self-hosted Atlas hasn't. `fixture connect`, `fixture settle`. `verify exec
   sqlite3` on the profile: `source_positions` mail's `next_at - last_observed_at` is 180, not
   253402300799. `fixture unannounced-email` (Dana's "Where should the pilot invoice go?", with no

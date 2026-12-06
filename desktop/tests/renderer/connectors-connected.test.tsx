@@ -516,7 +516,7 @@ it("a failed read of an app's monitoring waits for Try again rather than a timer
   expect(await drawer.findByText("Gmail · Monitoring")).toBeInTheDocument();
 });
 
-// ESO-429: the line counts what is connected and what needs the user; each lost app says what
+// The line counts what is connected and what needs the user; each lost app says what
 // stopped on its own banner, the engine's words its title.
 describe("the page line and banners for a lost connection", () => {
   it("counts it on the line, and its banner says what Atlas can't read until it is reconnected", async () => {

@@ -60,11 +60,10 @@ engine and built app, synthetic Slack, no live-model judgment, no real Slack tra
    refused try: a fresh yes on a card tried before looks in Slack for that try first, once it
    could no longer land (`checked_sends.LANDS_WITHIN`). `reload`, open Globex (`… needs your
    yes`), check the line and `Send now`, press it, then read `approval.list` and `fixture evidence`.
-7. The chat cases, on a fresh run (after `up` and `doctor`, no `seed`): `.scratch/v18/drive.sh
-   <run> <engine-port>` runs `seed-lost-slack.py --chat "verify chat lost slack"` (Slack signed in,
-   refusing posts, and the next chat carrying those words drafts a post to #deals), says the
-   words into a new chat, presses the draft's `Send` (`click button Send --exact --nth 0`: the
-   follow-up box's send key shares the name), and says `send it`. Then `--reconnect` as in step
+7. The chat cases, on a fresh run (after `up` and `doctor`, no `seed`): run
+   `seed-lost-slack.py --chat "verify chat lost slack"` (Slack signed in, refusing posts, and the
+   next chat carrying those words drafts a post to #deals), say the words into a new chat, press the draft's `Send` (`click button Send --exact --nth 0`: the
+   follow-up box's send key shares the name), and say `send it`. Then `--reconnect` as in step
    6, wait two minutes from the refused try, and `say "send now"`.
 8. `down`.
 

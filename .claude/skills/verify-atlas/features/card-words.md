@@ -52,12 +52,11 @@ engine-authored words and provider wiring, with no live-model judgment or real S
 8. `fixture evidence <path>` shows one Slack post_attempt and no successful posts. Save
    screenshots, snapshots and API reads before `down` removes the profile and container.
 
-The coordinator's `.scratch/v2/app-proof.py --run <run>` repeats the core case after setup;
-`--baseline` checks the old words instead. Dynamic departure/edit proof is recorded separately.
+Dynamic departure/edit proof is recorded separately.
 
 ## Boundary words and a busy list
 
-The V2 proof helpers under `.scratch/v2/` are committed rerunnable artifacts. Use
+Use
 `seed-held-runs.py --connection-id <synthetic-Slack-id> --count 1`, then 2, then 0 through `exec`
 to prepare genuine waiting runs and complete them. The existing open connection card must show
 the singleton-other, multiple and zero-held sentences without reloading. Save execution.list

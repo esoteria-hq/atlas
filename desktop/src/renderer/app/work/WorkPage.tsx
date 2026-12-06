@@ -4,16 +4,16 @@
 // unchanged, without a cue); the box, the page's one invitation. Then two columns. The left is the
 // work: `Needs you` (two rows at most), `Atlas noticed`, `Under way`, the board (the area's own
 // shelves, app/work/board/) and `Done`. The right is what to do next: `Start something`, the page's
-// one offer of its starts, seen on arrival (ESO-170); the area's day or its apps; its routines.
-// Where both don't fit, the right column drops under the left, never a sideways scroll. A part with
-// nothing is not drawn. `Needs you`, `Done` and any opened card are held to 760 px. `Needs you` and
-// `Done` keep their row roving; one roving grid walks `Atlas noticed`, `Under way` and the board;
-// the right column is one list the arrows walk. No dot light: a card lit here carries Work's own
-// marker (components/lit-card.ts). Day one (nothing needed, noticed, on the board or done) arrives
-// with focus in the box (A-R4), and its right column, which holds only `Start something` then,
-// takes a row of its own under the work, across the page, its starts a grid the arrows walk.
-// States: first run, loading, a failed read of what needs the user, out of reach (the box and the
-// start keys wait; every row stays readable).
+// one offer of its starts, seen on arrival; the area's day or its apps; its routines. Where both
+// don't fit, the right column drops under the left, never a sideways scroll. A part with nothing is
+// not drawn. `Needs you`, `Done` and any opened card are held to 760 px. `Needs you` and `Done`
+// keep their row roving; one roving grid walks `Atlas noticed`, `Under way` and the board; the
+// right column is one list the arrows walk. No dot light: a card lit here carries Work's own marker
+// (components/lit-card.ts). Day one (nothing needed, noticed, on the board or done) arrives with
+// focus in the box (A-R4), and its right column, which holds only `Start something` then, takes a
+// row of its own under the work, across the page, its starts a grid the arrows walk. States: first
+// run, loading, a failed read of what needs the user, out of reach (the box and the start keys
+// wait; every row stays readable).
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -168,7 +168,7 @@ function AreaPage({ area }: { area: Area }) {
     !boardHolds &&
     acts.length === 0;
   useDayOneFocus(field, dayOne && !disabled);
-  // ESO-170: an app the right column already invites the user to connect is not offered again at
+  // An app the right column already invites the user to connect is not offered again at
   // the end of `Start something`. Day one draws no right column, so `Start something` offers it.
   const invitedOnBoard = new Set(
     dayOne
