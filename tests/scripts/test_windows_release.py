@@ -182,8 +182,11 @@ def _fuses(platform: str, release: bool) -> dict[str, bool] | None:
     return json.loads(done.stdout)
 
 
-def test_a_windows_release_closes_electrons_ways_in_and_loads_only_its_checked_bundle() -> None:
-    assert _fuses("win32", True) == {
+@pytest.mark.parametrize("platform", ["darwin", "win32", "linux"])
+def test_every_release_closes_electrons_ways_in_and_loads_only_its_bundle(platform: str) -> None:
+    # Left open, `ELECTRON_RUN_AS_NODE=1 Atlas` runs any script as Atlas, with what the user granted
+    # Atlas (on a Mac the microphone, Apple Events and Contacts).
+    assert _fuses(platform, True) == {
         "runAsNode": False,
         "enableNodeOptionsEnvironmentVariable": False,
         "enableNodeCliInspectArguments": False,
@@ -192,11 +195,10 @@ def test_a_windows_release_closes_electrons_ways_in_and_loads_only_its_checked_b
     }
 
 
-@pytest.mark.parametrize(("platform", "release"), [("win32", False), ("darwin", True)])
-def test_a_smoke_build_stays_open_and_other_computers_keep_electrons_defaults(
-    platform: str, release: bool
-) -> None:
-    assert _fuses(platform, release) is None
+@pytest.mark.parametrize("platform", ["darwin", "win32", "linux"])
+def test_a_smoke_build_stays_open(platform: str) -> None:
+    # verify-atlas drives a smoke build through Node's inspector.
+    assert _fuses(platform, False) is None
 
 
 def test_no_part_of_the_app_runs_electron_as_node() -> None:
