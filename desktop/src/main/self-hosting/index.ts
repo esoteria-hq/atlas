@@ -6,6 +6,7 @@ import { execFile, spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { app, shell } from "electron";
+import type { EngineClient } from "../../shared/engine-client";
 import { type PlanName, runsHere } from "../../shared/self-hosting";
 import { selfHostingEdge } from "../../preload/edges/self-hosting";
 import { answer } from "../answer";
@@ -16,7 +17,7 @@ import { shellOf } from "../mac-commands/shell";
 import { readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
 import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
-import { readEsoteriaApps } from "./esoteria-apps";
+import { offerEsoteriaApps, readEsoteriaApps } from "./esoteria-apps";
 import { installer, installerPath } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
 import { planPrograms } from "./plan-programs";
@@ -51,6 +52,17 @@ function esoteriaAppsFile(): string {
   return app.isPackaged
     ? join(process.resourcesPath, "esoteria-apps.json")
     : join(app.getAppPath(), "dist", "identity", "esoteria-apps.json");
+}
+
+/** Offers the IDs of Esoteria's desktop apps this build carries to the Self-hosted Atlas main's own
+ * socket reaches. */
+export function offerEsoteriaAppsOver(engine: EngineClient): void {
+  offerEsoteriaApps({
+    engine,
+    apps: readEsoteriaApps(esoteriaAppsFile()),
+    connection: () => readConnection(),
+    log: (line) => console.warn(line),
+  });
 }
 
 export interface SelfHosting {

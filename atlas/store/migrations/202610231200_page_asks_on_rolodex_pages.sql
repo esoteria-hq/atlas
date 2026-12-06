@@ -1,5 +1,4 @@
--- A Rolodex page (people/<slug>.md, companies/<slug>.md) keeps an ask box too, by its path
--- (.scratch/rolodex-wiki/spec.md, The app: Fix tells Atlas on the page).
+-- A Rolodex page (people/<slug>.md, companies/<slug>.md) keeps an ask box too, by its path.
 CREATE TABLE page_asks_new (
     kind TEXT NOT NULL CHECK (kind IN ('person', 'document', 'rolodex')),
     page_id TEXT NOT NULL,

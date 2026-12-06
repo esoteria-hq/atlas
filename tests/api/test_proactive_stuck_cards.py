@@ -9,7 +9,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.store import db
 from tests.api.model_calls import deciding, received
 from tests.api.open_item_cards import an_open_item
@@ -206,9 +206,7 @@ def _unsettled(source: str) -> bool:
 
 def ambient_account(rpc: Rpc, browser: TestClient) -> str:
     ambient(rpc, browser)
-    return json.loads((paths.credentials_dir() / f"linear-event-{ROUTE}.json").read_text())[
-        "connection_id"
-    ]
+    return read_private(paths.credentials_dir() / f"linear-event-{ROUTE}.json")["connection_id"]
 
 
 def bind(account: str, *, revision: int) -> None:

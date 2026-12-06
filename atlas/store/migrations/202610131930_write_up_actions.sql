@@ -1,6 +1,5 @@
--- Acting on a meeting's write-up (.scratch/brand-v5/issues/16-write-up-actions.md).
--- A rewrite is a write-up of its own that names the one it replaced; Undo marks the rewrite stale,
--- so the one it replaced is the meeting's newest again.
+-- Acting on a meeting's write-up. A rewrite is a write-up of its own that names the one it
+-- replaced; Undo marks the rewrite stale, so the one it replaced is the meeting's newest again.
 ALTER TABLE briefs ADD COLUMN replaces TEXT REFERENCES briefs (id) ON DELETE SET NULL;
 
 -- The task Atlas runs for one of the rep's promises, once the rep asked it to (Tell Atlas).

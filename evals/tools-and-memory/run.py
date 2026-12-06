@@ -39,6 +39,7 @@ from atlas.store.sessions import create_session, find_session
 from atlas.tools.acts import acts
 from atlas.tools.registry import definitions
 from evals.bounded_model import EvaluationBudget, bounded_client
+from evals.runner import vault_key
 from evals.scoring import questions_of
 from evals.tool_memory_scoring import score
 from tests.api.google_accounts import connect_google
@@ -174,7 +175,7 @@ def _isolated_profile() -> Generator[None, None, None]:
     try:
         with (
             tempfile.TemporaryDirectory() as home,
-            patch.object(config, "secret", return_value=None),
+            patch.object(config, "secret", side_effect={"ATLAS_VAULT_KEY": vault_key()}.get),
         ):
             os.environ["ATLAS_HOME"] = home
             paths.config_file().write_text("execution:\n  iterations: 12\n")

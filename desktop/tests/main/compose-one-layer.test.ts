@@ -17,8 +17,13 @@ async function press(compose: Harness, words: string): Promise<void> {
 }
 
 const questions: AskedQuestion[] = [
-  { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
-] as AskedQuestion[];
+  {
+    question: "Which day?",
+    options: ["Monday", "Tuesday"],
+    answer_kind: "choice",
+    presentation: "question",
+  },
+];
 
 const STANDING = {
   answer: async (compose: Harness) => {

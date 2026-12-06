@@ -64,6 +64,32 @@ class Deal:
         return self.stage not in {"won", "lost"}
 
 
+def people_on(deal: Deal, people: Sequence[IndexedPage]) -> list[IndexedPage]:
+    """The deal's people among `people`, or everyone at its company when it names no one."""
+    named = [p for p in people if p.path in deal.people]
+    if named or deal.people:
+        return named
+    return [p for p in people if f"{p.top.get('company')}.md" == deal.company]
+
+
+def last_in_touch(
+    deal: Deal, people: Sequence[IndexedPage]
+) -> tuple[IndexedPage, datetime.date] | None:
+    """Whoever on the deal (`people_on`) the user was in touch with last, and that day by their
+    page; None when no one on it names a day."""
+    touched: list[tuple[datetime.date, IndexedPage]] = []
+    for page in people_on(deal, people):
+        said = page.top.get("last_touch")
+        try:
+            touched.append((datetime.date.fromisoformat(str(said)[:10]), page))
+        except ValueError:
+            continue
+    if not touched:
+        return None
+    day, page = max(touched, key=lambda pair: pair[0])
+    return page, day
+
+
 def in_touch(page: IndexedPage) -> bool:
     top = page.top
     return bool(top.get("last_touch")) and not top.get("pitch") and not top.get("left_out")

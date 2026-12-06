@@ -4,7 +4,6 @@ account and user, listing it with its account, and removing it (Atlas signed out
 first)."""
 
 import base64
-import json
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
@@ -12,6 +11,7 @@ from urllib.parse import parse_qsl, urlsplit
 from fastapi.testclient import TestClient
 
 from atlas.crm_account import CrmAccount
+from atlas.integrations.tokens import read_private
 from atlas.store.connections import list_connections
 from atlas.store.db import connect
 from tests.api.rpc import Rpc
@@ -99,7 +99,7 @@ def test_coming_back_from_pipedrive_connects_the_reps_own_pipedrive_user(
     assert stored_connection.crm == CrmAccount(
         "7701", "Northwind", "https://northwind.pipedrive.com", "9101"
     )
-    stored = json.loads((isolated_home / "credentials" / f"{connection['id']}.json").read_text())
+    stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == (
         "pipedrive-access-1",
         "pipedrive-refresh-1",

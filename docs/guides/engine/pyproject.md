@@ -21,7 +21,7 @@ What `pyproject.toml` holds the engine to: the import layers, the clock rule (ru
   python-static` and a push's plan): `time.monotonic`, `time.perf_counter` (and their `_ns`), an
   event loop's own clock (`loop.time()`, a name or attribute bound to `get_running_loop()`) and its
   timers (`call_later`, `call_at`). Work paced or scheduled by one of them can't be moved by a
-  test, so a test sits it out in real time (ESO-343: the Rolodex mail read-back's Gmail quota, 22
+  test, so a test sits it out in real time (the Rolodex mail read-back's Gmail quota, 22
   s). Such work reads the clock it is handed and waits on it; a read that paces nothing (a
   timeout, a measured duration, a log's timestamp, a cache's freshness, a retry's backoff after a
   failure, a keepalive a client times) says so with `# real clock: <why>` on its line or on a

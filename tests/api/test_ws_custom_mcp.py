@@ -1,3 +1,4 @@
+import base64
 import json
 from collections.abc import Iterator
 from typing import Any
@@ -5,6 +6,7 @@ from typing import Any
 import httpx
 import pytest
 
+from atlas import paths
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers
 from tests.api.rep_client import rep_client
@@ -123,14 +125,11 @@ def test_connect_anonymous_server_only_inspects_tools_before_saving(
     assert all(json.loads(r.content)["method"] != "tools/call" for r in server.requests)
 
 
-def connect(custom_rpc: Rpc) -> Json:
+def connect(custom_rpc: Rpc, **auth: str) -> Json:
+    """Company CRM connected with no sign-in, or by the `auth` and `token` given."""
     started = custom_rpc.call(
         "mcp.start",
-        {
-            "name": "Company CRM",
-            "url": "https://tools.example/mcp",
-            "auth": "anonymous",
-        },
+        {"name": "Company CRM", "url": "https://tools.example/mcp", "auth": "anonymous", **auth},
     )
     return custom_rpc.call(
         "mcp.connect",
@@ -236,6 +235,17 @@ def test_bearer_credentials_are_private_and_only_sent_to_the_selected_server(
     assert secret not in json.dumps(started)
     assert secret not in json.dumps(saved)
     assert all(r.headers.get("authorization") == f"Bearer {secret}" for r in server.requests)
+
+
+def test_a_connection_whose_token_another_vault_key_sealed_can_still_be_removed(
+    custom_rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = connect(custom_rpc, auth="bearer", token="test-private-mcp-token-1357")
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(32)).decode())
+
+    custom_rpc.call("mcp.remove", {"connection_id": saved["id"]})
+
+    assert not list(paths.credentials_dir().glob("*.json"))
 
 
 @pytest.mark.parametrize("expired,refreshes", [(False, True), (True, True), (False, False)])

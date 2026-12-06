@@ -1,4 +1,5 @@
-"""browser_run_code, the computerUse tool."""
+"""browser_run_code, the computerUse tool
+(docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md)."""
 
 from atlas.tools.registry import AsItRuns, effects
 from tests.api.cloud_computers import name_cloud_computer

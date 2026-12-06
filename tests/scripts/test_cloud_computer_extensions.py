@@ -28,6 +28,7 @@ def extensions() -> ModuleType:
 
 
 def _field(number: int, payload: bytes) -> bytes:
+    """One length-delimited protocol-buffer field, as a CRX3 header is written."""
     tag, length = _varint(number << 3 | 2), _varint(len(payload))
     return tag + length + payload
 

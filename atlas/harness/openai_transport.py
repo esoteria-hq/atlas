@@ -76,12 +76,14 @@ from atlas.store.sessions import JsonObject, Message, StoredNote, ToolCall
 from atlas.store.usage import Usage
 from atlas.text_security import redact
 from atlas.tool_names import current_call
+from atlas.tools.registry import from_others
 
 if TYPE_CHECKING:
     from atlas.harness.messages_transport import MessagesRelay
 
 logger = logging.getLogger(__name__)
 
+# Reasoning counts against max_output_tokens, so each call gets this room beyond its answer.
 REASONING_HEADROOM_TOKENS = 16_000
 
 
@@ -579,6 +581,7 @@ def _input_items(
                     "output": tool_result(
                         sent,
                         tool=message.tool_name,
+                        from_others=from_others(message.tool_name),
                         call_id=message.tool_call_id,
                         references=message.source_refs,
                         news=tuple(note.news for note in message.notes if note.news),

@@ -47,6 +47,8 @@ const letter = (id: string, to: string, minutesAgo: number): ApprovalCard => ({
   click_only: false,
   yes_word: "Send",
   group: null,
+  place: "approvals",
+  category: "answer",
 });
 
 const WINDOW = { width: 840, height: 560 };

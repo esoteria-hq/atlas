@@ -73,7 +73,7 @@ class BillingStripeOpened(BaseModel):
 
 
 class BillingCancelAsk(BaseModel):
-    """`POST /account/billing/cancel`'s body: the rep's reason, when they gave one."""
+    """`POST /account/billing/cancel`'s body: the user's reason, when they gave one."""
 
     model_config = ConfigDict(extra="forbid")
     reason: BillingCancelReason | None = None

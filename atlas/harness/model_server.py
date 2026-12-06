@@ -1,6 +1,7 @@
 """The check of the user's own model server before Atlas keeps it, in Settings › Model
 (docs/adr/2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md)."""
 
+import asyncio
 import logging
 from typing import Any
 
@@ -135,6 +136,30 @@ async def check(address: ServerAddress, model: str, key: SecretStr) -> ServerMod
         raise ServerUnfit(_too_small(model, window, shown.trained, ollama=ollama))
     sees = "vision" in shown.capabilities if ollama else True
     return ServerModel(base, window, acts=acts, sees=sees)
+
+
+async def listed(address: ServerAddress, key: SecretStr) -> list[str]:
+    """The models the server at `address` has that call tools, as it lists them: on Ollama, those
+    `/api/show` names the `tools` capability for (docs.ollama.com/api/show), which leaves out an
+    embedding model; elsewhere, every one but those named for embeddings. Raises ServerUnfit or
+    ServerUnreached, in the user's words, as `check` does."""
+    plain = key.get_secret_value()
+    headers = {"authorization": f"Bearer {plain}"} if plain else {}
+    timeout = httpx2.Timeout(_ASK_SECONDS)
+    async with httpx2.AsyncClient(transport=own_model.http(), timeout=timeout) as client:
+        base, models = await _models(client, address, headers)
+        root = base.removesuffix("/v1")
+        names = [each.id for each in models]
+        if await _read(client, "GET", f"{root}/api/version", _Version) is None:
+            return [name for name in names if "embed" not in name.lower()]
+        shown = await asyncio.gather(
+            *(_read(client, "POST", f"{root}/api/show", _Shown, {"model": name}) for name in names)
+        )
+    return [
+        name
+        for name, each in zip(names, shown, strict=True)
+        if each and "tools" in each.capabilities
+    ]
 
 
 def notes(model: str, server: ServerModel) -> list[str]:

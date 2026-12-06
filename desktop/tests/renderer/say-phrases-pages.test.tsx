@@ -241,7 +241,7 @@ describe("a phrase said on Routines", () => {
     const routines = new FakeRoutines([MARKET, { ...BRIEF, on: false }, { ...REPLIES, on: false }]);
     const { say } = await openRoutines(routines);
     const own = await screen.findByRole("region", { name: "Atlas's own" });
-    for (const row of within(own).getAllByRole("button")) expect(row).toHaveTextContent(/Off$/);
+    for (const row of within(own).getAllByRole("listitem")) expect(row).toHaveTextContent(/Off/);
     expect((await say("Turn on the inbox replies")).kind).toBe("acted");
   });
 
@@ -386,6 +386,8 @@ it("a meeting's transcript hint, a moment Atlas found in the call, said, asks it
       end: new Date(2026, 9, 10, 10).toISOString(),
       attendees: ["buyer@example.com"],
       transcript_state: "ready",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   engine.calendar.records.set("buyer", {
@@ -445,6 +447,8 @@ function buyerCall(writeUp: WriteUpParts | null): FakeEngine {
       end: new Date(2026, 9, 10, 10).toISOString(),
       attendees: ["buyer@example.com"],
       transcript_state: "ready",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   engine.calendar.records.set("buyer", {

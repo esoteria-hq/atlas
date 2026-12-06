@@ -180,11 +180,10 @@ async def wait_a_while(context: ToolContext, seconds: float) -> bool:
 
 
 def on_mac(answered: Answered) -> dict[str, str]:
-    """The Mac an answer came from, as every Mac tool's result names it: `mac` and its
-    `machineId` (ListMachines's), which the next call passes to stay on it; the engine's own
-    Device, which is no Mac, as `computer`."""
-    key = "computer" if answered.device_id == ENGINE_DEVICE_ID else "mac"
-    return {key: answered.device_name, "machineId": answered.device_id}
+    """The computer an answer came from, as every tool's result on it names it: `computer`, never
+    `mac`, since a Windows PC and the engine's own Device answer too, and its `machineId`
+    (ListMachines's), which the next call passes to stay on it."""
+    return {"computer": answered.device_name, "machineId": answered.device_id}
 
 
 def used_last(context: ToolContext, connector: str) -> str | None:

@@ -4,7 +4,7 @@ import type { Meeting } from "../../api/meetings";
 import type { PersonReminder } from "../../api/person";
 import type { RolodexPage } from "../../api/rolodex-pages";
 import type { LineAct } from "../../components/page";
-import { clockOf } from "../../lib/time";
+import { clockOf, inSentence } from "../../lib/time";
 import { lower } from "../../lib/words";
 import type { SaidAs } from "../../store/say";
 import { reminderWhen } from "./reminder-words";
@@ -107,7 +107,7 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
     return {
       text: (
         <>
-          <b>Quiet since {dayOf(entry.last_touch, now)}.</b> Still open from then:{" "}
+          <b>Quiet since {inSentence(dayOf(entry.last_touch, now))}.</b> Still open from then:{" "}
           {lower(lapsed.what)}.
         </>
       ),
@@ -119,7 +119,7 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
       text: (
         <>
           <b>
-            {short} has been quiet since {dayOf(entry.last_touch, now)}.
+            {short} has been quiet since {inSentence(dayOf(entry.last_touch, now))}.
           </b>
         </>
       ),
@@ -138,7 +138,7 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
   }
   if (entry.waiting_on_user)
     return { text: `${short} wrote last and is waiting on you.`, acts: [] };
-  const last = dayOf(entry.last_touch, now);
+  const last = inSentence(dayOf(entry.last_touch, now));
   return {
     text: last ? `Last in touch ${last}.` : null,
     acts: [],
