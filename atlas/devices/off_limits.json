@@ -15,6 +15,7 @@
     ".local/share/keyrings",
     ".local/share/kwalletd",
     ".mozilla",
+    ".config/mozilla",
     ".thunderbird",
     ".config/google-chrome",
     ".config/chromium",
