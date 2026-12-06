@@ -2,8 +2,18 @@
 // (Linux): its file cards, and the engine's ask for the website's (`coding.artifact`), read and
 // open what the job saved in its repository's atlas-artifacts/, and nothing else in the home
 // folder, the job's own record and a link the job made included.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -29,6 +39,17 @@ function computer() {
     opened.push([real, how]);
   });
   return { home, put, files, opened };
+}
+
+/** Lets go of every open of `pipe` still waiting for a writer, so a failing test ends. */
+function letGo(pipe: string) {
+  for (let tries = 0; tries < 8; tries += 1) {
+    try {
+      closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK));
+    } catch {
+      return;
+    }
+  }
 }
 
 describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Files", () => {
@@ -122,6 +143,31 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
       expect(await files.read(path)).toBeNull();
       expect(await files.open(path, "app")).toBe(false);
       await expect(files.chunk({ path, ...FIRST })).rejects.toMatchObject(NOT_FOUND);
+    }
+  });
+
+  it("refuses a named pipe the job saved as a picture at once, never waiting on it", async () => {
+    const { home, files } = computer();
+    const artifacts = join(home, `Atlas/coding-jobs/${JOB}/repo/atlas-artifacts`);
+    mkdirSync(artifacts, { recursive: true });
+    const pipe = join(artifacts, "x.png");
+    execFileSync("mkfifo", [pipe]);
+    const path = `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/x.png`;
+
+    try {
+      const answered = await Promise.race([
+        Promise.all([
+          files.here(path),
+          files.read(path),
+          files.open(path, "app"),
+          files.chunk({ path, ...FIRST }).catch((error: unknown) => error),
+        ]),
+        new Promise((resolve) => setTimeout(() => resolve("still waiting after 2s"), 2_000)),
+      ]);
+
+      expect(answered).toEqual([null, null, false, expect.objectContaining(NOT_FOUND)]);
+    } finally {
+      letGo(pipe);
     }
   });
 });
