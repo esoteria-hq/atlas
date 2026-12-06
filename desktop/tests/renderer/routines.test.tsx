@@ -429,6 +429,26 @@ describe("Routines", () => {
     expect(await screen.findByRole("menu", { name: "Start from a template" })).toBeVisible();
   });
 
+  it("leaves Meeting prep out of the ideas while the pre-meeting brief does its work, and keeps it behind +", async () => {
+    const pre = routine({ id: "brief:pre", name: "Pre-meeting brief", builtIn: true });
+    const templates = TEMPLATES.map((t) =>
+      t.id === "meeting-prep" ? { ...t, doneBy: "brief:pre" } : t,
+    );
+    const { user } = await openRoutines(
+      new FakeRoutines([MARKET, pre, ...BUILT_INS], [], templates),
+    );
+    const ideas = await screen.findByRole("region", { name: "Ideas that fit your apps" });
+    expect(within(ideas).queryByRole("button", { name: /^Meeting prep/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Start from a template" }));
+    const menu = await screen.findByRole("menu", { name: "Start from a template" });
+    expect(within(menu).getByRole("menuitem", { name: /^Meeting prep/ })).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("switch", { name: "Pre-meeting brief" }));
+
+    expect(await within(ideas).findByRole("button", { name: /^Meeting prep/ })).toBeVisible();
+  });
+
   it("a template Atlas suggests says what Atlas saw in New routine's Templates", async () => {
     const replies: RoutineSuggestion = {
       id: "replies-i-owe",

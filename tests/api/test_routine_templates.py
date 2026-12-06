@@ -1,6 +1,7 @@
 """Routines to start from, on the engine: routine.templates lists each with the apps it needs,
 whether they are connected (`fits`, as routine.save checks them), the apps it uses in the user's
-words, and Atlas's suggestion of the same id while that holds."""
+words, Atlas's suggestion of the same work while that holds, and Atlas's own routine that already
+does it."""
 
 from contextlib import closing
 from typing import Any
@@ -9,6 +10,7 @@ from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from tests.api.rpc import Rpc
 from tests.store.rolodex_page_records import company, keep
+from tests.store.test_routine_suggestions import client, deal
 
 # Every template, in the order the composer lists them.
 EVERY = [
@@ -137,3 +139,22 @@ def test_each_template_says_when_it_runs_and_what_you_get(rpc: Rpc) -> None:
         " the ones that slipped.",
     )
     assert recap["instruction"].startswith("Every Monday at 8 am, recap last week's pipeline")
+
+
+def test_deals_gone_quiet_carries_deals_gone_colds_suggestion_while_that_holds(rpc: Rpc) -> None:
+    assert templates(rpc)["deals-gone-quiet"]["suggestion"] is None
+
+    keep(
+        client("Elena Ruiz", 14),
+        company("Contoso", deals=[deal("Contoso renewal", "replied", "people/elena-ruiz")]),
+    )
+
+    suggestion = templates(rpc)["deals-gone-quiet"]["suggestion"]
+    assert (suggestion["id"], suggestion["name"]) == ("deals-gone-cold", "Deals gone cold")
+
+
+def test_meeting_prep_names_the_pre_meeting_brief_as_doing_its_work(rpc: Rpc) -> None:
+    every = templates(rpc)
+
+    assert {id_ for id_, t in every.items() if t.get("done_by")} == {"meeting-prep"}
+    assert every["meeting-prep"]["done_by"] == "brief:pre"
