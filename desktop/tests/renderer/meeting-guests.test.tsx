@@ -103,7 +103,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("a meeting with many guests", () => {
-  it("shows three rows, the people Atlas knows first, never the user, and the rest under one fold (R98)", async () => {
+  it("shows three rows, the people Atlas knows first, never the user, and the rest under one fold", async () => {
     await openMeeting(TOWN_HALL);
     const rows = await waitFor(() => {
       const found = within(guests()).getAllByRole("listitem");

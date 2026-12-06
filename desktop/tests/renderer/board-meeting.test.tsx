@@ -55,7 +55,7 @@ describe("a meeting in the area's day", () => {
     expect(navigator.$nav.get()).toMatchObject({ section: "meeting", id: "m2" });
   });
 
-  it("prints its time as the Calendar does, with am or pm (E-5)", () => {
+  it("prints its time as the Calendar does, with am or pm", () => {
     const m = meeting("m3", 16);
     const { container } = draw(today([m]));
     expect(container.querySelector("[data-meeting-time]")).toHaveTextContent(
@@ -98,7 +98,7 @@ describe("a meeting in the area's day", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("names up to three guests who have a Rolodex page (V-R6)", () => {
+  it("names up to three guests who have a Rolodex page", () => {
     const people = ["Dana Ortiz", "Sam Lee", "Priya Shah", "Tom Okafor"].map(
       (name, i) =>
         ({

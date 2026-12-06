@@ -19,7 +19,7 @@ const view = (compose: Harness) =>
   compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined;
 const outside = { x: 20, y: 20 };
 
-describe("a click outside settles the answer, never closes it (P22, P-R206)", () => {
+describe("a click outside settles the answer, never closes it", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

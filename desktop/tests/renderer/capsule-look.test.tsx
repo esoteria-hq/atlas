@@ -130,7 +130,7 @@ const drafted = (card: Partial<CapsuleCard> = {}): CapsuleView => ({
   },
 });
 
-describe("the light behind a drafted card (P-R198)", () => {
+describe("the light behind a drafted card", () => {
   it("is ink with no dollar, the book's colour with one", () => {
     const { view } = openCapsule();
     view(drafted({ book: null }));
@@ -201,7 +201,7 @@ describe("the check-in is 36px (P35)", () => {
   });
 });
 
-describe("only a card this press drafted is lit (P-R197)", () => {
+describe("only a card this press drafted is lit", () => {
   const unasked = () => drafted({ asked: false, yes: "Send", yesKey: "Send to Priya" });
 
   it("draws an unasked card unlit: no light, no main key, no invitation, not current", () => {
@@ -288,7 +288,7 @@ describe("a long answer shows that it scrolls (P40)", () => {
   });
 });
 
-describe("one hairline, never two (REVIEW-1-3 F3)", () => {
+describe("one hairline, never two", () => {
   it("a confirm inside the card's last seconds draws its own clock alone", () => {
     const { view } = openCapsule();
     view({
@@ -351,7 +351,7 @@ describe("the scroll cue follows the sheet's size (P40, capture i2)", () => {
   });
 });
 
-describe("the boxes are measured again once the sheet's entrance ends (VERIFY-PILL-2, P-R206)", () => {
+describe("the boxes are measured again once the sheet's entrance ends", () => {
   it("reports the sheet's box again on animationend", () => {
     const { view } = openCapsule();
     const reports: unknown[] = [];

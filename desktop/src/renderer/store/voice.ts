@@ -172,7 +172,7 @@ export const spokenOf = (heard: Heard): SpokenDecide | undefined =>
       }
     : undefined;
 
-/** How a lit card was lit (Q-R3), read as the words land: by its arrival (drawn open and lit as
+/** How a lit card was lit, read as the words land: by its arrival (drawn open and lit as
  * the page first showed), by the user moving the light to it (a row opened, a notice, "next", a
  * click on its body, Tab or an arrow), or null: lit only because it is the newest showing (a
  * chat's newest waiting card the user never aimed at), which a spoken yes or dismiss can't act on.

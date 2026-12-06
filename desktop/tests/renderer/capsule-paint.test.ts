@@ -149,7 +149,7 @@ describe("the rim (P30)", () => {
   });
 });
 
-describe("the light, one table (P31, P-R198)", () => {
+describe("the light, one table", () => {
   const v5 = () => css("capsule-v5.css");
   const alone = (text: string, selector: string): string => {
     let at = text.indexOf(`\n${selector} {`);
@@ -180,7 +180,7 @@ describe("the light, one table (P31, P-R198)", () => {
     ).toContain("opacity: 1;");
   });
 
-  it("lights a drafted card with no dollar, and the done beat, with paired ink and chalk dots and no seat (REVIEW-FINAL 5)", () => {
+  it("lights a drafted card with no dollar, and the done beat, with paired ink and chalk dots and no seat", () => {
     const NEAR =
       "radial-gradient(circle, rgba(18, 17, 23, 0.9) 1.4px, transparent 1.9px), radial-gradient(circle, rgba(237, 235, 240, 0.95) 1.4px, transparent 1.9px)";
     const FAR =
@@ -237,7 +237,7 @@ describe("the check-in (P35)", () => {
   });
 });
 
-describe("the capsule's keys are the window's keys (P-R197, as amended at checkpoint 35)", () => {
+describe("the capsule's keys are the window's keys", () => {
   const paper = readFileSync(join(__dirname, "../../src/renderer/components/ui/paper.css"), "utf8");
   const btn = (name: string): string => {
     const value = new RegExp(`--${name}:([^;]+);`).exec(paper)?.[1] ?? "";

@@ -21,7 +21,7 @@ export function Knot({ size = 22 }: { size?: number; crop?: boolean }) {
   );
 }
 
-/** The app's one lockup size (V-R10): `Lockup size={21}` is 40 px tall. The open rail and every
+/** The app's one lockup size: `Lockup size={21}` is 40 px tall. The open rail and every
  * takeover header draw it. */
 export const APP_LOCKUP = 21;
 

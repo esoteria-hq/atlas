@@ -20,7 +20,7 @@ it("draws a cover's edge with the card's own line, a picture's with the hairline
   expect(cell("Wide.png")).toHaveClass("shadow-(--shadow-line)");
 });
 
-it("rings a white picture's cell inside on all four sides at rest, in the line token (V-R24)", async () => {
+it("rings a white picture's cell inside on all four sides at rest, in the line token", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Open pipeline by account.png", kind: "image" });
   await openMake(engine);

@@ -30,7 +30,7 @@ it("reads the day, the work areas and the records as groups, the Work row before
     expect(words).not.toContain(absent);
 });
 
-it("folded, under 675 px of window height, steps rows to 28 px, 2 px apart, and group gaps to 6 px (R211, 10.21 G4)", async () => {
+it("folded, under 675 px of window height, steps rows to 28 px, 2 px apart, and group gaps to 6 px", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   // jsdom draws no layout: each row and gap carries the short window's step by its class.
@@ -47,7 +47,7 @@ it("folded, under 675 px of window height, steps rows to 28 px, 2 px apart, and 
     expect(group).toHaveClass("[@media(max-height:674px)]:gap-0.5!");
 });
 
-it("fades the chat list's top edge too once a row is cut or hidden above (R213, 10.21 F2)", async () => {
+it("fades the chat list's top edge too once a row is cut or hidden above", async () => {
   const engine = new FakeEngine();
   for (const n of [1, 2, 3, 4, 5, 6])
     engine.seed(`chat-${n}`, [["rep", `Question ${n}`]], `Chat ${n}`);
@@ -77,7 +77,7 @@ it("fades the chat list's top edge too once a row is cut or hidden above (R213, 
   expect(list).toHaveAttribute("data-scrolled-off");
 });
 
-it("folded, pins the head and the foot and scrolls only the middle, under its fade (R214)", async () => {
+it("folded, pins the head and the foot and scrolls only the middle, under its fade", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   const middle = rail().querySelector<HTMLElement>("[data-rail-middle]");

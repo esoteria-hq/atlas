@@ -57,7 +57,7 @@ const frames = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("a page that sets its own scroll as it comes back (R3)", () => {
+describe("a page that sets its own scroll as it comes back", () => {
   it("Settings left scrolled, a rail key away, Back: its height growing after leaves it at its own scroll", async () => {
     const { send, menu } = fakeMenu();
     const { user } = await openMainWindow({ bridge: { menu } });

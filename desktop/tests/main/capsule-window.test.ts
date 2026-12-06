@@ -678,7 +678,7 @@ describe("only a press opens the capsule (P13, D1)", () => {
   });
 });
 
-describe("the capsule's empty glass is not there (P-R206)", () => {
+describe("the capsule's empty glass is not there", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

@@ -82,7 +82,7 @@ describe("the time card (P48)", () => {
   });
 });
 
-describe("the time card's foot is one row (REVIEW-FINAL section 6)", () => {
+describe("the time card's foot is one row", () => {
   it("puts the close key on the invitation's row before a time is chosen", () => {
     openCapsule().view(view(options));
     const close = screen.getByRole("button", { name: "Close" });

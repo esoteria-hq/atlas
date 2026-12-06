@@ -42,7 +42,7 @@ export const areaOfSuggestion = (suggestion: RoutineSuggestion): AreaId | null =
 
 /** What needs the user in `area`: the one rule an area page, its card on the Work page and its
  * row in the rail all count by. A held card is part of its blocker and is not counted, as
- * everywhere (R70). */
+ * everywhere. */
 export function needsIn(area: AreaId, needs: readonly Need[]): Need[] {
   return needs.filter((need) => !need.heldBy && areaOfNeed(need) === area);
 }

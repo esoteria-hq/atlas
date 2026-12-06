@@ -9,7 +9,7 @@
 // opened card are held to 760 px. `Needs you` and `Done` keep their row roving; one roving grid
 // walks `Atlas noticed`, `Under way` and the board; the right column is one list the arrows walk.
 // No dot light: a card lit here carries Work's own marker (components/lit-card.ts). Day one
-// (nothing needed, noticed, on the board or done) arrives with focus in the box (A-R4), and its
+// (nothing needed, noticed, on the board or done) arrives with focus in the box, and its
 // right column, which holds only `Start something` then, takes a row of its own under the work,
 // across the page, its starts a grid the arrows walk. States: first run, loading, a failed read of
 // what needs the user, out of reach (the box and the start keys wait; every row stays readable).
@@ -157,7 +157,7 @@ function AreaPage({ area }: { area: Area }) {
       })
     : [];
   const disabled = offline || modelOff;
-  // A-R4, A-R23: day one is a page with no need, nothing noticed, nothing on the board and nothing
+  // Day one is a page with no need, nothing noticed, nothing on the board and nothing
   // done, judged only once the needs and acts are read (`counted`). The account says it has
   // nothing to show only then, when nothing at all is drawn below the box.
   const dayOne =

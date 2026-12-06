@@ -99,7 +99,7 @@ export function StarterTile({
 }) {
   // One tile lit in the window (8.3 H14): keyboard-led, the one holding focus; else the one under
   // the pointer. The flag is followed live, so Home or an arrow that moves no focus still lights
-  // the key with its ring (A-KEYS-7 3a).
+  // the key with its ring.
   const { lit: raised, on } = useTileLit();
   const needs = !starter.canRun;
   const key = useRef<HTMLButtonElement>(null);

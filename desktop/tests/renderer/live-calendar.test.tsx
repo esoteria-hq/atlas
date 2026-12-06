@@ -684,7 +684,7 @@ it("finds a time a week later: the arrows page the week, and Atlas's pick says w
   ).not.toBeInTheDocument();
 });
 
-it("during a live call its page has one Record audio key, at the head's right (R98)", async () => {
+it("during a live call its page has one Record audio key, at the head's right", async () => {
   vi.setSystemTime(new Date(2026, 9, 10, 9, 30));
   const engine = engineWithMeeting();
   engine.calendar.meetings = engine.calendar.meetings.map((m) => ({ ...m, briefs_enabled: true }));

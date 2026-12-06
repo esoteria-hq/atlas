@@ -376,7 +376,7 @@ describe("the sheet's grammar (P7)", () => {
     expect(document.querySelectorAll("[aria-current]")).toHaveLength(0);
   });
 
-  it("asks the engine's confirm question above the keys, with yes to say and the sheet's hairline (P-R204)", () => {
+  it("asks the engine's confirm question above the keys, with yes to say and the sheet's hairline", () => {
     const capsule = openCapsule();
     capsule.view(
       drafted({

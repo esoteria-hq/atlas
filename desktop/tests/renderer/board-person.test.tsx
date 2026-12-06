@@ -88,7 +88,7 @@ describe("a person tile", () => {
     expect(screen.getByRole("button", { name: "Sam Lee" })).toHaveTextContent("Waiting on you");
   });
 
-  it("counts what is owed in the app's own word (E-6)", () => {
+  it("counts what is owed in the app's own word", () => {
     draw(
       <PersonTile
         entry={page("people/sam-lee.md", { user_owes: 3 })}
@@ -99,7 +99,7 @@ describe("a person tile", () => {
     expect(screen.getByRole("button", { name: "Sam Lee" })).toHaveTextContent("You owe 3 things");
   });
 
-  it("is never a name alone: with no role, the last touch at rest (E-2)", () => {
+  it("is never a name alone: with no role, the last touch at rest", () => {
     const entry = page("companies/globex.md", { tab: "vendors", title: null, company_name: null });
     draw(<PersonTile entry={entry} now={NOW} onOpen={() => {}} />);
     expect(screen.getByRole("button", { name: "Globex" })).toHaveTextContent(
@@ -107,7 +107,7 @@ describe("a person tile", () => {
     );
   });
 
-  it("leads with a 40 px face beside the name (V-R28), and says the last touch whenever it is raised (V-R6, V-R3)", () => {
+  it("leads with a 40 px face beside the name, and says the last touch whenever it is raised", () => {
     const entry = page("people/dana-ortiz.md", { waiting_on_user: true });
     const { container } = draw(<PersonTile entry={entry} now={NOW} onOpen={() => {}} />);
     const face = must(container.querySelector("[data-face]"));

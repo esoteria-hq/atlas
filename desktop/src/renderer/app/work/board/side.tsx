@@ -29,7 +29,7 @@ export function UnderWay({
   progress,
 }: {
   running: readonly AreaChat[];
-  /** How far each chat has got, when its task says (A-R34). */
+  /** How far each chat has got, when its task says. */
   progress?: ReadonlyMap<string, RunProgress> | undefined;
 }) {
   const navigator = useNavigator();
@@ -79,10 +79,10 @@ function SideCard({
   );
 }
 
-/** Today's meetings (Operations' `Today`; on Sales, those with a prospect or client, A-R25): in
+/** Today's meetings (Operations' `Today`; on Sales, those with a prospect or client): in
  * time order, each its time, its name and who is on it; the brief opens once it is a document,
  * else the meeting. The next one carries the Calendar's `Join` while it is under way or within 15
- * minutes (A-R57). `All N` goes to the Calendar. */
+ * minutes. `All N` goes to the Calendar. */
 export function TodaySide({ meetings, now }: { meetings: readonly Meeting[]; now: number }) {
   const navigator = useNavigator();
   const people = usePeople(meetings.flatMap((m) => m.attendees)).data?.people ?? [];
@@ -96,7 +96,7 @@ export function TodaySide({ meetings, now }: { meetings: readonly Meeting[]; now
       all={() => navigator.go("calendar")}
     >
       {meetings.map((meeting, i) => {
-        // As the Calendar prints a time, with am or pm (E-5).
+        // As the Calendar prints a time, with am or pm.
         const time = clockOf(startOf(meeting));
         const name = meetingName(meeting);
         const who = guestWords(meeting, people, me);
@@ -189,7 +189,7 @@ export function AppsSide({
   );
 }
 
-/** The routines added from this area (A-R29): each its name, the cadence and when it runs next in
+/** The routines added from this area: each its name, the cadence and when it runs next in
  * the Routines page's words; each opens the Routines page on it, `All N` the page. */
 export function RoutinesSide({ routines, now }: { routines: readonly Routine[]; now: number }) {
   const navigator = useNavigator();

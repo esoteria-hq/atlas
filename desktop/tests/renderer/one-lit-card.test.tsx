@@ -556,7 +556,7 @@ it("a chat with a draft and one question waiting lights only the draft, the card
   await waitFor(() => expect(showingWords()).toEqual([EMAIL.summary]));
 });
 
-describe("a row opened in place takes the light (R46)", () => {
+describe("a row opened in place takes the light", () => {
   it("moves the light off a card lit by arrival and off every card, until a card is picked again", () => {
     arrive("card-stopping", true);
     expect(litNow(["card-stopping"], ["card-stopping"])).toBe("card-stopping");

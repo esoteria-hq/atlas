@@ -187,7 +187,7 @@ describe("a start key", () => {
     expect(button).toHaveAccessibleDescription(/“Find me …”/);
   });
 
-  it("leads with its glyph and one 24 px app mark, no peek, when it made something but needs an app (M-13)", () => {
+  it("leads with its glyph and one 24 px app mark, no peek, when it made something but needs an app", () => {
     const button = tile(
       starter({ canRun: false, needsName: "HubSpot", app: "hubspot" }),
       { kind: "lines", lines: ["Acme: 12 heads of ops"], at: Date.UTC(2026, 10, 12, 15) },
@@ -212,7 +212,7 @@ describe("a start key", () => {
     expect(button).not.toHaveTextContent("Find me");
   });
 
-  it("draws no peek either when it needs something with no app offered (M-13, restated by C4)", () => {
+  it("draws no peek either when it needs something with no app offered", () => {
     const button = tile(
       starter({ canRun: false, needsName: "a calendar" }),
       { kind: "lines", lines: ["Acme: 12 heads of ops"], at: Date.UTC(2026, 10, 12, 15) },
@@ -223,7 +223,7 @@ describe("a start key", () => {
   });
 });
 
-describe("no type under 11 px in the areas or Make (M-12)", () => {
+describe("no type under 11 px in the areas or Make", () => {
   const APP = join(__dirname, "..", "..", "src", "renderer", "app");
   const files = ["work", "make"].flatMap((dir) =>
     globSync("**/*.{ts,tsx}", { cwd: join(APP, dir) }).map((file) => join(dir, file)),
@@ -236,7 +236,7 @@ describe("no type under 11 px in the areas or Make (M-12)", () => {
   });
 });
 
-describe("what a start last made (V-R5)", () => {
+describe("what a start last made", () => {
   const record = (session: string, starter = "prospecting") => ({ id: session, starter });
   const doc = (session: string, at: string, line = "First line") => ({
     title: "A doc",
@@ -289,7 +289,7 @@ describe("what a start last made (V-R5)", () => {
   });
 });
 
-describe("a start's true subject (V-R5's table)", () => {
+describe("a start's true subject", () => {
   const NOW = new Date(2026, 10, 13, 9, 0).getTime();
   const at = (h: number, m = 0) => new Date(2026, 10, 13, h, m).toISOString();
   const page = (name: string, waiting: boolean, updated = "2026-11-12T10:00:00Z") => ({
@@ -539,8 +539,8 @@ describe("a start's line names its subject", () => {
   });
 });
 
-describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
-  it("W-1, removed (2.1): All shows the gallery's own order, every start wearing its own glyph", () => {
+describe("a start tile's order, faces and marks", () => {
+  it("All shows the gallery's own order, every start wearing its own glyph", () => {
     expect(Object.keys(starterOrder)).not.toContain("dealtByKind");
     const sales = areaById("sales");
     if (!sales) throw new Error("table");
@@ -573,7 +573,7 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
     ).toEqual(["target", "people", "flag"]);
   });
 
-  it("W-2: draws faces side by side, never overlapped", () => {
+  it("draws faces side by side, never overlapped", () => {
     const button = tile(
       starter({ id: "sales-inbox", title: "Who to answer first", kind: "outreach", whole: true }),
       null,
@@ -585,7 +585,7 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
     expect(button.querySelector("[data-subject-faces]")).toHaveClass("gap-1");
   });
 
-  it("W-3 and A newsletter: one that needs an app shows its 24 px mark beside the glyph, never also small", () => {
+  it("A newsletter, one that needs an app shows its 24 px mark beside the glyph, never also small", () => {
     const button = tile(
       starter({
         id: "lifecycle-email",
@@ -605,7 +605,7 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
   });
 });
 
-describe("a start that made a picture (M-21d, restated by C4)", () => {
+describe("a start that made a picture", () => {
   it("reads no picture: no bytes asked, no waiting room, its glyph leads and the line says when", async () => {
     const waiting = everDrawn(document.body, "[data-tile-waiting]");
     const { sources, asked } = fakeSources();

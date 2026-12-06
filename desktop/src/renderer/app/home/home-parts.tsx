@@ -251,7 +251,7 @@ export function HomeRow({
   const open = body !== undefined && body !== null && body !== false;
   const plain = use(WithoutLight);
   // No icon and nothing in its place: no mark column, the title on the column's left edge and the
-  // row's tint hanging 12 px outside it (R49: rows of one kind carry no repeated mark).
+  // row's tint hanging 12 px outside it (rows of one kind carry no repeated mark).
   const marked = !!icon || lead !== undefined;
   return (
     <ListItem

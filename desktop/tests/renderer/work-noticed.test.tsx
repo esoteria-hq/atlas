@@ -173,7 +173,7 @@ it("opens Tune on the area's saved check, and saving it empty takes the check ou
   ]);
 });
 
-it("closes its card with Escape and gives focus back to the tile (R212)", async () => {
+it("closes its card with Escape and gives focus back to the tile", async () => {
   const engine = engineWith();
   engine.work.suggestions = [
     { ...quiet("deals-gone-cold", "Acme pilot has gone quiet."), what: "finds the quiet deals" },
@@ -335,7 +335,7 @@ it("puts focus in the card it opens, and Escape gives it back to the tile (fix r
   );
 });
 
-it("records a routine added from the area once, at the press (A-R29, fix round item 8)", () => {
+it("records a routine added from the area once, at the press", () => {
   const client = new QueryClient();
   const suggestion = { id: "deals-gone-cold", name: "Deals gone cold", turnsOn: null };
   noteAdded(client, addedRecord("sales", suggestion, 1_000));
@@ -432,7 +432,7 @@ it("leads with its sentence, no mark; its line is the 13 px repeat glyph and the
   );
 });
 
-it("draws two faces at most, each 24 px with 11 px letters (M-15)", () => {
+it("draws two faces at most, each 24 px with 11 px letters", () => {
   const sales = areaById("sales");
   if (!sales) throw new Error("table");
   const opening = {

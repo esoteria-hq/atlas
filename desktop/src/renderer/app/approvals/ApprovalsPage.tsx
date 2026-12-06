@@ -40,7 +40,7 @@ export function ApprovalsPage() {
   const works = read.data?.cards ?? [];
   const { items, shown, loaded, failed, failingSince } = useNeeds();
   const modelOff = useModelOff();
-  // R144 (D-c3) as R147 restates it: the cards have never been read, so the page says so, and what
+  // When the cards have never been read, the page says so, and what
   // it still holds is drawn under it. Once they have been read, a failed refresh prints nothing
   // until no read has succeeded for 5 s, and then only that it may be out of date in the title row.
   const readFailed = failed;
@@ -66,7 +66,7 @@ export function ApprovalsPage() {
       title="Needs you"
       measure="read"
       right={stale ? <OutOfDateNote /> : undefined}
-      // Nothing is said and no row is drawn until both reads are in (R92): on a large profile the
+      // Nothing is said and no row is drawn until both reads are in: on a large profile the
       // approval list answers seconds after the work list, and a page drawn from one of them says
       // a count and hides a held card that are both untrue.
       line={

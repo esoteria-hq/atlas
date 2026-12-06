@@ -69,7 +69,7 @@ describe("the look, named (P17)", () => {
   });
 });
 
-describe("when Atlas could not look (P18 as REVIEW-1-3 F1 names it)", () => {
+describe("when Atlas could not look", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

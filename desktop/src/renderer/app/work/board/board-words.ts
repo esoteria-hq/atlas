@@ -125,12 +125,12 @@ export const OPEN = {
   wasDue: (day: string) => `Was due ${day}`,
 } as const;
 
-/** A routine added here (A-R29): when it runs next, in the Routines page's words. */
+/** A routine added here: when it runs next, in the Routines page's words. */
 export const ROUTINE = {
   next: (when: string) => `next ${when}`,
 } as const;
 
-/** The next meeting's one key (A-R57): the Calendar's own word for joining. */
+/** The next meeting's one key: the Calendar's own word for joining. */
 export const JOIN = "Join";
 
 export const doneOf = (done: number, total: number) => `${done} of ${total}`;

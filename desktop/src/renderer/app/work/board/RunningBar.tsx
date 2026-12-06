@@ -50,7 +50,7 @@ export function useWorking(chats: readonly string[]): {
 const count = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 
-/** A task's done-of-total and current step, read defensively (A-R34): the engine does not send
+/** A task's done-of-total and current step, read defensively: the engine does not send
  * them yet (V66, V29); a field it sends with another shape is left out. Null when it says
  * nothing. */
 export function progressOf(task: object): RunProgress | null {
@@ -75,7 +75,7 @@ export function RunningBar({
   onOpen,
 }: {
   title: string;
-  /** How far it has got, when the engine says (A-R34). */
+  /** How far it has got, when the engine says. */
   progress?: RunProgress | null;
   /** Inside a card (the Work page's), on chalk; else a card of its own. */
   inset?: boolean;

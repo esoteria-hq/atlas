@@ -334,7 +334,7 @@ describe("the capsule first: while it still shows an answer or questions, the wo
     return compose;
   }
 
-  it("an answer alone does not hold the key: with Atlas in front the page takes it (P-R199 b)", async () => {
+  it("an answer alone does not hold the key: with Atlas in front the page takes it", async () => {
     const compose = await answered("Hi Marcus, Thursday works.");
     compose.atlasInFront(true);
     compose.atlasWindow.answer = { kind: "acted", notice: "Changing it.", short: "Changing it." };
@@ -379,7 +379,7 @@ describe("the capsule first: while it still shows an answer or questions, the wo
     ]);
   });
 
-  it("verify-atlas's say, with the page taking the key, goes to the page over an answer alone (P-R199 b)", async () => {
+  it("verify-atlas's say, with the page taking the key, goes to the page over an answer alone", async () => {
     const compose = await answered("Hi Marcus, Thursday works.");
     compose.atlasWindow.answer = { kind: "acted", notice: "Changing it.", short: "Changing it." };
 

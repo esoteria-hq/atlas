@@ -4,7 +4,7 @@ import { seenOf, seenRow } from "../../src/main/compose/seen";
 
 const picture = { media_type: "image/jpeg" as const, data: "/9j/picture" };
 
-describe("seenOf (P17, P-R203)", () => {
+describe("seenOf", () => {
   it("names a browser page by its host, www dropped, in lower case", () => {
     expect(
       seenOf({ app: "Google Chrome", url: "https://WWW.Amplitude.com/chart/1", image: picture }),
@@ -71,7 +71,7 @@ describe("seenOf (P17, P-R203)", () => {
   });
 });
 
-describe("the name is what the rule is about (REVIEW-1-3 F1)", () => {
+describe("the name is what the rule is about", () => {
   it("names a native sign-in refusal without a host as this window, not the whole browser", () => {
     const seen = seenOf({ app: "Google Chrome", noImage: "blocked_app" });
     expect(seen).toEqual({ state: "unseen", name: null, why: "blocked_app" });

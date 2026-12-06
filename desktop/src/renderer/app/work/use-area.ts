@@ -23,7 +23,7 @@ import {
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** The most need rows an area page shows (R159); its board leaves those out. */
+/** The most need rows an area page shows; its board leaves those out. */
 export const MOST_NEEDS = 2;
 
 export interface AreaView {

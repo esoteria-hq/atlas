@@ -109,7 +109,7 @@ describe("the engine's mark on a card", () => {
   });
 });
 
-describe("the reminder's words (Q-R8)", () => {
+describe("the reminder's words", () => {
   const apps = [
     connector("c-slack", "Slack"),
     connector("c-cal", "Google Calendar"),
@@ -294,7 +294,7 @@ describe("a returned card in a chat while its app is still lost (V18)", () => {
   });
 });
 
-describe("a returned card in a chat beside a newer lit thing (R189)", () => {
+describe("a returned card in a chat beside a newer lit thing", () => {
   it("is unlit: its Send now is quiet, in the same place, with no say line", async () => {
     const engine = new FakeEngine();
     const google = engine.connect("rowan@example.com");

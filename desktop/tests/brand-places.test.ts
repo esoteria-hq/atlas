@@ -52,7 +52,7 @@ function uses(): Record<string, Record<string, string[]>> {
   return found;
 }
 
-it("draws the mark and the orb only at the places and sizes V-R10 lists", () => {
+it("draws the mark and the orb only at the places and sizes it lists", () => {
   const found = uses();
   const sorted = (table: Record<string, Record<string, string[]>>) =>
     Object.fromEntries(
