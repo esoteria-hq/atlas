@@ -66,6 +66,18 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       git(project, "branch", "-d", BRANCH);
     });
 
+    it("goes once its Work branch is merged, though the job locked its side copy", async () => {
+      const { project, side, restarted } = await finished("commit", "none");
+      git(side, "worktree", "lock", "--reason", "the job's own", side);
+      git(project, "merge", "--quiet", "--ff-only", BRANCH);
+
+      await restarted();
+
+      expect(existsSync(side)).toBe(false);
+      expect(worktrees(project)).toHaveLength(1);
+      git(project, "branch", "-d", BRANCH);
+    });
+
     it("is made again from the Work branch by a follow-up, its card's transcript read meanwhile", async () => {
       const { project, side, reopen, ended } = await finished("commit", "none");
       git(project, "merge", "--quiet", "--ff-only", BRANCH);
@@ -231,6 +243,16 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(existsSync(join(temps, "atlas-0123456789ab"))).toBe(false);
       expect(worktrees(project)).toHaveLength(1);
       expect(git(project, "rev-parse", "--verify", BRANCH)).toBe(ended[0]?.commits?.[0]?.sha);
+      git(project, "branch", "--quiet", "-D", BRANCH);
+    });
+
+    it("removes a side copy the job locked, the project's git told so", async () => {
+      const { project, side, runner } = await finished("commit", "none");
+      git(side, "worktree", "lock", side);
+
+      await runner.handlers["coding.remove"]({ job_id: JOB });
+
+      expect(worktrees(project)).toHaveLength(1);
       git(project, "branch", "--quiet", "-D", BRANCH);
     });
 
