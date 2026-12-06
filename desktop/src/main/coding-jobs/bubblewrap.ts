@@ -2,17 +2,15 @@
 // test-started before a job runs, or the job refused, never run unboxed
 // (docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md). Never one of Atlas's
 // own: Ubuntu 24.04 and later let only programs with an AppArmor profile make the user namespace
-// a box needs, and the distribution's /usr/bin/bwrap has one.
+// a box needs, and the distribution's /usr/bin/bwrap has one. Never one on the PATH either, where
+// a program the user installed, or a job left, could stand in for it.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path/posix";
 
 export type Bubblewrap = { bwrap: string } | { refused: string };
 
 export interface BubblewrapPorts {
   exists(file: string): boolean;
-  /** The PATH the app has. */
-  path: string | undefined;
   /** Starts a box with `bwrap` as a job's is made, running nothing in it: null when it started,
    * else what it said. */
   start(bwrap: string): string | null;
@@ -20,8 +18,8 @@ export interface BubblewrapPorts {
   osRelease(): string | null;
 }
 
-/** Where every distribution's package installs it. */
-const SYSTEMS = "/usr/bin/bwrap";
+/** Where the distributions' packages install it. */
+const SYSTEMS = ["/usr/bin/bwrap", "/bin/bwrap"];
 /** How each family of Linux installs it, by the os-release ID or ID_LIKE that names the family. */
 const INSTALL: [string[], string][] = [
   [["debian", "ubuntu"], "sudo apt install bubblewrap"],
@@ -54,13 +52,7 @@ export function bubblewrap(ports: BubblewrapPorts): () => Bubblewrap {
   let found: string | null = null;
   return () => {
     if (found) return { bwrap: found };
-    const bwrap = [
-      SYSTEMS,
-      ...(ports.path ?? "")
-        .split(":")
-        .filter(Boolean)
-        .map((folder) => join(folder, "bwrap")),
-    ].find((file) => ports.exists(file));
+    const bwrap = SYSTEMS.find((file) => ports.exists(file));
     if (!bwrap) return { refused: missing(ports.osRelease()) };
     const said = ports.start(bwrap);
     if (said !== null) {
@@ -85,13 +77,12 @@ function missing(osRelease: string | null): string {
   const how = command
     ? `Install it with \`${command}\``
     : "Install bubblewrap with your package manager";
-  return `Coding jobs on Linux run inside bubblewrap, which isn't installed on this computer, so the job didn't start. ${how}, then try again.`;
+  return `Coding jobs on Linux run inside the system's bubblewrap, which isn't in /usr/bin or /bin on this computer, so the job didn't start. ${how}, then try again.`;
 }
 
 /** This computer's. */
 export const realBubblewrap: BubblewrapPorts = {
   exists: existsSync,
-  path: process.env.PATH,
   start: (bwrap) => {
     const ran = spawnSync(bwrap, TRIAL, { encoding: "utf8", timeout: 10_000, windowsHide: true });
     if (ran.status === 0) return null;

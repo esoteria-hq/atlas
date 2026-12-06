@@ -107,14 +107,16 @@ rules do. The Linux box is shaped around that.
   breaks the branch; an empty folder left there is read past and removed by git outside at the
   branch's next update.
 - **Bubblewrap missing or blocked refuses the job.** A job never runs unboxed. The box is the
-  system's bubblewrap, `/usr/bin/bwrap` first, then the PATH, never one Atlas carries: Ubuntu 24.04
+  system's bubblewrap, `/usr/bin/bwrap`, else `/bin/bwrap`, never one Atlas carries: Ubuntu 24.04
   and later (`kernel.apparmor_restrict_unprivileged_userns=1`) let only programs with an AppArmor
-  profile make a user namespace, and the distribution's `/usr/bin/bwrap` has one. It is
+  profile make a user namespace, and the distribution's `/usr/bin/bwrap` has one. Never one on
+  the PATH either: a review on 6 Dec 2026 found a `bwrap` in a PATH folder the user's programs (or
+  a job, through a writable one) install into would be run as the box. It is
   test-started once with the box's own flags before a job (`bubblewrap.ts`), and trusted once it
   started; a refusal is looked at again at the next job, so one installed meanwhile is found. A
   refusal ends `coding.start` with `DeviceRefused` (`failed`) before anything is made. Its words,
-  for a missing one: "Coding jobs on Linux run inside bubblewrap, which isn't installed on this
-  computer, so the job didn't start. Install it with `sudo apt install bubblewrap`, then try
+  for a missing one: "Coding jobs on Linux run inside the system's bubblewrap, which isn't in
+  /usr/bin or /bin on this computer, so the job didn't start. Install it with `sudo apt install bubblewrap`, then try
   again." The command is the one for the family `/etc/os-release` names in `ID` or `ID_LIKE`: apt
   (Debian, Ubuntu), dnf (Fedora, RHEL, CentOS), pacman (Arch), zypper (openSUSE, SUSE); else
   "Install bubblewrap with your package manager". For one installed but refused: "This computer

@@ -8,19 +8,16 @@ const UBUNTU = 'NAME="Ubuntu"\nID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n';
 
 function computer({
   installed = ["/usr/bin/bwrap"],
-  path = "/usr/local/bin:/usr/bin:/bin",
   osRelease = UBUNTU,
   said = [] as (string | null)[],
 }: {
   installed?: string[];
-  path?: string;
   osRelease?: string | null;
   said?: (string | null)[];
 } = {}) {
   const started: string[] = [];
   const ports: BubblewrapPorts = {
     exists: (file) => installed.includes(file),
-    path,
     start: (bwrap) => {
       started.push(bwrap);
       return said.shift() ?? null;
@@ -48,12 +45,11 @@ describe("bubblewrap for a coding job on Linux", () => {
   it("is never one found on the PATH, which the user's own programs could put first", () => {
     const { ready, started } = computer({
       installed: ["/home/dana/.local/bin/bwrap", "/usr/local/bin/bwrap"],
-      path: "/home/dana/.local/bin:/usr/local/bin:/usr/bin:/bin",
     });
 
     expect(ready()).toEqual({
       refused:
-        "Coding jobs on Linux run inside bubblewrap, which isn't installed on this computer, so the job didn't start. Install it with `sudo apt install bubblewrap`, then try again.",
+        "Coding jobs on Linux run inside the system's bubblewrap, which isn't in /usr/bin or /bin on this computer, so the job didn't start. Install it with `sudo apt install bubblewrap`, then try again.",
     });
     expect(started).toEqual([]);
   });
@@ -70,7 +66,7 @@ describe("bubblewrap for a coding job on Linux", () => {
     const { ready, started } = computer({ installed: [], osRelease });
 
     expect(ready()).toEqual({
-      refused: `Coding jobs on Linux run inside bubblewrap, which isn't installed on this computer, so the job didn't start. Install it with \`${command}\`, then try again.`,
+      refused: `Coding jobs on Linux run inside the system's bubblewrap, which isn't in /usr/bin or /bin on this computer, so the job didn't start. Install it with \`${command}\`, then try again.`,
     });
     expect(started).toEqual([]);
   });
@@ -79,7 +75,7 @@ describe("bubblewrap for a coding job on Linux", () => {
     for (const osRelease of ["ID=gentoo\n", null]) {
       expect(computer({ installed: [], osRelease }).ready()).toEqual({
         refused:
-          "Coding jobs on Linux run inside bubblewrap, which isn't installed on this computer, so the job didn't start. Install bubblewrap with your package manager, then try again.",
+          "Coding jobs on Linux run inside the system's bubblewrap, which isn't in /usr/bin or /bin on this computer, so the job didn't start. Install bubblewrap with your package manager, then try again.",
       });
     }
   });
