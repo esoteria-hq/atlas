@@ -13,6 +13,7 @@ from atlas.api.brief_handlers import BRIEF_ANSWERS
 from atlas.api.bringing_handlers import BRINGING_ANSWERS
 from atlas.api.browser_health import BROWSER_HEALTH_ANSWERS
 from atlas.api.campaigns import CAMPAIGN_ANSWERS
+from atlas.api.can_handlers import CAN_ANSWERS
 from atlas.api.canvases import CANVAS_ANSWERS
 from atlas.api.card_value import CARD_VALUE_ANSWERS
 from atlas.api.cloud_secret_handlers import CLOUD_SECRET_ANSWERS
@@ -29,6 +30,7 @@ from atlas.api.docs import DOC_ANSWERS
 from atlas.api.feedback_handlers import FEEDBACK_ANSWERS
 from atlas.api.feeds import FEED_ANSWERS
 from atlas.api.file_reads import FILE_READ_ANSWERS
+from atlas.api.finance_picture import FINANCE_PICTURE_ANSWERS
 from atlas.api.financial import FINANCIAL_ANSWERS
 from atlas.api.github import GITHUB_ANSWERS
 from atlas.api.mac_app_grant_handlers import MAC_APP_GRANT_ANSWERS
@@ -46,11 +48,13 @@ from atlas.api.model_key_handlers import MODEL_KEY_ANSWERS
 from atlas.api.month_worth import WORTH_ANSWERS
 from atlas.api.notifications import NOTIFICATION_ANSWERS
 from atlas.api.offer_handlers import OFFER_ANSWERS
+from atlas.api.open_item_list import OPEN_ITEM_ANSWERS
 from atlas.api.own_app_handlers import OWN_APP_ANSWERS
 from atlas.api.page_chat import PAGE_ASK_ANSWERS
 from atlas.api.page_suggestions import PAGE_SUGGESTION_ANSWERS
 from atlas.api.passkey_handlers import PASSKEY_ANSWERS
 from atlas.api.permission_level_handlers import PERMISSION_LEVEL_ANSWERS
+from atlas.api.prospect_lists import PROSPECT_LIST_ANSWERS
 from atlas.api.rep_handlers import REP_ANSWERS
 from atlas.api.request_keys import REQUEST_KEY_ANSWERS
 from atlas.api.research import RESEARCH_ANSWERS
@@ -87,6 +91,7 @@ AREA_ANSWERS = (
     *BRIEF_ANSWERS,
     *BRINGING_ANSWERS,
     *CAMPAIGN_ANSWERS,
+    *CAN_ANSWERS,
     *CANVAS_ANSWERS,
     *CARD_VALUE_ANSWERS,
     *CLOUD_SECRET_ANSWERS,
@@ -102,6 +107,7 @@ AREA_ANSWERS = (
     *DOC_ANSWERS,
     *FEED_ANSWERS,
     *FILE_READ_ANSWERS,
+    *FINANCE_PICTURE_ANSWERS,
     *FINANCIAL_ANSWERS,
     *GITHUB_ANSWERS,
     *MAC_APP_GRANT_ANSWERS,
@@ -119,6 +125,7 @@ AREA_ANSWERS = (
     *WORTH_ANSWERS,
     *NOTIFICATION_ANSWERS,
     *OFFER_ANSWERS,
+    *OPEN_ITEM_ANSWERS,
     *OWN_APP_ANSWERS,
     *PAGE_ASK_ANSWERS,
     *PAGE_SUGGESTION_ANSWERS,
@@ -126,6 +133,7 @@ AREA_ANSWERS = (
     *SUGGESTION_EVENT_ANSWERS,
     *PASSKEY_ANSWERS,
     *PERMISSION_LEVEL_ANSWERS,
+    *PROSPECT_LIST_ANSWERS,
     *REP_ANSWERS,
     *REQUEST_KEY_ANSWERS,
     *RESEARCH_ANSWERS,

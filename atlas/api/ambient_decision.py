@@ -53,13 +53,11 @@ DECIDED = frozenset(
         "mail.changed",
         "graph.mail",
         "slack.thread",
-        "google.chat",
         "graph.teams",
         "google.calendar",
         "graph.calendar",
         "google.drive",
         "graph.drive",
-        "google.meet",
         "graph.transcripts",
         "linear.issue",
         "business.changed",
@@ -70,9 +68,10 @@ DECIDED = frozenset(
         "device.obsidian",
     }
 )
-# The changes someone sends the user as a message: the only ones asked whether a person wrote them
-# (`automated`).
-MESSAGES = frozenset({"mail.changed", "graph.mail", "slack.thread", "google.chat", "graph.teams"})
+# The changes someone sends the user as a message: the only ones asked whether a person wrote
+# them (`automated`), so a calendar, document, issue or record change, a transcript, a file or a
+# text is never held by that stop.
+MESSAGES = frozenset({"mail.changed", "graph.mail", "slack.thread", "graph.teams"})
 # The changes that are email, whose header can say it is an automatic reply.
 EMAIL = frozenset({"mail.changed", "graph.mail"})
 # The questions asked of some changes only, by the changes they are asked of; the rest are asked

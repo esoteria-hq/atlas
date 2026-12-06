@@ -27,22 +27,41 @@ const PROVIDERS: readonly (readonly [SignInProvider, string])[] = [
   ["microsoft", "Microsoft"],
 ];
 
-function leadOf({
-  canRunHere,
+/** Which screen shows: Welcome, never signed in, with Get started where Atlas can run here or
+ * with Google and Microsoft's keys; or signed out, of the user's own Atlas (Check again) or of
+ * Esoteria's server (Sign in). */
+type Shown = "welcome-get-started" | "welcome-sign-in" | "signed-out-self-hosted" | "signed-out";
+
+function shownOf({
   never,
+  canRunHere,
   selfHosted,
 }: {
-  canRunHere: boolean;
   never: boolean;
+  canRunHere: boolean;
   selfHosted: boolean;
-}): string {
-  if (canRunHere)
-    return `Your sales agent. It runs on ${onLinux() ? "this computer" : `your ${computerWord()}`}, works through your mail, calendar and apps, and brings you what needs you.`;
-  if (never)
-    return "Your sales agent. It works through your mail, calendar and apps, and brings you what needs you.";
-  if (selfHosted)
-    return "Your Atlas didn't take this computer's key, so Atlas has stopped here. Run atlas setup where Atlas runs, then Check again. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
-  return "Atlas's server didn't take this computer's sign-in, so Atlas has stopped here. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
+}): Shown {
+  if (never) return canRunHere ? "welcome-get-started" : "welcome-sign-in";
+  return selfHosted ? "signed-out-self-hosted" : "signed-out";
+}
+
+/** The line under the heading: what Atlas is on Welcome (and where it runs, when it can run
+ * here), else why Atlas has stopped. */
+function leadOf(shown: Shown): string {
+  switch (shown) {
+    case "welcome-get-started":
+      return `Your sales agent. It runs on ${onLinux() ? "this computer" : `your ${computerWord()}`}, works through your mail, calendar and apps, and brings you what needs you.`;
+    case "welcome-sign-in":
+      return "Your sales agent. It works through your mail, calendar and apps, and brings you what needs you.";
+    case "signed-out-self-hosted":
+      return "Your Atlas didn't take this computer's key, so Atlas has stopped here. Run atlas setup where Atlas runs, then Check again. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
+    case "signed-out":
+      return "Atlas's server didn't take this computer's sign-in, so Atlas has stopped here. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
+    default: {
+      const _exhaustive: never = shown;
+      return _exhaustive;
+    }
+  }
 }
 
 export function SignedOut() {
@@ -51,8 +70,11 @@ export function SignedOut() {
   const reach = useReach();
   const never = useStore(reach.$reach) === "not-set-up";
   const selfHosted = useSelfHosted();
-  const canRunHere =
-    never && runsHere(window.atlas.platform) && window.atlas.selfHosting !== undefined;
+  const shown = shownOf({
+    never,
+    canRunHere: runsHere(window.atlas.platform) && window.atlas.selfHosting !== undefined,
+    selfHosted,
+  });
   const [step, setStep] = useState<Step>(null);
   const [firstKey] = useState(focusOnShow);
 
@@ -92,9 +114,7 @@ export function SignedOut() {
       <h1 className="m-0 font-display text-page font-normal">
         {never ? "Welcome to Atlas" : "This computer is signed out."}
       </h1>
-      <p className="m-0 max-w-[52ch] text-body text-ink-2">
-        {leadOf({ canRunHere, never, selfHosted })}
-      </p>
+      <p className="m-0 max-w-[52ch] text-body text-ink-2">{leadOf(shown)}</p>
       {step === "checking" ? (
         <span className="chip chip-work">
           <Orb size={18} />
@@ -110,7 +130,7 @@ export function SignedOut() {
             Cancel
           </Button>
         </div>
-      ) : canRunHere ? (
+      ) : shown === "welcome-get-started" ? (
         <div className="flex w-full max-w-[340px] flex-col gap-2.5">
           <Button variant="primary" size="lg" ref={firstKey} onClick={runHere}>
             Get started
@@ -125,7 +145,7 @@ export function SignedOut() {
             </Button>
           </p>
         </div>
-      ) : never ? (
+      ) : shown === "welcome-sign-in" ? (
         <>
           <div className="flex w-full max-w-[340px] flex-col gap-2.5">
             {PROVIDERS.map(([provider, name], at) => {
@@ -155,7 +175,7 @@ export function SignedOut() {
             yet.
           </p>
         </>
-      ) : selfHosted ? (
+      ) : shown === "signed-out-self-hosted" ? (
         <Button variant="primary" ref={firstKey} onClick={() => void check()}>
           Check again
         </Button>
@@ -171,7 +191,7 @@ export function SignedOut() {
       )}
       {step === "signed-out" && (
         <output className="text-faint text-ink-3">
-          {selfHosted
+          {shown === "signed-out-self-hosted"
             ? "Still signed out. Run atlas setup, then Check again."
             : "Still signed out. Sign in to use Atlas here."}
         </output>

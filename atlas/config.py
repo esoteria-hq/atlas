@@ -666,10 +666,7 @@ def skill_roots() -> tuple[Path, ...]:
     entries = cast(list[object], raw)
     if len(entries) > 16 or not all(isinstance(r, str) for r in entries):
         raise ValueError("skills.external_dirs must be a bounded list of directories.")
-    return tuple(
-        p if p.is_absolute() else paths.atlas_home() / p
-        for p in (Path(r).expanduser() for r in cast(list[str], entries))
-    )
+    return tuple(paths.external_skills_dir(r) for r in cast(list[str], entries))
 
 
 # The key file's name for each model API's key; `harness.model_apis` serves the APIs.

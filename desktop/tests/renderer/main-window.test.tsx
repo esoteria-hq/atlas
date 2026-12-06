@@ -280,11 +280,12 @@ describe("the main window", () => {
     expect(within(rail()).getByText("Home")).toBeInTheDocument();
   });
 
-  it("the brand sits beside a Mac's traffic lights with its byline, as it does where there are none", async () => {
+  it("the brand sits beside a Mac's traffic lights, as it does where there are none", async () => {
+    // Beside the traffic lights the lockup, smaller, on the button home: the mark alone read as empty.
     await openMainWindow({ platform: "darwin" });
     expect(
       within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas by esoteria",
+        name: "Atlas",
       }),
     ).toBeInTheDocument();
 
@@ -292,13 +293,13 @@ describe("the main window", () => {
     await openMainWindow({ platform: "darwin", fullScreen: true });
     expect(
       within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas by esoteria",
+        name: "Atlas",
       }),
     ).toBeInTheDocument();
 
     cleanup();
     await openMainWindow({ platform: "win32" });
-    expect(within(rail()).getByRole("img", { name: "Atlas by esoteria" })).toBeInTheDocument();
+    expect(within(rail()).getByRole("img", { name: "Atlas" })).toBeInTheDocument();
   });
 
   it("if the frame around the page breaks, the whole window shows the crash card, not a blank", async () => {

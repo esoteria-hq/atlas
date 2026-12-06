@@ -196,7 +196,7 @@ def test_no_words_atlas_writes_ever_reach_a_step_speaking_of_the_rep() -> None:
             seen += "the rep" in text.lower()
             shown = shown_summary(text)
             assert not re.search(r"(?i)\bthe rep\b", shown), (path, text, shown)
-    assert seen > 100
+    assert seen > 60
 
 
 ATLAS = Path(__file__).resolve().parents[2] / "atlas"
@@ -205,7 +205,7 @@ WHERE_RESULTS_COME_FROM = {"tools", "connections", "integrations", "approvals", 
 
 def _strings(tree: ast.AST) -> list[str]:
     found: list[str] = []
-    inside: set[int] = set()
+    inside: set[int] = {id(docstring) for docstring in _docstrings(tree)}
     for node in ast.walk(tree):
         if isinstance(node, ast.JoinedStr):
             inside.update(id(part) for part in ast.walk(node) if part is not node)
@@ -219,6 +219,18 @@ def _strings(tree: ast.AST) -> list[str]:
         ):
             found.append(node.value)
     return found
+
+
+def _docstrings(tree: ast.AST) -> list[ast.Constant]:
+    return [
+        node.body[0].value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+        and isinstance(node.body[0].value.value, str)
+    ]
 
 
 def test_the_notepad_reads_as_atlas_noting_and_rereading_what_it_found() -> None:

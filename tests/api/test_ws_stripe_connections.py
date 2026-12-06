@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from tests.api.finance_chat import query, run_tool, switch_finance
 from tests.api.rpc import Rpc, RpcError
+from tests.credential_files import files_holding
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_stripe import (
@@ -116,7 +117,7 @@ def test_installing_esoterias_stripe_app_connects_the_stripe_account(
         "billing@acme.com",
         "Acme Inc",
     )
-    assert not _files_holding(isolated_home, b"stripe-access-2", outside="credentials")
+    assert not files_holding(isolated_home, b"stripe-access-2", outside="credentials")
 
 
 def test_stripe_not_answering_as_the_sign_in_comes_back_says_so_and_connects_nothing(
@@ -150,7 +151,7 @@ def test_a_pasted_restricted_key_connects_the_stripe_account_after_one_read_of_i
     [read] = fake_stripe.requests
     assert (read.method, read.path, read.token) == ("GET", "/v1/account", KEY)
     assert stripe(rpc)["connections"] == [connection]
-    assert not _files_holding(isolated_home, KEY.encode(), outside="credentials")
+    assert not files_holding(isolated_home, KEY.encode(), outside="credentials")
 
 
 def test_the_same_account_by_its_app_and_by_a_key_is_one_connection(
@@ -185,7 +186,7 @@ def test_a_wrong_key_or_a_secret_key_is_refused_in_plain_words_and_nothing_is_st
 
     assert added == {"connection": None, "refused": refusal, "guesses": {}, "setup": None}
     assert stripe(rpc)["connections"] == []
-    assert not _files_holding(isolated_home, key.encode())
+    assert not files_holding(isolated_home, key.encode())
 
 
 @pytest.mark.parametrize("fake_stripe", [False], indirect=True)
@@ -255,14 +256,4 @@ def test_removing_stripe_forgets_its_key(
     rpc.call("connection.remove", {"connection_id": connection["id"]})
 
     assert stripe(rpc)["connections"] == []
-    assert not _files_holding(isolated_home, KEY.encode())
-
-
-def _files_holding(home: Path, secret: bytes, outside: str | None = None) -> list[Path]:
-    return [
-        path
-        for path in home.rglob("*")
-        if path.is_file()
-        and secret in path.read_bytes()
-        and (outside is None or outside not in path.parts)
-    ]
+    assert not files_holding(isolated_home, KEY.encode())

@@ -147,6 +147,16 @@ def read(database: sqlite3.Connection, glance_id: str) -> KeptGlance | None:
     return KeptGlance(*row) if row else None
 
 
+def platform_of(database: sqlite3.Connection, glance_id: str) -> str | None:
+    """The platform of the Device that sent the Glance `glance_id`, as the device line names it;
+    None once the Glance or that Device is gone."""
+    row = database.execute(
+        "SELECT d.platform FROM glances g JOIN devices d ON d.id = g.device_id WHERE g.id = ?",
+        (glance_id,),
+    ).fetchone()
+    return row[0] if row else None
+
+
 def by_day(database: sqlite3.Connection) -> list[tuple[str, list[KeptGlance]]]:
     """Every Glance kept, by the user's day (the newest day first), each day's in the order they
     were taken."""

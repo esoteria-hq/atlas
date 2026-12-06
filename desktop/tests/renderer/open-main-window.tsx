@@ -155,21 +155,23 @@ export async function settle(): Promise<void> {
   });
 }
 
-/**
- * Goes to one of the rail's pages as the user would: its row, the Work menu for an area, or the
- * account row's menu.
- */
+/** Goes to one of the rail's pages, as the user would: its row, an area's row under Work, or the
+ * account row's menu for What Atlas did, Connectors and Settings (ESO-415). */
 export async function railTo(user: ReturnType<typeof userEvent.setup>, page: string | RegExp) {
   const rail = within(await screen.findByRole("navigation", { name: "Atlas" }));
   const row = rail.queryByRole("button", { name: page });
   if (row) return user.click(row);
   const named = ({ label }: { label: string }) =>
     typeof page === "string" ? page === label : page.test(label);
-  const [opener, menu] = WORK.some(named)
-    ? [/^Work/, "Work"]
-    : [/account and settings/, "Account and settings"];
-  await user.click(rail.getByRole("button", { name: opener }));
-  const open = await screen.findByRole("menu", { name: menu });
+  if (WORK.some(named)) {
+    // An area's row says after its name what needs the user there; hidden, its chevron shows it.
+    const area = typeof page === "string" ? new RegExp(`^${page}(,|$)`) : page;
+    if (!rail.queryByRole("button", { name: area }))
+      await user.click(rail.getByRole("button", { name: "Show or hide the areas" }));
+    return user.click(rail.getByRole("button", { name: area }));
+  }
+  await user.click(rail.getByRole("button", { name: /account and settings/ }));
+  const open = await screen.findByRole("menu", { name: "Account and settings" });
   await user.click(within(open).getByRole("menuitem", { name: page }));
 }
 

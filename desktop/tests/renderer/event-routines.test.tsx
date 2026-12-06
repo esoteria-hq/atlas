@@ -265,6 +265,7 @@ it("shows the next workflow choice page as a fresh question card even if its clo
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   let page = 0;
   engine.handlers["task.questions"] = (_params, { answer }) =>
@@ -277,6 +278,7 @@ it("shows the next workflow choice page as a fresh question card even if its clo
           options:
             page === 0 ? ["One", "Two", "Three", "Show more workflows"] : ["Four", "Five", "Six"],
           answer_kind: "choice",
+          presentation: "question",
         },
       ],
     });

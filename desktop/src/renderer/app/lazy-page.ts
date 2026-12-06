@@ -27,6 +27,7 @@ export function lazyPage<P extends object>(
   return LazyPage;
 }
 
+// A page not loaded yet holds React's Suspense fallback at least 300 ms, so it loads ahead.
 /** Loads a lazy page's code now; nothing for a page in the first chunk. */
 export async function loadPageAhead(view: object): Promise<void> {
   await loadOf

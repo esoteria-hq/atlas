@@ -5,7 +5,8 @@ ReadUiMap and the app map. Its paragraph also holds how a busy provider is waite
 - `ReadUiMap` reads the app map (`atlas/ui_map.json`): a surface's rows, one row
   by anchor or label, the closest row (`closest: true`) for an unknown item, and the valid ids for
   an unknown surface. The `atlas-app-map` skill lists the surfaces; `tests/skills/test_ui_map.py`
-  holds every row's words to the renderer file it names, every link to a real page or Settings
+  holds every row's words to what the renderer files it names draw (comments never count), every
+  link to a real page or Settings
   section, and every row inside one to its own anchor, marked in the file that draws it. A row's
   `link` (`#atlas/settings/vault/add-login`) opens its place from a chat answer at that row; the
   sidebar's own rows, a row that is the whole page, one leading to another page and one inside a

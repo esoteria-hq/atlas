@@ -1,4 +1,5 @@
-"""How long Glances are kept and how they are forgotten, over /ws."""
+"""How long Glances are kept and how they are forgotten, over /ws
+(docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md)."""
 
 import sqlite3
 import time

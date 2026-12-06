@@ -1,4 +1,5 @@
-"""Every kind of run on the user's ChatGPT subscription, not only their chat."""
+"""Every kind of run on the user's ChatGPT subscription, not only their chat
+(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import time
 from pathlib import Path

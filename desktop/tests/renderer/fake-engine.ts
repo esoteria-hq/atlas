@@ -19,7 +19,6 @@ import {
   type RepView,
   type RoutineView,
   type TaskNotification,
-  type WorthTallyResult,
   type CanvasRefreshResult,
   type DocView,
   type CanvasView,
@@ -28,7 +27,7 @@ import {
   type StartersTodayResult,
 } from "../../src/contract/generated";
 import type { Exchange, Handler } from "./fake-approval-cards-engine";
-import { FakeStacklessEngine } from "./fake-stackless-engine";
+import { FakeWorkEngine } from "./fake-work-engine";
 import { FakeTaskEngine } from "./fake-task-engine";
 import { FakeMessageFiles } from "./fake-message-files";
 import { FakeSentMessages } from "./fake-sent-messages";
@@ -43,7 +42,8 @@ import { FakeDraftModes } from "./fake-draft-mode";
 import { FakeRolodex } from "./fake-rolodex";
 import { FakeRolodexPages } from "./fake-rolodex-pages";
 import { FakeTeaching } from "./fake-teaching";
-import { FakeSkills } from "./fake-skills";
+import { FakeOpenItems } from "./fake-open-items";
+import { salesListHandlers } from "./fake-sales-lists";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
 import { FakePagesChanged } from "./fake-pages-changed";
@@ -68,10 +68,12 @@ import { FakeSecureForms } from "./fake-secure-forms";
 import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions";
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
-import { NO_FINANCIAL, NO_STARTERS } from "./fake-home-reads";
+import { NO_STARTERS } from "./fake-home-reads";
+import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
 import { screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
+import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
 
@@ -92,12 +94,12 @@ export interface FakeEngineOptions {
   replayEvents?: number;
 }
 
-export class FakeEngine extends FakeStacklessEngine {
+export class FakeEngine extends FakeWorkEngine {
   readonly documents = new Map<string, Document>();
   morningBrief = true;
   morningTime = "06:00";
-  readonly skills = new FakeSkills();
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
+  readonly openItems = new FakeOpenItems();
   readonly calendar = new FakeMeetingEngine(this);
   readonly pageAsks = new FakePageAsks();
   /** Changes to a waiting card in the user's words (fake-revisions.ts). */
@@ -166,9 +168,8 @@ export class FakeEngine extends FakeStacklessEngine {
   memory: ExportedMemory = { about_you: [], notes: [], your_voice: null };
   discovery = structuredClone(NO_DISCOVERY);
   readonly discoveriesSeen: string[] = [];
-  /** The month at a glance before any supported financial outcome. */
-  financial = structuredClone(NO_FINANCIAL);
-  tally: WorthTallyResult = { month: "2026-10", figures: [], answers: 0 };
+  /** The month at a glance and Finance's money picture. */
+  readonly money = new FakeMoneyReads();
   /** What `starters.today` answers: none written, unless a test writes them; null leaves it
    * unanswered. */
   starters: StartersTodayResult | null = structuredClone(NO_STARTERS);
@@ -227,7 +228,7 @@ export class FakeEngine extends FakeStacklessEngine {
   readonly stillDrawing = this.cloud.stillDrawing;
   readonly publishedSheets = this.cloud.publishedSheets;
   /** What the health line's reads say (fake-health.ts): nothing wrong until a test sets it. */
-  modelProblem: RpcMethods["model.health"]["result"] = { problem: null, since: null };
+  modelProblem: RpcMethods["model.health"]["result"] = { problem: null, since: null, fix: "ours" };
   browserProblem: RpcMethods["browser.health"]["result"] = { why: null, fix: null, command: null };
   /** The Rolodex and its pages (first fill, Within reach, History): empty until a test fills them. */
   readonly rolodex = new FakeRolodex();
@@ -457,15 +458,7 @@ export class FakeEngine extends FakeStacklessEngine {
 
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
-    "mcp.update": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.refresh": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.remove": (_, { answer }) => answer({}),
-    "mcp.list": (_, { answer }) => answer({ connections: [] }),
-    "mcp.catalog": (_, { answer }) => answer({ presets: [] }),
-    "mcp.start": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.status": (_, { refuse }) => refuse({ code: -32602, message: "No setup scripted" }),
-    "mcp.connect": (_, { refuse }) => refuse({ code: -32602, message: "No setup scripted" }),
-    "mcp.cancel": (_, { answer }) => answer({}),
+    ...MCP_HANDLERS,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
@@ -482,8 +475,7 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.cardValues.handlers,
     ...this.draftModes.handlers,
     ...this.reader.handlers,
-    "campaign.list": (_, { answer }) => answer({ campaigns: [] }),
-    "campaign.get": (_, { refuse }) => refuse({ code: -32602, message: "No scripted campaign" }),
+    ...salesListHandlers,
     "brief.settings": (_, { answer }) =>
       answer({
         morning: this.morningBrief,
@@ -506,8 +498,9 @@ export class FakeEngine extends FakeStacklessEngine {
     "brief.generate": (params, reply) => this.calendar.tryBriefAgain(params, reply),
     ...documentHandlers(this),
     ...this.cloud.handlers,
-    ...this.skills.handlers,
+    ...this.workHandlers,
     ...this.teaching.handlers,
+    ...this.openItems.handlers,
     ...this.work.handlers,
     "task.dismiss_question": ({ task_id }, { answer }) => {
       const task = this.work.tasks.get(task_id);
@@ -553,9 +546,8 @@ export class FakeEngine extends FakeStacklessEngine {
           .splice(0)
           .filter((notice) => !viewing_session_id || notice.session_id !== viewing_session_id),
       }),
-    "financial.summary": (_params, { answer }) => answer(structuredClone(this.financial)),
     ...discoveryHandlers(() => this.discovery, this.discoveriesSeen),
-    "worth.tally": (_params, { answer }) => answer(structuredClone(this.tally)),
+    ...this.money.handlers,
     "notification.ack": (_params, { answer }) => answer({ accepted: true }),
     ...this.messageFiles.handlers,
     ...this.sentMessages.handlers,
@@ -580,8 +572,8 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.cardHandlers,
     ping: (_params, { answer }) => answer({}),
     ...screenHandlers(this),
-    "session.create": ({ request_key }, { socket, answer }) => {
-      const made = () => `session-${++this.sessionsOpened}`;
+    "session.create": ({ request_key, area }, { socket, answer }) => {
+      const made = () => this.stored.startedFrom(`session-${++this.sessionsOpened}`, area);
       const sessionId = this.requestKeys.chatNamed(request_key ?? null, made);
       this.liveSession(sessionId).sockets.add(socket);
       answer({ session_id: sessionId, epoch: this.epoch });

@@ -18,10 +18,10 @@ from atlas.store.db import MIGRATIONS, migrate, open_database
 from tests.store.legacy_cards import create_legacy_card
 
 UPGRADES = (
-    "202612051200_approvals_keep_what_older_builds_left_out.sql",
-    "202612051201_mailbox_orders_keep_their_quotes_lines.sql",
-    "202612051202_coding_job_tokens_all_lapse.sql",
-    "202612051203_coding_jobs_name_the_task_they_run_as.sql",
+    "202612061700_approvals_keep_what_older_builds_left_out.sql",
+    "202612061701_mailbox_orders_keep_their_quotes_lines.sql",
+    "202612061702_coding_job_tokens_all_lapse.sql",
+    "202612061703_coding_jobs_name_the_task_they_run_as.sql",
 )
 TABLES = ("approvals", "atlas_mailbox_orders", "coding_job_tokens", "coding_jobs")
 LINES = [{"step": "mailboxes", "price_each": 500, "supplier_cost_each": 300, "periods": 1}]

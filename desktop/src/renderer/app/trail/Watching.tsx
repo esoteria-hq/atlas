@@ -5,6 +5,7 @@ import { type Connector, useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
 import { useRoutines } from "../../api/routines";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { cap } from "../../lib/words";
 import { cn } from "../../lib/utils";
 
@@ -91,11 +92,18 @@ export function Watching({
     ...kept,
     refetchInterval: 15_000,
   });
+  const outOfDate = useOutOfDate([read]);
   if (!read.data) return null;
   const on = (routines.data?.routines ?? []).filter((routine) => routine.on).length;
   const said = watchingSaid(read.data, connectors.data?.connectors ?? [], on, {
     routines: !appsOnly,
   });
   if (appsOnly && !said.startsWith("Watching") && !said.includes("Can't reach")) return null;
-  return <p className={cn("m-0 text-meta text-ink-2", className)}>{said}</p>;
+  // No live dot (bar 4.4: no dots but the books' and the light): the words say it.
+  return (
+    <>
+      <p className={cn("m-0 text-meta text-ink-2", className)}>{said}</p>
+      {outOfDate && <OutOfDateNote className={className} />}
+    </>
+  );
 }

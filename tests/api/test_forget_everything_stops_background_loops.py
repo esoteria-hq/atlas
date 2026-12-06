@@ -1,4 +1,5 @@
-"""Forget everything stops the engine's background loops while it runs."""
+"""Forget everything stops the engine's background loops while it runs
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 from contextlib import closing
 from dataclasses import dataclass

@@ -26,7 +26,7 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
           route: "cloud",
           lifecycle: "ready",
         });
-      answer({ holder: "rep", message_id: null });
+      answer({ holder: "rep", message_id: null, continuation: "not_requested" });
     },
     "screen.hand_back": ({ session_id, task_id, continue_session, ending, ask }, { answer }) => {
       engine.screenControl.push({
@@ -37,7 +37,8 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
       if (session_id) engine.screenHeld.delete(session_id);
       if (session_id) engine.handOvers.delete(session_id);
       if (ask && session_id) engine.cloud.keepEnding(session_id, ask, ending ?? "done");
-      if (!continue_session || !session_id) return answer({ holder: "atlas", message_id: null });
+      if (!continue_session || !session_id)
+        return answer({ holder: "atlas", message_id: null, continuation: "not_requested" });
       const task = task_id
         ? engine.tasks.get(task_id)
         : [...engine.tasks.values()].find(

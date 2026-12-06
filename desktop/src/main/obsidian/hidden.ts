@@ -60,6 +60,8 @@ if (-not $hidden) {
 }
 ConvertTo-Json -InputObject @{hidden=$hidden; children=$children} -Compress`;
   try {
+    // PowerShell can take over 5 s to start on a busy PC: on CI's 4-core Windows runners a 5 s
+    // limit refused 2 of 4 test runs (6 Dec 2026), as it would a user's note on a loaded machine.
     const { stdout } = await run(
       "powershell.exe",
       [
@@ -68,7 +70,7 @@ ConvertTo-Json -InputObject @{hidden=$hidden; children=$children} -Compress`;
         "-EncodedCommand",
         Buffer.from(script, "utf16le").toString("base64"),
       ],
-      { windowsHide: true, timeout: 5000, maxBuffer: 1024 * 1024 },
+      { windowsHide: true, timeout: 15_000, maxBuffer: 1024 * 1024 },
     );
     const result: unknown = JSON.parse(stdout.trim());
     if (!isRecord(result) || typeof result.hidden !== "boolean" || !isStringList(result.children))

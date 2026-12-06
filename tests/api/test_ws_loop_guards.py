@@ -1,5 +1,5 @@
 """Hermes's loop guardrails (`agent/tool_guardrails.py`, commit 517b5e1) through the engine
-socket."""
+socket (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
 
 import json
 from pathlib import Path

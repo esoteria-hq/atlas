@@ -13,7 +13,7 @@ bounded guarded results. See docs/specs/2026-10-11-atlas-cloud-capabilities.md.
 ## GitHub through its own MCP server
 
 The user's GitHub connection also reaches GitHub's hosted MCP server through `SearchAppActions` /
-`RunAppAction` (`.scratch/github-mcp/spec.md`). The sheet is `atlas/github_sheet.py`
+`RunAppAction`. The sheet is `atlas/github_sheet.py`
 (`GITHUB`, beside the native sales apps; never in the apps table), the connection's actions
 `atlas/connections/github_mcp.py`, which carry `X-MCP-Toolsets` on every request. Only tools the
 sheet names run (`App.only_listed`). Every call names only selected Repositories, by

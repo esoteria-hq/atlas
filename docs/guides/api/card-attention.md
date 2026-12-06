@@ -283,7 +283,7 @@ engine, never linked by the model, and an approval appears on at most one card. 
 result whose review still waits needs the user (`tests/api/test_execution_needs_you.py`). Home/Approvals
 render each review inside its card with the ordinary approval component and decide it through
 `approval.decide`; the file opens on What Atlas did. Notifications
-(`store/notifications.py`, `.scratch/card-system/spec.md` decision 12) are for a card that
+(`store/notifications.py`) are for a card that
 needs the user, and a Comeback's message: `kind` is `approval`, `question` (an `answer` or `reconciliation` wait) or
 `stuck` (a stuck card, or a wait such as `check-in`, `sign-in`, `budget`, `connect` or
 `try-again`), each wait's meaning read from the one table the desktop reads too
@@ -311,7 +311,7 @@ waiting for a yes is never silent; a Device claiming with that chat in its focus
 (`viewing_session_id`) settles it unshown, and only then does the OS banner stay away. Every projected `ApprovalCard` names its optional owning
 `execution_id`, including while its owner is postponed; chat reviews have none. Clients show a
 pending review on its own wherever its owner isn't on the page (postponed, or only a line), so
-no review is hidden by the work that prepared it (`.scratch/card-system/spec.md`, decision 10).
+no review is hidden by the work that prepared it.
 Viewing expanded cards in the focused window (`viewing_execution_ids`, bounded to 200) acknowledges
 only those owners' notices; the singular `viewing_execution_id` remains supported for older clients.
 Card attention and notice writes commit together. See

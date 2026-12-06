@@ -20,8 +20,14 @@ type ResponsesApi = Literal["openai", "kimi", "deepseek", "server"]
 # How the key rides a request: `Authorization: Bearer`, Anthropic's `x-api-key`, or Google's
 # `x-goog-api-key` (never the `key=` query, which a log of the address would keep).
 type KeyHeader = Literal["bearer", "x-api-key", "x-goog-api-key"]
-# How much the user's chat sends its model up front: the whole prompt, or the slim one for a model
-# on the user's own computer
+# How a provider's model list reads (`harness.model_lists`): OpenAI's `data` of ids, which
+# DeepSeek and Kimi copy; Anthropic's, with names and dates; OpenRouter's, naming each model's
+# parameters; Gemini's `models`, naming each one's calls.
+type ModelListShape = Literal["openai", "anthropic", "openrouter", "gemini"]
+# How much the user's chat sends its model up front: Atlas's whole prompt and the chat's
+# always-sent tools, or the slim prompt and the chat's core tools, every other tool found with
+# GetDynamicTools, for a model the user runs on their own computer, which without a graphics card
+# reads a prompt at tens of tokens a second
 # (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md).
 type PromptSize = Literal["full", "slim"]
 
@@ -59,7 +65,8 @@ class Provider:
     key_header: KeyHeader
     # A free read that answers 401 for a key the provider doesn't take, under `base_url`.
     check_path: str
-    # The models Settings › Model offers, the first its default; the user may type another.
+    # Atlas's suggestions, the first the one it recommends, offered while the provider's own list
+    # can't be read (`harness.model_lists`); the user may type another.
     models: tuple[str, ...]
     # The input tokens a call may carry before its answer, for a model Atlas has no budget of:
     # conservative, below the smallest window of the models offered; for a model server, when
@@ -74,6 +81,11 @@ class Provider:
     busy_tries: BusyTries | None = None
     # What the user's chat sends up front on the provider's models.
     prompt: PromptSize = "full"
+    # Where the provider lists the models the key may call, under `base_url`; None: `check_path`.
+    models_path: str | None = None
+    list_shape: ModelListShape = "openai"
+    # Words in the names of listed models that aren't chat models calling tools, lowercase.
+    not_chat: tuple[str, ...] = ()
 
     @property
     def default_model(self) -> str:
@@ -92,6 +104,31 @@ PROVIDERS: dict[ProviderName, Provider] = {
         ("gpt-6-luna", "gpt-5.6-luna"),
         350_000,
         "https://platform.openai.com/api-keys",
+        # developers.openai.com/api/reference/resources/models/methods/list, read 2026-12-05:
+        # the list gives each model's id, date and owner, nothing of what it can do. Its model
+        # pages (developers.openai.com/api/docs/models/all) leave function calling out of these
+        # families: images, embeddings, moderation, speech and transcription, the realtime and
+        # live audio models, search and deep research, computer use, the legacy completions
+        # models, video, and o1-mini.
+        not_chat=(
+            "image",
+            "embedding",
+            "moderation",
+            "tts",
+            "transcribe",
+            "whisper",
+            "realtime",
+            "audio",
+            "gpt-live",
+            "search",
+            "deep-research",
+            "computer-use",
+            "babbage",
+            "davinci",
+            "instruct",
+            "sora",
+            "o1-mini",
+        ),
     ),
     "anthropic": Provider(
         "anthropic",
@@ -104,6 +141,10 @@ PROVIDERS: dict[ProviderName, Provider] = {
         ("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"),
         900_000,
         "https://platform.claude.com/settings/keys",
+        # platform.claude.com/docs/en/api/models-list, read 2026-12-05: up to 1,000 a page,
+        # newest first, each with its name, date and lifecycle; every Claude model calls tools.
+        models_path="/v1/models?limit=1000",
+        list_shape="anthropic",
     ),
     # openrouter.ai/docs: its Anthropic-compatible Messages surface at /api/v1/messages, keyed
     # with a Bearer token, reaches any model it routes to; /api/v1/key reads the key itself.
@@ -118,6 +159,11 @@ PROVIDERS: dict[ProviderName, Provider] = {
         ("anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5"),
         120_000,
         "https://openrouter.ai/settings/keys",
+        # openrouter.ai/docs/api/api-reference/models (list models filtered by user provider
+        # preferences), read 2026-12-05: the models this key may reach under its own settings,
+        # each naming the request parameters it takes.
+        models_path="/v1/models/user",
+        list_shape="openrouter",
     ),
     # DeepSeek's GET /models answers 401 for a key it doesn't take; both models take its Responses
     # API.
@@ -132,6 +178,8 @@ PROVIDERS: dict[ProviderName, Provider] = {
         ("deepseek-flash", "deepseek-v4-pro"),
         900_000,
         "https://platform.deepseek.com/api_keys",
+        # api-docs.deepseek.com/quick_start/pricing, read 2026-12-05: each model it lists calls
+        # tools.
     ),
     # Kimi takes keys from platform.kimi.ai (not platform.kimi.com); K3.1's window is 1,048,576
     # tokens.
@@ -146,6 +194,8 @@ PROVIDERS: dict[ProviderName, Provider] = {
         ("kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"),
         900_000,
         "https://platform.kimi.ai/console/api-keys",
+        # platform.kimi.ai/docs/api/list-models, read 2026-12-05: each model's date and window,
+        # and no word on tools; Save's try refuses one that takes none (`model_tries`).
     ),
     # Google gives anyone a key with a free daily allowance; GET /models answers a key it doesn't
     # take with a 400 `API_KEY_INVALID`. The budget is far below the 1M windows, as the free tier
@@ -165,6 +215,24 @@ PROVIDERS: dict[ProviderName, Provider] = {
         "Free up to Google's limits on calls a minute and a day. On the free tier, Google may use"
         " what Atlas sends to improve its products.",
         BusyTries(run=2, side=1),
+        # aistudio.google.com/api-reference/models/list-models, read 2026-12-05: up to 1,000 a
+        # page, each naming the calls it takes. Its model pages say these take generateContent
+        # without function calling, or only through the Live API: speech, pictures, embeddings,
+        # music, live audio.
+        models_path="/models?pageSize=1000",
+        list_shape="gemini",
+        not_chat=(
+            "tts",
+            "image",
+            "imagen",
+            "embedding",
+            "live",
+            "native-audio",
+            "transcribe",
+            "lyria",
+            "veo",
+            "aqa",
+        ),
     ),
     # The user's own server: Ollama (0.13.3+), LM Studio (0.3.29+), llama-server and vLLM serve the
     # Responses API at /v1, stateless with `store: false`; most take no key.

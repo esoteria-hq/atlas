@@ -146,6 +146,7 @@ it("a queued run's row says when it ran, without leaving the page (live 2026-11-
 
 const COLD = {
   id: "deals-gone-cold",
+  area: "sales" as const,
   name: "Deals gone cold",
   what: "finds the open deals whose people went quiet and drafts a check-in for each",
   cadence: "every Monday at 9 am",
@@ -154,6 +155,7 @@ const COLD = {
 };
 const OWED = {
   id: "replies-i-owe",
+  area: "sales" as const,
   name: "Replies I owe",
   what: "lists who is waiting on your reply and what you promised, with a draft for each",
   cadence: "every weekday at 8 am",
@@ -208,6 +210,7 @@ it("adding a suggestion that stands for a built-in routine says it is on again",
   engine.work.suggestions = [
     {
       id: "brief-before-meetings",
+      area: "operations",
       name: "Brief before every external meeting",
       what: "turns pre-meeting briefs back on",
       cadence: "a day before each meeting",
@@ -300,6 +303,8 @@ function meetingInTwoDays(engine: FakeEngine, title: string, guest: string) {
       end: new Date(start + 3_600_000).toISOString(),
       attendees: ["rep@example.com", guest],
       transcript_state: "absent",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
 }
@@ -597,6 +602,7 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   engine.routines.set("digest", {
     skipped: [],

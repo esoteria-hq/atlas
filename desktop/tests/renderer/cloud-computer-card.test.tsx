@@ -29,9 +29,9 @@ const update = (engine: FakeEngine, run: FakeRun, state: ComputerState, text: st
       text,
       page_title: state === "ready" ? "Acme partner portal" : null,
       page_url: state === "ready" ? "https://portal.acme-example.com/sign-in" : null,
-      held_by: state === "rep_has_control" ? "user" : "atlas",
       route: "cloud",
-      lifecycle: state === "rep_has_control" || state === "waiting_for_turn" ? "ready" : state,
+      held_by: "atlas",
+      lifecycle: "ready",
     }),
   );
 
