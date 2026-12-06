@@ -11,6 +11,7 @@ import { AREAS, areaById, type ListedStarter } from "../../src/renderer/app/work
 import { StartGallery } from "../../src/renderer/app/work/StartGallery";
 import { lastUsedAt, orderStarters, skillOfDoc } from "../../src/renderer/app/work/starter-order";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
+import { INSTANTLY, STRIPE } from "./fake-catalogue";
 import { engineSkill } from "./fake-skills";
 import { must } from "./board-fixtures";
 import { card, engineWith, open } from "./work-fixtures";
@@ -156,6 +157,29 @@ describe("on the page", () => {
     for (const el of main().querySelectorAll("*"))
       for (const attr of el.attributes) expect(skills).not.toContain(attr.value);
   });
+});
+
+describe("day one with the area's apps offered but none connected", () => {
+  it.each([
+    ["Marketing", "Channels", INSTANTLY],
+    ["Finance", "Money apps", STRIPE],
+  ])(
+    "%s draws Start something across the page, with no %s beside it and its apps offered in it",
+    async (area, shelf, app) => {
+      const engine = engineWith();
+      engine.connectorEntries.push(app);
+      await open(engine, area);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(main().querySelector("[data-area-box]")),
+      );
+      expect(within(main()).getByText("Atlas has nothing to show here yet.")).toBeVisible();
+      expect(main().querySelector("[data-area-side]")).toBeNull();
+      const wide = must(main().querySelector("[data-area-wide]"));
+      expect(wide.contains(main().querySelector("[data-start-gallery]"))).toBe(true);
+      expect(within(main()).queryByRole("region", { name: new RegExp(`^${shelf}`) })).toBeNull();
+      expect(within(wide).getByRole("button", { name: app.name })).toHaveTextContent("Connect");
+    },
+  );
 });
 
 describe("with many starters", () => {
