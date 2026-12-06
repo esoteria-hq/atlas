@@ -154,11 +154,12 @@ function useRoutineSheet(
     const reading = suggestion && suggestionReading(suggestion);
     return suggestion && reading ? { sentence: suggestionSentence(suggestion), reading } : null;
   });
-  const { text, setText, name, setName } = useSetupDraft(
-    edit,
-    profile,
-    known && suggestion ? { sentence: known.sentence, name: suggestion.name } : seed,
+  const [opened] = useState<SetupSeed | undefined>(() =>
+    known && suggestion
+      ? { sentence: known.sentence, name: suggestion.name, slot: `suggestion:${suggestion.id}` }
+      : seed,
   );
+  const { text, setText, name, setName } = useSetupDraft(edit, profile, opened);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const typed = text.trim();
@@ -206,7 +207,7 @@ function useRoutineSheet(
       );
       if (saved.ok && saved.value) setRefusal(saved.value);
       else if (saved.ok) {
-        clearSetupDraft(profile, edit?.id ?? null);
+        clearSetupDraft(profile, edit?.id ?? null, opened?.slot);
         onClose();
       }
       setBusy(false);

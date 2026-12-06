@@ -11,6 +11,7 @@ import { useStore } from "@nanostores/react";
 import {
   type Routine,
   type RoutineSuggestion,
+  type RoutineTemplate,
   ROUTINES_KEY,
   type RoutinesRead,
   useRoutines,
@@ -106,7 +107,8 @@ export function RoutinesPage() {
     onKeyDown: walkKeys,
     onFocus: walkFocus,
   } = useRovingList<HTMLDivElement>({ fromRest: true });
-  const pick = (seed: SetupSeed) => page.compose({ seed });
+  const pick = (t: RoutineTemplate) =>
+    page.compose({ seed: { sentence: t.sentence, name: t.name, slot: `template:${t.id}` } });
   return (
     <Page title="Routines" measure="wide">
       {settled && page.mine && (
