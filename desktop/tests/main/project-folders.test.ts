@@ -14,6 +14,7 @@ import {
   findProjectFolders,
   type ProjectFolderPorts,
   projectFolders,
+  remoteOf,
 } from "../../src/main/project-folders/find";
 import { ON_WINDOWS } from "./posix-only";
 
@@ -145,9 +146,28 @@ describe("a project folder", () => {
       ["elsewhere", { kind: "other", address: "/srv/git/elsewhere.git" }],
       ["hosted", { kind: "other", address: "https://gitlab.example.com/esoteria/hosted.git" }],
       ["local", { kind: "other", address: "~/remotes/local.git" }],
+      ["long", { kind: "none" }],
       ["lookalike", { kind: "other", address: "https://github.com.example.net/esoteria/x.git" }],
       ["signed", { kind: "github", repo: "esoteria/signed" }],
     ]);
+  });
+
+  it.each([
+    ["https://user:p@ss@gitlab.com/a/b.git", "https://gitlab.com/a/b.git"],
+    ["https://u:p%40q@host.example/a", "https://host.example/a"],
+    ["HTTPS://glpat-TOKEN@host.example/x", "HTTPS://host.example/x"],
+    ["https://oauth2:glpat-xyz@gitlab.com/a/b", "https://gitlab.com/a/b"],
+    ["ssh://git:hunter2@host.example/a", "ssh://host.example/a"],
+    ["git+ssh://u:pw@host.example/a", "git+ssh://host.example/a"],
+    ["ssh://u:pw@[::1]:22/a", "ssh://[::1]:22/a"],
+    ["https://host.example/a?private_token=abc", "https://host.example/a"],
+    ["https://u:pw@host.example/a.git?token=abc&x=1", "https://host.example/a.git"],
+    ["git@host.example:a/b.git", "git@host.example:a/b.git"],
+    ["file:///srv/x.git", "file:///srv/x.git"],
+    ["/srv/git/x.git", "/srv/git/x.git"],
+    ["../x.git", "../x.git"],
+  ])("names a remote at %s as %s, without its sign-in", (url, address) => {
+    expect(remoteOf(url)).toEqual({ kind: "other", address });
   });
 
   it.skipIf(ON_WINDOWS)(
