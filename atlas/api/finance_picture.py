@@ -245,6 +245,10 @@ async def _read(reach: Reach, reads: tuple[Read, ...], now: datetime) -> Found |
     except (KeyError, TypeError, ValueError, IndexError):
         logger.warning("The money picture couldn't read %s's answer", name, exc_info=True)
         return None
+    except Exception:
+        # One app's broken read never blanks the others' figures.
+        logger.exception("The money picture's read of %s broke", name)
+        return None
     return found
 
 
