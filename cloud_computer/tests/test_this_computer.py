@@ -458,6 +458,80 @@ def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
         assert "--headless=new" in chrome_launches(launches)[-1].split()
 
 
+def tab_groups(data_dir: Path, task_id: str) -> list[dict[str, object]]:
+    """Each tab of the task's Chrome with the title of the group it sits in, as Chrome's own
+    tab groups say (read through the extension that keeps them, as no other way reads them)."""
+    port, route = (
+        (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().splitlines()
+    )
+
+    async def read() -> list[dict[str, object]]:
+        async with websockets.connect(f"ws://127.0.0.1:{port}{route}", max_size=None) as socket:
+            asked = 0
+
+            async def call(method: str, params: dict[str, object], session: str = "") -> dict:
+                nonlocal asked
+                asked += 1
+                await socket.send(
+                    json.dumps(
+                        {"id": asked, "method": method, "params": params}
+                        | ({"sessionId": session} if session else {})
+                    )
+                )
+                while (answer := json.loads(await socket.recv())).get("id") != asked:
+                    pass
+                return answer.get("result", {})
+
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                workers = [
+                    each
+                    for each in (await call("Target.getTargets", {}))["targetInfos"]
+                    if each["type"] == "service_worker" and each["url"].endswith("/background.js")
+                ]
+                if workers:
+                    break
+                await asyncio.sleep(0.2)
+            assert workers, "No extension marks the shown Chrome's tabs."
+            session = (
+                await call("Target.attachToTarget", {"targetId": workers[0]["targetId"], "flatten": True})
+            )["sessionId"]
+            while time.monotonic() < deadline:
+                said = await call(
+                    "Runtime.evaluate",
+                    {
+                        "expression": (
+                            "Promise.all([chrome.tabs.query({}), chrome.tabGroups.query({})])"
+                            ".then(([tabs, groups]) => tabs.map((tab) => ({url: tab.url, group:"
+                            " (groups.find((g) => g.id === tab.groupId) || {}).title ?? null})))"
+                        ),
+                        "awaitPromise": True,
+                        "returnByValue": True,
+                    },
+                    session,
+                )
+                tabs = said["result"]["value"]
+                if tabs and all(tab["group"] for tab in tabs):
+                    return tabs
+                await asyncio.sleep(0.2)
+            return tabs
+
+    return asyncio.run(read())
+
+
+def test_the_shown_chromes_tabs_sit_in_a_group_named_atlas(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+
+        tabs = tab_groups(data_dir, "here")
+
+    assert tabs, "The shown Chrome has no tab."
+    assert {tab["group"] for tab in tabs} == {"Atlas"}, tabs
+
+
 def test_taking_over_a_task_with_no_chrome_open_shows_one(
     data_dir: Path, recording_chrome: Path, launches: Path, a_screen: None
 ) -> None:
