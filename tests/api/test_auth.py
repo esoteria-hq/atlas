@@ -61,6 +61,29 @@ def test_a_new_token_replaces_the_old_one_without_a_restart() -> None:
     assert client.get("/health", headers=bearer("new-token")).status_code == 200
 
 
+def test_signing_out_ends_the_token_until_a_new_one_is_set_up() -> None:
+    auth.save_token("rep-token")
+    client = TestClient(create_app())
+
+    answer = client.post("/account/sign-out", headers=bearer("rep-token"))
+
+    assert (answer.status_code, answer.json()) == (200, {"signed_out": 1})
+    assert client.get("/health", headers=bearer("rep-token")).status_code == 401
+    auth.save_token("next-token")
+    assert client.get("/health", headers=bearer("next-token")).status_code == 200
+
+
+def test_a_sign_out_through_the_gateway_leaves_the_profiles_token() -> None:
+    auth.save_token("rep-token")
+    client = TestClient(create_app())
+    forwarded = {**bearer("rep-token"), "x-atlas-device-kind": "desktop", "x-atlas-device": "d1"}
+
+    answer = client.post("/account/sign-out", headers=forwarded)
+
+    assert answer.status_code == 404
+    assert client.get("/health", headers=bearer("rep-token")).status_code == 200
+
+
 def test_the_voice_socket_accepts_the_token_as_a_subprotocol() -> None:
     auth.save_token("rep-token")
     client = TestClient(create_app(speech_to_text=ScriptedSpeechToText()))

@@ -98,11 +98,14 @@ describe("signing Devices out", () => {
     await expect(signOutHere(SERVER)).rejects.toThrow();
   });
 
-  it("a key already refused, or a server with no gateway, has nothing left to end", async () => {
+  it("a key already refused has nothing left to end", async () => {
     vi.stubGlobal("fetch", answering(401));
     await expect(signOutHere(SERVER)).resolves.toBeUndefined();
+  });
+
+  it("a server with no sign-out fails it, since its key would keep working", async () => {
     vi.stubGlobal("fetch", answering(404));
-    await expect(signOutHere(SERVER)).resolves.toBeUndefined();
+    await expect(signOutHere(SERVER)).rejects.toThrow();
   });
 });
 
