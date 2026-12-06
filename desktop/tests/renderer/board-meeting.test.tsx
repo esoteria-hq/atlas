@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import { boardShelves, TodaySide } from "../../src/renderer/app/work/board";
-import { guestFaces, joinsNow, meetingsToday } from "../../src/renderer/app/work/board/meetings";
+import { joinsNow, meetingsToday } from "../../src/renderer/app/work/board/meetings";
 import { clockOf } from "../../src/renderer/lib/time";
 import { createNavigator } from "../../src/renderer/store/nav";
 import { draw, emptyReads, meeting, must, NOW } from "./board-fixtures";
@@ -96,24 +96,5 @@ describe("a meeting in the area's day", () => {
   it("draws nothing with no meeting left today", () => {
     const { container } = draw(today([]));
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it("names up to three guests who have a Rolodex page", () => {
-    const people = ["Dana Ortiz", "Sam Lee", "Priya Shah", "Tom Okafor"].map(
-      (name, i) =>
-        ({
-          id: `p${i}`,
-          name,
-          email: `${name.split(" ")[0]?.toLowerCase()}@acme.example`,
-        }) as never,
-    );
-    const m = meeting("m5", 22, {
-      attendees: ["Dana Ortiz", "Sam Lee", "stranger@globex.example", "Priya Shah", "Tom Okafor"],
-    });
-    const me = { name: "Jordan Avery", addresses: ["jordan@acme.example"] };
-    expect(guestFaces(m, people, me)).toEqual(["Dana Ortiz", "Sam Lee", "Priya Shah"]);
-    expect(
-      guestFaces(meeting("m6", 22, { attendees: ["stranger@globex.example"] }), people, me),
-    ).toEqual([]);
   });
 });

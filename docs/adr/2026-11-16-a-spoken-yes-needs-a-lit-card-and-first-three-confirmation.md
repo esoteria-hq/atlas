@@ -29,10 +29,9 @@ so a failed write starts nothing. Each card says whether its next spoken yes wil
 (`spoken_confirm`), which the desktop reads to ask without a round trip; the engine decides all
 the same.
 
-A desktop that sends no `lit` is the one switch, `SPOKEN_NEEDS_LIT`. While it was off, such a
-spoken decide worked as it did before this rule (no lit check, no confirm, no count). V7b turned it
-on once every desktop on main sent `lit`: a spoken approve or dismiss without one, as an older
-desktop sends it, needs a click.
+A desktop that sends no `lit` was first let through as before this rule (no lit check, no
+confirm, no count). V7b ended that once every desktop on main sent `lit`: a spoken approve or
+dismiss without one, as an older desktop sends it, needs a click.
 
 Counting on the desktop would split the rule between the capsule and the window and lose it on a
 restart. A separate confirm call would add a round trip and a second decision identity; the

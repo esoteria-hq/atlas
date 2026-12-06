@@ -114,7 +114,8 @@ def _shown(source: _Source, share: int, session: str, now: float) -> str:
     money = [line for line in money if int(line.split("|", 1)[0]) > shown]
     pointer = (
         f"[Cut here: {saved.chars:,} characters in all, {len(lines):,} lines. Read"
-        f" saved/{saved.name}.txt with offset {shown + 1} for the rest, or SearchFiles in it."
+        f" {saved_results.saved_path(saved.name)} with offset {shown + 1} for the rest, or"
+        " SearchFiles in it."
     )
     return "\n".join(
         [

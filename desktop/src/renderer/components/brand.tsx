@@ -4,9 +4,8 @@
 import lockup from "../assets/brand/lockup-small-light.svg";
 import mark from "../assets/brand/mark-small-light.svg";
 
-/** The Atlas mark, the tile alone, at `size` px. (The name stays Knot so every caller keeps
- * working.) */
-export function Knot({ size = 22 }: { size?: number; crop?: boolean }) {
+/** The Atlas mark, the tile alone, at `size` px. */
+export function AtlasMark({ size = 22 }: { size?: number }) {
   return (
     <img
       src={mark}

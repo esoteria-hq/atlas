@@ -84,17 +84,12 @@ export function MeetingPage() {
   const back = { label: "Back to Calendar", run: () => navigator.go("calendar") };
   if (read.isPending) {
     return (
-      <Page
-        title="Meeting"
-        icon="cal"
-        measure="read"
-        line={<AtlasLine text="Reading your calendar." />}
-      />
+      <Page title="Meeting" measure="read" line={<AtlasLine text="Reading your calendar." />} />
     );
   }
   if (read.isError && !view) {
     return (
-      <Page title="Meeting" icon="cal" measure="read">
+      <Page title="Meeting" measure="read">
         <ReadFailed
           what="this meeting"
           busy={read.isFetching}
@@ -107,7 +102,6 @@ export function MeetingPage() {
     return (
       <Page
         title="Not on your calendar"
-        icon="cal"
         measure="read"
         line={<AtlasLine text="Atlas can't find this meeting on the calendars it reads." />}
       >

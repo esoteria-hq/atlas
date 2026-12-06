@@ -32,17 +32,15 @@ export function useColumns(): [ref: (element: HTMLElement | null) => void, colum
   return [setElement, columns];
 }
 
-const UNKNOWN_COLUMNS = 4;
-
 export function useGridColumns(grid: RefObject<HTMLElement | null>): number {
-  const [columns, setColumns] = useState(UNKNOWN_COLUMNS);
+  const [columns, setColumns] = useState(COLUMNS_UNKNOWN);
   useEffect(() => {
     const el = grid.current;
     if (!el) return;
     const read = () => {
       const template = getComputedStyle(el).gridTemplateColumns;
       const n = template && template !== "none" ? template.trim().split(/\s+/).length : 0;
-      setColumns(n > 0 ? n : UNKNOWN_COLUMNS);
+      setColumns(n > 0 ? n : COLUMNS_UNKNOWN);
     };
     read();
     if (typeof ResizeObserver === "undefined") return;

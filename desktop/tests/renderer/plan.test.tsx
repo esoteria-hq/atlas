@@ -1,12 +1,12 @@
 // The Account's Plan in the window.
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PlanView } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, settingsTo, signIn } from "./open-main-window";
+import { wait } from "./open-session";
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 // Stripe's dates are Unix instants; in New York each falls after midnight UTC, so a UTC formatter
 // prints the next day.
 const ZONE = process.env.TZ;

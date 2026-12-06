@@ -25,17 +25,6 @@ export function guestWords(m: Meeting, people: readonly Person[], me: Me): strin
   return `${named.join(", ")}${others > 0 ? ` and ${others} ${others === 1 ? "other" : "others"}` : ""}`;
 }
 
-/** Up to three of its guests who have a Rolodex page, as the Calendar names them: their
- * faces lead the tile's foot. */
-export function guestFaces(m: Meeting, people: readonly Person[], me: Me): string[] {
-  return guestsOf(whoOf(m.attendees, people, me))
-    .known.slice(0, MOST_FACES)
-    .map((w) => w.name);
-}
-
-/** The most attendees' faces a start shows for a meeting. */
-export const MOST_FACES = 3;
-
 /** The brief's document, once it is one. */
 export const briefOf = (m: Meeting): string | null =>
   m.brief.state === "ready" && m.brief.documentId ? m.brief.documentId : null;

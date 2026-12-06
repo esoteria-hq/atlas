@@ -1,5 +1,8 @@
 // The sheet's clock and Tab's window.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readingMs } from "../../src/main/compose/capsule-words";
+import { HEARD_MS } from "../../src/main/compose/controller";
+import { LAST_MS } from "../../src/main/compose/reading-clock";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { drafted } from "./compose-card-press";
 import { composeHarness, draftedCard } from "./compose-harness";
@@ -24,21 +27,27 @@ describe("the answer's clock", () => {
 
   it("stops while the user reads, goes on after, and says its last five seconds", async () => {
     const compose = composeHarness();
+    const words = "Whether Thursday works.";
+    const readBefore = 1_000;
     await press(compose, "what is she asking?");
-    compose.engine.answer("Whether Thursday works.");
-    await vi.advanceTimersByTimeAsync(1_000);
+    compose.engine.answer(words);
+    await vi.advanceTimersByTimeAsync(readBefore);
     compose.controller.readingPressed(true);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(readingMs(words) * 10);
     const whileReading = answer(compose)?.kind;
     compose.controller.readingPressed(false);
-    await vi.advanceTimersByTimeAsync(2_200);
+    await vi.advanceTimersByTimeAsync(readingMs(words) - readBefore - LAST_MS - 1);
+    const notYet = answer(compose)?.closesAt;
+    await vi.advanceTimersByTimeAsync(1);
     const last = answer(compose)?.closesAt;
-    await vi.advanceTimersByTimeAsync(4_900);
+    const closesAt = Date.now() + LAST_MS;
+    await vi.advanceTimersByTimeAsync(LAST_MS - 1);
     const before = compose.capsule.view?.kind;
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(whileReading).toBe("answer");
-    expect(last).toBeTypeOf("number");
+    expect(notYet).toBeUndefined();
+    expect(last).toBe(closesAt);
     expect(before).toBe("answer");
     expect(compose.capsule.view).toEqual({ kind: "hidden" });
   });
@@ -94,9 +103,9 @@ describe("the heard line", () => {
     await settle();
     const final = compose.capsule.view;
     compose.engine.send("status_line.set", { text: "Reading the thread" });
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(HEARD_MS - 1);
     const early = compose.capsule.view;
-    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(released).toEqual({
       kind: "working",

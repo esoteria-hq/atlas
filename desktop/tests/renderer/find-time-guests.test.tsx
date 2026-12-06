@@ -28,9 +28,7 @@ async function findATime(engine: FakeEngine, ...guests: string[]) {
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
   for (const guest of guests) {
-    await user.click(find.getByRole("textbox", { name: "Guests" }));
-    await user.paste(guest);
-    await user.keyboard("{Enter}");
+    await user.type(find.getByRole("textbox", { name: "Guests" }), `${guest}{Enter}`);
   }
   return find;
 }
@@ -160,8 +158,7 @@ it("searches the Rolodex as the user types who, and adds the person they pick by
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
   expect(await find.findByRole("button", { name: "Adam Price" })).toBeInTheDocument();
 
-  await user.click(find.getByRole("textbox", { name: "Guests" }));
-  await user.paste("rowa");
+  await user.type(find.getByRole("textbox", { name: "Guests" }), "rowa");
 
   const rowan = await find.findByRole("button", { name: "Rowan Holland" });
   expect(find.queryByRole("button", { name: "Adam Price" })).toBeNull();
@@ -197,9 +194,7 @@ it("adds the person part of an address finds on Enter, and a whole address as ty
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
   await find.findByRole("button", { name: "Nina Patel" });
   for (const typed of ["nina@fab", "raj@fabrikam.com"]) {
-    await user.click(find.getByRole("textbox", { name: "Guests" }));
-    await user.paste(typed);
-    await user.keyboard("{Enter}");
+    await user.type(find.getByRole("textbox", { name: "Guests" }), `${typed}{Enter}`);
   }
 
   expect(await find.findByRole("button", { name: "Remove Nina Patel" })).toBeInTheDocument();
@@ -261,9 +256,7 @@ it("adds the Rolodex's best match on Enter, waiting for the Rolodex when it hasn
   const find = within(await screen.findByRole("region", { name: "Find a time" }));
   const answer = engine.rolodexPages.holdAnswers();
 
-  await user.click(find.getByRole("textbox", { name: "Guests" }));
-  await user.paste("rowa");
-  await user.keyboard("{Enter}");
+  await user.type(find.getByRole("textbox", { name: "Guests" }), "rowa{Enter}");
   answer();
 
   expect(await find.findByRole("button", { name: "Remove Rowan Holland" })).toBeInTheDocument();
