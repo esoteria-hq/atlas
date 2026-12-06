@@ -21,8 +21,13 @@ async function press(compose: Harness, words: string): Promise<void> {
 }
 
 const questions: AskedQuestion[] = [
-  { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
-] as AskedQuestion[];
+  {
+    question: "Which day?",
+    options: ["Monday", "Tuesday"],
+    answer_kind: "choice",
+    presentation: "question",
+  },
+];
 
 /** What stands before the follow-up press: an answer, a waiting card or questions. */
 const STANDING = {
