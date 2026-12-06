@@ -89,7 +89,7 @@ One history format and three transports (the Responses API's, the Messages API's
   `config.yaml`; `claude_subscription.chosen(database)` reads both, at each run and each call;
   docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md). Every
   run's turn, whatever its kind, takes `claude_subscription.turns` at `loop.run_turns` in place of
-  `_turns` (`loop.on_claude`: all but a Rerun's replay and a Subagent type on a model of its own),
+  `_turns` (`loop.on_subscription`: all but a Rerun's replay and a Subagent type on a model of its own),
   keeping `spoken` and the agent's task events. Before each session the history is compressed when
   due (`loop.compress_due`); once the quantum's steps are spent (Claude's `max_turns`), the run
   makes the loop's closing call (`loop.wrap_up`). It starts `claude_turns` only when the Agent SDK (the

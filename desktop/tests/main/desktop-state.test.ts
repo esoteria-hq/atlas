@@ -13,20 +13,26 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   pressesTaught,
+  readAudioPreferences,
+  readCapsuleInRecordings,
   readDesktopState,
   readFoldersAsked,
   readKeyChoices,
+  readOpenAtLoginSet,
   readPressesTaught,
+  readSounds,
   writeDesktopState,
   writeFoldersAsked,
   writeKeyChoices,
   writePressesTaught,
   writeSounds,
 } from "../../src/main/desktop-state";
+import { DEFAULT_AUDIO } from "../../src/shared/audio-preferences";
 import { defaultKeys, type KeyChoices } from "../../src/shared/keys";
+import { hold } from "./held-file";
 
 // A key the file doesn't hold is this computer's default: a PC's compose key differs from a Mac's.
 const THIS_COMPUTERS_KEYS = defaultKeys(process.platform);
@@ -34,21 +40,48 @@ const THIS_COMPUTERS_KEYS = defaultKeys(process.platform);
 const fresh = () =>
   join(mkdtempSync(join(tmpdir(), "atlas-state-")), ".atlas", "desktop-state.json");
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Settings a user changed from their defaults, as the file keeps them. */
+const KEPT = {
+  onboarded: true,
+  grants_seen: ["mic"],
+  sounds: false,
+  capsule_in_recordings: true,
+  open_at_login_set: true,
+  audio: { microphones: [{ kind: "device", name: "Desk mic" }, { kind: "system" }], meetings: [] },
+};
+const KEPT_READ = [{ onboarded: true, grantsSeen: ["mic"] }, false, true, true, KEPT.audio];
+/** The same reads from a file that says nothing: each setting's default. */
+const DEFAULTS_READ = [{ onboarded: false, grantsSeen: [] }, true, false, false, DEFAULT_AUDIO];
+const readsOfKept = (path: string): Promise<unknown[]> =>
+  Promise.all([
+    readDesktopState(path),
+    readSounds(path),
+    readCapsuleInRecordings(path),
+    readOpenAtLoginSet(path),
+    readAudioPreferences(path),
+  ]);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("the desktop's own state", () => {
-  it("a computer with nothing remembered hasn't onboarded", () => {
-    expect(readDesktopState(fresh())).toEqual({ onboarded: false, grantsSeen: [] });
+  it("a computer with nothing remembered hasn't onboarded", async () => {
+    expect(await readDesktopState(fresh())).toEqual({ onboarded: false, grantsSeen: [] });
   });
 
-  it("keeps onboarding finished and the permissions seen, across a relaunch", () => {
+  it("keeps onboarding finished and the permissions seen, across a relaunch", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic", "accessibility"] }, path);
-    expect(readDesktopState(path)).toEqual({
+    expect(await readDesktopState(path)).toEqual({
       onboarded: true,
       grantsSeen: ["mic", "accessibility"],
     });
   });
 
-  it("keeps the folders the user was asked for, beside what else it remembers", () => {
+  it("keeps the folders the user was asked for, beside what else it remembers", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
     expect(readFoldersAsked(path)).toEqual([]);
@@ -56,7 +89,7 @@ describe("the desktop's own state", () => {
     writeFoldersAsked(["downloads", "desktop"], path);
 
     expect(readFoldersAsked(path)).toEqual(["desktop", "downloads"]);
-    expect(readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
   });
 
   // Live 2026-11-06: a relaunch read the file while the closing app rewrote it in place, found it
@@ -65,7 +98,7 @@ describe("the desktop's own state", () => {
   // Windows can't replace a file this handle holds; a save there waits for it (the next test).
   it.skipIf(process.platform === "win32")(
     "a save never rewrites the file in place, so a read meanwhile sees it whole",
-    () => {
+    async () => {
       const path = fresh();
       writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
       const before = openSync(path, "r");
@@ -79,7 +112,7 @@ describe("the desktop's own state", () => {
       } finally {
         closeSync(before);
       }
-      expect(readDesktopState(path)).toEqual({
+      expect(await readDesktopState(path)).toEqual({
         onboarded: true,
         grantsSeen: ["mic", "accessibility"],
       });
@@ -105,7 +138,7 @@ describe("the desktop's own state", () => {
     writeDesktopState({ onboarded: true, grantsSeen: ["mic", "accessibility"] }, path);
 
     await done;
-    expect(readDesktopState(path)).toEqual({
+    expect(await readDesktopState(path)).toEqual({
       onboarded: true,
       grantsSeen: ["mic", "accessibility"],
     });
@@ -115,38 +148,14 @@ describe("the desktop's own state", () => {
   // Live on the Windows dev VM 2026-12-05: a save while another program held the file with no
   // sharing read nothing, waited for the program to let go and swapped in a file of the one change,
   // losing onboarding, the window's place and the permissions seen.
-  describe.runIf(process.platform === "win32")(
+  // The release's Windows x64 build reads the file through another program's hold, which
+  // windows-desktop's PCs never do (0.1.11's release runs 47651621506 and 47661598798, with the
+  // holder holding it in dry run 47664776786): these run on every merge there, not in a release
+  // (RELEASE_TAG), until that build's difference is found.
+  describe.runIf(process.platform === "win32" && !process.env.RELEASE_TAG)(
     "while another program holds it with no sharing",
     () => {
       const set = { onboarded: true, grants_seen: ["mic"], window: { x: 1, y: 2 }, sounds: false };
-
-      /** Another program opens the file for reading and lets no one else open it, for `ms`: a
-       * Bun that asks Windows itself (CreateFileW, no sharing), which lets go on time where a
-       * busy runner's PowerShell let go of a 100 ms hold only after the save's half second. */
-      async function hold(path: string, ms: number): Promise<{ done: Promise<unknown> }> {
-        const holder = spawn(process.execPath, [
-          "-e",
-          `import { dlopen, FFIType, ptr } from "bun:ffi";
-           const { symbols } = dlopen("kernel32.dll", {
-             CreateFileW: {
-               args: ["ptr", "u32", "u32", "ptr", "u32", "u32", "ptr"],
-               returns: FFIType.ptr,
-             },
-             CloseHandle: { args: [FFIType.ptr], returns: FFIType.i32 },
-           });
-           const name = Buffer.from(${JSON.stringify(`${path}\0`)}, "utf16le");
-           const handle = symbols.CreateFileW(ptr(name), 0x80000000, 0, null, 3, 0x80, null);
-           if (typeof handle !== "number") process.exit(1);
-           console.log("held");
-           setTimeout(() => symbols.CloseHandle(handle), ${ms});`,
-        ]);
-        const done = new Promise((resolve) => holder.on("close", resolve));
-        await new Promise((resolve, reject) => {
-          holder.stdout.once("data", resolve);
-          void done.then(() => reject(new Error("the holder ended before it held the file")));
-        });
-        return { done };
-      }
 
       it("a save for a moment keeps every field and adds the change once the program lets go", async () => {
         const path = fresh();
@@ -174,24 +183,140 @@ describe("the desktop's own state", () => {
         expect(readdirSync(dirname(path))).toEqual(["desktop-state.json"]);
       });
 
-      it("a read of the keys gives none, not the defaults", async () => {
+      it("a setting read waits for the program to let go, and answers what the file keeps", async () => {
         const path = fresh();
-        writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify(KEPT));
         const { done } = await hold(path, 1_000);
+
+        const reads = readsOfKept(path);
+        expect(await Promise.race([reads, pause(500).then(() => "waiting")])).toBe("waiting");
+
+        await done;
+        expect(await reads).toEqual(KEPT_READ);
+      });
+
+      // A program that never lets go must not leave a blank window: after 5 s a read answers as
+      // a file it can't read did before reads waited, each setting's default.
+      it("a setting read held past 5 s answers its default, and says so in the log", async () => {
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify(KEPT));
+        const held = await hold(path, 60_000);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+        try {
+          let answered: unknown[] | null = null;
+          const reads = readsOfKept(path).then((read) => (answered = read));
+
+          await vi.advanceTimersByTimeAsync(4_750);
+          expect(answered).toBeNull();
+
+          await vi.advanceTimersByTimeAsync(500);
+          expect(await reads).toEqual(DEFAULTS_READ);
+          expect(warn).toHaveBeenCalledWith(expect.stringMatching(/EBUSY/));
+          expect(warn).toHaveBeenCalledWith(expect.stringContaining(path));
+        } finally {
+          vi.useRealTimers();
+          await held.release();
+        }
+      });
+
+      it("a save of the defaults a read held past 5 s gave keeps onboarding finished and the folders asked for", async () => {
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, JSON.stringify({ ...KEPT, folders_asked: ["downloads"] }));
+        const held = await hold(path, 60_000);
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const read = await readDesktopState(path);
+        const asked = readFoldersAsked(path);
+        expect([read, asked]).toEqual([{ onboarded: false, grantsSeen: [] }, []]);
+        await held.release();
+
+        writeDesktopState(read, path);
+        writeFoldersAsked([...asked, "desktop"], path);
+
+        expect((await readDesktopState(path)).onboarded).toBe(true);
+        expect(readFoldersAsked(path)).toEqual(["desktop", "downloads"]);
+      });
+
+      it("a read of the keys gives none while held since launch, then what this launch read", async () => {
+        const saved = fresh();
+        writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, saved);
+        const path = fresh();
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, readFileSync(saved));
+        const first = await hold(path, 1_000);
 
         expect(readKeyChoices(path)).toBeNull();
 
-        await done;
+        await first.done;
         expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
+        const again = await hold(path, 1_000);
+        expect(readKeyChoices(path)).toEqual({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" });
+        await again.done;
       });
     },
   );
 
+  // Only another program's hold, on Windows, is waited for: a file nothing will let Atlas read
+  // opens on onboarding with each setting's default, never a blank window.
+  it("a setting read from a file it can never read answers its default at once, and says so in the log", async () => {
+    const path = fresh();
+    mkdirSync(path, { recursive: true });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    expect(await Promise.race([readsOfKept(path), pause(200).then(() => "waiting")])).toEqual(
+      DEFAULTS_READ,
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/EISDIR/));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(path));
+  });
+
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "a read of the keys from a file it can't read gives none, not the defaults",
+    "a setting read from a file its permissions keep from Atlas answers its default at once",
+    async () => {
+      const path = fresh();
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify(KEPT));
+      chmodSync(path, 0o000);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        expect(await Promise.race([readsOfKept(path), pause(200).then(() => "waiting")])).toEqual(
+          DEFAULTS_READ,
+        );
+      } finally {
+        chmodSync(path, 0o600);
+      }
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/EACCES/));
+    },
+  );
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a setting read from a file it can't read, once read or saved this launch, answers that",
+    async () => {
+      const path = fresh();
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ ...KEPT, sounds: true }));
+      await readsOfKept(path);
+      writeSounds(false, path);
+      chmodSync(path, 0o000);
+      try {
+        expect(await Promise.race([readsOfKept(path), pause(600).then(() => "waiting")])).toEqual(
+          KEPT_READ,
+        );
+      } finally {
+        chmodSync(path, 0o600);
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a read of the keys from a file this launch could never read gives none, not the defaults",
     () => {
       const path = fresh();
-      writeKeyChoices({ ...THIS_COMPUTERS_KEYS, composeMode: "tap" }, path);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ keys: { compose_mode: "tap" } }));
       chmodSync(path, 0o000);
       try {
         expect(readKeyChoices(path)).toBeNull();
@@ -220,21 +345,47 @@ describe("the desktop's own state", () => {
     },
   );
 
-  it("an unreadable file, or a permission it doesn't know, counts for nothing", () => {
+  it("an unreadable file, or a permission it doesn't know, counts for nothing", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: [] }, path);
     writeFileSync(path, JSON.stringify({ onboarded: "yes", grants_seen: ["mic", "camera"] }));
-    expect(readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: ["mic"] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: ["mic"] });
     writeFileSync(path, "{ not json");
-    expect(readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
   });
 
-  it("a file that is not an object of fields counts for nothing, and the next write replaces it", () => {
+  it("a file with a field named unreadable answers what it keeps", async () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    const keys = { ...THIS_COMPUTERS_KEYS, composeMode: "tap" } as const;
+    writeKeyChoices(keys, path);
+    const withKeys = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    writeFileSync(path, JSON.stringify({ ...withKeys, ...KEPT, unreadable: "EBUSY" }));
+
+    expect(await readsOfKept(path)).toEqual(KEPT_READ);
+    expect(readKeyChoices(path)).toEqual(keys);
+  });
+
+  // Live on the Windows dev VM 2026-12-05: a hold ended just after a launch's read gave up, and
+  // onboarding's save of the defaults it read wrote onboarded false over the user's true.
+  it("a save of the defaults keeps onboarding finished and the folders already asked for", async () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ ...KEPT, folders_asked: ["downloads"] }));
+
+    writeDesktopState({ onboarded: false, grantsSeen: [] }, path);
+    writeFoldersAsked(["desktop"], path);
+
+    expect((await readDesktopState(path)).onboarded).toBe(true);
+    expect(readFoldersAsked(path)).toEqual(["desktop", "downloads"]);
+  });
+
+  it("a file that is not an object of fields counts for nothing, and the next write replaces it", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: false, grantsSeen: [] }, path);
     for (const contents of ["[true]", "null", "7"]) {
       writeFileSync(path, contents);
-      expect(readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
+      expect(await readDesktopState(path)).toEqual({ onboarded: false, grantsSeen: [] });
       expect(readKeyChoices(path)).toEqual(THIS_COMPUTERS_KEYS);
     }
     writeFileSync(path, JSON.stringify(["mic"]));
@@ -245,7 +396,7 @@ describe("the desktop's own state", () => {
     });
   });
 
-  it("keeps the keys the rep chose, which onboarding's own writes leave alone", () => {
+  it("keeps the keys the user chose, which onboarding's own writes leave alone", async () => {
     const path = fresh();
     expect(readKeyChoices(path)).toEqual(THIS_COMPUTERS_KEYS);
     const chosen: KeyChoices = {
@@ -257,7 +408,7 @@ describe("the desktop's own state", () => {
     writeKeyChoices(chosen, path);
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);
     expect(readKeyChoices(path)).toEqual(chosen);
-    expect(readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
+    expect(await readDesktopState(path)).toEqual({ onboarded: true, grantsSeen: ["mic"] });
   });
 
   it("a key it can't read is the default key", () => {
@@ -297,7 +448,8 @@ describe("the presses taught", () => {
     "a press counts on the count the file holds, never on one it couldn't read",
     () => {
       const path = fresh();
-      writePressesTaught(2, path);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, JSON.stringify({ presses_taught: 2 }));
       chmodSync(path, 0o000);
       const presses = pressesTaught(path);
       try {

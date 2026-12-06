@@ -43,6 +43,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         job_id: JOB,
         prompt: "Here it is again",
         attachments: [{ name: "escape.log", data: base64("Again\n"), image: false }],
+        mode: "queue",
       });
       await until(() => ended.length === 2);
 
@@ -75,6 +76,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         job_id: JOB,
         prompt: "Here is the log",
         attachments: [{ name: "escape.log", data: base64("TypeError\n"), image: false }],
+        mode: "queue",
       });
       await until(() => ended.length === 2);
 
@@ -133,7 +135,11 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
       await runner.handlers["coding.start"]({
         ...START,
         agent: "atlas",
-        relay: { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "t" },
+        relay: {
+          base_url: "https://atlas.example.com/model-relay/dana/v1",
+          token: "t",
+          wire: "responses",
+        },
       });
       await until(() => ended.length === 1);
 
@@ -149,8 +155,7 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
     },
   );
 
-  // Codex starts in macOS's /bin/zsh, which CI's Linux hasn't.
-  it.runIf(process.platform === "darwin")(
+  it.runIf(STANDS_IN_FOR_A_MAC)(
     "reach the user's Codex as its repository's skills, which git leaves out",
     async () => {
       const { home, scratch, runner, ended } = mac();

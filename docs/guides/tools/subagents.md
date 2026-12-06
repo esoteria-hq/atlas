@@ -2,8 +2,7 @@
 
 The Subagent tools (Task, CheckSubagent, MessageSubagent, StopSubagent), Subagent types and their tools, reports, and the Task-local to-do list. Moved from `atlas/tools/AGENTS.md`.
 
-- `Task`, `CheckSubagent`, `MessageSubagent` and `StopSubagent` are the Subagent tools.
-  `Task`
+- `Task`, `CheckSubagent`, `MessageSubagent` and `StopSubagent` are the Subagent tools. `Task`
   takes `description` (a short title, shown in the Task panel), a self-contained `prompt`,
   `subagent_type`, and optionally `resume`, `run_in_background` and `file_attachments`, with
   Atlas's own `readonly`, `video_url` and `at` beside them. Its description lists the types a

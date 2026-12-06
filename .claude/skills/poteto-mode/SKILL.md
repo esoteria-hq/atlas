@@ -86,7 +86,7 @@ follow it.
 
 Read a principle's file in full before you apply it, and in your reply name the principle and the
 choice it changed. Each is the `principle-<name>` skill in `.claude/skills/`, unless the entry
-names another home.
+names another home or says its line is the principle.
 
 **Core**
 
@@ -104,8 +104,9 @@ names another home.
   no throwaway compatibility code.
 - **experience-first**: product, UX or scope tradeoffs. The user's delight over the developer's
   convenience.
-- **exhaust-the-design-space**: a new interaction or architecture with no precedent. Two or three
-  prototypes, compared.
+- **exhaust-the-design-space**: a new interaction or architecture with no precedent, or a choice
+  that rests on feel. Two or three throwaway prototypes side by side behind one switcher (the
+  Prototype playbook), compared before you commit. No file of its own: this line is the principle.
 - **build-the-lever**: any non-trivial work. Build the script or tool that does or proves it.
 
 **Architecture**
@@ -116,7 +117,8 @@ names another home.
 - **type-system-discipline**: designing types or signatures. Illegal states unrepresentable.
 - **Running twice ends the same as running once**: steps that retry or restart.
 - **migrate-callers-then-delete-legacy-apis**: a new internal API with old callers. Move them and
-  delete the old one in the same change.
+  delete the old one in the same change, with tests moved to the new contract. No file of its
+  own: this line is the principle.
 - **Separate shared state before locking it**: two workers might write one thing.
 
 **Verification**
@@ -130,7 +132,8 @@ names another home.
 
 **Delegation**
 
-- **guard-the-context-window**: context filling up. Bulk work to subagents, summaries back.
+- **guard-the-context-window**: context filling up. Bulk work to subagents, summaries back. No
+  file of its own: this line is the principle.
 - **never-block-on-the-human**: tempted to ask "should I?" on reversible work. Do it, then show it.
 
 **Lessons**

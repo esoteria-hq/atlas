@@ -12,8 +12,9 @@
 //   glass      `backdrop-*` blur only on what floats (pinned files)
 //   type       every font-family named in the renderer's CSS is Plus Jakarta Sans or the system mono
 //   words      no em dash and no emoji in a string or JSX text in the renderer
-//   files      each brand image the app ships equals the brand kit's file (sha256 in
-//              scripts/brand-kit.json; with --kit <brand-assets folder>, the kit is read too)
+//   files      each brand image the app ships equals the brand kit's file, or the file the
+//              script it names drew (sha256 in scripts/brand-kit.json; with --kit
+//              <brand-assets folder>, the kit is read too)
 //   rail       the rail's head draws the lockup and never sets "Atlas" as text
 //   contrast   the faintest text (ink-3) holds 4.5:1 on every fill it is drawn on
 //
@@ -88,8 +89,12 @@ const MEANING = {
     // A brief Atlas is drafting, on the day rail and the meeting's brief tab.
     ["renderer/app/calendar/DayRail.tsx", 1],
     ["renderer/app/meeting/BriefTab.tsx", 1],
-    // A list column Atlas is filling in.
-    ["renderer/app/work/board/ListView.tsx", 1],
+    // A list column Atlas is filling in: its line and its words.
+    ["renderer/app/work/board/ListView.tsx", 2],
+    // The same column's words on its list's tile.
+    ["renderer/app/work/board/FilledListTile.tsx", 1],
+    // A run Atlas is on, on an area's page and its card on the Work page: its pill and its bar.
+    ["renderer/app/work/board/RunningBar.tsx", 4],
     // A piece Atlas is making.
     ["renderer/app/make/MakingTile.tsx", 1],
     // What a step waits on while Atlas works.
@@ -137,7 +142,13 @@ const MEANING = {
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
-    // Disconnect, the key that stops Atlas reading an app (red in the developer's design):
+    // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
+    // Work design (spec story 20: which deals are moving and which have gone quiet).
+    ["renderer/app/work/board/DealsTable.tsx", 2],
+    // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
+    // the developer's approved Work design (spec story 24: whose move it is).
+    ["renderer/app/work/board/OpenTable.tsx", 2],
+    // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
     // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the
@@ -345,6 +356,11 @@ function checkFiles() {
       if (!existsSync(source)) fail("files", from, "not in the kit");
       else if (sha(source) !== sha256) fail("files", from, "the kit's file changed: sync it");
     }
+  }
+  for (const [shipped, { made, sha256 }] of Object.entries(manifest.own ?? {})) {
+    const path = join(desktop, shipped);
+    if (!existsSync(path)) fail("files", shipped, "missing");
+    else if (sha(path) !== sha256) fail("files", shipped, `is not what ${made} draws: run it`);
   }
   // Every image in the brand folder is listed, so nothing drawn by hand gets in.
   const brand = join(renderer, "assets/brand");

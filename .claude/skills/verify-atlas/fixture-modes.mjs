@@ -12,6 +12,7 @@ export const FIXTURES = {
   "built-in": "built-in-engine.py",
   "own-slack": "own-slack-engine.py",
   "hosted-mcp": "hosted-mcp-engine.py",
+  "money-apps": "money-apps-engine.py",
   productivity: "productivity-engine.py",
   "first-discovery": "first-discovery-engine.py",
   rolodex: "rolodex-engine.py",

@@ -1,7 +1,9 @@
 """A saved routine's run gets chat's tools, loaded the same way, minus the ones that need the
 user there at that moment, proposing a rule, reading a chat's work to repeat it and changing
 Rolodex pages, plus its own run controls; no routine is narrowed to the tools or accounts it
-listed when it was saved."""
+listed when it was saved
+(docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md,
+docs/adr/2026-10-29-routine-runs-get-chats-tools.md)."""
 
 from contextlib import closing
 from typing import Any

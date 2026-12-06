@@ -52,8 +52,8 @@ has none. It is lit
 exactly while the engine says a step on the cloud computer runs (`status_line.set`'s
 `on_cloud_computer`, kept on the reply as `onCloudComputer`, and `inflight.on_cloud_computer`
 after a reload mid-run): Atlas's own screen step or a hand-off to a computerUse helper, whatever
-words Atlas set on the Status line (`isComputerUseActive`, from the agent's running
-computerUse helpers, not its status words) and for 2.5 s after (`computer-active-hold`), its description then
+words Atlas set on the Status line (`cloudComputerUse`, from the agent's running
+computerUse helpers, not its status words) and for 2.5 s after (`LIT_AFTER_MS`), its description then
 "Atlas is using its cloud computer right now"; once lit, the chat counts as having used the
 computer, so the entry shows from a chat's first message. A
 click opens the Screen, or hides it while shown (`aria-expanded`); it only watches. The reply

@@ -58,6 +58,7 @@ _LEVELS: dict[Effort, str] = {
     "xhigh": "high",
     "max": "high",
 }
+# Gemini signs a reply's first function call (else its words) and needs that signature back.
 SIGNATURE = "thought_signature"
 # What Google takes in place of a signature on a call it didn't make.
 _UNSIGNED = "skip_thought_signature_validator"

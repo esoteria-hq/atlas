@@ -14,8 +14,7 @@ What the harness gives the action decision, and Auto Review's side call: its pro
   decision reads is the context's `run` (`store.run_kind.Run`, built from the task), never the
   task's trigger, toolset or parent read again.
 
-- **Auto Review** (`auto_review.py`, `docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`):
-  `auto_review.check(reviewer, action, excerpt, rules, *,
+- **Auto Review** (`auto_review.py`, `docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`): `auto_review.check(reviewer, action, excerpt, rules, *,
   invoked_skills=(), firing_routine=None) -> Verdict | ReviewFailed` is one side call with the
   reviewer prompt (`auto_review_prompt.txt`; the firing
   routine carries no provenance, as every routine save is reviewed when made; edit it only to
@@ -46,7 +45,7 @@ What the harness gives the action decision, and Auto Review's side call: its pro
   `paused_by_rule`, as on a BLOCK the reviewer made by that rule; a
   proposed allow rule comes only with a BLOCK not made by an Ask first rule, and names the saved
   Allow rule it rewords (`proposed_allow_rule_replaces`) only when it keeps that rule's
-  words in order and adds to them (`isInsertionOnlyRuleEdit`); applied rules are the
+  words in order and adds to them (`_only_adds_to`); applied rules are the
   `matched_allow_instruction` and `matched_block_instruction` the reviewer copied, only when they
   are the user's own sentences; and `action_description` says what a blocked call does. It gets one try of 15 seconds, then `ReviewFailed`, which
   the caller turns into a card. It runs on models.yaml `llm.reviewer` (`config.reviewer_model()`,

@@ -127,7 +127,7 @@ Across the engine:
   transaction, work Atlas started itself adding an item that cites a source an open item already
   cites (the same kind, account and id, the sources its run was started by included) adds nothing,
   and the write is refused with that item's block to write onto, unless it names the item in
-  `separate_from` (`open_items.add`, `_sharing`, `tools.open_items._found_first`). People never
+  `separate_from` (`open_items.add`, `_sharing`, `tools.second_items.found_first`). People never
   match; a source naming a whole account or Mac (`observations.WHOLE_CONNECTION`), an item the run
   already wrote and a distinct observed promise's conversation never stop an add, and the user's own
   work adds as before. `OPEN_ITEMS.md` and `CLOSED_ITEMS.md` in `memories/` are every

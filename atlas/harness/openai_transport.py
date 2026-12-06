@@ -83,6 +83,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Reasoning counts against max_output_tokens, so each call gets this room beyond its answer.
 REASONING_HEADROOM_TOKENS = 16_000
 
 

@@ -81,8 +81,8 @@ export function installerInclude({ version, commit }) {
     \${if} $0 != "0"
       MessageBox MB_OK|MB_ICONEXCLAMATION "Atlas's engine couldn't be removed, so it still starts when you sign in. Atlas itself is removed. To remove the engine, run this in PowerShell:$\\n$\\n${ENGINE_UNINSTALL}" /SD IDOK
     \${endIf}
-    DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "electron.app.\${PRODUCT_NAME}"
-    DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "electron.app.\${PRODUCT_NAME}"
+    DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "\${APP_ID}"
+    DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "\${APP_ID}"
     RMDir /r "$APPDATA\\\${APP_PACKAGE_NAME}"
     RMDir /r "$LOCALAPPDATA\\\${APP_PACKAGE_NAME}-updater"
   \${endIf}

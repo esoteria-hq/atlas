@@ -143,8 +143,7 @@ Observations all point at that run; runs of one routine still never overlap (`ro
 and a run a change started begins no sooner than `routines.RUNS_APART_SECONDS` (5 minutes) after
 the routine's run before it started (`routines.too_soon`).
 A routine is four fields: name, instruction, trigger (a schedule with the public pages and feeds
-it watches, a one-off time, an app event, or GitHub's events) and an optional end date;
-its inherited limits never enter
+it watches, a one-off time, an app event, or GitHub's events) and an optional end date; its inherited limits never enter
 task authority (the Task note's `inherited_scope` carries them). Its tools are never narrowed to what it
 listed (docs/adr/2026-10-29-routine-runs-get-chats-tools.md): a saved routine's run uses the
 `routine` toolset (chat's, less `toolsets.NEEDS_THE_USER_THERE` and `ReadRoutineSource`, with its run
@@ -174,8 +173,7 @@ instruction (`UpdateRoutine`). Instruction edits reset memory, timing/title edit
 
 ## Automatic routines (2026-10-13)
 
-See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`.
-`UpdateRoutine`'s create with a `goal`
+See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`. `UpdateRoutine`'s create with a `goal`
 (`routine_scheduling`) saves goal-bounded future work from chat, Compose, routines, events and
 narrowed subagents; outside the user's own conversations every create needs one. The gate before
 acting and ownership fences still apply; model arguments cannot select an authority source. A

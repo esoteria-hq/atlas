@@ -1,4 +1,13 @@
-"""Settings › What Atlas brings you over /ws: the user's one place for what Atlas brings them."""
+"""Settings › What Atlas brings you over /ws (ws.HANDLERS takes them from BRINGING_ANSWERS): the
+user's one place for what Atlas brings them unasked (.scratch/proactivity-lessons/spec.md, The
+page). Each part saves through the code the user's word in chat goes through: the level and the
+hours and number as config.yaml lines (`SetWritingFirst`'s `writing_first.write`), the standing
+checks in HEARTBEAT.md (`UpdateStandingChecks`' `add_check`; a work area's Tune is its check),
+and a lesson's Remove, Correct and Undo through LESSONS.md's one writer, by the page. Lines are
+stored about "the user" and shown said to them (`addressing.as_you`); the user's words for a line
+are read back from the second person (`in_its_voice`). The Preferences are only read here: What
+Atlas knows changes them. Every change answers the whole page; one Atlas doesn't take is refused
+with why, in the page's words."""
 
 from __future__ import annotations
 
@@ -18,6 +27,7 @@ from atlas.api.contracts.bringing import (
     BringingSetWritingFirstParams,
     BringingUndoParams,
     LessonChange,
+    StandingCheck,
     WeekNumbers,
     WritingHours,
 )
@@ -96,14 +106,14 @@ async def set_writing_first(
 
 async def add_check(connection: RpcConnection, params: BringingCheckParams) -> BringingPage:
     try:
-        standing_checks.add_check(params.check)
+        standing_checks.add_check(params.check, params.area)
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     return _page(connection)
 
 
 async def remove_check(connection: RpcConnection, params: BringingCheckParams) -> BringingPage:
-    heartbeat_file.remove(params.check)
+    heartbeat_file.remove(params.check, params.area)
     return _page(connection)
 
 
@@ -161,7 +171,9 @@ def _page(connection: RpcConnection) -> BringingPage:
         else WritingHours(start=f"{hours.start:%H:%M}", end=f"{hours.end:%H:%M}"),
         notifications_a_day=saved.notifications_a_day,
         default_notifications_a_day=bringing.default_notifications_a_day(),
-        standing_checks=heartbeat_file.checks(),
+        standing_checks=[
+            StandingCheck(check=each.words, area=each.area) for each in heartbeat_file.kept()
+        ],
         preferences=_preferences(),
         lessons=_lessons(now.date()),
         week=_week(connection, now),

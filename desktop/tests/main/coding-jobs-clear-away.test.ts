@@ -67,7 +67,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(existsSync(side)).toBe(false);
 
       const read = await again.handlers["coding.transcript"]({ job_id: JOB });
-      await again.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+      await again.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix mobile too",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       expect(read.job_id).toBe(JOB);
@@ -154,7 +158,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       await again.clearAway();
       expect(existsSync(side)).toBe(false);
 
-      await again.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+      await again.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix mobile too",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       expect(ended[1]).toMatchObject({ state: "done", branch: "feature/renamed" });

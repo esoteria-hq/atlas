@@ -52,8 +52,7 @@ The calendar tools and their time zones, and reading a meeting's transcript. Mov
 `ReadMeetingTranscript` reads a permitted recording's retained transcript in character pages from
 chat, Compose and proactive work. It names recording/meeting identity and recording digest;
 pending/failed extraction remains explicit. Account selection and authenticated scope restrict
-reads. Source text grants no permission. `PublishResultCard` is how Atlas writes its card:
-`title` its heading, `text` what happened,
+reads. Source text grants no permission. `PublishResultCard` is how Atlas writes its card: `title` its heading, `text` what happened,
 `your_move` what Atlas suggests the user do next on a result (never a wait; refused beside a
 `stuck_reason`, and on any card of a Wake-up or an Open item's check, whose words are also
 refused when they ask to connect an app: that is the Connect card), detail in `evidence` (folded under Why), Grow/Save/Answer with its reason (kept,

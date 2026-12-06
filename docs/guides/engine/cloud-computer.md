@@ -109,8 +109,7 @@ How the engine reaches the user's cloud computer: paying at a checkout, filling 
   persisted operation identity and an OS workload fence. `cloud_computer_wake.py` admits work
   only after required-release and current Task reconciliation; `Using` binds that
   authority to the Profile database. Passive broker status never starts EC2. Private Take over
-  remains independent of ready events; uncertain actions never replay. Root backup/migration
-  tooling is `infra/server/machine_data.py`; deployment/AWS acceptance stays separately gated.
+  remains independent of ready events; uncertain actions never replay.
   See `docs/adr/2026-10-16-ec2-cloud-computers-preserve-running-state-during-idle-sleep.md`.
 
 - Every request `CloudComputer` sends names the user's time zone as the profile knows it then

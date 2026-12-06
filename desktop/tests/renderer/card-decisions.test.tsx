@@ -40,6 +40,7 @@ it("a suggestion's Add routine waits five seconds with Undo; Undo keeps the sugg
   engine.work.suggestions = [
     {
       id: "deals-gone-cold",
+      area: "sales",
       name: "Deals gone cold",
       what: "finds the open deals whose people went quiet",
       cadence: "every Monday at 9 am",

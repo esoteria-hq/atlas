@@ -125,7 +125,14 @@ export function seedRolodexPages(engine: FakeEngine): void {
         company: acme.path,
         company_name: acme.name,
         deal: pilot,
-        open_deal: { amount: 48000, currency: "USD" },
+        open_deal: {
+          name: pilot.name,
+          amount: 48000,
+          currency: "USD",
+          stage: pilot.stage,
+          close: pilot.close,
+          last_touch: daysAgo(2),
+        },
         people: [priya],
       }),
       {

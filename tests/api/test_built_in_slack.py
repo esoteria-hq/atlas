@@ -34,7 +34,7 @@ from tests.fakes.key_file import hold_clients
 type Json = dict[str, Any]
 
 SOCKET = "ws://127.0.0.1:8700/ws"
-BOUNCE = "https://atlas.esoteria.ai/slack/return"
+BOUNCE = "https://esoteria.ai/api/slack/return"
 STATE = re.compile(r"v1\.[a-z][a-z0-9-]*\.[0-9a-f]{64}\.8700")
 
 

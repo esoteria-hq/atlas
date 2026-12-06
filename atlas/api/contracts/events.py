@@ -142,6 +142,9 @@ type MacPermissionConnector = Literal[
 ]
 
 
+type MacPermission = Literal["full_disk_access", "automation", "files_and_folders", "contacts"]
+
+
 class MacPermissionWait(BaseModel):
     """A Mac tool waiting for the user to let Atlas in on that Mac."""
 
@@ -153,7 +156,7 @@ class MacPermissionWait(BaseModel):
     connector: MacPermissionConnector
     # What macOS has to allow: Full Disk Access, Automation (of Notes or Mail), Files and Folders,
     # or Contacts.
-    permission: Literal["full_disk_access", "automation", "files_and_folders", "contacts"]
+    permission: MacPermission
 
 
 class ProviderWait(BaseModel):

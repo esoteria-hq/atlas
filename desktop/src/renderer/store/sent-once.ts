@@ -1,4 +1,6 @@
-// Sending the user's message once, and asking after a lost connection whether it landed.
+// Sending the user's message so it runs once: each goes under an id of its own
+// (`client_message_id`), and when the connection fails before the engine answers, the desktop asks,
+// once connected again, whether it landed (`prompt.status`) instead of calling it refused.
 import type { PromptSubmitParams } from "../../contract/generated";
 import { type EngineClient, EngineError, NeverReceived } from "../api";
 
@@ -11,7 +13,8 @@ export class NotSent extends NeverReceived {
   }
 }
 
-/** Atlas couldn't say whether the message landed: it is neither refused nor not sent. */
+/** Atlas couldn't say whether the message landed (asking failed with `cause`): its fate is
+ * unknown, so it is neither refused nor not sent. */
 export class Unconfirmed extends Error {
   constructor(readonly cause: unknown) {
     super("Atlas couldn't say whether it received the message.");
@@ -19,11 +22,14 @@ export class Unconfirmed extends Error {
   }
 }
 
+/** What sending one message goes through. */
 interface SendOnce {
   /** False once the user has left what the message was sent in: asking whether it landed stops. */
   current: () => boolean;
-  /** The answer didn't come for want of a connection: whether the message landed is being asked. */
+  /** The answer didn't come, for want of a connection (`error`): whether the message landed is
+   * being asked. */
   unsure?: (error: EngineError) => void;
+  /** The submit may wait for the run going (a correction). */
   waitForRun?: boolean;
   /** The message's id: the request key of the intent it is a step of (`engine.command`); a new
    * one when left out. */
@@ -54,21 +60,26 @@ export async function submitOnce(
   }
 }
 
+/** The stored id of the message sent under `clientId`, asked again on each new connection until
+ * the engine says; `stillAsking` throws to give up. */
 async function landed(
   engine: EngineClient,
   sessionId: string,
   clientId: string,
   stillAsking: () => void,
 ): Promise<number> {
-  let open = engine.state === "open" ? null : listenForNextOpen(engine);
+  let open = engine.state === "open" ? null : nextOpen(engine);
   for (;;) {
     if (open) await open.opened;
     stillAsking();
-    open = listenForNextOpen(engine);
+    // Listening before asking, so a connection that drops and comes back meanwhile is not missed.
+    open = nextOpen(engine);
     try {
       const status = await engine.request(
         "prompt.status",
         { session_id: sessionId, client_message_id: clientId },
+        // The engine answers once the message has landed or never will: a correction waits for
+        // the run going to take it in.
         { waitForRun: true },
       );
       open.stop();
@@ -87,7 +98,8 @@ async function landed(
 const isConnectionFailure = (error: unknown): error is EngineError =>
   error instanceof EngineError && error.code === null;
 
-function listenForNextOpen(engine: EngineClient) {
+/** The next time the connection opens. */
+function nextOpen(engine: EngineClient) {
   let stop = () => {};
   const opened = new Promise<void>((resolve) => {
     stop = engine.onState((state) => {

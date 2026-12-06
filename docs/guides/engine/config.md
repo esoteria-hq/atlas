@@ -157,7 +157,7 @@
   `secret(name)`, e.g. `DEEPSEEK_API_KEY` (the configured model's key), and `TAVILY_API_KEY` for web search (`create_app(web=)`
   takes the test's fake Tavily, `tests/fakes/fake_tavily.py`, as it takes `providers=`). The user's cloud computer is named by `cloud_computer:`
   (its service's address); the cloud computer's key is `paths.cloud_computer_key()` in the profile's
-  credentials; profilectl writes both through `atlas cloud-computer set` (`save_cloud_computer`), and
+  credentials; `atlas cloud-computer set` writes both (`save_cloud_computer`), and
   on a Self-hosted Atlas `atlas cloud-computer docker` writes them for the machine it runs in Docker.
   A Self-hosted Atlas with no cloud computer browses with Atlas's Chrome, a browser-only copy of
   the cloud computer's service on the user's own computer: `atlas_chrome: http://127.0.0.1:<port>`

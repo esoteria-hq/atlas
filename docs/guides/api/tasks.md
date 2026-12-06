@@ -2,8 +2,7 @@
 
 Where task, approval and computer behaviour is defined, compaction and task continuity, Task to-do lists, and answering a chat's questions (`task.answer`). Moved from `atlas/api/AGENTS.md`.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`.
-The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`. The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`: supported requested reversible edits run
 within checked scope, as do permitted research/navigation and private preparation. Outbound
 communication, sharing and campaign sends require their action-specific card; protected and

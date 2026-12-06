@@ -1,4 +1,5 @@
-"""A Comeback across an engine restart runs once."""
+"""A Comeback across an engine restart runs once
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from collections.abc import Generator
 from contextlib import contextmanager

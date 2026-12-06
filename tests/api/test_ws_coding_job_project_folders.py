@@ -1,6 +1,8 @@
-"""CodingAgent's `projects`: the user's Project folders on their Mac, read with Commands on
-(`coding.projects`, a read that changes nothing): each git project's name, path, branch and the
-GitHub repository its origin names, so the user or Atlas can pick one by name."""
+"""CodingAgent's `projects`: the user's Project folders on their Mac or Linux computer, read with
+Commands on (`coding.projects`, a read that changes nothing): each git project's name, path, branch
+and the GitHub repository its origin names, so the user or Atlas can pick one by name. A Mac with
+Commands off, or a Windows computer, is asked nothing and says why
+(.scratch/self-hosted-coding/issues/03-atlas-knows-the-users-project-folders.md)."""
 
 from typing import Any
 
@@ -56,7 +58,7 @@ def test_projects_reads_the_project_folders_on_the_mac_with_their_repositories(
 
     said = output(fake_openai, "projects")
     assert (ask["method"], ask["params"]) == ("coding.projects", {})
-    assert said["mac"] == "Rowan's MacBook Pro" and said["machineId"] == "mac-1"
+    assert said["computer"] == "Rowan's MacBook Pro" and said["machineId"] == "mac-1"
     assert said["project_folders"] == [
         {"name": "billing", "path": "~/code/billing", "branch": "main", "repo": "esoteria/billing"},
         {"name": "notes", "path": "~/code/notes", "branch": None, "origin": "not on GitHub"},
@@ -117,6 +119,21 @@ def test_a_mac_with_commands_off_is_asked_nothing_and_says_so(
         assert mac.asks_nothing_for(0.3), mac.strays
 
     assert "Commands" in output(fake_openai, "projects")["error"]
+
+
+def test_a_linux_app_with_commands_on_reads_its_project_folders(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        session = asks_for_projects(fake_openai, rpc)
+        ask = computer.next_ask()
+        computer.answer(ask, {"folders": [BILLING], "cut": False, "not_allowed": []})
+        rpc.events_until_complete(session_id=session)
+
+    said = output(fake_openai, "projects")
+    assert ask["method"] == "coding.projects"
+    assert said["machineId"] == "mac-1"
+    assert [each["path"] for each in said["project_folders"]] == ["~/code/billing"]
 
 
 def test_a_windows_computer_has_no_project_folders_to_read(

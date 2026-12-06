@@ -21,7 +21,7 @@ const PLACES: Record<string, { Orb?: string[]; Knot?: string[]; Lockup?: string[
   "app/session/StepLine.tsx": { Orb: ["18"] },
   "app/needs/NeedsLine.tsx": { Orb: ["24"] },
   "app/make/MakePage.tsx": { Orb: ["24"] },
-  "app/work/board/RunningTile.tsx": { Orb: ["24"] },
+  // FIX-SPEC-CODING-1 C1-R8: a change Atlas is working on, its site tile's foot and its row.
   "app/make/sites/SiteTile.tsx": { Orb: ["18"] },
   "app/make/sites/SiteView.tsx": { Orb: ["24"] },
   "components/page.tsx": { Orb: ["24"] },
@@ -84,10 +84,8 @@ it("draws one lockup size in the app: 40 px tall", () => {
   expect(Math.round(size * 1.9)).toBe(40);
 });
 
-it("draws the lit small cut at 40 px tall and over, the flat cut under (S-39)", () => {
+it("draws the lockup at 40 px tall and the mark alone under that", () => {
   const brand = readFileSync(join(renderer, "components/brand.tsx"), "utf8");
-  expect(/export const LIT_FROM_PX = (\d+);/.exec(brand)?.[1]).toBe("40");
-  expect(brand).toMatch(/^const LIT = \{ lockup: lockupSmallLit, mark: markSmallLit \};$/m);
   const size = Number(/export const APP_LOCKUP = (\d+);/.exec(brand)?.[1]);
   for (const [file, kinds] of Object.entries(PLACES)) {
     for (const lockup of kinds.Lockup ?? [])

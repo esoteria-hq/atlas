@@ -121,8 +121,7 @@ A list page (a `page.suggest` with no `subject`: Calendar, Documents, What Atlas
 Connectors) asks the model at most every 30 minutes (`LIST_ASKS_EVERY`): in between, a list of the
 same kind and title is answered from what was last kept for it, whatever its lines have become.
 
-The day's starters (`starters.today`, `atlas.api.day_starters`):
-what an empty new chat offers, up to two `from_day` (`{icon, words, line}`)
+The day's starters (`starters.today`, `atlas.api.day_starters`): what an empty new chat offers, up to two `from_day` (`{icon, words, line}`)
 and up to four `to_try` (`{icon, label, starts}`), with `written` (Atlas wrote starters for this
 day and for who the user is; an empty list then means nothing earned one), `preparing` (a call
 goes now) and `again_in` (the seconds until a call owed may begin, while what is kept doesn't fit

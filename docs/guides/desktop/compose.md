@@ -8,7 +8,7 @@ right to insert there; the helper checks the captured app, window, tab and focus
 Cancelled context reads cannot submit a task. Pending Dictate/Compose delivery rechecks the take
 identity before starting another insertion, paste or clipboard effect.
 
-Compose: `src/main/compose/shortcut.ts` holds the key from other apps
+Compose: `src/main/key-shortcut.ts` holds the key from other apps
 (`globalShortcut`; each press a tap of it when the helper's tap isn't armed),
 `compose/controller.ts` runs a press: `capture` the front window beside listening (with
 `compose/never-look.ts`'s `composeBlocked`: the contract's canonical `CAPTURE_BLOCKLIST` of
@@ -154,8 +154,7 @@ screen taking the key counts, its focus doesn't; `ComposeController.said`), reso
 they did (a `PressOutcome`: the window's outcome and the capsule's notice, an ordinary press, the
 capsule's card, or nothing); a packaged release never offers it (`tests/main/verify-run.test.ts`).
 
-The capsule's look (old Atlas `AssistPill.tsx` and `pill.css`, its ADR-345 and ADR-1790;
-`src/renderer/app/capsule/`, no Tailwind): the thin ink capsule, 28px tall and as wide as what is
+The capsule's look (ADR-345 and ADR-1790; `src/renderer/app/capsule/`, no Tailwind): the thin ink capsule, 28px tall and as wide as what is
 on it, holds the orb and the 14-bar wave (`wave.ts`) and no words but a notice's; Compose's sheet
 sits above it in the app's paper (`ComposeViews.tsx`, `sheet-parts.tsx`, `sheet.css`). The orb
 says what Atlas is doing (`orbStateFor` in `Capsule.tsx`): listening while the mic is open,
@@ -163,7 +162,7 @@ thinking while the words are read and the window captured (the working view's `g
 while the run goes and while its answer or questions stand. It is the one orb engine at 20px on the
 capsule's void (`orb/CapsuleOrb.tsx`, ground `ink`), each capsule state the engine state of its name.
 `stage.ts` follows a press: up (unfurling for its first 170 ms), closing (the sheet files down into
-the capsule, then the capsule furls, its orb becomes the Atlas mark (the dock icon's orb, `mark-small-ink.svg`) and folds; `exit.css`), and
+the capsule, then the capsule furls, narrowing to the orb's bead, which folds; `exit.css`), and
 parked, where the capsule stays drawn at opacity 0 (on Linux the window hides instead, as a
 desktop with no compositor draws a transparent window black) and the orb holds its frame; a view mid-exit
 drops the exit. The wave breathes down until the `Microphone` says the mic is live (`onLive`). The
@@ -234,14 +233,14 @@ read once each in `compose/engine-fields.ts` (`to_type`, `visual`, `bigger`, `op
 unsettled), the time card in the questions' place. `compose.pressed` and `compose.answered` carry
 `compose/beat-detail.ts`'s details, never words, titles, addresses or answers.
 
-The capsule's clock is `src/shared/capsule-pace.ts` (old Atlas `shared/pill-sheet.ts`), which main
+The capsule's clock is `src/shared/capsule-pace.ts`, which main
 and the renderer share: hiding what showed sends `{ kind: "hidden", closing: true }` and parks the
 window only after the exit's length; an answer is written out 45 ms a word, and main's reading time
 counts that. Answers render markdown in the capsule, while Tab and Copy give plain words
 (`src/shared/plain-text.ts`); a selection copies just that part. Both keys show the user's words as
 they are heard (`listening.words`).
 
-Sounds (old Atlas `shared/cue-spec.ts`, ADR-2012): both keys' presses ask the capsule for a cue
+Sounds: both keys' presses ask the capsule for a cue
 through `CapsulePort.cue`, played by the capsule's renderer (`app/capsule/cue-player.ts`, one
 `AudioContext` kept across presses, every cue built once from `cue-spec.ts`): `start` once the
 renderer says the mic is live (`MicEvent` `live`) and the press has begun, never for a press

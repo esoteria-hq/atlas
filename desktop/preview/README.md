@@ -45,7 +45,7 @@ did: the fake engine reads "approve", "send it", "yes", "not now", "next" and "s
 one" itself (`tests/renderer/fake-reader.ts`), and other words as
 `engine.reader.reads("make it shorter", { verb: "revise", words: "make it shorter" })` says; the
 lit card on screen hears it, as in the app. The text to Acme carries the user's own figure ("You
-said"); any card's How? › Wrong? sets one by click and typing, through the fake engine's
+said"); saying a figure over a card ("it's worth 30k") sets one, through the fake engine's
 `approval.value`. A `revise`, or the lit card's "Make it shorter" or "Change it",
 goes through the fake engine's `approval.revise` (`tests/renderer/fake-revisions.ts`): words get
 shorter (a count halves), an invite moves to a weekday the change names ("say Friday instead"),

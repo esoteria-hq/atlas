@@ -1,6 +1,7 @@
 // Which screen onboarding shows, from what it read: Connect your mail and calendar offers a
 // provider by the tile its Connect starts from, the provider's own, so a row is never offered
-// whose Connect would ask for the user's own app first.
+// whose Connect would ask for the user's own app first; a provider already connected shows as
+// Connected however it was connected.
 import { describe, expect, it } from "vitest";
 import type { Connector, OwnClientApp } from "../../src/renderer/api/connectors";
 import { onboardingStep } from "../../src/renderer/app/onboarding/steps";
@@ -50,14 +51,14 @@ describe("Connect your mail and calendar", () => {
     ).toEqual({ kind: "permissions" });
   });
 
-  it("shows Google as connected through the user's own app while another Google tile signs in at one press", () => {
+  it("shows Google connected through the user's own app as Connected where no tile signs in at one press", () => {
     const connected: Connector = {
-      ...googleTile("google", { ...ESOTERIAS_APP, clientId: "users-own-client" }),
+      ...googleTile("google", { ...ESOTERIAS_APP, builtIn: false, clientId: "users-own-client" }),
       status: "on",
       account: "ada@example.com",
     };
 
-    expect(step([connected, googleTile("google-other", ESOTERIAS_APP)])).toEqual({
+    expect(step([connected])).toEqual({
       kind: "connect-mail",
       offers: [{ provider: "google", connected: true, account: "ada@example.com" }],
     });

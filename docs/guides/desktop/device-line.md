@@ -192,7 +192,11 @@ folder and its own temporary folder, as pip's certificate bundle copied to `$TMP
 ensurepip runs it from its wheel; no `sudo`; no Unix socket but its own and macOS's name
 resolver's, so no daemon such as Docker's works for it outside the box, and no app opened through
 Launch Services; headless Chrome runs with `--no-sandbox`; proven by
-`tests/main/coding-jobs-box.test.ts` on a Mac) with a short list of the
+`tests/main/coding-jobs-box.test.ts` on a Mac; on Linux, inside the system's bubblewrap instead
+(`linux-box.ts`, `bubblewrap.ts`), the home folder hidden but for what the job needs, proven by
+`tests/main/coding-jobs-linux-box-real.test.ts`, and the job refused before anything is made when
+the box can't be, there or on a Mac without sandbox-exec;
+`docs/adr/2026-12-05-a-coding-job-on-linux-is-boxed-by-bubblewrap.md`) with a short list of the
 user's environment read once from their login shell (`boxEnvironment`), its git settings in a
 file of its own that git outside the box never reads, and a temporary folder
 of the job's own, `/private/tmp/atlas-<12 hex of its id>` (`jobTemp`: short enough for a Unix

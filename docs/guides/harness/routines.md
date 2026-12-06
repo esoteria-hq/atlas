@@ -60,8 +60,7 @@ Markdown is retained for document readers, meeting context and notification dest
 
 ## Automatic routines (2026-10-13)
 
-See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`.
-Goal-bounded future work is saved through the shared
+See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`. Goal-bounded future work is saved through the shared
 engine tool port by `UpdateRoutine` with a `goal`, from chat, Compose, a card's discussion,
 routines, events, proactive work and narrowed subagents alike
 (`docs/adr/2026-10-29-routines-save-without-a-yes.md`). The gate before acting and ownership

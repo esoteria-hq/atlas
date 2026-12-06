@@ -1,4 +1,7 @@
-// The work areas' pages in the main window, loaded when first wanted (app/window-pages.ts).
+// The work areas' pages in the main window, loaded when first wanted (app/window-pages.ts): one
+// view, `WorkPage`, given each area's id (FIX-SPEC-R6 S2), and the Work page of every business
+// area, opened by the rail's Work row. An area is reachable from no door while its `rail` is false
+// (R158): the rail, ⌘K, the phrases and the links read the drawn areas only.
 import type { PageFile } from "../window-pages";
 
 export const pages = {
@@ -20,7 +23,7 @@ export const pages = {
   },
   work: {
     loads: "lazy",
-    view: () => import("./MorePage").then((page) => page.MorePage),
+    view: () => import("./WorkOverview").then((page) => page.WorkOverview),
   },
 } satisfies PageFile;
 

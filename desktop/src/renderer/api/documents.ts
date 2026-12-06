@@ -4,6 +4,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { followed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
+import type { DocumentSummary } from "../../contract/generated";
 import type { Link } from "./trail";
 
 /** What Atlas wrote: a morning brief, a meeting's brief (pre) or write-up (post), a routine's report, or a
@@ -43,6 +44,8 @@ export interface DocSummary {
   /** The session of the work a file document belongs to: a chat document's chat, which Open the
    * chat opens even when a Subagent of that chat made the file. */
   session?: string;
+  /** The work area of that work's chat, as the engine says; absent for none. */
+  area?: NonNullable<DocumentSummary["area"]>;
   /** The routine whose run made a routine report. */
   routine?: { id: string; name: string };
   /** The skill that wrote it, as the engine names it: an area page places the document by it. Never

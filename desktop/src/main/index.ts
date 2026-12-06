@@ -12,9 +12,9 @@ import {
   Menu,
   powerMonitor,
   protocol,
-  screen,
   session,
   shell,
+  webContents,
 } from "electron";
 import { microphoneStatus } from "./mic-ask";
 import { bindCapsule } from "./capsule-actions";
@@ -24,7 +24,8 @@ import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { keepMainAlive } from "./main-faults";
-import { announcer } from "./announcer";
+import { reloadOnNetworkRestart } from "./network-restart";
+import { announcer, spokenNotification } from "./announcer";
 import { CapsuleWindow } from "./capsule";
 import { answerCapsuleRecordings, capsuleRecordings } from "./capsule-recordings";
 import { type Compose, startCompose } from "./compose";
@@ -62,10 +63,9 @@ import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
 import { alsoOnKey, runningProcesses } from "./key-neighbours";
-import { Helper, helperPath, startHelper } from "./helper";
+import { Helper, helperPath, startHelper, windowsPoints } from "./helper";
 import { helperUnpacksTo, unpackHelperAt } from "./helper/unpacking";
 import { answerPasskey, passkeyPlace } from "./passkey";
-import type { PixelPoints } from "./helper/commands";
 import type { KeyEvent } from "./helper/protocol";
 import { startAudioSettings } from "./audio-settings";
 import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
@@ -79,16 +79,10 @@ import { answerSignIn, answerSignOut, SignInState } from "./sign-in";
 import { answerSelfHosting, offerEsoteriaAppsOver } from "./self-hosting";
 import { answerWhereAtlasRuns } from "./where-atlas-runs";
 import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
-import {
-  pressesTaught,
-  readDesktopState,
-  readKeyChoices,
-  readSounds,
-  writeKeyChoices,
-} from "./desktop-state";
+import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
 import type { Teaching } from "./listening";
 import { packageSmoke } from "./package-smoke";
-import { startUpdates } from "./update-runtime";
+import { installedStamp, startUpdates } from "./update-runtime";
 import { writeStoredOnQuit } from "./stored-on-quit";
 import { guardStartup } from "./startup-window";
 import { tellOnWake } from "./wake";
@@ -134,6 +128,11 @@ if (!packageSmoke()) {
 }
 
 function startAtlas(): void {
+  // Windows names Atlas's notifications, groups its windows on the taskbar and names open at
+  // login's value by this id, the one the installer gives its Start-menu shortcut. Unpackaged,
+  // Atlas keeps Electron's, and Windows says "Electron".
+  const appId = process.platform === "win32" ? installedStamp()?.appId : null;
+  if (appId) app.setAppUserModelId(appId);
   keepCrashDumps();
   unpackHelperAt(helperUnpacksTo(process.platform, app.isPackaged, process.resourcesPath));
   // Before ready: a standard scheme, so each sealed page is an origin of its own.
@@ -143,6 +142,11 @@ function startAtlas(): void {
     if (reason !== "clean-exit")
       console.warn(`[main] ${type} process died (${reason}, ${exitCode})`);
   });
+  reloadOnNetworkRestart(
+    app,
+    () => webContents.getAllWebContents(),
+    (line) => console.warn(line),
+  );
 
   const startup = guardStartup();
   const starting = app.whenReady().then(() => {
@@ -199,7 +203,9 @@ function startAtlas(): void {
       installed: app.isPackaged && !process.env["ATLAS_HOME"],
       argv: process.argv,
     });
-    login.setDefaultOnce();
+    void login.setDefaultOnce().catch(() => {
+      // Said in the log; the next start sets it.
+    });
     answerOpenAtLogin(login);
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
@@ -427,9 +433,12 @@ function startKeys({
     announce: announcer(process.platform, {
       helper: (words) => helper.announce(words),
       mainWindow: (words) => sendToMainWindow(mainWindowEdge.part.onAnnounce, words),
+      notification: spokenNotification,
+      mainWindowFocused,
+      screenReader: () => helper.screenReader(),
     }),
   });
-  capsule.setSounds(readSounds());
+  void readSounds().then((on) => capsule.setSounds(on));
   startAudioSettings(helper, (on) => capsule.setSounds(on));
   answerCapsuleRecordings(capsuleRecordings({ capsule }));
   const escape = new GlobalKey("Escape", globalShortcut);
@@ -513,14 +522,19 @@ function startKeys({
   tellOnWake([compose.engine]);
   offerEsoteriaAppsOver(compose.engine);
 
-  finishKeySetup(helper, capsule, keyChoices, keyWatch, meetings);
+  // Onboarding's own answer, read once its state could be read, or the user finishing it.
+  let onboarded = false;
+  void finishKeySetup(helper, capsule, keyChoices, keyWatch, meetings).then(() => {
+    onboarded = true;
+    keysChanged();
+  });
   return {
     meetings,
     helper,
     front,
     engine: compose.engine,
     state: () => ({
-      onboarded: readDesktopState().onboarded,
+      onboarded,
       keysReady: helper.keysArmed,
       micAllowed: microphoneStatus() === "granted",
       connection: compose.connectionState(),
@@ -639,15 +653,7 @@ function pauseOnSleep(dictate: Dictate, compose: Compose, capsule: CapsuleWindow
   capsule.onRendererGone = pause;
 }
 
-// Windows' helper speaks physical pixels; a Mac's speaks Electron's points already.
-function windowsPoints(): PixelPoints | null {
-  if (process.platform !== "win32") return null;
-  return {
-    point: (point) => screen.screenToDipPoint(point),
-    rect: (rect) => screen.screenToDipRect(null, rect),
-  };
-}
-
+/** A key as this computer names it: the rep's chord on a Mac, Windows' own keys there. */
 function keyName(choices: KeyChoices, which: KeyName): string {
   return keyNameFor({ key: keyOf(choices, which), platform: process.platform });
 }
@@ -701,7 +707,7 @@ function finishKeySetup(
   keyChoices: KeyChoicesRunner,
   keyWatch: KeyWatch,
   meetings: MeetingController,
-): void {
+): Promise<void> {
   const onboarded = new Promise<void>((resolve) => {
     startOnboarding(
       systemGrantPorts(helper),
@@ -722,6 +728,7 @@ function finishKeySetup(
       return keyWatch.start();
     })
     .catch((error: unknown) => console.error(`[keys] the keys weren't armed: ${described(error)}`));
+  return onboarded;
 }
 
 function teaching(

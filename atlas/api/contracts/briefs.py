@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import WorkArea
 
 type BriefKind = Literal["morning", "pre", "post"]
 # What Documents lists: a brief's kind, a document Atlas made in a chat, or a routine's report.
@@ -71,6 +72,8 @@ class DocumentSummary(BriefWire):
     # The session of the work a file document belongs to: for a chat document the chat, which
     # Open the chat opens, even when a Subagent of that chat made the file.
     session_id: str | None = None
+    # The work area of that work's chat; null for none.
+    area: WorkArea | None = None
     # What a brief was written from: in the list its first few, with how many more besides; an
     # opened document has them all.
     sources: list[DocumentSource] = Field(default_factory=list[DocumentSource])

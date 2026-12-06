@@ -25,8 +25,7 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   Off or On shows at once and holds until Atlas's fresh read lands; every change, Run now and
   Undo live in `use-routine-changes.ts`. A routine shows its name, what it does in the user's
   words (`RoutineView.description`, `Routine.does`), how often and when next (`howOften` in
-  `routine-words.ts`) and its end date, never the instruction Atlas keeps for its runs:
-  its card says
+  `routine-words.ts`) and its end date, never the instruction Atlas keeps for its runs: its card says
   the description in two lines at most and one last-run line (`lastRunWords`); its panel
   (`RoutineRuns`) lists its runs as rows (`runRows`: a dot, plum for a run that found something, ink
   for one waiting for the user, grey for nothing new; the time in bold; a short outcome from the
@@ -84,8 +83,7 @@ instruction (`UpdateRoutine`). Instruction edits reset memory, timing/title edit
 
 ## Automatic routines (2026-10-13)
 
-See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`.
-`UpdateRoutine` with a goal saves goal-bounded future
+See `docs/adr/2026-10-13-atlas-schedules-routines-from-any-work.md`. `UpdateRoutine` with a goal saves goal-bounded future
 work from chat, Compose, routines, events and narrowed subagents. RequestScope and ownership fences
 still apply; model arguments cannot select an authority source. A run moves or ends its own
 routine with `UpdateRoutine` update or delete; inherited deadlines constrain changes.

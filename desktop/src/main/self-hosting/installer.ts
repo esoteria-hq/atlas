@@ -126,8 +126,8 @@ export function installer(ports: InstallerPorts): Installer {
       from: ports.from,
       ref: ports.releaseVersion && `refs/tags/desktop-v${ports.releaseVersion}`,
     });
-    // ATLAS_INSTALL_PARTS would have install.ps1 run steps from elsewhere than the ones the app
-    // carries beside it; Windows reads a name in any case.
+    // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
+    // carries beside it (install-unix/, install-windows/); Windows reads a name in any case.
     const env: Environment = Object.fromEntries(
       Object.entries({ ...(await ports.environment()), ...ports.apps }).filter(
         ([name]) => name.toUpperCase() !== "ATLAS_INSTALL_PARTS",

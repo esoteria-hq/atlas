@@ -10,6 +10,7 @@ from atlas.connections.reach import Reach
 from atlas.integrations.json_shapes import json_list, json_object
 from atlas.store.prospects import Prospect
 
+# Apollo gives at most 100 people a page and no page past 500.
 PER_PAGE = 100
 LAST_PAGE = 500
 # Apollo reads a company size range only with both ends; this closes one the user left open.

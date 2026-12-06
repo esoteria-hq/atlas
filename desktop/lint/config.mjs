@@ -299,47 +299,72 @@ const EFFECT_READS = [
 ].map((selector) => ({ selector, message: EFFECT_READ }));
 
 /** A failed read isn't asked again on a timer: the page says it failed, with Try again. A query's
- * options (an argument of a query hook or factory, or an object holding a queryKey, queryFn or
- * retryDelay) set no `retry` but false and no `refetchInterval`, except in READS_AGAIN's files. */
+ * options (an argument of a query hook or factory, an object holding a queryKey, queryFn or
+ * retryDelay, or one spreading `kept` or `followed(...)`) set no `retry` but false, no object sets
+ * a `refetchInterval`, and `followed` is handed no timer, except in READS_AGAIN's files. */
 const QUERY_OPTIONS =
   "ObjectExpression:matches(" +
   "CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, " +
-  ":has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/]))";
+  ":has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/]), " +
+  ":has(> SpreadElement[argument.name='kept']), " +
+  ":has(> SpreadElement[argument.callee.name='followed']))";
 const QUERY_READS = [
   `${QUERY_OPTIONS} > Property[key.name='retry']:not([value.type='Literal'][value.raw='false'])`,
-  `${QUERY_OPTIONS} > Property[key.name='refetchInterval']`,
+  "ObjectExpression > Property[key.name='refetchInterval']",
+  "CallExpression[callee.name='followed'][arguments.1]:not([arguments.1.type='Literal'][arguments.1.raw='false'])",
 ].map((selector) => ({
   selector,
   message:
     "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show " +
     "the failure with Try again (ReadFailed, components/page.tsx). A read that follows something " +
     "changing (a running task) or retries on purpose adds its file to READS_AGAIN in " +
-    "lint/config.mjs, saying why.",
+    "lint/config.mjs, saying why, and its view says when it may be out of date (useOutOfDate " +
+    "and OutOfDateNote, components/out-of-date.tsx).",
 }));
 /** The files whose reads are asked again on purpose, and why. */
 const READS_AGAIN = {
-  "src/renderer/api/read-again.ts": "asks again a read Atlas never answered, three times",
-  "src/renderer/api/files.ts": "asks again while the engine still draws a file's pages",
-  "src/renderer/api/meeting.ts": "reads a meeting again while what was recorded lands",
+  "src/renderer/api/read-again.ts":
+    "asks a read Atlas never answered (a dropped connection) again three times, 1, 2 and 4 s apart",
+  "src/renderer/api/files.ts": "asks for a file's PDF again while the engine still draws its pages",
+  "src/renderer/api/meeting.ts":
+    "follows an open meeting while what was recorded lands, until a read fails",
   "src/renderer/api/coding-jobs.ts": "follows a coding job's steps while it is under way",
-  "src/renderer/api/chat-extras.ts": "follows a chat's marks while it is open",
-  "src/renderer/api/custom-mcp.ts": "follows the catalog of connectors",
-  "src/renderer/api/documents.ts": "follows a brief Atlas is writing",
+  "src/renderer/api/chat-extras.ts": "follows the chats' marks, which change as Atlas works",
+  "src/renderer/api/documents.ts": "follows the documents while Atlas writes briefs",
   "src/renderer/api/first-discovery.ts": "follows the first discovery until it ends",
-  "src/renderer/api/invite.ts": "follows the invite's state",
-  "src/renderer/api/plan.ts": "follows the plan, every five minutes",
-  "src/renderer/api/starters.ts": "reads the starters again once they go stale",
-  "src/renderer/api/teaching.ts": "follows a taught task while it is recorded",
-  "src/renderer/app/session/use-tasks.ts": "follows a chat's running tasks",
-  "src/renderer/app/session/TaskCosts.tsx": "follows a running task's costs",
-  "src/renderer/app/session/TaskTodos.tsx": "follows a running task's to-do list",
-  "src/renderer/app/meeting/MeetingTaskProgress.tsx": "follows a meeting's task while it runs",
-  "src/renderer/app/connectors/SourceMonitoring.tsx": "follows the sources' health",
-  "src/renderer/app/work/board/RunningTile.tsx": "follows a running task on the board",
-  "src/renderer/app/approvals/SetAsideCards.tsx": "follows the cards set aside as they come back",
+  "src/renderer/api/invite.ts": "follows who joins through the invite while it is shown",
+  "src/renderer/api/plan.ts": "follows the Plan the gateway changes (a payment, a trial's end)",
+  "src/renderer/api/starters.ts": "follows the starters while Atlas writes them",
+  "src/renderer/api/teaching.ts": "follows a demonstration while it records, until a read fails",
+  "src/renderer/api/followed-pages.ts":
+    "reads a followed page on its own timer until the engine says it follows that page",
+  "src/renderer/api/executions.ts":
+    "follows the cards every second until the engine follows them, and tries a failed read " +
+    "again with backoff rather than wait for the engine's next naming",
+  "src/renderer/api/meetings.ts":
+    "follows a month the engine doesn't follow every 30 s while it shows, and this month until " +
+    "the engine follows the calendar",
+  "src/renderer/api/health.ts":
+    "follows the model while it is off, every minute, from an engine that doesn't name the model",
+  "src/renderer/api/financial.ts": "follows the money every 30 s until the engine follows it",
+  "src/renderer/api/routines.ts":
+    "follows the routines (every 4 s while a run lands, else 5 min) until the engine follows them",
+  "src/renderer/app/session/use-tasks.ts": "follows a chat's tasks, every second while one runs",
+  "src/renderer/app/session/TaskCosts.tsx": "follows a task's spending, until a read fails",
+  "src/renderer/app/session/TaskTodos.tsx": "follows a task's to-do list, until a read fails",
+  "src/renderer/app/meeting/MeetingTaskProgress.tsx":
+    "follows a meeting's chat as Atlas starts it, until a read fails",
+  "src/renderer/app/connectors/SourceMonitoring.tsx":
+    "follows a connected app's monitoring, until a read fails",
+  "src/renderer/app/work/board/RunningBar.tsx": "follows a running task on the board",
+  "src/renderer/api/prospect-lists.ts": "follows a list while Atlas fills a column of it",
+  "src/renderer/app/approvals/SetAsideCards.tsx":
+    "follows the cards set aside, which come back on their own when their time is up",
   "src/renderer/app/trail/Watching.tsx": "follows the sources' health",
-  "src/renderer/app/files/DocPane.tsx": "follows a document Atlas changes while it is read",
-  "src/renderer/app/files/CanvasFrame.tsx": "follows a canvas a follow-up writes while it is open",
+  "src/renderer/app/files/DocPane.tsx":
+    "follows a Doc Atlas changes while it is open, until a read fails",
+  "src/renderer/app/files/CanvasFrame.tsx":
+    "follows a Canvas a follow-up rewrites while it is open, until a read fails",
 };
 
 /** Main tells a window on its edge's event, so renaming the event there can't strand a sender. */

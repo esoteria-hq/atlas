@@ -7,8 +7,7 @@ Repeated notices during one read require one later read. Primary approval events
 state by revision; a sending card's retry overlay survives canonical reads at the same revision.
 Peer row words come from the list, without numbered events for every peer.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`.
-The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`. The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`. Supported requested reversible edits execute
 within scope and show their verified tool result, without a pending approval card. Outbound
 communication, sharing and campaign sends use their action-specific chat cards; protected
@@ -201,8 +200,7 @@ by hand. A yes or no goes at once, with no Undo
 screen is finished through the window's decide (`finishOffScreen`, `setDecideOffScreen`), which
 decides only an approval card; a proposal or suggestion whose card left mid-Undo (a routine
 suggestion's Add, a meeting promise's Do it) is carried out by its own `onVerb`. An email, a
-Slack message or a text is edited in place while it waits (`in-place.tsx`):
-its fields are inputs (an email's To, Cc, Bcc
+Slack message or a text is edited in place while it waits (`in-place.tsx`): its fields are inputs (an email's To, Cc, Bcc
 when it has one, Subject unless it is a reply, and Body: the words as they will arrive, drawn by
 `email-words.tsx` and named Body (`InPlacePreview`), until a click or Enter turns them into text
 to edit, which leaving shows as they will arrive again with the changes kept, the signature under
@@ -267,9 +265,7 @@ once done what the app answered ("What came back") and the balance now, with no 
 "Add rule?" card (`rule.change`, its `rule`): the list (before → after when an update moves it),
 the rule as it stands on an update ("Now"), the exact sentence (struck through on a remove), "Nothing
 is saved until you press it." while it waits and where the rule now is once it went, with no Edit;
-`NeedsApprovalMenu.tsx`: above the keys of any waiting card reaching people, Auto Review's reason
-when a block brought it ("Auto Review held it: …", `auto_review_reason`; unsaid on a card the
-user's own rule paused, whose rule box says it, `HeldReason`); and on an email or Slack draft card
+`NeedsApprovalMenu.tsx`: on an email or Slack draft card
 (`draft_mode`) no Ask first rule paused, an approval menu at the left of its keys, its
 trigger reading the choice ("Needs approval ▾"), its choices ticked: Allow these recipients (only
 while the engine offers `draft_rule` and it isn't saved), Needs approval (the default), Send
@@ -318,8 +314,7 @@ engine's (`yes_words.py`: Pay and start, Pay and renew), counting down as "Payin
 its task ends it shows the receipt: each step's found (Atlas mailboxes and their domains: bought)
 of quoted and what it charged, how many weren't found (free), when the Atlas mailboxes end ("Your
 Atlas mailboxes are yours until November 9, 2026."), Charged, Returned and the Atlas balance now.
-No status line (no "Paid", no "Done."): a settled Quote card leaves Home;
-`LaunchCard.tsx`: a launch card, the
+No status line (no "Paid", no "Done."): a settled Quote card leaves Home; `LaunchCard.tsx`: a launch card, the
 campaign to launch (or the people to add to one that is sending, getting its emails at once, and
 who was left out), the workspace, how many people, the sending accounts, who every email is copied
 and blind copied to, when it sends (with the days it starts and ends), the daily limit and

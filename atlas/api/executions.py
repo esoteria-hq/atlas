@@ -249,7 +249,9 @@ def _view(
     worth = card_worth.worth_of_work(connection.database, card.task_id)
     if card.routine_id and card.routine_id.startswith("brief:"):
         worth, estimate = None, None
+    shown_task = task_view(connection.database, task)
     return ExecutionCard(
+        area=shown_task.area,
         **_financial_fields(card, money, reviews),
         about=about(connection.database, card),
         worth=Worth(**asdict(worth)) if worth else None,
@@ -302,7 +304,7 @@ def _view(
         your_move=card.your_move,
         title=card.title,
         scheduled_at=card.scheduled_at,
-        task=task_view(connection.database, task),
+        task=shown_task,
         files=[
             artifacts.view(connection.database, f, roots.get(f.task_id))
             for f in reads.files

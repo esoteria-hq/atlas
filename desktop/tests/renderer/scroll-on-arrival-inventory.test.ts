@@ -144,7 +144,6 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     "if (frame && page && !wholeInView(frame)) bringIntoView(page, { smooth: true });",
     WITHIN,
   ],
-  ["app/work/WorkPage.tsx", "if (gallery) bringIntoView(gallery, { smooth: true });", WITHIN],
   ["components/card-details.tsx", "bringOpenedIntoView(() =>", WITHIN],
   ["components/fade-scroll.tsx", "box.scrollTop = end - to < FADE_LENGTH ? end : to;", OTHER_PANE],
   ["components/fade-scroll.tsx", "box.scrollTop = to < FADE_LENGTH ? 0 : to;", OTHER_PANE],

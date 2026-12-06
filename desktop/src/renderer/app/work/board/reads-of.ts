@@ -1,46 +1,15 @@
-// An area's reads: the documents Atlas wrote in a chat started on this area's page.
+// An area's reads (FIX-SPEC-AREAS 6; RULINGS-AREAS S-10): the documents the engine says are this
+// area's (`area`, its chat's), as `Lists` and `Made` are placed; a document another area holds is
+// that area's alone, never shown twice. Never by words in a title. Operations' meeting briefs for
+// today are added by the board (`board-data.ts`). Newest first; among documents written at the
+// same moment, an unread one first.
 import type { DocSummary } from "../../../api/documents";
 import type { Area } from "../areas";
 
-const BUNDLED = "bundled:";
-
-const BRIEFS: ReadonlySet<DocSummary["kind"]> = new Set(["morning", "pre", "post"]);
-
-/** The skill a document's `skillId` names, without its `bundled:` prefix; null for none. */
-export function skillOf(skillId: string | undefined | null): string | null {
-  if (!skillId) return null;
-  const bare = skillId.startsWith(BUNDLED) ? skillId.slice(BUNDLED.length) : skillId;
-  return bare || null;
-}
-
-export const skillsOf = (area: Pick<Area, "starters">): ReadonlySet<string> =>
-  new Set(area.starters.map((starter) => starter.skill));
-
+/** Newest first, then unread first among equals. */
 export const newestUnreadFirst = (a: DocSummary, b: DocSummary) =>
   Date.parse(b.at) - Date.parse(a.at) || Number(a.readAt !== null) - Number(b.readAt !== null);
 
-export interface ChatsByArea {
-  here: ReadonlySet<string>;
-  elsewhere: ReadonlySet<string>;
-}
-
-/** From one of the area's chats; else, from no other area's chat and not a brief, by its skill. */
-export function isAreaRead(
-  area: Pick<Area, "starters">,
-  doc: Pick<DocSummary, "kind" | "session" | "skillId">,
-  chats: ChatsByArea,
-): boolean {
-  if (doc.session && chats.here.has(doc.session)) return true;
-  if (doc.session && chats.elsewhere.has(doc.session)) return false;
-  if (BRIEFS.has(doc.kind)) return false;
-  const skill = skillOf(doc.skillId);
-  return skill !== null && skillsOf(area).has(skill);
-}
-
-export function readsOf(
-  area: Pick<Area, "starters">,
-  documents: readonly DocSummary[],
-  chats: ChatsByArea,
-): DocSummary[] {
-  return documents.filter((doc) => isAreaRead(area, doc, chats)).sort(newestUnreadFirst);
+export function readsOf(area: Pick<Area, "id">, documents: readonly DocSummary[]): DocSummary[] {
+  return documents.filter((doc) => doc.area === area.id).sort(newestUnreadFirst);
 }

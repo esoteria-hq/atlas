@@ -34,8 +34,7 @@ UUID/provider idempotency key. It takes `by` (`pressed`, the default, or `spoken
 sends it however many guests (the user's click on the form that lists every guest); a spoken one
 the floor holds (`floor.clear_of_floor`: more than ten guests) sends nothing and answers with its
 pending `calendar.change` `card` in a hidden session instead, one per request id
-(`invite_cards.py`, published as approval.request).
-`meeting.get` refreshes the provider invite and reads its latest recording, falling back to
+(`invite_cards.py`, published as approval.request). `meeting.get` refreshes the provider invite and reads its latest recording, falling back to
 the retained snapshot when the invite is deleted or unavailable; its recording carries the newest
 write-up in parts (`write_up`: summary, decisions, risks, unbacked lines and this meeting's
 promises only), null until the write-up is written and read (see Brief workflows).

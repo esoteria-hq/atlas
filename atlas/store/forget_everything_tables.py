@@ -47,6 +47,9 @@ _IDS = NoWords("ids, times, counts, cursors and states")
 _SESSION = GoesWith("sessions")
 
 TABLES: dict[str, Fate] = {
+    # The user's sessions and Atlas's own runs' sessions go; what hangs from them goes with them.
+    # A session kept keeps its work area, who chose it and its starter (`area`, `area_from`,
+    # `starter`): names, not words.
     "sessions": Thinned(
         THE_SESSIONS,
         keeps="a brief's, a routine run's and other work's that stays, its prompt built again",
@@ -55,6 +58,7 @@ TABLES: dict[str, Fate] = {
         THE_SESSIONS, keeps="a kept session's files: a session's Delete takes its own"
     ),
     "message_file_transcripts": GoesWith("message_files"),
+    # An FTS5 table's shadow tables follow it, so none of them is listed.
     "chat_messages_fts": GoesWith("messages"),
     "messages_fts": GoesWith("messages"),
     "status_cards": GoesWith("execution_cards"),
@@ -66,6 +70,7 @@ TABLES: dict[str, Fate] = {
     "memory_upkeep_glances": NoWords("how far the memory upkeep read the Glances, a `seq`"),
     "rolodex_glances_read": NoWords("how far the Rolodex reading read the Glances, a `seq`"),
     "expired_sessions": NoWords("an expired session's id and what started it"),
+    "tried_models": NoWords("which providers' models ran Save's try, by the provider's name"),
     "expired_routine_runs": Kept(
         "how an expired routine run of Atlas's own work ended, which What Atlas did reads, as "
         "routines and their history are kept"
@@ -76,6 +81,7 @@ TABLES: dict[str, Fate] = {
         "allowed_recipient_choices",
         "approval_attention",
         "approval_decisions",
+        # A card's own work area (`area`) is a name, not words: it goes with the card.
         "approvals",
         "auto_review_blocks",
         "background_commands",

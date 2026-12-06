@@ -82,7 +82,7 @@ proposed, as `also_waiting` or a thread read's `waiting_cards` names it: withdra
 work waiting on it hearing "withdrawn by Atlas"), only when `id` is the item the draft's own card
 belongs to, and never a draft of work the user asked for, a brief's, or one that is theirs
 (`thread_replies.theirs`); each refusal says the card still waits. An item closed as merged names
-the item it was merged into, for joining and withdrawing alike (`item_cards._surviving`). Closing an
+the item it was merged into, for joining and withdrawing alike (`one_card.surviving`). Closing an
 item takes its cards on Home, set
 aside to come back the next morning, or still to come (never yet shown: its work at it, its
 delivery time, the Coordinator), with it, whoever closes it, in the closing transaction

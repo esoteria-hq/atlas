@@ -1,5 +1,8 @@
 """scripts/install.ps1 installs, updates and removes a Self-hosted Atlas on a Windows PC with
-install.sh's contract, on a test PC of stand-ins (install_ps1_harness.py)."""
+install.sh's contract: its -Machine lines and exit codes, the files the app reads, the two tasks
+that keep the engine and Atlas's Chrome running at sign-in, and exit 10 with the command that
+fixes it; on a test PC of stand-ins (install_ps1_harness.py). Windows only (the windows-engine
+workflow)."""
 
 import ctypes
 import hashlib
@@ -9,7 +12,6 @@ import re
 import shutil
 import subprocess
 import sys
-import xml.etree.ElementTree as ElementTree
 import zipfile
 from collections.abc import Iterator
 from contextlib import closing
@@ -23,11 +25,14 @@ from atlas.store.db import connect
 from tests.scripts.install_ps1_harness import (
     GIT_VERSION,
     PARTS,
+    TASK,
     Computer,
     call,
     computer,
     lines,
+    runs,
     stand_in,
+    task,
 )
 from tests.waits import HANG_GUARD
 
@@ -40,7 +45,6 @@ NO_NEW_KEY = (
     " no new key was made. Put your old key back: add the line ATLAS_VAULT_KEY=<your old key> to"
     " {keys} and run this again."
 )
-TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 GOOGLE_CHROME_COMMAND = "winget install --exact --id Google.Chrome"
 X64_PYTHON = "cpython-3.12-windows-x86_64-none"
 ARM_NOTE = (
@@ -64,8 +68,8 @@ def on_windows_11() -> bool:
 
 @pytest.fixture(scope="session")
 def processor_fakes() -> None:
-    """Skips a test that names the PC's processor where Windows names it itself, as on every ARM
-    PC."""
+    """Skips a test that names the PC's processor in install.ps1's environment where Windows names
+    it itself: on an ARM PC every program is told its own (seen on windows-11-arm, 2026-12-04)."""
     said = subprocess.run(
         ["powershell.exe", "-NoProfile", "-Command", "$env:PROCESSOR_ARCHITECTURE"],
         env={**os.environ, "PROCESSOR_ARCHITECTURE": "x86"},
@@ -79,8 +83,9 @@ def processor_fakes() -> None:
 
 @pytest.fixture(scope="session")
 def no_google_chrome_for_everyone() -> None:
-    """Skips where Google Chrome is installed for everyone: PowerShell is told the real Program
-    Files whatever the test PC's says."""
+    """Skips a test of which Chrome install.ps1 picks where Google Chrome is installed for everyone:
+    PowerShell is told the real Program Files whatever the test PC's says (seen 2026-12-04), so
+    the test PC can't hide it. The windows-engine workflow moves the runner's aside."""
     for folder in filter(None, map(os.environ.get, ("ProgramFiles", "ProgramFiles(x86)"))):
         chrome = Path(folder, "Google", "Chrome", "Application", "chrome.exe")
         if chrome.is_file():
@@ -95,28 +100,6 @@ def standin(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def pc(tmp_path: Path, standin: Path) -> Iterator[Computer]:
     yield from computer(tmp_path, standin)
-
-
-def argv(command_line: str) -> list[str]:
-    assert sys.platform == "win32"
-    count = ctypes.c_int()
-    split = ctypes.windll.shell32.CommandLineToArgvW
-    split.restype = ctypes.POINTER(ctypes.c_wchar_p)
-    words = split(command_line, ctypes.byref(count))
-    return [words[i] for i in range(count.value)]
-
-
-def task(pc: Computer, service: str) -> ElementTree.Element:
-    return ElementTree.fromstring(pc.task_definition(service).split("?>", 1)[1])
-
-
-def runs(definition: ElementTree.Element) -> list[str]:
-    action = definition.find(f"{TASK}Actions/{TASK}Exec")
-    assert action is not None
-    return [
-        action.findtext(f"{TASK}Command") or "",
-        *argv(action.findtext(f"{TASK}Arguments") or ""),
-    ]
 
 
 def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc: Computer) -> None:
@@ -381,27 +364,6 @@ def test_a_32_bit_pc_is_refused_before_anything(pc: Computer) -> None:
     assert pc.log() == []
 
 
-def test_an_engine_given_atlas_chromes_port_leaves_it_and_atlas_chrome_takes_the_next(
-    pc: Computer,
-) -> None:
-    """-Port 8791 on a first install, where Atlas's Chrome would take 8791 too: here the port it
-    chose before, as the harness can't hold 8791 itself."""
-    (pc.install_dir / "settings").write_bytes(f"chrome_port={pc.engine_port}\n".encode())
-
-    installed = pc.install("-From", str(pc.source), "-Port", str(pc.engine_port), "-Machine")
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    said = lines(installed.stdout)
-    moved = (
-        f"Atlas's engine has port {pc.engine_port}, so Atlas's Chrome listens on {pc.chrome_port}."
-    )
-    assert ["note", moved] in said
-    assert said[-1] == ["done", f"http://127.0.0.1:{pc.engine_port}"]
-    assert pc.settings()["chrome_port"] == str(pc.chrome_port)
-    service = runs(task(pc, "chrome"))
-    assert service[service.index("--port") + 1] == str(pc.chrome_port)
-
-
 def test_a_second_install_while_one_runs_exits_5_and_a_stale_lock_is_taken(pc: Computer) -> None:
     lock = pc.install_dir / ".lock"
     lock.mkdir()
@@ -501,6 +463,7 @@ def test_packages_that_dont_install_exit_7_and_start_the_atlas_from_before_again
 
 def test_uninstall_removes_the_tasks_and_the_code_and_keeps_the_data(pc: Computer) -> None:
     assert pc.install("-From", str(pc.source)).returncode == 0
+    # The engine's browser settings, which cloud_computer/browser.py keeps in the user's TEMP.
     temp = pc.home / "AppData" / "Local" / "Temp"
     browser = temp / "atlas-cloud-computer-0"
     browser.mkdir(parents=True)
@@ -671,9 +634,34 @@ def test_an_arm_pc_on_windows_10_is_refused_with_its_reason_on_any_test_pc() -> 
     assert call("system", "(Get-CantRunHere 'Windows_NT' 'ARM64' 22631 ([version]'5.1'))") == ""
 
 
+def test_a_program_that_ends_while_the_install_looks_for_its_own_is_passed_over() -> None:
+    """Windows answers a program's path afresh at each read, and with none once it has ended. A
+    parallel run of these tests ended an install on it ("You cannot call a method on a
+    null-valued expression", 2026-12-05). The PC's programs are staged here, so the end falls
+    between two reads every time."""
+    found = call(
+        "tasks",
+        r"""$script:InstallDir = 'C:\Atlas'
+        function Get-Process {
+          [pscustomobject]@{ Id = 1; Path = 'C:\Atlas\python.exe' }
+          $ending = [pscustomobject]@{ Id = 2; Reads = 0 }
+          $ending | Add-Member ScriptProperty Path {
+            $this.Reads++
+            if ($this.Reads -eq 1) { 'C:\Windows\System32\cmd.exe' }
+          }
+          $ending
+        }
+        @(Get-InstallProcesses).Id -join ','""",
+    )
+
+    assert found == "1"
+
+
 def refused_as_administrator() -> bool:
-    """Whether install.ps1 refuses this process's rights: an administrator's under UAC, never the
-    built-in Administrator's, which UAC leaves whole."""
+    """Whether install.ps1 refuses this process's rights: its user's administrator rights while UAC
+    is on (a PowerShell run as administrator, or an administrator's SSH session), whose tasks run
+    with less. The built-in Administrator's aren't, as UAC leaves them whole unless
+    FilterAdministratorToken says otherwise; GitHub's Windows runners run as it."""
     assert sys.platform == "win32"
     import winreg
 

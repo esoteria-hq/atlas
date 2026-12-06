@@ -68,6 +68,9 @@ class _AdminGate:
     link: Callable[[OAuthApp, str, str], str]
     # Whether the user is also shown the provider's own words.
     quotes: bool = False
+    # What the user is told for a plain `access_denied`, where the provider sends the same for a
+    # request to the admin as for a no (Microsoft's AADSTS65004); else that they said no.
+    declined: str | None = None
 
     def said(self, name: str, description: str) -> str:
         if self.quotes and description:
@@ -90,6 +93,8 @@ _ADMIN_GATES = {
         lambda app, redirect_uri, state: microsoft.admin_consent_url(
             app.client_id, redirect_uri, state
         ),
+        declined="Not connected: you said no on Microsoft's page or asked your IT admin to approve"
+        " Atlas. If you asked, press Connect again once they have.",
     ),
     "navan": _AdminGate(
         navan.needs_admin,
@@ -380,7 +385,8 @@ class SignIns:
             if custom_page is not None:
                 return custom_page
         if returned.admin_consent.lower() == "true":
-            return sign_in_return.APPROVED
+            # Microsoft's refusal comes back with admin_consent=True too, beside its error.
+            return sign_in_return.NOT_APPROVED if returned.error else sign_in_return.APPROVED
         self._forget_expired()
         flow = self._flows.pop(returned.state, None)
         provider = self._providers.get(flow.provider) if flow is not None else None
@@ -519,7 +525,7 @@ class SignIns:
             self.problem = SignInProblem(flow.provider, text, link)
             return Page(200, "Not connected", text, link)
         if returned.error == "access_denied":
-            text = (
+            text = (gate.declined if gate is not None else None) or (
                 f"Not connected: you said no on {name}'s page. You can connect from Atlas any time."
             )
         else:
@@ -595,13 +601,13 @@ def return_address(
     the desktop reached this engine; `relay_port`, where the app's sign-in relay listens on the
     user's computer while Atlas runs on another, comes in place of the engine's port for a desktop
     app (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
-    Raises Refused, relayed, for a desktop app registered at one port alone."""
+    Raises Refused, relayed, at a port the desktop app isn't registered at."""
     built_in = providers.built_in(provider)
     back = f"http://127.0.0.1:{relay_port}" if relay_port else public_url
     match providers.client_source(provider), built_in.returns if built_in else None:
         case "own_app", _:
             return SignInReturn(sign_in_return.own_app_return(public_url))
-        case "built_in", Loopback(port=int()) if relay_port:
+        case "built_in", Loopback(ports=range() as ports) if relay_port and relay_port not in ports:
             name = PROVIDER_NAMES.get(provider, provider)
             raise Refused(
                 f"{name} signs in with one click only on the computer Atlas runs on. Connect it"

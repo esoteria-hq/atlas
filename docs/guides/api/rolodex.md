@@ -38,7 +38,11 @@ The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and 
   address, which keeps the fill from reading done, and `going_on`, whether a source not stopped
   is still owed its fill); a person's entry carries
   `open_deal`, their largest open deal with an amount (theirs by name, else their company's), a
-  deal page's entry its own while it is open. An entry's `kind` is person, company, deal or topic
+  deal page's entry its own while it is open: its `name` in its company's deals, `amount` and
+  `currency`, `stage`, `close` (YYYY-MM-DD or null) and `last_touch`, the latest last touch of
+  anyone on it, or of everyone at its company when it names no one
+  (`rolodex_people.last_in_touch`, the rule Deals gone cold reads too; null when none was ever
+  in touch). People sharing a deal carry the same one, so Sales' Deals shows it once. An entry's `kind` is person, company, deal or topic
   (`SHOWN_KINDS`; a group page stays out of every list and `rolodex.page` answers it null); a
   deal page's entry carries its `company` and `company_name` and `deal`, its entry in that
   company page's `deals` read from there (name, stage, CRM stage, amount, currency, close, people

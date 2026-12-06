@@ -240,8 +240,7 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   Supported requested ordinary edits execute with internal `requested_actions` receipts,
   hidden from approval lists/history and attributed in the activity trail to what let them go
   (`store.requested_actions`: a rule's sentence, the account's Always allow, Auto Review, or the
-  request, `asked`) and marked `went_without_card` for Home's Results,
-  while Needs approval cards stay visible. Scoped sales preparation uses the
+  request, `asked`) and marked `went_without_card` for Home's Results, while Needs approval cards stay visible. Scoped sales preparation uses the
   same internal marker. In-progress tool preparation is also hidden until the step records
   its outcome, so a scope check cannot briefly expose an ordinary receipt as a pending review.
   A recovered task waiting for approval still shows its pending card even if interruption left
