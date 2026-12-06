@@ -82,6 +82,7 @@ export function DidItGoThrough({
     question: heading,
     options: Object.keys(OUTCOMES),
     answer_kind: "choice" as const,
+    presentation: "question" as const,
   };
   const pick = (option: string) => {
     setChosen(option);

@@ -83,7 +83,7 @@ exact request: a tool's call line by line, a raw request's method, URL and body,
 card's action and command); its body; a rule box (below); one grey warning line above the keys
 (`Warnings`, never red): on an approval card the engine's `risk` alone (`risksOf`; by what keeps
 it on the floor, `floor.kept_effect`; an Auto Review card's is the call it holds,
-`held_actions._call_risk`; a Mac app card has none), never why it always asks nor an "Auto Review held it" sentence; and its
+`held_policies._call_risk`; a Mac app card has none), never why it always asks nor an "Auto Review held it" sentence; and its
 keys (`CardFoot`, below). A card holding one action is titled by the engine as a question naming the app
 and the change ("Allow Atlas to update Acme pilot in HubSpot?", `plain_headings.py`
 `permission_title`), with no sub; a card that goes out under the user's name (email, Slack, text,
@@ -106,7 +106,7 @@ card's own (`approval.decide {decision: "not_now"}`), and on the asks of Atlas's
 did-it-go-through card, a Secure Form, a stuck card, a result) the work's (`execution.attention`,
 below). Every one is the same key, `NotNowKey` (`components/not-now-key.tsx`), its title saying
 when the card comes back. Three differences are kept on purpose: a chat's key card keeps Not now, which there tells
-Atlas to carry on without the app (`.scratch/card-parity/issues/12-api-key-card.md`; the Connect
+Atlas to carry on without the app (the Connect
 row has none, the user 2026-11-06); a website send's Send it myself shows only in
 the chat it is in, where the Screen is; and a Link purchase, which Link itself asks, has only
 Cancel in either place (`WaitingInLink`). Tests: `tests/renderer/card-places.test.tsx` (each kind
@@ -146,8 +146,7 @@ work behind it). The tag shows
 while the card waits; once the user has done their part the state pill stands in its place.
 
 **The state pill.** Once the user has done their part, the pill at the right of the top line says
-how the card stands (`CardStatePill`, `components/card-state.tsx`;
-`.scratch/home-today-output/issues/05-card-state-in-the-pill.md`), each state with its icon and its
+how the card stands (`CardStatePill`, `components/card-state.tsx`), each state with its icon and its
 word, never colour alone: working, grey with a clock ("Sending…", "Booking…", "Checking…",
 "Retrying in 12 s"; "Working…" while the engine says what it does instead); done, green
 (`--color-done`) with a tick ("Sent", "Booked", "Added rule", "Allowed once"); failed or paused, dark

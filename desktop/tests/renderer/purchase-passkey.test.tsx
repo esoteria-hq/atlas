@@ -56,6 +56,8 @@ const SPEND: ApprovalCard = {
   click_only: true,
   charge: CHARGE,
   yes_word: "Spend credits",
+  place: "approvals",
+  category: "answer",
 };
 
 const card = () => screen.getByRole("region", { name: SPEND.summary });

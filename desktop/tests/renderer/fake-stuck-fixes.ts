@@ -211,7 +211,7 @@ export class FakeStuckFixes {
           continued: true,
         });
         this.carriedOn(work);
-        exchange.answer({ holder: "atlas", message_id: null });
+        exchange.answer({ holder: "atlas", message_id: null, continuation: "not_requested" });
       },
       "execution.list": (params, exchange) => {
         this.recover();

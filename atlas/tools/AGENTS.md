@@ -147,7 +147,6 @@ it. A tool found by neither has no detail beyond its module's docstring.
 - `docs/guides/tools/published-files.md`: files Atlas makes: PublishFile, Docs, Drive files and
   follow-up changes to them.
 - `docs/guides/tools/canvas.md`: Canvases, their data and pictures.
-- `docs/guides/tools/mac.md`: apps and files on the user's Mac.
 - `docs/guides/tools/cloud-computer.md`: the cloud computer's browser, Shell and screen tools.
 - `docs/guides/tools/prospect-lists.md`: prospect lists and Clay research.
 - `docs/guides/tools/sales-quote.md`: Sales quotes, mailbox renewal and Atlas's own lookups.

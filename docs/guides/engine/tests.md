@@ -29,8 +29,7 @@ How the engine's tests are laid out and run: the throwaway `ATLAS_HOME` and its 
   (`tests/fakes/runs_due.py`), so a late run can't take the reply meant for the request the test
   makes next. A reply routed with `when=` waits for nothing, so a late run its route matches (a
   parent woken with its Subagents' reports, a chat, a round) can still take it: script a run's
-  reply before what wakes it, or route it narrowly enough that only the request meant matches
-  (ticket `.scratch/agent-factory-follow-ups/issues/08-routed-replies-settle-too.md`). Never
+  reply before what wakes it, or route it narrowly enough that only the request meant matches. Never
   script an unrouted reply inside a transaction of your own: the engine can't make the passes the
   wait needs. A Subagent's answer whose report the test waits for is held at a `Hold` released
   once Atlas's turn has ended: a Subagent that ends before Atlas's next call is told in that call,

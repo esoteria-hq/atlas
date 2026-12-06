@@ -9,6 +9,8 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.work_areas import AppCategory
 
 type McpAuth = Literal["anonymous", "bearer", "oauth"]
+# An app's business category, as Connectors groups apps (`atlas.work_areas`).
+type BusinessCategory = AppCategory
 
 
 class McpToolView(BaseModel):
@@ -109,7 +111,7 @@ class McpPresetView(BaseModel):
     category: str
     # The business category Connectors files it under and its cards' area follows
     # (`work_areas.hosted_category`), so the two never disagree.
-    business: AppCategory
+    business: BusinessCategory
     about: str
     advertised_scopes: list[str]
     offered: bool

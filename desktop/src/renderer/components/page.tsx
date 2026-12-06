@@ -688,11 +688,14 @@ export function ReadFailed({
   what,
   onRetry,
   busy = false,
+  refresh = false,
 }: {
   /** What Atlas couldn't read: "its cards", "your people". */
   what: string;
   onRetry: () => void;
   busy?: boolean;
+  /** An earlier read still shows: Atlas couldn't refresh it. */
+  refresh?: boolean;
 }) {
   // Voice first: "Try again", said, reads again too (never printed as a hint: P10).
   useSaid([{ words: "Try again", run: onRetry, effect: "goes", doing: "Trying again" }]);
@@ -700,7 +703,9 @@ export function ReadFailed({
   return (
     <p role="alert" data-read-failed="" className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="text-body font-medium text-ink">
-        Atlas couldn&apos;t read {what}. Nothing was changed.
+        {refresh
+          ? `Atlas couldn't refresh ${what}.`
+          : `Atlas couldn't read ${what}. Nothing was changed.`}
       </span>
       <Button variant="ghost" size="sm" disabled={busy || unreachable} onClick={onRetry}>
         Try again

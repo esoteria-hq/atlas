@@ -74,6 +74,9 @@ SUITES = {
         "evals/skill_picking/cases.json",
         "scripts/desktop-developer-mode",
         "scripts/install-bun.mjs",
+        "scripts/package-desktop.mjs",
+        "scripts/install.sh",
+        "scripts/install-unix/",
         ".github/actions/desktop-packages/",
         ".github/workflows/windows-desktop.yml",
         ".github/workflows/ci.yml",
@@ -168,7 +171,8 @@ def is_desktop_only(path: str) -> bool:
 
 
 def _unknown(path: str) -> bool:
-    return path != "scripts/install.sh" and not path.startswith(("desktop/", *ENGINE_SIDE))
+    installer = path == "scripts/install.sh" or path.startswith("scripts/install-unix/")
+    return not installer and not path.startswith(("desktop/", *ENGINE_SIDE))
 
 
 def jobs_for(changed: list[str]) -> dict[str, bool]:

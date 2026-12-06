@@ -54,6 +54,7 @@ const DRAFT: ApprovalCard = {
   draft_mode: "draft",
   draft_rule: RULE,
   draft_rule_saved: false,
+  category: "answer",
 };
 
 const card = () => screen.getByRole("region", { name: DRAFT.summary });

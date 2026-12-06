@@ -8,7 +8,7 @@ right to insert there; the helper checks the captured app, window, tab and focus
 Cancelled context reads cannot submit a task. Pending Dictate/Compose delivery rechecks the take
 identity before starting another insertion, paste or clipboard effect.
 
-Compose (`.scratch/compose/spec.md`): `src/main/compose/shortcut.ts` holds the key from other apps
+Compose: `src/main/key-shortcut.ts` holds the key from other apps
 (`globalShortcut`; each press a tap of it when the helper's tap isn't armed),
 `compose/controller.ts` runs a press: `capture` the front window beside listening (with
 `compose/never-look.ts`'s `composeBlocked`: the contract's canonical `CAPTURE_BLOCKLIST` of
@@ -201,7 +201,7 @@ always hides. On a verify run `capsule state`'s `press` times the bead from the 
 are routed (`Helper.keyTime`); a verify run's own bead counts from main's call (`fromKey` false).
 A click on the sheet or the bar leaves the app the user was in at the front, keyboard and all. On
 a Mac, Electron's panel window lets that click make Atlas the active app at mouse-up, telling main
-nothing (`.scratch/capsule-click-activates-atlas/`), so the page reports the button going down and
+nothing, so the page reports the button going down and
 up (`pointer-down`, `pointer-up`) and main gives the front back (`main/capsule-front.ts`): it reads
 the front app at the press and, for about 600 ms after the release, gives it back (the helper's
 `activate`) once Atlas became the active app with none of its windows focused. A key that takes the
@@ -234,14 +234,14 @@ read once each in `compose/engine-fields.ts` (`to_type`, `visual`, `bigger`, `op
 unsettled), the time card in the questions' place. `compose.pressed` and `compose.answered` carry
 `compose/beat-detail.ts`'s details, never words, titles, addresses or answers.
 
-The capsule's clock is `src/shared/capsule-pace.ts` (old Atlas `shared/pill-sheet.ts`), which main
+The capsule's clock is `src/shared/capsule-pace.ts`, which main
 and the renderer share: hiding what showed sends `{ kind: "hidden", closing: true }` and parks the
 window only after the exit's length; an answer is written out 45 ms a word, and main's reading time
 counts that. Answers render markdown in the capsule, while Tab and Copy give plain words
 (`src/shared/plain-text.ts`); a selection copies just that part. Both keys show the user's words as
 they are heard (`listening.words`).
 
-Sounds (old Atlas `shared/cue-spec.ts`, ADR-2012): both keys' presses ask the capsule for a cue
+Sounds: both keys' presses ask the capsule for a cue
 through `CapsulePort.cue`, played by the capsule's renderer (`app/capsule/cue-player.ts`, one
 `AudioContext` kept across presses, every cue built once from `cue-spec.ts`): `start` once the
 renderer says the mic is live (`MicEvent` `live`) and the press has begun, never for a press

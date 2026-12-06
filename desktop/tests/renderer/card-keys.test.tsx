@@ -44,6 +44,8 @@ const HELD: ApprovalCard = {
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
+  place: "approvals",
+  category: "answer",
 };
 
 /** The engine's view of a held card that can't be always-allowed. */

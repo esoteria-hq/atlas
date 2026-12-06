@@ -26,6 +26,7 @@ const QUESTIONS: Record<string, AskedQuestion[]> = {
       question: "Count Wingtip's contractors too?",
       options: ["Yes", "Employees only"],
       answer_kind: "choice",
+      presentation: "question",
     },
   ],
   renewal: [
@@ -33,6 +34,7 @@ const QUESTIONS: Record<string, AskedQuestion[]> = {
       question: "Which contract should it follow?",
       options: ["2025 MSA", "2023 order form"],
       answer_kind: "choice",
+      presentation: "question",
     },
   ],
 };

@@ -254,13 +254,14 @@ skills of those names (Cursor's Task tool and model roles replaced by Claude Cod
 `why`'s evidence sources replaced by this repo's git history, ADRs, specs, tickets and reference
 studies; `architect` takes in the parts of `pstack/skills/arena/` it used). Their `references/`
 files, `.claude/skills/in-your-own-words/`, `sharpen/`, and the `principle-*` skills
-(`attack-the-premise`, `boundary-discipline`, `build-the-lever`, `exhaust-the-design-space`,
-`experience-first`, `foundational-thinking`, `guard-the-context-window`, `laziness-protocol`,
-`migrate-callers-then-delete-legacy-apis`, `minimize-reader-load`, `never-block-on-the-human`,
+(`attack-the-premise`, `boundary-discipline`, `build-the-lever`, `experience-first`,
+`foundational-thinking`, `laziness-protocol`, `minimize-reader-load`, `never-block-on-the-human`,
 `outcome-oriented-execution`, `prove-it-works`, `redesign-from-first-principles`,
 `sequence-verifiable-units`, `subtract-before-you-add`, `type-system-discipline`) are copied with
 links to principles this repo keeps elsewhere pointed at the checks `scripts/check changed` runs or the `correct`
-skill, and a line of Atlas context in a few.
+skill, and a line of Atlas context in a few. Poteto-mode's one-line entries for
+`exhaust-the-design-space`, `guard-the-context-window` and `migrate-callers-then-delete-legacy-apis`
+keep what this repo had of those three skills.
 
 MIT License — Copyright (c) 2026 Lauren Tan
 

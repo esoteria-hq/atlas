@@ -42,7 +42,7 @@ from atlas.api.card_decisions import ANOTHER_DECISION
 from atlas.api.contracts.account import AccountSignOutResult, AccountView
 from atlas.api.contracts.billing import BillingView
 from atlas.api.contracts.compatibility import CLIENT_VERSION_HEADER, CLIENT_VERSION_SUBPROTOCOL
-from atlas.api.contracts.device import DeviceAsk
+from atlas.api.contracts.device import DeviceAsk, DeviceFrame
 from atlas.api.contracts.invite import InviteView
 from atlas.api.contracts.plan import PlanView
 from atlas.api.contracts.registry import DEVICE_METHODS, EVENTS, METHODS, PROFILE_EVENTS
@@ -158,10 +158,13 @@ _PRIMITIVES: dict[Any, str] = {
 
 def render() -> str:
     guards = Guards(_GUARDED)
+    desktop_sends = _desktop_sends()
     sections = [HEADER, guards.imports()]
     for info in sorted(pkgutil.iter_modules(contracts.__path__), key=lambda m: m.name):
         module = importlib.import_module(f"{contracts.__name__}.{info.name}")
-        declarations = [_declare(value) for value in _exports(module)]
+        declarations = [
+            declare(value, desktop_sends=value in desktop_sends) for value in _exports(module)
+        ]
         if declarations:
             sections.append(f"// {module.__name__}: {_first_line(module.__doc__)}\n")
             sections.extend(declarations)
@@ -380,7 +383,12 @@ def _exports(module: types.ModuleType) -> list[Any]:
     return [value for value in vars(module).values() if defined_here(value)]
 
 
-def _declare(value: Any) -> str:
+def declare(value: Any, *, desktop_sends: bool = False) -> str:
+    """An alias's type, or a model's interface. A set of words with a default, named or written
+    out, is optional in what the desktop sends the engine (`desktop_sends`), which may leave it out,
+    and there in anything else, which pydantic writes in full, unless `exclude_if` leaves it out; a
+    tag, a set of one word, is always there, since a union tells its members apart by it. Any other
+    field with a default is optional."""
     if isinstance(value, TypeAliasType):
         return _alias(value.__name__, _ts(value.__value__), _members(value.__value__))
     model: type[BaseModel] = value
@@ -390,14 +398,53 @@ def _declare(value: Any) -> str:
         )
     lines = [*_doc(model.__doc__), f"export interface {model.__name__} {{"]
     for name, field in model.model_fields.items():
-        tag = get_origin(field.annotation) is Literal
-        optional = (
-            field.default is not PydanticUndefined or field.default_factory is not None
-        ) and not tag
+        words = _words(field.annotation)
+        defaulted = field.default is not PydanticUndefined or field.default_factory is not None
+        written = bool(words) and not desktop_sends and field.exclude_if is None
+        optional = defaulted and len(words) != 1 and not written
         wire_name = field.serialization_alias or field.alias or name
         lines.extend(_field(_key(wire_name) + ("?" if optional else ""), field.annotation))
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def _words(annotation: Any) -> tuple[Any, ...]:
+    """The words a set of words holds, named (`type X = Literal[...]`) or written out; () for any
+    other type."""
+    if isinstance(annotation, TypeAliasType):
+        return _words(annotation.__value__)
+    return get_args(annotation) if get_origin(annotation) is Literal else ()
+
+
+def _desktop_sends() -> set[type[BaseModel]]:
+    """The models the desktop sends the engine: its requests, a method's params, its device
+    line's frames and a device method's answer, and every model they hold."""
+    return _reached(
+        RpcRequest,
+        DeviceFrame,
+        *(method.params for method in METHODS.values()),
+        *(method.result for method in DEVICE_METHODS.values()),
+    )
+
+
+def _reached(*roots: Any) -> set[type[BaseModel]]:
+    """The models `roots` are or hold, however deep."""
+    models: set[type[BaseModel]] = set()
+    seen: set[int] = set()
+    todo = list(roots)
+    while todo:
+        annotation = todo.pop()
+        if id(annotation) in seen:
+            continue
+        seen.add(id(annotation))
+        if isinstance(annotation, TypeAliasType):
+            todo.append(annotation.__value__)
+        elif isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            models.add(annotation)
+            todo.extend(field.annotation for field in annotation.model_fields.values())
+        else:
+            todo.extend(get_args(annotation))
+    return models
 
 
 def _field(name: str, annotation: Any) -> list[str]:
@@ -407,10 +454,6 @@ def _field(name: str, annotation: Any) -> list[str]:
         return [line]
     if ts.startswith("(") and ts.endswith(")[]"):
         return [f"  {name}: (", *(f"    | {member}" for member in ts[1:-3].split(" | ")), "  )[];"]
-    if members := _members(annotation):
-        lines = [f"  {name}:", *(f"    | {member}" for member in members)]
-        lines[-1] += ";"
-        return lines
     return [line]
 
 
@@ -438,21 +481,7 @@ def _members(annotation: Any) -> list[str] | None:
     if origin is Literal:
         return [_literal(arg) for arg in args]
     if origin in (Union, types.UnionType):
-        # A Literal's members join the union's, so the formatter has no nested union to break.
-        return list(
-            dict.fromkeys(
-                member for arg in args for member in (_literals(arg) or [_wrap(_ts(arg))])
-            )
-        )
-    return None
-
-
-def _literals(annotation: Any) -> list[str] | None:
-    """A Literal's members, through an alias written out inline; None for anything else."""
-    if isinstance(annotation, TypeAliasType) and not _in_contracts(annotation):
-        return _literals(annotation.__value__)
-    if get_origin(annotation) is Literal:
-        return [_literal(arg) for arg in get_args(annotation)]
+        return list(dict.fromkeys(_wrap(_ts(arg)) for arg in args))
     return None
 
 

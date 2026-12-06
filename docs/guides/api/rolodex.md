@@ -3,7 +3,7 @@
 The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and evidence-backed saving, retired. Moved from `atlas/api/AGENTS.md`.
 
 - The Rolodex (`rolodex_pages.py`, contracts in `contracts/rolodex_pages.py`,
-  `registry_rolodex_pages.py`; `.scratch/rolodex-wiki/spec.md`, The app) reads the page store
+  `registry_rolodex_pages.py`) reads the page store
   (`store.rolodex_pages`) on every call. `rolodex.pages {tab, skip, limit, words, named,
   reach}` answers a screen of entries, never every page at once (audit 2026-11-16, issue 08):
   `limit` (1 to 200, 50 by default) of one list's rows past the first `skip`, with `more` while
@@ -97,7 +97,7 @@ The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and 
   `create_app(rolodex_check_every=)` seconds (5) while anyone follows, which is how a reading's
   and a chat's page changes are noticed.
 
-- The Rolodex's readings (`rolodex_reading.py`, when each is due in `rolodex_reading_due.py`; `.scratch/rolodex-wiki/spec.md`, Reading) are
+- The Rolodex's readings (`rolodex_reading.py`, when each is due in `rolodex_reading_due.py`) are
   `RolodexReadings(agent, database, devices).tick`, a step of each pass (`api.own_work`,
   `create_app(own_work={"rolodex_readings"})`, which `atlas serve` asks for; tests opt in). Its first tick
   makes the folder and carries the user's words over from the old tables

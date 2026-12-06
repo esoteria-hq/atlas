@@ -44,6 +44,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       const again = await runner.handlers["coding.reply"]({
         job_id: JOB,
         prompt: "Fix mobile too",
+        mode: "queue",
       });
       await until(() => ended.length === 2);
 
@@ -70,7 +71,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       const events = join(folder, "events.jsonl");
       await runner.handlers["coding.start"](START);
       await until(() => existsSync(events) && readFileSync(events, "utf8").includes("isReplay"));
-      await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix mobile too",
+        mode: "queue",
+      });
 
       writeFileSync(join(scratch, "die"), "");
       await until(() => ended.length === 1);
@@ -327,7 +332,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       );
       chmodSync(wrapper, 0o755);
       const { home, runner, ended, commands } = mac("commit", { openCode: wrapper });
-      const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "t-1" };
+      const relay = {
+        base_url: "https://atlas.example.com/model-relay/dana/v1",
+        token: "t-1",
+        wire: "responses" as const,
+      };
 
       await runner.handlers["coding.start"]({
         ...START,

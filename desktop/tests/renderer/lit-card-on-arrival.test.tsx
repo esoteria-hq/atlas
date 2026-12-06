@@ -51,6 +51,8 @@ const letter = (id: string, to: string, minutesAgo: number): ApprovalCard => ({
   click_only: false,
   yes_word: "Send",
   group: null,
+  place: "approvals",
+  category: "answer",
 });
 
 /** The window's size, as the walk had it: 840x560. */

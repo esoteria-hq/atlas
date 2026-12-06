@@ -273,11 +273,15 @@ describe("the page copy in the window", () => {
     await railTo(next.user, /^Needs you/);
     await screen.findByRole("region", { name: PRICING_DRAFT.summary });
     // Not at once: a launch whose Atlas answers within a moment never says it.
-    expect(screen.queryByText("This may be out of date.")).toBeNull();
+    expect(
+      screen.queryByText("This may be out of date. Atlas will refresh it when it can."),
+    ).toBeNull();
 
     await act(() => vi.advanceTimersByTimeAsync(5_000));
 
-    expect(await screen.findByText("This may be out of date.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("This may be out of date. Atlas will refresh it when it can."),
+    ).toBeInTheDocument();
   });
 
   it("never says Needs you's cards may be out of date once Atlas sent the list", async () => {
@@ -302,7 +306,9 @@ describe("the page copy in the window", () => {
     await screen.findByRole("region", { name: PRICING_DRAFT.summary });
     await act(() => vi.advanceTimersByTimeAsync(6_000));
 
-    expect(screen.queryByText("This may be out of date.")).toBeNull();
+    expect(
+      screen.queryByText("This may be out of date. Atlas will refresh it when it can."),
+    ).toBeNull();
   });
 
   // ESO-484: Needs you's Set aside drew 0.4 s after the page on every launch: its read wasn't kept.

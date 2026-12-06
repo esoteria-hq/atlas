@@ -389,6 +389,12 @@ describe.skipIf(ON_WINDOWS)("running a process", () => {
     expect(await stillRunning(Number(ran.output.trim()))).toBe(false);
   });
 
+  it("gives a character that falls where the kept start ends whole", async () => {
+    const ran = await sh("printf 'abcd\\303\\251'", 5, 10);
+
+    expect(ran).toMatchObject({ output: "abcdé", cut: false });
+  });
+
   it("keeps the start and the end of a long output, the middle left out", async () => {
     const ran = await sh("echo FIRST; yes middle | head -n 100000; echo LAST", 5, 1000);
 

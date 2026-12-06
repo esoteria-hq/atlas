@@ -15,6 +15,7 @@ import { useRep } from "../../api/rep";
 import { needCounts, useNeeds } from "../../api/needs";
 import { useModelOff } from "../../api/health";
 import { Orb } from "../../components/orb/Orb";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, READ_COLUMN } from "../../components/page";
 import { cn } from "../../lib/utils";
 import { variant } from "../../lib/variant";
@@ -49,6 +50,7 @@ export function HomeScreen() {
   const discovery =
     discoveryQuery.data?.state === "waiting" && !asksForMail ? undefined : discoveryQuery.data;
   const discovering = discoveryWords(discovery);
+  const discoveryOutOfDate = useOutOfDate([discoveryQuery]);
   const greeting = useGreeting(rep.isPending, rep.data?.name ?? null);
   // Everything that needs the user, wherever it was asked, said in the words Needs you says it.
   const {
@@ -173,6 +175,11 @@ export function HomeScreen() {
             </p>
           )}
           {!day.length && asksForMail && <ConnectMail main={firstRun === "connect"} />}
+          {discoveryOutOfDate &&
+            !day.length &&
+            discovering &&
+            firstRun !== "connect" &&
+            !(needsFailed && !firstRun) && <OutOfDateNote />}
           {!firstRun && <FinancialLines />}
         </div>
       </section>

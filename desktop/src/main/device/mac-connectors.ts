@@ -240,8 +240,9 @@ function macApps(
     },
     // Driving an app needs Accessibility, and seeing its window Screen Recording; the page sends
     // the user to Accessibility first, which onboarding has usually turned on with the keys.
+    // Windows asks neither, so a Helper still starting there is never read as a refusal.
     mac_apps: {
-      access: () => ports.appsAccess(),
+      access: async () => (ports.platform === "darwin" ? ports.appsAccess() : "allowed"),
       settings: ACCESSIBILITY,
       checkedEachRead: true,
       noPrompt: true,

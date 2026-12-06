@@ -58,6 +58,8 @@ const told = (engine: FakeEngine, run: FakeRun, lifecycle: ComputerLifecycle) =>
       page_title: lifecycle === "ready" ? "Acme pricing" : null,
       page_url: lifecycle === "ready" ? PRICING : null,
       task_id: "helper-task",
+      route: "cloud",
+      held_by: "atlas",
       ...(lifecycle === "ready" ? { held_by: "atlas" as const } : {}),
     }),
   );
@@ -234,6 +236,8 @@ it("can't be used: its description and tooltip say why, in the engine's words", 
       text: why,
       page_title: null,
       page_url: null,
+      route: "cloud",
+      held_by: "atlas",
     }),
   );
 

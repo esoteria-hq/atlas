@@ -64,6 +64,8 @@ const DRAFT: ApprovalCard = {
   proposed_at: NOW.getTime() / 1000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 /** A call with Marta later today. */

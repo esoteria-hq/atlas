@@ -1,10 +1,10 @@
 // Spawns and supervises atlas-helper; typed commands over native/contract.md.
 import { execFile, spawn } from "node:child_process";
 import { join } from "node:path";
-import { app } from "electron";
+import { app, screen } from "electron";
 import { isRecord } from "../../shared/narrow";
 import { HelperClient, type HelperClientOptions } from "./client";
-import { type Grants, grantsFrom } from "./commands";
+import { type Grants, grantsFrom, type PixelPoints } from "./commands";
 import { verifyHelper } from "../verify-run";
 import { helperEnvironment } from "./unpacking";
 
@@ -15,6 +15,15 @@ export function helperPath(): string {
   return process.platform === "win32"
     ? join(app.getAppPath(), "native", "windows", "bin", "publish", binary)
     : join(app.getAppPath(), "native", "mac", ".build", "debug", binary);
+}
+
+/** Windows' helper speaks physical pixels; a Mac's speaks Electron's points already. */
+export function windowsPoints(): PixelPoints | null {
+  if (process.platform !== "win32") return null;
+  return {
+    point: (point) => screen.screenToDipPoint(point),
+    rect: (rect) => screen.screenToDipRect(null, rect),
+  };
 }
 
 /** The helper Atlas keeps running (keys, typing, capture): a verify run's stand-in when its harness

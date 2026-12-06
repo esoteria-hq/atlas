@@ -49,6 +49,8 @@ const REVIEWED: ApprovalCard = {
     app: "Salesforce",
     lines: [{ label: "Stage", value: "Negotiation" }],
   },
+  place: "approvals",
+  category: "answer",
 };
 
 /** Atlas raises `card` in a chat and it expires there, as `settled` says; the card's region. */

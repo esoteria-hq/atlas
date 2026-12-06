@@ -12,6 +12,7 @@ import { Icon, type IconName } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
+import { computerWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
@@ -31,10 +32,10 @@ interface Words {
   starts?: boolean;
 }
 
-/** What a Plan gives, under its price on Start your Atlas. */
-const GIVES = [
+/** What a Plan gives, under its price on Start your Atlas, the app named by the user's computer. */
+const gives = () => [
   "Your own private Atlas, working through your mail, calendar and apps",
-  "Atlas in your browser and the Mac app",
+  `Atlas in your browser and the app on your ${computerWord()}`,
   "Nothing goes out unless you ask or your rules allow it",
 ];
 
@@ -129,7 +130,7 @@ function Price({ price }: { price: string }) {
         aria-label="What you get"
         className="m-0 flex list-none flex-col gap-1.5 p-0 text-meta text-ink-2"
       >
-        {GIVES.map((line) => (
+        {gives().map((line) => (
           <li key={line} className="flex items-start gap-2">
             <Icon name="check" size="s" className="mt-0.5 flex-none text-done" />
             {line}

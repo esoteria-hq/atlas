@@ -69,7 +69,6 @@ _WHERE_WORDS: dict[Where, str] = {
     "atlas_work": "in Atlas's own work",
     "what_atlas_knows": "on What Atlas knows",
     "mac_files": "in your files on this Mac",
-    "glance": "on your Mac",
 }
 _BY_WORDS = {"you": "you said", "heard": "heard"}
 
@@ -141,6 +140,8 @@ def said_words(
         who = "inferred from what you said"
     if where == "mac_files":
         return f"{who} in your files on {files_computer.said('this {computer}', 'your computers')}"
+    if where == "glance":
+        return f"{who} on your {files_computer.apps_word()}"
     return f"{who} {_WHERE_WORDS[where]}"
 
 

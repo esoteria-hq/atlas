@@ -86,8 +86,7 @@ amount and authoritative category; unknown is null. `financial.changed` is sent 
 all clients. Reconnect, focus and month rollover reread summaries. Financial runs are internal
 research tasks; ordinary task lists omit them. A run reads its card and the card's context as
 `financial_evidence.readable` text (indented JSON, every JSON text inside decoded), the same text
-`SubmitFinancialFindings` checks a quote against, so a passage copied from it matches as written
-(`.scratch/verification-2026-11-03/issues/66-financial-helper-reads-the-card-plainly.md`).
+`SubmitFinancialFindings` checks a quote against, so a passage copied from it matches as written.
 The existing durable Agent recovers their work;
 read-only financial steps can be safely repeated after interruption. Authored revisions,
 connection/Stop checks, observation cursors and benefit revision snapshots reject stale results.

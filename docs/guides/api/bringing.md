@@ -1,7 +1,7 @@
 # What Atlas brings you
 
 Settings' What Atlas brings you over `/ws` (`bringing_handlers.py`, contracts in
-`contracts/bringing.py`; `.scratch/proactivity-lessons/spec.md`, The page).
+`contracts/bringing.py`).
 
 `bringing.read` answers the whole page in one model, `BringingPage`, and every change answers it
 again as it now reads, so the desktop keeps one query. A part that can't be read is `None`, never

@@ -98,13 +98,16 @@ class FeedWatch(BaseModel):
     feed_id: str = Field(min_length=1, max_length=128)
 
 
+type HackerNewsTarget = Literal["story", "topic"]
+
+
 class HackerNewsWatch(BaseModel):
     """A Hacker News story (its id or link) or topic a schedule watches; a topic reads the newest
     stories indexed in the last `lookback_seconds`."""
 
     model_config = ConfigDict(extra="forbid")
     kind: Literal["hacker_news"]
-    story_or_topic: Literal["story", "topic"]
+    story_or_topic: HackerNewsTarget
     value: str = Field(min_length=1, max_length=1000)
     lookback_seconds: int = Field(default=86400, ge=900, le=604800)
     limit: int = Field(default=30, ge=1, le=50)
@@ -390,13 +393,16 @@ class RoutineScheduleParams(RoutineSaveParams):
         return value
 
 
+type RoutineStuckFix = Literal["connect", "take_over", "try_again", "answer"]
+
+
 class RoutineStuck(BaseModel):
     """Why a routine the user set up is stuck, and its one fix:
     `connector` names the app to reconnect for `connect`."""
 
     model_config = ConfigDict(extra="forbid")
     reason: str
-    fix: Literal["connect", "take_over", "try_again", "answer"]
+    fix: RoutineStuckFix
     connector: str | None = None
     # What it asks the user, for the fix `answer`; their answer goes to routine.fix.
     question: str | None = None
@@ -538,13 +544,18 @@ class RoutineActionResult(BaseModel):
     accepted: bool
 
 
+type RoutineRunStatus = Literal[
+    "started", "running", "attached", "off", "saturated", "deduplicated", "nothing"
+]
+
+
 class RoutineRunResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # `nothing`: there is nothing for it to run on now (no meeting with outside guests in the
     # next 7 days for a pre-meeting brief, no recorded meeting for a write-up); `said` says so.
     # `attached`: the event joined the routine's run that waits to start (`task_id`), which
     # handles it with the rest.
-    status: Literal["started", "running", "attached", "off", "saturated", "deduplicated", "nothing"]
+    status: RoutineRunStatus
     task_id: str | None = None
     said: str | None = None
     # With `nothing`, the connector the run needs connected first (a provider id such as

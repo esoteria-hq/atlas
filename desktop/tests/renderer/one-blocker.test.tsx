@@ -148,7 +148,7 @@ describe("one lost connection is one blocker", () => {
     );
     cleanup();
     const off = lostSlack();
-    off.modelProblem = { problem: "Atlas can't reach its AI model", since: 1 };
+    off.modelProblem = { problem: "Atlas can't reach its AI model", since: 1, fix: "ours" };
     const again = await openMainWindow({ engine: off });
     await railTo(again.user, "Home");
     await screen.findByRole("region", { name: "Stopping Atlas" });

@@ -5,6 +5,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
+import { FakeComputer } from "./fake-grants";
 import { openMainWindow } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
@@ -186,6 +187,24 @@ describe("a Mac file card", () => {
       expect(card).not.toHaveTextContent("job-7f9f");
       expect(card).not.toHaveTextContent("repo");
     }
+  });
+
+  it("on a PC, looks for the file on this PC, never on this Mac", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["atlas", `Here it is.\n\nMEDIA:${DECK}`]], "Acme");
+    const computer = new FakeComputer();
+    computer.allowAll();
+    await openMainWindow({
+      engine,
+      computer,
+      platform: "win32",
+      bridge: { mac: { ...computer.bridge.mac, file: () => new Promise(() => undefined) } },
+    });
+    await openFromRail("Acme");
+
+    await loadedCard("Acme deck.pptx", (card) =>
+      expect(card).toHaveTextContent("Looking on this PC"),
+    );
   });
 
   it("says a file that isn't on this computer is on the Mac Atlas found it on", async () => {

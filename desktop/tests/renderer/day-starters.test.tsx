@@ -178,7 +178,7 @@ describe("with the model off", () => {
   it("a new chat offers the lines by rule, not what Atlas wrote", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
-    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1 };
+    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1, fix: "ours" };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));
@@ -387,7 +387,7 @@ describe("the starters report what they showed and which was picked", () => {
   it("an empty Needs you with the model off reports nothing", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
-    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1 };
+    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1, fix: "ours" };
 
     const shown = await visitNeedsYou(engine);
 

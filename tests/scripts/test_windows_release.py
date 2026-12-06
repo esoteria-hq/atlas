@@ -147,8 +147,11 @@ def test_the_uninstaller_removes_the_engine_and_the_apps_own_data_only_when_not_
     assert "-RemoveData" not in inside  # the user's data in ~\.atlas stays
     assert 'RMDir /r "$APPDATA\\${APP_PACKAGE_NAME}"' in inside
     assert 'RMDir /r "$LOCALAPPDATA\\${APP_PACKAGE_NAME}-updater"' in inside
+    # Open at login's value is named for the app's id, which main gives Windows (main/index.ts).
     run = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-    assert f'DeleteRegValue HKCU "{run}" "electron.app.${{PRODUCT_NAME}}"' in inside
+    assert f'DeleteRegValue HKCU "{run}" "${{APP_ID}}"' in inside
+    approved = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run"
+    assert f'DeleteRegValue HKCU "{approved}" "${{APP_ID}}"' in inside
 
 
 def test_an_engine_that_wouldnt_go_is_named_to_the_user_and_the_app_still_goes() -> None:

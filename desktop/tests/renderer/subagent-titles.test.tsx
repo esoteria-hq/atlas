@@ -50,6 +50,7 @@ it("names each Subagent of a task by its title", async () => {
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });
   // On Home its row opens in place, the row growing into its body (FIX-SPEC F9).

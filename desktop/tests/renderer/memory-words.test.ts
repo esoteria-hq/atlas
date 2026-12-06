@@ -180,13 +180,14 @@ describe("the prototype's header and cites", () => {
     );
   });
 
-  it("says a line from what the user wrote on their Mac (a Glance) came from there, in which app and window", () => {
+  it("says a line from what the user wrote on their computer (a Glance) came from the computer the engine names, in which app and window", () => {
     const now = new Date(2026, 9, 31, 10, 0);
     const wrote = new Date(2026, 9, 31, 20, 0).toISOString();
     const inWhatsApp = {
       kind: "glance" as const,
       channel: "WhatsApp",
       title: "Dana Reyes",
+      computer: "Mac" as const,
     };
     expect(citeOf(inWhatsApp, wrote, now)).toBe(
       "what you wrote on your Mac in WhatsApp “Dana Reyes”, today",
@@ -201,6 +202,13 @@ describe("the prototype's header and cites", () => {
     expect(learnedCite({ ...line, source: inWhatsApp }, now)).toBe(
       "what you wrote on your Mac in WhatsApp “Dana Reyes”, 8:00 pm · Today",
     );
+    expect(citeOf({ ...inWhatsApp, computer: "PC" }, wrote, now)).toBe(
+      "what you wrote on your PC in WhatsApp “Dana Reyes”, today",
+    );
+    expect(citeOf({ ...inWhatsApp, computer: "computer" }, wrote, now)).toBe(
+      "what you wrote on your computer in WhatsApp “Dana Reyes”, today",
+    );
+    // An engine from before it named the computer.
     expect(citeOf({ kind: "glance", channel: null, title: null }, wrote, now)).toBe(
       "what you wrote on your Mac, today",
     );

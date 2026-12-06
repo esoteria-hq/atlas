@@ -41,6 +41,8 @@ const BASE: ApprovalCard = {
   click_only: false,
   yes_word: "Send",
   paused_by_rule: ASK,
+  place: "approvals",
+  category: "answer",
 };
 
 const EMAIL: ApprovalCard = {

@@ -47,6 +47,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const INVITE: ApprovalCard = {
@@ -123,7 +125,7 @@ async function proposed(engine: FakeEngine, proposed: ApprovalCard = EMAIL) {
       "Proposed: waiting for the rep's approval.",
     );
     // A chat's card, as the engine places it (no Not now, and a chat card's keys).
-    run.proposeCard("call-1", { place: "chat", ...proposed, session_id: run.sessionId });
+    run.proposeCard("call-1", { ...proposed, place: "chat", session_id: run.sessionId });
     run.complete("It's waiting for your approval.");
   });
   return { ...opened, run };

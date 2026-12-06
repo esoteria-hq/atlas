@@ -137,7 +137,13 @@ def test_recently_learned_lists_the_days_learnings_with_their_sources_and_words(
         "context",
         SAID,
     )
-    assert learned["source"] == {"kind": "chat", "title": "Moving", "to": None, "channel": None}
+    assert learned["source"] == {
+        "kind": "chat",
+        "title": "Moving",
+        "to": None,
+        "channel": None,
+        "computer": None,
+    }
     assert learned["at"] == SAID_AT.timestamp()
 
 
