@@ -93,15 +93,15 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 
 
 # Every using-* package's version, including using-github's review and persistent CLI-login rules
-# and template ticket 4 (using-hosted-mcp-design took in proto-bot's media recipes; no campaign
-# route names a hosted design connector). Campaigns pin the version of their providers' guides
+# and using-hosted-mcp-design's media recipes from proto-bot (no campaign route names a hosted
+# design connector). Campaigns pin the version of their providers' guides
 # (`campaign_skills.versions`), so a changed guide makes each running campaign report that its
-# workflow changed: change a guide only on purpose, then update this (harness v2 ticket 13
-# rewrote the tool names in them to the names now; their descriptions came to say when to load
-# them, evals/skill_picking; using-github lost its can't-do line for merging, coding agents
-# ticket 13, and sends code work to a coding job and a quick read to source-control, ticket 07;
-# its checkout and push are only for the user's explicit ask, ticket 30; 44 hosted apps' guides
-# took the plain names and short lines Connectors shows, V38; using-business-address says the
+# workflow changed: change a guide only on purpose, then update this (the tool names
+# in them are the names now; their descriptions came to say when to load
+# them, evals/skill_picking; using-github lost its can't-do line for merging, and
+# sends code work to a coding job and a quick read to source-control; its checkout and push are
+# only for the user's explicit ask; 44 hosted apps' guides took the plain names and short lines
+# Connectors shows; using-business-address says the
 # user changes the address in chat since Settings doesn't show it, a guide no campaign
 # pins; using-github's and using-hosted-mcp-design's SOURCE.json kept only neutral facts, five
 # hosted apps' guides linked their vendor's GitHub organisation, AirOps took the id `airops`, and

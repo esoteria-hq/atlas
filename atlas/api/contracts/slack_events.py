@@ -53,7 +53,7 @@ type SlackMembershipChange = Literal[
 
 
 class SlackMembershipEvent(BaseModel):
-    """The rep joined or left a conversation, or opened a DM: their routing follows."""
+    """The user joined or left a conversation, or opened a DM: their routing follows."""
 
     model_config = ConfigDict(extra="ignore")
     type: SlackMembershipChange

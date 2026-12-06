@@ -1,6 +1,6 @@
-// Marketing's `Going out` (FIX-SPEC-AREAS 6): each card waiting on the user's yes before it
-// publishes or sends, by date, as round 6 drew it. A card is here when the engine files it under
-// marketing: started from Marketing's page, or acting in a marketing app (a Buffer post).
+// Marketing's `Going out`: each card waiting on the user's yes before it publishes or sends, by
+// date, as round 6 drew it. A card is here when the engine files it under marketing: started from
+// Marketing's page, or acting in a marketing app (a Buffer post).
 import { type ApprovalKind, KIND_FACTS } from "../../../../contract/generated";
 import { type Need, needWords } from "../../../api/needs";
 import { useNavigator } from "../../../store/nav";

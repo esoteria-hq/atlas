@@ -4,7 +4,7 @@ The main window's frame: the keyboard, the look, the shell (rail, top bar, ⌘K,
 
 Old Atlas's paper-and-ink front end, ported a page per ticket.
 
-**Keyboard** (REDESIGN-R5 3.3; `components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
+**Keyboard** (`components/use-roving-list.ts`, `lib/keyboard-focus.ts`). Each
 page has one list the arrows walk; its stops are its rows and, when one is open, the open card, in
 visual order across sections (Home: Today's output, what stops Atlas, the meetings; Needs you:
 every row and the open card; Settings: the tab column; Connectors' tiles are a grid). With nothing
@@ -57,7 +57,7 @@ user only walked past.
   toast (the message box with the side pane open) leaves it at the foot. `components/crash.tsx`
   catches a page that throws.
   Tell us sits in the rail's foot just above the account row, open or folded, in the app and on the
-  website (ESO-410), but not on a Self-hosted Atlas, whose notes nobody at Esoteria reads (ESO-586):
+  website, but not on a Self-hosted Atlas, whose notes nobody at Esoteria reads:
   it opens a small box (`TellUs.tsx`) where the user writes Esoteria a few words.
   Send stays off while the box is blank and sends the note once (`feedback.send`, under one
   request key); a sent note closes the box with the thanks toast, and one that couldn't go keeps
@@ -90,7 +90,7 @@ user only walked past.
   panel, 34 px rows in the body's size, the page the window is on lit), and the rail's icons are
   its own (`shell/RailIcon.tsx`: the sidebar mockup's glyphs at a 1.7 stroke, and `StoppedMark`,
   the one pause mark a rail row or menu item wears), so no other page draws them.
-- Work sections and Make (FIX-SPEC-R6 S1 to S4). Every area's name, mark, other names, apps,
+- Work sections and Make. Every area's name, mark, other names, apps,
   routine suggestions (Atlas noticed, each tile led by the faces of the people its evidence
   names and ending in its money when the engine sends them) and starters come from one table,
   `app/work/areas.ts`; an area page's connect tile says the engine's `why` in place of its fixed
@@ -136,7 +136,7 @@ user only walked past.
   server client.json names or `DEFAULT_SERVER_URL`), then Atlas reopens so every socket and the
   device line start with the new key; Check again asks again. A Self-hosted Atlas has no
   Esoteria sign-in: its Signed out says to run `atlas setup` where Atlas runs, and offers Check
-  again alone (ESO-586). Out of reach, the banner says
+  again alone. Out of reach, the banner says
   "Checking connection…" before any socket has opened, "Reconnecting to Atlas…" once the last
   open one dropped, and "Atlas is offline." only once Atlas hasn't answered for 20 seconds (no
   socket open, no check answered) and the last check failed (a quick engine restart never says

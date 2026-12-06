@@ -66,7 +66,7 @@ Left out person or a bare address; then `voice:`'s `keyterms` and the user's con
 names; then the attendees' colleagues, the Rolodex's other people at their companies, last in
 touch first, since a name said that isn't listed can be heard as one that is. At most 12 go
 (`meeting_stt.MOST_MEETING_KEYTERMS`): on a 34-minute call Nova-3 dropped minutes of speech with
-26 or more (ESO-218). Names that can't be read (an unreadable Rolodex or config.yaml) leave the
+26 or more. Names that can't be read (an unreadable Rolodex or config.yaml) leave the
 recording heard without them. Each recording's request to Deepgram leaves one engine log line as
 it ends, however it ends (`integrations.deepgram.log_listened`, INFO, or WARNING when it failed or
 was cancelled): `Deepgram meeting <recording id>`, the seconds Deepgram measured, the bytes sent,

@@ -276,7 +276,7 @@ describe("a card's Details", () => {
   });
 });
 
-describe("the fields that don't decide the yes (FIX-SPEC-R5 R8)", () => {
+describe("the fields that don't decide the yes", () => {
   const INVITE: ApprovalCard = {
     ...HELD,
     id: "card-invite",

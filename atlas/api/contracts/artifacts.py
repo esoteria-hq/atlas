@@ -43,7 +43,7 @@ class ArtifactVerification(BaseModel):
 
 
 class DriveFileView(BaseModel):
-    """A published file's Drive file, the rep's own file in their Atlas folder.
+    """A published file's Drive file, the user's own file in their Atlas folder.
 
     `account` is the connection's account it is in, `app` what it opens in (Google Sheets), and
     `link` its web link, which opens only in the user's browser.
@@ -183,7 +183,7 @@ class ArtifactSheetsResult(BaseModel):
 
 
 class DrivePlaceView(BaseModel):
-    """Where a saved file is in the rep's drive: whose, and its link."""
+    """Where a saved file is in the user's drive: whose, and its link."""
 
     model_config = ConfigDict(extra="forbid")
     provider: AccountProvider
@@ -194,7 +194,7 @@ type DriveSaveRefusal = Literal["no_drive", "file_missing", "place_failed"]
 
 
 class ArtifactDriveResult(BaseModel):
-    """A published file saved to the rep's Drive or OneDrive: where it is, or why it isn't."""
+    """A published file saved to the user's Drive or OneDrive: where it is, or why it isn't."""
 
     model_config = ConfigDict(extra="forbid")
     place: DrivePlaceView | None = None

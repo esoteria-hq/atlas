@@ -1,7 +1,7 @@
-// The list view (FIX-SPEC-AREAS 6, A-R13, A-R14) over the engine's reads (`prospect_list.list`'s
-// list, `prospect_list.rows`): its head and waiting card, how full each column Atlas fills is, the
-// column being filled, each row's signal and its age, no key that buys, sends or writes to a CRM,
-// and its rows while they are read and when their read fails.
+// The list view over the engine's reads (`prospect_list.list`'s list, `prospect_list.rows`): its
+// head and waiting card, how full each column Atlas fills is, the column being filled, each row's
+// signal and its age, no key that buys, sends or writes to a CRM, and its rows while they are read
+// and when their read fails.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

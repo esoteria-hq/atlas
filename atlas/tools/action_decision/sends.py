@@ -1,6 +1,5 @@
 """The send policy of the action decision when a call's card is made: whether a card whose action
-reaches people goes now, through Auto Review, or waits for the user
-(.scratch/approvals-auto-review/spec.md, "How a send goes out", Q13, Q14, Q21). An email or Slack
+reaches people goes now, through Auto Review, or waits for the user. An email or Slack
 message goes now only when Atlas called its direct send (`direct_sends`: SendEmail,
 SendSlackMessage), the user turned that account's drafts off, or, in work Atlas started itself,
 the user's Allow automatically rules cover every recipient (`send_rules.covered`: the rule a draft

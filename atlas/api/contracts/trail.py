@@ -88,7 +88,7 @@ class TrailRun(BaseModel):
 
 
 class TrailSent(BaseModel):
-    """What went out, exactly as the rep approved it: who to, the subject, the words (an email's
+    """What went out, exactly as the user approved it: who to, the subject, the words (an email's
     body, a message's text, a CRM change's fields), or an answer's words."""
 
     model_config = ConfigDict(extra="forbid")
@@ -189,7 +189,7 @@ class TrailCounts(BaseModel):
 
 
 class TrailToday(BaseModel):
-    """What Atlas did and made today, in the rep's day."""
+    """What Atlas did and made today, in the user's day."""
 
     model_config = ConfigDict(extra="forbid")
     did: int
@@ -222,7 +222,7 @@ class TrailListResult(BaseModel):
 
 
 class TrailReadParams(Keyed):
-    """The rows the rep has now seen, by id."""
+    """The rows the user has now seen, by id."""
 
     model_config = ConfigDict(extra="forbid")
     ids: list[str] = Field(min_length=1, max_length=500)

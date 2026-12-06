@@ -1,6 +1,5 @@
-// The search over all of an area's starters and the New mark a new one wears (FIX-SPEC-R6 S6):
-// typing finds starters by title and sentence. Which starts are new is the engine's read
-// (work-starts-read.test.tsx).
+// The search over all of an area's starters and the New mark a new one wears: typing finds starters
+// by title and sentence. Which starts are new is the engine's read (work-starts-read.test.tsx).
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

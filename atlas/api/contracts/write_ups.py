@@ -1,4 +1,4 @@
-"""Acting on a meeting's write-up: Tell Atlas to do one of the rep's promises, the rep's verdict,
+"""Acting on a meeting's write-up: Tell Atlas to do one of the user's promises, the user's verdict,
 and a rewrite with its Undo."""
 
 from typing import Literal

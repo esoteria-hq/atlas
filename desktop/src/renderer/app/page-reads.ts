@@ -100,8 +100,8 @@ export function pageReads(
   const trail = pagesAhead(trailQuery(sources));
   const money = [ahead(financialQuery(sources)), ahead(tallyQuery(sources))];
   // The Work page reads what needs the user, the Trail, the suggestions, the skills and every
-  // area's starts (FIX-SPEC-R6 S5, S6); an area page the money too, and its own money. Finance's
-  // money picture is never read ahead: the money apps are read only as Finance opens
+  // area's starts; an area page the money too, and its own money. Finance's money picture is never
+  // read ahead: the money apps are read only as Finance opens
   // (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
   const work = [
     cards,

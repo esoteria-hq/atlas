@@ -1,5 +1,5 @@
--- What the watchVideo Subagent answered about a video the user sent in chat, kept with the file
--- and gone with it (.scratch/files-and-documents/issues/08-video-in-chat.md).
+-- What the watchVideo Subagent answered about a video the user sent in chat, kept with the file and
+-- gone with it.
 CREATE TABLE video_answers (
     task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
     file_id TEXT NOT NULL REFERENCES message_files(id) ON DELETE CASCADE,

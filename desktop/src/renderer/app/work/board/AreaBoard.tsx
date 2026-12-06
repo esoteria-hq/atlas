@@ -1,8 +1,8 @@
-// An area's board (FIX-SPEC-AREAS 4.2, 5 item 6, 6): the area's own shelves of tiles, each tile a
-// small live picture of the user's own work, between `Atlas noticed` and `Start something`. The
-// page wraps the board in its one roving grid (`useRovingList({ columns: true })`), so every tile
-// is one `button` that carries no keys (A-R6), and arrows walk across shelves. A shelf with nothing
-// is not drawn; an area with nothing on its board draws nothing at all.
+// An area's board: the area's own shelves of tiles, each tile a small live picture of the user's
+// own work, between `Atlas noticed` and `Start something`. The page wraps the board in its one
+// roving grid (`useRovingList({ columns: true })`), so every tile is one `button` that carries no
+// keys (A-R6), and arrows walk across shelves. A shelf with nothing is not drawn; an area with
+// nothing on its board draws nothing at all.
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

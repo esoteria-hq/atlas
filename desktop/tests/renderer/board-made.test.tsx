@@ -1,6 +1,6 @@
-// `Made` (RULINGS-AREAS S-3): a piece the engine says is this area's is drawn with Make's own tile;
-// one another area holds is not; a sheet goes to `Lists`, never both; on Sales a campaign's chat
-// counts as Sales' when the engine names no area.
+// `Made`: a piece the engine says is this area's is drawn with Make's own tile; one another area
+// holds is not; a sheet goes to `Lists`, never both; on Sales a campaign's chat counts as Sales'
+// when the engine names no area.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

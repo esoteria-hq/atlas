@@ -1,6 +1,6 @@
-// `Under way` reads the engine's area (areas ticket 03): a chat the engine says is Sales' and that
-// Atlas is on is drawn on Sales and on no other area, in a window that never started it, so the
-// work shows on any Mac.
+// `Under way` reads the engine's area: a chat the engine says is Sales' and that Atlas is on is
+// drawn on Sales and on no other area, in a window that never started it, so the work shows on any
+// Mac.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { railTo } from "./open-main-window";

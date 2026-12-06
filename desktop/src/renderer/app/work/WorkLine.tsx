@@ -1,10 +1,9 @@
-// An area's account (FIX-SPEC-R6 S5, R162, R182): R23's Atlas line, with no orb, with up to two
-// sentences, then the money S23 places here: each book's dot, word and figure as Home's money line
-// draws them, then the basis words Home uses, lower case. With a sentence of the area's own, R19's
-// cue follows (`Hold ⌥ Space and ask “…”`): hidden while a card is lit, and moved whole to a line
-// of its own when it does not fit beside the words (R48's wrap), never cut short. FIX-SPEC-AREAS
-// A-R23: with anything drawn below the box, the line that says there is nothing here is not drawn;
-// the money stands alone, or with no money the whole line is not drawn.
+// An area's account: Atlas's line, with no orb, with up to two sentences, then the area's money:
+// each book's dot, word and figure as Home's money line draws them, then the basis words Home uses,
+// lower case. With a sentence of the area's own, the cue follows (`Hold ⌥ Space and ask “…”`):
+// hidden while a card is lit, and moved whole to a line of its own when it does not fit beside the
+// words, never cut short. With anything drawn below the box, the line that says there is nothing
+// here is not drawn; the money stands alone, or with no money the whole line is not drawn.
 import { Fragment } from "react";
 import { financialWords } from "../../api/financial";
 import { useModelOff } from "../../api/health";

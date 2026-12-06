@@ -197,8 +197,8 @@ export function seedWorld(engine: FakeEngine, computer: FakeComputer): void {
   seedChats(engine, computer);
   seedTrail(engine);
   engine.pageAsks.suggest = previewSuggestions;
-  // FIX-SPEC-VISUAL M-27: one finding Atlas noticed on Sales that names two people, so the noticed
-  // tile's leading faces are seen.
+  // One finding Atlas noticed on Sales that names two people, so the noticed tile's leading faces
+  // are seen.
   engine.work.suggestions = [
     {
       id: "replies-i-owe",

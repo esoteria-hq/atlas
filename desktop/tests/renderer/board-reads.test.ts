@@ -1,7 +1,6 @@
-// An area's reads (FIX-SPEC-AREAS 6; RULINGS-AREAS S-10, A-R23): a document is placed by the area
-// the engine puts on it (its chat's), never by its title or the skill that wrote it; one another
-// area holds is that area's alone; one with no area is in no area. Operations adds today's briefs,
-// first.
+// An area's reads: a document is placed by the area the engine puts on it (its chat's), never by
+// its title or the skill that wrote it; one another area holds is that area's alone; one with no
+// area is in no area. Operations adds today's briefs, first.
 import { describe, expect, it } from "vitest";
 import { boardShelves } from "../../src/renderer/app/work/board";
 import { readsOf } from "../../src/renderer/app/work/board/reads-of";
