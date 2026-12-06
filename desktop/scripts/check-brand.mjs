@@ -12,8 +12,9 @@
 //   glass      `backdrop-*` blur only on what floats (pinned files)
 //   type       every font-family named in the renderer's CSS is Plus Jakarta Sans or the system mono
 //   words      no em dash and no emoji in a string or JSX text in the renderer
-//   files      each brand image the app ships equals the brand kit's file (sha256 in
-//              scripts/brand-kit.json; with --kit <brand-assets folder>, the kit is read too)
+//   files      each brand image the app ships equals the brand kit's file, or the file the
+//              script it names drew (sha256 in scripts/brand-kit.json; with --kit
+//              <brand-assets folder>, the kit is read too)
 //   rail       the rail's head draws the lockup and never sets "Atlas" as text
 //   contrast   the faintest text (ink-3) holds 4.5:1 on every fill it is drawn on
 //
@@ -355,6 +356,11 @@ function checkFiles() {
       if (!existsSync(source)) fail("files", from, "not in the kit");
       else if (sha(source) !== sha256) fail("files", from, "the kit's file changed: sync it");
     }
+  }
+  for (const [shipped, { made, sha256 }] of Object.entries(manifest.own ?? {})) {
+    const path = join(desktop, shipped);
+    if (!existsSync(path)) fail("files", shipped, "missing");
+    else if (sha(path) !== sha256) fail("files", shipped, `is not what ${made} draws: run it`);
   }
   // Every image in the brand folder is listed, so nothing drawn by hand gets in.
   const brand = join(renderer, "assets/brand");

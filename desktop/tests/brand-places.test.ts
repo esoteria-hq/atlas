@@ -100,13 +100,8 @@ it("draws one lockup size in the app: 40 px tall", () => {
   expect(Math.round(size * 1.9)).toBe(40);
 });
 
-it("draws the lit small cut at 40 px tall and over, the flat cut under (S-39)", () => {
+it("draws the lockup at 40 px tall and the mark alone under that", () => {
   const brand = readFileSync(join(renderer, "components/brand.tsx"), "utf8");
-  expect(/export const LIT_FROM_PX = (\d+);/.exec(brand)?.[1]).toBe("40");
-  // One line names the lit files; naming the flat ones there undoes it.
-  expect(brand).toMatch(/^const LIT = \{ lockup: lockupSmallLit, mark: markSmallLit \};$/m);
-  // Which file each place draws: the lockup (open rail, takeover headers) at 40 px is lit; the
-  // mark alone (folded rail) at 20 px is flat.
   const size = Number(/export const APP_LOCKUP = (\d+);/.exec(brand)?.[1]);
   for (const [file, kinds] of Object.entries(PLACES)) {
     for (const lockup of kinds.Lockup ?? [])

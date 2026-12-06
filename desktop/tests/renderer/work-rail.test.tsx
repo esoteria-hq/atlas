@@ -181,13 +181,13 @@ it("keeps the folded count in front of a neighbour's raised ring; the open count
   expect(folded).toHaveClass("z-2");
 });
 
-it("rounds the home key's ring on the folded rail only", async () => {
+it("gives the home key's ring the tile's corners on the folded rail only", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   expect(within(rail()).getByRole("button", { name: "Atlas home" })).not.toHaveClass(
-    "rounded-full",
+    "rounded-[4px]",
   );
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-  expect(within(rail()).getByRole("button", { name: "Atlas home" })).toHaveClass("rounded-full");
+  expect(within(rail()).getByRole("button", { name: "Atlas home" })).toHaveClass("rounded-[4px]");
 });
 
 // 10.21: the fade is one fading row. jsdom draws no layout, so each box is stubbed: a box (the

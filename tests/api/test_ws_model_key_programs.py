@@ -120,18 +120,19 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
     assert found["claude"] == {
         "state": "missing",
         "install": (
-            'f=$(mktemp) && curl -fsSL -o "$f"'
+            '(f=$(mktemp) || exit; curl -fsSL -o "$f"'
             " https://downloads.claude.ai/claude-code-releases/2.1.332/linux-x64/claude"
             ' && echo "a2df1f41bb00250992926420d0063f89b127cb81abdd284dbefb80c50ff1d026  $f"'
-            ' | sha256sum -c && chmod +x "$f" && "$f" install 2.1.332; rm -f "$f"'
+            ' | sha256sum -c && chmod +x "$f" && "$f" install 2.1.332;'
+            ' s=$?; rm -f "$f"; exit $s)'
         ),
         "sign_in": "~/.local/bin/claude setup-token",
     }
     assert found["chatgpt"] == {
         "state": "missing",
         "install": (
-            "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
-            f" {codex_program.KNOWN_GOOD}"
+            '(f=$(mktemp) || exit; curl -fsSL -o "$f" https://chatgpt.com/codex/install.sh'
+            f' && sh "$f" --release {codex_program.KNOWN_GOOD}; s=$?; rm -f "$f"; exit $s)'
         ),
         "sign_in": "~/.local/bin/codex login --device-auth",
     }
@@ -144,10 +145,11 @@ def test_a_mac_checks_claude_codes_download_with_its_own_shasum(
     _on(monkeypatch, "darwin-arm64")
 
     assert _programs(rpc)["claude"]["install"] == (
-        'f=$(mktemp) && curl -fsSL -o "$f"'
+        '(f=$(mktemp) || exit; curl -fsSL -o "$f"'
         " https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude"
         ' && echo "5b8214f8f082f3187420b27b4063b9b4f4d9412cd66ea436d6d1966ad582700f  $f"'
-        ' | shasum -a 256 -c && chmod +x "$f" && "$f" install 2.1.332; rm -f "$f"'
+        ' | shasum -a 256 -c && chmod +x "$f" && "$f" install 2.1.332;'
+        ' s=$?; rm -f "$f"; exit $s)'
     )
 
 
@@ -166,7 +168,8 @@ def test_a_pc_is_given_powershell_that_installs_the_pinned_windows_builds(
         " if ((Get-FileHash $f -Algorithm SHA256).Hash -ne"
         " 'e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320')"
         " { throw 'The download did not match its pinned SHA-256.' };"
-        " & $f install 2.1.332 }"
+        " & $f install 2.1.332;"
+        ' if ($LASTEXITCODE) { throw "Claude Code\'s install exited with $LASTEXITCODE." } }'
         " finally { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue } }"
     )
     assert found["claude"]["sign_in"] == '& "$HOME\\.local\\bin\\claude.exe" setup-token'
