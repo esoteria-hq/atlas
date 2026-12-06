@@ -400,7 +400,7 @@ describe("a start's true subject (V-R5's table)", () => {
   });
 });
 
-describe("a start's line names its subject (ESO-168)", () => {
+describe("a start's line names its subject", () => {
   const inbox = starter({
     id: "sales-inbox",
     title: "Who to answer first",

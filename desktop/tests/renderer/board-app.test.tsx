@@ -68,7 +68,7 @@ describe("an area's apps", () => {
     expect(boardShelves(reads).moneyApps.map((a) => a.id)).toEqual(["ramp", "mercury"]);
   });
 
-  it("invites the user to connect an app, in the app's own words (ESO-170)", () => {
+  it("invites the user to connect an app, in the app's own words", () => {
     const mercury = {
       ...connector("mercury", "Mercury", "finance", "off"),
       what: "Bank accounts, balances and transactions, read-only",
