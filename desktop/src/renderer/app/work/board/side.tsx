@@ -13,7 +13,7 @@ import { useNavigator } from "../../../store/nav";
 import { meetingName, startOf, useMe } from "../../calendar";
 import { statusOf } from "../../connectors";
 import { HomeRow, HomeRows, HomeSection } from "../../home";
-import { nextWhen } from "../../routines";
+import { howOften, nextWhen } from "../../routines";
 import { CONNECT } from "../work-words";
 import { AppMark } from "./AppMark";
 import type { AreaChat, RunProgress } from "./board-data";
@@ -210,7 +210,7 @@ export function RoutinesSide({ routines, now }: { routines: readonly Routine[]; 
             key={routine.id}
             icon="repeat"
             title={routine.name}
-            line={[routine.cadence, nextSaid].filter(Boolean).join(" · ")}
+            line={[howOften(routine), nextSaid].filter(Boolean).join(" · ")}
             label={routine.name}
             onOpen={() => navigator.go("routines", { id: routine.id })}
           />

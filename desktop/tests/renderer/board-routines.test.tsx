@@ -88,6 +88,19 @@ describe("Routines", () => {
     await waitFor(() => expect(row).toHaveTextContent("next today 8:00 am"));
   });
 
+  it("says the schedule in the Routines page's short words, so the next run shows", () => {
+    const cold = routine("r-cold", "Deals gone cold", {
+      cadence: "Every Monday at 9 am (your time zone, wherever you are)",
+      trigger: { kind: "schedule", cron: "0 9 * * 1", timezone: null },
+    });
+    draw(<RoutinesSide routines={[cold]} now={NOW} />);
+    const row = screen.getByRole("button", { name: "Deals gone cold" });
+    expect(row).toHaveTextContent(
+      `Every Monday at 9 am · next ${nextWhen(cold.next ?? "", new Date(NOW))}`,
+    );
+    expect(row).not.toHaveTextContent("wherever you are");
+  });
+
   it("is the page's right column's, never a shelf of the board", () => {
     const reads = emptyReads("sales", { routines: ROUTINES, added: [added("Deals gone cold")] });
     const { container } = draw(
