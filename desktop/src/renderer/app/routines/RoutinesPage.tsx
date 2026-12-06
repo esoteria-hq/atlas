@@ -4,7 +4,8 @@
 // it. The main column holds what Atlas suggests from the user's own work, their routines as rows,
 // and ideas from the templates; the side column, which wraps under on a narrow window, holds
 // Atlas's own briefs, what comes up in the next seven days and what routines can read. One list the
-// arrows walk runs through both columns. A routine said in words opens New routine on them.
+// arrows walk runs through both columns, the main one to its end and then the side one, as it does
+// when the side column wraps under. A routine said in words opens New routine on them.
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
@@ -106,7 +107,7 @@ export function RoutinesPage() {
     ref: walkRef,
     onKeyDown: walkKeys,
     onFocus: walkFocus,
-  } = useRovingList<HTMLDivElement>({ fromRest: true });
+  } = useRovingList<HTMLDivElement>({ fromRest: true, inPageOrder: true });
   const pick = (t: RoutineTemplate) =>
     page.compose({ seed: { sentence: t.sentence, name: t.name, slot: `template:${t.id}` } });
   return (

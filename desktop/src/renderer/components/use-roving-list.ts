@@ -29,6 +29,9 @@ export interface RovingOptions {
   /** A grid: ←/→ go to the previous and next stop, ↓/↑ to the nearest stop on the next or
    * previous visual line. */
   columns?: boolean;
+  /** Rows in the page's order, not by where they sit on screen: a page in columns side by side
+   * walks one column to its end, then the next, never back and forth between them. */
+  inPageOrder?: boolean;
 }
 
 /** Rows whose tops differ by more than this sit on different lines of a grid. */
@@ -204,6 +207,7 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
   useEffect(() => {
     opts.current = options;
   });
+  const walked = (el: HTMLElement) => (opts.current.inPageOrder ? rowsIn(el) : rovingRows(el));
 
   // Until the user has been in the list, its Tab stop is its first row: a row that was the first
   // one able to take focus while the rest were still disabled (What Atlas did's rows before their
@@ -251,7 +255,7 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
       if (!opts.current.fromRest || event.defaultPrevented) return;
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       if (event.metaKey || event.ctrlKey || event.altKey || !atRest() || overlaid()) return;
-      const rows = rovingRows(el);
+      const rows = walked(el);
       const been = active.current && rows.includes(active.current) ? active.current : null;
       if (event.key === "ArrowUp" && !(been && entered.current)) return;
       // The lit card first when it is one of the stops, else the stop last focused, else the
@@ -291,7 +295,7 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
     // thrown (A-KEYS-9 ruling 2, A-KEYS-10 ruling 1, A-KEYS-23 ruling 1).
     if (holdsRows(list.current, target) && WALKS.has(event.key)) {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      const rows = rovingRows(target);
+      const rows = walked(target);
       const stop = active.current && rows.includes(active.current) ? active.current : rows[0];
       const to = event.key === "Home" ? rows[0] : event.key === "End" ? rows.at(-1) : stop;
       if (!to) return;
@@ -322,7 +326,7 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
         return;
       }
     }
-    const rows = rovingRows(list.current);
+    const rows = walked(list.current);
     const at = rows.indexOf(target);
     if (at < 0) return;
     const move = (row: HTMLElement | undefined) => {
@@ -381,7 +385,7 @@ export function useRovingList<E extends HTMLElement = HTMLElement>(options: Rovi
 
   /** Focus the first row (Find's Return with several matches). */
   const focusFirst = () => {
-    if (list.current) go(rovingRows(list.current)[0]);
+    if (list.current) go(walked(list.current)[0]);
   };
 
   return { ref, onKeyDown, onFocus, focusFirst };

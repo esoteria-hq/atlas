@@ -67,3 +67,15 @@ it("Return on a suggestion opens it to change first", async () => {
     within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" }),
   ).toHaveValue("Every Monday at 9 am, list the deals due to close this quarter.");
 });
+
+it("Return on a suggestion with no words to change puts the keyboard on Add routine", async () => {
+  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
+  const { user } = await openRoutines(routines);
+  const row = await screen.findByRole("article", { name: "Friday pipeline recap" });
+  row.focus();
+
+  await user.keyboard("{Enter}");
+
+  expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Add routine" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

@@ -1,9 +1,11 @@
 // Suggested for you on Routines (the approved design, 2026-12-06): each routine Atlas suggests is a
 // row saying what Atlas found, the people it names, its area and when it would run, with Add
-// routine, Change it first and Not now in place; no card opens and none is lit. "Add it" and "Not
+// routine, Change it first and Not now in place; no card opens and none is lit. Return on a row
+// opens it as Change it first does, which saves nothing until the user says Create; a row with no
+// words to change puts the keyboard on Add routine instead. "Add it" and "Not
 // now" said act on the suggestion the user is in (the one row when there is one), after the
 // 5-second Undo every spoken change waits out, shown in the row's keys' place.
-import { type FocusEvent, useId, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import type { RoutineSuggestion } from "../../api/routines";
 import { Icon } from "../../components/icon";
 import { Section } from "../../components/page";
@@ -91,6 +93,14 @@ function SuggestionRow({
   );
   const area = s.area ? areaById(s.area) : null;
   const now = new Date(useNow(CLOCK_MS));
+  const addKey = useRef<HTMLButtonElement>(null);
+  const onRowKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (s.instruction) moves.change(s);
+    else addKey.current?.focus();
+  };
   return (
     <li
       data-suggestion={s.id}
@@ -101,6 +111,7 @@ function SuggestionRow({
       <article
         aria-labelledby={heading}
         {...ROVING_ROW}
+        onKeyDown={onRowKey}
         className="flex items-start gap-3.5 px-[18px] py-4 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
       >
         <span className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper-3 text-ink-2">
@@ -123,6 +134,7 @@ function SuggestionRow({
           ) : (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <Button
+                ref={addKey}
                 type="button"
                 variant="primary"
                 size="sm"
