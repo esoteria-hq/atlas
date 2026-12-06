@@ -100,6 +100,41 @@ describe("a coding job's box profile", () => {
     expect(lines.join("\n")).not.toContain("refs/heads/atlas");
   });
 
+  it("writes no packed-refs, so a packed-only checked-out branch can't be dropped or edited, but makes its lock, which every ref deletion takes", () => {
+    const common = `${home}/code/billing/.git`;
+    for (const held of [["main"], []]) {
+      const lines = jobBoxProfile({
+        folder,
+        home,
+        accountHome: home,
+        atlasFolders: [],
+        programs: [],
+        temp: "/private/var/folders/xy/T",
+        ownTemp: "/private/tmp/atlas-0123456789ab",
+        agent: "atlas",
+        project: {
+          checkout: `${home}/code/billing`,
+          common,
+          admin: `${common}/worktrees/repo`,
+          held,
+        },
+      }).split("\n");
+      const lastWrite = (rule: string, filter: string) =>
+        lines.reduce(
+          (last, line, at) =>
+            line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+          -1,
+        );
+
+      const writable = lastWrite("allow", `(subpath "${common}")`);
+
+      expect(lastWrite("deny", `(literal "${common}/packed-refs")`), held.join()).toBeGreaterThan(
+        writable,
+      );
+      expect(lines.join("\n")).not.toContain(`${common}/packed-refs.lock`);
+    }
+  });
+
   it("makes no link anywhere in the project's git folder, which git outside would append a reflog through", () => {
     const common = `${home}/code/billing/.git`;
     const lines = jobBoxProfile({
