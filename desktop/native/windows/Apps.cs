@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 internal static class Apps
@@ -124,11 +125,13 @@ internal static class Apps
     }
 
     /// An app that is still opening when the time runs out is `automation_failed`: it may yet open.
-    /// A launcher that hands the app to another process and exits (`calc.exe` starts the Store
-    /// app `CalculatorApp.exe`) opened the app that came up since it started.
+    /// A launcher that hands the app to another process and exits (`calc.exe`, "Windows
+    /// Calculator", opens `ms-calculator:`, and Windows starts `CalculatorApp.exe` from sihost)
+    /// opened an app that came up since and that its description names; nothing else ties them.
     private static Process? Started(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
         var before = Running().Select(app => app.Id).ToHashSet();
+        var launcher = installed.AppId is null ? Description(installed.Open) : null;
         var finished = OnSta(() =>
         {
             var info = new AppWin32.SHELLEXECUTEINFO
@@ -151,13 +154,23 @@ internal static class Apps
             var running = Running();
             var opened = running.FirstOrDefault(each => each.Id == started || Matches(each, name, bundleId)
                 || (installed.AppId is { } id && id.Contains('!') && StartMenu.AppId(each) == id));
-            if (opened is null && started > 0 && Exited(started.Value))
-                opened = running.FirstOrDefault(each => !before.Contains(each.Id));
+            if (opened is null && started > 0 && launcher is not null && Exited(started.Value))
+                opened = running.FirstOrDefault(each => !before.Contains(each.Id) && Names(launcher, Front.AppName(each)));
             if (opened is not null) return opened;
             Thread.Sleep(100);
         }
         throw new Refusal("automation_failed");
     }
+
+    private static string? Description(string file)
+    {
+        try { return FileVersionInfo.GetVersionInfo(file).FileDescription?.Trim(); }
+        catch (Exception error) when (error is FileNotFoundException or ArgumentException) { return null; }
+    }
+
+    /// The description holds the app's name as whole words: "Windows Calculator" names "Calculator".
+    private static bool Names(string description, string app) =>
+        Regex.IsMatch(description, $@"(?<!\w){Regex.Escape(app)}(?!\w)", RegexOptions.IgnoreCase);
 
     private static bool Exited(int pid)
     {

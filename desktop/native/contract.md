@@ -535,7 +535,8 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   administrator's window (`elevated_window`); fewer events taken than sent is `not_confirmed`.
 - `paste`: Ctrl+V; `elevated_window` as above.
 - `frontmost`: the foreground window's process, a Store app unwrapped from ApplicationFrameHost,
-  named by its executable's description ("Google Chrome"); `window_bounds` is that window's frame
+  named by its executable's description ("Google Chrome"); a frame holding no app (a minimized
+  Store app's, which can stay in front) is `no_frontmost_app`; `window_bounds` is that window's frame
   as `capture` crops it, absent while it is minimized or hidden.
 - `clock` and `at_ns`: `QueryPerformanceCounter` in nanoseconds, the clock Node's `performance.now`
   reads; a key's `at_ns` is read in the low-level hook as the key arrives (the hook's own `time` is
@@ -557,7 +558,9 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   window, minimized or not). `app-resolve` with `launch` opens it with `ShellExecuteEx` and
   `SW_SHOWNOACTIVATE`, then waits for its taskbar window, holding `LockSetForegroundWindow`
   meanwhile: the process it started, else once that exits (a launcher such as `calc.exe`, which
-  starts the Store app `CalculatorApp.exe`), the app that came up since. Finding and opening it share 10 s, since a Store app's first launch after Windows
+  starts the Store app `CalculatorApp.exe`), an app that came up since and that the launcher's
+  file description names ("Windows Calculator" names Calculator); any other is not taken, as
+  nothing else ties them. Finding and opening it share 10 s, since a Store app's first launch after Windows
   starts took up to 5.6 s on an ARM PC; an app still opening then is `automation_failed`, as it may
   yet open. Windows lets a process the front app started take the
   foreground, and whatever that process starts: Atlas starts the helper, so without the lock an app
@@ -661,9 +664,12 @@ activating at the bottom of the z-order and shows the long text's first visible 
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
 are read back for up to 2 s. It also checks `modifiers_unsupported`, and launches and closes Notepad
 through `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
-name it so) and by its executable. It launches Calculator by `calc.exe`, then minimizes it and
-checks `app-list` still names it Calculator and never lists Application Frame Host (skipped where
-Calculator isn't installed). Without the .NET SDK on PATH it skips the fixture, saying so.
+name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,
+minimizes it and checks `app-list` still names it Calculator and never lists Application Frame
+Host, nor does `frontmost` while the empty frame stays in front. It launches `calc.exe` with
+Character Map opened 0.1 s before (Calculator or a failure, never Character Map) and
+`rundll32.exe`, which opens no app, with Character Map opened 1 s after (a failure). These skip
+where Calculator isn't installed. Without the .NET SDK on PATH it skips the fixture, saying so.
 `elevated_window` needs an administrator's window, so a person checks it.
 `conformance/windows_window_text.py` checks `window-text` there as on the Mac: the fixture read
 by `pid`, its password never read, refused as a `blocked` app, cut at the cap; registered for

@@ -10,6 +10,8 @@ using System.Windows.Automation;
 
 internal static class Front
 {
+    /// The foreground window and its app; no app when it is an ApplicationFrameHost frame holding
+    /// none (a minimized Store app's frame, which `app-list` leaves out too).
     public static (IntPtr Window, Process? App) Foreground()
     {
         var window = Win32.GetForegroundWindow();
@@ -19,7 +21,7 @@ internal static class Front
         try { app = Process.GetProcessById((int)pid); }
         catch { return (window, null); }
         if (app.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
-            app = HostedApp(window, app.Id) ?? app;
+            app = HostedApp(window, app.Id);
         return (window, app);
     }
 
