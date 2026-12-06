@@ -95,6 +95,27 @@ def test_the_year_of_a_written_date_is_not_money(date: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "source",
+    [
+        "issue 22222222-2222-4222-8222-222222222222 moved",
+        "issue 22222222-2222-4222-8222-22222222222A moved",
+        "issue ENG-2222 moved",
+        "SKU-2100 is back in stock",
+    ],
+)
+def test_an_issue_id_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Renewal worth $2k is due", source) == ["$2k"]
+    assert checked("Renewal worth $2k is due", source) is None
+
+
+def test_a_range_and_a_plain_amount_still_vouch() -> None:
+    source = "Budget 30,000-40,000, amount: 48000"
+
+    assert unwritten_dollars("Between $30,000 and $40,000, or $48k", source) == []
+    assert checked("Budget $30k-$40k", "Budget $30k-$40k this year") == "Budget $30k-$40k"
+
+
+@pytest.mark.parametrize(
     "written",
     [
         "Email priya@acme.com about the pilot",
