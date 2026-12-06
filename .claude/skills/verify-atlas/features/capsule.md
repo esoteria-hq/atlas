@@ -56,10 +56,13 @@ whatever it said) is proven by `tests/api/test_ws_compose.py`, not driven.
 In the Linux container, with `up --real-helper` (the stand-in helper arms the keys, and then no
 backup is held):
 
-1. Start the engine with `DEEPGRAM_API_KEY` in its environment: `verify` passes none in, so call
-   `docker exec -e DEEPGRAM_API_KEY -e ATLAS_VERIFY_SHARED=/verify-shared <container> node
-   .claude/skills/verify-atlas/atlas-verify.mjs up --real-helper` with the key exported in your
-   shell only.
+1. `up --real-helper` with no Deepgram key: the engine hears the take on this computer with
+   Parakeet, downloading it (about 700 MB, about a minute) once the app is on the line. A press
+   before it is ready shows `Speech is still downloading. Try again soon.` For the Deepgram case,
+   set `speech_model: deepgram-nova-3` under `voice:` in the run's `config.yaml` and start the
+   engine with the key: `verify` passes none in, so call `docker exec -e DEEPGRAM_API_KEY -e
+   ATLAS_VERIFY_SHARED=/verify-shared <container> node .claude/skills/verify-atlas/atlas-verify.mjs
+   up --real-helper` with the key exported in your shell only.
 2. In the container (`verify exec`, root): `apt-get install pulseaudio pulseaudio-utils espeak-ng
    xdotool xclip zenity`; `pulseaudio --daemonize=yes --exit-idle-time=-1`; a null sink
    `voice_in` and `module-remap-source source_name=virtual_mic master=voice_in.monitor` as the
@@ -69,11 +72,18 @@ backup is held):
    -d voice_in sentence.wav`, `xdotool key alt+shift+space` again. The capsule reads `Speak, then
    tap again` with the wave moving while the sentence plays, then `Copied. Press Ctrl+V.`;
    `xclip -o -selection clipboard` holds the words, and `xdotool key ctrl+v` pastes them into the
-   field. The engine logs `Deepgram dictation take … N words returned` and the profile's `takes`
+   field. The engine logs `Parakeet dictation take … N words returned` (`Deepgram …` on Deepgram) and
+   the profile's `takes`
    row says `left_on_clipboard`. A tap with nothing played says `Tap Alt Shift Space and speak`.
 
 Driven 2026-12-03, runs `2026-12-03-19-23-01-35` and `2026-12-03-19-30-33-7902` (script
 `.verify/linux/dictate-e2e.sh` in that checkout). espeak's "Maria" came back once as "Marie".
+Heard locally 2026-12-06, run `2026-12-06-20-32-32-34` (a WAV made on the Mac with `say`, copied
+into `.verify/linux/<run>/`, which the container sees as `/verify-shared/<run>/`): the words on the
+clipboard 1.2 to 2.1 s after the second tap, and the still-downloading notice
+(`evidence/capsule/still-downloading.png`). The first press after the app starts lost its words
+there: the container's microphone took about 2 s to open, and the take ended with no words 4 s
+after the press began. Press once with nothing played before the first real press.
 
 ## Gotchas
 
