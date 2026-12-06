@@ -122,10 +122,10 @@ def test_a_jobs_end_has_atlas_say_how_the_push_went_by_its_own_push_never_the_jo
     assert "a push it tried itself fails" in note
 
 
-def test_coding_agent_says_never_to_tell_a_job_to_push_even_when_the_user_asks() -> None:
+def test_coding_agent_says_a_jobs_prompt_says_nothing_of_pushing_even_when_the_user_asks() -> None:
     said = json.dumps(next(each for each in definitions("chat") if each["name"] == "CodingAgent"))
 
-    assert "never tell the job to push, even when the user asks for a push" in said
+    assert "its prompt says nothing of pushing, neither to push nor not to, even when the" in said
 
 
 def test_its_brief_says_any_git_command_works_and_how_its_branch_is_pushed_with_no_git_rules(

@@ -317,8 +317,9 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
     "GitHub only that way and through publish_repository: never open its pull request, push its "
     "work, or make its repository yourself (`gh`, git, the GitHub tools, or an API), and never "
     "tell the coding agent to. The job commits its work and Atlas pushes it when the job ends, "
-    "with a sign-in the job doesn't have, so never tell the job to push, even when the user asks "
-    "for a push (Atlas's push is that push), and never tell it not to commit or push."
+    "with a sign-in the job doesn't have, so the job's prompt says nothing of pushing, neither to "
+    "push nor not to, even when the user asks for a push (Atlas's push is that push), and never "
+    "tells it not to commit."
 )
 
 

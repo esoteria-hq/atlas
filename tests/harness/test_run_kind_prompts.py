@@ -167,8 +167,10 @@ def test_each_run_that_can_start_a_coding_job_reads_code_changes(
     assert "The job commits its work and Atlas pushes it when the job ends" in changes
     # Asked to push, Atlas once briefed a Linux job "Push the work branch to origin"; with no
     # sign-in its push failed, and Atlas told the user the remote was broken.
-    assert "never tell the job to push, even when the user asks for a push" in changes
-    assert "never tell it not to commit or push" in changes
+    assert (
+        "the job's prompt says nothing of pushing, neither to push nor not to, even when" in changes
+    )
+    assert "never tells it not to commit" in changes
     assert ("SendToUser" in changes) == (name == "chat")
     assert ("never on a repository or problem nobody asked about" in changes) == (name != "chat")
 
