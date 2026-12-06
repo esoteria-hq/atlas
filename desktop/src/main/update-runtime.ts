@@ -197,6 +197,9 @@ export interface InstalledStamp {
   commit: string;
   builtAt: number | null;
   notes: ReleaseNotes | null;
+  /** The id the Windows installer gives Atlas's shortcut, which names its notifications; null in
+   * a stamp from before it was kept. */
+  appId: string | null;
 }
 
 /** The stamp in `text` when it is `version`'s, else null. Notes that aren't the notes script's
@@ -204,11 +207,16 @@ export interface InstalledStamp {
 export function readStamp(text: string, version: string): InstalledStamp | null {
   const stamp = readJson(text);
   if (!isRecord(stamp)) return null;
-  const { commit, builtAt, notes } = stamp;
+  const { commit, builtAt, notes, appId } = stamp;
   if (stamp.version !== version || typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit))
     return null;
   const built = typeof builtAt === "string" ? Date.parse(builtAt) : NaN;
-  return { commit, builtAt: Number.isNaN(built) ? null : built, notes: readReleaseNotes(notes) };
+  return {
+    commit,
+    builtAt: Number.isNaN(built) ? null : built,
+    notes: readReleaseNotes(notes),
+    appId: typeof appId === "string" ? appId : null,
+  };
 }
 
 export function updateReceipt(home = HOME) {

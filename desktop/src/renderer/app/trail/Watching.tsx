@@ -5,6 +5,7 @@ import type { SourceHealth, SourceListResult } from "../../../contract/generated
 import { type Connector, useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
+import { useOutOfDate } from "../../components/out-of-date";
 import { cap } from "../../lib/words";
 
 /** Whether Atlas watches this product of a connected app: not switched off or paused, and one of
@@ -73,8 +74,9 @@ export function watchedApps(sources: SourceListResult, connectors: readonly Name
   };
 }
 
-/** What Atlas watches, read again every 15 s; null until source health is read. */
-export function useWatchedApps(): WatchedApps | null {
+/** What Atlas watches, read again every 15 s, and whether those reads keep failing; null until
+ * source health is read. */
+export function useWatchedApps(): (WatchedApps & { outOfDate: boolean }) | null {
   const engine = useEngine();
   const connectors = useConnectors().data?.connectors ?? [];
   const read = useQuery({
@@ -84,5 +86,6 @@ export function useWatchedApps(): WatchedApps | null {
     ...kept,
     refetchInterval: 15_000,
   });
-  return read.data ? watchedApps(read.data, connectors) : null;
+  const outOfDate = useOutOfDate([read]);
+  return read.data ? { ...watchedApps(read.data, connectors), outOfDate } : null;
 }

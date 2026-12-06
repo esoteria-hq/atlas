@@ -71,6 +71,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const OLDER: ApprovalCard = {
@@ -488,6 +490,7 @@ async function meetingWithPromise() {
       briefs_enabled: true,
       write_up_state: "ready",
       write_up_id: "write-up",
+      brief_state: "absent",
     },
   ];
   engine.calendar.records.set("buyer", {
@@ -570,6 +573,7 @@ it("a chat with a draft and one question waiting lights only the draft, the card
           question: "Which contract should it quote?",
           options: ["2025 MSA", "2023 order form"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

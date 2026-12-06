@@ -51,6 +51,8 @@ const HELD: ApprovalCard = {
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
+  place: "approvals",
+  category: "answer",
 };
 
 /** The Needs you page showing `cards`, the first one open. */

@@ -62,6 +62,8 @@ const BASE: ApprovalCard = {
   click_only: false,
   yes_word: "Send",
   no_word: "Dismiss",
+  place: "approvals",
+  category: "answer",
 };
 
 /** A kind as the engine sends it, with the words its pill says in each state. */

@@ -77,13 +77,14 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     await runner.handlers["coding.start"]({
       ...START,
       agent: "atlas",
-      relay: { ...relay, token: "first-secret-token" },
+      relay: { ...relay, token: "first-secret-token", wire: "responses" },
     });
     await until(() => ended.length === 1);
     await runner.handlers["coding.reply"]({
       job_id: JOB,
       prompt: "Fix mobile too",
-      relay: { ...relay, token: "fresh-secret-token" },
+      relay: { ...relay, token: "fresh-secret-token", wire: "responses" },
+      mode: "queue",
     });
     await until(() => ended.length === 2);
 
@@ -244,7 +245,11 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
   const ATLAS: CodingStartParams = {
     ...START,
     agent: "atlas",
-    relay: { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "t" },
+    relay: {
+      base_url: "https://atlas.example.com/model-relay/dana/v1",
+      token: "t",
+      wire: "responses",
+    },
   };
   const folder = (home: string) => join(home, "Atlas", "coding-jobs", JOB);
   /** The job's messages as OpenCode kept them, by type: one `idle` a turn. */
@@ -459,7 +464,11 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
     "sends its coding agent's model calls to the relay the engine named as %s",
     async (_, given) => {
       const relayed = await throughTheRelay(
-        (engine) => ({ base_url: given.replace("ENGINE", engine), token: "the-jobs-token" }),
+        (engine) => ({
+          base_url: given.replace("ENGINE", engine),
+          token: "the-jobs-token",
+          wire: "responses",
+        }),
         (baseURL, key) =>
           fetch(`${baseURL}/responses`, {
             method: "POST",

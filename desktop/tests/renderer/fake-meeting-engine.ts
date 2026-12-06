@@ -74,6 +74,8 @@ export class FakeMeetingEngine {
       proposed_at: Date.now() / 1000,
       click_only: false,
       yes_word: "Send",
+      place: "approvals",
+      category: "answer",
     };
   }
   readonly handlers: Pick<
@@ -182,6 +184,8 @@ export class FakeMeetingEngine {
         return;
       }
       const meeting: Meeting = {
+        brief_state: "absent",
+        write_up_state: "absent",
         ...params,
         id: `created-${this.meetings.length}`,
         attendees: params.attendees ?? [],

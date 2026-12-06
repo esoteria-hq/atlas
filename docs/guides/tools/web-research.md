@@ -54,7 +54,7 @@ WebSearch and WebFetch, the dedicated public research tools, and the label on ev
   `registry.from_others`); the web tools and the browser also label a page's text, a picture's
   answer or tab titles (`FROM_THE_WEB`), and `Read`, `SearchFiles` and `EditFile` a file's words
   (`FROM_OTHERS`) in the result itself; an address shaped like it carries a key or token (`carries_a_secret`,
-  Hermes's shapes from `agent/redact.py`, each standing alone, an OpenAI key mixing case and
+  Hermes's redaction shapes, each standing alone, an OpenAI key mixing case and
   digits and a Slack token holding digits, so neither a word holding "sk-" nor a slug like
   `sk-hynix-earnings` is one) is refused before Tavily or the browser hears of it.
 

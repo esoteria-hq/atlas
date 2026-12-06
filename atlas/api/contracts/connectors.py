@@ -162,6 +162,9 @@ class OwnAppTokenView(BaseModel):
     kind: Literal["token"]
 
 
+type OwnAppOffer = Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")]
+
+
 class SignInConnectorView(_ConnectorTile):
     """A connector the user signs in to, a tile on the Connectors page."""
 
@@ -171,7 +174,7 @@ class SignInConnectorView(_ConnectorTile):
     # hosted app or offers none. `offered` turns true once a client is saved, or at once through
     # Esoteria's desktop app (`built_in`); an app whose token is pasted leaves it false, as each
     # token is a connection of its own.
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
+    own_app: OwnAppOffer | None = None
 
 
 class KeyConnectorView(_ConnectorTile):
@@ -194,7 +197,7 @@ class SignInOrKeyConnectorView(_ConnectorTile):
 
     id: SignInOrKeyProvider
     connects_by: Literal["sign_in_or_key"]
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
+    own_app: OwnAppOffer | None = None
 
 
 # One connector, a tile on the Connectors page: its id is a provider of the kind it connects by.

@@ -198,8 +198,7 @@ def _answered_without_the_token(client: TestClient, method: str, path: str) -> i
 
 def test_every_route_and_socket_refuses_a_request_without_the_profiles_token() -> None:
     """`RequireProfileToken` refuses a request or socket without the token before any route
-    runs, except the routes reached without the desktop, named above with why
-    (atlas/api/AGENTS.md)."""
+    runs, except the routes reached without the desktop, named above with why."""
     auth.save_token("profile-token")
     app = create_app()
     client = TestClient(app)

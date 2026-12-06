@@ -316,11 +316,13 @@ describe("the capsule's Compose views", () => {
           question: "Which email?",
           options: ["Pricing for Q4", "Thursday's call"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
         {
           question: "From which account?",
           options: ["Work", "Personal"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
       line: null,
@@ -363,7 +365,14 @@ describe("the capsule's orb", () => {
       {
         kind: "questions",
         lead: "",
-        questions: [{ question: "Which?", options: ["A"], answer_kind: "choice" as const }],
+        questions: [
+          {
+            question: "Which?",
+            options: ["A"],
+            answer_kind: "choice" as const,
+            presentation: "question",
+          },
+        ],
         line: null,
       },
       { kind: "notice", text: "Atlas can't reach the server." },
@@ -534,11 +543,17 @@ describe("the window's height", () => {
 
 describe("Atlas's words above its questions", () => {
   const questions = [
-    { question: "Which email?", options: ["Pricing", "Thursday"], answer_kind: "choice" as const },
+    {
+      question: "Which email?",
+      options: ["Pricing", "Thursday"],
+      answer_kind: "choice" as const,
+      presentation: "question" as const,
+    },
     {
       question: "From which account?",
       options: ["Work", "Personal"],
       answer_kind: "choice" as const,
+      presentation: "question" as const,
     },
   ];
 

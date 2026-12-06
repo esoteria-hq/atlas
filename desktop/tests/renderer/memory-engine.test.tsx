@@ -140,8 +140,8 @@ function engineThatKnows(): FakeEngine {
   return engine;
 }
 
-async function openKnows(engine: FakeEngine) {
-  const page = await openMainWindow({ engine });
+async function openKnows(engine: FakeEngine, platform?: string) {
+  const page = await openMainWindow({ engine, platform });
   await searchTo(page.user, "What Atlas knows");
   await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
   return page;
@@ -222,6 +222,35 @@ it("Recently learned says where each line came from, the chat or the routine, an
   expect(within(learned).getByText("Globex buys in Q4.")).toBeInTheDocument();
   expect(within(learned).getByText(/^a routine, 6:00 am/)).toBeInTheDocument();
 });
+
+it.each(["linux", "win32"])(
+  "on %s, a line from what the user wrote on their Mac names the Mac the engine says",
+  async (platform) => {
+    const engine = engineThatKnows();
+    const onTheMac = {
+      kind: "glance" as const,
+      title: "Dana Reyes",
+      channel: "WhatsApp",
+      computer: "Mac" as const,
+    };
+    const [, , business] = engine.whatAtlasKnows.overview.points;
+    if (business) business.source = onTheMac;
+    const [learned] = engine.whatAtlasKnows.files.learned?.lines ?? [];
+    if (learned) learned.source = onTheMac;
+    const { user } = await openKnows(engine, platform);
+
+    const remembered = await screen.findByRole("region", { name: "What Atlas remembers" });
+    expect(
+      within(remembered).getByText(
+        "what you wrote on your Mac in WhatsApp “Dana Reyes”, yesterday",
+      ),
+    ).toBeInTheDocument();
+    const recently = await openSection(user, "Recently learned");
+    expect(
+      within(recently).getByText(/^what you wrote on your Mac in WhatsApp “Dana Reyes”, 10:15 am/),
+    ).toBeInTheDocument();
+  },
+);
 
 it("names the parts the engine couldn't read, and reads the rest", async () => {
   const engine = engineThatKnows();

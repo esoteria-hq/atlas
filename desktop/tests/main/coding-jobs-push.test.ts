@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { collected } from "../../src/main/coding-jobs/push";
 import {
   boxed,
   BRANCH,
@@ -59,7 +60,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
     const first = git(github, "rev-parse", `refs/heads/${BRANCH}`);
-    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile", mode: "queue" });
     await until(() => ended.length === 2);
 
     expect(ended[1]).toMatchObject({ state: "done", not_pushed: null });
@@ -78,7 +79,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     git(theirs, "push", "--quiet", "origin", BRANCH);
     const reviewed = git(github, "rev-parse", `refs/heads/${BRANCH}`);
 
-    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile", mode: "queue" });
     await until(() => ended.length === 2);
 
     expect(ended[1]?.not_pushed).toContain("Nothing was pushed");
@@ -276,3 +277,24 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
   },
 );
+
+describe("what a coding job's push hears from git and gh", () => {
+  it("keeps each character whole though its bytes arrive apart", async () => {
+    const printsByteByByte = `
+      const said = [[process.stdout, "Café — 北京 😀\\n"], [process.stderr, "erreur : déjà poussé\\n"]]
+        .flatMap(([stream, text]) => [...Buffer.from(text)].map((byte) => [stream, byte]));
+      const next = () => {
+        const [stream, byte] = said.shift() ?? [];
+        if (stream) stream.write(Buffer.from([byte]), () => setTimeout(next, 5));
+      };
+      next();`;
+
+    const ran = await collected(
+      { program: process.execPath, args: ["-e", printsByteByByte] },
+      process.cwd(),
+      { PATH: process.env["PATH"] },
+    );
+
+    expect(ran).toEqual({ code: 0, output: "Café — 北京 😀\nerreur : déjà poussé\n" });
+  });
+});

@@ -7,6 +7,7 @@ from typing import Literal, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.worth import Book
 from atlas.compose.blocklist import Unseen
 
 type PictureMediaType = Literal["image/jpeg", "image/png"]
@@ -105,6 +106,20 @@ class ComposeAppActParams(BaseModel):
         return self
 
 
+type ComposeVerb = Literal[
+    "approve",
+    "confirm",
+    "cancel",
+    "not_now",
+    "dismiss",
+    "revise",
+    "next",
+    "value",
+    "phrase",
+    "none",
+]
+
+
 class ComposeAppActResult(BaseModel):
     """What the words ask: phrases showing, a verb on the lit card, or none.
 
@@ -114,18 +129,7 @@ class ComposeAppActResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    verb: Literal[
-        "approve",
-        "confirm",
-        "cancel",
-        "not_now",
-        "dismiss",
-        "revise",
-        "next",
-        "value",
-        "phrase",
-        "none",
-    ]
+    verb: ComposeVerb
     # phrase: the ids of the phrases the words fit, from those sent; empty otherwise.
     phrase_ids: list[str]
     # revise: the change, in the rep's words; null otherwise.
@@ -137,7 +141,7 @@ class ComposeAppActResult(BaseModel):
     # own currency, or the rep is asked which (`approval.value`).
     currency: str | None
     # value: grow (new business) or save (an existing customer), null when the rep didn't say.
-    book: Literal["grow", "save"] | None
+    book: Book | None
 
 
 class OnScreenCard(BaseModel):
@@ -164,14 +168,18 @@ class OnScreen(BaseModel):
     card: OnScreenCard | None = None
 
 
+type QuestionOptionStyle = Literal["default", "primary", "danger"]
+
+
 class QuestionOptionDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     description: str | None = None
-    style: Literal["default", "primary", "danger"] = "default"
+    style: QuestionOptionStyle = "default"
 
 
 type QuestionPresentation = Literal["question", "widget"]
+type AnswerKind = Literal["choice", "text", "file"]
 
 
 class AskedQuestion(BaseModel):
@@ -182,7 +190,7 @@ class AskedQuestion(BaseModel):
     options: list[str]
     # How the rep answers: one of the options, their own words, or a file they attach. A question
     # kept from before answer kinds reads as a choice with options, text without.
-    answer_kind: Literal["choice", "text", "file"] = "text"
+    answer_kind: AnswerKind = "text"
     # "Choose all that apply": the user picks several options, sent one per line.
     multi_select: bool = False
     # The option that destroys something, shown in red; null for none.

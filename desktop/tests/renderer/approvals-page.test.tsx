@@ -664,6 +664,7 @@ describe("Show me the next one, from what is open (ESO-101)", () => {
             question: "Which region?",
             options: ["Europe"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });

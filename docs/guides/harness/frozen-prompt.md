@@ -19,8 +19,7 @@ The frozen prompt and pinned tools, the session context, rebuilds, token trials,
   `approvals.mailbox_ends`) is frozen on its first run as a new one is, with its toolset whole. New information mid-run arrives as a user message, a tool result or the Task note. The prompt is built
   again by compression, at the next run of a session stored with another version (`prompt_fingerprint`), and
   when `config/models.yaml` names another model than the one the session's prompt was built for
-  (its skill list is sized to the model's context window; Hermes's
-  `_stored_prompt_matches_runtime`): the session's own start date,
+  (its skill list is sized to the model's context window): the session's own start date,
   its instructions (the run's own when it gives them) and pinned tools, memory as it is now.
   A session also stores the token trials its prompt was built under (`prompt.prompt_version`:
   the fingerprint and the `token_trials:` config.yaml switches on, each off by default), so

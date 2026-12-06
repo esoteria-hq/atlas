@@ -37,6 +37,7 @@ export function atlasWork(
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
     ...card,
   };
   engine.executions.set(id, work);

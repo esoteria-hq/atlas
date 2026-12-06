@@ -2,7 +2,7 @@
 
 The user's finance apps, a card purchase, and financial research on a prepared card. Moved from `atlas/tools/AGENTS.md`.
 
-- `finance.py`: the user's money apps (`.scratch/finance-connections/spec.md`): reads in chat,
+- `finance.py`: the user's money apps: reads in chat,
   Compose, proactive and child runs; changes, on Finance cards, in chat and routines (proactive).
   No work of the hourly round's reaches them: the round isn't offered these tools, and the action
   decision refuses any tool declaring `Account("finance")`, and `OpenUrl` on a money app's site,

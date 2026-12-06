@@ -5,8 +5,9 @@ at most, so they follow the user to any Mac."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.custom_mcp import BusinessCategory
 from atlas.api.contracts.request_keys import Keyed
-from atlas.work_areas import AppCategory, WorkArea
+from atlas.work_areas import WorkArea
 
 
 class CanListParams(BaseModel):
@@ -41,7 +42,7 @@ class CanStart(BaseModel):
     # It acts in another app, so pressed it fills the box and waits for Return.
     acts: bool
     # It needs an app of this category connected; null for none.
-    needs: AppCategory | None
+    needs: BusinessCategory | None
     # The one app it needs, by connector id; null for none.
     app: str | None
     # Its own glyph's name; null wears its kind's.

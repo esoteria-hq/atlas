@@ -7,7 +7,7 @@ import { reason } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 
 /** A figure for the card: whole cents in its currency (null forgets it), and its book. */
-export type OwnFigure = Omit<ApprovalValueParams, "approval_id">;
+type OwnFigure = Omit<ApprovalValueParams, "approval_id">;
 
 export function useOwnFigure(cardId: string): {
   say: (figure: OwnFigure) => void;

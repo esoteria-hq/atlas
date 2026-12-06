@@ -45,6 +45,7 @@ async function stepsOf(status: TaskView["status"]) {
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   // Task details shows in developer mode.
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });

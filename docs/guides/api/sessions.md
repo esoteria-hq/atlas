@@ -19,19 +19,19 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
 - Live per-session state lives in one place, `live_sessions.py`: the event sequence, the replay
   buffer, the running run (with its snapshot: the user's message and the reply so far) and the
   attached clients. A session has one id, live and stored. Every attached client receives every
-  event of the session, through its own outbox (`outbox.py`); a client further behind than it holds
+  event of the session, through its own outbox (`event_buffers.py`); a client further behind than it holds
   (256 events or 4 MiB) is disconnected with 1013 and catches up by replay. Each run event
   becomes the wire payload it is sent as in `run_payloads.py`.
 
 - A chat started from an area page says so: `session.create {area, starter}` (one of the five
   work areas, `atlas.work_areas.WorkArea`, and the start's skill id). The live session holds them
   until the chat's first message stores it, and `prompt.submit` writes them into the new
-  `sessions` row in that same transaction (`store.sessions.started_from`): before then the chat is
+  `sessions` row in that same transaction (`store.chat_areas.started_from`): before then the chat is
   the live session alone, so nothing can be lost that the chat keeps. Each is kept the first time
   it is given and never changed (`chat_lifecycles.WORK_AREAS` moves only from unset), so a
   `session.create` sent again under its key with another area changes nothing. What the chat
   holds reads the area through its session, a Subagent's through its chat's
-  (`store.sessions.areas`), and every listing of it sends `area`, null for none: `task.list`'s
+  (`store.chat_areas.areas`), and every listing of it sends `area`, null for none: `task.list`'s
   tasks, approval and execution cards, `artifact.list`, `document.list`, `campaign.list`,
   `session.list` and the Trail's cards, files and drafts.
 
@@ -146,7 +146,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   with `message_file.read`; `MessageFileReadParams` is `MessageFileParams` with an `offset`). A
   card file (an email's attachment, a Slack message's or a text's file) reads the same through
   `approval.card_file_text`, `approval.card_file_sheets` and `approval.card_file_picture`
-  (`CardFileParams`), fetched as `approval.card_file` fetches it (`ApprovalDesk.attached`: file
+  (`CardFileParams`), fetched as `approval.card_file` fetches it (`CardReads.attached`: file
   sources, digest-checked, kept a minute, refusing a place that now holds another `name`).
 
 - `prompt.submit` answers with the user's message's stored id (`message_id`, as `session.history`
@@ -319,8 +319,7 @@ text}`, from a user row marked `out_of_band`, never its sent copy) where the run
   `computer_updates.py`, published from the cloud computer client's listener, which `create_app`
   registers; when the route or the holder changes, each session the client told hears its last
   update again, without its page or task, and when the stage changes each hears it, as its state
-  too unless it is ready (`cloud_computer_updates.SessionUpdates`;
-  `.scratch/state-machines/issues/14-cloud-computer-state.md`)),
+  too unless it is ready (`cloud_computer_updates.SessionUpdates`)),
   `transcript.partial`, `transcript.final`.
   Each event carries a sequence number, counted per session within the session's `epoch`. The
   numbering outlives the engine process (`store/event_numbers.py`): numbers are reserved ahead

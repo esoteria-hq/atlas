@@ -416,6 +416,8 @@ function meetingInTwoDays(engine: FakeEngine, title: string, guest: string) {
       end: new Date(start + 3_600_000).toISOString(),
       attendees: ["rep@example.com", guest],
       transcript_state: "absent",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
 }
@@ -712,6 +714,7 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   engine.routines.set("digest", {
     skipped: [],

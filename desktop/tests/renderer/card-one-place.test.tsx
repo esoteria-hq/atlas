@@ -131,6 +131,7 @@ const BASE: ApprovalCard = {
   no_word: "Don't allow",
   always_allow: true,
   place: "chat",
+  category: "answer",
 };
 
 describe("in a chat", () => {
@@ -440,6 +441,7 @@ describe("on Needs you", () => {
             question: "Which contract version should the renewal follow?",
             options: ["Current", "Previous"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });

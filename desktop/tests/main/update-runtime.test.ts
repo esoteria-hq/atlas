@@ -39,12 +39,20 @@ describe("this build's stamp", () => {
       commit: COMMIT,
       builtAt: Date.parse("2026-11-25T08:00:00Z"),
       notes: { new: notes.new, fixed: [], moreFixes: 0 },
+      appId: null,
     });
   });
 
   it("a stamp without notes, or with notes it can't read, is still this build's", () => {
     expect(readStamp(stamp({}), "0.5.0")).toMatchObject({ commit: COMMIT, notes: null });
     expect(readStamp(stamp({ notes: "New things" }), "0.5.0")).toMatchObject({ notes: null });
+  });
+
+  it("names the app as Windows knows it, the installer's shortcut's app id", () => {
+    expect(readStamp(stamp({ appId: "ai.esoteria.atlas" }), "0.5.0")).toMatchObject({
+      appId: "ai.esoteria.atlas",
+    });
+    expect(readStamp(stamp({}), "0.5.0")).toMatchObject({ appId: null });
   });
 
   it("another version's stamp is none", () => {

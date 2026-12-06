@@ -2,9 +2,9 @@
 // --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
 // done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
 // the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
 import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
@@ -108,7 +108,7 @@ describe("setting Atlas up on this computer", () => {
     expect(fake.said()[0]).toBe(`${FLAGS} ${FROM} /Users/ada/code/atlas`);
   });
 
-  it("leaves out where install.ps1's own steps come from, so the app always runs the steps it carries", async () => {
+  it("leaves out where the installer's own steps come from, so the app always runs the steps it carries", async () => {
     const fake = standIn({ lines: [], code: 0 });
     const setUp = installer({
       script: () => fake.script,
@@ -374,5 +374,58 @@ describe("the installer the app carries", () => {
     expect(installerPath({ ...app, platform: "darwin", packaged: false })).toBe(
       join("/code/atlas/scripts", "install.sh"),
     );
+  });
+});
+
+describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's resources", () => {
+  const packaging = join(import.meta.dirname, "../../../scripts/package-desktop.mjs");
+  const scripts = dirname(packaging);
+  /** A packaged app's resources holding each installer file scripts/package-desktop.mjs gives
+   * `builder`'s release, or only install.sh. */
+  function resources(builder: "MAC" | "LINUX", only?: "install.sh") {
+    const listed = new RegExp(`builder: Platform\\.${builder}, installer: (\\[[^\\]]*\\])`).exec(
+      readFileSync(packaging, "utf8"),
+    );
+    const names: string[] = only ? [only] : JSON.parse(listed?.[1] ?? "[]");
+    const folder = mkdtempSync(join(tmpdir(), "atlas-resources-"));
+    for (const name of names) cpSync(join(scripts, name), join(folder, name), { recursive: true });
+    return folder;
+  }
+
+  /** Runs the app's copy where `uname` names no system it installs on, so it stops at its first
+   * check, before it changes anything; what it said. */
+  async function runOn(folder: string, platform: "darwin" | "linux") {
+    const bin = mkdtempSync(join(tmpdir(), "atlas-uname-"));
+    writeFileSync(join(bin, "uname"), "#!/bin/sh\necho Plan9\n", { mode: 0o755 });
+    const said: string[] = [];
+    const setUp = installer({
+      script: () =>
+        installerPath({ platform, packaged: true, resources: folder, appPath: "/nowhere" }),
+      environment: async () => ({ ...GIVEN, PATH: `${bin}:/usr/bin:/bin` }),
+      log: (line) => said.push(line),
+      platform,
+    });
+    return { ended: await setUp.run(), said: said.join("\n") };
+  }
+
+  for (const [builder, platform] of [
+    ["MAC", "darwin"],
+    ["LINUX", "linux"],
+  ] as const) {
+    it(`a ${platform} release's copy runs with the steps it carries beside it`, async () => {
+      const { ended, said } = await runOn(resources(builder), platform);
+
+      expect(ended).toEqual({ phase: "failed", code: 4 });
+      expect(said).toContain("Atlas installs on a Mac or on Linux; this is Plan9.");
+    });
+  }
+
+  it("a copy with no steps beside it says so and ends 6", async () => {
+    const folder = resources("MAC", "install.sh");
+
+    const { ended, said } = await runOn(folder, "darwin");
+
+    expect(ended).toEqual({ phase: "failed", code: 6 });
+    expect(said).toContain(`couldn't read its own steps from ${folder}/install-unix (common.sh)`);
   });
 });

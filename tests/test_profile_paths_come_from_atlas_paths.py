@@ -16,17 +16,15 @@ THE_FIX = (
 
 # Each file that reads a home folder itself, and why that isn't the profile's own path.
 READS_A_HOME = {
-    "atlas/cloud_computer_docker.py": "the user's home folder, handed to `docker` as HOME",
-    "atlas/config.py": "a skill folder the user wrote in config.yaml, with its `~`",
-    "atlas/debug_report.py": "the user's home folder, written `~` in a report that goes public",
-    "atlas/devices/local_folders.py": "the user's own folders on their Mac",
-    "atlas/harness/claude_subscription.py": "where the user's own Claude Code installs",
-    "atlas/harness/codex_subscription.py": "where the user's own Codex installs",
-    "atlas/langfuse_check.py": "sets ATLAS_HOME so atlas.paths reads the profile being checked",
-    "atlas/prompt_command.py": "sets ATLAS_HOME so atlas.paths reads a throwaway sample user",
-    "atlas/rerun_run.py": "sets ATLAS_HOME so atlas.paths reads the copy a Rerun runs in",
-    "atlas/tools/skill_sources.py": "a repository's own `.atlas/skills` folder, not the profile",
-    "atlas/trace_profiles.py": "a developer's Trace reads every profile under a server's root",
+    "atlas/cloud_computer_docker.py": "hands `docker` the user's HOME, where it finds its contexts",
+    "atlas/debug_report.py": "writes the user's home folder `~` in a report that goes public",
+    "atlas/devices/local_folders.py": (
+        "the home folder whose Desktop, Documents and Downloads Files reads on Linux and Windows"
+    ),
+    "atlas/harness/claude_subscription.py": "asks the user's own Claude Code in their home folder",
+    "atlas/langfuse_check.py": "points ATLAS_HOME at a throwaway profile while the canary runs",
+    "atlas/prompt_command.py": "points ATLAS_HOME at a throwaway sample user while a prompt builds",
+    "atlas/rerun_run.py": "points ATLAS_HOME at the copy a Rerun runs in while it runs",
 }
 
 

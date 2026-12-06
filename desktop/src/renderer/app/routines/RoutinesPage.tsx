@@ -23,6 +23,7 @@ import {
 } from "../../api/routines";
 import type { Worth } from "../../api/worth";
 import { Icon } from "../../components/icon";
+import { OutOfDateNote } from "../../components/out-of-date";
 import { Page, ReadFailed, Section, Skeleton } from "../../components/page";
 import { type Sayable, SayingBars, useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
@@ -412,6 +413,7 @@ function ReadableApps() {
           {PAGE_WORDS.connectMore}
         </Button>
       </div>
+      {apps.outOfDate && <OutOfDateNote className="mt-1.5" />}
     </Section>
   );
 }

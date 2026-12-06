@@ -10,7 +10,7 @@ from atlas.work_areas import WorkArea
 
 # Whose the next step is: the user's, someone else's, Atlas's, or nobody's (waiting for a date or
 # an event).
-type WhoseMove = Literal["user", "them", "atlas", "none"]
+type OpenItemMove = Literal["user", "them", "atlas", "none"]
 
 
 class OpenItemListParams(BaseModel):
@@ -27,7 +27,7 @@ class OpenItemView(BaseModel):
     id: str
     # At most 120 characters.
     heading: str
-    whose_move: WhoseMove
+    whose_move: OpenItemMove
     # The people it names, as Atlas wrote them.
     people: list[str]
     # When it was opened, Unix seconds.

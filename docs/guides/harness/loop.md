@@ -5,8 +5,7 @@ Shape rules before a send, a tool that ends the run, saving before acting, waits
 Browser guidance prefers numbered page elements; visual-only controls use LocatePageTarget and
 ClickPoint or DragPoint. Complete bounded paths are checked as one action;
 partial/lost outcomes require reconciliation. Pixel observations go through the existing transient vision side call,
-and requested scope sees their words beside live target/form evidence. See
-`.scratch/browser-pixel-fallback/spec.md`.
+and requested scope sees their words beside live target/form evidence.
 
 - **Shape rules before every send** (`messages.well_formed`). Every tool call gets exactly one
   result, right after it: a call a crash left unanswered is sent with a "No result" error, a
@@ -28,8 +27,7 @@ and requested scope sees their words beside live target/form evidence. See
   meanwhile. Two or more neighbouring calls of one step that only read the web
   (`tool_batches.TOGETHER`: `WebSearch`, `WebFetch`) run at the same time, each saving its result
   as it finishes (`tool_batches.together`; closing the run closes them all); every other call runs
-  alone, in call order, and no call crosses it (Hermes's tool batches,
-  `agent/tool_dispatch_helpers.py`). A stop, a restart or a pause to reconcile is looked for
+  alone, in call order, and no call crosses it (Hermes's tool batches). A stop, a restart or a pause to reconcile is looked for
   before each batch. At the top of each turn, before its model call, the loop also looks for an
   allowance pause that marked the run mid-turn (`task_suspension.stops_at_its_turn`) and ends
   `interrupted` there; the rest of the marked reply's tool calls still run first, and a run that

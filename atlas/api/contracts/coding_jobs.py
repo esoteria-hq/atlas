@@ -130,12 +130,15 @@ class CodingJobStep(BaseModel):
     title: str
 
 
+type CodingJobRole = Literal["user", "assistant"]
+
+
 class CodingJobEntry(BaseModel):
     """One message of the job's conversation: what it was asked (`user`, Atlas's brief or a
     follow-up) or what the coding agent said, with the steps it took then."""
 
     model_config = ConfigDict(extra="forbid")
-    role: Literal["user", "assistant"]
+    role: CodingJobRole
     text: str
     steps: list[CodingJobStep] = Field(default_factory=list[CodingJobStep])
 

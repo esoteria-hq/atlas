@@ -165,8 +165,10 @@ jobs:
     # a pull request the files its change reaches, in as few as fit half a full shard's time each.
     strategy:
       fail-fast: false
-      # Leave slots for PR checks while the merge candidate's cloud conformance runs.
-      max-parallel: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine == 'atlas-ci' && 3 || 256 }}
+      # Three at a time only while the merge candidate's cloud computer suite also wants our
+      # machine's slots, so pull requests still get some: its conformance takes 8 to 10 minutes on
+      # GitHub's machines, longer than three rounds of shards. Otherwise all at once.
+      max-parallel: ${{ github.event_name == 'merge_group' && needs.changes.outputs.machine == 'atlas-ci' && needs.changes.outputs.cloud-computer == 'true' && 3 || 256 }}
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.python-tests-shards) }}
     outputs:
@@ -465,8 +467,8 @@ jobs:
     permissions:
       contents: read
 
-  # The desktop's tests on a Windows PC, about 6 minutes beside the Linux jobs: free on GitHub's
-  # machines for a public repository.
+  # The desktop's tests on Windows PCs, four shards of about 2 minutes beside the Linux jobs: free
+  # on GitHub's machines for a public repository.
   windows-desktop:
     needs: changes
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.windows-desktop == 'true' }}
@@ -568,7 +570,10 @@ jobs:
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
               "native-helpers / windows": $native.windows,
-              "windows-desktop / tests": $windows_desktop.tests
+              "windows-desktop / tests (1/4)": $windows_desktop["tests-1"],
+              "windows-desktop / tests (2/4)": $windows_desktop["tests-2"],
+              "windows-desktop / tests (3/4)": $windows_desktop["tests-3"],
+              "windows-desktop / tests (4/4)": $windows_desktop["tests-4"]
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")

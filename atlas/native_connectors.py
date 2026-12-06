@@ -68,9 +68,10 @@ class Loopback:
     `host`, `http://<host>:<port>`."""
 
     host: Literal["127.0.0.1", "localhost"]
-    # The one port Esoteria's app is registered at, where the vendor may match it (Linear's 8700,
-    # the installer's); None where the vendor takes any port.
-    port: int | None = None
+    # The ports Esoteria's app is registered at, where the vendor matches the port too (Linear's);
+    # None where the vendor takes any port. A sign-in relayed from another computer goes only at
+    # one of them; on Atlas's own computer it comes back to the engine's port as it is.
+    ports: range | None = None
 
 
 @dataclass(frozen=True)
@@ -631,7 +632,7 @@ _WORK: tuple[NativeConnector, ...] = (
         built_in=BuiltInApp(
             client_id="SLACK_DESKTOP_CLIENT_ID",
             client_secret=None,
-            returns=ReturnThrough("https://atlas.esoteria.ai/slack/return"),
+            returns=ReturnThrough("https://esoteria.ai/api/slack/return"),
         ),
         own_app=OWN_APPS["slack"],
         tile=Tile(
@@ -688,13 +689,14 @@ _WORK: tuple[NativeConnector, ...] = (
         connects_by="sign_in_or_key",
         secrets=("LINEAR_OAUTH_CLIENT_ID", "LINEAR_OAUTH_CLIENT_SECRET"),
         own_app=OWN_APPS["linear"],
-        # Esoteria's "Atlas for Mac" app: a public client with PKCE, registered with exactly
-        # `http://localhost:8700` and `http://127.0.0.1:8700`, the installer's engine port, as
-        # Linear may match the port too. It refreshes by the client ID alone.
+        # Esoteria's "Atlas for Mac" app: a public client with PKCE, registered with
+        # `http://127.0.0.1:8700` and `http://localhost:8700` through `:8705`, the installer's
+        # engine port and the sign-in relay's, as Linear matches the port exactly. It refreshes by
+        # the client ID alone.
         built_in=BuiltInApp(
             client_id="LINEAR_DESKTOP_CLIENT_ID",
             client_secret=None,
-            returns=Loopback("localhost", port=8700),
+            returns=Loopback("localhost", ports=range(8700, 8706)),
         ),
         # A personal API key goes alone, with no `Bearer`, which only OAuth's token takes
         # (linear.app/developers, Authentication).

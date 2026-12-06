@@ -1,6 +1,6 @@
 """`create_app`'s lifespan only starts and stops the engine's work: a new client is a `Concern`
-in `own_work._services` with what it needs, never a line of its own there (atlas/api/AGENTS.md,
-docs/adr/2026-11-09-engine-services-declare-what-they-need.md). What a caller sees of that: every
+in `own_work._services` with what it needs, never a line of its own there
+(docs/adr/2026-11-09-engine-services-declare-what-they-need.md). What a caller sees of that: every
 client the app opens is closed once it stops, and none opens while it starts or stops but by the
 engine's work, and the lifespan itself awaits and closes nothing but the engine's work."""
 

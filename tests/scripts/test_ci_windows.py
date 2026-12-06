@@ -1,6 +1,7 @@
 """CI's checks on a Windows PC: the desktop's tests run on one for a pull request that changes
 the desktop or a file its tests read, and for a merge candidate whose change reaches them, in a
-run group of the workflow's own; the Windows workflows read the repository and write nothing."""
+run group of the workflow's own; the Windows workflows read the repository and write nothing; the
+engine's Windows job runs every Windows installer test file."""
 
 import fnmatch
 import re
@@ -22,8 +23,9 @@ def test_a_pr_runs_the_desktops_suite_on_windows_when_the_desktop_or_a_file_it_r
 
     assert {"desktop/", *READ_BY_DESKTOP} <= paths
     assert job["runs-on"] == "windows-latest"
+    assert job["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
     assert job["steps"][-1] == {
-        "run": "bun run test",
+        "run": "bun run test --shard=${{ matrix.shard }}/4",
         "id": "tested",
         "working-directory": "desktop",
     }
@@ -87,3 +89,14 @@ def test_the_windows_check_workflows_read_the_repository_and_write_nothing(name:
 
     assert workflow["permissions"] == {"contents": "read"}
     assert all("permissions" not in job for job in workflow["jobs"].values())
+
+
+def test_the_windows_engine_job_runs_every_windows_installer_test_file() -> None:
+    """They skip everywhere but Windows, so a file left off the job's list runs nowhere."""
+    steps = jobs_of(WORKFLOWS / "windows-engine.yml")["engine"]["steps"]
+    tests = next(step for step in steps if step.get("name") == "engine tests that hold on Windows")
+    installer = (ROOT / "tests" / "scripts").glob("test_install_ps1*.py")
+
+    unlisted = {f"tests/scripts/{test.name}" for test in installer} - set(tests["run"].split())
+
+    assert unlisted == set()

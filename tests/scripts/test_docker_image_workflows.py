@@ -47,7 +47,8 @@ def test_a_pull_request_builds_each_chip_on_its_own_machine_and_starts_it_once()
     jobs = workflow(PULL_REQUESTS)["jobs"]
 
     assert set(on) == {"pull_request"}
-    for watched in ("Dockerfile", ".dockerignore", "scripts/docker/**", "scripts/install.sh"):
+    watched_paths = ("scripts/install.sh", "scripts/install-unix/**")
+    for watched in ("Dockerfile", ".dockerignore", "scripts/docker/**", *watched_paths):
         assert watched in on["pull_request"]["paths"], watched
     [build] = jobs.values()
     assert chips(build) == CHIPS
