@@ -2,8 +2,10 @@
 once an hour: meetings past the two days the pre-meeting briefs read earn Week ahead. A calendar
 slow to answer holds a read no longer than its cap, and its listing goes on for the next read."""
 
+import threading
 import time
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -131,3 +133,37 @@ def test_a_slow_calendar_answers_at_the_cap_and_its_one_listing_lands_for_the_ne
 
     assert until(lambda: "week-ahead" in offered(rpc)), "the listing went on and kept the week"
     assert week_listings(fake_google) == 1, "one listing, joined by every read meanwhile"
+
+
+def answered(rpc: Rpc, requests: set[int]) -> dict[int, Any]:
+    """The answers to `requests`, in whatever order they come."""
+    answers: dict[int, Any] = {}
+    while len(answers) < len(requests):
+        frame = rpc.frame()
+        if frame.get("id") in requests:
+            answers[frame["id"]] = frame["result"]
+    return answers
+
+
+def test_suggestions_and_templates_read_together_find_the_same_week(
+    rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock
+) -> None:
+    fake_google.calendar(MAYA).add(
+        meeting(clock, "e1", "Lumen intro", 3, "noor@lumen.example"),
+        meeting(clock, "e2", "Harbor demo", 4, "theo@harbor.example"),
+        meeting(clock, "e3", "Partner call", 6, "jo@fieldline.example"),
+    )
+    listing = Hold()
+    fake_google.calendar_list_hold = listing
+
+    suggestions = rpc.send("routine.suggestions")
+    listing.wait_reached()
+    templates = rpc.send("routine.templates")
+    threading.Timer(0.5, listing.release).start()
+
+    answers = answered(rpc, {suggestions, templates})
+    offered = {s["id"] for s in answers[suggestions]["suggestions"]}
+    templated = {t["id"] for t in answers[templates]["templates"] if t["suggestion"]}
+    assert "week-ahead" in offered
+    assert "week-ahead" in templated, "the templates' read waited on the same listing"
+    assert week_listings(fake_google) == 1
