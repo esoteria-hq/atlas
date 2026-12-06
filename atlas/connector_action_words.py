@@ -3,7 +3,8 @@ one of the user's connections declares where it registers (`register(row=...)`):
 called and what it does there: reads, drafts (a private draft, which nobody else sees), changes,
 sends or spends; and, for a send whose call makes a draft card first, that card (`Drafts`). A
 leaf beside `atlas.tool_names`, so the store reads a level kept under an old name the way the
-tools name it (`own_action`), asking the rows the registry installs (`rows_from`).
+tools name it (`own_action`), and the app a held call works in (`namespace_of`), asking the
+lookups the registry installs (`rows_from`).
 """
 
 from collections.abc import Callable
@@ -31,15 +32,26 @@ class Drafts:
     """How the Task note names the account's sends whose drafts are off ("email")."""
 
 
-# Each tool's row by its name now (`registry.row_of`), installed as the tools register: the store
-# imports no tool.
+# Each tool's row by its name now (`registry.row_of`) and its namespace (`registry.namespace_of`),
+# installed as the tools register: the store imports no tool.
 _row_of: Callable[[str], Row | None] | None = None
+_namespace_of: Callable[[str], str | None] | None = None
 
 
-def rows_from(row_of: Callable[[str], Row | None]) -> None:
-    """Install the one lookup `own_action` asks for a tool's row."""
-    global _row_of
-    _row_of = row_of
+def rows_from(
+    row_of: Callable[[str], Row | None], namespace_of: Callable[[str], str | None]
+) -> None:
+    """Install the lookups `own_action` asks for a tool's row and `namespace_of` for its group."""
+    global _row_of, _namespace_of
+    _row_of, _namespace_of = row_of, namespace_of
+
+
+def namespace_of(tool: str) -> str | None:
+    """The group the tool named `tool`, now or by an old name, is listed in: an app's own tools'
+    is that app's id ("notion"); None for no such tool."""
+    if _namespace_of is None:
+        raise RuntimeError("No tool has registered its namespace: import atlas.tools first.")
+    return _namespace_of(tool)
 
 
 def own_action(action: str) -> str:

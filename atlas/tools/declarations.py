@@ -384,10 +384,6 @@ def row_of(name: str) -> Row | None:
     return tool.row if (tool := declared_now(name)) else None
 
 
-# The store reads a level kept under an old tool name by the rows the tools declare.
-connector_action_words.rows_from(row_of)
-
-
 def _on_the_screen() -> dict[str, OnTheScreen]:
     """Where each registered tool that works the cloud computer's screen works on it."""
     return {name: tool.screen for name, tool in _TOOLS.items() if tool.screen is not None}
@@ -465,6 +461,11 @@ def makes_file(name: str) -> bool:
 def namespace_of(name: str) -> Namespace | None:
     """The namespace the tool named `name` was registered in; None for no such tool."""
     return tool.namespace if (tool := declaration(name)) else None
+
+
+# The store reads a level kept under an old tool name by the rows the tools declare, and a held
+# call's app by its tool's namespace.
+connector_action_words.rows_from(row_of, namespace_of)
 
 
 def status_kind(name: str, args: JsonObject | None = None) -> StatusKind | None:
