@@ -66,6 +66,7 @@ TABLES: dict[str, Fate] = {
     "memory_upkeep_glances": NoWords("how far the memory upkeep read the Glances, a `seq`"),
     "rolodex_glances_read": NoWords("how far the Rolodex reading read the Glances, a `seq`"),
     "expired_sessions": NoWords("an expired session's id and what started it"),
+    "tried_models": NoWords("which providers' models ran Save's try, by the provider's name"),
     "expired_routine_runs": Kept(
         "how an expired routine run of Atlas's own work ended, which What Atlas did reads, as "
         "routines and their history are kept"
