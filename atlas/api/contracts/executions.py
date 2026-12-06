@@ -45,6 +45,7 @@ class ExecutionOrigin(BaseModel):
 type StuckFix = Literal["connect", "take_over", "try_again"]
 # An open Open item's tracking (its `monitoring`).
 type OpenItemTracking = Literal["active", "paused", "stopped"]
+type CardUrgency = Literal["now", "today", "whenever"]
 
 
 class ExecutionCard(BaseModel):
@@ -58,7 +59,7 @@ class ExecutionCard(BaseModel):
     # How soon a card that needs the user does (.scratch/proactivity/spec.md): now (its item's
     # deadline within hours, or a stated urgent reason), today, or whenever; null when it needs
     # nothing.
-    urgency: Literal["now", "today", "whenever"] | None = None
+    urgency: CardUrgency | None = None
     # When the card leaves Needs you if the user does nothing, only when the time is real (its
     # work's own moment or its Open item's deadline, `CardEnd`); null when it needs nothing.
     ends: CardEnd | None = None

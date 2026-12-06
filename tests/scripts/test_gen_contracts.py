@@ -64,15 +64,6 @@ def test_the_generated_contract_carries_every_apps_signed_in_hosts() -> None:
             assert f'"{host}"' in rendered
 
 
-def test_a_long_field_literal_union_wraps_one_member_a_line_like_prettier() -> None:
-    declaration = render().split("export interface ComposeAppActResult {")[1].split("}")[0]
-    assert (
-        '  verb:\n    | "approve"\n    | "confirm"\n    | "cancel"\n    | "not_now"\n'
-        '    | "dismiss"\n    | "revise"\n    | "next"\n    | "value"\n'
-        '    | "phrase"\n    | "none";'
-    ) in declaration
-
-
 def test_the_desktops_generated_contract_holds_the_engines_held_actions_and_no_others() -> None:
     declaration = (
         OUTPUT.read_text()

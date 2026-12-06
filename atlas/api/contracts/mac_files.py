@@ -121,6 +121,9 @@ class FilesReadResult(BaseModel):
     changed: float
 
 
+type OpenWith = Literal["app", "finder"]
+
+
 class FilesOpenParams(BaseModel):
     """Open a file or folder on the rep's screen: in its own app (`app`), or shown selected in a
     Finder window (`finder`)."""
@@ -128,7 +131,7 @@ class FilesOpenParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     path: str
-    how: Literal["app", "finder"]
+    how: OpenWith
 
 
 class FilesOpenResult(BaseModel):

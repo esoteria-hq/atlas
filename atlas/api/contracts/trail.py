@@ -106,6 +106,9 @@ class TrailOpens(BaseModel):
     app: str
 
 
+type TrailLive = Literal["writing", "paused"]
+
+
 class TrailRecord(BaseModel):
     """One record. `id` is stable across reads. `at`: Unix seconds it happened. `origin`: what
     made or did it, which picks its mark and sums Atlas's housekeeping in words
@@ -140,7 +143,7 @@ class TrailRecord(BaseModel):
     detail: str | None
     origin: str | None
     # A brief being written now, or waiting partway.
-    live: Literal["writing", "paused"] | None
+    live: TrailLive | None
     link: TrailLink | None
     out: bool
     by: TrailBy | None
