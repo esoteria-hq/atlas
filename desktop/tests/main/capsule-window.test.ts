@@ -34,6 +34,12 @@ describe("the capsule window", () => {
     expect(window.loaded).toMatch(/renderer[\\/]index\.html$/);
   });
 
+  it("opens no developer tools on a user's install", async () => {
+    const { window } = await openWindow();
+
+    expect(window.options.webPreferences?.devTools).toBe(false);
+  });
+
   it("sits centred on the work area's foot, as tall as what its renderer shows", async () => {
     const { capsule, window } = await openWindow();
 

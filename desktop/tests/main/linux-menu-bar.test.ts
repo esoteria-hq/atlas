@@ -1,4 +1,5 @@
-// A Linux window carries no menu bar.
+// A Linux window carries no menu bar, nor does a user's Windows install, whose View menu would
+// reload the page and open the developer tools.
 // Electron gives every window File, Edit, View and Window menus unless the app says otherwise.
 import { describe, expect, it, vi } from "vitest";
 
@@ -30,9 +31,15 @@ describe("the menu bar off a Mac", () => {
     expect(menu.set).toEqual([null]);
   });
 
-  it("is left as it is on Windows", () => {
+  it("is taken away on a user's Windows install, and with it Reload and the developer tools", () => {
     menu.set = [];
     startMenuBar(ports, "win32");
+    expect(menu.set).toEqual([null]);
+  });
+
+  it("is left as Electron makes it on Windows in developer mode", () => {
+    menu.set = [];
+    startMenuBar({ ...ports, developer: () => true }, "win32");
     expect(menu.set).toEqual([]);
   });
 });

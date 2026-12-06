@@ -37,7 +37,7 @@ export class FakeWindow {
     this.heard.get("render-process-gone")?.({}, { reason: "crashed", exitCode: 11 });
     vi.advanceTimersByTime(0);
   }
-  constructor() {
+  constructor(readonly options: { webPreferences?: { devTools?: boolean } } = {}) {
     made.push(this);
   }
   setAlwaysOnTop() {}
@@ -103,7 +103,8 @@ const overlap = (a: Area, b: Area) =>
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 
 export const electron = {
-  app: { isPackaged: true },
+  // A user's install: its app data holds no developer file.
+  app: { isPackaged: true, getPath: () => "/nonexistent/atlas-desktop" },
   BrowserWindow: FakeWindow,
   screen: {
     getCursorScreenPoint: () => ({ x: 700, y: 400 }),

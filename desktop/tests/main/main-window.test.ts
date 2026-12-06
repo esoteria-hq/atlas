@@ -1,7 +1,7 @@
 // The main window (main/windows.ts) over a fake Electron.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Options = { webPreferences?: { backgroundThrottling?: boolean } };
+type Options = { webPreferences?: { backgroundThrottling?: boolean; devTools?: boolean } };
 
 const made: FakeWindow[] = [];
 const updater = vi.hoisted(() => new Map<string, () => void>());
@@ -82,6 +82,8 @@ vi.mock("electron", () => ({
     get isPackaged() {
       return packaged.is;
     },
+    // A user's install: its app data holds no developer file.
+    getPath: () => "/nonexistent/atlas-desktop",
   },
   ipcMain: {
     on: (channel: string, listener: (event: { sender: unknown }, ...args: unknown[]) => unknown) =>
@@ -114,6 +116,18 @@ describe("the main window", () => {
 
     expect(development?.loaded).toBe("http://127.0.0.1:18977/");
     expect(release?.loaded).toMatch(/renderer[\\/]index\.html$/);
+  });
+
+  it("opens the developer tools in development, never on a user's install", async () => {
+    vi.stubEnv("ATLAS_DEVELOPER", "1");
+    const { createMainWindow } = await import("../../src/main/windows");
+    createMainWindow({ shown: false });
+    packaged.is = true;
+    createMainWindow({ shown: false });
+    const [development, release] = made;
+
+    expect(development?.options.webPreferences?.devTools).toBe(true);
+    expect(release?.options.webPreferences?.devTools).toBe(false);
   });
 
   it("hides on close and keeps its timers running while hidden", async () => {

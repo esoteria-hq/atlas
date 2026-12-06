@@ -64,6 +64,13 @@ describe("the developer file", () => {
     expect(isDeveloper()).toBe(false);
   });
 
+  it("is never turned on for an installed Atlas by ATLAS_DEVELOPER=1: only the developer file does", async () => {
+    userData = join(folder(), "desktop-data");
+    vi.stubEnv("ATLAS_DEVELOPER", "1");
+    const { isDeveloper } = await import("../../src/main/developer");
+    expect(isDeveloper()).toBe(false);
+  });
+
   it("goes in the installed app's own folder for this computer otherwise", () => {
     const home = folder();
     const appData = join(home, "AppData", "Roaming");
