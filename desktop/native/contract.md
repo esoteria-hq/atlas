@@ -618,8 +618,9 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
 `conformance/run.py <path-to-binary>` runs the same checks against either binary, picking the
 cases for the platform `ping` names. CI runs it on a macOS runner and a Windows runner
 (`.github/workflows/helpers.yml`). A command is **done** only when it is in the conformance
-suite. `insert-text` with real text never runs there and `paste` runs only in CI, because both
-type into whatever is in front; `capture` runs everywhere and checks the reply's shape, and may
+suite. `insert-text` with real text and `paste` run only in CI, because both type into whatever
+is in front: on Windows `insert-text` types a long line of mixed scripts into a Notepad it brings
+to the front and reads it back (`conformance/windows_insert.py`), and never runs on a Mac; `capture` runs everywhere and checks the reply's shape, and may
 send ⌘C to a browser in front (the pasteboard is put back). Real key presses, clicks, windows and
 highlights need a person. Check those by hand.
 
