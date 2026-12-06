@@ -787,11 +787,16 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     },
     clearAway: () => {
       const working = (jobId: string) => live.has(jobId);
-      clearing ??= clearDoneSideCopies({ jobs: root, read, working, run, temp: tempOf }).finally(
-        () => {
-          clearing = null;
-        },
-      );
+      clearing ??= clearDoneSideCopies({
+        jobs: root,
+        read,
+        keep,
+        working,
+        run,
+        temp: tempOf,
+      }).finally(() => {
+        clearing = null;
+      });
       return clearing;
     },
   };

@@ -8,8 +8,16 @@
 // file, which the job may have rewritten; the project's git is told the side copy is gone with
 // `git worktree prune`
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
-import { existsSync, lstatSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { DeviceRefused } from "../device/asks";
 import { REPOSITORY, removeTemp } from "./box";
 import { quoted } from "./programs";
@@ -45,7 +53,7 @@ export async function removeJob(
   if (lstatOrNull(folder) === null) return false;
   if (project) {
     rmSync(join(folder, REPOSITORY), { recursive: true, force: true });
-    const refused = await pruned(run, project);
+    const refused = await pruned(run, project, join(folder, REPOSITORY));
     if (refused !== null) {
       throw new DeviceRefused(
         "failed",
@@ -62,6 +70,8 @@ export interface ClearAwayPorts {
   jobs: string;
   /** A job's record, as its folder keeps it. */
   read(jobId: string): Kept | null;
+  /** Keeps a job's record in its folder. */
+  keep(kept: Kept): void;
   /** Whether a job is working (or waiting its turn) now. */
   working(jobId: string): boolean;
   /** The user's own shell, outside the box. */
@@ -98,8 +108,12 @@ async function clearIfDone(ports: ClearAwayPorts, kept: Kept, project: SideCopy)
   } else if (project.admin === null || lstatOrNull(project.admin) === null) {
     return;
   }
-  const refused = await pruned(ports.run, project);
+  const refused = await pruned(ports.run, project, side);
   if (refused !== null) throw new Error(`git worktree prune said ${refused}`);
+  // git gives the freed name to the next worktree whose folder is named as the side copy's was.
+  const now = ports.read(kept.job_id);
+  if (now?.project && !ports.working(kept.job_id))
+    ports.keep({ ...now, project: { ...now.project, admin: null } });
 }
 
 /** Why the branch the job ended on (its Work branch unless it made or renamed another) is done,
@@ -153,15 +167,35 @@ async function targetsOf(git: (args: string) => ReturnType<Run>, project: SideCo
 /** Tells the project's git which of its side copies are gone (`git worktree prune`, which
  * forgets only a worktree whose folder isn't there and that isn't locked); nothing for a project
  * that is gone itself. A lock the job made in its side copy's own folder (`git worktree lock`),
- * which its box writes, is removed first. What git said when it refused, else null. */
-async function pruned(run: Run, project: SideCopy): Promise<string | null> {
+ * which its box writes, is removed first, while that folder is still the one for the job's side
+ * copy at `side`. What git said when it refused, else null. */
+async function pruned(run: Run, project: SideCopy, side: string): Promise<string | null> {
   if (isGone(project.common)) return null;
-  if (project.admin) rmSync(join(project.admin, "locked"), { recursive: true, force: true });
+  if (project.admin && isFor(project.admin, side))
+    rmSync(join(project.admin, "locked"), { recursive: true, force: true });
   const said = await run(
     `${GIT} --git-dir=${quoted(project.common)} worktree prune`,
     project.common,
   );
   return said.code === 0 ? null : said.output.trim().slice(-500) || "nothing";
+}
+
+/** Whether a worktree's own folder in a project's git (`admin`) is for the worktree at `side`, by
+ * the `.git` its `gitdir` names, as the job's folder is spelled or where it really is. */
+function isFor(admin: string, side: string): boolean {
+  let named: string;
+  try {
+    named = resolve(admin, readFileSync(join(admin, "gitdir"), "utf8").trim());
+  } catch {
+    return false;
+  }
+  const spellings = [side];
+  try {
+    spellings.push(join(realpathSync(dirname(side)), basename(side)));
+  } catch {
+    // The job's folder is gone: only its own spelling is left.
+  }
+  return spellings.some((spelled) => named === join(spelled, ".git"));
 }
 
 /** Whether nothing is at `path`; a folder macOS keeps Atlas out of is there. */
