@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import type { IconName } from "../../components/icon";
 import {
-  CardDetails,
+  CardFolded,
   CardHead,
   CardHeading,
   type CardState,
@@ -138,7 +138,7 @@ export function RequestShown({ card }: { card: ApprovalCard }) {
     <div className="flex flex-col gap-2">
       {!card.acts_from && <p className="m-0 text-meta text-ink-3">In {card.account}</p>}
       {(card.tool_action || card.request) && (
-        <CardDetails>
+        <CardFolded>
           {card.tool_action && <ToolActionShown action={card.tool_action} />}
           {card.request?.http_method && (
             <p className="m-0 font-mono text-faint break-all text-ink-2">
@@ -150,7 +150,7 @@ export function RequestShown({ card }: { card: ApprovalCard }) {
               {card.request.body}
             </pre>
           )}
-        </CardDetails>
+        </CardFolded>
       )}
     </div>
   );

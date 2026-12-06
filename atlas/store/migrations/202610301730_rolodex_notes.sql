@@ -1,6 +1,6 @@
--- Rolodex notes (atlas/store/rolodex_notes.py): what a run that may not change Rolodex pages
--- heard about a person, company or group, left for the next reading, which applies it or
--- rejects it with why (.scratch/atlas-memory/spec.md, The Rolodex).
+-- Rolodex notes (atlas/store/rolodex_notes.py): what a run that may not change Rolodex pages heard
+-- about a person, company or group, left for the next reading, which applies it or rejects it with
+-- why.
 CREATE TABLE rolodex_notes (
     id TEXT PRIMARY KEY,
     -- Whom it is about: a page's path, or a name when Atlas found no page.

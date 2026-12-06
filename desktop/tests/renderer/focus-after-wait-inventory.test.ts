@@ -1,7 +1,41 @@
-// Every place the renderer moves focus: a call after a wait goes through `focusFree`, every other
-// is named here.
+// Every place the renderer moves focus, counted per call: a call that runs after a wait (a read
+// landing, a frame, a timer) goes through the one rule, `focusFree` in `app/shell/keep-place.ts`,
+// and every other call is named here with why it needs none. A new `.focus(` or `autoFocus`
+// anywhere in the renderer fails this test until it is either behind the rule or named and counted
+// below; nothing is excused by its file.
+//
+// Where the count stands: 61 `.focus(` calls outside keep-place at f97da5c4f. This branch takes
+// three away (Signed out's two and the Plan's screen's one, now `focusOnShow`) and adds one
+// (Auto-review's Edit rule, which was an `autoFocus`): 59 outside keep-place, and keep-place's 6.
+// Note five (10.8) moves Next's own shown focus into `showFocus` (lib/keyboard-focus.ts, one out
+// and one in) and gives keep-place a seventh: focus on the list, or main, in a come-back with no
+// key. Recounted at the join with the area pages: Next is gone (its one, a frame after a card
+// closes, is Noticed's now) and the area pages add seven (the box's ArrowDown, Noticed's two,
+// WorkPage's four, its day-one box by the rule): 65 outside keep-place, keep-place's 7. Make's site
+// view adds one at the landing: its tile takes focus back a frame after the Escape that closed the
+// view: 66. The day key (10.18, Q30) moves the month's focus, one frame after its key, into
+// `showFocus`, one out and none in (`showFocus`'s own `.focus(` is already counted): 65 outside
+// keep-place, keep-place's 7; and `showFocus` now has two callers, each named in `SHOWN_CALLS`. The
+// rail's fold key adds its own row, kept as the key moves on a fold: 66. The 14 `autoFocus` props
+// are 10: the question card's own words, the write-up's Tell Atlas box and Auto-review's rule take
+// focus by the rule now, and AnswerBox no longer passes one on. Home's ask box takes files, its
+// field taking focus on a drop as the chat's box does: 67 outside keep-place. The rail's Work and
+// account menus put focus on their key as they close on a choice, before its page opens, as a rail
+// row's click leaves it: 68. The reasons a dismissed card of Atlas's own work asks for take focus
+// by the rule, the Dismiss key gone with its card: one more. Correct on a line Atlas noticed
+// (Settings' What Atlas brings you) opens its box focused: 11 `autoFocus` props. A Rolodex page's
+// Show N more hands focus to the first row it showed: 71 outside keep-place. Add a key on a first
+// launch's Which AI puts focus in the key form it opened, as the form is drawn: 72. Closing Find a
+// time or the New meeting form puts focus back on the New meeting key, on the layer's own close:
+// 73. The Work menu gives way to the Work row and its areas: its key's focus on a choice goes, and
+// the Right arrow on the row and the Left arrow on an area move focus between them in their own key
+// handlers, the areas shown first with no wait: 74 then 75 (the account menu's key keeps the shared
+// `MenuChoice` line). The area page's `All N` under the box goes with its line of starts, and its
+// two presses into the gallery with it: 73. An opened file's Ask about this puts focus in Make's
+// box on its press: 75. An area's Tune, beside its title, takes focus back as its card closes, on
+// the layer's own close: 76.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../src/renderer");
@@ -21,7 +55,7 @@ const code = (text: string) =>
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const FILES = sources(ROOT).map((path) => ({
-  name: relative(ROOT, path),
+  name: relative(ROOT, path).split(sep).join("/"),
   lines: code(readFileSync(path, "utf8")).split("\n"),
 }));
 
@@ -84,6 +118,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/make/MakePage.tsx", "field.current?.focus({ preventScroll: true });", STATE],
   ["app/make/MakePage.tsx", "box.focus();", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
+  ["app/make/MakePage.tsx", "onAsk={() => field.current?.focus()}", PRESS],
   ["app/make/MakePage.tsx", "tile?.focus({ preventScroll: true });", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
   ["app/make/MakePage.tsx", "?.focus({ preventScroll: true }),", FRAME],
@@ -109,7 +144,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     PRESS,
   ],
   ["app/person/PersonPage.tsx", "const fix = () => askField.current?.focus();", PRESS],
-  ["app/routines/RoutineSheets.tsx", "here.focus();", RULE],
+  ["app/routines/SuggestedRows.tsx", "else addKey.current?.focus();", PRESS],
   ["app/session/Composer.tsx", "focus: () => field.current?.focus(),", PRESS],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
   ["app/session/Composer.tsx", "box.focus({ preventScroll: true });", RULE],
@@ -137,6 +172,12 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/settings/SettingsPage.tsx", "section.focus();", PRESS],
   ["app/shell/Rail.tsx", "key.focus({ preventScroll: true });", FOLD_KEY],
   ["app/shell/RailMenus.tsx", "this.key?.focus({ preventScroll: true });", PRESS],
+  [
+    "app/shell/RailWork.tsx",
+    'group.current?.querySelector<HTMLButtonElement>("button")?.focus();',
+    PRESS,
+  ],
+  ["app/shell/RailWork.tsx", "workRow.current?.focus();", PRESS],
   ["app/shell/Shell.tsx", "if (main) main.focus({ preventScroll: true });", PRESS],
   ["app/shell/Updates.tsx", "box.current?.focus();", TAKEOVER],
   ["app/shell/keep-place.ts", 'if (focusFree(target.closest("main"), note)) target.focus();', RULE],
@@ -176,14 +217,10 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/work/AreaBox.tsx", "row.focus();", PRESS],
   ["app/work/Noticed.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/Noticed.tsx", "place.current?.focus({ preventScroll: true });", STATE],
+  ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/WorkPage.tsx", "el.focus({ preventScroll: true });", FRAME],
-  [
-    "app/work/WorkPage.tsx",
-    'gallery?.querySelector<HTMLElement>("[data-roving]")?.focus({ preventScroll: true });',
-    PRESS,
-  ],
-  ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true });", PRESS],
   ["app/work/WorkPage.tsx", "if (focusFree(main)) into.focus({ preventScroll: true });", RULE],
+  ["app/work/WorkPage.tsx", "tuneKey.current?.focus({ preventScroll: true });", PRESS],
   ["app/work/start.ts", "box.focus({ preventScroll: true });", RULE],
   ["components/card-details.tsx", "back.current?.focus();", PRESS],
   [
@@ -211,7 +248,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
  * The `autoFocus` props: each mounts on the user's own press, so none can take focus after a read.
  */
 const AUTO_FOCUS: readonly (readonly [string, string])[] = [
-  ["app/approvals/WorthLine.tsx", "Your figure, on the user's press to type one"],
   ["app/approvals/card-revision.tsx", "What should change?, on Change it in words"],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
   ["app/cards/ResultCard.tsx", "Ask Atlas about this result, on the user's press"],
@@ -234,7 +270,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(73);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(76);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
@@ -311,5 +347,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(13);
+  expect(found).toHaveLength(12);
 });

@@ -15,6 +15,7 @@ FOLDERS = {
     "downloads": "~/Downloads",
     "icloud_drive": "~/Library/Mobile Documents/com~apple~CloudDocs",
 }
+# Filter 1 as the real Mac applies it (desktop/src/main/mac-files/).
 KINDS = {".pdf", ".docx", ".pptx", ".xlsx", ".xls", ".csv", ".txt", ".md"}
 CODE_FOLDERS = {"node_modules", ".venv", "venv", "__pycache__", "dist", "build", "target"}
 CHUNK = 1024 * 1024

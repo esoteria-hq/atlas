@@ -1,6 +1,13 @@
-// `Start something`: the area's starters as tiles in Make's grid, then up to three connect tiles.
+// `Start something`: the area's starters as one list, a card at the head of the page's right column
+// (on day one, across the page as a grid), the page's one offer of its starts. A segmented control
+// above them (`All`, then the area's kinds that have a listed starter; none with one kind). Order:
+// pinned, new, used, table; one that needs an app comes last. Then up to three connect keys. Over
+// 24 listed starters, the `Find` field over the tabs, the first 12 and `All N` at the label's right
+// end. The page orders the starters (starter-order.ts). Until `skill.list` answers, one row of
+// breathing cells. A whole starter that only reads starts on the press; an unfinished one, or one
+// that acts in another app, goes into the box (S-6).
 import { type ReactNode, useState } from "react";
-import type { ArtifactView } from "../../../contract/generated";
+import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
 import type { DocSummary } from "../../api/documents";
 import { SectionLabel, SKELETON_AFTER_MS, Tabs } from "../../components/page";
@@ -8,10 +15,10 @@ import { Button } from "../../components/ui/button";
 import { useShownAfter } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { SIDE_CARD } from "./board";
 import { type Area, type ListedStarter, starterMark } from "./areas";
 import { connectorCategory } from "../connectors";
 import { ConnectTile, connectTilesFor } from "./ConnectTile";
-import type { StartedHere } from "./started-here";
 import { lastMadeOf } from "./starter-order";
 import type { Subject } from "./starter-subject";
 import { StarterSearch, filterStarters } from "./StarterSearch";
@@ -22,9 +29,14 @@ export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px
 
 export const COVER_AT_REST = "shadow-(--shadow-card)";
 
-/** Past this many listed starters the `Find` field shows and the grid holds three rows. */
+/** Past this many listed starters the `Find` field shows and the list is cut. */
 export const MANY_STARTERS = 24;
-const CUT_ROWS = 3;
+/** The starts the list holds when it is cut. */
+export const CUT_STARTS = 12;
+/** The list of starts. */
+const LIST = "m-0 flex list-none flex-col p-0";
+/** The starts across the page on day one: rows in as many 280 px columns as fit. */
+const WIDE_LIST = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-3 p-0";
 /** No app the board invites: one set for every render, so React's compiler can memoize. */
 const NONE_INVITED: ReadonlySet<string> = new Set();
 
@@ -34,14 +46,14 @@ export function StartGallery({
   connectors,
   invitedOnBoard = NONE_INVITED,
   documents,
-  started = [],
+  chats = [],
   files = [],
   subjectOf = () => null,
   pinned,
   isNew,
   loading,
   waits,
-  columns,
+  wide = false,
   onPin,
   onStart,
   onChoose,
@@ -51,14 +63,16 @@ export function StartGallery({
   connectors: readonly Connector[];
   invitedOnBoard?: ReadonlySet<string>;
   documents: readonly DocSummary[];
-  started?: readonly StartedHere[];
+  /** The user's chats, and every published file: what a start last made (V-R5). */
+  chats?: readonly Pick<SessionListEntry, "id" | "starter">[];
   files?: readonly ArtifactView[];
   subjectOf?: (starterId: string) => Subject | null;
   pinned: readonly string[];
   isNew: (id: string) => boolean;
   loading: boolean;
   waits: boolean;
-  columns: number;
+  /** Across the page in the left column's place (day one), its starts a grid. */
+  wide?: boolean;
   onPin: (starter: ListedStarter) => void;
   onStart: (starter: ListedStarter) => void;
   onChoose: (starter: ListedStarter) => void;
@@ -78,8 +92,11 @@ export function StartGallery({
   const many = starters.length > MANY_STARTERS;
   const ofKind = shownKind === "all" ? starters : starters.filter((one) => one.kind === shownKind);
   const found = many ? filterStarters(ofKind, find) : ofKind;
-  const cut = many && !all ? found.slice(0, CUT_ROWS * columns) : found;
+  const cut = many && !all ? found.slice(0, CUT_STARTS) : found;
   const connects = connectTilesFor(area, starters, connectors, invitedOnBoard);
+  // The one app a start works through (its 40 px mark leads the tile, V-R5), or the app it waits
+  // on. The app a start works through or waits on (V-R5): its named app; else, for one that needs a
+  // kind of app, the connected one of that kind, or the one it waits on.
   const appOf = (one: ListedStarter): Connector | null => {
     if (one.app) return connectors.find((c) => (c.connector ?? c.id) === one.app) ?? null;
     if (!one.needs) return null;
@@ -98,8 +115,12 @@ export function StartGallery({
       </Button>
     ) : undefined;
   return (
-    <section aria-label={SECTION.start} data-start-gallery="" className="flex flex-col gap-3">
-      <SectionLabel as="h2" after={more}>
+    <section
+      aria-label={SECTION.start}
+      data-start-gallery=""
+      className={cn(SIDE_CARD, "flex flex-col gap-3 pb-1.5")}
+    >
+      <SectionLabel as="h2" count={starters.length} after={more} className="px-1">
         {SECTION.start}
       </SectionLabel>
       {many && <StarterSearch value={find} onValue={setFind} />}
@@ -110,10 +131,14 @@ export function StartGallery({
           onPick={setKind}
           label={TABS_NAME}
           moreLabel={MORE_KINDS}
+          // Every kind an area has, four at most, so nothing hides behind `More`; snug, so `All`
+          // and four kinds fit one line of the right column.
           fold={false}
+          snug
         />
       )}
-      <ul className={GRID} aria-label={GALLERY_NAME} tabIndex={-1}>
+      {/* All N by the pointer leaves focus here, never on a key (S-72 ruling 1). */}
+      <ul className={wide ? WIDE_LIST : LIST} aria-label={GALLERY_NAME} tabIndex={-1}>
         {cut.map((one) => (
           <StarterTile
             key={one.id}
@@ -122,7 +147,7 @@ export function StartGallery({
             pinned={pinned.includes(one.id)}
             isNew={isNew(one.id)}
             app={appOf(one)}
-            made={lastMadeOf(one.id, started, documents, files)}
+            made={lastMadeOf(one.id, chats, documents, files)}
             subject={subjectOf(one.id)}
             waits={waits}
             onStart={() => press(one)}
@@ -142,6 +167,8 @@ export function StartGallery({
   );
 }
 
+/** Until `skill.list` answers: four rows a key's height, breathing, after 300 ms
+ *. */
 function LoadingStarts() {
   const shown = useShownAfter(SKELETON_AFTER_MS);
   return (
@@ -149,12 +176,12 @@ function LoadingStarts() {
       aria-busy="true"
       aria-label={SECTION.start}
       data-skeleton=""
-      className={cn(GRID, "h-36 grid-rows-[144px] auto-rows-[0px] overflow-hidden")}
+      className={cn(SIDE_CARD, LIST, "gap-2 pb-3.5")}
     >
       {shown &&
-        [0, 1, 2, 3].map((cell) => (
-          <li key={cell}>
-            <span className="block h-36 animate-skeleton rounded-[10px] bg-paper-3 motion-reduce:animate-none" />
+        [0, 1, 2, 3].map((row) => (
+          <li key={row}>
+            <span className="block h-13 animate-skeleton rounded-[10px] bg-paper-3 motion-reduce:animate-none" />
           </li>
         ))}
     </ul>

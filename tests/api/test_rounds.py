@@ -523,6 +523,22 @@ def test_a_round_with_nothing_to_go_over_makes_no_model_call(
     assert len(fake_openai.requests) == before
 
 
+def test_an_areas_check_from_tune_is_a_standing_check_the_round_runs(
+    rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    from atlas.store import heartbeat_file
+
+    config.save_rep_timezone("UTC")
+    heartbeat_file.forget()
+    rpc.call("bringing.add_check", {"check": "Watch Fieldline's pricing page", "area": "marketing"})
+    fake_openai.reply("Nothing needs the user.")
+    clock.now = clock.now.replace(hour=10, minute=0)
+    [opening] = wait_rounds(fake_openai, 1)
+    assert "The user's standing checks" in opening, opening
+    assert "- Watch Fieldline's pricing page (their Marketing area's check)" in opening, opening
+    assert "(Tune)" not in opening, "the live model read Tune's mark as an app named Tune"
+
+
 def a_quiet_item(check_at: float | None) -> str:
     from atlas.store import open_items
 

@@ -49,6 +49,7 @@ from atlas.store.sessions import (
 )
 from atlas.store.usage import last_model_call, record_usage
 from atlas.text_security import redact
+from atlas.tools.registry import from_others
 
 logger = logging.getLogger(__name__)
 
@@ -471,6 +472,7 @@ def _turn(message: Message) -> str:
             evidence = tool_result(
                 text,
                 tool=message.tool_name,
+                from_others=from_others(message.tool_name),
                 call_id=message.tool_call_id,
                 references=message.source_refs,
             )

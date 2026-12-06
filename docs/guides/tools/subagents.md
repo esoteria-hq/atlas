@@ -2,8 +2,7 @@
 
 The Subagent tools (Task, CheckSubagent, MessageSubagent, StopSubagent), Subagent types and their tools, reports, and the Task-local to-do list. Moved from `atlas/tools/AGENTS.md`.
 
-- `Task`, `CheckSubagent`, `MessageSubagent` and `StopSubagent` are the Subagent tools
-  (`.scratch/atlas-harness-v2/spec.md`, Tools). `Task`
+- `Task`, `CheckSubagent`, `MessageSubagent` and `StopSubagent` are the Subagent tools. `Task`
   takes `description` (a short title, shown in the Task panel), a self-contained `prompt`,
   `subagent_type`, and optionally `resume`, `run_in_background` and `file_attachments`, with
   Atlas's own `readonly`, `video_url` and `at` beside them. Its description lists the types a
@@ -19,8 +18,7 @@ The Subagent tools (Task, CheckSubagent, MessageSubagent, StopSubagent), Subagen
   screen computerUse drives, and the recordings, `browser_state.on_the_screen`); the rest are the
   Subagent policy of their own, each with its reason sentence and its members.
   Shell and AwaitShell go to a Subagent only when a command has somewhere to run, a cloud computer
-  or one of the user's registered computers with Commands switched on (`delegation._runs_commands`; issue 74 of
-  `.scratch/verification-2026-11-03/issues/`).
+  or one of the user's registered computers with Commands switched on (`delegation._runs_commands`).
   An executor gets the work tools but never the browser, sends, money, changing memory, routines,
   skills, the to-do list or more Subagents (executor and knowledgeWork read memory with
   RecallMemory; the to-do list is the main agent's); only computerUse drives the browser, so a Subagent's sign-in comes only from

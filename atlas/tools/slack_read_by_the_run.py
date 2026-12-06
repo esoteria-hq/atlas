@@ -11,6 +11,7 @@ from typing import Any, cast
 from atlas.integrations.slack_web import MessageLink, message_link
 from atlas.tool_names import old_names
 
+# Slack lets an app outside its Marketplace read history about once a minute, so none is reread.
 _READS = tuple(
     name for tool in ("ReadSlackConversation", "SearchSlack") for name in (tool, *old_names(tool))
 )

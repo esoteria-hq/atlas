@@ -8,21 +8,19 @@ export {
   DRAWN,
   isAreaId,
   type ListedStarter,
-  MORE_ROW,
   type Starter,
   startersFor,
 } from "./areas";
 export {
   areaOfAct,
-  areaOfCard,
   areaOfConnector,
-  areaOfFile,
   areaOfNeed,
   areaOfSuggestion,
-  areaOfWork,
+  needsIn,
   stoppedIn,
 } from "./area-of";
 export { areaMoney } from "./area-money";
-export { useArea, useStoppedIn } from "./use-area";
+export { startsQuery, useEveryAreaStarts } from "./area-starts";
+export { useArea, useAreaNeeds, useAreas } from "./use-area";
 export { useStartStarter } from "./start";
 export { needsApp } from "./work-words";

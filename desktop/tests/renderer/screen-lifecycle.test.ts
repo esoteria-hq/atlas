@@ -20,7 +20,10 @@ function following() {
   const screen = createScreen(engine, createSidePane());
   screen.follow("chat");
   const update = (payload: Partial<ComputerUpdatePayload>) =>
-    told({ session_id: "chat", payload: { state: "ready", text: "", ...payload } });
+    told({
+      session_id: "chat",
+      payload: { state: "ready", text: "", ...payload } as ComputerUpdatePayload,
+    });
   return { screen, update };
 }
 

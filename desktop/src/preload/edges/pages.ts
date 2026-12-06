@@ -18,9 +18,9 @@ declare module "../bridge" {
       /** The address of a sealed page drawing `canvas`: an atlas-page: one in the app, the
        * engine's `/canvases/<file id>` on the website. */
       serve(canvas: ShownCanvas): Promise<string>;
-      /** Saves the Canvas as a PDF in Downloads, named for its `title`; false when it couldn't.
-       * The website has none: a browser can't print a sealed frame. */
-      savePdf?(canvas: ShownCanvas & { title: string }): Promise<boolean>;
+      /** Saves the Canvas as a PDF in Downloads, named for its `title`: the path of the copy, or
+       * null when it couldn't. The website has none: a browser can't print a sealed frame. */
+      savePdf?(canvas: ShownCanvas & { title: string }): Promise<string | null>;
     };
   }
 }

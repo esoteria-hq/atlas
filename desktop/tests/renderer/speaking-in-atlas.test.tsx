@@ -8,7 +8,7 @@ import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
 import { FakeComputer } from "./fake-grants";
-import { openMainWindow, railTo, signIn, rowOf } from "./open-main-window";
+import { openMainWindow, railTo, rowOf, settle, signIn, undoRunsOut } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
@@ -47,6 +47,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const OLDER: ApprovalCard = {
@@ -190,7 +192,7 @@ describe("a verb heard over Atlas's window", () => {
     });
 
     expect(within(card).getByText("This one needs a click.")).toBeInTheDocument();
-    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    await settle();
     expect(engine.decisions).toMatchObject([]);
   });
 
@@ -296,9 +298,7 @@ describe("a verb heard over Atlas's window", () => {
       notice: "No card here for Atlas to act on.",
     });
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_100);
-    });
+    await undoRunsOut();
     expect(engine.decisions).toMatchObject([]);
   });
 
@@ -343,9 +343,7 @@ describe("a verb heard over Atlas's window", () => {
     engine.reader.refusal = "The model didn't answer.";
 
     expect(await say("send it")).toEqual({ kind: "sent", to: "new-chat" });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_100);
-    });
+    await undoRunsOut();
     expect(screen.queryByText(/Heard/)).toBeNull();
     expect(engine.decisions).toMatchObject([]);
   });
@@ -405,6 +403,9 @@ describe("whether the window takes the Compose key", () => {
         text: "Using the cloud computer",
         page_title: "Acme pricing",
         page_url: "https://acme.com/pricing",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(compose.takesKey).toBe(true);
@@ -442,18 +443,14 @@ describe("hints name the rep's own Compose key", () => {
     expect(document.body.textContent).not.toContain("Hold");
   });
 
-  it("Home's ask box and the Routines page name it too", async () => {
-    const { user } = await openWith([], TAPPED);
+  it("Home's ask box names it too", async () => {
+    await openWith([], TAPPED);
     const caps = () => [...document.querySelectorAll("kbd")].map((each) => each.textContent);
     const neverOption = () => {
       expect(caps()).not.toContain("Space");
       expect(document.body.textContent).not.toMatch(/\bHold\b/);
     };
     await screen.findByRole("heading", { level: 1 });
-    expect(caps().join(" ")).toContain("⌃ ⌥ K");
-    neverOption();
-    await railTo(user, "Routines");
-    await screen.findByText("Say a routine and Atlas sets it up");
     expect(caps().join(" ")).toContain("⌃ ⌥ K");
     neverOption();
   });

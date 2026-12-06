@@ -3,6 +3,9 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ComputerLifecycle } from "../../src/contract/generated";
+import { LIT_AFTER_MS } from "../../src/renderer/app/session/CloudComputerEntry";
+import { LIVE_EVERY_MS } from "../../src/renderer/app/session/use-tasks";
+import { HOLD_MS } from "../../src/shared/status-line";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
 import { openMainWindow } from "./open-main-window";
@@ -48,6 +51,8 @@ const told = (engine: FakeEngine, run: FakeRun, lifecycle: ComputerLifecycle) =>
       page_title: lifecycle === "ready" ? "Acme pricing" : null,
       page_url: lifecycle === "ready" ? PRICING : null,
       task_id: "helper-task",
+      route: "cloud",
+      held_by: "atlas",
       ...(lifecycle === "ready" ? { held_by: "atlas" as const } : {}),
     }),
   );
@@ -113,16 +118,16 @@ it("is lit exactly while the engine says a step on the cloud computer runs, and 
   expect(noEntry()).toBeNull();
 
   await engineDoes(() => run.status(OWN_WORDS, true));
-  await wait(800);
+  await wait(HOLD_MS);
   expect(statusLine()).toHaveTextContent("Checking the pricing page");
   expect(entry()).toHaveAccessibleDescription(BUSY);
-  await wait(5_000);
+  await wait(2 * LIT_AFTER_MS);
   expect(entry()).toHaveAccessibleDescription(BUSY);
 
   await engineDoes(() => run.status(OWN_WORDS, false));
-  await wait(2_450);
+  await wait(LIT_AFTER_MS - 1);
   expect(entry()).toHaveAccessibleDescription(BUSY);
-  await wait(100);
+  await wait(1);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
   expect(entry()).toBeInTheDocument();
 });
@@ -146,9 +151,9 @@ it("is lit while the helper is on the computer, and not once it has finished", a
 
   vi.useFakeTimers();
   await finished(run);
-  await wait(2_450);
+  await wait(LIT_AFTER_MS - 1);
   expect(entry()).toHaveAccessibleDescription(BUSY);
-  await wait(100);
+  await wait(1);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
 });
 
@@ -177,11 +182,11 @@ it("a helper started in the background keeps it lit while that helper runs, afte
   vi.useFakeTimers();
   await finished(run);
 
-  await wait(4_000);
+  await wait(LIVE_EVERY_MS + LIT_AFTER_MS);
   expect(entry()).toHaveAccessibleDescription(BUSY);
 
   engine.tasks.set("helper", job("helper", "completed", true));
-  await wait(4_000);
+  await wait(2 * LIVE_EVERY_MS + LIT_AFTER_MS);
   expect(entry()).not.toHaveAccessibleDescription(BUSY);
   expect(entry()).toBeInTheDocument();
 });
@@ -215,13 +220,17 @@ it("can't be used: its description and tooltip say why, in the engine's words", 
       text: why,
       page_title: null,
       page_url: null,
+      route: "cloud",
+      held_by: "atlas",
     }),
   );
 
   expect(entry()).toHaveTextContent("Can't be used");
   expect(entry()).toHaveAccessibleDescription(new RegExp(why));
+  vi.useFakeTimers();
   await finished(run);
-  await waitFor(() => expect(entry()).toHaveAttribute("title", why), { timeout: 4_000 });
+  await wait(LIT_AFTER_MS);
+  expect(entry()).toHaveAttribute("title", why);
   const ids = entry().getAttribute("aria-describedby")?.split(" ") ?? [];
   expect(ids).toHaveLength(2);
   for (const id of ids) expect(document.getElementById(id)).not.toBeNull();

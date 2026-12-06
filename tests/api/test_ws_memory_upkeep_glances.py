@@ -11,9 +11,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config
+from atlas import config, files_computer
 from atlas.api.app import create_app
 from atlas.api.own_work import OwnWork
+from atlas.files_computer import FilesComputers
 from atlas.harness.memory_upkeep import GLANCES_AT_ONCE
 from atlas.store import glances, rolodex_notes
 from atlas.store.db import connect
@@ -79,8 +80,8 @@ def _daily(home: Path) -> list[Json]:
     ]
 
 
-def _send(client: TestClient, rpc: Rpc, *glances: Json) -> None:
-    with mac_on_the_line(client, "mac_glances"):
+def _send(client: TestClient, rpc: Rpc, *glances: Json, platform: str = "macos") -> None:
+    with mac_on_the_line(client, "mac_glances", platform=platform):
         rpc.call("desktop.glances", {"device_id": "mac-1", "glances": list(glances)})
 
 
@@ -188,16 +189,38 @@ def _learned_from_whatsapp(fake_openai: FakeOpenAI, clock: MovableClock, home: P
     wait_until(lambda: entries_on_disk(home, "MEMORY.md") != [], "the fact kept")
 
 
-def test_what_atlas_knows_says_a_glance_learning_came_from_what_the_user_wrote_on_their_mac(
-    fake_openai: FakeOpenAI, client: TestClient, rpc: Rpc, clock: MovableClock, isolated_home: Path
+@pytest.mark.parametrize(
+    "computers",
+    [
+        FilesComputers(),
+        FilesComputers(mac=False, commands=False, windows_app=True),
+        FilesComputers(engine="linux", mac=False, commands=False),
+    ],
+    ids=["a Mac profile", "a PC profile", "a Linux engine"],
+)
+def test_what_atlas_knows_names_the_mac_a_glance_learning_came_from_whatever_the_profile_runs_on(
+    fake_openai: FakeOpenAI,
+    client: TestClient,
+    rpc: Rpc,
+    clock: MovableClock,
+    isolated_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    computers: FilesComputers,
 ) -> None:
     upkeep_checked(clock)
     _send(client, rpc, WHATSAPP)
     _learned_from_whatsapp(fake_openai, clock, isolated_home)
+    monkeypatch.setattr(files_computer, "_computers", computers)
 
     files = rpc.call("memory.files")
 
-    on_the_mac = {"kind": "glance", "title": "Dana Reyes", "to": None, "channel": "WhatsApp"}
+    on_the_mac = {
+        "kind": "glance",
+        "title": "Dana Reyes",
+        "to": None,
+        "channel": "WhatsApp",
+        "computer": "Mac",
+    }
     assert {fact["text"]: fact["source"] for fact in files["business"]["lines"]} == {
         "Only sells annual contracts": on_the_mac
     }
@@ -210,11 +233,44 @@ def test_what_atlas_knows_says_a_glance_learning_came_from_what_the_user_wrote_o
     ]
 
 
-def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
+def test_what_atlas_did_names_the_pc_a_glance_learning_came_from_on_windows(
     fake_openai: FakeOpenAI, client: TestClient, rpc: Rpc, clock: MovableClock, isolated_home: Path
 ) -> None:
     upkeep_checked(clock)
-    _send(client, rpc, WHATSAPP)
+    _send(client, rpc, WHATSAPP, platform="windows")
+    _learned_from_whatsapp(fake_openai, clock, isolated_home)
+
+    [fact] = rpc.call("memory.files")["business"]["lines"]
+    assert fact["source"]["computer"] == "PC"
+    records = rpc.call("trail.list", {})["records"]
+    assert [r["detail"] for r in records if r["id"].startswith("memory:")] == [
+        "From what you wrote on your PC in WhatsApp"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("platform", "computers", "computer"),
+    [
+        ("macos", FilesComputers(), "Mac"),
+        ("windows", FilesComputers(mac=False, commands=False, windows_app=True), "PC"),
+        ("windows", FilesComputers(mac=True, windows_app=True), "computer"),
+    ],
+    ids=["a Mac", "a PC", "a Mac and a PC"],
+)
+def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
+    fake_openai: FakeOpenAI,
+    client: TestClient,
+    rpc: Rpc,
+    clock: MovableClock,
+    isolated_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    computers: FilesComputers,
+    computer: str,
+) -> None:
+    monkeypatch.setattr(files_computer, "_computers", computers)
+    upkeep_checked(clock)
+    _send(client, rpc, WHATSAPP, platform=platform)
     _learned_from_whatsapp(fake_openai, clock, isolated_home)
 
     clock.now += timedelta(days=91)
@@ -230,8 +286,15 @@ def test_a_line_learned_from_a_glance_stays_after_the_glance_is_pruned(
         "g-whatsapp",
         "we only do annual contracts now",
     )
-    [fact] = rpc.call("memory.files")["business"]["lines"]
-    assert fact["source"]["kind"] == "glance"
+    files = rpc.call("memory.files")
+    [fact] = files["business"]["lines"]
+    [learned_line] = files["learned"]["lines"]
+    assert (fact["source"]["kind"], fact["source"]["computer"]) == ("glance", computer)
+    assert learned_line["source"]["computer"] == computer
+    records = rpc.call("trail.list", {})["records"]
+    assert [r["detail"] for r in records if r["id"].startswith("memory:")] == [
+        f"From what you wrote on your {computer} in WhatsApp"
+    ], "with the Glance gone, the row names the computer whose app records Glances"
 
 
 def test_a_pages_claim_and_what_others_wrote_about_the_user_never_reach_memory_heard_or_the_rolodex(

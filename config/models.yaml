@@ -21,7 +21,7 @@ llm:
   # subagents:
   #   executor: kimi-k3.1-pro
   # Jev (TypeSafe's decision model): before any ambient Wake-up it answers a fixed set of yes/no
-  # questions about the change (atlas/api/ambient_decision.py, .scratch/proactivity/spec.md). A
+  # questions about the change (atlas/api/ambient_decision.py). A
   # yes question at or above yes_at wakes Atlas unless a stop question reaches stop_at; a change
   # Jev can't decide within `within` seconds, or with no TYPESAFE_API_KEY, wakes Atlas anyway.
   decision:

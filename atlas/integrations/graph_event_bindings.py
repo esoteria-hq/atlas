@@ -1,13 +1,12 @@
 """Protected exact-resource Microsoft observation bindings, never selected by callback content."""
 
-import json
 import re
 from dataclasses import asdict, dataclass
 from typing import Literal
 from urllib.parse import urlsplit
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 
 type GraphProduct = Literal["mail", "calendar", "drive", "teams", "transcripts"]
 _ROUTE = re.compile(r"[0-9a-f]{32}")
@@ -76,7 +75,7 @@ def load(route: str) -> Binding | None:
     if not _ROUTE.fullmatch(route):
         return None
     try:
-        binding = Binding(**json.loads(_path(route).read_text()))
+        binding = Binding(**read_private(_path(route)))
         validate(binding)
         return binding
     except (OSError, ValueError, TypeError, KeyError):

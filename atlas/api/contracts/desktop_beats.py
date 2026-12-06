@@ -1,4 +1,4 @@
-"""The desktop's timings (`desktop.beats`): what happened on the rep's computer and when, sent to
+"""The desktop's timings (`desktop.beats`): what happened on the user's computer and when, sent to
 the engine to join the Trace of the run it belongs to."""
 
 from typing import Literal, Self

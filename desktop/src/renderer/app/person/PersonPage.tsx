@@ -5,6 +5,7 @@ import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import { useMeetings } from "../../api/meetings";
 import { pageRefOf, type RolodexPage, useRolodexPage } from "../../api/rolodex-pages";
+import { useRepZone } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
 import { AtlasLine, type LineAct, Page, Skeleton } from "../../components/page";
@@ -198,10 +199,13 @@ function PageHead({
   onOpen: (path: string) => void;
   children: ReactNode;
 }) {
+  const zone = useRepZone();
   const entry = page?.entry;
   const word = entry ? kindWord(entry) : null;
   const touch =
-    entry?.kind === "person" ? touchParts(entry, now, newestTouch(page?.sections ?? [])) : null;
+    entry?.kind === "person"
+      ? touchParts(entry, now, zone, newestTouch(page?.sections ?? []))
+      : null;
   const sub = [
     word ? (
       <span key="word" data-content="">
@@ -295,6 +299,7 @@ function PageLine({
   const navigator = useNavigator();
   const background = useBackground();
   const now = useNow(60_000);
+  const zone = useRepZone();
   const page = read.data ?? null;
   const meeting = useMeetingWith(page, now);
   if (read.isError && !page) {
@@ -315,7 +320,7 @@ function PageLine({
   if (!page) return <AtlasLine text="Atlas is opening this page." />;
   const fixKey = { cue: `Fix ${short}'s page`, seen: "ask for a fix", run: onFix };
   const line = pageLine(
-    { page, short, reminder: remind.reminder, meeting, now },
+    { page, short, reminder: remind.reminder, meeting, now, zone },
     {
       cancelReminder: remind.cancelSet,
       doIt: (what) =>

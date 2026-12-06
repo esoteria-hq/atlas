@@ -59,6 +59,7 @@ function visit(fiber: Fiber | null): number {
       state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
       rendered += 1;
     }
+    // A subtree React bailed out of (child === alternate.child) keeps stale work flags: skip it.
     const skipped = node.alternate !== null && node.child === node.alternate.child && !performed;
     if (node.child && !skipped) rendered += visit(node.child);
   }

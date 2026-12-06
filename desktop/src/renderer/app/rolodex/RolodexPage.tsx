@@ -7,6 +7,7 @@ import {
   useRolodexFind,
   useRolodexList,
 } from "../../api/rolodex-pages";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { Empty, Page, ReadFailed, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -72,7 +73,8 @@ export function RolodexPage() {
   const list = useRolodexList(LIST_OF[place.tab]);
   const now = useNow(60_000);
   const first = list.data?.pages[0];
-  const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now);
+  const zone = useRepZone();
+  const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now, zone);
   const stopped = first?.first_fill.stopped_by ?? null;
 
   return (

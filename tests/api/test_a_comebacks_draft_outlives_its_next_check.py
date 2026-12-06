@@ -1,5 +1,5 @@
 """A check coming due again is a timer firing, not a change to what a Comeback's card was
-prepared from."""
+prepared from (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import json
 from contextlib import closing

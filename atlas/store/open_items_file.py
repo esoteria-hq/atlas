@@ -4,6 +4,7 @@ notes (docs/adr/2026-11-11-open-items-are-records-read-one-at-a-time.md)."""
 import json
 import os
 import re
+import secrets
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -144,7 +145,7 @@ def write(database: sqlite3.Connection) -> Document:
         (paths.closed_items_file(), document.closed_text),
     ):
         path.parent.mkdir(parents=True, exist_ok=True)
-        staged = path.with_suffix(".md.tmp")
+        staged = path.with_name(f"{path.name}.{secrets.token_hex(8)}.tmp")
         staged.write_text(text, encoding="utf-8")
         os.replace(staged, path)
     return document

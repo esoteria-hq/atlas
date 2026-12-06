@@ -50,7 +50,7 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
   while written) and finished published files (`file:<id>`: a helper's only once handed over, and
   where a task sent the user any of its files with SendToUser (`sent_files`,
   `published_files.mark_sent`), only those, else the newest of each name, so working copies never
-  show; issue 76; a deck's storyboard never, sent or not, as it is a step of the work); the Rolodex's readings as one inbox run per
+  show; a deck's storyboard never, sent or not, as it is a step of the work); the Rolodex's readings as one inbox run per
   the user's day and outcome (`inbox:<day>:ok|failed`, `by` own: "Read what's new into your
   Rolodex", a reading still at work not yet); the people's pages Atlas's own changes updated (not
   the user's word), "Updated Priya Shah's page" for the day's newest three and one row for the

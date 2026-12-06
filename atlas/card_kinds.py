@@ -58,7 +58,12 @@ class KindFacts:
     account_providers: tuple[str, ...] = ()
     # Its yes launches a campaign, which reaches many people.
     launches_campaign: bool = False
-    # Its body already says where it acts, so the card names no account.
+    # Its yes carries out an app's own action, such as a post to Buffer: with a message or a
+    # campaign, what Marketing's Going out lists.
+    publishes: bool = False
+    # Its body already says where it acts (a website, a campaign's sending accounts, a money
+    # app, a purchase, a provider request, a note or text on the Mac), so the card names no
+    # account.
     names_account_in_body: bool = False
     # The connector action whose permission level fences it; None when its payload decides
     # (`action_permissions`), or it has none.
@@ -303,7 +308,7 @@ def _held_action_facts(
                 kept_from_subagents=True,
             )
         case "tool.action":
-            return KindFacts(family="held_action", trail_origin="tool.action")
+            return KindFacts(family="held_action", trail_origin="tool.action", publishes=True)
         case "auto_review.action":
             return KindFacts(family="held_action", trail_origin="auto_review.action")
         case "mac_app.use":

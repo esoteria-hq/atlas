@@ -2,12 +2,19 @@
 import { answerOf } from "../../shared/engine-client";
 import { EngineError, type EngineClient } from "../../shared/engine-client";
 import type { Reads } from "./source-map";
-import { type Routine, RoutineRefusal, eventSaid, triggerSaid } from "./routines";
+import {
+  type Routine,
+  RoutineRefusal,
+  type RoutineSuggestion,
+  eventSaid,
+  triggerSaid,
+} from "./routines";
 import { monthWorths } from "./engine-worth";
 import { isBrief } from "./executions";
 import type {
   RoutineReadResult,
   RoutineRunWords,
+  RoutineSuggestionView,
   RoutineView,
   TaskView,
 } from "../../contract/generated";
@@ -35,9 +42,8 @@ const cutWords = (routineId: string, words?: RoutineRunWords): boolean =>
 // (docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md).
 const BUILT_IN_DOES: Record<string, string> = {
   "brief:morning": "What needs you, each morning.",
-  "brief:pre":
-    "A brief on each meeting before it: the day before a first one with someone outside your company, an hour before any other.",
-  "brief:post": "A write-up of each meeting you record, once it's over.",
+  "brief:pre": "A brief on your meetings, before they start.",
+  "brief:post": "A write-up of the meetings you record, once they're over.",
 };
 
 async function inWords<T>(sent: Promise<T>): Promise<T> {
@@ -61,6 +67,7 @@ function routineOf(r: RoutineView): Routine {
     revision: r.revision,
     memory: r.memory,
     name: r.name,
+    area: r.area ?? null,
     does: BUILT_IN_DOES[r.id] ?? r.description ?? "",
     cadence: r.cadence ?? triggerSaid(r.trigger),
     builtIn: r.built_in ?? false,
@@ -90,6 +97,22 @@ function routineOf(r: RoutineView): Routine {
     ].sort((a, b) => b.at.localeCompare(a.at)),
   };
 }
+
+/** A routine Atlas suggests, as the page shows it. */
+const suggestionOf = (s: RoutineSuggestionView): RoutineSuggestion => ({
+  id: s.id,
+  area: s.area,
+  name: s.name,
+  what: s.what,
+  cadence: s.cadence,
+  evidence: s.evidence,
+  turnsOn: s.turns_on ?? null,
+  subjects: s.subjects ?? [],
+  figure: s.figure ?? null,
+  instruction: s.instruction ?? null,
+  schedule: s.schedule ?? null,
+  next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
+});
 
 function readingOf(result: RoutineReadResult) {
   return {
@@ -183,18 +206,51 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         throw new Error("Atlas could not restore the routine.");
     },
     routineSuggestions: async () =>
-      (await engine.request("routine.suggestions", {})).suggestions.map((s) => ({
-        id: s.id,
-        name: s.name,
-        what: s.what,
-        cadence: s.cadence,
-        evidence: s.evidence,
-        turnsOn: s.turns_on ?? null,
-        subjects: s.subjects ?? [],
-        figure: s.figure ?? null,
+      (await engine.request("routine.suggestions", {})).suggestions.map(suggestionOf),
+    upcomingRuns: async (days) => {
+      const answer = await engine.request("routine.upcoming", { days });
+      const iso = (at: number) => new Date(at * 1000).toISOString();
+      const first = answer.days.flatMap((day) => day.runs).find((r) => r.kind === "routine");
+      return {
+        timezone: answer.timezone,
+        days: answer.days.map((day) => ({
+          date: day.date,
+          runs: day.runs.map((r) => ({
+            key: `${r.routine_id} ${r.at} ${r.meeting?.id ?? ""}`,
+            name: r.kind === "pre_meeting" && r.meeting ? `Brief: ${r.meeting.title}` : r.name,
+            at: iso(r.at),
+          })),
+          more: (day.more_of ?? []).flatMap(
+            (id) => day.runs.find((r) => r.routine_id === id)?.name ?? [],
+          ),
+        })),
+        calendarUnread: answer.calendar_unread ?? false,
+        next: first ? { name: first.name, at: iso(first.at) } : null,
+      };
+    },
+    routineTemplates: async () =>
+      (await engine.request("routine.templates", {})).templates.map((t) => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        sentence: t.instruction,
+        fits: t.fits,
+        uses: t.uses ?? null,
+        suggestion: t.suggestion ? suggestionOf(t.suggestion) : null,
+        doneBy: t.done_by ?? null,
       })),
-    addSuggestion: async (id) => {
-      await inWords(engine.once("routine.suggestion_add", { suggestion_id: id }));
+    addSuggestion: async (id, changed) => {
+      await inWords(
+        engine.once("routine.suggestion_add", {
+          suggestion_id: id,
+          ...(changed && {
+            name: changed.name,
+            instruction: changed.instruction,
+            description: changed.description || null,
+            trigger: changed.trigger,
+          }),
+        }),
+      );
     },
     dismissSuggestion: async (id) => {
       if (

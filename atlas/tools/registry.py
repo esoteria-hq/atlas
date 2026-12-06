@@ -67,6 +67,7 @@ from atlas.tools.declarations import description_of as description_of
 from atlas.tools.declarations import device_of as device_of
 from atlas.tools.declarations import drafts_of as drafts_of
 from atlas.tools.declarations import effects as effects
+from atlas.tools.declarations import from_others as from_others
 from atlas.tools.declarations import in_a_run as in_a_run
 from atlas.tools.declarations import makes_file as makes_file
 from atlas.tools.declarations import namespace_of as namespace_of
