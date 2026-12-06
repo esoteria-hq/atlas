@@ -1,7 +1,7 @@
 // Compose through its controller, including menu starts, front-window context and delivery.
 import { KeyGesture } from "../../src/main/hotkeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApprovalCard } from "../../src/contract/generated";
+import type { ApprovalCard, AskedQuestion } from "../../src/contract/generated";
 import type { Capture } from "../../src/main/compose/controller";
 import { composeHarness } from "./compose-harness";
 
@@ -248,14 +248,7 @@ describe("a Compose press", () => {
     await press(compose, "Shorter");
     expect(compose.engine.presses[1]?.screen.selection).toBe("The original message.");
     compose.engine.send("questions.asked", {
-      questions: [
-        {
-          question: "Which day?",
-          options: ["Monday", "Tuesday"],
-          answer_kind: "choice",
-          presentation: "question",
-        },
-      ],
+      questions: [choice("Which day?", ["Monday", "Tuesday"])],
       tool_call_id: "q1",
     });
     compose.engine.answer("Which day?");
@@ -466,14 +459,7 @@ describe("a Compose press", () => {
   it("asks back with the questions; tapped answers are the next press, read after them", async () => {
     const compose = composeHarness();
     await press(compose, "reply to Priya");
-    const questions = [
-      {
-        question: "Which of Priya's emails?",
-        options: ["Pricing for Q4", "Thursday's call"],
-        answer_kind: "choice" as const,
-        presentation: "question" as const,
-      },
-    ];
+    const questions = [choice("Which of Priya's emails?", ["Pricing for Q4", "Thursday's call"])];
     compose.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     compose.engine.answer("One thing first.");
     const asked = compose.capsule.view;
@@ -499,14 +485,7 @@ describe("a Compose press", () => {
   it("questions wait five minutes, and the key answers them aloud instead", async () => {
     const waiting = composeHarness();
     await press(waiting, "reply to Priya");
-    const questions = [
-      {
-        question: "Which email?",
-        options: ["Pricing", "Call"],
-        answer_kind: "choice" as const,
-        presentation: "question" as const,
-      },
-    ];
+    const questions = [choice("Which email?", ["Pricing", "Call"])];
     waiting.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     waiting.engine.answer("");
     await vi.advanceTimersByTimeAsync(5 * 60_000 - 1);
@@ -584,14 +563,7 @@ describe("a Compose press", () => {
     const compose = composeHarness();
     await press(compose, "invite Priya, and send the deck");
     compose.engine.send("approval.request", { card: card() });
-    const questions = [
-      {
-        question: "Which deck?",
-        options: ["Q4", "Intro"],
-        answer_kind: "choice" as const,
-        presentation: "question" as const,
-      },
-    ];
+    const questions = [choice("Which deck?", ["Q4", "Intro"])];
     compose.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     compose.engine.answer("");
 
@@ -713,6 +685,11 @@ describe("a Compose press", () => {
   });
 });
 
+/** A question to pick an answer to, as the engine sends it. */
+function choice(question: string, options: string[]): AskedQuestion {
+  return { question, options, answer_kind: "choice", presentation: "question" };
+}
+
 function card(): ApprovalCard {
   return {
     id: "card-1",
@@ -793,14 +770,7 @@ describe("a Compose press's timings", () => {
 
     await press(compose, "Draft a reply");
     compose.engine.send("questions.asked", {
-      questions: [
-        {
-          question: "Which day?",
-          options: ["Monday", "Tuesday"],
-          answer_kind: "choice",
-          presentation: "question",
-        },
-      ],
+      questions: [choice("Which day?", ["Monday", "Tuesday"])],
       tool_call_id: "q1",
     });
     compose.engine.answer("Which day?");
