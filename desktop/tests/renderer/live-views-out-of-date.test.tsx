@@ -172,6 +172,38 @@ it("Settings' Invite says it may be out of date once its reads keep failing", as
   await eventually(() => expect(note()).not.toBeInTheDocument());
 });
 
+it("Settings' Your plan says it may be out of date once its reads keep failing", async () => {
+  const account = new FakeAccount(null, {
+    plan: "ok",
+    kind: "free",
+    until: null,
+    since: null,
+    kept_until: null,
+    ended_at: null,
+    renews: true,
+    payment_failed: false,
+    works_until: null,
+    manage: "/plan",
+    price: "$259 a month",
+    can_pay: true,
+  });
+  const { user } = await openMainWindow({
+    engine: new FakeEngine(),
+    bridge: { account: account.bridge },
+  });
+  await settingsTo(user, "Billing");
+  const section = await screen.findByRole("region", { name: "Your plan" });
+  account.planFails = true;
+  await pass(14 * 60_000);
+  expect(note()).not.toBeInTheDocument();
+  await pass(2 * 60_000);
+  await eventually(() => expect(note()).toBeInTheDocument());
+  expect(section).toHaveTextContent("Free from Esoteria.");
+  account.planFails = false;
+  await pass(5 * 60_000 + 1_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
 it("a chat says it may be out of date once its job's reads keep failing", async () => {
   const engine = new FakeEngine();
   engine.seed(
