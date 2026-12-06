@@ -1,7 +1,7 @@
-// An opened piece on Make (FIX-SPEC-R6 S13): in place of the gallery, the box above it asking what
-// to change; a plain sheet on the paper ground with its details beside it, and its versions above
-// them when it has two or more; three keys at most with Download the one black key; one printed
-// invitation; Delete in two presses; Escape back to the same tile.
+// An opened piece on Make: in place of the gallery, the box above it asking what to change; a plain
+// sheet on the paper ground with its details beside it, and its versions above them when it has two
+// or more; three keys at most with Download the one black key; one printed invitation; Delete in
+// two presses; Escape back to the same tile.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";

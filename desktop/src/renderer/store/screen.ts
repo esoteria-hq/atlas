@@ -282,7 +282,7 @@ function computerUpdated(
     pageTitle: page_title ?? (task_id != null ? null : now.pageTitle),
     pageUrl: page_url ?? (task_id != null ? null : now.pageUrl),
     route,
-    browser: browser ?? now.browser,
+    browser: browser ?? EMPTY.browser,
     holder: held_by,
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
@@ -308,7 +308,7 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   core.engine.request("screen.state", { session_id: sessionId }).then(
     ({ browser }) => {
-      if (browser) core.$screen.set({ ...core.$screen.get(), browser });
+      core.$screen.set({ ...core.$screen.get(), browser: browser ?? EMPTY.browser });
     },
     () => undefined,
   );
@@ -325,7 +325,7 @@ function readBack(
   core.$screen.set({
     ...now,
     available: now.available || held,
-    browser: browser ?? now.browser,
+    browser: browser ?? EMPTY.browser,
     taskId: task_id ?? now.taskId,
     holder: held ? "user" : now.holder,
     ask: ask ?? now.ask,

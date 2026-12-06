@@ -6,7 +6,7 @@ import { useTrail } from "./trail";
 export function useTodayActivity() {
   const trail = useTrail();
   const pages = trail.data?.pages ?? [];
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const last = pages.at(-1);

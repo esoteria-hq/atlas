@@ -57,8 +57,7 @@ form, or when the user prefers; before any of these, a site of an app Atlas can 
 HubSpot, Salesforce, Notion, Google, Microsoft and the rest) is read through its connection, asked
 for when missing (AskToConnect, or a stuck card's Connect in work nobody watches;
 `tools/connect_first.py` enforces it), and the "This browser or app may not be secure" page means
-stop and use it. Ticket 15's imported sign-in
-skills replace that line.
+stop and use it.
 
 `FillVaultLogin` (`browser_fill.py`, in chat and a login card's sign-in work, defined up front
 beside the Secure Form: other runs never fill a secret unattended, and the tool itself refuses any

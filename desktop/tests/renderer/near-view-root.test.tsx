@@ -124,7 +124,7 @@ function marginsWithNoRoot(code: string): string[] {
   return found;
 }
 
-describe("a start key reads ahead of nothing (DESIGN-ROUND-START-TILES 2.1, C4)", () => {
+describe("a start key reads ahead of nothing", () => {
   it("asks no observer, even for a start that made a picture: it draws no peek", () => {
     draw(
       <main>
@@ -152,7 +152,7 @@ describe("a start key reads ahead of nothing (DESIGN-ROUND-START-TILES 2.1, C4)"
   });
 });
 
-describe("a chat's view card asks its own nearest scroller (FIX-SPEC-VISUAL M-25)", () => {
+describe("a chat's view card asks its own nearest scroller", () => {
   const card = { id: "v1", server: "Linear" } as unknown as McpAppCard;
   const page = {} as McpAppPage;
   const keeper = { has: () => false } as unknown as ViewKeeper;

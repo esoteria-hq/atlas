@@ -340,7 +340,7 @@ it("a check-in on Atlas's own work is a card of its own, its words never a task'
   );
 });
 
-it("a stuck card hears its fix and Not now said over the window, as clicked (ESO-101)", async () => {
+it("a stuck card hears its fix and Not now said over the window, as clicked", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   atlasWork(

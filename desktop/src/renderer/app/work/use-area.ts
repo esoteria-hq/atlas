@@ -1,7 +1,7 @@
-// One area's share of what the window already reads (FIX-SPEC-R6 S4): its needs, its acts, its
-// routine suggestions, its apps, its starters and its money. `areaView` is the pure part, for the
-// tests; `useArea` and `useAreas` (the Work page's four) feed it the queries the app already has.
-// `useAreaNeeds` reads only the needs, for the rail's counts and pause marks.
+// One area's share of what the window already reads: its needs, its acts, its routine suggestions,
+// its apps, its starters and its money. `areaView` is the pure part, for the tests; `useArea` and
+// `useAreas` (the Work page's four) feed it the queries the app already has. `useAreaNeeds` reads
+// only the needs, for the rail's counts and pause marks.
 import type { FinancialSummary, SkillView } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
 import { useAreaFinancial } from "../../api/financial";

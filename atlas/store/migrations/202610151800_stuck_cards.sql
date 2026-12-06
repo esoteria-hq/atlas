@@ -12,7 +12,7 @@ CREATE TABLE stuck_cards (
     connector TEXT,
     -- Whether the card's message is the words Atlas wrote for this stuck card (proactive_result
     -- with a stuck reason): once the rep's fix or Stop takes the card off, those words leave with
-    -- it, so they never come back as a result (`.scratch/card-system/spec.md` decision 5). An
-    -- engine-made stuck card leaves the card's message as it was.
+    -- it, so they never come back as a result. An engine-made stuck card leaves the card's message
+    -- as it was.
     said INTEGER NOT NULL DEFAULT 0
 );

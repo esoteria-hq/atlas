@@ -21,12 +21,11 @@ const PLACES: Record<string, { Orb?: string[]; Knot?: string[]; Lockup?: string[
   "app/session/StepLine.tsx": { Orb: ["18"] },
   "app/needs/NeedsLine.tsx": { Orb: ["24"] },
   "app/make/MakePage.tsx": { Orb: ["24"] },
-  // FIX-SPEC-CODING-1 C1-R8: a change Atlas is working on, its site tile's foot and its row.
+  // A change Atlas is working on: its site tile's foot and its row.
   "app/make/sites/SiteTile.tsx": { Orb: ["18"] },
   "app/make/sites/SiteView.tsx": { Orb: ["24"] },
   "components/page.tsx": { Orb: ["24"] },
   "app/page-ask/PageAnswers.tsx": { Orb: ["30"] },
-  "app/routines/RoutineCards.tsx": { Orb: ["30"] },
   "components/ask-frame.tsx": { Orb: ["30"] },
 };
 

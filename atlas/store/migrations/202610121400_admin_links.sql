@@ -1,7 +1,6 @@
--- Admin links (.scratch/finance-connections/spec.md, Admin link): a link the rep sends their
--- finance admin, who opens it to connect a finance app to this profile. Only the link's SHA-256 is
--- kept; it is good for seven days and connects once. A connection an admin made through one
--- records who signed in.
+-- Admin links: a link the rep sends their finance admin, who opens it to connect a finance app to
+-- this profile. Only the link's SHA-256 is kept; it is good for seven days and connects once. A
+-- connection an admin made through one records who signed in.
 
 CREATE TABLE admin_links (
     token_sha256 TEXT PRIMARY KEY,

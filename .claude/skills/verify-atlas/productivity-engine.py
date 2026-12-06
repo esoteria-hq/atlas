@@ -455,7 +455,7 @@ class Fixture:
 
     def own_follow_up(self) -> None:
         """The quote the user sent Priya, unanswered, and a Linear change whose run, Atlas's own
-        work, drafts the nudge on it: a reply answering the user's own email (ESO-287)."""
+        work, drafts the nudge on it: a reply answering the user's own email."""
         productivity_mail.sent_quote(self.google)
         self.linear.description = "Priya hasn't answered the Acme renewal quote in a week."
         self.reply(ToolCall("DraftExternalMessage", productivity_mail.QUOTE_NUDGE))

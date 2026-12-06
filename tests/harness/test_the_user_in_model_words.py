@@ -1,7 +1,7 @@
 """Everything the model reads calls the person Atlas works for "the user", never "the rep": every
 toolset's tool definitions (descriptions and parameter descriptions, every tool configured or
 not), every surface's system prompt with its skills and page instructions, and every bundled
-skill's text (.scratch/instructions-rewrite/spec.md, point 3). Nor does it say "their" computer
+skill's text. Nor does it say "their" computer
 for the user's."""
 
 import dataclasses

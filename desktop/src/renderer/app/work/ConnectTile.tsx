@@ -1,12 +1,11 @@
-// A connect key at the end of `Start something` (FIX-SPEC-AREAS 4.3; FIX-SPEC-VISUAL V-R30;
-// DESIGN-ROUND-START-TILES 2.1): an app of the area's kinds the user has not connected and a listed
-// starter needs, three at most, unless the board already invites the user to connect it (ESO-170).
-// A key too, a door to connect: a start key's row, fill and states; the app's mark where a start's
-// glyph is, then the app's name and its line: why to connect it when the engine counted one (`why`:
-// the days its site was in front), else the connector's own `what`, two lines at most, ending at a
-// whole word as a whole start's line does (start-line.ts); `Connect` at its right end. A tile with
-// a why comes first. The press opens that app's connect steps, which hold the one Connect key: the
-// tile is the key, and `Connect` only says what it does.
+// A connect key at the end of `Start something`: an app of the area's kinds the user has not
+// connected and a listed starter needs, three at most, unless the board already invites the user to
+// connect it. A key too, a door to connect: a start key's row, fill and states; the app's mark
+// where a start's glyph is, then the app's name and its line: why to connect it when the engine
+// counted one (`why`: the days its site was in front), else the connector's own `what`, two lines
+// at most, ending at a whole word as a whole start's line does (start-line.ts); `Connect` at its
+// right end. A tile with a why comes first. The press opens that app's connect steps, which hold
+// the one Connect key: the tile is the key, and `Connect` only says what it does.
 import { useRef } from "react";
 import type { Connector } from "../../api/connectors";
 import { ROVING_ROW } from "../../components/use-roving-list";

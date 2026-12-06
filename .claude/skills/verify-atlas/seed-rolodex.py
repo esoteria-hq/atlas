@@ -128,7 +128,7 @@ def main() -> None:
     )
     # The file is kept as a drop on Connectors keeps it, and log.md says it was read, as the reading
     # that wrote these pages logs it (`upload | <id> read`): the file is not left waiting for a
-    # reading, which needs the model, so a keyless run asks no model on arrival (FIX-SPEC-R5 R72).
+    # reading, which needs the model, so a keyless run asks no model on arrival.
     now = datetime.datetime.now(config.rep_timezone() or datetime.UTC)
     kept = rolodex_uploads.save(
         CONTACTS.name,

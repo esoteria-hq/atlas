@@ -75,7 +75,7 @@ export function seedRolodexPages(engine: FakeEngine): void {
     ),
   );
   // The two buyers the preview's noticed finding names as waiting on a reply (world.ts), so a start
-  // that shows who waits shows the same two people (DESIGN-ROUND-START-TILES 8.4 point 6).
+  // that shows who waits shows the same two people.
   for (const [slug, name, email] of [
     ["ken-ito", "Ken Ito", "ken@contoso.com"],
     ["lucy-chen", "Lucy Chen", "lucy@globex.com"],

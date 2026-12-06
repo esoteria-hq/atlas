@@ -42,13 +42,13 @@ Work toward a possible sale (a reply, discovery questions, a proposal, a follow-
 category of the deal it moves forward, conditional on that deal: Grow for new business, Save for
 keeping a customer (a renewal, an expansion, a customer won before; the glossary's Grow / Save).
 Nothing agreed, signed or paid yet leaves its goal active, never Answer (the research prompt's
-settled cases, `harness.financial_prompt`; ESO-280, where 1 live check in 10 read a possible pilot
+settled cases, `harness.financial_prompt`; in live checks 1 in 10 read a possible pilot
 as Answer, and a first wording that said only Grow read the Acme renewal nudge as Grow).
 A work card with no words of its own (a Wake-up whose only card is a draft) gets no check, and its
 `category` column holds only its default until Atlas chooses one with a reason
 (`execution_cards.Card.chosen_category`): its view reads the tag of the drafts it prepared, the
 first with money, else the first (`executions._tag`), and the Cards log gives a line no tag Atlas
-didn't choose (ESO-289).
+didn't choose.
 A payment (`store.payment_tags.pays`: a purchase, a credit spend, a Sales quote's Pay and start,
 a website's Pay but not its Cancel, an app call read as spending) is never Grow: it is Save only
 when paying avoids a loss the evidence states (a late fee, a paid service lapsing, an

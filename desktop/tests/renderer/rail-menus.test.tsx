@@ -1,7 +1,7 @@
 // The rail's Work row opens the Work page; its chevron shows or hides the work areas under it, each
 // with what needs the user there and the pause mark while Atlas is stopped there. What Atlas did,
-// Connectors and Settings leave the foot for the account row's menu, which opens upward (ESO-415).
-// A lost connector still shows on the account row.
+// Connectors and Settings leave the foot for the account row's menu, which opens upward. A lost
+// connector still shows on the account row.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";

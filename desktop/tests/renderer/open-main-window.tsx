@@ -156,7 +156,7 @@ export async function settle(): Promise<void> {
 }
 
 /** Goes to one of the rail's pages, as the user would: its row, an area's row under Work, or the
- * account row's menu for What Atlas did, Connectors and Settings (ESO-415). */
+ * account row's menu for What Atlas did, Connectors and Settings. */
 export async function railTo(user: ReturnType<typeof userEvent.setup>, page: string | RegExp) {
   const rail = within(await screen.findByRole("navigation", { name: "Atlas" }));
   const row = rail.queryByRole("button", { name: page });

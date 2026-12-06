@@ -1,6 +1,6 @@
-// The places (FIX-SPEC-R6 S2) and the Go keys (S3): the Work page, then the drawn areas under it
-// (all five, R208, the business areas first and Make last), an area not drawn is in no list a user
-// can reach, and each key is fixed by the table's order so it never moves.
+// The places and the Go keys (S3): the Work page, then the drawn areas under it (all five, R208,
+// the business areas first and Make last), an area not drawn is in no list a user can reach, and
+// each key is fixed by the table's order so it never moves.
 import { describe, expect, it } from "vitest";
 import {
   DAY,

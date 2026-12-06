@@ -14,7 +14,7 @@ The calendar tools and their time zones, and reading a meeting's transcript. Mov
   set in a zone keeping another clock carries its times there too, `"in_its_zone"`; each of
   those zones whose clock changes (summer time) is in `"clock_changes"`: its offset now and the
   dated day it last changed and next will (`time_zones.clock_change_facts`), so the model never
-  works out from memory whether a change is past or to come (issue 31 of 2026-11-03); the primary
+  works out from memory whether a change is past or to come; the primary
   calendar's zone a read finds is kept as `config.calendar_timezone()` for the `[Now: …]` line;
   each event's description, secrets hidden and cut to `_DESCRIPTION_CHARS`, and each guest's name
   where the calendar gives one (Google's `displayName`, Graph's `emailAddress.name` unless it is

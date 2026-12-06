@@ -451,7 +451,7 @@ class FileDeleted(_Contract):
 
 
 class FileUploadRequest(SessionRequest):
-    """A chunk of a new file from elsewhere (the rep's Mac), any bytes, all of one file in order:
+    """A chunk of a new file from elsewhere (the user's Mac), any bytes, all of one file in order:
     `offset` 0 starts it, and the chunk that `end`s it puts it in place, never over a file
     already there."""
 

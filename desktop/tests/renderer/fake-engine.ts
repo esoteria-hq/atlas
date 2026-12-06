@@ -394,7 +394,8 @@ export class FakeEngine extends FakeWorkEngine {
     const session = this.liveSession(sessionId);
     session.seq += 1;
     const params = { type, session_id: sessionId, seq: session.seq, payload } as SessionEvent;
-    if (params.type === "computer.update") this.cloud.computerTold.set(sessionId, params.payload);
+    if (params.type === "computer.update")
+      params.payload = this.cloud.sent(sessionId, params.payload);
     session.recent.push(params);
     while (session.recent.length > this.replayEvents)
       session.droppedThrough = session.recent.shift()?.seq ?? session.droppedThrough;
@@ -483,6 +484,9 @@ export class FakeEngine extends FakeWorkEngine {
         post: true,
         morning_time: this.morningTime,
         timezone: "Asia/Kolkata",
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
       }),
     "brief.configure": ({ morning, morning_time }, { answer }) => {
       if (morning_time != null) this.morningTime = morning_time;
@@ -493,6 +497,9 @@ export class FakeEngine extends FakeWorkEngine {
         post: true,
         morning_time: this.morningTime,
         timezone: "Asia/Kolkata",
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
       });
     },
     "brief.generate": (params, reply) => this.calendar.tryBriefAgain(params, reply),

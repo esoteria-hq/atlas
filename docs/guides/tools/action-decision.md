@@ -185,8 +185,8 @@ routine results/questions on Approvals.
   file's save card, `drive_files`) captures it itself. Tested at dispatch in
   `tests/tools/test_dispatch_proposed_cards.py`.
 
-- A card reaching people goes now only as `action_decision.sends.goes_now` decides (ticket 05).
-  An email, Slack message or text is split in two (harness v2 ticket 08):
+- A card reaching people goes now only as `action_decision.sends.goes_now` decides.
+  An email, Slack message or text is split in two:
   DraftExternalMessage (`external_messages`, `platform` email, slack or imessage, each with its
   direct send's own fields) leaves its draft card waiting, and SendEmail, SendSlackMessage
   and SendIMessage (`sends.direct_sends`) make the same card and send it now; with Drafts off

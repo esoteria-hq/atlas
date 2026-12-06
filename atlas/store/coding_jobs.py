@@ -76,8 +76,7 @@ class Job:
     def project(self) -> str:
         """Where its work is, as the user may be told it: its Repository, the user's Project
         folder whose side copy it works in, or a new project on the user's Mac or Linux computer
-        or the cloud computer, never the folder it works in (ticket 31: the folder's path and the
-        job's id reached messages)."""
+        or the cloud computer, never the folder it works in."""
         computer = "Linux computer" if self.platform == "linux" else "Mac"
         if self.folder is not None:
             return f"the project {self.repo} on the user's {computer} ({self.folder})"

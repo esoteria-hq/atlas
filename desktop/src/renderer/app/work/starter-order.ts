@@ -1,7 +1,7 @@
-// The order of `Start something` (FIX-SPEC-AREAS A-R12): pinned (in the order pinned), then new,
-// then used (the newest result first), then table order; a starter that needs an app the user has
-// not connected comes last whatever else holds. "Used" is a chat started with it (`can.list`'s
-// `last_used_at`, area-starts.ts) or a document its skill wrote (`last made`).
+// The order of `Start something`: pinned (in the order pinned), then new, then used (the newest
+// result first), then table order; a starter that needs an app the user has not connected comes
+// last whatever else holds. "Used" is a chat started with it (`can.list`'s `last_used_at`,
+// area-starts.ts) or a document its skill wrote (`last made`).
 import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
 import type { DocSummary } from "../../api/documents";
 import { chatOf } from "../../api/published-files";
@@ -73,7 +73,7 @@ export function orderStarters<T extends ListedStarter>(
   });
 }
 
-/** What a start made the last time the user used it (FIX-SPEC-VISUAL V-R5): the newest document or
+/** What a start made the last time the user used it: the newest document or
  * published file of a chat started with it. A picture leads its tile; a document leads with its
  * first lines. */
 export type LastMade =

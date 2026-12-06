@@ -80,6 +80,7 @@ export interface GroupReads {
     | "settings"
     | "setMorningBrief"
     | "setMorningTime"
+    | "configureBriefs"
     | "exportData"
     | "forgetEverything";
   /** A file Atlas made, a Canvas, a Doc and their shares, a session's files, and where a file on
@@ -116,6 +117,8 @@ export interface GroupReads {
     | "readRoutine"
     | "saveRoutine"
     | "routineSuggestions"
+    | "routineTemplates"
+    | "upcomingRuns"
     | "addSuggestion"
     | "dismissSuggestion"
     | "restoreSuggestion";

@@ -371,7 +371,7 @@ which wins when both cannot fit: `useChatArrivesLit`, `arrivalTarget`): each wai
 it shows, with what a spoken verb needs to know of it (`store/voice.ts` `$actable` and `Actable`:
 a draft, click-only, what its yes does; Home's rows too, by the open card's rule
 (`card-voice.ts` `takesVoice`: waiting and not set aside, so a paused line never registers alone and
-the light never falls between two paused cards, issue 08 of home-today-output); a card shown twice answers as the
+the light never falls between two paused cards); a card shown twice answers as the
 showing still on screen, `addActable` giving each showing its own drop), and the lit one is the one the user
 aimed at, else the newest. Exactly one card on a screen is lit, in a chat with several waiting
 cards too: every card asks `store/lit-card.ts` `useLitCard()` (`litNow(drafts)`, the card a
@@ -393,7 +393,7 @@ clicked) goes to
 `approval.revise` (`app/approvals/card-revision.tsx`), carrying the user's unsent edits when they
 have some (the change is made over them): the card says "Heard “…”. Changing it…",
 then shows the new version, still waiting, with Undo (`approval.revise_undo`), or the engine's
-reason it couldn't; nothing is decided by a change in words; a figure waits for `approval.value` (ticket 08); with no
+reason it couldn't; nothing is decided by a change in words; a figure waits for `approval.value`; with no
 card on screen nothing is decided and the capsule says so. Every "hold … and say" hint names the user's
 own Compose key and Hold or Tap (`lib/compose-key.ts`, `components/say.tsx` `SayHint`,
 `ComposeKeycaps`), kept current as Settings changes them.

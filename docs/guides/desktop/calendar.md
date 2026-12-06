@@ -41,7 +41,7 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
 - A meeting (`app/meeting/`): production pages show Chat and Transcript, with invite facts,
   Join and explicit Record Audio/Stop. Its guests (`calendar/meeting-people.ts`) leave out the
   user, by `rep.get`'s `addresses` (`Rep.addresses`) and a card's own account; up to six show one <!-- allow-word: rep -->
-  by one (`MeetingPeople.tsx`), past six as one line (`calendar/MeetingGuests.tsx`, issue 54: faces,
+  by one (`MeetingPeople.tsx`), past six as one line (`calendar/MeetingGuests.tsx`: faces,
   the names Atlas knows, "and N others", the count, "organised by" from `Meeting.organizer`, See
   all opening a `Drawer` of everyone, People you know first, with Find someone). The Calendar's open
   meeting and an invite's card (`CalendarShown`) show the same line. A drawer gives focus back to

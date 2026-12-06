@@ -30,7 +30,12 @@ import { peopleQuery } from "../api/people";
 import { memoryFilesQuery, memoryOverviewQuery } from "../api/memory";
 import { repQuery } from "../api/rep";
 import { rolodexListQuery } from "../api/rolodex-pages";
-import { routineSuggestionsQuery, routinesQuery } from "../api/routines";
+import {
+  routineSuggestionsQuery,
+  routineTemplatesQuery,
+  routinesQuery,
+  upcomingQuery,
+} from "../api/routines";
 import { devicesQuery, settingsQuery, timeZoneQuery } from "../api/settings";
 import { type AtlasSources, useSources } from "../api/sources";
 import { trailQuery } from "../api/trail";
@@ -95,8 +100,8 @@ export function pageReads(
   const trail = pagesAhead(trailQuery(sources));
   const money = [ahead(financialQuery(sources)), ahead(tallyQuery(sources))];
   // The Work page reads what needs the user, the Trail, the suggestions, the skills and every
-  // area's starts (FIX-SPEC-R6 S5, S6); an area page the money too, and its own money. Finance's
-  // money picture is never read ahead: the money apps are read only as Finance opens
+  // area's starts; an area page the money too, and its own money. Finance's money picture is never
+  // read ahead: the money apps are read only as Finance opens
   // (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
   const work = [
     cards,
@@ -121,6 +126,8 @@ export function pageReads(
     routines: [
       ahead(routinesQuery(sources)),
       ahead(routineSuggestionsQuery(sources)),
+      ahead(routineTemplatesQuery(sources)),
+      ahead(upcomingQuery(sources)),
       ahead(settingsQuery(sources)),
       connectors,
     ],
