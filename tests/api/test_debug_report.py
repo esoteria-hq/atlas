@@ -46,8 +46,9 @@ def test_a_report_with_the_chat_holds_its_trace_and_the_desktops_log_masked(
     rpc.submit(session, f"When does the Acme pilot end? Their key is {PLANTED}")
     rpc.submit(session, "And when does it start?")
 
-    assert browser.post(f"/client/debug-report?session={session}", content=LOG).status_code == 401
-    response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
+    asked = f"/client/debug-report?session={session}&words=1"
+    assert browser.post(asked, content=LOG).status_code == 401
+    response = client.post(asked, content=LOG, headers=DESKTOP)
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"
@@ -66,6 +67,30 @@ def test_a_report_with_the_chat_holds_its_trace_and_the_desktops_log_masked(
     for name, text in files.items():
         assert PLANTED not in text, name
     assert not paths.desktop_logs_dir().exists(), "the report keeps nothing on the engine"
+
+
+def test_a_report_with_the_chat_holds_what_atlas_did_and_none_of_its_words_unless_asked(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "The Acme pilot ends Friday.", "end_turn": True})
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "When does the Acme pilot end? Dana's email says so.")
+    with closing(db.open_database()) as database:
+        (run,) = run_search.found(
+            database, run_search.Search(session_id=session), limit=1, from_start=False
+        )
+
+    response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
+
+    assert response.status_code == 200
+    files = opened(response.content)
+    for name in ("trace.txt", "trace.json"):
+        assert run.id in files[name] and "SendToUser" in files[name], files[name]
+        assert "Acme" not in files[name] and "Dana" not in files[name], files[name]
+    assert "without its words" in files["README.txt"]
+    assert "Acme" not in files["README.txt"]
 
 
 def test_the_app_is_answered_while_a_report_reads_a_long_chats_trace(

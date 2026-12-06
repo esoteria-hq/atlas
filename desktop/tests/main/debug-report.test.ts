@@ -91,9 +91,25 @@ describe("saving a debug report", () => {
     expect(new Uint8Array(readFileSync(path))).toEqual(ZIP);
     const [savedAt, said] = given.dialogs.saved.mock.calls[0] ?? [];
     expect(savedAt).toBe(path);
-    expect(said).toContain("this chat's messages and what Atlas read for it");
+    expect(said).toContain("what Atlas did in this chat, without its words");
+    expect(said).not.toContain("this chat's messages");
     expect(said).toContain(
       "GitHub issues are public, so read it first and remove anything private.",
+    );
+  });
+
+  it("puts the chat's words in only when the user asks for them too", async () => {
+    quietly();
+    const given = ports({ dialogs: dialogs({ includeChat: async () => "words" }) });
+
+    const outcome = await saveDebugReport(given);
+
+    expect(outcome).toMatchObject({ kind: "saved", withChat: true });
+    expect(given.post.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8765/client/debug-report?session=s-acme&words=1",
+    );
+    expect(given.dialogs.saved.mock.calls[0]?.[1]).toContain(
+      "this chat's messages and what Atlas read for it",
     );
   });
 
@@ -220,6 +236,7 @@ describe("a verify run's answers", () => {
       saveTo: "/tmp/r.zip",
       then: "done",
     });
+    expect(scriptedAnswers({ chat: "words" })).toMatchObject({ chat: "words" });
     expect(scriptedAnswers({ chat: "cancel", saveTo: null })).toEqual({
       chat: "cancel",
       saveTo: null,
