@@ -636,11 +636,15 @@
         "query-reads/no-restricted-syntax": [
           "error",
           {
-            "selector": "ObjectExpression:matches(CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, :has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/])) > Property[key.name='retry']:not([value.type='Literal'][value.raw='false'])",
+            "selector": "ObjectExpression:matches(CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, :has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/]), :has(> SpreadElement[argument.name='kept']), :has(> SpreadElement[argument.callee.name='followed'])) > Property[key.name='retry']:not([value.type='Literal'][value.raw='false'])",
             "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why, and its view says when it may be out of date (useOutOfDate and OutOfDateNote, components/out-of-date.tsx)."
           },
           {
-            "selector": "ObjectExpression:matches(CallExpression[callee.name=/^(useQuery|useInfiniteQuery|useSuspenseQuery|queryOptions|infiniteQueryOptions)$/] > ObjectExpression, :has(> Property[key.name=/^(queryKey|queryFn|retryDelay)$/])) > Property[key.name='refetchInterval']",
+            "selector": "ObjectExpression > Property[key.name='refetchInterval']",
+            "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why, and its view says when it may be out of date (useOutOfDate and OutOfDateNote, components/out-of-date.tsx)."
+          },
+          {
+            "selector": "CallExpression[callee.name='followed'][arguments.1]:not([arguments.1.type='Literal'][arguments.1.raw='false'])",
             "message": "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show the failure with Try again (ReadFailed, components/page.tsx). A read that follows something changing (a running task) or retries on purpose adds its file to READS_AGAIN in lint/config.mjs, saying why, and its view says when it may be out of date (useOutOfDate and OutOfDateNote, components/out-of-date.tsx)."
           }
         ]
@@ -659,6 +663,12 @@
         "src/renderer/api/plan.ts",
         "src/renderer/api/starters.ts",
         "src/renderer/api/teaching.ts",
+        "src/renderer/api/followed-pages.ts",
+        "src/renderer/api/executions.ts",
+        "src/renderer/api/meetings.ts",
+        "src/renderer/api/health.ts",
+        "src/renderer/api/financial.ts",
+        "src/renderer/api/routines.ts",
         "src/renderer/app/session/use-tasks.ts",
         "src/renderer/app/session/TaskCosts.tsx",
         "src/renderer/app/session/TaskTodos.tsx",
