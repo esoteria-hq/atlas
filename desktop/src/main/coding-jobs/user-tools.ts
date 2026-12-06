@@ -17,7 +17,7 @@ export async function refuseWithoutGit(run: Run, home: string): Promise<void> {
   if (await foundBy(run, home, "git")) return;
   throw new DeviceRefused(
     "not_found",
-    `git isn't installed on this ${COMPUTER}, so the job didn't start: Atlas works in the repository with the user's own git. Once they install it, the job can start.`,
+    `git isn't installed on this ${COMPUTER}, so the job didn't start: Atlas works in the repository with this ${COMPUTER}'s own git. Once git is installed, the job can start.`,
   );
 }
 
