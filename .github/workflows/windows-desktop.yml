@@ -9,8 +9,14 @@ on:
   workflow_dispatch:
   workflow_call:
     outputs:
-      tests:
-        value: ${{ jobs.tests.outputs.tests }}
+      tests-1:
+        value: ${{ jobs.tests.outputs.tests-1 }}
+      tests-2:
+        value: ${{ jobs.tests.outputs.tests-2 }}
+      tests-3:
+        value: ${{ jobs.tests.outputs.tests-3 }}
+      tests-4:
+        value: ${{ jobs.tests.outputs.tests-4 }}
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -44,12 +50,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Four shards on four PCs, dealt by each file's time (desktop/scripts/test.mjs), as the Linux
+  # desktop job splits them: one PC took about 5.5 minutes, longer than the Linux jobs beside it.
   tests:
     if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    name: tests (${{ matrix.shard }}/4)
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # Each shard sets only its own output, as cloud-computer.yml's service shards do.
     outputs:
-      tests: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      tests-1: ${{ matrix.shard == 1 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      tests-2: ${{ matrix.shard == 2 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      tests-3: ${{ matrix.shard == 3 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+      tests-4: ${{ matrix.shard == 4 && steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         id: source
@@ -57,6 +74,6 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/desktop-packages
-      - run: bun run test
+      - run: bun run test --shard=${{ matrix.shard }}/4
         id: tested
         working-directory: desktop

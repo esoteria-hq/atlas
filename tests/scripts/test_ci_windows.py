@@ -22,8 +22,9 @@ def test_a_pr_runs_the_desktops_suite_on_windows_when_the_desktop_or_a_file_it_r
 
     assert {"desktop/", *READ_BY_DESKTOP} <= paths
     assert job["runs-on"] == "windows-latest"
+    assert job["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
     assert job["steps"][-1] == {
-        "run": "bun run test",
+        "run": "bun run test --shard=${{ matrix.shard }}/4",
         "id": "tested",
         "working-directory": "desktop",
     }
