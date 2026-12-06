@@ -268,7 +268,7 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
   const mine = rows?.filter((r) => !r.builtIn) ?? null;
   const [open, setOpen] = useState<Open>(null);
   const [asking, setAsking] = useState<Routine | null>(null);
-  const [fresh, setFresh] = useAnnounceAdded(mine, switches.unadd, readAfterMount);
+  const [fresh, setFresh] = useAnnounceAdded(mine, switches.unadd, readAfterMount, zone);
   const runs = useRunNow();
   const fix = useFixRoutine();
   const navigator = useNavigator();

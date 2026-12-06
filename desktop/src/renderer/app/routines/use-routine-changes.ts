@@ -18,7 +18,6 @@ import {
   SUGGESTIONS_KEY,
   TEMPLATES_KEY,
   UPCOMING_KEY,
-  useRoutinesZone,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
 import { type AtlasSources, useSources } from "../../api/sources";
@@ -284,11 +283,12 @@ export function useAnnounceAdded(
   /** The list was read from the engine after the page opened (R57): the kept page copy a page
    * draws first is never the baseline, so a routine merely newer than the copy is not "added". */
   fresh = true,
+  /** The user's time zone, whose clock the toast says the first run on. */
+  zone?: string | null,
 ): [string | null, (id: string | null) => void] {
   const [freshId, setFresh] = useState<string | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const undo = useRef(onUndo);
-  const zone = useRoutinesZone();
   useEffect(() => {
     undo.current = onUndo;
   });
