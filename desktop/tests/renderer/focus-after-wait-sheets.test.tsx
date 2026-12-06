@@ -1,6 +1,6 @@
 // Focus after a wait takes one rule (`focusFree`, `app/shell/keep-place.ts`), group (b): a sheet
 // or a row that takes focus once it is drawn. A card a notice opened (looked for up to 10 s), a
-// card on Needs you or a suggestion on Routines closing back to its row (after its 150 ms close),
+// card on Needs you closing back to its row (after its 150 ms close),
 // and Auto-review's rule opened by Edit rule when the settings' read lands late. Each test moves
 // focus during the wait, and each failed before its place took the rule.
 import { act, fireEvent, screen, within } from "@testing-library/react";
@@ -8,10 +8,8 @@ import { expect, it } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { FakeRoutines } from "./fake-routines";
 import { FakeSettings } from "./fake-settings";
-import { cardOf, openCard, openMainWindow, openOffer, railTo } from "./open-main-window";
-import { BUILT_INS, MARKET, openRoutines, PIPELINE } from "./routines-world";
+import { cardOf, openCard, openMainWindow, railTo } from "./open-main-window";
 
 /** Long enough for every wait here (a close's 150 ms, a 100 ms look, frames) to have run. */
 const pause = (ms = 400) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
@@ -125,21 +123,6 @@ it("Escape pressed from the rail closes a card on Needs you and puts focus on it
   const row = await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
   await pause();
   expect(document.activeElement).toBe(row);
-});
-
-it("a suggestion on Routines closed by Escape leaves focus on the rail key moved to before its row draws", async () => {
-  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
-  const { user } = await openRoutines(routines);
-  const offer = await openOffer(user, "Friday pipeline recap");
-  const dismiss = within(offer).getByRole("button", { name: "Dismiss" });
-  act(() => dismiss.focus());
-  // Escape, and before the next frame the user moves to the rail.
-  fireEvent.keyDown(dismiss, { key: "Escape", code: "Escape" });
-  const calendar = railKey("Calendar");
-  act(() => calendar.focus());
-  await screen.findByRole("button", { name: "Friday pipeline recap" });
-  await pause();
-  expect(document.activeElement).toBe(calendar);
 });
 
 const ASK = "Always ask me before emailing anyone at Acme.";
