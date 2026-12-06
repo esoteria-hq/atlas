@@ -59,6 +59,25 @@ rules do. The Linux box is shaped around that.
   on some systems). This is the Mac's one allowed socket, its name resolver. `/media`, `/mnt` and
   `/run/media` (mounted drives) are hidden. `/dev` is bubblewrap's own small one, `/proc` the box's
   own. The network stays: a job downloads packages and reaches GitHub and the model relay.
+- **No local socket opens in the box.** A seccomp filter (`socket-filter.ts`, bubblewrap's
+  `--seccomp`) fails `socket(AF_UNIX, …)` with EACCES and `io_uring_setup` with ENOSYS, as a ring
+  opens sockets where no filter sees it. Mounts can't hide an abstract socket, which lives in the
+  network namespace, not on disk: a review on 6 Dec 2026 reached the X server's
+  `@/tmp/.X11-unix/X0` from the box (and with it the user's screen and keyboard), and a socket a
+  program outside made in a writable cache (`~/.cache`). The developer chose to block local
+  sockets rather than unshare the network, which would cut the job off from the internet. The
+  filter checks the architecture: x86-64 (`0xc000003e`, `socket` is 41, x32 calls refused) and
+  ARM64 (`0xc00000b7`, 198); a call of any other (a 32-bit program's) fails with ENOSYS, and on
+  any other processor Atlas refuses the job: "Coding jobs on Linux run only on x86-64 and ARM64
+  computers, where Atlas can keep a job from reaching other programs through local sockets, so the
+  job didn't start." `socketpair` stays: it joins only the job's own processes (Node's child IPC,
+  Python's multiprocessing). bubblewrap reads the filter from a file descriptor: the app writes it
+  to `coding-job-filter` in its own data folder, which the box hides, and starts bubblewrap
+  through `/bin/sh -c 'filter=$1; shift; exec "$@" 3<"$filter"'`, so every way the app spawns a
+  boxed command passes it with no change to how it spawns, and bubblewrap closes it before the
+  job's command runs. Measured in the box: TCP to a local listener, DNS, git over https, Python's
+  multiprocessing Pool, subprocesses, Node's `fork` with IPC and Playwright's
+  chrome-headless-shell screenshot work; full Chrome fails at its single-instance socket.
 - **The flags, each for a reason.**
   - `--unshare-pid`: the job sees only its own processes. Without it, it could read another
     process's `/proc/<pid>/environ`, where the user's exported keys are, reach any folder through
@@ -176,14 +195,24 @@ the job's environment (`boxEnvironment`'s git settings):
 - **Atlas carrying its own bubblewrap:** Ubuntu 24.04 refuses it a user namespace.
 - **Landlock instead of bubblewrap:** rules by path, no per-name rules either, and abstract-socket
   scoping needs kernel 6.12.
+- **A network namespace (`--unshare-net`) to hide abstract sockets:** the job loses the internet,
+  its packages and the model relay with it, unless Atlas carried a network proxy into the box.
+- **Passing the filter as an extra standard stream of the spawn:** every place the app spawns a
+  boxed command (the coding agent's turn, each git read) would need to know of it; the shell
+  wrapper keeps the box's command a program and its arguments.
 - **The user's own coding agents' folders for every agent, as on the Mac:** Atlas's coding agent
   would see the user's personal skills, which the Mac denies by name.
 
 ## Consequences
 
-- **Abstract Unix sockets stay reachable.** Without a network namespace a job can connect to an
-  abstract socket, such as X11's `@/tmp/.X11-unix/X0`, which lets it reach the user's display.
-  Landlock can scope abstract sockets from kernel 6.12 on. Not fixed here.
+- **No local socket, so some tools break in a Linux job.** Blocked: the X server and the user's
+  display, IBus, D-Bus, Docker, LXD, an SSH or GPG agent, and any other program's local socket,
+  abstract or on disk. What breaks: full Chrome (its single-instance socket), so a job screenshots
+  with Playwright's headless shell, as its brief says; a database or other service reached by a
+  Unix socket, which a test must reach over TCP on localhost; tools that talk to a daemon (Docker,
+  snaps, `systemctl --user`); a language server or test runner that listens on a Unix socket of its
+  own (it can't open one either). A 32-bit program fails in the box, and io_uring is unavailable
+  (Node's libuv and others fall back to the usual calls).
 - **A file named as a secret inside a folder bound back is readable.** Only the known secret places
   just inside such a folder are hidden again; a `.env` deep in `~/.cache` or a `.pem` in a PATH
   folder are not. The home folder at large, where the user's projects and keys are, stays hidden.

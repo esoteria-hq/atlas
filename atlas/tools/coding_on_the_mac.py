@@ -88,6 +88,15 @@ _BROWSER = (
     " Take screenshots with headless Chrome or Chromium started with --no-sandbox (Playwright"
     " does this itself); Chrome's own sandbox can't start inside this job's."
 )
+# How a job on Linux takes its screenshots and reaches a local service: its box fails every local
+# socket (desktop/src/main/coding-jobs/socket-filter.ts), which full Chrome needs to start and
+# Playwright's headless shell doesn't.
+_BROWSER_ON_LINUX = (
+    " Take screenshots with Playwright's own headless browser (its default headless Chromium, not"
+    " channel chrome): full Chrome can't start inside this job's box. Local sockets can't be opened"
+    " here, so a test that reaches a local service, a database among them, does so over TCP on"
+    " localhost."
+)
 # What a job on a Mac is told beside the user's task, as facts: the same work as on the cloud
 # computer, kept in its own folder, git's settings kept in a file of its own, and which branch
 # Atlas pushes, which no rule of git binds
@@ -99,7 +108,7 @@ _BRIEF = (
     " included. Find the cause before you change anything, make the change the task asks for, run"
     " the tests, and commit your work with clear messages as you go. git config keeps its"
     " settings in a file of this job's own and reads only that file (git remote -v names the"
-    " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + _BROWSER + ASK_THE_USER
+    " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + "{browser}" + ASK_THE_USER
 )
 # How the branch goes, whichever it is: over Atlas's own push of it, else only made or moved on.
 _HOW_IT_GOES = (
@@ -332,18 +341,19 @@ def _placed(
 def _brief(branch: str, place: str | InAFolder | None, platform: str) -> str:
     """What the job is told beside the user's task, by where it works and the platform of the
     computer it runs on."""
+    linux = platform == "linux"
     told = files_computer.coding_said(_BRIEF, platform)
+    browser = _BROWSER_ON_LINUX if linux else _BROWSER
     if isinstance(place, InAFolder):
         what = (
             f"a side copy (a git worktree) of the user's project {place.name}, in a folder of"
             " Atlas's own; the user's own checkout of it stays as it is"
         )
-        linux = platform == "linux"
         in_the_project = _IN_THE_PROJECT.format(
             gc="" if linux else ", gc", linux=_ON_LINUX if linux else ""
         )
-        return told.format(what=what, branch=branch) + in_the_project
-    brief = told.format(what="a folder of Atlas's own", branch=branch)
+        return told.format(what=what, branch=branch, browser=browser) + in_the_project
+    brief = told.format(what="a folder of Atlas's own", branch=branch, browser=browser)
     return brief + (_PUSHED if place else _STAYS)
 
 
