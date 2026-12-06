@@ -44,14 +44,19 @@ MORNING_WINDOW = 7200
 # How close to its meeting a pre-meeting brief the queue keeps out is retried before it is stuck.
 LAST_CALL = 300
 # How long before its meeting the one pre-meeting brief is written (at once for a meeting accepted
-# later): near enough to carry what changed since the last time a repeating meeting met, early
-# enough to read and to send the confirm note its skill suggests. Live 2026-11-07 to 11-10 a brief
-# a day ahead and a refresh 30 minutes before made two briefs of every daily catch-up, the first
-# written before the catch-up ahead of it had happened.
-AHEAD = 3600
+# later), by the user's lead (`config.brief_pre_lead`). Live 2026-11-07 to 11-10 a brief a day
+# ahead and a refresh 30 minutes before made two briefs of every daily catch-up, the first written
+# before the catch-up ahead of it had happened, so the day before is only a first meeting's
+# (`FIRST_AHEAD`) and the rest keep the hour.
+AHEAD: dict[config.BriefLead, int] = {
+    "15_minutes": 900,
+    "30_minutes": 1800,
+    "60_minutes": 3600,
+    "day_before": 3600,
+}
 # How long before a first meeting with someone from outside the user's company its one brief is
-# written: the day before, time to prepare for a new prospect (2026-11-11). A meeting that met
-# before keeps `AHEAD`, so its brief can carry what changed since.
+# written when the user's lead is the day before: time to prepare for a new prospect (2026-11-11).
+# A meeting that met before keeps the hour, so its brief can carry what changed since.
 FIRST_AHEAD = 86400
 # Seconds between the delivery loop's passes; tests that count its passes shorten it.
 PASS_EVERY = 0.5
@@ -241,6 +246,7 @@ def premeetings(
     routine = routines.find(database, "brief:pre")
     if routine is None or not routine.enabled or routine.deleted:
         return
+    lead = config.brief_pre_lead()
     for meeting in current:
         remaining = (meeting.start - now).total_seconds()
         if not meeting.accepted or meeting.all_day or not 0 < remaining <= FIRST_AHEAD:
@@ -250,7 +256,9 @@ def premeetings(
         # One brief a meeting: one the user already had written (Run it now, a chat) stands.
         if briefs.newest_pre(database, meeting.id):
             continue
-        if remaining > AHEAD and not _first_outside(database, meeting):
+        if remaining > AHEAD[lead] and not (
+            lead == "day_before" and _first_outside(database, meeting)
+        ):
             continue
         revision = database.execute(
             ("SELECT COUNT(*) FROM briefs WHERE kind='pre' AND meeting_id=? AND stale=1"),

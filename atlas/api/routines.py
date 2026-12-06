@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from atlas import config
 from atlas.api import event_choices, routine_needs
+from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.brief_execution import SKILLS, stop_automatic
 from atlas.api.brief_run_now import run_now
 from atlas.api.contracts.briefs import BriefKind
@@ -182,19 +183,7 @@ def shown(
             ),
             "built_in": routine.id in {"brief:" + k for k in SKILLS},
             "ended": ended(routine, routine_automation.find(connection, routine.id), now),
-            "cadence": (
-                "Daily at "
-                + config.brief_morning_time()
-                + " ("
-                + str(config.rep_timezone() or "timezone needed")
-                + ")"
-                if routine.id == "brief:morning"
-                else "The day before a first outside meeting, an hour before the rest"
-                if routine.id == "brief:pre"
-                else "When the transcript is ready"
-                if routine.id == "brief:post"
-                else None
-            ),
+            "cadence": built_in_cadence(connection, routine.id),
             "checks": [
                 RoutineCheck.model_validate(c)
                 for c in routine_memory.checks(connection, routine.id)
