@@ -11,7 +11,7 @@ window and is checked for its reply's shape; `watch-focus` is only turned on and
 events need a person switching apps. `activate` is asked only its refusals, as a real one would
 take the front from whoever runs this. The app-* commands drive an app
 this builds, in the background, and launch and quit Calculator on a Mac (`mac_app_driving.py`),
-Notepad on Windows (`windows_app_driving.py`).
+Notepad and Calculator on Windows (`windows_app_driving.py`, `windows_app_launch.py`).
 """
 
 import base64

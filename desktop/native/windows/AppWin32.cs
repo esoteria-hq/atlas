@@ -175,6 +175,15 @@ internal static class AppWin32
     [DllImport("kernel32.dll")]
     public static extern int GetProcessId(IntPtr process);
 
+    /// Its start and, once it has exited, its exit, as file times.
+    [DllImport("kernel32.dll")]
+    public static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+
+    public const uint WAIT_OBJECT_0 = 0;
+
+    [DllImport("kernel32.dll")]
+    public static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetApplicationUserModelId(IntPtr hProcess, ref uint applicationUserModelIdLength, StringBuilder? applicationUserModelId);
 
