@@ -70,7 +70,7 @@ export function SayBox({
           <DropdownMenuContent
             aria-label={PAGE_WORDS.templates}
             align="start"
-            className="w-[360px] max-w-[calc(100vw-32px)]"
+            className="max-h-(--radix-dropdown-menu-content-available-height) w-[360px] max-w-[calc(100vw-32px)] overflow-y-auto"
           >
             <span className="px-2.5 pt-1.5 pb-1 text-faint font-medium text-ink-3">
               {PAGE_WORDS.startFrom}

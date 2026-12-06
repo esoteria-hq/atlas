@@ -6,7 +6,7 @@
 // one that is off the same way.
 import { useId } from "react";
 import type { Routine } from "../../api/routines";
-import { Icon } from "../../components/icon";
+import { Icon, type IconName } from "../../components/icon";
 import { SayingBars, useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
@@ -20,6 +20,13 @@ import {
   useMorningBriefLine,
 } from "./MorningBrief";
 import { PAGE_WORDS, howOften, waitsOn } from "./routine-words";
+
+/** Each brief's mark, by its id: the engine sends none. */
+const MARKS: Readonly<Record<string, IconName>> = {
+  [MORNING_BRIEF]: "sun",
+  "brief:pre": "cal",
+  "brief:post": "doc",
+};
 
 export function AtlasOwn({
   rows,
@@ -82,7 +89,7 @@ export function AtlasOwn({
                 {...(morning ? { "data-ui-anchor": "morning-brief" } : {})}
               >
                 <span className="grid size-[30px] flex-none place-items-center rounded-[10px] bg-paper-3 text-ink-2">
-                  <Icon name={r.icon ?? "repeat"} size="s" />
+                  <Icon name={r.icon ?? MARKS[r.id] ?? "repeat"} size="s" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                   <span className={cn("text-body font-medium", !r.on && "text-ink-3")}>
