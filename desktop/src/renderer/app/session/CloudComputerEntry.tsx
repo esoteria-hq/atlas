@@ -1,4 +1,5 @@
-// The chat's Cloud computer entry: its stage, lit while Atlas works there; opens the Screen.
+// The chat's entry for where Atlas browses: the cloud computer's stage, lit while Atlas works
+// there; opens the Screen. Atlas's Chrome has no stage: it starts for a step and closes after.
 // The Screen only watches (docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md).
 import { useStore } from "@nanostores/react";
 import { useEffect, useId, useState } from "react";
@@ -7,12 +8,10 @@ import { after } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
-import { stageDetail, stageWords } from "../screen";
+import { drawsScreen, placeWords, stageDetail, stageWords } from "../screen";
 
 /** How long the entry stays lit after Atlas leaves the computer. */
 export const LIT_AFTER_MS = 2_500;
-
-const BUSY = "Atlas is using its cloud computer right now";
 
 export function CloudComputerEntry({
   sessionId,
@@ -34,17 +33,20 @@ export function CloudComputerEntry({
   if (lit && !litHere) setLitHere(true);
   const used = litHere || (screen.available && screen.paneSessionId === sessionId) || usedInChat;
   if (!used) return null;
-  const stage = stageWords(screen.lifecycle);
+  const cloud = drawsScreen(screen);
+  const name = placeWords(screen.browser).name;
+  const busy = `Atlas is using ${cloud ? "its cloud computer" : "its browser"} right now`;
+  const stage = cloud ? stageWords(screen.lifecycle) : null;
   const why = stageDetail(screen);
   const described = [stage && stageId, why && whyId, lit && busyId].filter(Boolean).join(" ");
   return (
     <button
       type="button"
       data-raw="tile"
-      aria-label="Cloud computer"
+      aria-label={name}
       aria-describedby={described || undefined}
       aria-expanded={open}
-      title={lit ? BUSY : (why ?? (open ? "Hide the Screen" : "Show the Screen"))}
+      title={lit ? busy : (why ?? (open ? "Hide the Screen" : "Show the Screen"))}
       data-lit={lit || undefined}
       className={cn(
         "flex flex-none items-center gap-2 rounded-[8px] px-2 py-1 text-meta outline-none hover:bg-paper-3 focus-visible:ring-2 focus-visible:ring-grow-line",
@@ -54,7 +56,7 @@ export function CloudComputerEntry({
       onClick={() => (open ? pane.close(sessionId) : pane.open(sessionId, SCREEN_ITEM))}
     >
       <Icon name="computer" size="s" />
-      <span className="font-medium">Cloud computer</span>
+      <span className="font-medium">{name}</span>
       {stage && (
         <span id={stageId} className="text-ink-3">
           {stage}
@@ -68,7 +70,7 @@ export function CloudComputerEntry({
       {lit && (
         <>
           <span id={busyId} className="sr-only">
-            {BUSY}
+            {busy}
           </span>
           <span
             aria-hidden="true"

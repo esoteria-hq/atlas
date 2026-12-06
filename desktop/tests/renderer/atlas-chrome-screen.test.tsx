@@ -59,7 +59,8 @@ describe("the chat's entry, with Atlas's Chrome", () => {
 describe("the Screen beside the chat, with Atlas's Chrome", () => {
   it("draws no stream and asks for no ticket: it names the page and says the browser runs hidden", async () => {
     const engine = new FakeEngine();
-    await browsing(engine, "atlas_chrome");
+    const { user } = await browsing(engine, "atlas_chrome");
+    await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
 
     const pane = within(sidePane());
     expect(pane.getByText("Acme pricing")).toBeVisible();
@@ -76,6 +77,7 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
   it("Show Atlas's browser takes over as Take over does; held, it says the window is open, and Hand back gives it back", async () => {
     const engine = new FakeEngine();
     const { user, run } = await browsing(engine, "atlas_chrome");
+    await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
 
     await user.click(screen.getByRole("button", { name: SHOW }));
 

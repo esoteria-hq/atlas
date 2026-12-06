@@ -272,6 +272,7 @@ function computerUpdated(
   const changedTask = task_id != null && task_id !== now.taskId;
   if (changedTask) core.revision++;
   const browsing = state === "ready" && page_url !== null;
+  const place = browser ?? EMPTY.browser;
   $screen.set({
     ...now,
     available: true,
@@ -282,12 +283,13 @@ function computerUpdated(
     pageTitle: page_title ?? (task_id != null ? null : now.pageTitle),
     pageUrl: page_url ?? (task_id != null ? null : now.pageUrl),
     route,
-    browser: browser ?? EMPTY.browser,
+    browser: place,
     holder: held_by,
     asked: changedTask ? false : now.asked,
     handedBack: changedTask ? false : now.handedBack,
   });
-  if (browsing || (state === "ready" && task_id != null))
+  // Atlas's Chrome draws no picture, so its work alone opens nothing: the user opens it.
+  if (place === "cloud_computer" && (browsing || (state === "ready" && task_id != null)))
     pane.offer(now.paneSessionId, SCREEN_ITEM);
 }
 

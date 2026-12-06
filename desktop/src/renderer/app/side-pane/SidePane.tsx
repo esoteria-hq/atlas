@@ -1,6 +1,8 @@
 // The side pane beside a session's chat: one item at a time, with a switcher, Expand and Close.
 import { useStore } from "@nanostores/react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { atom } from "nanostores";
+import { type CSSProperties, use, useEffect, useRef, useState } from "react";
+import type { BrowserPlace } from "../../../contract/generated";
 import { useFile } from "../../api/files";
 import { useEngine } from "../../api/engine-context";
 import { useSources } from "../../api/sources";
@@ -16,7 +18,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
 import type { Reply } from "../../store/chat";
-import { useScreenStore } from "../../store/screen";
+import { ScreenContext, useScreenStore } from "../../store/screen";
 import { type PaneFile, type PaneItem, sameItem, useSidePane } from "../../store/side-pane";
 import { ViewPane } from "../views/ViewPane";
 import { viewLabel } from "../views/view-words";
@@ -53,6 +55,7 @@ export function SidePane({
   const aside = useRef<HTMLElement>(null);
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const here = pane.of(state, sessionId);
+  const nameOf = useItemName();
   const showing = here.showing;
   if (!showing) return null;
   const onScreen = showing.kind === "screen";
@@ -90,12 +93,12 @@ export function SidePane({
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              aria-label={`Showing ${showing.name}`}
+              aria-label={`Showing ${nameOf(showing)}`}
               variant="picker"
               className="min-w-0"
             >
               <Icon name={PANE_ICON[showing.kind]} size="s" />
-              <span className="truncate">{showing.name}</span>
+              <span className="truncate">{nameOf(showing)}</span>
               <Icon name="down" size="xs" />
             </Button>
           </DropdownMenuTrigger>
@@ -103,7 +106,7 @@ export function SidePane({
             {here.opened.map((item) => (
               <DropdownMenuItem key={item.id} onSelect={() => pane.open(sessionId, item)}>
                 <Icon name={PANE_ICON[item.kind]} size="s" />
-                <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                <span className="min-w-0 flex-1 truncate">{nameOf(item)}</span>
                 {sameItem(showing, item) && <Icon name="check" size="xs" />}
               </DropdownMenuItem>
             ))}
@@ -279,6 +282,15 @@ function useNewestReply(): Reply | null {
   const messages = useStore(useChatStores().chat.$chat).messages;
   const last = messages.at(-1);
   return last?.role === "atlas" ? last : null;
+}
+
+const NO_SCREEN = atom<{ browser: BrowserPlace }>({ browser: "cloud_computer" });
+
+/** An item's name in the switcher: the Screen's is where Atlas browses. */
+function useItemName(): (item: PaneItem) => string {
+  const screen = use(ScreenContext);
+  const browser = useStore(screen?.$screen ?? NO_SCREEN).browser;
+  return (item) => (item.kind === "screen" ? placeWords(browser).name : item.name);
 }
 
 function ScreenKeys() {

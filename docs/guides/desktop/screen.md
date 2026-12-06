@@ -13,7 +13,10 @@ computer live, in the session's side pane (`app/side-pane/SidePane.tsx`).
 `store/screen.ts` (`createScreen(engine, sidePane)`, made once by the main window and handed down
 through `ScreenContext`) follows the open session's `computer.update` events and offers the Screen
 to the side pane when one says Atlas is using the browser on a page; the pane takes it only while
-empty and not closed by the user in that session. Its `showing` follows the pane. A window that
+empty and not closed by the user in that session. Atlas's Chrome on the user's computer draws no
+picture, so its updates offer nothing: there the entry and the pane name `Atlas's browser`, the
+entry shows no stage (its Chrome starts for a step and closes after the run), and the user opens
+the pane from the entry. Its `showing` follows the pane. A window that
 follows a chat, or reconnects, hears none of its updates from before, so the store reads the
 chat's Screen (`screen.state`) then too: what the computer last said (the same update `screen.endings` carries), and the
 user's control with its task, and it offers the Screen only while the user holds the computer or a website card waits
