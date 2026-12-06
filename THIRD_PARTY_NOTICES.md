@@ -170,7 +170,7 @@ Runtime source: https://github.com/NVIDIA/NeMo-Speech.cpp/releases/tag/v0.3.1.
 
 Atlas downloads NVIDIA's Parakeet TDT 0.6B v3 Q8 weights under CC BY 4.0 and NVIDIA's Nemotron 3
 Diarization Q8 weights under the NVIDIA Open Model, Data and Weights License 1.1. NVIDIA
-published both GGUF conversions. The pins are in `atlas/voice/meeting_model.py`.
+published both GGUF conversions. The pins are in `atlas/speech_models.py`.
 Model sources: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 and
 https://huggingface.co/nvidia/Nemotron-3-Diarization.
 

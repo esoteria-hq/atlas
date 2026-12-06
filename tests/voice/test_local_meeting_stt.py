@@ -8,8 +8,9 @@ import pytest
 
 from atlas import paths
 from atlas.config_voice import meeting_transcription
+from atlas.local_models import Installed
+from atlas.speech_models import LocalModel, Pinned
 from atlas.voice.local_meeting_stt import ParakeetMeetings
-from atlas.voice.meeting_model import MeetingModel
 
 
 def test_a_deepgram_key_keeps_the_local_meeting_default(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -56,10 +57,13 @@ else:
     )
     executable.chmod(0o700)
 
-    async def model() -> MeetingModel:
-        return MeetingModel(executable, tmp_path / "parakeet.gguf", tmp_path / "diarizer.gguf")
+    parakeet = LocalModel("parakeet", "Parakeet", Pinned("parakeet.gguf", "", 0, ""))
 
-    result = await ParakeetMeetings(model).transcribe(audio, [], [{"start": 1.8, "end": 2.5}])
+    async def installed() -> Installed:
+        return Installed(executable, tmp_path)
+
+    meetings = ParakeetMeetings(parakeet, installed)
+    result = await meetings.transcribe(audio, [], [{"start": 1.8, "end": 2.5}])
 
     assert result.turns == [
         {"at_sec": 1.0, "speaker": "Speaker 1", "text": "First."},

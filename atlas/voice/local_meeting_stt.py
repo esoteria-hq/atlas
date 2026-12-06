@@ -12,9 +12,9 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from atlas import paths
+from atlas.local_models import Installed
+from atlas.speech_models import SPEAKER_LABELS, LocalModel
 from atlas.voice.bleed import RATE, cancel_bleed, stereo_samples
-from atlas.voice.meeting_model import MeetingModel, meeting_model
 from atlas.voice.meeting_stt import (
     Json,
     MeetingTranscript,
@@ -60,8 +60,12 @@ class _Diarized(BaseModel):
 
 
 class ParakeetMeetings:
-    def __init__(self, model: Callable[[], Awaitable[MeetingModel]] = meeting_model) -> None:
+    """A meeting heard by `model`, with `SPEAKER_LABELS` for who spoke; `installed` gives both,
+    downloading what is missing."""
+
+    def __init__(self, model: LocalModel, installed: Callable[[], Awaitable[Installed]]) -> None:
         self._model = model
+        self._installed = installed
         self._slot = asyncio.Lock()
 
     async def transcribe(
@@ -73,13 +77,18 @@ class ParakeetMeetings:
         keyterms: Sequence[str] = (),
     ) -> MeetingTranscript:
         async with self._slot:
-            model = await self._model()
+            installed = await self._installed()
             with tempfile.TemporaryDirectory(prefix="atlas-meeting-") as temporary:
-                return await _hear(model, Path(temporary), audio, speakers, asides)
+                return await _hear(installed, self._model, Path(temporary), audio, speakers, asides)
 
 
 async def _hear(
-    model: MeetingModel, folder: Path, audio: Path, speakers: list[Json], asides: list[Json]
+    installed: Installed,
+    model: LocalModel,
+    folder: Path,
+    audio: Path,
+    speakers: list[Json],
+    asides: list[Json],
 ) -> MeetingTranscript:
     remote, mic = folder / "remote.wav", folder / "mic.wav"
     inputs = folder / "windows"
@@ -89,12 +98,11 @@ async def _hear(
         return MeetingTranscript([], speaker_bleed=late is not None)
     output = folder / "words"
     output.mkdir()
-    await _run(
-        model.executable,
+    await installed.run(
         "transcribe",
         str(inputs),
         "--model",
-        str(model.parakeet),
+        str(installed.weights(model)),
         "--device",
         "cpu",
         "--word-times",
@@ -107,9 +115,9 @@ async def _hear(
     )
     far_words, mic_words = await asyncio.to_thread(_words, output, windows)
     if far_words and not speakers:
-        speakers = await _diarize(model, remote)
+        speakers = await _diarize(installed, remote)
     if len(mic_words) >= 40 and room_audio(len(far_words), len(mic_words)):
-        assign_speakers(mic_words, await _diarize(model, mic))
+        assign_speakers(mic_words, await _diarize(installed, mic))
     turns = await asyncio.to_thread(turns_from_words, far_words + mic_words, speakers, asides)
     return MeetingTranscript(turns, speaker_bleed=late is not None)
 
@@ -179,15 +187,14 @@ def _words(output: Path, windows: list[_Window]) -> tuple[list[Json], list[Json]
     return channels
 
 
-async def _diarize(model: MeetingModel, track: Path) -> list[Json]:
+async def _diarize(installed: Installed, track: Path) -> list[Json]:
     output = track.with_suffix(".json")
     try:
-        await _run(
-            model.executable,
+        await installed.run(
             "diarize",
             str(track),
             "--model",
-            str(model.diarizer),
+            str(installed.weights(SPEAKER_LABELS)),
             "--device",
             "cpu",
             "--preset",
@@ -206,22 +213,3 @@ async def _diarize(model: MeetingModel, track: Path) -> list[Json]:
         for part in heard.segments
         if part.end > part.start
     ]
-
-
-async def _run(executable: Path, *args: str) -> None:
-    process = await asyncio.create_subprocess_exec(
-        str(executable),
-        *args,
-        env=paths.program_environment(),
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.DEVNULL,
-    )
-    try:
-        status = await process.wait()
-    except asyncio.CancelledError:
-        with suppress(ProcessLookupError):
-            process.kill()
-        await process.wait()
-        raise
-    if status:
-        raise RuntimeError(f"Local meeting {args[0]} exited with status {status}")

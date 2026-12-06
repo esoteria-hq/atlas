@@ -173,9 +173,9 @@ def client_here_file() -> Path:
     return atlas_home() / "client-here.json"
 
 
-def meeting_models_dir() -> Path:
-    """The local recording transcriber's executable and model weights."""
-    return atlas_home() / "models" / "meetings"
+def local_models_dir() -> Path:
+    """models/: the local speech runtime and the model weights it runs (`atlas.local_models`)."""
+    return atlas_home() / "models"
 
 
 def credentials_dir() -> Path:

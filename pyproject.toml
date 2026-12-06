@@ -255,13 +255,13 @@ layers = [
     credential_values : crm_account : document_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
     http_pools : install_git : item_links : key_file : \
-    linear_event_route : \
+    linear_event_route : local_models : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     one_off_tasks : \
     page_ground : paths : process_families : \
     pictures : \
     reading_settings : \
-    sales_access : sealed_commands : server_disk : \
+    sales_access : sealed_commands : server_disk : speech_models : \
     sign_in_return : slack_event_signing : source_event_route : source_refs : supplier_words : \
     time_zones : tool_names : units : user_feedback : vault_passwords : versions : web_bot_auth : \
     web_origins : work_areas : workspace""",

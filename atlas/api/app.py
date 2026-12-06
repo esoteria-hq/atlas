@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from openai import AsyncOpenAI
 
-from atlas import config, credential_logging
+from atlas import config, credential_logging, local_models
 from atlas.api import (
     chat_approvals,
     chat_wakes,
@@ -74,6 +74,7 @@ from atlas.integrations.typesafe import Decider
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.side_model import SideModel
+from atlas.speech_models import PARAKEET_V3, SPEAKER_LABELS
 from atlas.store import (
     allowances,
     computer_costs,
@@ -207,7 +208,9 @@ def create_app(
 
 
 def _meeting_stt() -> MeetingTranscriber:
-    return DeepgramMeetings() if meeting_transcription() == "deepgram" else ParakeetMeetings()
+    if meeting_transcription() == "deepgram":
+        return DeepgramMeetings()
+    return ParakeetMeetings(PARAKEET_V3, lambda: local_models.install(PARAKEET_V3, SPEAKER_LABELS))
 
 
 def _side_work(
