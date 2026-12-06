@@ -21,6 +21,7 @@ from atlas.store import (
     chat_areas,
     custom_mcp,
     db,
+    rolodex_people,
     sessions,
     stuck_cards,
     tasks,
@@ -275,6 +276,49 @@ def test_a_mail_card_takes_the_area_of_the_person_it_reaches(
         "ana@ruiz.family": None,
         "new@nobody.io": None,
     }
+
+
+def test_a_card_whose_rules_raise_is_still_made_with_no_area(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    person("Priya Shah", "priya@northwind.io", relationship="prospect")
+    chat = _chat(fake_openai, rpc)
+
+    def unreadable(_handle: str) -> None:
+        raise OSError("the Rolodex couldn't be read")
+
+    monkeypatch.setattr(rolodex_people, "page_for_address", unreadable)
+
+    card = _card(chat, "email.send", _email("priya@northwind.io"))
+
+    assert _card_area(rpc, card) is None
+    assert "the Rolodex couldn't be read" in caplog.text
+
+
+def test_a_card_is_never_seen_before_its_area_is(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    person("Priya Shah", "priya@northwind.io", relationship="prospect")
+    chat = _chat(fake_openai, rpc)
+    seen: list[tuple[object, ...]] = []
+    page_for_address = rolodex_people.page_for_address
+
+    def read_meanwhile(handle: str) -> object:
+        with closing(db.connect()) as reader:
+            seen.extend(
+                reader.execute("SELECT id, area FROM approvals WHERE session_id = ?", (chat,))
+            )
+        return page_for_address(handle)
+
+    monkeypatch.setattr(rolodex_people, "page_for_address", read_meanwhile)
+
+    card = _card(chat, "email.send", _email("priya@northwind.io"))
+
+    assert seen == [], "another reader saw the card before its area was decided"
+    assert _card_area(rpc, card) == "sales"
 
 
 def test_the_first_rule_that_answers_keeps_the_chat(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
