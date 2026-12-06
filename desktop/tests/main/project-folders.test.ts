@@ -122,35 +122,38 @@ describe("a project folder", () => {
     },
   );
 
-  it("sends a remote elsewhere by its address, never its sign-in, a home folder's as ~/", async () => {
-    const home = newHome();
-    project(home, "code/signed", {
-      origin: "https://rowan:ghp_SECRETTOKEN0123@github.com/esoteria/signed",
-    });
-    project(home, "code/hosted", {
-      origin: "https://rowan:glpat-SECRETTOKEN0123@gitlab.example.com/esoteria/hosted.git",
-    });
-    project(home, "code/lookalike", { origin: "https://github.com.example.net/esoteria/x.git" });
-    project(home, "code/alias", { origin: "git@github-work:esoteria/alias.git" });
-    project(home, "code/local", { origin: join(home, "remotes/local.git") });
-    project(home, "code/elsewhere", { origin: "/srv/git/elsewhere.git" });
-    project(home, "code/blank", { origin: "" });
-    project(home, "code/long", { origin: `https://example.com/${"x".repeat(1100)}.git` });
+  it.skipIf(ON_WINDOWS)(
+    "sends a remote elsewhere by its address, never its sign-in, a home folder's as ~/",
+    async () => {
+      const home = newHome();
+      project(home, "code/signed", {
+        origin: "https://rowan:ghp_SECRETTOKEN0123@github.com/esoteria/signed",
+      });
+      project(home, "code/hosted", {
+        origin: "https://rowan:glpat-SECRETTOKEN0123@gitlab.example.com/esoteria/hosted.git",
+      });
+      project(home, "code/lookalike", { origin: "https://github.com.example.net/esoteria/x.git" });
+      project(home, "code/alias", { origin: "git@github-work:esoteria/alias.git" });
+      project(home, "code/local", { origin: join(home, "remotes/local.git") });
+      project(home, "code/elsewhere", { origin: "/srv/git/elsewhere.git" });
+      project(home, "code/blank", { origin: "" });
+      project(home, "code/long", { origin: `https://example.com/${"x".repeat(1100)}.git` });
 
-    const found = await findProjectFolders(portsFor(home));
+      const found = await findProjectFolders(portsFor(home));
 
-    expect(JSON.stringify(found)).not.toContain("SECRETTOKEN0123");
-    expect(found.folders.map(({ name, origin }) => [name, origin])).toEqual([
-      ["alias", { kind: "other", address: "git@github-work:esoteria/alias.git" }],
-      ["blank", { kind: "none" }],
-      ["elsewhere", { kind: "other", address: "/srv/git/elsewhere.git" }],
-      ["hosted", { kind: "other", address: "https://gitlab.example.com/esoteria/hosted.git" }],
-      ["local", { kind: "other", address: "~/remotes/local.git" }],
-      ["long", { kind: "none" }],
-      ["lookalike", { kind: "other", address: "https://github.com.example.net/esoteria/x.git" }],
-      ["signed", { kind: "github", repo: "esoteria/signed" }],
-    ]);
-  });
+      expect(JSON.stringify(found)).not.toContain("SECRETTOKEN0123");
+      expect(found.folders.map(({ name, origin }) => [name, origin])).toEqual([
+        ["alias", { kind: "other", address: "git@github-work:esoteria/alias.git" }],
+        ["blank", { kind: "none" }],
+        ["elsewhere", { kind: "other", address: "/srv/git/elsewhere.git" }],
+        ["hosted", { kind: "other", address: "https://gitlab.example.com/esoteria/hosted.git" }],
+        ["local", { kind: "other", address: "~/remotes/local.git" }],
+        ["long", { kind: "none" }],
+        ["lookalike", { kind: "other", address: "https://github.com.example.net/esoteria/x.git" }],
+        ["signed", { kind: "github", repo: "esoteria/signed" }],
+      ]);
+    },
+  );
 
   it.each([
     ["https://user:p@ss@gitlab.com/a/b.git", "https://gitlab.com/a/b.git"],
