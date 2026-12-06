@@ -1,6 +1,5 @@
-// Every countdown says a card's yes the same way: the main window and Compose ("Booking in 5 s")
-// and the spoken hint ("Booking in 5 seconds"), each the yes under way as the engine says it on
-// the card (`outcome.yes`), never with "it".
+// Every countdown says a card's yes the same way, as the engine says it on the card
+// (`outcome.yes`).
 import { expect, it } from "vitest";
 import { actableOf } from "../../src/renderer/app/approvals/card-voice";
 import { engineOutcome } from "./fake-card-outcome";

@@ -1,7 +1,5 @@
-// The Rolodex's CSV upload behind the fake engine, answering as the engine does
-// (rolodex.upload_csv: each file kept in `uploads`, answered with `csvRead` or refused in
-// `csvRefusal`'s words), and the rolodex.changed event it sends. The Rolodex's pages are
-// fake-rolodex-pages.ts; LinkedIn's file is fake-linkedin.ts.
+// The Rolodex's CSV upload behind the fake engine, answering as the engine does, and
+// rolodex.changed.
 import {
   RPC_ERROR_CODES,
   type ProfileEventFrame,

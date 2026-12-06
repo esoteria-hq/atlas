@@ -170,7 +170,6 @@ def test_ambient_receipts_wait_for_queue_space_and_each_reach_atlas_once(
     fake_openai.reply("Second event quiet.")
     fake_openai.reply("Third event quiet.")
     try:
-        # Each on an issue of its own: changes on one issue share a waiting Wake-up.
         for number in (2, 3):
             raw = json.loads(body())
             raw["webhookTimestamp"] += number
@@ -298,7 +297,6 @@ def test_pausing_after_admission_preserves_the_queued_change(
         hold.release()
     time.sleep(1.3)
     assert len(fake_openai.requests) == 1
-    # The second change is still held while proactivity is off.
     assert received("linear.issue", 2)
     paths.config_file().write_text("proactivity:\n  enabled: true\n")
     deadline = time.monotonic() + HANG_GUARD

@@ -1,10 +1,5 @@
 """Allow once on the Auto Review card of a tool that runs only inside Atlas's run (a Subagent
-launch, a routine saved, a skill saved) (.scratch/approvals-auto-review/issues/08):
-what runs on Allow is Atlas's next turn. The turn that made the card waits on it; Allow once (or
-Always allow) carries that work on, told the user allowed the exact call and to make it again
-now, and that identical call then runs without another review. Allow once lasts the turn: later
-calls of the same tool, account and kind of effect go unreviewed until the user's next message,
-while any other call is still reviewed; Deny carries the work on with the call refused."""
+launch, a routine saved, a skill saved): what runs on Allow is Atlas's next turn."""
 
 import json
 from contextlib import closing
@@ -49,7 +44,6 @@ def _is_child(body: Json) -> bool:
 
 
 def _parent(body: Json) -> bool:
-    """A request of Atlas's own run, not its Subagent's or a call beside the run."""
     return not _is_child(body) and not is_side_call(body)
 
 
@@ -60,8 +54,6 @@ def _retry(tool: str, call_id: str) -> ToolCall:
 
 
 def _carded(fake_openai: FakeOpenAI, rpc: Rpc, tool: str) -> tuple[str, Json]:
-    """A chat turn whose `tool` call Auto Review blocks and whose retry makes the Auto Review
-    card: the session and the card."""
     review(fake_openai, blocked(REASON, "Let Atlas set up its own work"))
     if tool == "UpdateRoutine":
         fake_openai.reply(READ_THE_SKILL, when=_parent)
@@ -85,7 +77,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def _done(tool: str) -> bool:
-    """Whether the call's effect exists: the Subagent, the routine, the skill."""
     with closing(connect()) as database:
         if tool == "Task":
             query = "SELECT COUNT(*) FROM tasks WHERE parent_id IS NOT NULL"
@@ -124,7 +115,6 @@ def test_allowing_an_in_run_call_carries_the_turn_on_and_the_same_call_runs_unre
         e["type"] == "message.complete" and e["payload"]["text"] == "Done: it's set up."
         for e in events
     )
-    # The turn carried on told the user allowed exactly that call.
     assert any(
         f"allowed this exact {tool} call" in json.dumps(body) for body in fake_openai.requests
     )
@@ -137,9 +127,6 @@ def test_allowing_an_in_run_call_carries_the_turn_on_and_the_same_call_runs_unre
 def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
     fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed, during_helper_report: bool
 ) -> None:
-    """The "Allow lasts for this turn": once the user allowed one routine save, the turn's
-    other routine saves go without review; another kind of call is still reviewed, and the
-    user's next message ends the allowance, including during a helper's report continuation."""
     session_id, card = _carded(fake_openai, rpc, "UpdateRoutine")
     globex = {**CALLS["UpdateRoutine"], "name": "Globex pricing watch"}
     review(fake_openai, allowed(), allowed())
@@ -164,8 +151,6 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
     rpc.events_until_complete(session_id=session_id)
 
     if during_helper_report:
-        # The first completion leaves the background helper's report still to come. Hold that
-        # continuation so the next user message deterministically corrects the existing task.
         child.wait_reached()
         fake_openai.reply(report, "The helper finished.", when=_parent)
         child.release()
@@ -186,7 +171,6 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
     fake_openai.reply(ToolCall("UpdateRoutine", initech, call_id="call-6"), when=_parent)
     fake_openai.reply("Set up.", when=_parent)
     if during_helper_report:
-        # The report's call finishes first; the run then reads the message before its next.
         submitted = correct_while_held(rpc, session_id, "And one for Initech", report, handed)
         assert submitted["status"] == "steered"
         rpc.events_until_complete(session_id=session_id)

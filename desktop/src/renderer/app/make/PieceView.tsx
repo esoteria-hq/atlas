@@ -48,7 +48,6 @@ import { MAKE_WORDS } from "./make-words";
 import type { Piece } from "./pieces";
 import { Versions } from "./Versions";
 
-/** How long Delete for good waits for its second press. */
 export const DELETE_AGAIN_MS = 4_000;
 
 export function PieceView({
@@ -62,12 +61,10 @@ export function PieceView({
   canvas,
 }: {
   piece: Piece;
-  /** The version shown; the newest on open. */
   selected: string;
   onSelect: (id: string) => void;
   changing: boolean;
   onClose: () => void;
-  /** The piece is gone: back to the gallery. */
   onDeleted: () => void;
   /** `Ask about this`: focus to the box, whose words go to the piece's chat. */
   onAsk: () => void;
@@ -76,8 +73,6 @@ export function PieceView({
 }) {
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
   const titleId = useId();
-  // F2: the foot (Download, the one main key, and the printed invitation) is in view as a version
-  // shows, once its layout has settled; the picture above is sized to leave it room.
   const shownId = shown?.id;
   useEffect(
     () =>
@@ -149,8 +144,6 @@ export function PieceView({
   );
 }
 
-/** The version in its own viewer: a picture whole, as large as fits; anything else as the file
- * views draw it (a deck's pages, a sheet's grid, a Canvas live, a Doc to edit). */
 function Shown({ file }: { file: ArtifactView }) {
   if (file.kind === "image") return <Picture file={file} />;
   return <FileBody file={openFile(file)} />;
@@ -242,7 +235,6 @@ function Details({ piece, file }: { piece: Piece; file: ArtifactView }) {
   );
 }
 
-/** More, then Download; and the piece's invitation beside them. */
 function Foot({
   file,
   piece,
@@ -309,8 +301,6 @@ function Foot({
   );
 }
 
-/** The page's one invitation while a piece is open: "Hold ⌥ Space and say it", heard as "Say
- * what to change". */
 function SayIt() {
   const key = useComposeKey();
   if (!key) return null;
@@ -329,8 +319,6 @@ function SayIt() {
   );
 }
 
-/** The foot's More key. Delete changes the key's own label to Delete for good for 4 s, the menu
- * closed and focus left on the key; a second press within them deletes. */
 function MoreKey({
   items,
   onDelete,

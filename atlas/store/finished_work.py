@@ -1,9 +1,5 @@
-"""Atlas's own finished work, kept `KEEP_DAYS` after it ended and then expired: a session Atlas
-started itself (a Wake-up, a round, a Coordinator run, a Rolodex reading, a card's worth research,
-any job) whose work, Subagents included, all ended that long ago, unless something still shown or
-still owed reads it (`KEEPS_IT`); and each of its runs' start, which only a whole-run Rerun reads,
-`START_KEEP_DAYS` after the run ended, unless it failed or was flagged. The user's chats and
-Compose never expire (docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
+"""Atlas's own finished work, kept `KEEP_DAYS` after it ended and then expired; the user's chats
+and Compose never expire (docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -13,26 +9,14 @@ from atlas.store.lifecycles import TASKS
 from atlas.store.routines import HISTORY_RUNS
 from atlas.store.run_marks import TEST_SET, THUMBS
 
-# How long Atlas's own work is kept after it ended, its Trace with it.
 KEEP_DAYS = 30
-# How long the start of a run of Atlas's own work (`runs.Start`) is kept after the run ended,
-# unless the run failed or was flagged (`_KEEPS_ITS_START`): only a whole-run Rerun reads it, and
-# it is a second copy of messages the session keeps anyway.
 START_KEEP_DAYS = 7
-# The run marks that keep a run's start as long as its work: the ones a person gave (the user's
-# thumbs or correction, an Admin's test set) or that say the run itself went wrong (stalled, cut
-# at its length). A retried model error, one failed tool call or a stop in a run that still ended
-# normally is an ordinary run.
 MARKS_KEEPING_THE_START = frozenset({THUMBS, "corrected", TEST_SET, "stalled", "length"})
-# The sessions Atlas starts itself; a chat or Compose is the user's.
 ATLAS_SOURCES = ("job", "event", "round")
 
 
 @dataclass(frozen=True)
 class Holder:
-    """A column naming a session or a task (`names`) that keeps the work it names while a row
-    there does (and, with `where`, only while that holds)."""
-
     table: str
     column: str
     names: str
@@ -54,15 +38,9 @@ _DOCUMENT = "Documents and the Trail read it"
 _ROUTINE = "the routine's next run reads it"
 _CAMPAIGN = "a campaign the user sees runs on it"
 _SKILL = "a skill the user is showing Atlas"
-# A notice still to reach the user; one delivered, or past its 30 days, is history.
 _UNDELIVERED = "delivered = 0 AND created_at >= :before"
 
-# Each row keeps the work it names only while the user can still see or act on it: a card waiting
-# or decided where the Trail shows it, never one that was never shown, delivered, settled or
-# answered. A Holder's `where` may name `:before`, the moment `KEEP_DAYS` ago.
 KEEPS_IT: tuple[Holder, ...] = (
-    # Waiting on Needs you, sent or failed on the Trail, or dismissed where the Trail lists it to
-    # bring back; a draft dismissed by Atlas (superseded, expired) is listed nowhere.
     _session(
         "approvals",
         "session_id",
@@ -97,8 +75,6 @@ KEEPS_IT: tuple[Holder, ...] = (
     _session(
         "financial_cards", "session_id", "a card's worth research at work", "state='researching'"
     ),
-    # On Home or Needs you now, or once shown (set aside, dismissed, or a Result on the Trail), or
-    # still due to be shown; one never shown and not due was dropped, and nobody sees it.
     _task(
         "execution_cards",
         "task_id",
@@ -124,8 +100,6 @@ KEEPS_IT: tuple[Holder, ...] = (
     _task("routine_findings", "task_id", "a routine's finding still to be told", "told_at IS NULL"),
     _task("briefs", "task_id", _DOCUMENT),
     _task("published_files", "task_id", _DOCUMENT),
-    # The runs a routine's history lists; an older quiet one goes, its row keeping how it ended
-    # (`outlive`), so What Atlas did still lists it.
     _task(
         "routine_runs",
         "task_id",
@@ -165,10 +139,6 @@ KEEPS_IT: tuple[Holder, ...] = (
     _task("demonstrations", "test_task_id", _SKILL),
 )
 
-# Every other column naming a session, task or run: the work's own record, which goes with it
-# (its messages, steps, runs and Trace, by cascade or by the session's delete), or a reference that
-# copes once the work is gone (set NULL, or read only while the work is recent). Kept beside
-# `KEEPS_IT`, so a new table must say which it is.
 GOES_WITH_IT = frozenset(
     {
         "atlas_data_results.session_id",
@@ -311,14 +281,11 @@ def _held(names: str) -> str:
 _ATLAS = ",".join(f"'{source}'" for source in ATLAS_SOURCES)
 _FINISHED = ",".join(f"'{status}'" for status in TASKS.group("finished"))
 
-# Each task with the session of its family's root task: a Subagent's work is its root's.
 _FAMILY = (
     "family(root_session, id, session_id) AS ("
     "SELECT session_id, id, session_id FROM tasks WHERE parent_id IS NULL UNION ALL "
     "SELECT f.root_session, t.id, t.session_id FROM tasks t JOIN family f ON t.parent_id = f.id)"
 )
-# The root sessions whose work (any task of the family) isn't finished, was touched since, is the
-# user's or is still read; and every session that is part of another's family.
 _KEPT = (
     "kept(id) AS ("
     "SELECT f.root_session FROM family f JOIN tasks t ON t.id = f.id"
@@ -333,15 +300,11 @@ _KEPT = (
 )
 
 
-# The sessions of Atlas's own work: started by Atlas, and not a Subagent's assigned by the user's
-# chat or Compose (a Subagent's session is a job's, whoever assigned it).
 _ATLAS_OWN = (
     f"atlas_own(id) AS (SELECT id FROM sessions WHERE source IN ({_ATLAS}) EXCEPT"
     " SELECT f.session_id FROM family f JOIN sessions root ON root.id = f.root_session"
     f" WHERE root.source NOT IN ({_ATLAS}))"
 )
-# A run whose start stays as long as its work: one that failed or crashed, came out failed or
-# stuck, carries a mark of `MARKS_KEEPING_THE_START`, or was Rerun for a test set.
 _KEEPING_MARKS = ",".join(f"'{name}'" for name in sorted(MARKS_KEEPING_THE_START))
 _KEEPS_ITS_START = (
     "r.ending IN ('failed', 'crashed') OR coalesce(r.outcome, '') IN ('failed', 'stuck')"
@@ -352,9 +315,9 @@ _KEEPS_ITS_START = (
 
 
 def starts_due(database: sqlite3.Connection, *, now: float, limit: int) -> list[str]:
-    """The runs of Atlas's own work, Subagents' included, that ended more than `START_KEEP_DAYS`
-    before `now` and still hold their start, oldest first, at most `limit`. Never one that failed
-    or was flagged (`_KEEPS_ITS_START`), nor one with no recorded end: theirs go with the work."""
+    """Runs of Atlas's own work that ended more than `START_KEEP_DAYS` before `now` and still hold
+    their start, oldest first, at most `limit`; never one that failed or was flagged, nor one with
+    no recorded end."""
     rows = database.execute(
         f"WITH RECURSIVE {_FAMILY}, {_ATLAS_OWN}"
         " SELECT r.id FROM runs r WHERE r.start IS NOT NULL AND r.ending IS NOT NULL"
@@ -366,8 +329,6 @@ def starts_due(database: sqlite3.Connection, *, now: float, limit: int) -> list[
 
 
 def start_went(database: sqlite3.Connection, run_id: str) -> bool:
-    """Whether the run is ended work of Atlas's own that holds no start, as one whose start went
-    after `START_KEEP_DAYS` does."""
     row = database.execute(
         f"WITH RECURSIVE {_FAMILY}, {_ATLAS_OWN}"
         " SELECT 1 FROM runs r WHERE r.id = ? AND r.start IS NULL AND r.ending IS NOT NULL"
@@ -378,11 +339,9 @@ def start_went(database: sqlite3.Connection, run_id: str) -> bool:
 
 
 def expired(database: sqlite3.Connection, *, now: float, limit: int) -> list[str]:
-    """The sessions of Atlas's own work that ended more than `KEEP_DAYS` before `now`, oldest
-    first, at most `limit`: each a family's root, whose Subagents' sessions go with it. Kept,
-    however old: the user's chats and Compose and whatever their work started, work any task of
-    which (a Subagent's too) is not finished or was touched since, and work a row of `KEEPS_IT`
-    names."""
+    """Root sessions of Atlas's own work that ended more than `KEEP_DAYS` before `now`, oldest
+    first, at most `limit`; a Subagent's session goes with its root, and work a row of `KEEPS_IT`
+    names is kept however old."""
     rows = database.execute(
         f"WITH RECURSIVE {_FAMILY},"
         f" held_session(id) AS ({_held('session')}),"
@@ -403,12 +362,9 @@ _ITS_FAMILY = (
 
 
 def outlive(database: sqlite3.Connection, session_id: str, *, now: float) -> None:
-    """Before an expired session goes, keep what outlives it: each of its family's sessions' source
-    by id (`source_of_expired`); how each Rolodex reading and routine run it ran ended and when
-    (a run's words and task too), which What Atlas did reads once the task is gone, and what a
-    reading and its check spent, which its limit counts in all (`rolodex_readings.spent`); and, as
-    Forget everything does, a card's worth research's source material emptied, its refs kept,
-    since only research at work checks its own."""
+    """Run before an expired session goes: keeps what outlives it (each session's source, how its
+    readings and routine runs ended, what readings spent) and empties its worth research's source
+    material."""
     with transaction(database):
         database.execute(
             f"{_ITS_FAMILY} UPDATE rolodex_readings SET"

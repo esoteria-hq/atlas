@@ -1,9 +1,4 @@
-"""Where a promise the user asked Atlas to keep (Tell Atlas) stands, read from what its chat stored,
-never from a turn merely ending (.scratch/verification-2026-11-03/spec.md, decision 5): done once
-something of it went out or was made (a card of the chat that went, or a step that made or sent
-something with no card, `tools.acts.made_or_sent`); waiting on the user while a card or question
-there waits for them, or once the chat ended with nothing done; Atlas on it while it works; failed
-when it failed or was stopped with nothing done."""
+"""Where a promise the user asked Atlas to keep stands, read from what its chat stored."""
 
 import json
 import sqlite3
@@ -19,7 +14,6 @@ from atlas.tools.acts import acts, made_or_sent
 
 type Filed = Literal["pending", "waiting", "done", "failed"]
 
-# Waits in which Atlas is still at it, or held by something that isn't the user's to do.
 _ATLAS_ON_IT = frozenset({"working", "held"})
 
 
@@ -39,7 +33,6 @@ def filed_state(database: sqlite3.Connection, task_id: str | None) -> Filed | No
         return "done"
     if latest.status in TASKS.group("not_done"):
         return "failed"
-    # The chat ended with nothing sent or made: what comes next is the user's, in that chat.
     return "waiting"
 
 
@@ -50,8 +43,6 @@ def _at_work(task: tasks.Task) -> bool:
 
 
 def _card_statuses(database: sqlite3.Connection, sessions: list[str]) -> set[str]:
-    """The statuses of the cards made in `sessions` that carry the work itself, not the cards on
-    the way to it (`KindFacts.on_the_way`)."""
     on_the_way = sorted(kinds_where(lambda each: each.on_the_way))
     rows = database.execute(
         f"SELECT DISTINCT status FROM approvals WHERE session_id IN ({_marks(sessions)})"
@@ -62,14 +53,12 @@ def _card_statuses(database: sqlite3.Connection, sessions: list[str]) -> set[str
 
 
 def _made_or_sent(database: sqlite3.Connection, sessions: list[str]) -> bool:
-    """Whether a step in `sessions` worked that made or sent something with no card to carry it."""
     rows = database.execute(
         "SELECT s.name, s.arguments, s.output FROM task_steps s JOIN tasks t ON t.id = s.task_id"
         f" WHERE t.session_id IN ({_marks(sessions)}) AND s.status = 'completed'",
         sessions,
     )
     for stored_name, arguments, output in rows:
-        # A step stored under a tool's old name is the tool it is now.
         name = current_name(stored_name)
         if not made_or_sent(name) or "error" in _object(output):
             continue

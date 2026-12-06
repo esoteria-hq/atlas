@@ -7,14 +7,12 @@ import type { DocSummary } from "../../api/documents";
 import { chatOf } from "../../api/published-files";
 import type { ListedStarter } from "./areas";
 
-/** A document as ordering reads it. */
 export interface MadeDoc {
   /** When Atlas wrote it (ISO). */
   at: string;
 }
 
-/** The skill that wrote `doc`, `bundled:<name>` or the bare name, as its name; null when the
- * document says none. */
+/** The skill that wrote `doc`, without its `bundled:` prefix; null when the document says none. */
 export function skillOfDoc(doc: object): string | null {
   const id: unknown = Reflect.get(doc, "skillId");
   if (typeof id !== "string" || !id) return null;

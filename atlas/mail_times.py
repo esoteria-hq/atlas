@@ -1,8 +1,7 @@
 """Times in an email as the model reads them, on the user's clock: when a message was sent, and the
-event an invitation's calendar part (iCalendar, RFC 5545: DTSTART and DTEND with their TZID, RRULE,
-RECURRENCE-ID, SEQUENCE, METHOD) says, its next time when it repeats, and its zone's clock changes;
-so no time is read off a Date header's zone or worked out from an invitation's prose
-(issues 47 and 48 of 2026-11-03)."""
+event an invitation's calendar part (iCalendar, RFC 5545) says, its next time when it repeats, and
+its zone's clock changes; so no time is read off a Date header's zone or worked out from an
+invitation's prose."""
 
 import zoneinfo
 from dataclasses import dataclass
@@ -124,8 +123,6 @@ def _times(
 
 
 def _next(rule: str, start: datetime, now: datetime) -> datetime | None:
-    """When the event repeating by `rule` from `start` next starts after `now`, on its own zone's
-    clock; None when it has ended or the rule can't be read."""
     wall = now.astimezone(start.tzinfo)
     # An UNTIL given as a day, not the UTC time RFC 5545 asks for beside a TZID, reads only on a
     # clock with no zone.
@@ -142,8 +139,6 @@ type _Property = tuple[str, dict[str, str], str]
 
 
 def _event(calendar: str, reader: tzinfo) -> _Event | None:
-    """The first VEVENT of an iCalendar text, with the calendar's METHOD, read by someone in
-    `reader`."""
     properties = _properties(calendar)
     method = next((value for name, _, value in properties if name == "METHOD"), "")
     inside: list[_Property] | None = None
@@ -206,7 +201,6 @@ def _properties(calendar: str) -> list[_Property]:
 
 
 def _split_value(line: str) -> tuple[str, str, str]:
-    """A content line's head and value: at the first colon outside a quoted parameter value."""
     quoted = False
     for at, character in enumerate(line):
         if character == '"':
@@ -217,9 +211,6 @@ def _split_value(line: str) -> tuple[str, str, str]:
 
 
 def _time(params: dict[str, str], value: str, reader: tzinfo) -> date | None:
-    """A DATE or DATE-TIME value: a day; a time in UTC (`Z`), in its TZID's zone, as written with
-    no zone when its TZID names none Atlas knows, or, floating, on the clock of whoever reads it,
-    `reader`."""
     digits = value.strip()
     try:
         if params.get("VALUE", "").upper() == "DATE" or len(digits) == 8:
@@ -244,7 +235,6 @@ def _zone(name: str) -> tzinfo | None:
 
 
 def _duration(value: str) -> timedelta:
-    """An iCalendar DURATION (`PT1H30M`, `P1D`, `P1W`); none when it can't be read."""
     amounts = {"W": 0, "D": 0, "H": 0, "M": 0, "S": 0}
     number = ""
     for character in value.strip().lstrip("+").upper():

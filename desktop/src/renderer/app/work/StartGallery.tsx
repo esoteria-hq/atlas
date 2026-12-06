@@ -26,11 +26,8 @@ import { StarterSearch, filterStarters } from "./StarterSearch";
 import { StarterTile } from "./StarterTile";
 import { ALL_KINDS, allOf, GALLERY_NAME, MORE_KINDS, SECTION, TABS_NAME } from "./work-words";
 
-/** Make's grid: 200 px columns that fill the wide frame (3 at 840, 4 at 1280, 5 at 1440). */
 export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-0";
 
-/** A cover's edge at rest: Make's own (`COVER_AT_REST`, app/make/PieceTile.tsx), which Make's page
- * folder does not export and this pass may not change. */
 export const COVER_AT_REST = "shadow-(--shadow-card)";
 
 /** Past this many listed starters the `Find` field shows and the list is cut. */
@@ -63,29 +60,22 @@ export function StartGallery({
   onChoose,
 }: {
   area: Area;
-  /** The area's listed starters, in gallery order (`orderStarters`). */
   starters: readonly ListedStarter[];
   connectors: readonly Connector[];
-  /** The apps the board already invites the user to connect: no connect tile repeats them. */
   invitedOnBoard?: ReadonlySet<string>;
   documents: readonly DocSummary[];
   /** The user's chats, and every published file: what a start last made (V-R5). */
   chats?: readonly Pick<SessionListEntry, "id" | "starter">[];
   files?: readonly ArtifactView[];
-  /** A start's true subject today (starter-subject.ts). */
   subjectOf?: (starterId: string) => Subject | null;
   pinned: readonly string[];
   isNew: (id: string) => boolean;
-  /** `skill.list` has not answered yet. */
   loading: boolean;
-  /** Atlas can't be reached, or its model is off. */
   waits: boolean;
   /** Across the page in the left column's place (day one), its starts a grid. */
   wide?: boolean;
   onPin: (starter: ListedStarter) => void;
-  /** A whole starter that only reads: start it. */
   onStart: (starter: ListedStarter) => void;
-  /** An unfinished starter, or one that acts in another app: into the box. */
   onChoose: (starter: ListedStarter) => void;
 }) {
   const navigator = useNavigator();

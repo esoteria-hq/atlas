@@ -1,8 +1,4 @@
-"""The machines the broker runs, behind one interface: AWS on the server (`atlas.machines.aws`).
-
-A machine is pending (starting), running, stopping, stopped (asleep), or gone (deleted, or never
-there). Each is created for one profile, with its own private address.
-"""
+"""The machines the broker runs, behind one interface: AWS on the server (`atlas.machines.aws`)."""
 
 from dataclasses import dataclass
 from typing import Literal, Protocol

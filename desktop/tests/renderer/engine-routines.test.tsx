@@ -7,10 +7,8 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
 import { atMidday } from "./midday";
 
-// Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
 
-/** A routine's row under Your routines, found by its name. */
 async function rowNamed(name: string): Promise<HTMLElement> {
   const yours = await screen.findByRole("region", { name: "Your routines" });
   const row = (await within(yours).findByRole("button", { name })).closest("li");
@@ -18,7 +16,6 @@ async function rowNamed(name: string): Promise<HTMLElement> {
   return row;
 }
 
-// Every Screen the window makes: a stuck routine's card makes its own only on Take over.
 const screens = vi.hoisted(() => ({ made: 0 }));
 vi.mock("../../src/renderer/store/screen", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/renderer/store/screen")>();
@@ -604,7 +601,6 @@ it("Try again on a stuck routine asks the engine to fix it, and its card says so
   await railTo(user, "Routines");
   const card = await rowNamed("Pipeline review");
   await user.click(within(card).getByRole("button", { name: "Try again" }));
-  // Fixed, it is a quiet row again (R49): no card, no Stuck line.
   await waitFor(() => expect(within(card).queryByText(/^Stuck:/)).toBeNull());
   expect(screen.queryByText(/^Stuck:/)).toBeNull();
   expect(engine.routines.get("pipeline")?.stuck).toBeNull();
@@ -739,7 +735,6 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  // R49: a routine that ran clean says it to a screen reader, not on the page.
   const card = await screen.findByRole("button", { name: "Weekday unread mail digest" });
   expect(card).toHaveAccessibleDescription(
     /Picks out the unread emails from real people in your Gmail\..*Last run today .* · nothing new/,
@@ -753,14 +748,12 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
   const runs = within(sheet).getByRole("list", { name: "Recent runs" });
   expect(runs).toHaveTextContent("· Nothing new");
   expect(runs).toHaveTextContent("· 3 emails worth a look");
-  // The cut row opens in place, by keyboard as well as by a click.
   const cut = within(runs).getByRole("button", { name: /3 emails worth a look/ });
   expect(cut).toHaveAttribute("aria-expanded", "false");
   cut.focus();
   await user.keyboard("{Enter}");
   expect(cut).toHaveAttribute("aria-expanded", "true");
   expect(within(runs).getByText(found)).toBeVisible();
-  // Only the run waiting on the user has a key, and it opens that card on Needs you.
   const reviews = within(runs).getAllByRole("button", { name: "Review" });
   expect(reviews).toHaveLength(1);
   await user.click(reviews[0] as HTMLElement);

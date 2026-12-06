@@ -1,6 +1,4 @@
-// Files' folders Atlas may not open yet: never asked for by the user's press and no Full Disk
-// Access. A path in one is refused for permission, so the engine says where the user allows it,
-// and the folder itself is never opened.
+// Files' folders Atlas may not open yet.
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +8,6 @@ import { answerer } from "../../src/main/device/asks";
 import { macFiles } from "../../src/main/mac-files/files";
 import { ON_WINDOWS } from "./posix-only";
 
-/** A Mac whose Desktop holds plan.md, which Files has on but Atlas may not open. */
 function lockedMac() {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-home-")));
   mkdirSync(join(home, "Desktop"));

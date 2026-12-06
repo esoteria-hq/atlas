@@ -33,11 +33,10 @@ def test_masking_a_long_text_stays_quick_with_every_value_a_process_keeps_rememb
     for token in tokens:
         remember(token)
     text = "Renew 40 seats for Acme and send the quote by Friday. " * 2000 + tokens[-1]
-    masked = redact_values(text)  # Compiling the matcher is once per change, not per text.
+    masked = redact_values(text)
 
     start = time.perf_counter()
     for _ in range(5):
         redact_values(text)
-    # A flat alternation of 8192 values' forms took tens of seconds a text.
     assert time.perf_counter() - start < 2
     assert masked.endswith("Friday. [REDACTED]")

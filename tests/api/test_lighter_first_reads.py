@@ -1,9 +1,5 @@
 """A desktop may ask the two heaviest first reads for less, as T3 Code caps its first loads and
-reads the rest on open: execution.list for each card's newest exchange of its discussion (the rest
-comes with execution.get when the card opens) and only the follow-ups the card draws, routine.list
-for each run's words once and only the start of a finished run's (the rest comes with
-routine.run_words when its row opens). A desktop that doesn't ask, as 0.1.4 doesn't, gets
-everything it got before."""
+reads the rest on open."""
 
 from contextlib import closing
 from typing import Any
@@ -21,7 +17,6 @@ type Json = dict[str, Any]
 
 @pytest.fixture
 def discussed(rpc: Rpc, clock: MovableClock) -> str:
-    """A result card the user asked Atlas about three times."""
     with closing(connect()) as database, transaction(database):
         task = seed.result_card(database, 0, now=clock().timestamp(), questions=3, steps=1)
     return task.id
@@ -32,7 +27,6 @@ def said(card: Json) -> list[tuple[str, str]]:
 
 
 def asked(number: int) -> list[tuple[str, str]]:
-    """The user's `number`th question about the card and Atlas's answer to it."""
     return [("rep", seed.prose(140, number)), ("atlas", seed.prose(900, number))]
 
 
@@ -73,7 +67,6 @@ def test_a_card_with_no_discussion_lists_nothing_left_out(rpc: Rpc, clock: Movab
 
 @pytest.fixture
 def routine_runs(rpc: Rpc, clock: MovableClock) -> None:
-    """A weekly routine's year of runs, each with a page of words."""
     with closing(connect()) as database:
         seed.routines_year(database, now=clock().timestamp(), count=1)
 
@@ -108,7 +101,6 @@ def test_the_list_carries_the_follow_ups_still_going_and_the_newest(
 
     card = listed(rpc, discussed, discussion="newest", followups="live")
 
-    # What the card draws of them: one still going, and the newest, which Ask Atlas waits on.
     assert [task["id"] for task in card["followups"]] == [going, whole[-1]["id"]]
     assert card["followups_left_out"] == 1
     assert len(rpc.call("execution.get", {"task_id": discussed})["card"]["followups"]) == 3
@@ -122,7 +114,6 @@ def test_a_desktop_that_doesnt_ask_still_lists_every_follow_up(rpc: Rpc, discuss
 
 
 def _runs(rpc: Rpc, **params: object) -> tuple[Json, Json]:
-    """The routine as listed with `params`, and its runs' words by run id."""
     routine = rpc.call("routine.list", params)["routines"][0]
     return routine, routine["run_words"]
 

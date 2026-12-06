@@ -1,4 +1,4 @@
-"""Admin setup binds a protected signing secret to the rep's accepted routine revision."""
+"""Admin setup binds a protected signing secret to the user's accepted routine revision."""
 
 import argparse
 import sqlite3

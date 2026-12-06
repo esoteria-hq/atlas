@@ -1,9 +1,4 @@
-"""Run it now on Atlas's own briefs: the morning brief for today, the pre-meeting brief for the
-next meeting with outside guests coming up (`AHEAD`: someone neither the user, at their company,
-nor a colleague by their Rolodex page), and the write-up written again for the latest recorded
-meeting. With nothing to run on, the answer says so in a sentence, and names the
-calendar's connector when connecting one is what it needs (shown as a Connect card). While the
-brief it would start is still being written, it answers `running` and starts no second one."""
+"""Run it now on Atlas's own briefs: the morning brief, the next pre-meeting brief, the write-up."""
 
 import uuid
 from datetime import datetime, timedelta
@@ -31,7 +26,6 @@ async def run_now(agent: Agent, using: Using, kind: BriefKind) -> RoutineRunResu
     Atlas couldn't read."""
     now = using.clock()
     if kind == "morning":
-        # Today's brief still being written, the scheduled one or an earlier Run now's, is it.
         if await brief_request.going(using, BriefParams(kind="morning")):
             return RoutineRunResult(status="running")
         started = admit(agent, using.database, "morning", now)
@@ -40,7 +34,6 @@ async def run_now(agent: Agent, using: Using, kind: BriefKind) -> RoutineRunResu
         if isinstance(meeting, str):
             connect = calendar_provider(using.database) if meeting == NO_CALENDAR else None
             return RoutineRunResult(status="nothing", said=meeting, connect=connect)
-        # One brief per meeting: one being written is that brief; a written one is replaced.
         newest = briefs.newest_pre(using.database, meeting.id)
         if newest and newest[1]:
             return RoutineRunResult(status="running")
@@ -73,8 +66,6 @@ async def run_now(agent: Agent, using: Using, kind: BriefKind) -> RoutineRunResu
 
 
 async def _next_outside_meeting(using: Using, now: datetime) -> Meeting | str:
-    """The next upcoming meeting with someone outside the rep's company on it, read live from the
-    selected calendar; else the sentence saying why there is none."""
     if calendar.selected(using, None) is None:
         return NO_CALENDAR
     listed = await calendar.listing(

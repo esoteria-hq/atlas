@@ -1,12 +1,5 @@
-"""The user's own words for speech to text, most relevant first. A take hears the names on their
-connected accounts (their own name, their workspace's and company's), then the people in their
-Rolodex most recently in touch first, each followed by their company, then the Rolodex's other
-companies (`UserVocabulary`). A meeting hears its own people instead, each followed by their
-company, then the user's configured keyterms and account names, then its people's colleagues
-(`meeting_words`).
-
-Only names leave it, never an address, a handle or anything a page says. Code alone picks them, no
-model, and the Rolodex's part is kept until the Rolodex's newest commit moves."""
+"""The user's own words for speech to text, most relevant first. Only names leave it, never an
+address, a handle or anything a page says."""
 
 import re
 from collections.abc import Iterable, Mapping
@@ -18,7 +11,6 @@ from atlas.store import db, rolodex_pages
 from atlas.store.connections import list_connections
 from atlas.store.rolodex_page_index import IndexedPage
 
-# An address, a link or a bare domain is not a word anyone says as written.
 _NOT_A_NAME = re.compile(r"[@/]|^[\w-]+(\.[\w-]+)+$")
 
 
@@ -44,14 +36,9 @@ class UserVocabulary:
 
 
 def meeting_words(meeting: Mapping[str, Any]) -> tuple[str, ...]:
-    """The names said in `meeting` (a kept meeting's snapshot), most likely first: its organizer
-    and then its attendees, each by the name on their Rolodex page followed by their company's;
-    the user's configured keyterms and the names on their connected accounts; then the attendees'
-    colleagues, the other people at their companies, last in touch first. An address with no page,
-    or a page Left out, gives no name. Opens the Rolodex once, and never makes its folder.
-
-    The colleagues are there because a name the call says that isn't on the list can be heard as
-    one that is (live, a colleague named Saoirse came out as the attendee Siobhan; ESO-218)."""
+    """The names said in `meeting` (a kept meeting's snapshot), most likely first: its people with
+    their companies, the user's keyterms and account names, then the attendees' colleagues. Opens
+    the Rolodex once, and never makes its folder."""
     attendees = cast(list[object], meeting.get("attendees") or [])
     addresses = [str(meeting.get("organizer") or ""), *(str(each) for each in attendees)]
     with rolodex_pages.one_read():
@@ -68,7 +55,6 @@ def meeting_words(meeting: Mapping[str, Any]) -> tuple[str, ...]:
 
 
 def _attending(addresses: Iterable[str]) -> list[tuple[IndexedPage, str]]:
-    """Each address's person page that isn't Left out, with its company's name ("" for none)."""
     found: list[tuple[IndexedPage, str]] = []
     for address in addresses:
         path = rolodex_pages.page_for_handle(address) if address else None
@@ -123,7 +109,6 @@ def _rolodex_names(pages: list[IndexedPage]) -> tuple[str, ...]:
 
 
 def _distinct(names: Iterable[str]) -> tuple[str, ...]:
-    """Each name once (case aside), in the order first given, without the ones that aren't names."""
     seen: set[str] = set()
     kept: list[str] = []
     for name in names:

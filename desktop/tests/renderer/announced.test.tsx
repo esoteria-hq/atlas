@@ -1,6 +1,5 @@
-// On Windows the helper can't announce and Narrator speaks only what the focused window raises, so
-// main hands its announcements ("Listening", a capsule notice) to the main window, whose assertive
-// region says each once while the window has focus.
+// Main's announcements are said by the main window, since on Windows Narrator hears only the
+// focused window.
 import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

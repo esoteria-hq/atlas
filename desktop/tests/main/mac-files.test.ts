@@ -1,6 +1,4 @@
-// The rep's files on this Mac (Files, mac_files): what files.changed, files.present and files.fetch
-// answer from a home folder made for the test, with Spotlight answering as an index of everything
-// in it would, and Filter 1 deciding what Atlas sees.
+// The user's files on this Mac (Files, mac_files).
 import {
   chmodSync,
   mkdirSync,
@@ -24,27 +22,18 @@ import { macFiles, type Spotlight } from "../../src/main/mac-files/files";
 import type { MacFolder } from "../../src/preload/bridge";
 import { ON_WINDOWS } from "./posix-only";
 
-/** 2026-10-09 15:00 UTC, in Unix seconds. */
 const T = 1_791_558_000;
-/** SHA-256 of "hello". */
 const HELLO = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
 const ICLOUD = "~/Library/Mobile Documents/com~apple~CloudDocs";
-/** What the engine lists at most by default: 20 MB and 250 pages. */
 const LIMITS = { most_bytes: 20 * 1024 * 1024, most_pages: 250 };
 
-/** A Mac's home folder for one test, the folders Files reads in it, and Spotlight over it. */
 class TestMac {
   readonly home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-home-")));
   excludedRoots: string[] = [];
   foldersOn: MacFolder[] = ["desktop", "documents", "downloads", "icloud_drive"];
-  /** macOS gives Atlas Full Disk Access, so the folders may be opened. */
   fullDiskAccess = true;
-  /** Page counts Spotlight knows, by real path. */
   readonly pages = new Map<string, number>();
-  /** Files macOS keeps only in iCloud, by real path. */
   readonly inICloudOnly = new Set<string>();
-  /** When each file arrived in its folder (Spotlight's kMDItemDateAdded), by real path; a file not
-   * here arrived when its contents last changed. */
   readonly added = new Map<string, number>();
   beforePages: (() => void) | null = null;
   afterIndex: ((paths: readonly string[]) => void) | null = null;
@@ -64,8 +53,6 @@ class TestMac {
     }),
   );
 
-  /** `desktopInICloud`: Desktop is kept in iCloud Drive, as macOS's Desktop & Documents Folders
-   * keeps it, and ~/Desktop leads there. */
   constructor({ desktopInICloud = false }: { desktopInICloud?: boolean } = {}) {
     for (const folder of ["Documents", "Downloads", ICLOUD.slice(2)]) {
       mkdirSync(join(this.home, folder), { recursive: true });
@@ -78,7 +65,6 @@ class TestMac {
     }
   }
 
-  /** `path` as the rep sees it (`~/…`), on this Mac. */
   at(path: string): string {
     return join(this.home, path.slice(2));
   }
@@ -135,7 +121,6 @@ class TestMac {
   }
 }
 
-/** Every file under `folder`, as an index of all of it would hold. */
 function everyFile(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile())
@@ -575,7 +560,6 @@ describe.skipIf(ON_WINDOWS)("sending a file", () => {
     mac.put("~/Downloads/partners.csv", "hello");
     mac.put(`${ICLOUD}/deck.pptx`, "hello");
     mac.inICloudOnly.add(realpathSync(mac.at(`${ICLOUD}/deck.pptx`)));
-    // Opening it would fail, so a refusal for it says it was never opened.
     chmodSync(mac.at(`${ICLOUD}/deck.pptx`), 0o000);
     mac.foldersOn = ["desktop", "documents", "icloud_drive"];
 

@@ -1,6 +1,5 @@
 """Which internet addresses are public: the only ones the feed reader and the browsing proxy's
-Cloud route connect to, so neither reaches instance metadata, a private network or loopback.
-`tests/public_addresses.json` holds the examples this and the desktop's Mac route both pass."""
+Cloud route connect to, so neither reaches instance metadata, a private network or loopback."""
 
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network
 

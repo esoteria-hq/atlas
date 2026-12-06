@@ -1,9 +1,5 @@
 """The weekly Lessons review
-(docs/adr/2026-11-19-lessons-are-atlass-own-file-under-the-users-preferences.md): once a week
-Atlas reads the Cards log of the last 28 days, LESSONS.md, the user's Preferences and Standing
-checks and the lines they removed, and one model call answers with line edits. Code keeps an edit
-only on enough cards the user saw, computes each line's record itself, lapses a line with no fresh
-evidence, and says what changed in one line on What Atlas did."""
+(docs/adr/2026-11-19-lessons-are-atlass-own-file-under-the-users-preferences.md)."""
 
 import json
 import logging
@@ -57,15 +53,12 @@ def runs_ended() -> int:
 
 
 def reviewed(request: pytest.FixtureRequest) -> Rpc:
-    """The engine started over what the test seeded, and its first look, a review, ended. Seeded
-    first, so no work of the engine's takes up a Wake-up half made."""
     rpc: Rpc = request.getfixturevalue("rpc")
     wait_until(lambda: runs_ended() >= 1, "the review's first look")
     return rpc
 
 
 def review_again(clock: MovableClock) -> None:
-    """The review's job made due, as `atlas lessons review` makes it, and its run ended."""
     before = runs_ended()
     clock.now += timedelta(minutes=1)
     with closing(connect()) as database:
@@ -83,8 +76,6 @@ def material(fake_openai: FakeOpenAI) -> Json:
 
 
 def left_alone(clock: MovableClock, threads: list[str], days: list[float]) -> list[str]:
-    """A reply drafted on each of `threads`, `days[i]` days before now, seen an hour after it came
-    and left waiting; their card ids."""
     now = clock.now.timestamp()
     cards: list[str] = []
     for thread, ago in zip(threads, days, strict=True):
@@ -96,7 +87,6 @@ def left_alone(clock: MovableClock, threads: list[str], days: list[float]) -> li
 
 
 def learned(edits: list[lessons.Edit], at: datetime) -> None:
-    """Lines an earlier review added at `at`, in a run of its job that ended well."""
     lessons.edit(edits, by="review", now=at, forgotten=lambda _: False)
     with closing(connect()) as database, transaction(database):
         database.execute(
@@ -130,8 +120,6 @@ def log_records() -> list[Json]:
 
 
 def status_lines(rpc: Rpc, clock: MovableClock) -> list[Json]:
-    """What Atlas did's lines saying what this week's review changed: learned, never an action.
-    An earlier review the test seeded has its own line, days before."""
     return [
         record
         for record in rpc.call("trail.list")["records"]
@@ -289,7 +277,6 @@ def _removed_before(clock: MovableClock) -> list[str]:
 
 
 def _undone_before(clock: MovableClock) -> list[str]:
-    """The review added the line and the user pressed Undo on it in This week."""
     left_alone(clock, ["ci-1", "ci-2", "ci-3", "ci-4", "ci-5"], [5, 4, 3, 2, 1])
     now = clock.now
     old = Evidence(date(2026, 9, 1), now.date(), 4, 0, 0, ("old-1",))
@@ -302,7 +289,6 @@ def _undone_before(clock: MovableClock) -> list[str]:
 
 
 def _corrected_before(clock: MovableClock) -> list[str]:
-    """The user corrected the line's words; the review's original words are theirs no more."""
     left_alone(clock, ["ci-1", "ci-2", "ci-3", "ci-4", "ci-5"], [5, 4, 3, 2, 1])
     now = clock.now
     old = Evidence(date(2026, 9, 1), now.date(), 4, 0, 0, ("old-1",))

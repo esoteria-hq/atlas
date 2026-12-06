@@ -1,5 +1,4 @@
-// A key reads the way this computer's keyboard prints it: a Mac's glyphs on a Mac, the PC's words
-// (Ctrl, Alt, Win) on Windows and on Linux, which has PC keyboards too.
+// A key reads the way this computer's keyboard prints it.
 import { describe, expect, it } from "vitest";
 import { pasteKeyFor } from "../../src/main/dictate/deliver";
 import { DEFAULT_KEYS, keyHintOf, keyNameFor, refusal } from "../../src/shared/keys";

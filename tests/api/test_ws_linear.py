@@ -1,4 +1,4 @@
-"""Linear account lifecycle and issue access through the rep's sign-in and chat interfaces."""
+"""Linear account lifecycle and issue access through the user's sign-in and chat interfaces."""
 
 import json
 from collections.abc import Iterator
@@ -319,8 +319,6 @@ def test_graphql_errors_are_failures_and_bad_links_never_leave_atlas(
 def test_a_linear_refusal_says_linears_own_reason(
     rpc: Rpc, browser: TestClient, linear: Linear, fake_openai: FakeOpenAI
 ) -> None:
-    # Live 2026-10-21 "not in this workspace" and a mistyped cursor both read "Linear refused the
-    # GraphQL request.", so Atlas couldn't tell the wrong workspace from its own mistake.
     account = connect(rpc, browser)
     linear.error = True
 
@@ -362,14 +360,11 @@ def test_find_issues_returns_source_and_bounded_cursor(
 def test_find_takes_a_kind_named_in_the_singular(
     rpc: Rpc, browser: TestClient, linear: Linear, fake_openai: FakeOpenAI
 ) -> None:
-    """A round asked for kind "issue" eight times and every call failed until the loop guard
-    paused it; one issue or many, the kind is the same."""
     account = connect(rpc, browser)
     result = run_tool(
         fake_openai, rpc, "SearchLinear", {"connection": account, "kind": "issue", "query": "Pilot"}
     )
     assert result["items"][0]["identifier"] == "ENG-42"
-    # Found in the catalog, the call is checked against the schema first, which takes it too.
     through_catalog = run_tool(
         fake_openai,
         rpc,
@@ -720,7 +715,6 @@ def test_a_linear_issue_needing_approval_waits_for_its_exact_card(
     card = card_of(events)
     assert card["kind"] == "tool.action"
     assert card["yes_word"] == "Allow"
-    # Named by the issue it makes, as What Atlas did lists it once it went.
     assert card["summary"] == "Make a Linear issue: Security review"
     assert card["tool_action"]["lines"] == [
         {"label": "Title", "value": "Security review", "before": None},
@@ -729,7 +723,6 @@ def test_a_linear_issue_needing_approval_waits_for_its_exact_card(
     decide(rpc, card, "approve")
     created = updates_until_settled(rpc)[-1]
     assert created["status"] == "sent"
-    # The card opens the issue it made in Linear.
     assert (created["link"], created["link_app"]) == (
         "https://linear.app/acme/issue/ENG-43",
         "Linear",
@@ -741,7 +734,6 @@ def test_a_linear_issue_needing_approval_waits_for_its_exact_card(
         and json.loads(r.content).get("query", "").startswith("mutation")
     ]
     assert len(mutations) == 1
-    # The exact stored call ran: its team by id, never by the name the card read it as.
     assert json.loads(mutations[0].content)["variables"]["input"]["teamId"] == team
 
 
@@ -777,7 +769,6 @@ def test_a_comment_card_kept_for_the_reps_yes_names_its_issue(
     from tests.fakes.fake_openai import ToolCall
     from tests.fakes.reviewer import hold_what_reaches_people
 
-    # Auto Review holds a comment nobody asked for on its card.
     hold_what_reaches_people(fake_openai)
 
     account = connect(rpc, browser)
@@ -789,7 +780,6 @@ def test_a_comment_card_kept_for_the_reps_yes_names_its_issue(
         "fields": {"issueId": issue, "body": "Kickoff booked with Priya."},
     }
     fake_openai.reply(ToolCall("CreateLinearComment", args))
-    # The user asked for it, and the comment keeps its card because it speaks to other people.
     fake_openai.reply("The comment waits for your yes.")
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Note the kickoff on the pilot issue in Linear"))

@@ -1,4 +1,4 @@
-"""The Slack Web API methods a message goes out with, as the rep: opening a DM or group DM to post
+"""The Slack Web API methods a message goes out with, as the user: opening a DM or group DM to post
 in, `chat.postMessage` (in a thread when it is a reply) and `chat.getPermalink`; and what changes
 after: `chat.update` and `chat.delete` of a message, `reactions.add` and `reactions.remove`, and
 `users.profile.set` for the user's status. Each goes through `slack.call`, so Slack's refusals
@@ -15,9 +15,9 @@ from atlas.integrations.slack import call
 
 
 async def open_conversation(http: httpx.AsyncClient, token: str, member_ids: Sequence[str]) -> str:
-    """The id of the rep's DM with one member, or group DM with several (Slack takes up to 8
-    besides the rep): the one they have, or a new one. Called only for an approved card, since
-    a new one is made in the rep's Slack whether or not anything is posted in it."""
+    """The id of the user's DM with one member, or group DM with several (Slack takes up to 8
+    besides the user): the one they have, or a new one. Called only for an approved card, since
+    a new one is made in the user's Slack whether or not anything is posted in it."""
     answer = await call(http, token, "conversations.open", users=",".join(member_ids))
     return str(json_object(answer.get("channel")).get("id", ""))
 
@@ -25,7 +25,7 @@ async def open_conversation(http: httpx.AsyncClient, token: str, member_ids: Seq
 async def post(
     http: httpx.AsyncClient, token: str, channel_id: str, text: str, *, thread_ts: str | None
 ) -> str:
-    """Post `text` (Slack's markup) in the conversation as the rep, as a reply in the thread at
+    """Post `text` (Slack's markup) in the conversation as the user, as a reply in the thread at
     `thread_ts` when given: the posted message's ts. Raises ProviderError when Slack refuses it,
     httpx errors when it doesn't answer (it may have posted)."""
     threaded = {"thread_ts": thread_ts} if thread_ts else {}
@@ -63,7 +63,7 @@ async def react(
 async def set_status(
     http: httpx.AsyncClient, token: str, text: str, emoji: str, *, expiration: int
 ) -> None:
-    """Set the rep's status to `text` and `emoji` (`:palm_tree:`) until `expiration` (a Unix
+    """Set the user's status to `text` and `emoji` (`:palm_tree:`) until `expiration` (a Unix
     time; 0 for no end); all empty clears it. Raises ProviderError."""
     profile = {"status_text": text, "status_emoji": emoji, "status_expiration": expiration}
     await call(http, token, "users.profile.set", profile=json.dumps(profile))

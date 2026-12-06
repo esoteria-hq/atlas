@@ -1,8 +1,4 @@
-"""Memory never repeats a detail the user's Vault holds, whichever way a line gets in: the memory
-upkeep leaves one out and learns the rest; while the Vault can't be opened it keeps nothing and
-asks the model nothing, and learns the same words once it opens; Keep on a heard line, Undo and
-the user's own new line or edit are refused, saying why (.scratch/atlas-memory/issues/20;
-docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
+"""Memory never repeats a detail the user's Vault holds, whichever way a line gets in."""
 
 import base64
 import json
@@ -56,7 +52,6 @@ def vault_key(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def _refusal(rpc: Rpc, method: str, params: dict[str, Any]) -> str:
-    """What memory said refusing the change."""
     with pytest.raises(RpcError) as refused:
         rpc.call(method, params)
     assert refused.value.code == RpcErrorCode.MEMORY_REFUSED
@@ -64,8 +59,6 @@ def _refusal(rpc: Rpc, method: str, params: dict[str, Any]) -> str:
 
 
 def _mom_said_and_learned(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    """The user tells Atlas Mom's number, and the upkeep answers two learnings: the number, and
-    where it is."""
     chat = rpc.call("session.create")["session_id"]
     user_says(fake_openai, rpc, chat, SAID)
     fake_openai.reply(
@@ -125,7 +118,6 @@ def test_the_upkeep_leaves_no_rolodex_note_holding_a_vault_detail(
 
 
 def _about_mom(said: str, words: str, line: str) -> dict[str, Any]:
-    """A learning about Mom resting on `words` of the user's message `said`."""
     learned = answered_learning(
         words, line, kind="about_someone_else", section="facts", in_message=said
     )

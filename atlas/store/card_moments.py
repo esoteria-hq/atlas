@@ -1,7 +1,5 @@
-"""A card's own moment (.scratch/card-lifecycle/spec.md, "A card's end time"): the run that makes
-a card of Atlas's own work may say it is useful only until then, with why ("before Kush's 3 pm
-call"). Kept as given; `card_expiry` ends the card at the earliest of it, its Open item's deadline
-and the end of the user's working day, so it can only make a card leave sooner."""
+"""A card's own moment: the run that makes a card of Atlas's own work may say it is useful only
+until then, with why ("before Kush's 3 pm call")."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -14,8 +12,7 @@ class Moment:
 
 
 def keep(database: sqlite3.Connection, task_id: str, at: float | None, why: str = "") -> None:
-    """The card is useful until `at` from now on, for `why`; None takes its moment off, as a card
-    written again without one has none."""
+    """The card is useful until `at` from now on, for `why`; None takes its moment off."""
     if at is None:
         database.execute("DELETE FROM card_useful_until WHERE task_id=?", (task_id,))
         return

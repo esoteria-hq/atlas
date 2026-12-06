@@ -1,13 +1,9 @@
 """Every /ws method that changes something carries a request key, so a repeat never runs twice
-(docs/adr/2026-11-09-one-request-key-per-user-intent.md): its params extend `Keyed`, or it is one
-of the few that carry an id of their own, recorded with what they change. A method that only reads
-is named here."""
+(docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
 
 from atlas.api.contracts.registry import METHODS
 from atlas.api.contracts.request_keys import Keyed
 
-# Methods that change nothing: what they answer is read, or a ticket, a challenge or a cached
-# rendering made for the asking.
 READS = frozenset(
     {
         "approval.card_file",
@@ -40,10 +36,8 @@ READS = frozenset(
         "canvas.image",
         "canvas.refresh",
         "coding_job.list",
-        # The card's Open: the job's work read where it runs, never claiming its task.
         "coding_job.work",
         "compose.app_act",
-        # Wakes the cloud computer ahead, as opening the Screen may, and changes nothing else.
         "computer.presence",
         "connect_card.list",
         "connection.list",
@@ -145,16 +139,11 @@ READS = frozenset(
     }
 )
 
-# Methods that change only a lease, so a repeat gets what the first would have once the lease
-# ends, and nothing is done twice: a key would write a row on each of the desktop's polls.
 LEASES = frozenset({"notification.claim"})
 
-# Methods that change something under an id of their own, recorded in the same transaction as the
-# change, which the general request key would only repeat: the field that carries it.
 OWN_KEYS = {
     "prompt.submit": "client_message_id",
     "approval.decide": "decision_id",
-    # A card group's press: each card's decision is recorded under it and the card's id.
     "approval.decide_all": "decision_id",
     "calendar.create": "request_id",
     "recording.register": "recording_id",

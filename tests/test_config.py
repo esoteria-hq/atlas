@@ -1,6 +1,5 @@
-"""The LLM wiki's settings in the profile's config.yaml, each with its default, and its effort in
-models.yaml; the long-task guards' numbers under execution:; and config.yaml parsed again only
-once it changes."""
+"""The LLM wiki's settings, the long-task guards' numbers, and config.yaml parsed again only once
+it changes."""
 
 import getpass
 import os
@@ -67,7 +66,6 @@ def test_a_config_from_before_rounds_still_loads_and_its_end_of_day_hour_does_no
     "section,key", [("rolodex", "ai_concurrency"), ("llm_wiki", "concurrency")]
 )
 def _settled_config(text: str) -> None:
-    """config.yaml holding `text`, last written a minute ago, as a profile's usually was."""
     file = paths.config_file()
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(text)
@@ -77,7 +75,6 @@ def _settled_config(text: str) -> None:
 
 @pytest.fixture
 def parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Each text config parses as YAML, in order."""
     parsed: list[str] = []
     parse = yaml.safe_load
 
@@ -119,9 +116,7 @@ def test_a_same_size_rewrite_in_place_that_keeps_the_old_time_is_still_read() ->
 
 
 def test_a_setting_that_would_leave_config_yaml_unreadable_is_never_written() -> None:
-    # Live 2026-11-13 (verify run 2026-11-13-05-25-28-90): a U+FFFF typed into Settings › Name
-    # was written into config.yaml as typed. YAML refuses that character, so every read of the
-    # settings after it failed, and every request with them ("Atlas hit an internal error").
+    # YAML refuses U+FFFF, so a name typed with one must not reach config.yaml as typed.
     config.save_rep_name("Dana")
     before = paths.config_file().read_text()
 
@@ -161,8 +156,6 @@ def test_the_rolodexs_readings_have_their_time_and_limits_and_refuse_bad_ones() 
 def test_a_server_profile_is_named_as_its_units_name_it_not_by_its_linux_user(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The server runs profile dana as Linux user atlas-dana, with ATLAS_HOME <homes>/dana/.atlas
-    # and `--profile dana` (infra/server/systemd/atlas-serve@.service); config.yaml names none.
     homes = tmp_path / "profiles"
     monkeypatch.setattr(paths, "PROFILE_HOMES", homes)
     monkeypatch.setenv("ATLAS_HOME", str(homes / "dana" / ".atlas"))
@@ -201,8 +194,6 @@ def test_an_atlas_no_gateway_serves_is_self_hosted(monkeypatch: pytest.MonkeyPat
 def test_the_engine_is_named_as_atlas_serve_profile_names_it_wherever_its_home_is(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A share link names the profile the gateway routes to: the engine's `--profile` (live
-    # 2026-11-07, a website run's link named the Mac's user and opened "This link expired").
     monkeypatch.setattr(config_profile, "_served_as", None)
     paths.config_file().parent.mkdir(parents=True, exist_ok=True)
     paths.config_file().write_text("profile: from-config\n")
@@ -213,8 +204,6 @@ def test_the_engine_is_named_as_atlas_serve_profile_names_it_wherever_its_home_i
 
 
 def test_hacker_news_is_on_until_the_user_switches_it_off() -> None:
-    # Search tools that need no account (weather, places, flights) have no user switch; Hacker
-    # News needs no account either.
     assert config.public_research_enabled("hacker_news")
     assert not config.public_research_enabled("polymarket")
 

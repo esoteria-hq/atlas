@@ -1,7 +1,4 @@
-"""Putting a prospect list into a paused Instantly campaign from chat: `CreateInstantlyCampaign`
-makes a campaign named "Atlas: …" with the sequence Atlas wrote, the rep's sending accounts,
-stop-on-reply from config and a stated schedule, then adds the list's kept people with an email,
-1,000 a call, skipping anyone already in the workspace. Nothing is ever activated."""
+"""Putting a prospect list into a paused Instantly campaign from chat."""
 
 from contextlib import closing
 from pathlib import Path
@@ -37,7 +34,6 @@ SEQUENCE = [
 
 @pytest.fixture
 def acme(fake_instantly: FakeInstantly, rpc: Rpc) -> FakeInstantly:
-    """Priya's Instantly workspace, Acme Outbound, with two sending accounts, connected."""
     fake_instantly.add_workspace("ws-acme", "Acme Outbound", key=ACME_KEY)
     fake_instantly.add_account("ws-acme", "priya@acme-mail.com")
     fake_instantly.add_account("ws-acme", "priya@acme-outreach.com")
@@ -53,7 +49,6 @@ def person(
 
 
 def a_list(*people: Prospect, name: str = LIST) -> str:
-    """A prospect list holding `people`, every row kept; its id."""
     with closing(connect()) as database:
         made = make_list(
             database,
@@ -79,7 +74,6 @@ def draft(fake_openai: FakeOpenAI, rpc: Rpc, **arguments: Any) -> tuple[Json, Js
 
 
 def drafted_for_anna_and_lena(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[Json, Json]:
-    """The rep, in Berlin, drafts a campaign for a list of Anna Weber and Lena Vogt (no title)."""
     config.save_rep_timezone("Europe/Berlin")
     a_list(
         person("Anna Weber", "Werk 1 GmbH", "anna@werk1.de"),
@@ -427,7 +421,6 @@ def test_the_create_campaign_card_shows_the_resolved_defaults_sequence_and_every
     assert lines["People"] == "anna@werk1.de"
     assert card["yes_word"] == "Allow"
     assert not [request for request in acme.requests if request.method == "POST"]
-    # Made paused, it says nothing is sent until the Launch card (.scratch/small-decisions/spec.md).
     assert card["risk"] == SETS_UP_A_CAMPAIGN
 
 

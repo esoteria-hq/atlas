@@ -1,7 +1,5 @@
-"""The two skills Atlas wrote itself (.scratch/skills-upgrade/spec.md, "Written by Atlas"):
-`about-atlas`, which answers what Atlas is and does, and `payment-check`, which every invoice goes
-through before Atlas recommends paying it. Both load by name in a real run; what the model
-receives is the skill's text."""
+"""The two skills Atlas wrote itself: `about-atlas`, which answers what Atlas is and does, and
+`payment-check`, which every invoice goes through before Atlas recommends paying it."""
 
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import run_tool

@@ -1,4 +1,4 @@
-"""The Slack Web API methods chat reads with, as the rep: search, people, channels, the rep's DMs
+"""The Slack Web API methods chat reads with, as the user: search, people, channels, the user's DMs
 and group DMs (listed, never opened) and one conversation's messages, their answers read into plain
 types; and Slack's message links, read and made. Each method goes through `slack.call`, so Slack's
 refusals arrive as ProviderError."""
@@ -39,7 +39,7 @@ class SlackPerson:
     timezone: str
     deleted: bool
     bot: bool
-    # The id of the workspace they belong to: another company's for someone the rep reaches
+    # The id of the workspace they belong to: another company's for someone the user reaches
     # through a shared channel; empty when Slack didn't say.
     team: str = ""
 
@@ -58,7 +58,7 @@ class SlackChannel:
     # How many people are in it, when Slack said.
     members: int | None = None
     archived: bool = False
-    # Whether the rep is in it (Slack's `is_member`); None when Slack didn't say, as for a DM.
+    # Whether the user is in it (Slack's `is_member`); None when Slack didn't say, as for a DM.
     member: bool | None = None
 
 
@@ -159,7 +159,7 @@ def permalink(address: str, channel_id: str, ts: str, thread_ts: str | None) -> 
 
 async def search(http: httpx.AsyncClient, token: str, query: str, *, count: int) -> SearchPage:
     """The newest `count` messages (at most 100) Slack's search finds for `query`, which may hold
-    Slack's modifiers (`from:`, `in:`, `after:`, `before:`), in everything the rep can see."""
+    Slack's modifiers (`from:`, `in:`, `after:`, `before:`), in everything the user can see."""
     answer = await call(
         http,
         token,
@@ -189,7 +189,7 @@ async def person_by_email(http: httpx.AsyncClient, token: str, email: str) -> Sl
 
 async def channel(http: httpx.AsyncClient, token: str, channel_id: str) -> SlackChannel:
     """The channel, with how many people are in it. Raises ProviderError (`not_found` for one
-    that isn't there or the rep can't see)."""
+    that isn't there or the user can't see)."""
     answer = await call(
         http, token, "conversations.info", channel=channel_id, include_num_members="true"
     )
@@ -210,7 +210,7 @@ async def people(
 async def channels(
     http: httpx.AsyncClient, token: str, *, cursor: str, archived: bool = False
 ) -> tuple[list[SlackChannel], str]:
-    """One page of the workspace's channels the rep can see, public and private, archived ones
+    """One page of the workspace's channels the user can see, public and private, archived ones
     only when `archived`, from `cursor` (empty for the first), and the cursor of the next page
     (empty after the last)."""
     paging = {"cursor": cursor} if cursor else {}
@@ -230,9 +230,9 @@ async def channels(
 async def direct_messages(
     http: httpx.AsyncClient, token: str, *, cursor: str, group: bool
 ) -> tuple[list[SlackChannel], str]:
-    """One page of the rep's DMs (each named by the other person's member id), or with `group`
+    """One page of the user's DMs (each named by the other person's member id), or with `group`
     their group DMs, from `cursor` (empty for the first), and the cursor of the next page (empty
-    after the last). Only those the rep has: listing opens none."""
+    after the last). Only those the user has: listing opens none."""
     paging = {"cursor": cursor} if cursor else {}
     answer = await call(
         http,
@@ -317,7 +317,6 @@ def _next(answer: dict[str, Any]) -> str:
 
 
 def _paging(cursor: str, after: datetime | None, before: datetime | None) -> dict[str, str]:
-    """History's and replies' cursor and time range, as Slack takes them."""
     paging = {"cursor": cursor} if cursor else {}
     if after is not None:
         paging["oldest"] = f"{after.timestamp():.6f}"

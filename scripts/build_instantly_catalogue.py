@@ -1,7 +1,6 @@
 """Builds atlas/integrations/catalogues/instantly.json from Instantly's published OpenAPI
-description of its API v2: the methods `SearchInstantlyMethods` and `RunInstantlyMethod` offer
-(old Atlas's 66, each checked against the published paths), and every method Atlas refuses by
-name (`atlas.integrations.instantly_catalogue.refusal`), with whether each only reads.
+description of its API v2: the methods `SearchInstantlyMethods` and `RunInstantlyMethod` offer, and
+every method Atlas refuses by name, with whether each only reads.
 
 Run by hand when Instantly's API changes (`uv run python scripts/build_instantly_catalogue.py`),
 and commit the result: Atlas never fetches it at runtime.
@@ -26,9 +25,7 @@ SOURCE = "https://api.instantly.ai/openapi/api_v2.json"
 OUT = CATALOGUES / "instantly.json"
 PREFIX = "/api/v2"
 
-# The methods Atlas offers, as old Atlas chose them (packages/tools/src/instantly_catalog.ts,
-# 2026-09-28): every read a rep can use and the changes a campaign needs. Paths under API v2;
-# a path parameter's name doesn't matter.
+# The methods Atlas offers: every read a user can use and the changes a campaign needs.
 OFFERED: list[tuple[str, str]] = [
     ("GET", "/campaigns"),
     ("GET", "/campaigns/{id}"),
@@ -101,7 +98,7 @@ _ABOUT, _FIELD = 300, 100
 _METHODS = ("get", "post", "patch", "put", "delete")
 # The scopes a method needs, as its description lists them: `campaigns:read`, `all:update`.
 _SCOPE = re.compile(r"`([a-z_]+):([a-z_]+)`")
-# Words a rep would use for what a method does, which its summary doesn't say.
+# Words a user would use for what a method does, which its summary doesn't say.
 HINTS: dict[str, str] = {
     "listAccount": "sending accounts mailboxes inboxes email accounts",
     "getCampaignAnalytics": "how is a campaign doing numbers stats sent opened replied bounced",
@@ -145,13 +142,10 @@ def main() -> None:
 
 
 def _shape(path: str) -> str:
-    """The path with each parameter's name left out: /accounts/{id} is /accounts/{email}."""
     return re.sub(r"\{[^}]+\}", "{}", path)
 
 
 def _reads(method: str, operation: Json) -> bool:
-    """Whether the method only reads: a scope it accepts is a read scope (a POST such as
-    /leads/list can be); without scopes, a GET."""
     scopes = _SCOPE.findall(str(operation.get("description", "")))
     return any(kind == "read" for _, kind in scopes) if scopes else method == "get"
 
@@ -187,13 +181,11 @@ def _operation(path: str, http_method: str, operation: Json, reads: bool, schema
 
 
 def _about(operation: Json) -> str:
-    """The summary, then the description's first paragraph that isn't about scopes or limits."""
     summary, description = str(operation.get("summary", "")), operation.get("description", "")
     return about_text(summary, description, skip=("Requires", "**Rate Limit"), limit=_ABOUT)
 
 
 def _body(operation: Json, schemas: Json) -> Json:
-    """One level of the request body: each field's type and what it is."""
     content = operation.get("requestBody", {}).get("content", {}).get("application/json", {})
     schema: Json = content.get("schema", {})
     if "$ref" in schema:

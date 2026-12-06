@@ -1,5 +1,4 @@
-// The pages the engine follows (pages.changed): their reads are read again only when the engine
-// names their page, never on a timer or because their page opened
+// The pages the engine follows (pages.changed), read again only when the engine names them
 // (docs/adr/2026-11-10-the-engine-tells-the-desktop-what-changed.md).
 import type { Query, QueryClient } from "@tanstack/react-query";
 import type { ChangedPage } from "../../contract/generated";
@@ -7,7 +6,6 @@ import type { EngineClient } from "../../shared/engine-client";
 import { kept } from "./page-copy";
 import { invalidateHere, readAgainOneAtATime } from "./read-again";
 
-/** The pages the engine has said, on this connection, that it follows. */
 const following = new Set<ChangedPage>();
 
 /** Spread into a read of what `page` shows (or every page of a list, for a read that rests on

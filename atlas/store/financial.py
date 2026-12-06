@@ -1,8 +1,4 @@
-"""Durable prepared-card research requests and canonical, deduplicated financial benefits.
-
-No model or network calls live here. Authored revisions enter through database triggers; checked
-findings replace only the revision they researched. Money remains in integer minor units.
-"""
+"""Durable prepared-card research requests and canonical, deduplicated financial benefits."""
 
 import json
 import sqlite3
@@ -34,8 +30,8 @@ def request(database: sqlite3.Connection, key: str) -> dict[str, Any] | None:
 
 
 def due(database: sqlite3.Connection, now: float) -> list[dict[str, Any]]:
-    """Up to four requests whose research can start now. A card still being prepared holds no
-    slot and is due on the first look after its preparation ends, whatever the clock says."""
+    """Up to four requests whose research can start now; a card still being prepared holds no slot
+    and is due on the first look after its preparation ends."""
     rows = database.execute(
         "SELECT card_key,kind,card_id FROM financial_cards "
         f"WHERE state IN {FINANCIAL_CARDS.sql('due')} AND retry_at<=? ORDER BY updated_at,card_key",
@@ -51,8 +47,7 @@ def due(database: sqlite3.Connection, now: float) -> list[dict[str, Any]]:
 
 
 def _waits_for_coordinator(database: sqlite3.Connection, kind: str, card_id: str) -> bool:
-    """A card of background work the Coordinator hasn't shown: valued only once it is, never
-    when it drops it (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
+    """Valued once shown (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md)."""
     from atlas.store import coordinator_reports
 
     if kind == "approval":
@@ -61,9 +56,6 @@ def _waits_for_coordinator(database: sqlite3.Connection, kind: str, card_id: str
 
 
 def _preparing(database: sqlite3.Connection, kind: str, card_id: str) -> bool:
-    """An approval card whose preparing step is still running, a requested receipt not; or an
-    Atlas card not yet shown, whose money is worked out only once the user sees it
-    (.scratch/proactivity/spec.md, the money label)."""
     if kind == "execution":
         shown = database.execute(
             "SELECT visible FROM execution_cards WHERE task_id=?", (card_id,)
@@ -80,8 +72,8 @@ def _preparing(database: sqlite3.Connection, kind: str, card_id: str) -> bool:
 
 
 def start(database: sqlite3.Connection, key: str, revision: int, session: str, now: float) -> bool:
-    """Atomically claim a current pending revision; stopped/internal work cannot be claimed, but a
-    requested action Home has shown as a Result can (`results_shown`)."""
+    """Atomically claim a current pending revision; stopped or internal work can't be claimed, but a
+    requested action Home has shown as a Result can."""
     with transaction(database):
         found = request(database, key)
         if (
@@ -93,7 +85,6 @@ def start(database: sqlite3.Connection, key: str, revision: int, session: str, n
                 "SELECT shown_at FROM requested_actions WHERE action_id=?", (found["card_id"],)
             ).fetchone()
             if receipt is None:
-                # A card still being prepared stays pending, due again once its preparation ends.
                 return False
             if receipt[0] is None:
                 database.execute(
@@ -117,8 +108,7 @@ def start(database: sqlite3.Connection, key: str, revision: int, session: str, n
 
 
 def never_shown(database: sqlite3.Connection, card_id: str) -> None:
-    """An approval card no list will ever show (the record of a skill the review saved itself):
-    its money check, queued as it was made, is set aside as an unshown requested action's is."""
+    """For an approval card no list will ever show: its queued money check is set aside."""
     with transaction(database):
         database.execute(
             "UPDATE financial_cards SET state='ignored',eligible=0"
@@ -128,9 +118,8 @@ def never_shown(database: sqlite3.Connection, card_id: str) -> None:
 
 
 def results_shown(database: sqlite3.Connection, card_ids: list[str], now: float) -> None:
-    """Home showed these requested actions as Results: each one's money research is due like a
-    shown card's, through the same queue (`due`), once; showing one again changes nothing
-    (docs/adr/2026-11-01-the-money-label-runs-only-on-shown-cards.md, amended)."""
+    """Each requested action Home showed as a Result is due for money research once; showing one
+    again changes nothing (docs/adr/2026-11-01-the-money-label-runs-only-on-shown-cards.md)."""
     if not card_ids:
         return
     with transaction(database):
@@ -139,7 +128,6 @@ def results_shown(database: sqlite3.Connection, card_ids: list[str], now: float)
             f"AND action_id IN ({_marks(card_ids)})",
             (now, *card_ids),
         )
-        # Set aside while nobody saw it; the queue picks it up from here.
         database.execute(
             f"UPDATE financial_cards SET state='pending',eligible=1,retry_at=0,updated_at=? "
             f"WHERE kind='approval' AND state='ignored' AND card_id IN ({_marks(card_ids)})",
@@ -197,7 +185,6 @@ def submit(database: sqlite3.Connection, session: str, assessment: Assessment, n
             raise ValueError(
                 "A newer finding changed this financial benefit; research the current version."
             )
-        # The user's figure goes with the card to the benefit research finds it is part of.
         financial_corrections.carry(database, key, before, outcome, identity)
         assessment = financial_corrections.preserve(database, outcome, assessment)
         if prior and assessment.amount and prior[1] not in (None, assessment.amount.currency):
@@ -261,8 +248,6 @@ def submit(database: sqlite3.Connection, session: str, assessment: Assessment, n
 def _refused_on_its_card(
     database: sqlite3.Connection, key: str, assessment: Assessment
 ) -> str | None:
-    """Why `assessment` can't stand on the approval card `key` names (a payment's tag,
-    `payment_tags.refusal`); None when it can, and for an Atlas card."""
     found = database.execute(
         "SELECT a.kind,a.payload FROM financial_cards f JOIN approvals a ON a.id=f.card_id "
         "WHERE f.card_key=? AND f.kind='approval'",
@@ -272,7 +257,6 @@ def _refused_on_its_card(
 
 
 def submitted(database: sqlite3.Connection, session: str) -> bool:
-    """Whether this research session's findings were recorded (`submit` committed)."""
     return (
         database.execute(
             "SELECT 1 FROM financial_assessments WHERE session_id=? LIMIT 1", (session,)
@@ -282,7 +266,6 @@ def submitted(database: sqlite3.Connection, session: str) -> bool:
 
 
 def _reassessing_its_own(card: dict[str, Any] | None, outcome: str, revision: int) -> None:
-    """A benefit changes category only when its own card's goal was reassessed."""
     if not (
         card
         and card["outcome_id"] == outcome
@@ -297,9 +280,6 @@ def _reassessing_its_own(card: dict[str, Any] | None, outcome: str, revision: in
 def _shared_figure(
     database: sqlite3.Connection, key: str, outcome: str, category: str
 ) -> AmountInputs | None:
-    """The figure another card's research found for this benefit: a finding with no figure of its
-    own adds no money and erases none (live 2026-11-06 one email's "no additional amount" wiped
-    the Acme pilot's $40,000 from every Acme card)."""
     found = database.execute(
         "SELECT o.assessment FROM financial_outcomes o WHERE o.id=? AND o.book=? AND "
         "o.amount_cents IS NOT NULL AND EXISTS (SELECT 1 FROM financial_cards c WHERE "
@@ -312,7 +292,6 @@ def _shared_figure(
 def _achieved(
     database: sqlite3.Connection, outcome: str, assessment: Assessment, amount: AmountInputs | None
 ) -> Assessment:
-    """The finding, achieved once the money recognized for it covers its whole amount."""
     aggregate = amount.aggregate() if amount else None
     credited = database.execute(
         "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?",
@@ -342,9 +321,8 @@ def views(
     keys: list[str],
     in_play: dict[str, financial_accounting.InPlay] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Each of these cards' financial view by card key, read together: a list of cards costs the
-    same few queries however many rows it has. `in_play`: `financial_accounting.in_play`, when the
-    reader already has it."""
+    """Each card's financial view by card key, read in the same few queries however many keys;
+    pass `in_play` when the reader already has it."""
     if not keys:
         return {}
     cursor = database.execute(
@@ -361,9 +339,6 @@ def views(
             outcomes,
         )
     }
-    # The money is the benefit's, which every card on it shares; the reasoning is the card's own,
-    # so each receipt explains its own work (live 2026-11-06 every Acme email showed the reasoning
-    # of the card researched last).
     read: list[tuple[dict[str, Any], Assessment | None, Assessment | None, str | None]] = []
     for row in found:
         encoded, session = canonical.get(row["outcome_id"], (row["assessment"], row["session_id"]))
@@ -373,7 +348,6 @@ def views(
     counted = financial_accounting.in_play(database) if in_play is None else in_play
     ledgers = histories(database, outcomes)
     reasoned = [(row, reasons, session) for row, _, reasons, session in read if reasons]
-    # A card's own reasoning cites the card it researched; a benefit's, the card its session did.
     sources = dict(
         zip(
             [row["card_key"] for row, _, _ in reasoned],
@@ -391,7 +365,6 @@ def views(
     for row, assessment, reasons, _ in read:
         amount = assessment.amount if assessment and row["eligible"] else None
         aggregate = amount.aggregate() if amount else None
-        # What the card puts in play is its benefit's share of the one count Home's totals add.
         share = counted.get(row["outcome_id"])
         remaining = None if aggregate is None else share.cents if share else 0
         viewed[row["card_key"]] = dict(
@@ -471,13 +444,10 @@ _ORDER: tuple[WorkArea, ...] = get_args(WorkArea.__value__)
 
 
 def _out_of_date(assessment: Assessment, apps: list[str]) -> Assessment:
-    """The assessment saying, in How sure, that part of it may be out of date until the user
-    reconnects these apps."""
     said = (
         f"Part of this comes from {' and '.join(apps)}, which needs reconnecting: it may be out "
         "of date until you reconnect."
     )
-    # First, so a long uncertainty never cuts it off.
     joined = f"{said} {assessment.uncertainty}".strip()
     limit = Assessment.model_fields["uncertainty"].metadata
     longest = next((rule.max_length for rule in limit if hasattr(rule, "max_length")), 4000)
@@ -489,9 +459,8 @@ def explanation(
     names: dict[str, financial_sources.Source],
     figure: Assessment | None = None,
 ) -> dict[str, Any]:
-    """`names`: how From names each of the assessment's evidence sources (`financial_sources`);
-    `figure`: the benefit's finding, whose amount the card shows, when it isn't this one. The
-    model's words are said to the user, with money as money (`said_to_you`)."""
+    """`names`: how From names each evidence source; `figure`: the benefit's finding whose amount
+    the card shows, when it isn't this one."""
     amount = (figure or assessment).amount
     calculation = worked_out(amount) if amount else assessment.unknown_reason
 
@@ -511,10 +480,6 @@ def explanation(
 
 
 def _shown(database: sqlite3.Connection, month: Month) -> list[tuple[Any, ...]]:
-    """The benefits the month's money shows, by id: each a card still shows, and each with money
-    in the ledger this month."""
-    # The cards read in one pass: financial_cards has no index by benefit, and a look per benefit
-    # took 0.6 s on 800 (ESO-185).
     return database.execute(
         "SELECT id,book,currency,amount_cents,aggregate_cents,assessment,source_session FROM "
         "financial_outcomes WHERE id IN (SELECT outcome_id FROM financial_cards WHERE "
@@ -530,8 +495,6 @@ def breakdown(
     month: Month,
     in_play: dict[str, financial_accounting.InPlay] | None = None,
 ) -> list[dict[str, Any]]:
-    """The month's shown benefits (`_shown`) with their money, How? and history; `in_play`:
-    `financial_accounting.in_play`, when the reader already has it."""
     rows = _shown(database, month)
     outcomes = [row[0] for row in rows]
     counted = financial_accounting.in_play(database) if in_play is None else in_play
@@ -688,10 +651,8 @@ def prepared_question(
 
 
 def in_play_goals(database: sqlite3.Connection, month: Month) -> list[dict[str, Any]]:
-    """Each benefit the month's money shows that still has money in play, by id: its book,
-    currency, cents in play and goal as `breakdown` says them, without the How? and history it
-    works out, which a routine's worth never reads (the Routines page's look took 1.5 s on 400
-    findings working them out, ESO-185)."""
+    """Each benefit the month's money shows that still has money in play, by id, as `breakdown`
+    says them, without its How? and history."""
     counted = financial_accounting.in_play(database)
     found: list[dict[str, Any]] = []
     for outcome, category, currency, _, aggregate, encoded, _ in _shown(database, month):
@@ -777,10 +738,8 @@ def bind_profile(database: sqlite3.Connection, session: str, fingerprint: str) -
 
 
 def check_profile(database: sqlite3.Connection, session: str, fingerprint: str) -> None:
-    """Reject an awaited submission whose profile facts changed while it researched, queueing its
-    own card's check again, its attempts kept. Only its own: a memory change re-checks no other
-    card, whose next check reads memory as it is then
-    (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md)."""
+    """Reject an awaited submission whose profile facts changed while it researched, queueing only
+    its own card again (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md)."""
     row = database.execute(
         "SELECT profile_fingerprint FROM financial_cards WHERE session_id=? AND "
         "state='researching'",

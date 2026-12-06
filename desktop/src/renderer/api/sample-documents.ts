@@ -1,5 +1,4 @@
-// Sample documents for development (see sample.ts): a week of what Atlas writes for a rep, dated
-// from the moment they're read, so today always has something on it.
+// Sample documents for development (see sample.ts): a week of what Atlas writes, dated from now.
 import { dayKeyOf } from "../lib/time";
 import type { DocSummary, DocumentsList, OpenDocument, ReaderSection } from "./documents";
 
@@ -14,7 +13,6 @@ interface SampleDoc extends Omit<DocSummary, "at" | "forDate" | "readAt"> {
 const SAMPLES: SampleDoc[] = [
   {
     id: "brief-today",
-    // The morning brief's run, whose result card the preview's Home shows (preview/world-work.ts).
     taskId: "brief-morning",
     kind: "morning",
     title: "Two renewals need you before noon",
@@ -177,7 +175,6 @@ const SAMPLES: SampleDoc[] = [
     from: "Pipeline check",
     line: "Four deals with no next step; one past its close date.",
     hoursAgo: 4,
-    // Read already, so today's shows read and unread side by side.
     read: true,
     sections: [
       {

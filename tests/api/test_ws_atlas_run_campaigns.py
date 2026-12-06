@@ -1,9 +1,4 @@
-"""An Atlas-run campaign from the rep's own email: one Quote card covers the whole chain (people,
-their work emails, research and writing free) and names the sender, the rep's connected mailbox,
-and the sequence, with the footer every email ends with. After Pay and start Atlas finds the
-people, writes each one's sequence and launches it from that mailbox with no other card; code adds
-the footer to every email, a Stacked campaign's emails stay as written, a "stop" reply leaves the
-person out of every later campaign, and the quote settles as the campaign launches."""
+"""An Atlas-run campaign from the user's own email."""
 
 import json
 import time
@@ -70,9 +65,6 @@ def mailbox(
     browser: TestClient,
     fake_google: FakeGoogle,
 ) -> str:
-    """The server holds Esoteria's Blitz key and its price list (a cent a find), Blitz knows each
-    person's email, the rep's Gmail is connected (its connection id) and their business address
-    saved; code launches what a paid quote covers."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list("0.01")
     for n, person in enumerate(PEOPLE, 1):
@@ -83,9 +75,6 @@ def mailbox(
 
 
 def after(call_id: str, then: Callable[[Json], None] = lambda _: None) -> Callable[[Json], bool]:
-    """Routes a scripted reply to the run's request right after the call `call_id`, once `then`
-    has read what the call gave back (as the model reads a list's or campaign's id from it)."""
-
     def answered(body: Json) -> bool:
         items = conversation(body) if body.get("tools") else []
         last = items[-1] if items else {}
@@ -109,10 +98,6 @@ def campaign(
     account: str = ACCOUNT,
     sequence: list[Json] = SEQUENCE,
 ) -> None:
-    """Script the paid task: find the people's emails, plan the campaign from the rep's mailbox
-    `account` (its `connection`) with `sequence`, then write each person's first email and send
-    it, each call taking the ids the model read from the one before; the reply after the last
-    send is the caller's."""
     plan: Json = {
         "name": "Heads of sales",
         "mode": "send",
@@ -151,9 +136,6 @@ def campaign(
 
 
 def run_campaign(fake_openai: FakeOpenAI, rpc: Rpc, connection: str) -> tuple[str, Json]:
-    """The rep asks, Atlas quotes the campaign and the rep presses Pay and start: the task carries
-    on finding, planning, writing and sending, then replies. The session and the Quote card once
-    it has."""
     session_id, card = propose(fake_openai, rpc, QUOTE, ASK)
     campaign(fake_openai, connection)
     fake_openai.reply("Launched.", when=after("send-3"))
@@ -163,13 +145,11 @@ def run_campaign(fake_openai: FakeOpenAI, rpc: Rpc, connection: str) -> tuple[st
 
 
 def running(rpc: Rpc, session_id: str) -> bool:
-    """Whether the session's task is still running."""
     listed = rpc.call("task.list")["tasks"]
     return any(t["session_id"] == session_id and t["status"] == "running" for t in listed)
 
 
 def propose_events(fake_openai: FakeOpenAI, rpc: Rpc, quote: Json) -> tuple[str, list[Json]]:
-    """A chat run in which the model asks for `quote`: the session and its events."""
     rpc.settle_review_turns()
     fake_openai.reply(ToolCall("ProposeSalesQuote", quote, call_id="call-quote"))
     fake_openai.reply("Here's what it costs.")
@@ -178,7 +158,6 @@ def propose_events(fake_openai: FakeOpenAI, rpc: Rpc, quote: Json) -> tuple[str,
 
 
 def send_args(fake_openai: FakeOpenAI, n: int) -> Json:
-    """The arguments the model sent person `n`'s first email with."""
     return next(
         json.loads(item["arguments"])
         for request in fake_openai.requests
@@ -206,13 +185,11 @@ def test_after_pay_atlas_launches_from_the_reps_gmail_with_no_other_card_and_the
 
 
 def next_card(rpc: Rpc, after_id: str) -> Json | None:
-    """The card waiting for the rep besides the one `after_id`, once there is one."""
     cards = rpc.call("approval.list")["cards"]
     return next((c for c in cards if c["id"] != after_id and c["status"] == "pending"), None)
 
 
 def until[T](found: Callable[[], T | None]) -> T:
-    """What `found` gives once it gives something, as the engine works on its own."""
     deadline = time.monotonic() + HANG_GUARD
     while (value := found()) is None:
         assert time.monotonic() < deadline, "it never came about"
@@ -221,8 +198,6 @@ def until[T](found: Callable[[], T | None]) -> T:
 
 
 def a_second_campaign(fake_openai: FakeOpenAI, connection: str) -> None:
-    """Script the same task, once the paid campaign's last email went: it plans a second campaign
-    to the first person on the same list from the same mailbox, writes their email and sends it."""
     plan: Json = {
         "name": "Heads of sales, again",
         "mode": "send",
@@ -536,7 +511,7 @@ def test_without_the_business_address_a_campaign_email_never_goes_without_its_fo
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle, mailbox: str
 ) -> None:
     session_id, card = propose(fake_openai, rpc, QUOTE, ASK)
-    price_list("0.01")  # config.yaml loses the address after the quote, the price list kept
+    price_list("0.01")
     campaign(fake_openai, mailbox)
     fake_openai.reply("Stopped.", when=after("send-3"))
 

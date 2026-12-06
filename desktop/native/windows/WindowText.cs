@@ -87,8 +87,6 @@ internal static class WindowText
     internal static bool IsHiddenPage(AutomationElement element) =>
         element.Cached.ControlType == ControlType.Document && element.Cached.IsOffscreen;
 
-    /// The window's tree in reading order, an element's text before its children's. An element
-    /// wholly outside the window (scrolled away) is skipped with its children.
     private sealed class Walk(Win32.RECT window, bool browser, DateTime deadline)
     {
         public readonly List<string> Lines = [];
@@ -127,8 +125,6 @@ internal static class WindowText
             catch (Exception error) when (Unreadable(error)) { }
         }
 
-        /// Adds the element's own text; true when that text was its whole content (a document read
-        /// through its text pattern), so its children add nothing.
         private bool Read(AutomationElement element)
         {
             var type = element.Cached.ControlType;
@@ -147,7 +143,6 @@ internal static class WindowText
             return true;
         }
 
-        /// One line of text; a repeat of the line before it (a link and its label) is dropped.
         private void Add(string? text)
         {
             var line = text?.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
@@ -198,7 +193,6 @@ internal sealed class BrowserPage
     public readonly List<string> Urls = [];
     public readonly List<string> Hosts = [];
     public bool SaysPrivate { get; private set; }
-    /// Every control seen within the bounds, and every page's address read.
     public bool Placed { get; private set; }
 
     public static BrowserPage Scan(AutomationElement window, int pid)
@@ -256,7 +250,6 @@ internal sealed class BrowserPage
         Placed = addressed;
     }
 
-    /// A page's http or https address: its document's value.
     private static Uri? Address(AutomationElement document)
     {
         if (document.GetCachedPropertyValue(AutomationElement.IsValuePatternAvailableProperty) is not true

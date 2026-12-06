@@ -291,7 +291,6 @@ def test_outlook_days_begin_at_midnight_where_the_rep_is(
 ) -> None:
     config.save_rep_timezone("Asia/Kolkata")
     connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK)
-    # 1 October in Kolkata runs from 18:30 on 30 September to 18:30 on 1 October in UTC.
     fake_microsoft.mailbox(OUTLOOK).add(
         OutlookMail(
             "m1", "conv-evening", "raj@acme.com", "Evening", received="2026-09-30T14:30:00Z"
@@ -327,7 +326,6 @@ def test_outlook_words_search_whole_days_either_side_then_keeps_the_reps_days(
         {"words": "renewal", "after": "2026-10-01", "before": "2026-10-02"},
     )
 
-    # KQL takes a received date as a whole day in a zone it doesn't name.
     assert fake_microsoft.searches(OUTLOOK) == [
         '"renewal received>=2026-09-30 received<2026-10-03"'
     ]
@@ -450,7 +448,6 @@ def test_a_reply_from_outlook_waits_for_the_rep_then_goes_in_its_conversation(
 
     [sent] = fake_microsoft.mailbox(OUTLOOK).sent
     assert sent.reply_to == "m1"
-    # Its words as HTML, as the card shows them.
     assert sent.body["body"]["contentType"] == "HTML"
     assert "<p>Yes, ready.</p>" in sent.body["body"]["content"]
     assert sent.body["toRecipients"] == [

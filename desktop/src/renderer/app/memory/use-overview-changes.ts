@@ -1,8 +1,4 @@
-// What the Memory overview changes (old Atlas apps/desktop/src/renderer/views/atlas/
-// MemoryOverview.tsx; old Atlas ADR-2098): a memory edited wherever Atlas keeps it, removed with
-// Undo in its place, and something new remembered in About you or in what Atlas remembers. A
-// change that doesn't land keeps the user's words and says why; what happened is said once to a
-// screen reader, not in a toast, and goes as a toast would.
+// What the Memory overview changes: a memory edited, removed with Undo, or remembered.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -17,13 +13,11 @@ import { usePassingStatus } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 
-/** A memory removed on this visit, and what puts it back. */
 export interface Removed {
   point: MemoryPoint;
   undo: string;
 }
 
-/** Why a change didn't land, with the rep's words still in the box. */
 function failedWords(error: unknown): string {
   const refusal = refusalOf(error);
   const vault = vaultSaid(refusal);
@@ -45,11 +39,9 @@ export function useOverviewChanges() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [gone, setGone] = useState<Removed[]>([]);
-  // Each change's words for the page's hidden status line, said once and then gone.
   const [said, setSaid] = usePassingStatus();
   const reread = () => queries.invalidateQueries({ queryKey: MEMORY_KEY });
 
-  /** One change at a time: the error cleared, then the memory read again whatever happened. */
   const change = async (act: () => Promise<void>) => {
     if (busy || offline) return;
     setBusy(true);
@@ -66,7 +58,6 @@ export function useOverviewChanges() {
     error,
     gone,
     said,
-    /** Opens a memory's words to edit (a selling answer's own words, not its label). */
     open: (point: MemoryPoint) => {
       setError("");
       setEdit({ point, text: point.raw ?? point.shown });
@@ -76,7 +67,6 @@ export function useOverviewChanges() {
       setEdit(null);
       setError("");
     },
-    /** A whole page saved in its own editor. */
     saved: () => {
       setEdit(null);
       void reread();
@@ -102,7 +92,6 @@ export function useOverviewChanges() {
         setGone((all) => all.filter((g) => g !== removed));
         setSaid("Memory restored.");
       }),
-    /** Keeps a new line; true once Atlas has it. */
     remember: async (where: "you" | "remembered", text: string) => {
       let kept = false;
       await change(async () => {

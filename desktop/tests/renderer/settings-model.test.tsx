@@ -387,7 +387,6 @@ describe("Settings › Model", () => {
   it.each([
     ["an engine on another computer", { server: ELSEWHERE }, "this computer"],
     ["Linux", { platform: "linux" }, "this computer"],
-    // An engine on this PC, in WSL or Docker, answers on its own address too.
     ["Windows", { platform: "win32" }, "this PC"],
   ])("names the engine's computer for %s", async (_, where, computer) => {
     const { user, section } = await openModel(new FakeEngine(), where);

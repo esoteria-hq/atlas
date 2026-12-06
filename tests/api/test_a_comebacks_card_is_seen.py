@@ -1,6 +1,5 @@
 """A Comeback's card lives in the user's chat, which reports Seen as Needs you and Home do
-(`card.seen`): the engine keeps it, and the Cards log reads the card as seen, so its fate counts
-(.scratch/proactivity-lessons/spec.md, The Cards log)."""
+(`card.seen`): the engine keeps it, and the Cards log reads the card as seen, so its fate counts."""
 
 from contextlib import closing
 from datetime import timedelta

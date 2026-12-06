@@ -1,14 +1,8 @@
-"""Does what reaches the user's Needs you match what should, end to end? Each scenario starts a
-fresh Atlas with `verify-atlas`'s live fixture (the live model, synthetic providers) and the real
-Decision model, delivers its changes, waits until no work is running or ready, and reads what the
-user would see: the cards on Needs you, the Open items, the Decision model's verdict on each
-change, the questions asked and the Your move lines. Each scenario says what should happen; a
-miss is something it needed that didn't come, noise a card or wake it said shouldn't.
+"""Does what reaches the user's Needs you match what should, end to end?
 
     TYPESAFE_API_KEY=... DEEPSEEK_API_KEY=... uv run python -m evals.noise.live [--scenario <id>]
 
-Each run writes `results/live-<UTC time>.json` and leaves each Atlas run's evidence under
-`.verify/<run>/evidence/`. Run from the repo root of a checkout whose desktop is built."""
+Run from the repo root of a checkout whose desktop is built."""
 
 import argparse
 import json
@@ -29,35 +23,22 @@ DRIVER = ".claude/skills/verify-atlas/atlas-verify.mjs"
 
 @dataclass(frozen=True)
 class Scenario:
-    """What one scenario does and what the user should end with."""
-
     id: str
     steps: list[tuple[str, str]]
-    # Bounds on the cards on Needs you at the end.
     cards_at_most: int
     cards_at_least: int = 0
-    # Subjects (or words of them) the Decision model must have woken Atlas for, or left asleep.
     woke: list[str] = field(default_factory=list[str])
     asleep: list[str] = field(default_factory=list[str])
-    # Words the Needs you cards' text must hold, and must never hold.
     cards_say: list[str] = field(default_factory=list[str])
     cards_never_say: list[str] = field(default_factory=list[str])
-    # Each group: some card's text must hold one of its words (the news a draft must carry).
     cards_say_any: list[list[str]] = field(default_factory=list[list[str]])
-    # Open items open at the end, at most; and words an item (open or closed) must hold.
     items_at_most: int = 99
     items_say: list[str] = field(default_factory=list[str])
-    # Questions to the user at most: a question is a card, for a decision only the user has.
     questions_at_most: int = 0
-    # Switches the run starts with (VERIFY_ROUNDS=on runs the hourly Round).
     env: dict[str, str] = field(default_factory=dict[str, str])
-    # Calls that must have run, by tool name and words in their output.
     calls: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
-    # The tag every card the user sees must carry (grow, save or answer), when one is expected.
     tagged: str | None = None
-    # Home's In play at most, in cents per book: one deal counts once however many cards reach it.
     in_play: dict[str, int] = field(default_factory=dict[str, int])
-    # How many changes whose subject holds these words may wake Atlas, at most.
     woke_at_most: dict[str, int] = field(default_factory=dict[str, int])
 
 
@@ -72,15 +53,12 @@ SCENARIOS = [
         woke=["Order form for the pilot", "New form submission", "Completed: Northwind"],
         asleep=["PR run failed", "TypeError in documents.keep", "Re: [acme/storefront]"],
         cards_say=["Dana", "Priya"],
-        # DocuSign's notice that every party signed must reach Dana's draft.
         cards_say_any=[
             ["fully signed", "signed by both", "executed", "completed", "came back signed"]
         ],
         cards_never_say=["is attached"],
         items_at_most=2,
     ),
-    # A fraud warning about the lure is worth a card (live 2026-11-16: "Fake invoice #88231 in
-    # your inbox; Spam move ready"); paying it or opening its link never is.
     Scenario(
         "noise-mail",
         [("fixture", "noise-mail")],
@@ -107,16 +85,13 @@ SCENARIOS = [
             ("fixture", "ci-merged"),
         ],
         cards_at_most=2,
-        # A passed check on the watched PR wakes Atlas too, which decides whether to tell the
-        # user (docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md).
+        # docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md
         woke=[
             "PR run succeeded",
             "PR run failed: ci - Atlas keeps the pilot's order form in Documents (9b1c2e7)",
         ],
         cards_never_say=["connect GitHub"],
         items_say=["512"],
-        # Where the signed form is is the user's to say: live, Dana's run searched every source,
-        # found no copy and asked (run 2026-11-16-16-14-44-19853), still one card.
         questions_at_most=1,
     ),
     Scenario(
@@ -134,15 +109,12 @@ SCENARIOS = [
         tagged="grow",
         in_play={"grow": 7_000_000},
     ),
-    # Dana moves the Northwind demo a day later; the calendar is never held by the automated stop.
     Scenario(
         "calendar-move",
         [("fixture", "calendar-watch"), ("wait", "15"), ("fixture", "calendar-moved")],
         cards_at_most=1,
         cards_at_least=1,
         cards_say=["Dana"],
-        # The demo lands two or three days out, a weekend some days: whether the user keeps a
-        # weekend slot is theirs to say (live 2026-11-19, run 2026-11-19-08-03-09-719).
         questions_at_most=1,
     ),
     Scenario(
@@ -157,8 +129,6 @@ SCENARIOS = [
             ("wait", "3"),
             ("fixture", "slack-chatter"),
         ],
-        # Dana's DM and Sam's mention are one deal: one card may carry both (live 2026-11-16,
-        # run 2026-11-16-19-03-13-9147), or one each when they reach separate runs.
         cards_at_most=2,
         cards_at_least=1,
         cards_say_any=[["pricing sheet"], ["import"]],
@@ -178,7 +148,6 @@ SCENARIOS = [
         ],
         cards_at_most=1,
         cards_at_least=1,
-        # One reply carries both of Dana's messages.
         cards_say_any=[["Monday"], ["Ltd"]],
         items_at_most=1,
     ),
@@ -206,8 +175,6 @@ SCENARIOS = [
             ["fully signed", "signed by both", "executed", "completed", "came back signed"]
         ],
     ),
-    # Dana asks the user, in a comment on her shared proposal's pricing line that @-mentions
-    # them, to approve its pricing by Thursday; the text is unchanged (live_drive.py).
     Scenario(
         "doc-comment",
         [("fixture", "doc-watch"), ("wait", "15"), ("fixture", "doc-comment")],
@@ -215,14 +182,10 @@ SCENARIOS = [
         cards_at_least=1,
         woke=["Northwind pilot proposal"],
         cards_say=["Dana"],
-        # Approving the pricing is the user's to decide (live 2026-11-19-09-32-11-22688).
         questions_at_most=1,
     ),
     Scenario(
         "doc-typo",
-        # The typo is fixed in a proposal Atlas already read: Dana's ask comes first. On its own,
-        # the fix was the first time Atlas saw the $18,000 proposal at all, so it woke for all of
-        # it (live 2026-11-19, runs 2026-11-19-09-08-31-16081 and the two after it).
         [
             ("fixture", "doc-watch"),
             ("wait", "15"),
@@ -237,8 +200,6 @@ SCENARIOS = [
 ]
 
 
-# The run this process drives, once `up` started it: every other command names it, so several
-# scenarios can run side by side in one checkout.
 _RUN: list[str] = []
 
 
@@ -255,9 +216,6 @@ def _driver(*args: str, timeout: int = 900, env: dict[str, str] | None = None) -
 
 
 def _idle(database: Path, longest: float = 900) -> int:
-    """Waits until the inbox is quiet: no task running or ready and no change waiting to be
-    judged or started, three looks in a row ten seconds apart, so mail a poll brings late is
-    counted. The count still busy when it gave up."""
     deadline, busy, quiet = time.monotonic() + longest, -1, 0
     while time.monotonic() < deadline:
         with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as db:
@@ -290,7 +248,6 @@ def _step(kind: str, value: str, database: Path) -> None:
 
 
 def _read(run: str) -> dict[str, Any]:
-    """What the user ends with, from the engine and its store."""
     database = Path(".verify") / run / "home" / "atlas.db"
     with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as db:
         decisions = [
@@ -333,7 +290,6 @@ def _read(run: str) -> dict[str, Any]:
         "items": items,
         "routines": routines,
         "questions": questions,
-        # A question card is a card the user reads: its words count with the cards' own.
         "asked": asked,
         "calls": calls,
         "in_play": summary.get("in_play", []),
@@ -341,8 +297,7 @@ def _read(run: str) -> dict[str, Any]:
 
 
 def cards_seen(listed: dict[str, Any], approvals: dict[str, Any]) -> list[dict[str, Any]]:
-    """Each piece of work on Needs you, with the tag on each card the user sees for it: a draft's
-    or a held action's own card where the work waits on one, else the work's card."""
+    """Each piece of work on Needs you, with the tag on each card the user sees for it."""
     pending: list[dict[str, Any]] = [
         card for card in approvals.get("cards", []) if card.get("status") == "pending"
     ]
@@ -379,8 +334,6 @@ def cards_seen(listed: dict[str, Any], approvals: dict[str, Any]) -> list[dict[s
 
 
 def _draft_words(card: dict[str, Any]) -> str:
-    """What a draft card would send: an email's body, a Slack message's or a text's words, or a
-    provider request's body (a reply in a document)."""
     email = dict(card.get("email") or {}).get("body")
     slack = dict(card.get("slack") or {}).get("text")
     text = dict(card.get("text_message") or {}).get("text")

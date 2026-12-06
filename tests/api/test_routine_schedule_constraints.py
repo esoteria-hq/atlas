@@ -67,7 +67,6 @@ def test_explicit_weekly_work_keeps_its_recurrence_without_a_monitoring_horizon(
     assert (timing["timing"], timing["earlyMinutes"], timing["lateMinutes"]) == ("flexible", 15, 15)
     first = routine["next_at"]
     fake_openai.reply("What is your team doing to keep handoffs simple this week?")
-    # A default flexible run may start up to fifteen minutes after its nominal time.
     clock.now = clock() + timedelta(seconds=first - clock().timestamp(), minutes=15)
     deadline = time.monotonic() + HANG_GUARD
     saved = routine

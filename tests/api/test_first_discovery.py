@@ -261,7 +261,6 @@ def test_a_request_the_user_only_drafted_an_answer_to_is_still_unanswered(
     state = settled_discovery(rpc, count=1)
     assert [finding["quote"] for finding in state["findings"]] == [quote]
     assert box.sent == []
-    # The mail the run was shown says the reply is a draft nobody received.
     shown = json.dumps(fake_openai.requests[0], ensure_ascii=False)
     assert "Here is the pricing you requested." in shown
     assert "Unsent draft, saved in the user's mailbox: nobody has received it." in shown
@@ -315,7 +314,6 @@ def test_one_profile_gets_at_most_three_distinct_initial_findings(
 ) -> None:
     now = clock().timestamp()
     box = fake_google.mailbox("rep@acme.com")
-    # Four batches of four; each run finds the newest conversation of its own batch.
     for number in range(16):
         quote = f"We want pilot option {number}. Please send the next steps."
         thread = f"pilot-{number}"
@@ -651,7 +649,6 @@ def test_mail_from_the_users_own_second_address_is_never_someone_waiting_on_them
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The user keeps their own details in the Vault as "Me".
     monkeypatch.setenv("ATLAS_VAULT_KEY", "FakeVaultKey1ForTestsOnlyFakeVaultKey1ForT0=")
     with closing(connect()) as database:
         vault.save_contact(

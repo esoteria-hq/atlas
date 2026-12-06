@@ -1,7 +1,4 @@
-"""A slide's picture, named by its id, as WriteDocument reads it: a picture the user sent in this
-chat or one Atlas made goes in the slide's picture slot; another chat's file, an id nothing has
-and a file that isn't a picture are refused, nothing made. A slide is built with "the text and
-pictures"; before, a slide's picture slot was only kept empty for the user (PR #262)."""
+"""A slide's picture, named by its id, as WriteDocument reads it."""
 
 import base64
 import hashlib
@@ -63,7 +60,6 @@ def _deck(picture: str) -> Json:
 
 
 def _pictures(rpc: Rpc, made: Json) -> list[bytes]:
-    """The pictures on the made deck's first slide, each in its slide's picture slot."""
     data = base64.b64decode(rpc.call("artifact.read", {"id": made["file"]["id"]})["data"])
     slide: Any = Presentation(io.BytesIO(data)).slides[0]
     return [
@@ -74,7 +70,6 @@ def _pictures(rpc: Rpc, made: Json) -> list[bytes]:
 
 
 def _write_in(rpc: Rpc, fake_openai: FakeOpenAI, session: str, deck: Json, sent: str) -> Json:
-    """WriteDocument's result, called in `session` after the user sends the file `sent`."""
     fake_openai.reply(ToolCall("WriteDocument", deck, call_id="write"))
     fake_openai.reply("Done.")
     send(rpc, session, "Make a one-slide deck with this", [sent])
@@ -146,7 +141,6 @@ def test_a_file_that_isnt_a_picture_is_refused_by_its_name(
 
 
 def _placed(rpc: Rpc, made: Json) -> Image.Image:
-    """The one picture in the made deck's first slide's picture slot, opened."""
     [placed] = _pictures(rpc, made)
     return Image.open(io.BytesIO(placed))
 
@@ -163,8 +157,7 @@ def _placed(rpc: Rpc, made: Json) -> Image.Image:
 def test_a_webp_or_heic_photo_goes_in_the_slot_as_a_jpeg(
     fake_openai: FakeOpenAI, rpc: Rpc, name: str, media_type: str, content: bytes
 ) -> None:
-    # python-pptx places no WebP or HEIC, and an iPhone's photos are HEIC: such a picture was
-    # refused, though Atlas reads it everywhere else.
+    # python-pptx places no WebP or HEIC, and an iPhone's photos are HEIC.
     session = rpc.call("session.create")["session_id"]
     sent = upload(rpc, session, name, content, media_type, chunk=1 << 16)
 
@@ -199,8 +192,6 @@ def test_a_webp_with_transparency_goes_in_the_slot_as_a_png_keeping_it(
 def test_a_deck_rebuilt_in_another_chat_keeps_the_picture_sent_in_the_first(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A rebuild read the picture again by its id, which reaches only the chat it was sent in, so
-    # an edit of the deck from another chat was refused.
     session = rpc.call("session.create")["session_id"]
     sent = upload(rpc, session, "bottle.png", PHOTO, "image/png", chunk=1 << 16)
     made = _write_in(rpc, fake_openai, session, _deck(sent), sent)

@@ -13,7 +13,6 @@ import { ChoiceRow } from "../first-launch";
 import { useSignInHere } from "../cards/use-sign-in-here";
 import type { MailOffer, MailProvider } from "./steps";
 
-/** Each provider's name on its row and what connecting it brings. */
 const WORDS: Record<MailProvider, { name: string; brings: string }> = {
   google: { name: "Google", brings: "Gmail and Google Calendar" },
   microsoft: { name: "Microsoft", brings: "Outlook mail and calendar" },
@@ -24,7 +23,6 @@ export function ConnectMailAndCalendar({
   onNext,
 }: {
   offers: readonly MailOffer[];
-  /** Not now and Next: onboarding goes on. */
   onNext: () => void;
 }) {
   const computer = useEngineComputer();
@@ -62,8 +60,6 @@ export function ConnectMailAndCalendar({
   );
 }
 
-/** One provider: what it brings and Connect; while its sign-in is open in the browser, says so
- * with Reopen; once connected, Connected and the account. */
 function MailRow({ offer }: { offer: MailOffer }) {
   const { name, brings } = WORDS[offer.provider];
   const signIn = useSignInHere(offer.provider, name);

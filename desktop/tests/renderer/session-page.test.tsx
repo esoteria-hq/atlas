@@ -1,5 +1,4 @@
-// The Session page in old Atlas's look: the title and "You asked", the rep's ink bubble and Atlas's
-// answer, the step line, the keys under an answer, the composer, and Home's ask box.
+// The Session page in old Atlas's look.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -8,7 +7,6 @@ import { sessionLog, engineDoes, openSessionPage } from "./open-session";
 
 const breadcrumb = () => screen.getByRole("navigation", { name: "Breadcrumb" });
 
-/** Atlas's last answer in the transcript (the rep's message has its own Copy). */
 const answer = () => {
   const answers = sessionLog().querySelectorAll<HTMLElement>('article[data-role="atlas"]');
   const last = answers[answers.length - 1];
@@ -27,25 +25,21 @@ describe("the Session page", () => {
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "How is Acme doing?{Enter}");
     const run = await engine.nextRun();
-    // No heading to see until the chat is named; a screen reader hears "New chat".
     const heading = screen.getByRole("heading", { level: 1, name: "New chat" });
     expect(within(heading).getByText("New chat")).toHaveClass("sr-only");
     expect(document.title).toBe("New chat · Chats · Atlas");
     expect(screen.getByText("You asked Atlas")).toBeInTheDocument();
-    // R53: the day and time; "You asked" is said, not drawn.
     expect(within(sessionLog()).getByText("Today 9:30 am")).toBeInTheDocument();
     expect(within(sessionLog()).getByText("You asked")).toHaveClass("sr-only");
     expect(messageBox()).toHaveAttribute("placeholder", "Follow up");
 
     await engineDoes(() => engine.title(run.sessionId, "Acme account health"));
     const named = await screen.findByRole("heading", { level: 1, name: "Acme account health" });
-    // The name fades in, held still when less motion is asked for.
     expect(within(named).getByText("Acme account health")).toHaveClass(
       "animate-name-in",
       "motion-reduce:animate-none",
     );
     expect(document.title).toBe("Acme account health · Chats · Atlas");
-    // The bar names where the session sits (Chats); the page's own heading names the session.
     expect(within(breadcrumb()).getByText("Chats")).toBeInTheDocument();
     expect(breadcrumb().querySelector('[aria-current="page"]')).toHaveTextContent(
       "Acme account health",
@@ -141,10 +135,8 @@ describe("the Session page", () => {
     const box = messageBox() as HTMLTextAreaElement;
     expect(box).toHaveFocus();
 
-    // Chromium leaves a returning box's caret at the start of the kept words (ESO-915), where
-    // jsdom leaves it at their end: put it where the user's browser does, then open the chat
-    // again, the press an arrival takes. The caret goes after the words, so the next character
-    // continues them.
+    // Chromium leaves a returning box's caret at the start of the kept words, jsdom at their end:
+    // put it where Chromium does.
     box.setSelectionRange(0, 0);
     await user.click(screen.getByRole("button", { name: "Acme" }));
     expect(box.selectionStart).toBe("And the renewal".length);
@@ -157,7 +149,6 @@ describe("the Session page", () => {
     engine.refusing = true;
     signIn.verdict = "unreachable";
     const { user } = await openMainWindow({ engine });
-    // With nothing typed there is nothing to send: the box shows the ⌥ Space keys instead.
     expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Ask Atlas" }), "Draft a note to Acme");
     await user.click(screen.getByRole("button", { name: "Start" }));

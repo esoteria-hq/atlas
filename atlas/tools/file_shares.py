@@ -1,10 +1,4 @@
-"""Atlas sharing a file Atlas made, only on the user's yes (.scratch/files-and-documents/issues/20):
-`ShareFile` is a write the user reviews on its card, and sharing changes who has access, so no
-permission level, rule or Auto Review lets it go without that card (`Effects.access_change`,
-`floor`). Its card names the file, the people or the link's end; on the yes it makes the share as
-the user's Share button does, a Canvas's file sharing the Canvas at its newest version. It names
-the file by name as well as id, so the card shows what the call really shares; a name that isn't
-the file's is refused."""
+"""Atlas sharing a file Atlas made, only on the user's yes on its card."""
 
 import json
 from typing import cast
@@ -15,8 +9,6 @@ from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import text
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 
-# Where no gateway serves the profile, a share's link would open for nobody but the user, so none
-# is made: Atlas offers the file itself (ESO-741's rule for the Share button).
 NO_LINKS = (
     "Links aren't available on this Atlas: it isn't reachable from the internet, so a shared file"
     " would open for nobody else. Nothing was shared. Offer the file itself instead: attach it to"

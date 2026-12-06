@@ -1,8 +1,4 @@
-"""An Instantly connection keeps working, and says when it stops: a call carries the rep's key, a
-busy Instantly is waited on for as long as it asks, a key Instantly refuses later (401, or 403 when
-the plan or scopes changed) turns the connection to Reconnect with words naming the workspace,
-and connecting the same workspace again with a new key mends it. A call here is what the
-Instantly tools make: one request through the connection's `request`."""
+"""An Instantly connection keeps working, and says when it stops."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -50,8 +46,6 @@ async def using(fake_instantly: FakeInstantly, waits: list[float]) -> AsyncItera
 
 
 async def connected(using: Using, key: str = KEY) -> Reach:
-    """Acme's Instantly, connected as the key drawer connects it: the key tested, then the
-    connection and its key stored."""
     provider = using.providers.get("instantly")
     assert provider is not None
     account = await check_key(provider, key)
@@ -127,7 +121,6 @@ async def test_a_key_refused_later_turns_the_connection_to_reconnect(
         "Instantly no longer accepts Atlas's key"
     )
     assert lost.problem.endswith("Press Reconnect.")
-    # One request: a key is never refreshed, so it isn't tried again.
     assert len(fake_instantly.requests) == 1
 
 

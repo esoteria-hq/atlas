@@ -1,10 +1,4 @@
-// A project's site view (FIX-SPEC-CODING-1 C1-R6 as amended by C2 and C3): one arrangement at every
-// width, no cover without a picture but the tile's summary, its state under its name in words only,
-// finished states stepped back; its changes
-// newest first, each in the concept's words, `N files changed` only when the job reports them, time worked only on a job under way, a
-// row opening the job's own work, Escape back to the tile, no key that accepts, publishes, undoes,
-// merges or deploys; and on Make, the box's key names the project and its words go to the newest
-// job's chat.
+// A project's site view.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -130,7 +124,6 @@ describe("the site view", () => {
     const head = line?.parentElement;
     expect(head?.children[1]).toHaveAttribute("data-site-view-state");
     expect(head?.nextElementSibling).toHaveAttribute("aria-label", "Changes");
-    // No empty box, and nothing at the picture's size.
     expect(container.querySelector("[data-site-view-picture]")).toBeNull();
     expect(container.querySelector('[class*="aspect-"]')).toBeNull();
     expect(container.querySelector('[class*="h-[min(240px"]')).toBeNull();
@@ -206,14 +199,12 @@ describe("the site view", () => {
       expect(summary.classList).toContain(name);
     expect(summary.previousElementSibling).toHaveAttribute("data-site-view-head");
     expect(summary.nextElementSibling).toHaveAttribute("aria-label", "Changes");
-    // A child of the same column, at its own gap; no box, no label, no inset.
     expect(summary.parentElement?.classList).toContain("gap-4");
     expect(summary.children).toHaveLength(0);
     expect(summary.className).not.toMatch(/(^|\s)(shadow|rounded|bg-|p-\d|px-|py-)/);
     expect(container.querySelector("[data-site-view-picture]")).toBeNull();
     expect(container.querySelector('[class*="aspect-"]')).toBeNull();
     expect(container.querySelector('[class*="h-[min(240px"]')).toBeNull();
-    // The summary ends where the rows end.
     const list = container.querySelector('[aria-label="Changes"] ul');
     expect(list?.classList).toContain("max-w-[760px]");
   });
@@ -382,13 +373,11 @@ describe("the site view", () => {
     let closed = 0;
     drawSites(<SiteView site="Quote builder" onClose={() => (closed += 1)} />);
     await waitFor(() => expect(rows()).toHaveLength(6));
-    // A row says a job was accepted; no key accepts anything.
     for (const key of screen.getAllByRole("button"))
       expect(key.getAttribute("aria-label") ?? key.textContent ?? "").not.toMatch(
         /accept|publish|undo|merge|deploy/i,
       );
     expect(document.body.textContent ?? "").not.toMatch(BANNED);
-    // A screen reader's user is a user (Fable's ruling 4): every accessible name and description.
     for (const el of document.querySelectorAll("[aria-label], [aria-description]"))
       expect(
         `${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("aria-description") ?? ""}`,
@@ -409,7 +398,6 @@ describe("Make with a site open", () => {
   it("names the project in the box's key, and sends its words to the newest job's chat", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const engine = new FakeEngine();
-    // The project's newest job ran in a chat the engine keeps, which the first start opens.
     const jobs: CodingJobCard[] = [];
     const { readCodingJobsAcrossChatsWith } = await import("../../src/renderer/api/coding-jobs");
     readCodingJobsAcrossChatsWith(async () => structuredClone(jobs));
@@ -421,7 +409,6 @@ describe("Make with a site open", () => {
       card("older", { session_id: "chat-older", started_at: NOW / 1000 - 7200 }),
       card("newest", { session_id: run.sessionId, started_at: NOW / 1000 - 600 }),
     );
-    // The jobs are read again when Make is opened after a minute.
     await act(() => vi.advanceTimersByTimeAsync(61_000 + MAKING_EVERY_MS));
     await railTo(window.user, "Home");
     await railTo(window.user, "Make");
@@ -441,7 +428,6 @@ describe("Make with a site open", () => {
   it("shows the top bar's Back, which returns to the project's tile on Make", async () => {
     acrossChats(JOBS);
     const { user } = await openMake(new FakeEngine());
-    // The tile's name carries its newest job's state: "Quote builder, Working".
     const tile = () => screen.getByRole("button", { name: /^Quote builder/ });
     await user.click(await screen.findByRole("button", { name: /^Quote builder/ }));
     await screen.findByRole("textbox", { name: "Say what to change" });

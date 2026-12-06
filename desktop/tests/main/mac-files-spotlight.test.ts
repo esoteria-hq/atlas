@@ -1,5 +1,4 @@
-// Spotlight and the dataless flag for Files: the fixed programs run with folders, dates and paths as
-// arguments only, and their output (as macOS writes it) read back.
+// Spotlight and the dataless flag for Files.
 import { describe, expect, it } from "vitest";
 import {
   anywhereSpotlight,
@@ -9,7 +8,6 @@ import {
   spotlight,
 } from "../../src/main/mac-files/spotlight";
 
-/** The programs as a test answers them: each run recorded, its output scripted. */
 function programs(reply: (program: string, args: readonly string[]) => string, code = 0) {
   const runs: { program: string; args: readonly string[] }[] = [];
   const run: ProgramRun = async (program, args) => {

@@ -8,7 +8,6 @@ import type { Front } from "../listening";
 import type { HelperClient, HelperRequest } from "./client";
 import type { HelperReply } from "./protocol";
 
-/** The permissions the helper can show macOS's prompt for. */
 export type GrantName = "accessibility" | "input_monitoring" | "screen_recording" | "meeting_audio";
 /** What macOS says of one app's Automation, or of meeting audio; `not_running` and `unknown` are
  * answers macOS couldn't give. */
@@ -19,7 +18,6 @@ export interface Grants {
   screen_recording: boolean;
   /** Absent from a Windows helper, and from a Mac helper older than this field. */
   meeting_audio: HelperAccess;
-  /** Each app's Automation, by bundle id, for the apps the read named. */
   automation: Record<string, HelperAccess>;
 }
 
@@ -38,16 +36,14 @@ const ACCESS: readonly HelperAccess[] = [
 const isAccess = (value: unknown): value is HelperAccess => ACCESS.some((known) => known === value);
 
 const CLOCK_TRIPS = 3;
-/** A round trip this short pins the helper's clock to within half of it: measuring stops. */
 const CLOCK_TRIP_GOOD_MS = 2;
-/** Rounds of CLOCK_TRIPS, a second apart, until one is that short: a busy first second at launch
- * (main's queue holding the replies) or a helper not yet answering costs no more than that. */
 const CLOCK_ROUNDS = 10;
 const CLOCK_ROUND_WAIT_MS = 1_000;
 const KEY_TIME_KEPT_MS = 2_000;
 
-/** Windows' helper speaks physical pixels; these turn them into Electron's points
- * (`screen.screenToDipPoint`, `screenToDipRect`). */
+/**
+ * Turns the Windows helper's physical pixels into Electron's points (`screen.screenToDipPoint`).
+ */
 export interface PixelPoints {
   point(point: { x: number; y: number }): { x: number; y: number };
   rect(rect: { x: number; y: number; width: number; height: number }): {
@@ -58,11 +54,9 @@ export interface PixelPoints {
   };
 }
 
-/** The helper commands Dictate and Compose use, as their controllers want them. */
 export class Helper implements ComposeHelper {
   private readonly screenRecordingListeners = new Set<(read: ScreenRecordingObservation) => void>();
 
-  /** Permission observations from calls already made for a press, owned by this helper. */
   onScreenRecording(listener: (read: ScreenRecordingObservation) => void): () => void {
     this.screenRecordingListeners.add(listener);
     return () => {
@@ -74,22 +68,19 @@ export class Helper implements ComposeHelper {
     for (const listener of this.screenRecordingListeners) listener(read);
   }
 
-  /** Main's clock less the helper's, in ms, by the shortest round trip `syncClock` has seen; the
-   * offset may be off by half that trip either way. */
   private clock: { offsetMs: number; tripMs: number } | null = null;
 
-  /** `points` where the helper speaks pixels (Windows); a Mac's speaks points already. `now` is
-   * main's clock, `performance.now`. */
+  /**
+   * `points` where the helper speaks pixels (Windows); `now` is main's clock, `performance.now`.
+   */
   constructor(
     private readonly client: HelperClient,
     readonly points: PixelPoints | null = null,
     private readonly now: () => number = () => performance.now(),
   ) {}
 
-  /** Measures how far the helper's clock is from main's by `clock` round trips, the shortest
-   * kept, as its middle is nearest the moment the helper read; in rounds until one is short
-   * (CLOCK_ROUNDS). The two are one clock on a Mac and on Windows (native/contract.md), so a
-   * measure holds while Atlas runs. */
+  /** Measures the helper's clock against main's by `clock` round trips, keeping the shortest; one
+   * clock on a Mac and on Windows (native/contract.md), so a measure holds while Atlas runs. */
   async syncClock(): Promise<void> {
     for (let round = 0; round < CLOCK_ROUNDS; round += 1) {
       if (round > 0) await new Promise((resolve) => setTimeout(resolve, CLOCK_ROUND_WAIT_MS));
@@ -122,7 +113,7 @@ export class Helper implements ComposeHelper {
     return Math.min(at, now);
   }
 
-  /** Arms the tap on the rep's chords: Compose's, and Dictate's in place of fn when chosen; with
+  /** Arms the tap on the user's chords: Compose's, and Dictate's in place of fn when chosen; with
    * none, on the helper's own keys. */
   armKeys(keys?: KeyChoices): Promise<HelperReply> {
     if (!keys) return this.client.request({ cmd: "keys" });
@@ -136,7 +127,6 @@ export class Helper implements ComposeHelper {
     });
   }
 
-  /** One command as it is, for Apps' app-* commands (`mac-apps/apps.ts`). */
   request(request: HelperRequest): Promise<HelperReply> {
     return this.client.request(request);
   }
@@ -149,12 +139,11 @@ export class Helper implements ComposeHelper {
     return this.client.request({ cmd: "audio-inputs" });
   }
 
-  /** Whether the tap hears the keys now: armed, and the helper not restarting. */
   get keysArmed(): boolean {
     return this.client.keysArmed;
   }
 
-  /** Fails open: a broken probe must not stop dictation (old Atlas secure-input.ts). */
+  /** Fails open: a broken probe must not stop dictation. */
   async secureInputOn(): Promise<boolean> {
     const reply = await this.client.request({ cmd: "secure-input" });
     if (reply.ok && typeof reply["screen_recording"] === "boolean")
@@ -162,7 +151,7 @@ export class Helper implements ComposeHelper {
     return reply.ok && reply["enabled"] === true;
   }
 
-  /** The front app, and where its window is (in Electron's points) when the helper can say. */
+  /** The front app, and its window in Electron's points when the helper can say. */
   async frontmost(): Promise<Front> {
     const reply = await this.client.request({ cmd: "frontmost" });
     if (!reply.ok || typeof reply["app"] !== "string") return { app: null };
@@ -171,8 +160,10 @@ export class Helper implements ComposeHelper {
     return { app: reply["app"], window: this.points ? this.points.rect(window) : window };
   }
 
-  /** An accessibility announcement, which VoiceOver says while focus stays in the user's app (a
-   * Mac's alone: main/announcer.ts); nothing waits on it. */
+  /**
+   * An accessibility announcement VoiceOver says while focus stays in the user's app (a Mac's
+   * alone).
+   */
   announce(words: string): void {
     void this.client.request({ cmd: "announce", text: words, priority: "high" });
   }
@@ -190,8 +181,7 @@ export class Helper implements ComposeHelper {
     return reply.ok && typeof reply["pid"] === "number" ? reply["pid"] : null;
   }
 
-  /** Asks macOS to make the running app `pid` the active app (a Mac only); whether the helper
-   * took the request. */
+  /** Asks macOS to make app `pid` active (a Mac only); whether the helper took the request. */
   async activate(pid: number): Promise<boolean> {
     return (await this.client.request({ cmd: "activate", pid })).ok;
   }
@@ -218,9 +208,8 @@ export class Helper implements ComposeHelper {
     return (await this.client.request({ cmd: "paste", ...(target ? { target } : {}) })).ok;
   }
 
-  /** What is in front for a Compose press, never the picture or highlight of a window it never
-   * looks at (never-look.ts), and of such a window only the app's name; a capture that fails knows
-   * nothing. */
+  /** What is in front for a Compose press; of a window it never looks at (never-look.ts), only the
+   * app's name; a capture that fails knows nothing. */
   async captureScreen(expectedApp?: string | null): Promise<Capture> {
     const blocked = composeBlocked();
     const reply = await this.client.request({
@@ -246,7 +235,6 @@ export class Helper implements ComposeHelper {
       if (isBounds(bounds)) capture.bounds = this.points ? this.points.rect(bounds) : bounds;
     }
     if (typeof reply["no_image"] === "string") capture.noImage = reply["no_image"];
-    // Only the app's name of a window a press never looks at, whatever the helper sent (P-R203).
     const kept = onlyTheName(capture);
     if (kept.noImage === "screen_recording_denied")
       this.screenRecording({ allowed: false, source: "capture" });
@@ -270,14 +258,15 @@ export class Helper implements ComposeHelper {
     return reply.ok ? grantsFrom(reply) : null;
   }
 
-  /** Ends this helper and starts a new one, which takes in the switches turned on since this one
-   * started: Input Monitoring and Screen Recording only reach a process started after them. */
+  /**
+   * Starts a new helper: Input Monitoring and Screen Recording only reach a process started after
+   * them.
+   */
   restart(): void {
     this.client.restart();
   }
 }
 
-/** The grants in a `permissions` reply, or in the line `atlas-helper permissions-now` prints. */
 export function grantsFrom(reply: Record<string, unknown>): Grants {
   const automation: Record<string, HelperAccess> = {};
   const said = reply["automation"];

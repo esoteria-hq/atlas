@@ -1,8 +1,5 @@
-"""What a card's How? says is the user's words: where each number came from as a source's name and
-what it says, never the JSON, ids or escaped text research read, and findings about this card
-alone (live 2026-11-07: From showed `"attachments": []` and an outcome id, Assumes cited
-"deal 18273645", How sure showed backslash-quotes; later that day it pasted a deal's YAML, a CSV row
-and page paths under bare "Prepared card" and "Research record" labels)."""
+"""What a card's How? says is in the user's words: where each number came from, never the JSON,
+ids or escaped text research read."""
 
 import json
 import re
@@ -66,7 +63,6 @@ def test_where_the_figure_came_from_reads_as_each_sources_name_and_its_words() -
         financial.submit(database, session, _assessed(), NOW)
 
         sources = viewed(database, key)["assessment"]["sources"]
-        # A source named already with its words is never named again bare; the card is named once.
         assert sources == [
             "Your email to client@example.test about order-7",
             "HubSpot: Acme pilot",
@@ -96,7 +92,6 @@ EARLIER = (
 
 
 def _email_marcus(database: sqlite3.Connection) -> str:
-    """`prepare`'s card, to Marcus Lee at Globex; its key."""
     session = uuid.uuid4().hex
     sessions.create_session(database, session, source="chat", model="test", now=NOW)
     card = approvals.create_card(
@@ -118,15 +113,12 @@ def _email_marcus(database: sqlite3.Connection) -> str:
 
 
 def _read(database: sqlite3.Connection, session: str, call: str, tool: str, answer: Any) -> None:
-    """A step of the research that read `answer` with `tool`, with no app account behind it."""
     financial.remember(
         database, session, call, json.dumps(answer), NOW, (SourceRef(tool=tool, call_id=call),)
     )
 
 
 def test_from_names_each_source_as_the_user_knows_it_never_its_yaml_csv_json_or_paths() -> None:
-    # Live 2026-11-07 (J1 case 4) From read `"to": "marcus@globex.com"`, the deal's YAML, a CSV
-    # row, "people/marcus-lee", and bare "Prepared card" and "Research record" labels.
     page("people/marcus-lee.md", name="Marcus Lee", handles=["marcus@globex.com"])
     page("companies/acme.md", name="Acme")
     with closing(connect()) as database:
@@ -282,9 +274,6 @@ def test_findings_written_for_how_write_money_as_money() -> None:
         assert "cents" in description
 
 
-# Live 2026-11-07 (L case 1) the Globex Save door read "keep that revenue with the user's
-# business", Counts when and How sure "the user's business" and "told the user", and Assumes
-# "the earlier book entry of 4,000,000 cents (40,000 USD)".
 def test_how_says_you_and_money_as_money() -> None:
     with closing(connect()) as database:
         key = prepare(database)
@@ -355,9 +344,6 @@ def test_a_finding_that_names_the_cards_payload_under_how_is_sent_back() -> None
             )
 
 
-# Live 2026-11-07 (K case 5) the Globex Save How? read "Your past chats: meeting.write_up.ready,
-# seed-globex, Globex renewal call, 2026-11-07T09:00:00+00:00, 2026-11-07T09:30:00+00:00, # What
-# was agreed Globex wants…" and "Globex's page in your Rolodex: **Globex renewal** — …".
 WRITE_UP = (
     "# What was agreed\n\nGlobex wants the multi-year price in writing by Friday. Marcus will "
     "sign once it lands.\n\n## Next steps\n- Send the price\n"
@@ -368,7 +354,6 @@ MEETING = {
     "start": "2026-11-07T09:00:00+00:00",
     "end": "2026-11-07T09:30:00+00:00",
 }
-# The record a Wake-up was handed.
 RECORD = json.dumps({"event": "meeting.write_up.ready", "meeting": MEETING, "write_up": WRITE_UP})
 PROMISE = json.dumps(
     {
@@ -399,8 +384,6 @@ PAST_MESSAGE = {
 
 
 def _from_the_globex_research(evidence: list[dict[str, str]]) -> list[str]:
-    """From, for a finding on Marcus's card that cites `evidence` from a step that read past
-    chats (c1), Globex's Rolodex page (c2) and a file (c3)."""
     page("people/marcus-lee.md", name="Marcus Lee", handles=["marcus@globex.com"])
     page("companies/globex.md", name="Globex")
     with closing(connect()) as database:
@@ -428,7 +411,7 @@ def _from_the_globex_research(evidence: list[dict[str, str]]) -> list[str]:
 
 
 def test_an_event_record_reads_as_what_it_is_with_one_plain_sentence_from_it() -> None:
-    escaped = json.dumps(RECORD)[2:-1]  # as a past chat holds it: escaped, its brace cut off
+    escaped = json.dumps(RECORD)[2:-1]
 
     sources = _from_the_globex_research(
         [
@@ -471,11 +454,6 @@ def test_markdown_research_quoted_reads_as_plain_words() -> None:
         assert raw not in said
 
 
-# Live 2026-11-07 (L case 1) From listed the card's own fields one by one: "Your email to Priya
-# Shah: email.send · Your email to Priya Shah: priya@acme.com · Your email to Priya Shah: Acme
-# pilot: pricing · … · The work behind this card: USD, Acme pilot"; the Contoso invite's read
-# "Invite elena@contoso.com: Contoso expansion ... Contoso expansion, ... elena@contoso.com, ...";
-# the Globex email's ended "The work behind this card: ... ... Globex renewal".
 PRIYA_EMAIL = {
     "to": ["priya@acme.com"],
     "subject": "Acme pilot: pricing",
@@ -494,8 +472,6 @@ GLOBEX_EMAIL = {
     "subject": "Globex renewal: revised terms",
     "body": "The revised renewal terms are attached.",
 }
-# What Atlas was given with the card (`financial.context`): a figure said for it earlier, and the
-# work that made it.
 CONTEXT = {
     "legacy_statements": [
         {
@@ -514,8 +490,6 @@ CONTEXT = {
 def _from_the_card(
     kind: str, payload: dict[str, Any], summary: str, evidence: list[dict[str, str]]
 ) -> list[str]:
-    """From, for a finding on a card of `kind` that cites `evidence` from the card and the work
-    behind it (`CONTEXT`)."""
     page("people/priya-shah.md", name="Priya Shah", handles=["priya@acme.com"])
     page("people/elena-ruiz.md", name="Elena Ruiz", handles=["elena@contoso.com"])
     page("people/marcus-lee.md", name="Marcus Lee", handles=["marcus@globex.com"])

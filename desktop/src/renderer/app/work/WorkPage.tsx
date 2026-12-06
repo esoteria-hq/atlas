@@ -81,8 +81,6 @@ function AreaPage({ area }: { area: Area }) {
   const navigator = useNavigator();
   const queries = useQueryClient();
   const view = useArea(area.id);
-  // A section page is in error only when the needs read fails (S17); any other failed read drops
-  // only its own part.
   const needsRead = useNeeds();
   const connectors = useConnectors().data?.connectors ?? [];
   const documents = useDocuments().data?.documents ?? [];
@@ -149,13 +147,8 @@ function AreaPage({ area }: { area: Area }) {
   const starts = useStartOrder(area, view.starters);
   const ordered = starts.ordered;
   const choices = ordered.filter((one) => one.canRun && !one.whole);
-  // R209: first run is the whole profile's, by Home's own test, never one area's.
   const firstRun = useConnectFirstRun();
-  // A-R68: with `Needs you` drawn, the account does not say again what stops Atlas or waits on a
-  // yes; what it did this week and the money stand.
   const needsDrawn = needsRead.loaded && view.needs.length > 0;
-  // The account says nothing until what it counts is read: never a false "nothing to show" (main's
-  // 932f8761e, kept with A-R23 and A-R68).
   const sentences = view.counted
     ? accountSentences({
         stopped: view.stopped.length,
@@ -185,10 +178,6 @@ function AreaPage({ area }: { area: Area }) {
           .map((app) => app.connector ?? app.id),
   );
 
-  /** Into the box: an unfinished starter waits for the rest of its sentence; one that acts puts
-   * its whole sentence there (S-6). Focus goes to the box, the caret at the end; then, when the
-   * box's frame is not whole in view, the page glides to its top, so the press is seen to fill it
-   * (DESIGN-ROUND-START-TILES 7.7, Ruling A). Focus itself never scrolls (A-R4's guard). */
   const choose = (starter: ListedStarter) => {
     setBox(boxWith(starter));
     nextFrame(() => {
@@ -290,7 +279,6 @@ function AreaPage({ area }: { area: Area }) {
       />
       <div
         data-area-page={area.id}
-        // Focus entering this region says the page's title first, as every page's arrival does.
         role="region"
         aria-label={area.label}
         className="flex flex-wrap items-start gap-8"
@@ -409,18 +397,7 @@ function AreaPage({ area }: { area: Area }) {
   );
 }
 
-/** A-R4, R188's guards: on day one the box takes focus once as the page arrives, never scrolling
- * the page, and only where keep-place's one rule says focus is free (`focusFree`, Rule C.1): focus
- * the user moved meanwhile, to a rail key or a menu, stays there however late the page's reads land.
- * While keep-place brings focus back to the start that was left (`$comingBackTo`, Rule C.6), the
- * box waits for the starts to draw: the start left takes focus back if it is listed, and the box
- * takes it once they have drawn without it, never the start now at its place (A-KEYS-8 ruling 4).
- * The box's focus is never a shown one: the keyboard flag stays as it was. With no noted place it
- * acts as before. A Return still held from the door repeats into the box and sends nothing
- * (PromptField refuses a held key's repeats). */
 function useDayOneFocus(field: { current: HTMLTextAreaElement | null }, wanted: boolean) {
-  // Once each time the page arrives, picked again in the rail included (`nav.opened`), as an
-  // arrival does (main's 28fd6aa8c, carried from the retired `Next`).
   const opened = useStore(useNavigator().$nav).opened;
   const comingBackTo = useStore($comingBackTo);
   const done = useRef<number | null>(null);
@@ -431,7 +408,6 @@ function useDayOneFocus(field: { current: HTMLTextAreaElement | null }, wanted: 
     if (!into || !main) return;
     const startsDrawn = !!main.querySelector("[data-starter-tile]");
     if (comingBackTo !== null && !startsDrawn) return;
-    // Decided for this arrival, whoever takes focus: later draws never pull it into the box.
     done.current = opened;
     if (comingBackTo !== null && rowLeftDrawn(main)) return;
     if (focusFree(main)) into.focus({ preventScroll: true });

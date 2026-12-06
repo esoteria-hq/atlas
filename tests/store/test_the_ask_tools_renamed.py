@@ -1,9 +1,5 @@
-"""Stored data that named the ask tools by their old names (`ask_rep`, `browser_ask_rep`) reads
-back with the new ones (`ask_user`, `browser_ask_user`) after the migration: each session's pinned
-tools and catalog, a transcript's calls (a bridged call's target too) and results, the steps a
-waiting question is read from, and what routines, their cards, proposals and checkpoints list.
-Words that only contain the old name ("task_report") are left alone, and a routine whose listed
-tools were renamed keeps its memory."""
+"""Stored data that named the ask tools by their old names reads back with the new ones
+(`ask_user`, `browser_ask_user`) after the migration."""
 
 import json
 import re
@@ -202,5 +198,4 @@ def test_what_routines_cards_proposals_and_checkpoints_list_names_the_new_tools(
     assert json.loads(proposal)["tools"] == ["browser_ask_user", "SearchEmailThreads"]
     assert checkpoint == "Asked with ask_user; waiting."
     assert not any(OLD.search(text) for text in (routine, scope, card, proposal, checkpoint))
-    # The renamed definition is a new memory key, under which the routine keeps its memory.
     assert remembered["previous_result"] == "Last week's list"

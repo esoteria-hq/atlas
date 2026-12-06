@@ -1,6 +1,6 @@
 """`atlas cache`: how much of what this profile sent the model came back from the prompt cache,
-by task, for each session's first run call apart from the rest, and by session, least cached first
-(.scratch/context-and-cache/spec.md, Measurement)."""
+by task, for each session's first run call apart from the rest, and by session, least cached
+first."""
 
 import sqlite3
 from collections.abc import Callable

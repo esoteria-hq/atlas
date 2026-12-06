@@ -1,6 +1,4 @@
-"""A money check's first message: a small context whole, a long one cut to a brief whose cut
-sources show their start, the lines further on that name money and their end, saved with their
-sources for Read and SearchFiles to read on from where each excerpt stops."""
+"""A money check's first message."""
 
 import json
 import re
@@ -33,7 +31,6 @@ def _message(request: dict[str, Any]) -> str:
 
 
 def _context_in(message: str) -> str:
-    """The context as the money check's first message gives it."""
     head, found, rest = message.partition('Its context (source "context"):\n')
     assert found, head[:400]
     return rest.split("\nAuthenticated user statements", 1)[0]
@@ -64,7 +61,6 @@ _READ_ON = re.compile(r"Read (saved/([a-z0-9-]+)\.txt) with offset (\d+)")
 
 
 def _read_on(request: dict[str, Any]) -> dict[str, Any]:
-    """The Read the brief's first cut source says reads on from where its excerpt stops."""
     pointer = _READ_ON.search(_context_in(_message(request)))
     assert pointer is not None
     return {"path": pointer[1], "offset": int(pointer[3]), "limit": 1}
@@ -73,9 +69,6 @@ def _read_on(request: dict[str, Any]) -> dict[str, Any]:
 def test_a_money_check_starts_from_a_short_brief_and_reads_the_rest_of_a_source(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_tavily: FakeTavily, monkeypatch: MonkeyPatch
 ) -> None:
-    # Live 2026-11-05..10: the first message carried the work's last 12 results whole, ~80K
-    # characters typically and up to 533K. The reviewer reads a capped slice of each
-    # message instead.
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-key")
     filler = "Acme's quarterly notes cover onboarding, security reviews and the roadmap. " * 50
     pages = {
@@ -136,14 +129,12 @@ def test_a_money_check_starts_from_a_short_brief_and_reads_the_rest_of_a_source(
     brief = _brief(fake_openai)
     assert len(brief) <= 40_000, len(brief)
     assert "Dana asked for the pilot proposal after the call." in _message(_first(fake_openai))
-    # The fee sits in the middle the brief leaves out: its line still shows, by its number.
     assert re.search(r"\n\d+\|[^\n]*The pilot fee is 12,500 USD", brief), brief
 
     assert "only its saved results" in _output(fake_openai, "elsewhere")["error"]
     assert "error" in _output(fake_openai, "climbing")
     assert "content" not in _output(fake_openai, "climbing")
 
-    # Reading on from the offset the brief gives starts at the line after its excerpt.
     pointer = _READ_ON.search(brief)
     assert pointer is not None
     saved = saved_results.lines(_check_session(task), pointer[2])
@@ -152,8 +143,6 @@ def test_a_money_check_starts_from_a_short_brief_and_reads_the_rest_of_a_source(
     assert excerpt.endswith("\n" + saved[offset - 2])
     assert _output(fake_openai, "read-on")["content"] == f"{offset}|{saved[offset - 1]}"
 
-    # What the check read on keeps the sources of the work that read it, so a finding citing it
-    # gets the accounting key the whole context gave.
     with closing(connect()) as database:
         (raw,) = database.execute(
             "SELECT refs FROM financial_evidence WHERE session_id=? AND call_id='read-on'",
@@ -174,8 +163,6 @@ def test_a_money_check_starts_from_a_short_brief_and_reads_the_rest_of_a_source(
 def test_a_money_check_with_little_to_read_gets_its_whole_context(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # The brief cuts only a context over its budget: a small check reads what it read before,
-    # word for word, and costs what it did.
     fake_openai.reply(
         ToolCall(
             "PublishResultCard",

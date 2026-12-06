@@ -12,7 +12,7 @@ import {
 
 export class FakeHelper {
   secureInput = false;
-  /** Front app answers in order; the last one repeats. */
+  /** Answered in order; the last one repeats. */
   apps: (string | null)[] = ["Mail"];
   insertResult: InsertResult = "typed";
   pasteWorks = true;
@@ -45,7 +45,6 @@ export class FakeCapsule {
   readonly mic: string[] = [];
   onCloseMic: (takeId: string) => void = () => undefined;
 
-  /** Every sound the capsule played, in order. */
   readonly cues: CueKind[] = [];
 
   show = (view: CapsuleView): void => {
@@ -70,7 +69,7 @@ export class FakeVoice {
   readonly starts: { takeId: string; app: string | null }[] = [];
   readonly audio: number[][] = [];
   handlers: VoiceHandlers | undefined;
-  /** What the server's final text will be, created only when the take stops. */
+  /** Created only when the take stops. */
   final: () => Promise<string> = async () => "";
   cancelled = false;
   captureAudio = true;
@@ -150,7 +149,6 @@ export function harness() {
   capsule.onCloseMic = (takeId) => controller.micEvent({ takeId, kind: "closed", drained: true });
   const audio = (...samples: number[]) =>
     controller.micEvent({ takeId: "take-1", kind: "audio", pcm: new Int16Array(samples).buffer });
-  /** The renderer says the mic's stream is live. */
   const micLive = () => controller.micEvent({ takeId: "take-1", kind: "live" });
   return {
     controller,

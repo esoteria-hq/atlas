@@ -1,15 +1,4 @@
-"""The Lessons review's one offer a week (`api.lessons_review`; the spec's Offers in
-.scratch/proactivity-lessons/spec.md): the part of the review's answer that offers the user a
-change on a card, what the model is told of offers, what code holds it to
-(`store.lesson_offers`), and the card it makes
-(`approvals.lesson_offers`), in a session of Atlas's own so it sits on Needs you and never in a
-chat. It brings no notice: it arrives quietly and is never urgent. The engine's start makes the
-one-time "Bring you more?" offer the same way (`eager`).
-
-A draft counts toward "Send these without asking?" only as a send the floor would let go with no
-card (`floor.send_clear`, one person): the rule Allow these recipients would save for it
-(`send_rules.send_rule`) is then its key, so an offer for money, a purchase, a delete, an access
-change or a send to many is never made."""
+"""The Lessons review's one offer a week: its card and what code holds it to."""
 
 import sqlite3
 import uuid
@@ -131,7 +120,6 @@ def eager(
 
 
 def _card(database: sqlite3.Connection, offer: Offer, now: float) -> Card:
-    """`offer`'s card, in a session of Atlas's own."""
     session_id = uuid.uuid4().hex
     sessions.create_session(
         database, session_id, source="job", model=language_model().model, now=now
@@ -167,8 +155,6 @@ def _draft(card: Card) -> Draft:
 
 
 def _person(card: Card) -> tuple[str | None, str]:
-    """The one person the draft goes to, by name where it gives one, and what it is in words; None
-    for a draft to more than one person or to a channel."""
     payload = card.payload
     if card.kind == "email.send":
         written = [

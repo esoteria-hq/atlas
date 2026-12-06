@@ -15,7 +15,6 @@ from atlas.store.lifecycles import TASKS
 from atlas.text_security import redact
 
 MOST_FINDINGS = 3
-# Reads of one conversation before it is left out of coverage as unavailable.
 MOST_THREAD_READS = 3
 WINDOW_DAYS = 30
 type Kind = Literal["request", "promise", "stalled"]
@@ -110,9 +109,8 @@ def initialize(database: sqlite3.Connection, now: float, preexisting: bool) -> N
 
 
 def enroll(database: sqlite3.Connection, connection: Connection, grants: str) -> bool:
-    """Enroll once, preserving the original usable-access clock and the profile-wide ceiling.
-    Each account reads its own 30 days before it became usable, so a mailbox added later is
-    read where its recent mail is."""
+    """Enroll once, preserving the original usable-access clock and the profile-wide ceiling; each
+    account reads its own 30 days before it became usable."""
     with transaction(database):
         current = state(database)
         if current.excluded or len(findings(database)) >= MOST_FINDINGS:
@@ -245,8 +243,8 @@ def page(
 def pending(
     database: sqlite3.Connection, connection_id: str, limit: int, *, now: float = float("inf")
 ) -> list[str]:
-    """The next conversations to give a batch, newest first: those nobody was given yet before
-    one a finding came from, which a run may look at again for another obligation."""
+    """The next conversations to give a batch, newest first: those nobody was given yet before one
+    a finding came from."""
     return [
         r[0]
         for r in database.execute(
@@ -261,7 +259,7 @@ def pending(
 
 def listed(database: sqlite3.Connection, connection_id: str, thread: str) -> bool:
     """Whether the conversation is one of the mailbox's month that discovery reads, in whichever
-    batch: a finding there is kept even when another batch's run found it."""
+    batch."""
     return (
         database.execute(
             "SELECT 1 FROM discovery_threads WHERE connection_id=? AND thread_id=?",
@@ -291,11 +289,8 @@ def for_observation(database: sqlite3.Connection, observation_id: str) -> Batch 
 
 
 def settle(database: sqlite3.Connection, batch: Batch) -> None:
-    """A finished run's batch: each conversation it was given and read is checked, but one it
-    found something in, which may hold another obligation and comes back once the rest of the
-    month has been given (`pending`)."""
-    # Forget everything takes the run away from both its batch and its finding (task None), and
-    # they still match, so the conversation is still looked at again.
+    """Each conversation the batch was given and read is checked, except one it found something
+    in, which comes back once the rest of the month has been given."""
     found = {f.thread_id for f in findings(database) if f.task_id == batch.task_id}
     threads = [thread for thread in batch.threads if thread not in found]
     with transaction(database):
@@ -525,8 +520,7 @@ def release_batch(database: sqlite3.Connection, batch: Batch) -> None:
 
 
 def sessions(database: sqlite3.Connection) -> list[str]:
-    """The sessions of first discovery's batches: the user's recent mail it read, what it saved
-    or noted and the cards it brought from that mail, which Forget everything forgets."""
+    """The sessions of first discovery's batches, which Forget everything forgets."""
     rows = database.execute(
         "SELECT DISTINCT session_id FROM tasks"
         " WHERE parent_id IS NULL AND toolset='first_discovery'"
@@ -535,10 +529,6 @@ def sessions(database: sqlite3.Connection) -> list[str]:
 
 
 def forget_words(database: sqlite3.Connection, now: float) -> None:
-    """Forget everything, after first discovery's sessions went: it keeps how far it got (each
-    account's coverage, its batches and the identity of each finding, so it neither runs again
-    nor brings the same finding twice) but no finding's quote, and a finding whose card went
-    counts as seen, so Home doesn't announce a card that isn't there."""
     database.execute(
         "UPDATE discovery_findings SET quote='',"
         "seen_at=CASE WHEN task_id IS NULL THEN COALESCE(seen_at,?) ELSE seen_at END",
@@ -546,7 +536,6 @@ def forget_words(database: sqlite3.Connection, now: float) -> None:
     )
 
 
-# Its quotes after its sessions: a finding whose card went with them counts as seen.
 FORGETTING = (
     Sessions("first discovery", sessions),
     Step(

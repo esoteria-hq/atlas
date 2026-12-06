@@ -166,11 +166,6 @@ class Resources:
             ) from None
 
     async def _fetch(self, request: ResourceRequest, validate: Callable[[], None]) -> Page:
-        """Dispatch one bounded GET and retain only completed bytes; never replay after loss.
-
-        Polling uses existing retained download receipts. Partial/time-limited/cancelled reads
-        leave a failed/unknown receipt and no completed file. Native redirects are all refused.
-        """
         source = await self.source(request)
         if not request.expected_evidence or source.digest != request.expected_evidence:
             raise ElementGone("Check this observed resource's exact scope before fetching it.")

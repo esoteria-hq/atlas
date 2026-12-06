@@ -1,6 +1,4 @@
-"""Chat's computerUse Subagent works pages on the user's cloud computer: click, type, choose,
-press, scroll, back, tabs and upload, each answering the page as it stands; Stop ends a wait on
-the cloud computer."""
+"""Chat's computerUse Subagent works pages on the user's cloud computer."""
 
 import pytest
 
@@ -20,8 +18,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.side_calls import is_side_call
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -36,8 +33,6 @@ def named(fake_cloud_computer: FakeCloudComputer) -> None:
 
 
 def opened(fake_openai: FakeOpenAI, rpc: Rpc, url: str, name: str, arguments: Json) -> Json:
-    """A chat run whose computerUse Subagent opens `url`, then calls `name`: what that second
-    call gave the model."""
     browse(
         fake_openai,
         rpc,
@@ -51,9 +46,6 @@ def opened(fake_openai: FakeOpenAI, rpc: Rpc, url: str, name: str, arguments: Js
 def browsed(
     fake_openai: FakeOpenAI, rpc: Rpc, asked: str, *calls: ToolCall
 ) -> tuple[str, list[Json]]:
-    """As `browse`, scripted the same way: the chat's session and the events its run streamed,
-    where a card its computerUse Subagent's step needs reaches the user."""
-
     def chat(body: Json) -> bool:
         return not in_computer_use(body) and not is_side_call(body)
 
@@ -73,8 +65,6 @@ def browsed(
 
 
 def described(fake_openai: FakeOpenAI, rpc: Rpc, *names: str) -> dict[str, Json]:
-    """The browser tools `names` as a computerUse Subagent, which alone drives the browser,
-    discovers them."""
     browse(
         fake_openai,
         rpc,
@@ -92,7 +82,6 @@ def described(fake_openai: FakeOpenAI, rpc: Rpc, *names: str) -> dict[str, Json]
 
 
 def subagent(rpc: Rpc) -> Json:
-    """The one computerUse Subagent the test's chat started: its task."""
     [child] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
     return child
 
@@ -126,7 +115,6 @@ def test_saving_a_requested_ordinary_record_runs_without_an_approval_card(
     assert clicked.body["ref"] == 21
     assert clicked.body["expected_evidence"] == "test-observed-target"
     child = subagent(rpc)
-    # A computerUse Subagent asks the cloud computer in its parent chat's session.
     assert clicked.body["session_id"] == session
     assert not any(r.path == "/browser/park" for r in fake_cloud_computer.requests)
     assert not any(event["type"] == "approval.request" for event in events)
@@ -194,7 +182,6 @@ def test_each_action_reaches_the_cloud_computer_and_answers_the_page(
     request = fake_cloud_computer.asked()[-1]
     assert request.path == path
     assert {key: request.body[key] for key in body} == body
-    # The chat's computerUse Subagent drove it.
     assert request.body["trigger"] == "job"
     assert result["title"] == "Acme pricing"
     assert result["snapshot"] == PRICING_SNAPSHOT
@@ -290,8 +277,6 @@ def test_stop_while_atlas_waits_on_the_cloud_computer_ends_the_run_at_once(
     fake_cloud_computer.hold.release()
 
     assert stopped == {"status": "interrupted"}
-    # Stop reaches the computerUse Subagent waiting on the cloud computer: it stops there, its
-    # page never claimed opened, and the chat's step for it failed.
     child = subagent(rpc)
     assert child["status"] == "stopped"
     [step] = [step for step in child["steps"] if step["call_id"] == "call-1"]
@@ -326,7 +311,6 @@ def test_page_search_find_and_options_reach_the_cloud_computer(
     path: str,
     body: Json,
 ) -> None:
-    # browser-use's search_page, find_elements and dropdown_options, as Atlas's tools.
     result = opened(fake_openai, rpc, PRICING, name, arguments)
     request = fake_cloud_computer.asked()[-1]
     assert request.path == path and body.items() <= request.body.items()
@@ -340,8 +324,6 @@ def test_a_find_that_matches_nothing_says_only_that(
 
     result = opened(fake_openai, rpc, PRICING, "FindPageElements", {"selector": "a.star"})
 
-    # "Found a.star on the page." beside browser-use's "No elements found" once sent a
-    # computerUse Subagent to curl the page instead.
     assert result == {"message": "Nothing on the page matches a.star."}, result
 
 

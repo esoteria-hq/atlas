@@ -1,12 +1,4 @@
-"""Task recovery's own passes, which the engine's list of its own work (`api.own_work`) runs:
-ready work taken up and the work being prepared (`TaskRecovery`), the cloud computer's upkeep,
-each Atlas mailbox order whose answer was lost among the supplier's orders and the Atlas
-mailboxes getting ready looked at (`follow_mailboxes`: a quote's card saying once they are all
-ready, the tasks waiting for them carrying on), and each waiting card saying as it happens what
-changed under it (`WaitingCards`): the Sales quotes of tasks that ended settled, each card then
-showing its receipt, Pay held back (gone stale, Atlas's lookups paused, the share or the balance
-short) or payable again, and a review problem.
-"""
+"""Task recovery's own passes, which the engine's list of its own work runs."""
 
 import asyncio
 import logging
@@ -60,8 +52,7 @@ from atlas.store.db import transaction
 
 logger = logging.getLogger(__name__)
 
-# Seconds between the cloud computer's upkeep passes (renewals, metering, cleanup); tests shorten
-# it.
+# Seconds between the cloud computer's upkeep passes (renewals, metering, cleanup).
 UPKEEP_EVERY = 10.0
 
 
@@ -97,7 +88,6 @@ class TaskRecovery:
         try:
             ready = tasks.ready(database, now=now)
         except Exception:
-            # A database held past its wait (another process writing): the next pass reads again.
             logger.exception("reading the ready work failed; the next pass reads it again")
             ready = []
         for task in ready:
@@ -146,9 +136,7 @@ class WaitingCards:
 
     def __init__(self, database: sqlite3.Connection, sessions: LiveSessions) -> None:
         self._database, self._sessions = database, sessions
-        # Why Pay was last shown held back on each waiting quote, by its card (None: payable).
         self._said_held: dict[str, str | None] = {}
-        # Why each waiting card was last shown as no longer decidable, by card (None: decidable).
         self._said_problem: dict[str, str | None] = {}
 
     def quotes(self, now: float) -> None:
@@ -158,13 +146,10 @@ class WaitingCards:
         _reviews(self._database, self._sessions, now, self._said_problem)
 
 
-# Why work the recovery loop couldn't start failed, as its stuck card reads it.
 _COULDNT_START = "Atlas ran into a problem starting it."
 
 
 def _fail(database: sqlite3.Connection, task_id: str, now: float) -> None:
-    """Fail work that couldn't start; when even that can't be written (the database held past its
-    wait), the work is left as it was, so a later pass tries it again."""
     try:
         tasks.fail(database, task_id, _COULDNT_START, now=now)
     except Exception:
@@ -184,7 +169,6 @@ async def _take_up(
     task: tasks.Task,
     now: float,
 ) -> None:
-    """Start one ready task, once it is reconciled, its routine ready and its source read."""
     if task.id in preparing or _held(agent, database, task, now):
         return
     session = sessions.open(task.session_id)
@@ -197,7 +181,6 @@ async def _take_up(
         try:
             wait_reason = await reconcile(database, claimed, computer, now)
         except asyncio.CancelledError:
-            # The engine stopping, or Forget everything stopping its loops: given back ready.
             tasks.requeue(database, claimed, now=now)
             raise
         if wait_reason is not None:
@@ -226,17 +209,12 @@ async def _take_up(
                 devices,
             )
         )
-        # Forget everything stops it with the pass loop (`BackgroundLoops.paused`).
         part_of_pass(prepared)
         return
     _start(agent, sessions, database, claimed)
 
 
 def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: float) -> bool:
-    """Whether ready work waits this pass: Forget everything running (`forget_hold`), proactivity
-    off, a brief past its time (stopped), a blocked routine or the engine's own stuck card for
-    what it watches, a Comeback behind the user's turn in its chat, no free place for it or its
-    parent's helpers, or other work at work on its Open item or thread (`open_item_runs`)."""
     if not forget_hold.free():
         return True
     if not config.proactivity_settings().enabled and event_context.has_source(database, task):
@@ -281,11 +259,6 @@ def _quotes(
     now: float,
     said_held: dict[str, str | None],
 ) -> None:
-    """Settle each paid quote whose task ended, its card then showing the receipt; and each
-    waiting quote's card whose Pay is held back for another reason than it last showed (it went
-    stale, Atlas's lookups paused or started again, the Blitz share or the balance ran short),
-    or that can be paid again, says so, as it happens: one first seen held back (the engine just
-    started) is shown once."""
     shown = {card.id: card for card in sales_quotes.settle_ended(database, now=now)}
     waiting = sales_quotes.waiting_held_back(database, now=now)
     for card, held in waiting:
@@ -304,10 +277,6 @@ def _reviews(
     now: float,
     said_problem: dict[str, str | None],
 ) -> None:
-    """Each waiting card whose review problem changed since it was last shown (its task stopped,
-    its source corrected) says so as it happens, so no card looks
-    decidable that the engine would refuse: nothing else changes the card when its task does.
-    One first seen with a problem (the engine just started) is shown once."""
     waiting = {card.id: card for card in approvals.waiting_cards(database)}
     for card in waiting.values():
         problem = review_problem(database, card, now)
@@ -341,8 +310,6 @@ async def _upkeep(
         if usage:
             now = time.time()  # noqa: TID251 - written before the clock rule
             computer_costs.allocate(database, usage, now)
-            # The month's hours used: the work using the computer pauses, a run in the middle
-            # of its turn at its next one (`suspend_family`).
             for root in computer_costs.using(database) if usage.out_of_hours else []:
                 task_suspension.suspend_family(database, root, "budget", now=clock().timestamp())
                 computer_costs.retire_admission(database, root, now=now)
@@ -377,11 +344,9 @@ async def _prepare_monitor(
     try:
         await _prepared(agent, sessions, database, clock, web, task, providers, computer, devices)
     except asyncio.CancelledError:
-        # Stopped (the engine stopping, Forget everything): given back ready, for a later pass.
         tasks.requeue(database, task, now=clock().timestamp())
         raise
     except Exception:
-        # Preparation that breaks never leaves the work running: it fails, its card stuck.
         logger.exception("preparing task %s failed", task.id)
         _fail(database, task.id, clock().timestamp())
     finally:
@@ -399,7 +364,6 @@ async def _prepared(
     computer: CloudComputer | None,
     devices: Devices | None,
 ) -> None:
-    """Read the task's source, then start it if it is still its owner's and current."""
     if providers and event_context.has_source(database, task):
         prepared = await event_context.prepare(
             agent, Using(database, providers, clock), task, devices
@@ -417,7 +381,6 @@ async def _prepared(
 def _start(
     agent: Agent, sessions: LiveSessions, database: sqlite3.Connection, task: tasks.Task
 ) -> None:
-    # A turn that ran while it waited answered after its opening message: it reads that first.
     task = task_openings.moved_after_overtaking(database, task)
     run = agent.run(
         task.session_id,

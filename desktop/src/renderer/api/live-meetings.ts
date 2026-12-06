@@ -1,7 +1,5 @@
-// The Calendar and meeting page read real invites, busy times, retained transcripts and chat over
-// the engine, act on a write-up there (Tell Atlas, the rep's verdict, and a rewrite with its
-// Undo), and draft the emails offering times and sending a call's link as cards there. The page
-// asks it carries (live-page-asks.ts) answer on a meeting, a person and a document.
+// The Calendar and meeting page's sources the engine serves: invites, busy times, transcripts and
+// write-ups.
 import { AlreadyDone, answerOf } from "../../shared/engine-client";
 import type {
   Meeting as WireMeeting,
@@ -49,8 +47,6 @@ export function meetingRow(m: WireMeeting): Meeting {
     },
   };
 }
-/** The recording as its page shows it: the write-up's parts once Atlas has read them, the rep's
- * promises with their place among the write-up's promises. */
 function recordingRow(r: Recording): MeetingRecord {
   const parts = r.write_up;
   const promises = parts?.promises ?? [];
@@ -104,7 +100,6 @@ const GUESTS_AT_ONCE = 20;
 const addressOf = (guest: string) => guest.trim().toLowerCase();
 const isAddress = (guest: string) => /^[^\s@]+@[^\s@]+$/.test(guest.trim());
 
-/** The meetings group as the engine serves it (source-map.ts). */
 export function liveMeetingSources(engine: EngineClient): Reads<"meetings"> {
   return {
     ...calendarSources(engine),
@@ -118,7 +113,6 @@ type CalendarSources = Pick<
   "meetings" | "freeTime" | "selectCalendar" | "createMeeting" | "offerTimes" | "sendLink"
 >;
 
-/** The rep's calendar: the meetings in a window, free time, and booking or offering a time. */
 function calendarSources(engine: EngineClient): CalendarSources {
   return {
     meetings: async (from, to) => {
@@ -132,7 +126,6 @@ function calendarSources(engine: EngineClient): CalendarSources {
         transcriptOnly: !read.meetings.some((m) => m.briefs_enabled),
       };
     },
-    // A guest the engine isn't asked about (not an address, or past the cap) is one Atlas can't see.
     freeTime: async (attendees, from, to, account) => {
       const asked = [...new Set(attendees.filter(isAddress).map(addressOf))];
       const read = await engine.request("calendar.free_busy", {
@@ -177,7 +170,6 @@ type RecordingSources = Pick<
   | "retryWriteUp"
 >;
 
-/** One meeting's page: its recording and transcript, its write-up and brief, each tried again. */
 function recordingSources(engine: EngineClient): RecordingSources {
   return {
     meeting: async (id) => {
@@ -249,13 +241,9 @@ function recordingSources(engine: EngineClient): RecordingSources {
   };
 }
 
-/** How often a rewrite Atlas is writing is read again, and how long reading its parts may take
- * once its words landed. */
 const REWRITE_RECHECK_MS = 1500;
 const PARTS_RECHECKS = 20;
 
-/** Waits until the rewrite is the meeting's write-up, read into parts (or its words alone, when
- * the parts don't come); throws when Atlas set it aside because it failed. */
 async function rewriteLanded(
   engine: EngineClient,
   meetingId: string,

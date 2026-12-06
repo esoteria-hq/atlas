@@ -1,7 +1,4 @@
-"""What the model reads with each of the user's messages: the session's start date, each message's
-[Now: …] (with the time on the user's calendar when it is set to another zone), the accounts
-connected when it was sent and what became of the cards the user decided since their last
-message."""
+"""What the model reads with each of the user's messages."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -14,12 +11,11 @@ from atlas.time_zones import same_clock
 _UNKNOWN_ZONE = "UTC; the user's timezone is unknown"
 
 
-# After the session's start date: where each message's own time is.
 CURRENT_TIME = "The current date and time are on the [Now: …] line of each message."
 
 
 def conversation_started(started_at: datetime, zone: ZoneInfo | None) -> str:
-    """The system prompt's date line: the day the session started on the rep's calendar."""
+    """The system prompt's date line: the day the session started on the user's calendar."""
     local, label = _on_rep_clock(started_at, zone)
     return f"Conversation started: {local:%A, %B %d, %Y} ({label})"
 
@@ -40,14 +36,11 @@ def api_content(
     calendar_zone: ZoneInfo | None = None,
 ) -> str:
     """The user's text as sent to the model: then a blank line, the [Now: …] line (with the time on
-    the user's calendar when it is set to another zone: `beside_calendar`) and, when there are
-    any, a [Connected when sent: …] line naming each connected account (`address (Provider)`,
-    `address (Slack, Workspace)`, with `needs reconnecting` when it does) and a [Cards decided
-    since the user's last message: …] line saying what became of each (`approval_outcomes`).
-
-    Saved as the message's `api_content`, so every later run resends what was true when it was
-    sent.
-    """
+    the user's calendar when it is set to another zone: `beside_calendar`) and, when there are any,
+    a [Connected when sent: …] line naming each connected account (`address (Provider)`, `address
+    (Slack, Workspace)`, with `needs reconnecting` when it does) and a [Cards decided since the
+    user's last message: …] line saying what became of each (`approval_outcomes`). Saved as the
+    message's `api_content`, so every later run resends what was true when it was sent."""
     lines = [
         f"{text}\n\n[Now: {on_rep_clock(now, zone)}{beside_calendar(now, zone, calendar_zone)}]"
     ]
@@ -65,7 +58,7 @@ def decided_line(outcomes: Sequence[str]) -> str:
 
 
 def on_rep_clock(moment: datetime, zone: ZoneInfo | None) -> str:
-    """A moment as the [Now: …] line says it: weekday, date and time in the rep's zone, then the
+    """A moment as the [Now: …] line says it: weekday, date and time in the user's zone, then the
     zone named."""
     local, label = _on_rep_clock(moment, zone)
     return f"{local:%A, %B %d, %Y, %H:%M} ({label})"
@@ -91,7 +84,7 @@ def on_rep_clock_at(at: float, zone: ZoneInfo | None) -> str:
 
 
 def stamp(at: float, zone: ZoneInfo | None) -> str:
-    """A recorded time, in seconds, as a short ISO 8601 stamp on the rep's clock (UTC while the
+    """A recorded time, in seconds, as a short ISO 8601 stamp on the user's clock (UTC while the
     zone is unknown)."""
     return datetime.fromtimestamp(at, zone or UTC).isoformat(timespec="minutes")
 
@@ -115,8 +108,6 @@ def connected_label(connection: Connection) -> str:
 
 
 def _on_rep_clock(moment: datetime, zone: ZoneInfo | None) -> tuple[datetime, str]:
-    """The moment in the rep's zone, and the zone named as Hermes does: IANA name,
-    abbreviation and UTC offset. UTC, said to be a stand-in, while the zone is unknown."""
     if zone is None:
         return moment.astimezone(UTC), _UNKNOWN_ZONE
     local = moment.astimezone(zone)

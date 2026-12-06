@@ -1,7 +1,5 @@
-"""The sign-in order, as every sign-in tool's description tells it (`RequestTakeOver`,
-`FillVaultLogin`, `UsePasswordManager`, `EnterSignInCode`, `RequestUserForm`): one line, so the
-imported sign-in skills can take its place in one edit (docs/specs/2026-10-29-cloud-computer.md,
-Sign-in order; ticket 15)."""
+"""The sign-in order, as every sign-in tool's description tells it
+(docs/specs/2026-10-29-cloud-computer.md)."""
 
 SIGN_IN_ORDER = (
     "Sign-in order, using the first that works: 1. a value the user sent in this chat "

@@ -1,8 +1,4 @@
-"""Which texts (`imessage.send`) skip their card: every text asks by default;
-Always allow {person} on a text card adds that person to the allowed recipients once the text went,
-and Text anyone without asking skips the card for every text. A text that skips its card still goes
-through Auto Review, whose block brings the card back; a group text, or one carrying a file, always
-keeps its card. Atlas choosing to send now never skips one."""
+"""Which texts (`imessage.send`) skip their card."""
 
 from contextlib import closing
 from typing import Any
@@ -72,14 +68,12 @@ def test_always_allow_on_a_text_adds_that_person_once_it_went(
 
 
 def _allow_priya(client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI) -> None:
-    """Priya is an allowed recipient: the user pressed Always allow on a text to her."""
     with mac_on_the_line(client, "imessage") as mac:
         _texted(fake_openai, rpc, mac, {"person": PRIYA, "text": "Thursday works"}, WITH_PRIYA)
         card = card_of(rpc.events_until_complete())
         decide(rpc, card, "always_allow")
         _sent_now(mac, "Thursday works")
         updates_until_settled(rpc)
-    # The Send woke Atlas in that chat; its turn ends before the next request.
     after_the_wake(rpc, card["session_id"])
     fake_openai.requests.clear()
 

@@ -28,9 +28,6 @@ YOUR_SKILLS = (
     "another is listed by its id."
 )
 OMITTED = "Additional skills omitted; search with Skill(query=…)"
-# A context window whose share holds every bundled skill's line whole and a few hundred of the
-# user's: a smaller one shortens the bundled descriptions too (the suite's model holds about 41K
-# characters).
 ROOMY = 3_000_000
 
 
@@ -43,7 +40,6 @@ def _personal(home: Path, name: str, description: str, *, front: str = "") -> No
 
 
 def _chat(rpc: Rpc, fake_openai: FakeOpenAI) -> str:
-    """The instructions a new chat's first request carried."""
     fake_openai.reply("Ready.")
     asked = len(fake_openai.requests)
     rpc.submit(rpc.call("session.create")["session_id"], "Prepare a proposal")
@@ -70,7 +66,6 @@ def test_the_list_opens_with_its_line_and_gives_each_skill_one_line(
 
     section = _section(_chat(rpc, fake_openai))
 
-    # A chat's <agent_skills> is two lines, then the list.
     assert section.startswith(f"<agent_skills>\n{OPENING}\n\n{YOUR_SKILLS}\n- ")
     assert "- proposal: Write an Acme proposal" in section.splitlines()
 
@@ -78,7 +73,6 @@ def test_the_list_opens_with_its_line_and_gives_each_skill_one_line(
 def test_a_long_description_is_listed_whole_while_the_list_fits(
     isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
 ) -> None:
-    # Each description is listed whole; only the budget shortens one.
     window(ROOMY)
     description = "Use when the user asks for a proposal. " + "Then check the pricing table. " * 40
     _personal(isolated_home, "proposal", description)
@@ -111,8 +105,6 @@ def test_with_300_personal_skills_past_the_budget_every_built_in_is_still_listed
     for number in range(300):
         _personal(isolated_home, f"my-way-{number:03}", "How I like this done.")
     names = [line.split(": ", 1)[0] for line in _lines(_chat(rpc, fake_openai))]
-    # A window whose share holds 500 characters fewer than every listed skill's name (at four
-    # characters a token; `_cut_windows`).
     window(_window(sum(len(name) + 1 for name in names) - 500))
 
     instructions = _chat(rpc, fake_openai)
@@ -124,19 +116,16 @@ def test_with_300_personal_skills_past_the_budget_every_built_in_is_still_listed
     for name in [built_in[-1][2:].split(":", 1)[0], left_out]:
         loaded = run_tool(fake_openai, rpc, "Skill", {"name": name}).result
         assert loaded["name"] == name, loaded
-    # A skill cut from the list for space is still found by search, as OMITTED says.
     found = run_tool(fake_openai, rpc, "Skill", {"query": left_out}).result
     assert left_out in skill_names(found["matches"]), found
 
 
 def _window(characters: int) -> int:
-    """A context window whose `LIST_SHARE` holds `characters`, at four a token."""
     return math.ceil(characters / 4 / LIST_SHARE)
 
 
 @pytest.fixture
 def window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[int], None]:
-    """Sets the run model's context window (its request budget in models.yaml) for later runs."""
     shipped = yaml.safe_load(paths.models_file().read_text())
     path = tmp_path / "models.yaml"
     monkeypatch.setattr(paths, "models_file", lambda: path)
@@ -152,8 +141,6 @@ LONG = "Prepare the Acme renewal pack with pricing, usage and the champion's ope
 
 
 def _own_skills(home: Path) -> None:
-    """50 personal skills whose names and descriptions are long enough to pass the share of a window
-    a whole request still fits in."""
     words = "-".join(word.strip(".,'") for word in LONG.split()[:12]).lower()
     for number in range(50):
         _personal(home, f"{number:03}-{words}", LONG)
@@ -169,12 +156,6 @@ class CutWindows:
 
 
 def _cut_windows(rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]) -> CutWindows:
-    """The list a roomy window gives, and the windows that cut it at each step past the Template
-    skills' names alone (`test_over_budget_template_skills_are_cut_before_any_other_skill_is_
-    shortened`): `_window(characters)` tokens hold `characters` in their `LIST_SHARE`, at four
-    a token, beside `SHORTENED`. The shortening window holds every other description cut to
-    half of `LONG`'s, so `LONG` is shortened however long the bundled skills' descriptions
-    are."""
     window(ROOMY)
     roomy = _chat(rpc, fake_openai)
     _held_to_share(roomy, ROOMY)
@@ -195,7 +176,6 @@ def _cut_windows(rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None
     )
 
 
-# The room `SHORTENED` takes under a cut list.
 _NOTE = len(SHORTENED) + 1
 
 
@@ -239,8 +219,6 @@ def test_over_budget_descriptions_are_shortened_then_dropped_then_own_skills_lef
 def test_over_budget_template_skills_are_cut_before_any_other_skill_is_shortened(
     rpc: Rpc, fake_openai: FakeOpenAI, window: Callable[[int], None]
 ) -> None:
-    # The skills Atlas picks most from (the imported, the built-in, the connected apps' guides,
-    # Atlas's own) keep their whole description while a Template skill's can be cut instead.
     templates = set(template_skills())
     window(ROOMY)
     roomy = _lines(_chat(rpc, fake_openai))
@@ -271,7 +249,6 @@ def _name(line: str) -> str:
 
 
 def _cut(line: str, longest: int) -> str:
-    """`line` with its description shortened to `longest` characters, as the list cuts one."""
     head, _, description = line.partition(": ")
     if len(description) <= longest:
         return line

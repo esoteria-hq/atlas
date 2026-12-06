@@ -4,9 +4,7 @@ import sqlite3
 
 from atlas.store.db import transaction
 
-# A signature is fresh for 300 s either side of its stamp, so a replay is refused after 600 s.
 REPLAY_SECONDS = 600
-# webhook.history shows a route's latest twenty deliveries.
 HISTORY = 20
 
 

@@ -34,9 +34,7 @@ export function unlocks(app: Connector, starters: readonly ListedStarter[]): num
   ).length;
 }
 
-/** The connect tiles for `area`: its kinds' apps the user has not connected that at least one
- * listed starter needs, those with a why first, then the most unlocked, three at most. An app whose id is in `onBoard` is
- * left out: the board already invites the user to it. */
+/** Those with a why first, then the most unlocked, three at most, none in `onBoard`. */
 export function connectTilesFor(
   area: Pick<Area, "apps">,
   starters: readonly ListedStarter[],
@@ -60,8 +58,6 @@ export function connectTilesFor(
 }
 
 export function ConnectTile({ app, onOpen }: { app: Connector; onOpen: () => void }) {
-  // One tile lit in the window (8.3 H14): keyboard-led, the one holding focus; else the one under
-  // the pointer.
   const { lit: raised, on } = useTileLit();
   const key = useRef<HTMLButtonElement>(null);
   const lineRef = useRef<HTMLSpanElement>(null);
@@ -90,7 +86,6 @@ export function ConnectTile({ app, onOpen }: { app: Connector; onOpen: () => voi
           <span className="line-clamp-2 min-w-0 text-meta font-medium text-ink [overflow-wrap:anywhere]">
             {app.name}
           </span>
-          {/* Its own line where a start's sentence would be, at rest; only characters end it. */}
           <span
             ref={lineRef}
             data-connect-line=""

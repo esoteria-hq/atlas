@@ -1,6 +1,4 @@
-// A Linux AppImage takes its update feed only with Esoteria's signature beside it: a feed changed
-// after it was signed, one with no signature, or one signed by a key the app doesn't carry gives
-// electron-updater nothing to update to.
+// A Linux AppImage takes its update feed only with Esoteria's signature beside it.
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -68,7 +66,6 @@ describe("the key file", () => {
   });
 });
 
-/** A feed site: each path's text, or a 404 for a path it doesn't have. */
 function site(files: Record<string, string>) {
   const asked: string[] = [];
   const executor = {

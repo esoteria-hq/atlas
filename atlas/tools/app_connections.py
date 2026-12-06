@@ -1,9 +1,4 @@
-"""Which of the user's connections an app call reaches (`app_connection`): the one it names, else
-their only one, and only where this run may reach it (`may_reach`: an app reached only when the user
-asks, as Canva's terms say, outside a run they asked for or a routine naming it, never), and an
-action run only when the user asks for it (`unasked`: GitHub's merge) likewise. And the
-account and action a `RunAppAction` call is (`AppCall`), which the permission gate finds once for
-the handler (`call_targets`)."""
+"""Which of the user's connections an app call reaches (`app_connection`)."""
 
 import json
 import re
@@ -19,13 +14,8 @@ from atlas.tools.connected import acting, reachable_from
 from atlas.tools.connector_actions import app_action
 from atlas.tools.registry import JsonObject, ToolContext
 
-# Where an instruction starts in a routine's instruction: the start of the text, of a sentence or
-# of a clause, after "and", "then" or "please". Words after "never", "don't", "until", "when it's"
-# or "ready to" aren't an instruction to do it (Auto Review's rule: only an explicit ask of
-# that action authorizes it, and a later stop withdraws it).
 _INSTRUCTION_STARTS = r"(?:^|[.;:,!?\n]|\b(?:and|then|please)\b)\s*(?:(?:and|then|please)\s+)*"
 
-# The Connectors page's shelves, as the user reads them.
 SHELVES: dict[AppShelf, str] = {
     "finance": "Finance",
     "crm": "CRM",
@@ -57,7 +47,6 @@ class AppCall:
         return [found] if found else []
 
     def _call(self, args: JsonObject, context: ToolContext) -> CallAction | None:
-        # Trimmed as the handler trims them, so a padded name can't miss the user's level.
         named = text(args, "app")
         action = text(args, "action")
         if named is None or action is None:
@@ -73,16 +62,16 @@ class AppCall:
             return None
         try:
             reach = app_connection(context, app, text(args, "connection"))
-        except (NotConnected, AppRefused):  # the tool says why in its own words
+        except (NotConnected, AppRefused):
             return None
         found = app_action(app, action, "")
         return CallAction(reach.connection.id, found) if found else None
 
 
 def app_connection(context: ToolContext, app: App, named: str | None) -> Reach:
-    """The user's connection to `app` that `named` names (its id, or its account when only one
-    has it), else their only one. Raises NotConnected, naming the connections when there are
-    several and none was named."""
+    """The user's connection to `app` that `named` names (its id, or its account when only one has
+    it), else their only one. Raises NotConnected, naming the connections when there are several and
+    none was named."""
     reaches = [
         r
         for r in acting(context, reachable_from(context, "apps"))
@@ -155,8 +144,8 @@ def not_asked(app: App) -> str:
 
 def unasked(context: ToolContext, app: App, action: str) -> str | None:
     """Why `action` isn't run here: an action of `app` run only when the user asks for it
-    (`App.asked_only`), in work they didn't ask for it in; else None. A card the user decided
-    is their ask."""
+    (`App.asked_only`), in work they didn't ask for it in; else None. A card the user decided is
+    their ask."""
     said = dict(app.asked_only).get(action)
     if said is None or context.run.decided_card or asked_for(context, instructed(said)):
         return None
@@ -168,5 +157,4 @@ def unasked(context: ToolContext, app: App, action: str) -> str | None:
 
 
 def _listed(reach: Reach) -> str:
-    """A connection as the model reads it in a refusal: `account (connection id)`."""
     return f"{app_results.account(reach)} ({reach.connection.id})"

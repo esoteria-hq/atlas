@@ -15,14 +15,9 @@ class AllowanceExceeded(Exception):
     pass
 
 
-# The kind of the cloud computer's holds (`computer_costs`).
 COMPUTER = "computer"
-# The kind of a picture's hold (`GenerateImage`, on Esoteria's OpenAI key): model spend, counted
-# against an invited guest's Model allowance as the model's calls in `usage` are
-# (`model_spend.spent_since`). A paid lookup's hold (`paid_tool`) isn't.
 IMAGE = "image"
 
-# Why a run with its own spending cap (a Rolodex reading's) ends at it.
 SPEND_CAP_REACHED = "This run reached its spending limit."
 
 
@@ -97,11 +92,8 @@ def totals(database: sqlite3.Connection, task_id: str) -> tuple[float, float]:
 
 
 def settle_interrupted(database: sqlite3.Connection, *, now: float) -> None:
-    """At start, before any call: each hold the last process was still calling under (killed, so
-    the call never settled it) is uncertain, as a call cut short is: whether it was charged
-    isn't known, so it stays counted at what it holds
-    (docs/adr/2026-10-10-paid-work-reserves-the-family-allowance.md). The cloud computer's holds
-    are its time windows', which `computer_costs.settle_interrupted` looks at."""
+    """At start, before any call: each hold left calling stays counted at what it holds
+    (docs/adr/2026-10-10-paid-work-reserves-the-family-allowance.md)."""
     with transaction(database):
         left = database.execute(
             "SELECT id FROM call_allowances WHERE status='reserved' AND kind!=?", (COMPUTER,)
@@ -111,8 +103,7 @@ def settle_interrupted(database: sqlite3.Connection, *, now: float) -> None:
 
 
 def set_spend_cap(database: sqlite3.Connection, task_id: str, dollars: float) -> None:
-    """Give a task (and every task under it) a spending cap: no model call starts that could take
-    their spending past it. Only Atlas's own capped runs have one."""
+    """No model call starts that could take the task and every task under it past the cap."""
     with transaction(database):
         database.execute("UPDATE tasks SET spend_cap_usd=? WHERE id=?", (dollars, task_id))
 

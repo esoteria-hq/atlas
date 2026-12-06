@@ -1,8 +1,6 @@
-// The Mac's menu bar and Dock (HIG the-menu-bar, dock-menus): Atlas's app menu with Settings…,
-// Edit with the app's own Undo and Redo, View with the rail's pages, Back and Forward, the tray's
-// voice and meeting items under Atlas, Window and Help (Save a debug report…). Reload and the
-// developer tools show only in developer mode. The Dock's menu has what needs the user, then the voice and meeting items; its
-// badge the rail's count of what needs the user now. A Linux window has no menu bar at all.
+// The Mac's menu bar and Dock: Atlas's app menu, Edit, View, Window and Help, and the Dock's menu
+// and
+// badge. A Linux window has no menu bar at all.
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { answer } from "./answer";
 import type { Channel } from "../preload/edge";
@@ -21,7 +19,6 @@ import {
 /** A Go item's menu id: `view-` and its page (Needs you keeps `view-needs`). */
 export const goItemId = (page: GoPage) => `view-${page === "approvals" ? "needs" : page}`;
 
-/** At most this many Go items: the ten digit keys. */
 const MOST_GO = 10;
 
 /** The Go list the window gave (`menu.setGo`), as far as it is well formed: each a page the Go
@@ -46,13 +43,15 @@ export interface AppMenuState {
   undo: string | null;
   redo: string | null;
   developer: boolean;
-  /** Whether the window has somewhere to go Back and Forward to (R68): the items dim when not. */
+  /** Whether the window has somewhere to go Back and Forward to: the items dim when not. */
   back: boolean;
   forward: boolean;
   /** The tray's voice and meeting items as they stand (`tray.ts` `voiceItems`). */
   voice: MenuItemConstructorOptions[];
-  /** The rail's pages with their fixed digit keys, as the window gave them (S3); until it has,
-   * the pages that do not depend on the areas (`FIXED_GO`, R199). */
+  /**
+   * The rail's pages with their fixed digit keys, as the window gave them; until it has,
+   * `FIXED_GO`.
+   */
   go: readonly GoItem[];
 }
 
@@ -117,15 +116,13 @@ export function appMenuTemplate(
     {
       label: "View",
       submenu: [
-        // The rail's pages with their keys, fixed by the areas table's order (S3): a key whose
-        // area is not drawn has no item, so it does nothing, and no key ever moves.
+        // A key whose area isn't drawn has no item, so it does nothing, and no key ever moves.
         ...state.go.map(({ page, label, key }): MenuItemConstructorOptions => ({
           id: goItemId(page),
           label,
           accelerator: `CmdOrCtrl+${key}`,
           click: () => ports.open(page),
         })),
-        // R45: Documents, one of the three places Atlas's work lands, after the rail's pages.
         { id: "view-documents", label: "Documents", click: () => ports.open("documents") },
         // The window hears ⌥⌘I itself (Shell.tsx), the inspector key, as with ⌘K.
         {
@@ -150,7 +147,6 @@ export function appMenuTemplate(
           click: () => ports.command("forward"),
         },
         { type: "separator" },
-        // The rail's fold lives in the window, so the item says both ways.
         { label: "Toggle Sidebar", accelerator: "Ctrl+Cmd+S", click: () => ports.command("fold") },
         { role: "togglefullscreen" },
         ...(state.developer
@@ -176,7 +172,6 @@ export function appMenuTemplate(
     {
       role: "help",
       submenu: [
-        // main/debug-report.ts
         {
           id: "help-debug-report",
           label: "Save a debug report…",
@@ -205,14 +200,12 @@ function undoItem(
 
 export interface MenuBarPorts extends AppMenuPorts {
   developer(): boolean;
-  /** The tray's voice and meeting items as they stand now. */
   voice(): MenuItemConstructorOptions[];
   /** Calls `listener` whenever the voice items may have changed; returns the unsubscribe. */
   onChange(listener: () => void): () => void;
-  /** Whether an IPC message came from the main window. */
   fromMainWindow(sender: WebContents): boolean;
-  /** What needs the user, above the voice items in the Dock's menu (main/needs.ts, ESO-101): it
-   * shows even when the menu bar hides Atlas's icon (HIG: don't rely on menu bar extras alone). */
+  /** What needs the user, above the voice items in the Dock's menu: it shows even when the menu bar
+   * hides Atlas's icon. */
   needs?(): MenuItemConstructorOptions[];
 }
 
@@ -234,10 +227,8 @@ export function startMenuBar(ports: MenuBarPorts, platform: string = process.pla
   if (platform !== "darwin") return;
   let undo: string | null = null;
   let redo: string | null = null;
-  // Back and Forward dim until the window says it has somewhere to go (R68).
   let back = false;
   let forward = false;
-  // R199: the pages that do not depend on the areas from launch; the window's list replaces it.
   let go: GoItem[] = [...FIXED_GO];
   const build = () => {
     const voice = ports.voice();
@@ -286,7 +277,6 @@ export function startMenuBar(ports: MenuBarPorts, platform: string = process.pla
   });
 }
 
-/** A name short enough for a menu item, or null. */
 function actionName(label: unknown): string | null {
   if (typeof label !== "string") return null;
   const name = label.trim();

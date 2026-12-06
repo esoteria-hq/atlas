@@ -1,14 +1,6 @@
 """A Rolodex page's body as the app folds it: one section per `## ` heading, each section's
-markdown exactly as the page writes it, never shortened or rewritten
-(docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md). A page written as prose
-(before pages had sections) is split where a paragraph opens with a bold label ("**What changed
-overnight.** …"), the label becoming its heading and the paragraph kept whole; prose before any
-heading or label is "About them" (a company's "About the company"). The page's own `# Name` title
-is left out, as the app heads the page with the name; the Uncertainties paragraph is a section of
-its own, wherever the page has it. A heading the page repeats (two "**You said**" notes) is one
-section holding each part in page order, where the page first has it. A heading inside fenced
-code (three or more backticks or tildes, closed by as many) never opens a section. Pure: no
-files, no model."""
+markdown exactly as the page writes it
+(docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md)."""
 
 import re
 from dataclasses import dataclass
@@ -19,11 +11,8 @@ UNCERTAINTIES = "Uncertainties"
 
 _HEADING = re.compile(r"^## +(\S.*?)\s*#*\s*$")
 _TITLE = re.compile(r"^# +\S")
-# A fence opens with three or more backticks or tildes and closes with as many or more of the same.
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 _UNCERTAIN = re.compile(r"^(?:\*\*)?Uncertainties:(?:\*\*)?[ \t]*\S")
-# A paragraph opening with a bold label of a few words ending in "." or ":" ("**Whose move it is:
-# yours.**", "**What changed overnight.**").
 _LABEL = re.compile(r"^\*\*([^*\n]{2,80}?)[.:]?\*\*")
 
 
@@ -33,7 +22,6 @@ class Section:
     markdown: str
 
 
-# The heading of what a page says before its first heading of its own.
 _OPENING: dict[Kind, str] = {
     "company": "About the company",
     "deal": "About the deal",
@@ -48,7 +36,6 @@ def sections(body: str, kind: Kind) -> list[Section]:
     uncertain: list[str] = []
     heading, lines, labelled = opening, list[str](), False
     fence: str | None = None
-    # Whether the line before was the Uncertainties paragraph's, which runs to a blank line.
     uncertain_runs = False
     for line in body.splitlines():
         fenced = fence is not None
@@ -78,9 +65,6 @@ def sections(body: str, kind: Kind) -> list[Section]:
 
 
 def _joined(found: list[Section]) -> list[Section]:
-    """Each heading once, where the page first has it: a later section under the same heading,
-    whatever its case, is added to the first, a blank line between. The overview previews each
-    section by its heading, so two sections named alike would show one preview twice."""
     joined: dict[str, Section] = {}
     for each in found:
         first = joined.get(each.heading.casefold())
@@ -91,8 +75,6 @@ def _joined(found: list[Section]) -> list[Section]:
 
 
 def _fence_after(fence: str | None, marker: str) -> str | None:
-    """The fence open after a line opening with `marker`: it opens one when none is, and closes
-    the open one when it is as long or longer, of the same mark."""
     if fence is None:
         return marker
     return None if marker[0] == fence[0] and len(marker) >= len(fence) else fence

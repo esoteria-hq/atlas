@@ -1,7 +1,5 @@
 """The conversation thread a card replies in (an email thread, a Slack thread), as one key within
-its account: the one place that says which thread a card belongs to, for keeping one reply card
-per thread (`approvals.thread_replies`) and for what already waits about a thread
-(`related_work`)."""
+its account."""
 
 from typing import cast
 

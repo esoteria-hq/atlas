@@ -1,9 +1,5 @@
-"""The desktop release workflow: it builds only a tag on main, checks its notes before it builds,
-builds each native helper once, has CI check the Windows helper the release carries, gives its
-signing secrets only to the step that signs, and none to a Linux build, and the Linux update key
-only to the step that signs the Linux feeds; it builds and publishes Windows, checking its
-signatures only when it is signed; and a dry run builds what needs no secret from its own commit
-and publishes nothing."""
+"""The desktop release workflow: it builds only a tag on main, and gives each signing secret only
+to the step that signs."""
 
 import json
 import re
@@ -16,7 +12,6 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 
 
 def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
-    # A tag pushed on an unmerged branch would otherwise be signed and promoted to every user.
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
     checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
@@ -25,13 +20,11 @@ def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
     ]
     signs = next(i for i, s in enumerate(steps) if s.get("name") == "Build signed packages")
 
-    assert checkout["with"]["fetch-depth"] == 0  # origin/main's history, to find the tag in
+    assert checkout["with"]["fetch-depth"] == 0
     assert checks and checks[0] < signs
 
 
 def test_the_desktop_release_checks_its_notes_before_it_builds() -> None:
-    # A release without notes the app can show stops before the long build, and the package step
-    # holds them to the same rules (desktop/scripts/check-release-notes.ts).
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
     notes = [
@@ -45,7 +38,6 @@ def test_the_desktop_release_checks_its_notes_before_it_builds() -> None:
 
 
 def test_the_desktop_release_builds_each_native_helper_once() -> None:
-    # scripts/package-desktop.mjs builds the platform's helper itself, every time.
     packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
     workflow = (WORKFLOWS / "desktop-release.yml").read_text()
 
@@ -56,8 +48,6 @@ def test_the_desktop_release_builds_each_native_helper_once() -> None:
 
 
 def test_the_windows_helper_check_runs_the_helper_the_release_carries_on_each_chip() -> None:
-    # The app carries atlas-helper.exe alone (scripts/package-desktop.mjs): a library its publish
-    # leaves beside it is missing on a user's PC, as WPF's PresentationNative was on a clean PC.
     packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
     release = re.search(
         r'"dotnet", \["publish", join\(desktop, "native/windows"\), (.*?), "-o"', packaging
@@ -89,7 +79,6 @@ def test_the_windows_helper_check_runs_the_helper_the_release_carries_on_each_ch
 
 
 def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_signs() -> None:
-    # Every other step runs code Atlas didn't write: the packages, tests, outside actions.
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     jobs = cast(dict[str, dict[str, Any]], release["jobs"])
     holding: list[tuple[str, str]] = []
@@ -134,8 +123,6 @@ def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_sig
 
 
 def _value_on(expression: str, platform: str) -> str:
-    """A step's `${{ a && b || c }}` env value as Actions gives it on `platform`, with each secret
-    read as `secret:NAME`."""
     inner = expression.strip().removeprefix("${{").removesuffix("}}").strip()
 
     def term(text: str) -> str:
@@ -160,14 +147,12 @@ def _value_on(expression: str, platform: str) -> str:
 
 
 def _builds() -> list[dict[str, str]]:
-    """Every build a release makes, as the workflow's `builds` job lists them."""
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     [pick] = release["jobs"]["builds"]["steps"]
     return json.loads(pick["env"]["BUILDS"])
 
 
 def test_no_signing_secret_reaches_a_linux_build() -> None:
-    # A Linux AppImage has no code signature, and its build runs the same outside code as any.
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     build = release["jobs"]["build"]
     platforms = {entry["platform"] for entry in _builds()}
@@ -196,7 +181,6 @@ def test_a_release_builds_and_publishes_windows() -> None:
 
 
 def test_an_arm_pcs_release_is_built_and_checked_on_an_arm_pc_and_published() -> None:
-    # Its packaged app and helper run in the build's checks, which an x64 runner can't run.
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
 
     assert {"os": "windows-11-arm", "platform": "win32", "arch": "arm64"} in _builds()
@@ -219,7 +203,6 @@ def test_every_build_but_an_arm_pcs_runs_the_desktops_suite_the_x64_pcs_included
 
 
 def test_windows_signatures_are_checked_only_when_its_stamp_says_signed() -> None:
-    # Windows ships unsigned until there is a certificate (scripts/windows-release.mjs).
     release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
     steps = cast(list[dict[str, Any]], release["jobs"]["build"]["steps"])
     [verify] = [s for s in steps if s.get("name") == "Verify the Windows package"]
@@ -254,4 +237,4 @@ def test_a_dry_run_builds_its_own_commit_with_no_secret_and_publishes_nothing() 
         release["concurrency"]["group"]
         == "desktop-release${{ inputs.dry_run && '-dry-run' || '' }}"
     )
-    assert 'b["platform"] == "darwin"' in pick  # a Mac must be signed, which a dry run can't
+    assert 'b["platform"] == "darwin"' in pick

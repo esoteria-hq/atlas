@@ -1,6 +1,5 @@
 """The Rolodex's page tools in a chat run, driven through the chat WebSocket with the scripted
-model: a page written and read back with its version, a write refused with what to fix, the
-user's word allowed only when the user said it, and routes along the pages' links."""
+model."""
 
 import json
 from collections.abc import Callable
@@ -104,7 +103,6 @@ def test_a_new_file_given_an_empty_version_is_written_as_new(
 def test_a_long_log_reads_as_its_newest_headings_that_fit_in_a_result(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-05..10: log.md's newest 40 headings went whole, up to 79K characters a read.
     from atlas.store import rolodex_log
 
     ensure_folder()
@@ -219,9 +217,6 @@ def test_a_correction_names_the_tied_pages_that_still_say_what_it_replaced(
 def test_a_deals_corrected_amount_names_the_tied_pages_that_still_say_it_however_spelled(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Live 2026-11-06 "Acme is worth $50k" changed the deal's `amount: 40000` on Acme's page,
-    whose words kept the old figure as history, while Priya's page went on saying "40,000 USD",
-    and a later answer quoted it."""
     company = (
         "---\nkind: company\nname: Acme\ndomains: [acme.com]\ndeals:\n- name: Acme pilot\n"
         "  stage: negotiating\n  amount: 40000\n  currency: USD\n  people: [people/priya-shah]\n"
@@ -333,8 +328,6 @@ def test_undoing_an_ask_in_chat_closes_the_open_items_that_ask_added(
 def test_the_old_page_tools_names_change_the_rolodex_as_they_did(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """A call by an old name (a stored session's, a skill's) is UpdateRolodex with the action
-    that tool was, and every change shows in the history."""
     sam = _page("Sam Lee", "acme", "handles: [sam@acme.com]\n", "VP Sales at Acme.")
     priya = _page("Priya Shah", "northwind", "handles: [priya@northwind.com]\n")
     write([Change("people/sam-lee.md", sam)], by="atlas", why="reading")
@@ -503,7 +496,6 @@ def test_forgetting_needs_the_users_own_ask_and_leaves_no_copy(
     )
 
     assert "users_word is required" in unasked["error"]
-    # A forget of lines the user asked for goes at once, with no card (4c5195af9).
     assert "Forgotten" in asked["message"]
     page = read("people/tom-reed.md")
     assert page is not None and "leaving" not in page.text
@@ -558,7 +550,6 @@ def test_a_forgotten_person_gets_no_page_again_until_the_user_asks_for_one(
     )
     assert "won't keep a page on them again" in allowed(fake_openai, rpc, forgot)["message"]
 
-    # What a reading would write from the same mail, or from a chat that names him.
     from_mail = _page("Tom Reed", "northwind", handle)
     by_name = _page("Tom Reed", "northwind")
     again, named, elsewhere = run(
@@ -611,7 +602,6 @@ def test_a_forgotten_person_gets_no_page_again_until_the_user_asks_for_one(
     assert back["versions"]
     page = read("people/tom-reed.md")
     assert page is not None
-    # Once back, the reading keeps his page as any other.
     (kept,) = run(
         fake_openai,
         rpc,

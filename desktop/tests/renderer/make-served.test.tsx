@@ -1,6 +1,4 @@
-// An engine older than the window (FIX-SPEC-R6 S24, Make's half): make.kinds and brand.get answered
-// with method-not-found are "absent", the interim build runs with no error, and neither is asked
-// again this session; served, they replace the table and the Teach row.
+// An engine older than the window: make.kinds and brand.get answered with method-not-found.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

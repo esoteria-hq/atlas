@@ -1,7 +1,5 @@
 """What one source's health check reports to `source.list`: its state, why, when it last
-observed a change, and how many observed changes wait for admission. Connectors shows the why to
-the user as it is, so it says in plain words how soon Atlas hears of a change, or what is wrong and
-what Atlas does meanwhile; the words Google's and Microsoft's checks share are here."""
+observed a change, and how many observed changes wait for admission."""
 
 from typing import NamedTuple
 
@@ -20,7 +18,6 @@ class Health(NamedTuple):
 ACCESS_CHANGED = "What Atlas may read here changed, so it stopped reading until it checks again."
 # An app that never tells Atlas of a change.
 READ_WHILE_WORKING = "This doesn't tell Atlas of changes; Atlas reads it while it works."
-# Notices say what changed from when they began; older things Atlas finds by searching.
 _EARLIER = (
     " Atlas notices what changes from when it started listening, and searches older things "
     "when it needs them."

@@ -1,7 +1,4 @@
-"""A new Word file's body text is the size `font_size` asks for, as a PDF's is. Word ignored it, so
-Atlas shrinking a brief to fit one page saw the same page count at 6, 9 and 12 points and kept
-rewriting it (.scratch/verification-2026-11-03/issues/49-document-check-twice.md). A file started
-from a source keeps that file's own sizes."""
+"""A new Word file's body text is the size `font_size` asks for, as a PDF's is."""
 
 import io
 from typing import cast

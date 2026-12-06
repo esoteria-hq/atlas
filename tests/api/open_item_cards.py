@@ -14,7 +14,7 @@ type Json = dict[str, Any]
 
 
 def an_open_item(goal: str = "customer-follow-up", text: str = "Follow up the customer.") -> str:
-    """An open item of the rep's, as if Atlas had kept it earlier, by its id."""
+    """An open item of the user's, as if Atlas had kept it earlier, by its id."""
     with closing(connect()) as database:
         return open_items.add(
             database,

@@ -19,7 +19,6 @@ type Json = dict[str, object]
 
 
 def filled(service: TestClient, pages: str, query: str = "") -> tuple[Json, int]:
-    """The InMail page with its subject and message typed; the page and its Send button's number."""
     page = service.post(
         "/browser/navigate", json={"url": f"{pages}/inmail.html{query}", **ASKER}
     ).json()
@@ -41,8 +40,6 @@ def park(service: TestClient, send: int) -> Json:
 
 
 def send_parked(service: TestClient, parked: Json, edits: Json | None = None) -> Json:
-    """The rep approves: the run that parked it has ended (it let go of the browser), then the
-    parked page is sent."""
     service.post("/browser/release", json=ASKER)
     response = service.post(
         "/parked/send", json={"parked_id": parked["parked_id"], "edits": edits or {}}
@@ -66,8 +63,8 @@ def test_parking_records_the_pages_words_and_a_picture_and_sends_nothing(
     ]
     assert base64.b64decode(str(parked["picture"]))[:3] == b"\xff\xd8\xff"
     tabs = service.post("/browser/tabs", json={"action": "list", **ASKER}).json()["tabs"]
-    assert "Not sent" not in str(parked)  # parking clicked nothing
-    assert len(tabs) >= 2  # Atlas carries on in a fresh tab; the parked one is left alone
+    assert "Not sent" not in str(parked)
+    assert len(tabs) >= 2
 
 
 def test_on_approve_the_page_is_checked_then_sent(service: TestClient, pages: str) -> None:
@@ -108,8 +105,6 @@ def test_a_page_that_changes_as_the_pointer_reaches_send_is_not_sent(
 def test_a_menu_the_pointer_opens_over_send_is_never_pressed_for_it(
     service: TestClient, pages: str
 ) -> None:
-    # Re-review of PR #261: the glide's path opened a menu whose "Discard draft" lay over Send,
-    # the click pressed that, and the answer was "sent".
     _, send = filled(service, pages, "?hovercovers")
     parked = park(service, send)
 
@@ -122,8 +117,6 @@ def test_a_menu_the_pointer_opens_over_send_is_never_pressed_for_it(
 def test_a_page_that_stops_answering_before_send_is_clicked_is_not_sent(
     tmp_path: Path, pages: str
 ) -> None:
-    # Re-review of PR #261: a timeout while the pointer glided onto Send answered "Atlas clicked
-    # Send, but the page never settled", though nothing was clicked.
     with service_on(tmp_path, give_up_after=8) as short:
         _, send = filled(short, pages, "?hoverhangs")
         parked = park(short, send)
@@ -139,8 +132,6 @@ def test_a_page_that_stops_answering_before_send_is_clicked_is_not_sent(
 def test_a_menu_that_opens_a_moment_after_the_pointer_rests_on_send_is_never_pressed(
     service: TestClient, pages: str, delay_ms: int
 ) -> None:
-    # Third review of PR #261: a hover menu opening 80 ms after the pointer reached Send covered
-    # it before the click went, which pressed "Discard draft" and answered "sent".
     _, send = filled(service, pages, f"?hoverdelay={delay_ms}")
     parked = park(service, send)
 
@@ -153,8 +144,6 @@ def test_a_menu_that_opens_a_moment_after_the_pointer_rests_on_send_is_never_pre
 def test_after_a_send_that_changed_the_task_carries_on_in_a_tab_in_front(
     service: TestClient, pages: str
 ) -> None:
-    # Third review of PR #261: the parked page stayed in front, and the task's next page ran
-    # behind it, throttled, until a hover ran out of time.
     _, send = filled(service, pages, "?hovercovers")
     parked = park(service, send)
     assert send_parked(service, parked)["outcome"] == "changed"
@@ -170,8 +159,6 @@ def test_a_page_that_fails_its_first_check_keeps_its_draft(
     service_with_pages_behind_running: TestClient, pages: str, page_signal: str
 ) -> None:
     service = service_with_pages_behind_running
-    # Third review of PR #261: a failure reading the fields before the pointer moved closed the
-    # parked page, and the user's draft with it.
     _, send = filled(service, pages, f"?readfails&change={page_signal}")
     parked = park(service, send)
     apply_page_change(pages, page_signal)
@@ -187,8 +174,6 @@ def test_a_page_that_fails_its_first_check_keeps_its_draft(
 def test_after_the_send_the_page_it_led_to_is_in_front_for_atlas_to_check(
     service: TestClient, pages: str
 ) -> None:
-    # Sweep prompt E07, 2026-10-21: after the user's yes the tab was closed, so Atlas read a
-    # blank page and had to ask the user whether the upload worked.
     _, send = filled(service, pages)
     parked = park(service, send)
 
@@ -200,7 +185,6 @@ def test_after_the_send_the_page_it_led_to_is_in_front_for_atlas_to_check(
 
 
 def what_was_sent(service: TestClient, pages: str) -> str:
-    """What the InMail page's last send sent, read in another tab of the site."""
     page = service.post(
         "/browser/navigate", json={"url": f"{pages}/inmail.html?show", **ASKER}
     ).json()
@@ -295,7 +279,6 @@ def test_a_page_that_changed_after_parking_is_not_sent(
 
 
 def test_a_click_whose_page_never_settles_is_unknown(tmp_path: Path, pages: str) -> None:
-    # The page stops answering for 10 s once Send is pressed: longer than this send may take.
     with service_on(tmp_path, give_up_after=8) as service:
         _, send = filled(service, pages, "?hangs")
         parked = park(service, send)
@@ -333,7 +316,7 @@ def test_closing_its_own_tab_never_puts_atlas_on_the_parked_page(
     app = create_app(data_dir=tmp_path, key_hash=hash_of(KEY), headless=True)
     with TestClient(app, headers={"Authorization": f"Bearer {KEY}"}) as alone:
         _, send = filled(alone, pages)
-        parked = park(alone, send)  # the parked tab is now the only other one
+        parked = park(alone, send)
         tabs = alone.post("/browser/tabs", json={"action": "list", **ASKER}).json()["tabs"]
         own = next(tab["tab"] for tab in tabs if tab["current"])
 
@@ -357,7 +340,6 @@ def test_approving_while_the_rep_has_control_waits_until_they_hand_back(
     finally:
         service.post("/screen/hand-back")
 
-    # Asked to wait its turn (423), not refused: the card goes once they hand back.
     assert waiting.status_code == 423
     assert waiting.json()["waiting"] is True
     assert "hand" in waiting.json()["error"]
@@ -399,7 +381,6 @@ def test_a_plain_click_on_a_send_button_is_refused_and_sends_nothing(
 
 
 def typed_subject(service: TestClient, pages: str) -> None:
-    """The reply form with its subject typed, the subject field focused."""
     page = service.post(
         "/browser/navigate", json={"url": f"{pages}/send-form.html", **ASKER}
     ).json()
@@ -427,7 +408,7 @@ def test_enter_in_a_form_whose_button_sends_is_refused(service: TestClient, page
 def test_enter_in_a_message_box_whose_form_has_a_send_button_is_refused(
     service: TestClient, pages: str
 ) -> None:
-    filled(service, pages, "?entersends")  # the message box, typed last, has focus
+    filled(service, pages, "?entersends")
 
     response = service.post("/browser/press", json={"key": "Enter", **ASKER})
 
@@ -452,8 +433,6 @@ def test_enter_in_a_search_box_still_searches(service: TestClient, pages: str) -
 
 
 def chat_typed(service: TestClient, pages: str, box: str = "Message Priya") -> str:
-    """The chat page with words typed in the box labelled `box`, which has focus; what the
-    chat sent, read in another tab of the site, is `chat_sent`."""
     page = service.post("/browser/navigate", json={"url": f"{pages}/composer.html", **ASKER})
     assert page.status_code == 200, page.text
     field = ref(str(page.json()["snapshot"]), "textbox", box)
@@ -516,7 +495,6 @@ def test_the_button_enter_in_a_chat_box_presses_is_parked_and_sent_on_approve(
 
 
 def framed_chat(service: TestClient, pages: str, frame: str) -> None:
-    """The chat box in a frame (`frame`: "same" site or "other"), focused, with words in it."""
     page = service.post(
         "/browser/navigate", json={"url": f"{pages}/framed-composer.html?{frame}", **ASKER}
     )
@@ -562,7 +540,6 @@ def test_enter_where_focus_is_in_a_frame_from_another_site_is_refused_unseen(
     assert evidence.status_code == 403
     assert "another site" in evidence.json()["error"]
     assert tab.json()["context"]["sends"] is False
-    # Keys into a frame from another site already wait for Take over (`credentials.FOCUSED`).
     assert response.status_code == 409, response.text
 
 
@@ -706,8 +683,6 @@ TASK = {**ASKER, "task_id": "inmail-task", "epoch": 1}
 
 
 def parked_by_a_task(service: TestClient, pages: str) -> Json:
-    """A task types the InMail in its own browser and parks it, then lets go while it waits for
-    the rep's yes."""
     assert service.post("/tasks/claim", json=TASK).status_code == 200
     page = service.post("/browser/navigate", json={"url": f"{pages}/inmail.html", **TASK}).json()
     snapshot = str(page["snapshot"])
@@ -753,10 +728,8 @@ def test_a_page_the_rep_sends_themselves_comes_to_the_front_and_is_no_longer_hel
 
     assert service.post("/parked/show", json=held).status_code == 200
 
-    # The rep sends it on the page; the card's Send can't send it a second time.
     assert service.post("/parked/send", json=held).json()["outcome"] == "expired"
     assert service.post("/parked/show", json=held).status_code == 410
-    # The task resumes once the rep hands back, and finds the page in front.
     resumed = {**TASK, "epoch": 2}
     assert service.post("/tasks/claim", json=resumed).status_code == 200
     tabs = service.post("/browser/tabs", json={"action": "list", **resumed}).json()["tabs"]

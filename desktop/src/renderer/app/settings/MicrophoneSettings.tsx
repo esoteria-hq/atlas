@@ -1,6 +1,4 @@
-// Voice and keys' Sound group: the microphone, a single choice, then the rows Settings hands in
-// (`more`: Sounds), one box; under it Advanced audio, which holds meeting overrides and backups. A
-// computer with no microphone settings shows no Sound group.
+// Voice and keys' Sound group: the microphone, the rows Settings hands in, and Advanced audio.
 import { type ReactNode, useState } from "react";
 import type { AudioPreferences } from "../../../shared/audio-preferences";
 import type { AtlasBridge } from "../../../preload/bridge";
@@ -39,7 +37,6 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
   const defaultName =
     inputs.kind === "ready" ? inputs.devices.find((device) => device.isDefault)?.name : undefined;
   const primary = preferences ? primaryChoice(preferences.microphones) : null;
-  // The microphone Automatic picks; a chosen one is named on the right already.
   const using = primary?.kind === "system" ? defaultName : undefined;
   return (
     <div className="flex flex-col gap-3">
@@ -62,7 +59,6 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
           </span>
           <Button
             size="sm"
-            // Opens the microphone choice (`MicrophoneDialog`).
             data-ui-anchor="microphone-choice"
             disabled={!preferences || saving}
             onClick={() => open("microphone")}

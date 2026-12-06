@@ -1,6 +1,4 @@
-// A text's words from Messages' attributedBody, an NSAttributedString in NeXT's typedstream format:
-// decoded whole (its string and the handles it mentions), a blob it can't decode scanned for its
-// string instead, and the mark where a file sat dropped.
+// A text's words from Messages' attributedBody, an NSAttributedString in NeXT's typedstream format.
 import { describe, expect, it } from "vitest";
 import { readAttributedBody, wordsOfAttributedBody } from "../../src/main/imessage/typedstream";
 import { archivedText } from "./typedstream-writer";
@@ -18,7 +16,6 @@ const HEAD = Buffer.concat([
 ]);
 const TAIL = Buffer.from([0x86, 0x84, 0x02, 0x69, 0x49, 0x01, 0x05, 0x92, 0x84, 0x84, 0x84]);
 
-/** A blob as Messages writes it for `words`, its length in the form typedstream uses for it. */
 function blob(words: string): Buffer {
   const bytes = Buffer.from(words, "utf8");
   let length: Buffer;

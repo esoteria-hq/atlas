@@ -1,10 +1,5 @@
 """The executor of the action decision when a call's card is made (`carry_out`): it applies one
-`CardDecision` and gives what the model is told. A card that goes now is approved, what let it go
-kept (`requested_actions`), and carried out through its receipt (`receipt_execution`); a card the
-decision takes back (Stacked's refusal among them) is withdrawn before the user sees it, letting go
-of what it held; a send Atlas already made, made again, is kept on that send as not made again
-(`sends_not_made_again`); a computerUse Subagent's website send moves to its parent's chat. Every
-other answer is told as decided."""
+`CardDecision` and gives what the model is told."""
 
 import json
 from typing import cast
@@ -36,13 +31,12 @@ from atlas.tools.card_claims import now_a_card
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What a tool's proposal says of its card, which Stacked's receipt replaces.
 _PROPOSAL_ONLY = frozenset({"approval_id", "message", "warnings"})
 
 
 async def carry_out(decision: CardDecision, proposed: str, context: ToolContext) -> str:
-    """Apply `decision` on the card the running call proposed, which it said `proposed` of, and
-    give the call's result. Raises what carrying out a card that goes now raises when the task's
+    """Apply `decision` on the card the running call proposed, which it said `proposed` of, and give
+    the call's result. Raises what carrying out a card that goes now raises when the task's
     authority changes as it runs (`AuthorityChanged`), but for Stacked's, whose receipt is then
     unknown."""
     match decision:
@@ -56,7 +50,6 @@ async def carry_out(decision: CardDecision, proposed: str, context: ToolContext)
             approvals_store.move_to_session(context.database, decision.card.id, decision.session_id)
             return decision.output
         case Repeats(of=Card() as repeated, withdraws=Withdraws(card=card, unseen=True)):
-            # Its card forgotten and the repeat kept on the send it repeats, together.
             task = context.task
             with transaction(context.database):
                 _forget_unseen(card, context)
@@ -78,8 +71,6 @@ async def carry_out(decision: CardDecision, proposed: str, context: ToolContext)
 
 
 def _names_its_card(output: str, card_id: str, context: ToolContext) -> str:
-    """The result of a call that waits on the card `card_id`, saying first that the card is now
-    in front of the user and its id, as every card's tool says it (`card_claims.now_a_card`)."""
     card = find_card(context.database, card_id)
     try:
         said: object = json.loads(output)
@@ -93,8 +84,6 @@ def _names_its_card(output: str, card_id: str, context: ToolContext) -> str:
 
 
 async def _requested(decision: GoesNow, context: ToolContext) -> str:
-    """A card the user's request lets go at once, carried out: its receipt, or why it wasn't
-    confirmed."""
     done = await _goes(decision, context)
     if done.status != "sent":
         return tool_error(
@@ -118,8 +107,6 @@ async def _requested(decision: GoesNow, context: ToolContext) -> str:
 
 
 async def _stacked(answer: GoesNow | Refused, context: ToolContext) -> str:
-    """Stacked's answer applied: its card carried out and its sales receipt observed (unknown when
-    the task's authority changed as it ran), or its refusal with the card dismissed."""
     if isinstance(answer, Refused):
         if answer.withdraws is not None:
             await _withdraw(answer.withdraws, context)
@@ -134,7 +121,6 @@ async def _stacked(answer: GoesNow | Refused, context: ToolContext) -> str:
 
 
 async def _goes(decision: GoesNow, context: ToolContext) -> Card:
-    """Approve the card, keep what let it go, and carry it out through its receipt."""
     task = context.task
     assert task is not None
     card = decision.card
@@ -147,15 +133,12 @@ async def _goes(decision: GoesNow, context: ToolContext) -> Card:
 
 
 def _forget_unseen(card: Card, context: ToolContext) -> None:
-    """Forget `card`, still pending, as if never made (`Withdraws(unseen=True)`)."""
     current = find_card(context.database, card.id)
     if current is not None and current.status == "pending":
         approvals_store.forget_unseen(context.database, card.id)
 
 
 async def _withdraw(withdrawn: Withdraws, context: ToolContext) -> None:
-    """Dismiss a card nobody decided, before the user sees it, while it is still pending, letting
-    go of what it held (a parked page, a spend request)."""
     now = context.clock().timestamp()
     current = find_card(context.database, withdrawn.card.id)
     if current is None or current.status != "pending":

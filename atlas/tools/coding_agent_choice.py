@@ -1,17 +1,5 @@
-"""Which coding agent does a coding job, and where (`CodingAgent`): the one the launch names, else
-the user's default (Atlas's coding agent unless they said "always use my Claude Code" or "always
-use my Codex", `store.coding_agent_choices`). The user's own coding agent runs where they said the
-first time Atlas asked in the chat, the cloud computer or their Mac; any coding agent runs on the
-Mac when the launch says so (`coding_on_the_mac`). On the cloud computer Claude Code works only
-with their Claude API key saved through the Secret request, never typed in the chat; Codex works
-under the sign-in the user does there once (`sign_in`, the device sign-in in
-`coding_agent_sign_in`) or an OpenAI API key saved the same way. A key, and the base address the
-agent reads, go to the job as command secrets, no other of the user's (`coding_agent_kinds`), and
-the model never sees them. On the Mac either works under the user's own
-sign-in there. `choose` keeps the user's word without a job. The user's own coding agent works only
-while config.yaml switches it on (`config_coding_agents`), each off until a legal OK for it
-(docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md): every action that
-would start, sign in or choose one switched off is refused (`switched_off`)."""
+"""Which coding agent does a coding job, and where (`CodingAgent`)
+(docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md)."""
 
 import json
 from dataclasses import dataclass
@@ -38,7 +26,6 @@ from atlas.tools.cloud_computer_asks import saved_secrets
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What the run is told to ask before the user's own coding agent takes its first job.
 ASK_WHERE: dict[UsersAgent, str] = {
     "claude_code": (
         "Before the user's Claude Code takes its first job, ask the user in a short message where"
@@ -109,10 +96,8 @@ class Chosen:
 
 
 def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
-    """The coding agent and place a launch goes to; else what the run is told instead: to ask
-    where the user's own runs, to ask for their key, or why it can't run. A `where` named for the
-    user's own coding agent is the user's word and is remembered; one switched off is refused, and
-    a default kept while it was on is Atlas's coding agent until it is on again."""
+    """The coding agent and place a launch goes to; else what the run is told instead: to ask where
+    the user's own runs, to ask for their key, or why it can't run."""
     choices = coding_agent_choices.read(context.database)
     agent, where = text(args, "agent") or _default(choices), text(args, "where")
     named = place(where)
@@ -144,13 +129,10 @@ def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
 
 
 def _default(choices: coding_agent_choices.Choices) -> CodingAgentName:
-    """The coding agent of a job that names none: the user's default while it is on."""
     return ATLAS if switched_off(choices.default) else choices.default
 
 
 def _default_place() -> Place:
-    """Where a job runs when nobody said: the cloud computer, else, on a profile with none, the
-    user's Mac."""
     return CLOUD_COMPUTER if cloud_computer_configured() else MAC
 
 

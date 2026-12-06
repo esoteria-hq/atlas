@@ -1,7 +1,4 @@
-// A spreadsheet as a sheet grid, the way Google Sheets shows one: lettered columns and numbered
-// rows that stay put while it scrolls, numbers to the right, and a tab for each sheet along the
-// foot when there are several. A workbook's sheets come from the engine (`artifact.sheets`); a CSV
-// or TSV is one sheet, its first row the grid's first row.
+// A spreadsheet as a sheet grid: lettered columns and numbered rows that stay put while it scrolls.
 import { useState } from "react";
 import type { Sheet } from "../../api/files";
 import { Tabs } from "../../components/page";
@@ -15,7 +12,6 @@ export function columnLetters(column: number): string {
   return letters;
 }
 
-/** A cell that reads as a number (a sign, a currency mark, thousands commas, a percent). */
 const isNumber = (cell: string) => /^[-+]?[$€£¥]?(?=\.?\d)[\d,]*(\.\d+)?%?$/.test(cell.trim());
 
 export function SheetGrid({ sheets }: { sheets: Sheet[] }) {

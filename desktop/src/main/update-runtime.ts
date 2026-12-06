@@ -146,7 +146,6 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
   };
 }
 
-/** A window's update calls (updatesEdge), answered by the updater. */
 function answerUpdates(updater: ReturnType<typeof createUpdater>) {
   answer(updatesEdge, {
     state: () => updater.state(),

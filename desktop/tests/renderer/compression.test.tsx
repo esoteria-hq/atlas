@@ -1,11 +1,10 @@
-// A long session compressed while Atlas answers: the quiet compacting line, the whole conversation
-// still shown, and no edit on the messages compression summarized.
+// A session compressed while Atlas answers: the compacting line, the whole chat, no edit on what it
+// summarized.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { sessionLog, engineDoes, openSessionPage, said } from "./open-session";
 
-/** The transcript entry showing `text`. */
 const messageSaying = (text: string) => {
   const message = within(sessionLog()).getByText(text).closest("article");
   if (!message) throw new Error(`no message says ${text}`);
@@ -15,7 +14,6 @@ const messageSaying = (text: string) => {
 const canEdit = (text: string) =>
   within(messageSaying(text)).queryByRole("button", { name: "Edit message" }) !== null;
 
-/** Opens the Session page on a stored session where the rep asked about Acme, then Globex. */
 async function openAcme(engine: FakeEngine) {
   engine.seed("acme", [
     ["rep", "How is Acme doing?"],
@@ -82,8 +80,6 @@ describe("compression", () => {
     expect(canEdit("How is Acme doing?")).toBe(false);
     expect(canEdit("And Globex?")).toBe(true);
     expect(canEdit("And Initech?")).toBe(true);
-    // Live 2026-11-06: keys added once a message became editable narrowed its bubble, and its
-    // words jumped. Editable or not, a message keeps the same key places beside its words.
     const places = (text: string) =>
       within(messageSaying(text)).getAllByRole("button", { hidden: true }).length;
     expect(places("How is Acme doing?")).toBe(places("And Globex?"));
@@ -105,7 +101,6 @@ describe("compression", () => {
 
     expect(canEdit("How is Acme doing?")).toBe(false);
     expect(canEdit("And Globex?")).toBe(false);
-    // Regenerate would ask a compacted message again.
     expect(screen.queryByRole("button", { name: "Ask it again" })).not.toBeInTheDocument();
   });
 });

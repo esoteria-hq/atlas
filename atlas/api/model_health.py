@@ -26,7 +26,6 @@ def reported(database: sqlite3.Connection, *, atlas_key: bool) -> ModelHealthRes
         problem=found.words if found else None,
         since=found.since if found else None,
         allowance_used=allowance_used,
-        # A used-up Model allowance is only ever on Atlas's key, and starting a Plan lifts it.
         fix="yours" if yours else "ours",
     )
 

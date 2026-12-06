@@ -1,8 +1,6 @@
 // The foreground window and what is focused in it (old Atlas packages/capture/native-win/Program.cs
-// Windows, Selection): its app (a Store app unwrapped from ApplicationFrameHost, old Atlas
-// ADR-1416), title, frame, whether it runs as administrator (Windows then drops every keystroke
-// Atlas sends it, old Atlas ADR-1419), and the focused control's kind through UI Automation, each
-// probe bounded so a hung provider costs time, never a stuck press.
+// Windows, Selection): an administrator's window drops every keystroke Atlas sends it, and each
+// probe is bounded so a hung provider costs time, never a stuck press.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -67,7 +65,6 @@ internal static class Front
         return Win32.GetWindowRect(window, out var rect) && rect.Right > rect.Left ? rect : null;
     }
 
-    /// The foreground window's process is elevated while this one is not.
     public static bool OutranksUs()
     {
         var window = Win32.GetForegroundWindow();

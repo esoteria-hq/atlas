@@ -63,8 +63,6 @@ def _row(connection: Connection, identity: str) -> dict[str, Any]:
 
 
 def _view(row: dict[str, Any]) -> TeachingView:
-    """A demonstration as the desktop shows it; one from before Atlas learned in the chat reads as
-    discarded."""
     return TeachingView(
         id=row["id"],
         session_id=row["session_id"],

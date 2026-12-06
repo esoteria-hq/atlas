@@ -1,7 +1,5 @@
-"""Routines to start from, on the socket (`store.routine_templates`): each with the apps it needs,
-whether they are connected, in the same words `routine.save` checks a routine's needs by
-(`routine_needs`), Atlas's suggestion of the same work while its evidence holds, and Atlas's own
-routine that does it."""
+"""Routines to start from, on the socket (`store.routine_templates`), each with the apps it needs
+and whether they are connected."""
 
 from __future__ import annotations
 

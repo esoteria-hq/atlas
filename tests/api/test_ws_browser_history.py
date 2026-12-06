@@ -15,13 +15,11 @@ from tests.fakes.side_calls import is_side_call
 
 
 def _latest_in_computer_use(fake_openai: FakeOpenAI) -> Json:
-    """The computerUse Subagent's newest request."""
     *_, latest = (body for body in fake_openai.requests if in_computer_use(body))
     return latest
 
 
 def tool_output(fake_openai: FakeOpenAI, call_id: str) -> Json:
-    """The latest browser worker request carrying this result, including its API projection."""
     for request in reversed(fake_openai.requests):
         if not in_computer_use(request):
             continue
@@ -39,8 +37,6 @@ def _resumed(
     *steps: Part,
     usage: Usage | None = None,
 ) -> None:
-    """A chat turn in `session` that resumes its finished computerUse Subagent with `asked`, the
-    Subagent answering `steps`, one model step each (the last one with `usage`)."""
     [*_, child] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
     start = {
         "subagent_type": "computerUse",
@@ -163,8 +159,6 @@ def test_browser_outcomes_and_originals_survive_general_pruning_and_continuation
         report="Recorded all sixteen accounts.",
     )
     original = tool_output(fake_openai, "state-0")["history"]["original"]
-    # The computerUse Subagent that saw the pages carries on with them, its context growing past
-    # the threshold.
     _resumed(
         fake_openai, rpc, session, "Keep this long background analysis in context.", LONG_BRIEF
     )

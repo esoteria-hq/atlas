@@ -16,9 +16,7 @@ from cloud_computer.file_flags import NOFOLLOW, NONBLOCK
 
 @dataclass(frozen=True, slots=True)
 class _Folder:
-    """The downloads folder, held open (`fd`) so a link swapped into its place is never
-    followed, and an entry in it named relative to that. Windows can't open a folder: there
-    `fd` is None and an entry is named by its whole path."""
+    """Windows can't open a folder: there `fd` is None and entries go by their whole path."""
 
     path: Path
     fd: int | None

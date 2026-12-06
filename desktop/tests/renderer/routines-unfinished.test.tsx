@@ -1,5 +1,4 @@
-// Routines' unfinished work: setup words kept per Profile and reopened, template access missing,
-// an older app's saved setup dropped, and a routine's unfinished work and quiet checks as rows.
+// Routines' unfinished work.
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeRoutines } from "./fake-routines";
@@ -33,7 +32,6 @@ it("keeps missing template access in setup and retains unfinished words when reo
     problem: "Choose which connected calendar to use.",
   });
   const { user, engine } = await openRoutines(routines);
-  // With no routine of the user's, templates are the say box's second tab (REDESIGN-R5 09).
   await user.click(await screen.findByRole("button", { name: "Make the routine" }));
   let sheet = await screen.findByRole("dialog", { name: "New routine" });
   await user.click(within(sheet).getByRole("tab", { name: "Templates" }));
@@ -107,7 +105,6 @@ it("shows a routine's unfinished work and its quiet checks as rows that say noth
   expect(runs.getByText("· Nothing new")).toBeInTheDocument();
   expect(runs.getByText("Nothing relevant changed")).toBeInTheDocument();
   expect(runs.getByText("Acme raised $20m")).toBeInTheDocument();
-  // Plum marks a run that found something; grey, one that found nothing new.
   const dots = [...detail.querySelectorAll("[data-dot]")].map((dot) =>
     dot.getAttribute("data-dot"),
   );

@@ -1,6 +1,4 @@
-// V-R20 (audit/FIX-SPEC-VISUAL.md): the app's colours reconciled with the brand's in the open.
-// Selected text is ink at low strength, never cobalt (cobalt means Grow); and a sheet on Routines
-// is drawn by the sheet's tokens (`--radius-sheet`, `--spacing-sheet`).
+// The app's colours reconciled with the brand's in the open.
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -17,7 +15,6 @@ const token = (name: string) =>
   new RegExp(`--color-${name}:\\s*([^;]+);`).exec(css)?.[1]?.trim().toLowerCase();
 
 it("draws the quiet fills and Answer in the brand's own neutrals", () => {
-  // V-R20: each mapped to the nearest brand neutral.
   expect(token("paper-3")).toBe("#edebf0");
   expect(token("well")).toBe("#e2e0e6");
   expect(token("answer")).toBe("#6e6b76");

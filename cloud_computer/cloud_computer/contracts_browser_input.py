@@ -10,7 +10,6 @@ from cloud_computer.contracts_base import Contract as _Contract
 
 class NavigateRequest(BrowserRequest):
     url: str
-    # Open it in a new tab in front, leaving the current one open behind it.
     new_tab: bool = False
 
 
@@ -55,8 +54,6 @@ press-and-hold check asks."""
 
 class PointerRequest(_Contract):
     mode: PointerMode = "click"
-    # A press-and-hold check asks for a few seconds; the hold stays well inside the 25-second
-    # budget an action has, with its checks and the page read after it.
     hold_ms: int | None = Field(default=None, strict=True, ge=100, le=10_000)
     modifiers: list[Literal["Alt", "Control", "Meta", "Shift"]] = Field(
         default_factory=list[Literal["Alt", "Control", "Meta", "Shift"]], max_length=4

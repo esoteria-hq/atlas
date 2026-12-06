@@ -1,9 +1,4 @@
-// Approvals retains actions in progress and recent receipts after their decision buttons leave, each
-// one receipt line: its icon, heading and app, Open in its app once it went, its state pill
-// ("Sending…", "Sent · $14,000 Grow", "Dismissed") and when it was decided
-// (.scratch/home-today-output/issues/05-card-state-in-the-pill.md). Needs you keeps those still in
-// flight and the receipts of the last few minutes, so a yes always shows what became of it
-// (`recentOnly`); older receipts are on What Atlas did.
+// Actions in progress and recent receipts on Needs you, one receipt line each.
 import { useStore } from "@nanostores/react";
 import { useId, useState } from "react";
 import type { ApprovalCard } from "../../../contract/generated";
@@ -20,18 +15,10 @@ import { OpenIn, useCardState } from "./CardActionState";
 import { pillWorth } from "./CategoryTag";
 import { ICON, sourceOf } from "./card-view-parts";
 
-/** How long a receipt stays on Needs you after its card was decided. */
 const RECENT_MS = 10 * 60_000;
-/** R95: the settled rows shown before the fold. */
 export const RECEIPTS_SHOWN = 3;
-/** The most settled rows the fold opens on this page; the rest are on What Atlas did. */
 const RECEIPTS_CAP = 50;
 
-/** R95: the page's job is what is blocked, so what was decided is rows, and few. Each is the
- * page's one-line row (44 px, inset hairline, no box): kind icon, title, the state word in the
- * third ink, the time. The ones still moving (`Sending…`) keep their pill and always show, above
- * the three newest settled; the rest fold under one row that opens them in place (up to 50),
- * then `See all in What Atlas did`. */
 export function ActionUpdates({ recentOnly = false }: { recentOnly?: boolean } = {}) {
   const { parts } = useStore(useApprovals().$approvals);
   const [open, setOpen] = useState(false);
@@ -80,8 +67,6 @@ export function ActionUpdates({ recentOnly = false }: { recentOnly?: boolean } =
 
 const decidedAt = (card: ApprovalCard): number => card.decided_at ?? card.proposed_at;
 
-/** One decided card as one row: its mark, its title (with where it went when the mark does not
- * say it), the state word, the time; still moving, its pill; why it didn't go on a line under it. */
 function ReceiptRow({ card }: { card: ApprovalCard }) {
   const state = useCardState(card);
   if (!state) return null;
@@ -97,7 +82,6 @@ function ReceiptRow({ card }: { card: ApprovalCard }) {
         <Icon name={ICON[card.kind]} size="s" className="flex-none text-ink-2" />
         <span className="min-w-0 flex-1 truncate" title={heading}>
           <span className="text-ink">{heading}</span>
-          {/* The mark says the kind; only a named place is printed after the title. */}
           {source ? (
             <span className="text-meta text-ink-3"> · {source}</span>
           ) : (
@@ -123,8 +107,6 @@ function ReceiptRow({ card }: { card: ApprovalCard }) {
   );
 }
 
-/** A settled card's state as a word in the third ink, no pill (R95), and after a dot what
- * `pillSays` lets it say of its money ("Sent · $14,000 Grow"). */
 function SettledWord({
   state,
   worth: offered,

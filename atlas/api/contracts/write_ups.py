@@ -1,5 +1,5 @@
 """Acting on a meeting's write-up: Tell Atlas to do one of the rep's promises, the rep's verdict,
-and a rewrite with its Undo. Each names the recording; the write-up is its meeting's newest."""
+and a rewrite with its Undo."""
 
 from typing import Literal
 
@@ -12,7 +12,7 @@ from atlas.api.contracts.request_keys import Keyed
 class WriteUpTellParams(Keyed, RecordingParams):
     # The promise's place among the write-up's promises (`MeetingPromise.index`).
     index: int = Field(ge=0, le=200)
-    # The rep's answer to what Atlas needs ("Go ahead." when it needed nothing).
+    # The user's answer to what Atlas needs ("Go ahead." when it needed nothing).
     answer: str = Field(min_length=1, max_length=4000)
 
 
@@ -31,7 +31,7 @@ class WriteUpTellResult(Wire):
 class WriteUpRateParams(Keyed, RecordingParams):
     # Null takes the verdict back.
     verdict: WriteUpVerdict | None
-    # What was off, in the rep's words; left out, a verdict that stays the same keeps its note.
+    # What was off, in the user's words; left out, a verdict that stays the same keeps its note.
     note: str | None = Field(default=None, min_length=1, max_length=2000)
 
 

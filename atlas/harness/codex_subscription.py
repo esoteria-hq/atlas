@@ -26,10 +26,7 @@ if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
 
-# What the user reads when work that isn't a chat turn has no key while chats run on ChatGPT.
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["chatgpt"]
-# Codex's own installer at the version Atlas was proven with: it puts Codex in ~/.local/bin, where
-# the app installs it too (desktop/src/main/self-hosting/plan-installs.ts), so the user has one.
 INSTALL = (
     "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
     f" {codex_program.KNOWN_GOOD}"
@@ -43,9 +40,7 @@ NOT_INSTALLED = (
     " in Settings › Model."
 )
 
-# What the sign-in check found of the user's own Codex (`check`).
 type SignIn = Literal["signed-in", "not-installed", "not-signed-in", "api-account", "unreached"]
-# What Settings › Model says when the check finds the subscription can't run the user's chats.
 SIGN_IN_WORDS: dict[SignIn, str] = {
     "not-installed": (
         f"Atlas can't find Codex on this computer. Install Codex (`{INSTALL}`), run"
@@ -64,8 +59,6 @@ SIGN_IN_WORDS: dict[SignIn, str] = {
 
 logger = logging.getLogger(__name__)
 
-# Where Codex's installers put `codex` when it isn't on the engine's PATH: npm's own folder, the
-# user's local one (where the app puts `codex.exe` on a PC), Homebrew and /usr/local.
 INSTALL_PLACES = (
     "~/.npm-global/bin/codex",
     "~/.local/bin/codex",
@@ -73,7 +66,6 @@ INSTALL_PLACES = (
     "/opt/homebrew/bin/codex",
     "/usr/local/bin/codex",
 )
-# Starting Codex and reading its account takes about a second; a slow machine gets far longer.
 _WAIT_SECONDS = 30.0
 
 
@@ -98,8 +90,8 @@ def users_codex() -> Path | None:
 
 
 def work_folder() -> tempfile.TemporaryDirectory[str]:
-    """A fresh folder of the profile's for one Codex: the model entry it reads, and the empty
-    folder it works in. Gone once closed."""
+    """A fresh folder of the profile's for one Codex: the model entry it reads, and the empty folder
+    it works in. Gone once closed."""
     home = paths.codex_dir()
     home.mkdir(parents=True, exist_ok=True)
     return tempfile.TemporaryDirectory(prefix="session-", dir=home)
@@ -158,7 +150,6 @@ async def turns(
     if codex is None:
         yield MessageComplete("error", "", NOT_INSTALLED, reason="your_key")
         return
-    # Imported here: the turn reads the model transport, which reads this module.
     from atlas.harness.codex_turns import codex_turns
 
     async with aclosing(codex_turns(run, offered, request, codex)) as events:
@@ -179,7 +170,6 @@ async def once(request: "ModelRequest", body: dict[str, object]) -> "ModelReply"
     codex = users_codex()
     if codex is None:
         raise YourKeyNeeded(NOT_INSTALLED, cause="Codex is not installed")
-    # Imported here: a call reads the model transport, which reads this module.
     from atlas.harness import codex_once
 
     return await codex_once.reply(request, body, codex)

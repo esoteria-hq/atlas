@@ -1,7 +1,5 @@
 """UpdateMemory over /ws: one fact a call, written to or forgotten from its section of USER.md or
-MEMORY.md; a correction is a forget, then a write. A line takes its words and the bullet before
-it ("\n- ", or "\n  - " under Notes) from its file's 4,000 characters. The old `memory` tool's
-calls are refused with what to call instead."""
+MEMORY.md; a correction is a forget, then a write."""
 
 from pathlib import Path
 

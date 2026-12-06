@@ -1,16 +1,6 @@
-"""`StartWakeUp`, the hourly round's way to have an Open item it found needing work now worked,
-and the hourly tidy-up's to have a card it found out of date redone: the same Wake-up the Decision
-model's yes starts (`event_dispatch.enqueue`), with the same queue limit, held at pickup while
-other work runs on its Open item or record (`store.open_item_runs`), its card straight to the
-user. A tidy-up's names the item's card on Home, which its own card replaces (`card_redos`).
-Refused, saying why, for anything that would make that Wake-up wrong: a call outside a round or
-the tidy-up, proactivity off, an item closed, paused or stopped, a second start for it this run, a
-card to redo that holds a draft waiting for the user (`card_redos.draft_waits`: the tidy-up
-withdraws it instead, and starts afresh only for a change in its source), its work waiting on the
-user or only guessed at it (`round_wake_ups.work_on`; the card the tidy-up redoes waiting on the
-user aside), or a full queue (.scratch/round-starts-wake-ups/spec.md;
-.scratch/card-lifecycle/issues/05-the-tidy-up-redoes-out-of-date-cards.md;
-docs/adr/2026-11-15-one-run-per-open-item.md)."""
+"""`StartWakeUp`: the hourly round's and tidy-up's way to start a Wake-up.
+
+See docs/adr/2026-11-15-one-run-per-open-item.md."""
 
 import json
 import sqlite3
@@ -31,8 +21,7 @@ from atlas.store.db import transaction
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
 
 
-class _QueueFull(Exception):
-    """The queue had no room: nothing of the start is kept, so a later round can try again."""
+class _QueueFull(Exception): ...
 
 
 def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
@@ -48,7 +37,6 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
     now = context.clock().timestamp()
     identifier = str(args.get("open_item", ""))
     item = open_items.get(database, identifier)
-    # The tidy-up redoes the item's card on Home: its Wake-up's card replaces that one.
     redoing = (
         execution_cards.item_card(database, item.id, besides="", now=now)
         if item is not None and by.origin == "tidy_up"
@@ -100,7 +88,6 @@ def _refused(
     item: open_items.Item | None,
     redoing: str | None,
 ) -> str | None:
-    """Why the item may have no Wake-up from this round or tidy-up; None when it may."""
     if item is None:
         return (
             f"There is no Open item {identifier!r}: name one by its id, as reading the Open items "
@@ -134,7 +121,6 @@ def _refused(
 
 
 def _sources(named: object) -> list[round_wake_ups.Source]:
-    """The sources the call names, each with a record; anything else in the list is left out."""
     found: list[round_wake_ups.Source] = []
     for each in cast(list[object], named) if isinstance(named, list) else []:
         source = cast(dict[str, object], each) if isinstance(each, dict) else {}

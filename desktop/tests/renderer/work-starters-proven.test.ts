@@ -1,6 +1,4 @@
-// Ruling 1 (FIX-SPEC-R6): a starter's words ship only if a test proves them. Every `say` is word
-// for word, in order, in a request of evals/skill_picking/cases.json whose expected skills include
-// the starter's skill. A starter this cannot find is cut from the table, never reworded.
+// A starter's words ship only if a test proves them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,8 +10,6 @@ const { cases } = JSON.parse(
   readFileSync(join(REPO, "evals", "skill_picking", "cases.json"), "utf8"),
 ) as { cases: { id: string; request: string; expected: string[] }[] };
 
-/** The words a case must hold: the starter's, less an unfinished one's trailing space, and less
- * the one full stop the desktop adds to a whole sentence the eval's request goes on after. */
 function provenBy(say: string, request: string): boolean {
   const words = say.trimEnd();
   if (request.includes(words)) return true;

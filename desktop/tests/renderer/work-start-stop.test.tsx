@@ -1,8 +1,4 @@
-// The stop line (Fable, STOP-LINE.txt; DESIGN-ROUND-START-TILES 10.6 line 3; A-KEYS-8 ruling 2): a
-// start that is not lit does nothing from a key. Return, Space and p on a key that holds focus but
-// is not lit (focus put there by code or by the pointer, the window not keyboard-led, no pointer
-// over it) start nothing, open no connect page and pin nothing; focus stays. A lit key acts as
-// before, and a pointer press acts as before.
+// The stop line.
 import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -28,7 +24,6 @@ const starter = (extra: Partial<ListedStarter> = {}): ListedStarter => ({
   ...extra,
 });
 
-/** The page's roving list around the keys, as on an area page: it eats a held key's repeats (S1). */
 function Grid({ children }: { children: ReactNode }) {
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ columns: true });
   return (
@@ -38,7 +33,6 @@ function Grid({ children }: { children: ReactNode }) {
   );
 }
 
-/** A key in a list, with a button before it so a Tab or an arrow can make the window keyboard-led. */
 function tile(one: ListedStarter = starter()) {
   const calls = { onStart: vi.fn(), onConnect: vi.fn(), onPin: vi.fn() };
   render(
@@ -156,7 +150,6 @@ describe("a start that is not lit does nothing from a key (STOP-LINE)", () => {
   });
 });
 
-/** main's menu, as the window hears it: `send` plays an item chosen (Command-[ is "back"). */
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
   return {
@@ -175,10 +168,6 @@ function fakeMenu() {
   };
 }
 
-// A come-back made by a key lights the row he left, and Return acts on it (DESIGN-ROUND-START-TILES
-// 10.8; A-KEYS-12 item 3): his own press on a thing shown lit, as a pointer press there would be. A
-// run sends, buys and posts nothing without his yes. The stop line's own proof, a start focused by
-// code in a window not keyboard-led, is tests 1 and 1b above, for both kinds of start.
 describe("the come-back path, made by a key", () => {
   it("having left a start that filled the box, gone by the rail and come back by Command-[, the start is lit and Return fills the box", async () => {
     const engine = engineWith();
@@ -189,9 +178,7 @@ describe("the come-back path, made by a key", () => {
     await user.click(await within(sales).findByRole("button", { name: "People to sell to" }));
     const field = () =>
       screen.getByRole("main").querySelector<HTMLTextAreaElement>("[data-area-box]");
-    // The press filled the box: the start waits there for the rest of its sentence.
     await waitFor(() => expect(field()).toHaveAttribute("placeholder", "Find me …"));
-    // He empties it again (Escape in the box), so what fills it after the come-back is the Return.
     act(() => field()?.focus());
     await user.keyboard("{Escape}");
     await waitFor(() => expect(field()).not.toHaveAttribute("placeholder", "Find me …"));
@@ -216,7 +203,6 @@ describe("the come-back path, made by a key", () => {
     const sales = await screen.findByRole("region", { name: "Sales" });
     await user.click(await within(sales).findByRole("button", { name: "Who to answer first" }));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Sales" })).toBeNull());
-    // What the press began: the run's own requests, counted once it has opened its chat.
     const runs = () => engine.calls.filter((call) => call === "prompt.submit").length;
     await waitFor(() => expect(runs()).toBe(1));
     await railTo(user, "Calendar");

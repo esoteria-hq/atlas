@@ -1,9 +1,4 @@
-"""The hourly memory upkeep reads Glances over /ws, for the user alone
-(.scratch/glances/issues/05-the-memory-upkeep-learns-from-glances.md): a lasting fact the user typed
-becomes a "you said" learning with the Glance as evidence; what they read and what others wrote
-about them never becomes a learning, a Heard line or a Rolodex note; it keeps its own mark over
-Glances, read in batches until caught up, so a restart neither skips nor rereads; and an hour
-with no new Glance makes no model call."""
+"""The hourly memory upkeep reads Glances over /ws, for the user alone."""
 
 import json
 import time
@@ -32,7 +27,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold
 from tests.fakes.side_calls import is_memory_upkeep_call
 
-# 14:30 UTC on 9 October is 20:00 in Kolkata, the user's time zone.
 EVENING = datetime(2026, 10, 9, 14, 30, tzinfo=UTC).timestamp()
 
 WHATSAPP = {
@@ -105,7 +99,6 @@ def _from_glance(
     scope: str = "always",
     about: str | None = None,
 ) -> Json:
-    """A learning as the model answers it, resting on the Glance `glance_id`."""
     return {
         "kind": kind,
         "section": section,
@@ -389,7 +382,6 @@ def test_a_backlog_of_glances_is_read_in_batches_until_caught_up_within_the_hour
     fake_openai: FakeOpenAI, client: TestClient, rpc: Rpc, clock: MovableClock
 ) -> None:
     upkeep_checked(clock)
-    # Two of these pass one batch's text: each call reads one.
     long = "x" * (GLANCES_AT_ONCE * 3 // 4)
     _send(client, rpc, *(_glance(f"g-{n}", long, at=EVENING + n) for n in range(3)))
     for _ in range(3):

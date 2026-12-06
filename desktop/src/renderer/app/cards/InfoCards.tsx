@@ -39,7 +39,6 @@ function Headline({ card }: { card: HeadlineCard }) {
 }
 
 function Product({ card }: { card: ProductCard }) {
-  // In words: a typed star is the emoji rule's (Fable 2026-11-13).
   const rating = card.rating === null ? null : `Rated ${card.rating}`;
   return (
     <CardFrame label={card.name}>
@@ -73,7 +72,6 @@ function Shipment({ card }: { card: ShipmentCard }) {
   );
 }
 
-/** The card's one key: a link to its page, which main opens in the user's browser. */
 function OpenPage({ url, children }: { url: string; children: string }) {
   return (
     <CardFoot>
@@ -89,5 +87,4 @@ function OpenPage({ url, children }: { url: string; children: string }) {
   );
 }
 
-/** The parts the engine gave, on one line. */
 const said = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");

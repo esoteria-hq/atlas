@@ -27,21 +27,17 @@ export type DictateKey = "fn" | Chord;
 export const pcKeyNames = (platform: string): boolean =>
   platform === "win32" || platform === "linux";
 
-/** The key with the logo on a PC keyboard (a Mac's ⌘), as each system calls it: Super on Linux,
- * Win on Windows. */
 const logoKey = (platform: string): string => (platform === "linux" ? "Super" : "Win");
 
-/** Whether a voice key can be held here. Not on Linux: with no helper
- * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md) only the system's shortcuts hear a key,
- * each press a tap (main/key-shortcut.ts). */
+/** Whether a voice key can be held here: not on Linux, where with no helper
+ * (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md) each press is a tap. */
 export const keysHold = (platform: string): boolean => platform !== "linux";
 
 /** The chord Dictate's fn stands for where fn is never heard (Linux): the first backup chord main
  * holds for it (`BACKUP_DICTATE` in key-health.ts). */
 export const FN_STAND_IN: Chord = { code: "Space", keycode: 49, modifiers: ["option", "shift"] };
 
-/** A key as a hint draws it (the renderer's composeKeyOf, for main's own words, P11): Hold or
- * Tap, and one keycap a key. */
+/** A key as a hint draws it: Hold or Tap, and one keycap a key. */
 export function keyHintOf(
   choices: KeyChoices,
   which: KeyName,
@@ -58,9 +54,9 @@ export function keyHintOf(
   };
 }
 
-/** Whether a press of `key` shows the capsule's bead the moment it goes down (FIX-SPEC-PILL P2): only
- * a chord with a key that isn't a modifier (⌥Space). A modifier-only or mouse binding, and fn, are
- * pressed with other keys all day, so they show nothing until the press begins. */
+/** Whether a press of `key` shows the capsule's bead the moment it goes down: only a chord with a
+ * non-modifier key (⌥Space); modifiers, mouse bindings and fn are pressed with other keys all day.
+ * */
 export const beadAtKeyDown = (key: DictateKey): boolean =>
   key !== "fn" && (key.kind === undefined || key.kind === "key");
 
@@ -76,7 +72,6 @@ export interface KeyChoices {
 
 export type KeyName = "dictate" | "compose";
 
-/** Each key's own part of the choices, so a caller names the key rather than its fields. */
 export const keyOf = (choices: KeyChoices, which: KeyName): DictateKey =>
   which === "dictate" ? choices.dictate : choices.compose;
 export const modeOf = (choices: KeyChoices, which: KeyName): KeyMode =>
@@ -251,7 +246,6 @@ export const keptKeyChoices = (choices: KeyChoices) => ({
   compose_mode: choices.composeMode,
 });
 
-/** A key going down and the modifiers held with it, as a keyboard event says them. */
 export interface KeyStroke {
   code: string;
   metaKey: boolean;
@@ -267,7 +261,6 @@ export function chordOf(stroke: KeyStroke): KeyChord | null {
   return { code: stroke.code, keycode, modifiers: heldModifiers(stroke) };
 }
 
-/** The modifiers a stroke holds, in macOS's order. */
 export function heldModifiers(stroke: Omit<KeyStroke, "code">): Modifier[] {
   const held: Record<ModifierGroup, boolean> = {
     control: stroke.ctrlKey,
@@ -278,7 +271,6 @@ export function heldModifiers(stroke: Omit<KeyStroke, "code">): Modifier[] {
   return GROUPS.filter((each) => held[each]);
 }
 
-/** "⌃⌥". */
 export const modifierNames = (modifiers: Modifier[]): string =>
   modifiers
     .map((each) => {
@@ -332,7 +324,6 @@ const keyLabel = (code: string) =>
   LABELS[code] ??
   (code.startsWith("Key") ? code.slice(3) : code.startsWith("Digit") ? code.slice(5) : code);
 
-/** "⌥Space", "⌃⌥⇧⌘D", "F6". */
 export const chordName = (chord: Chord): string =>
   modifierNames(chord.modifiers) +
   (chord.kind === "modifiers"
@@ -343,7 +334,6 @@ export const chordName = (chord: Chord): string =>
         : `Mouse ${chord.button + 1}`
       : keyLabel(chord.code));
 
-/** The chord as keycaps to draw, one a key: ["⌃", "⌥", "K"]. */
 export const chordCaps = (chord: Chord): string[] => [
   ...chord.modifiers.map((each) => modifierNames([each])),
   ...(chord.kind === "modifiers"
@@ -448,7 +438,6 @@ export function physicalModifiers({
   return MODIFIER_ORDER.filter((each) => selected.has(each));
 }
 
-/** Whether two bindings can begin in the same physical gesture. Modifier-only prefixes count. */
 function overlaps({ a, b }: { a: Chord; b: Chord }): boolean {
   const trigger = (chord: Chord) =>
     chord.kind === "modifiers"
@@ -484,8 +473,7 @@ function overlaps({ a, b }: { a: Chord; b: Chord }): boolean {
   return false;
 }
 
-// Chords macOS takes before any app sees them (old Atlas ADR-352): register() takes them, and
-// the press never comes.
+// Chords macOS takes before any app sees them: register() takes them, and the press never comes.
 const MACOS_KEEPS = [
   "⌘Space",
   "⌃Space",

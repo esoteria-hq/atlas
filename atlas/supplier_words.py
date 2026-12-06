@@ -1,9 +1,6 @@
-"""Atlas's own suppliers as the rep and the model hear of them: never by name
-(`.scratch/stackless/spec.md`, story 19). What comes back from the rep's Atlas-supplied workspace
-speaks of Atlas's mailbox partner where the supplier named itself, and of Atlas's data partner for
-the lookups' supplier, as `integrations.blitz` words its own refusals; and it never asks the rep
-to reconnect that workspace, which is Esoteria's to keep connected, never on the rep's
-Connectors page."""
+"""Atlas's own suppliers as the user and the model hear of them: never by name. What comes back
+from the user's Atlas-supplied workspace speaks of Atlas's mailbox partner or data partner, and
+never asks the user to reconnect that workspace, which is Esoteria's to keep connected."""
 
 import re
 

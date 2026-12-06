@@ -1,6 +1,5 @@
-"""The user's routines reach a run as the <automation_status> reminder: each routine's
-state, its next run and how its last run went, sent in the Task note only when it differs from
-the last copy the conversation holds."""
+"""The user's routines reach a run as the <automation_status> reminder, sent only when it differs
+from the last copy."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -15,9 +14,8 @@ from atlas.store import routines, tasks
 from atlas.store.db import connect
 from atlas.store.sessions import Message, StoredNote, add_message, create_session
 
-NOW = 1_791_558_000.0  # Fri 9 Oct 2026, 17:00 in Berlin
+NOW = 1_791_558_000.0
 BERLIN = ZoneInfo("Europe/Berlin")
-# A prompt whose Routines section points to the reminder, as the chat's and Compose's do.
 PROMPT = "Your routines are in the latest <automation_status> reminder; with none, you have none."
 
 
@@ -75,7 +73,6 @@ def test_a_line_says_its_next_run_and_how_its_last_run_went(
     tasks.finish(database, done, "completed", now=NOW + 60)
     own = _run(database, "second", NOW + 3600)
 
-    # The run asking is the routine's own: its last run is the one before it.
     status = routines_now(database, PROMPT, zone=BERLIN, running=own.id)
 
     assert status == (
@@ -86,7 +83,6 @@ def test_a_line_says_its_next_run_and_how_its_last_run_went(
         "CEST; last run Fri 09 Oct 2026, 17:00 CEST (succeeded)\n"
         "</automation_status>"
     )
-    # Asked from anywhere else, that run is the routine's run going now.
     assert "running now (started Fri 09 Oct 2026, 18:00 CEST)" in routines_now(
         database, PROMPT, zone=BERLIN
     )
@@ -95,7 +91,6 @@ def test_a_line_says_its_next_run_and_how_its_last_run_went(
 def test_it_is_sent_only_when_it_differs_from_the_last_one_heard(
     database: sqlite3.Connection,
 ) -> None:
-    # None yet, and nothing heard: nothing to say.
     assert routines_now(database, PROMPT, zone=BERLIN) == ""
     _routine(database)
     status = routines_now(database, PROMPT, zone=BERLIN)
@@ -105,5 +100,4 @@ def test_it_is_sent_only_when_it_differs_from_the_last_one_heard(
     database.execute("DELETE FROM routines")
     gone = routines_now(database, PROMPT, _heard(status), zone=BERLIN)
     assert gone.endswith("\nNo current routines.\n</automation_status>")
-    # A prompt that doesn't point to the reminder gets none.
     assert routines_now(database, "## Time", zone=BERLIN) == ""

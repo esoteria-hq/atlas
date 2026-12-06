@@ -1,6 +1,6 @@
-"""Take over and Hand back: the rep takes the cloud computer's mouse and keyboard on the Screen;
-Atlas's browser actions then answer that the rep has control, and control comes back to Atlas
-only when the rep explicitly hands it back."""
+"""Take over and Hand back: the user takes the cloud computer's mouse and keyboard on the Screen;
+Atlas's browser actions then answer that the user has control, and control comes back to Atlas
+only when the user explicitly hands it back."""
 
 import struct
 import threading
@@ -80,9 +80,9 @@ def test_the_reps_input_reaches_the_screen_only_while_they_hold_control(
         viewer.send_bytes(HANDSHAKE_FROM_VIEWER)
         while not shown.endswith(SERVER_INIT + FRAME):
             shown += viewer.receive_bytes()
-        viewer.send_bytes(KEY_PRESS)  # Atlas holds control: dropped
+        viewer.send_bytes(KEY_PRESS)
         service.post("/screen/take-over")
-        viewer.send_bytes(KEY_PRESS)  # the rep holds it: reaches the screen
+        viewer.send_bytes(KEY_PRESS)
         time.sleep(0.3)
 
     assert bytes(screen.received) == KEY_PRESS

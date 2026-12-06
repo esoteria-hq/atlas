@@ -1,7 +1,4 @@
-"""What became of an approval card, as the engine decided it (`ApprovalCard.outcome`).
-
-Where it stands, the words its pill and settled line say, its yes word in each form, and the
-reason behind it as structure, so the app never reads it out of `problem`."""
+"""What became of an approval card, as the engine decided it (`ApprovalCard.outcome`)."""
 
 from typing import Annotated, Literal
 

@@ -55,7 +55,6 @@ class GroupPresses:
             if wakes:
                 self._wake([card])
             return
-        # Its first word stands: a step that broke after a card woke takes nothing back.
         press.settled.setdefault(card.id, (card, wakes))
         self._done(press)
 

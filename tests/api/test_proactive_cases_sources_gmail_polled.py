@@ -77,7 +77,6 @@ def test_polled_mail(
             box.forget_history()
         elif isinstance(step, Mail):
             box.add(replace(step, received=received + number))
-    # A row set aside as Atlas's own send is no change: only the others count.
     check(
         rpc,
         fake_openai,

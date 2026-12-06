@@ -1,10 +1,6 @@
 """What a card's press carried out, kept as a tool call in the Trace of the run that proposed the
 card: a press runs from an API handler, outside any run, so without this a run's Trace ends at the
-proposal. Its name is the card's kind, its arguments the card as carried out, its result how it
-ended (sent, the provider's refusal, the user's no, expired), from when it was decided until now.
-A refused send marks the run `tool_failure`. The worker alone sends the step to the run's trace in
-Langfuse, once it is final and the run's own copy has gone (`trace_outbox.queue_card_presses`;
-`.scratch/langfuse-live/issues/19-a-card-press-is-in-its-runs-trace.md`)."""
+proposal."""
 
 import json
 import logging
@@ -16,11 +12,8 @@ from atlas.store.card_outcomes import OutcomeState, card_outcome, endings
 
 logger = logging.getLogger(__name__)
 
-# Where a card stands that no press has ended yet, or that Atlas withdrew itself: nothing to keep.
 _NOT_ENDED: frozenset[OutcomeState] = frozenset({"waiting", "working", "withdrawn"})
-# How a card ends without anyone deciding it.
 _ENDED_BY_ITSELF: frozenset[OutcomeState] = frozenset({"expired", "cancelled"})
-# Ended without Atlas carrying anything out, a card the user took to send themselves included.
 _NEVER_RAN: frozenset[OutcomeState] = frozenset(
     {"denied", "dismissed", "expired", "cancelled", "handed_back"}
 )
@@ -46,7 +39,6 @@ def _record(database: sqlite3.Connection, card: Card, decided_at: float, *, now:
     run_id = _proposing_run(database, card)
     if run_id is None:
         return
-    # One per execution: a Try again is decided again.
     call_id = f"{traces.CARD_PRESS}{card.id}:{decided_at}"
     ran = state not in _NEVER_RAN
     final = traces.card_pressed(
@@ -96,9 +88,6 @@ def _summary(card: Card, state: OutcomeState) -> str:
 
 
 def _proposing_run(database: sqlite3.Connection, card: Card) -> str | None:
-    """The run whose tool call proposed the card (a Subagent's card can wait in its root's chat,
-    still bound to the Subagent's task); else, while that call has no result yet, the run of the
-    card's session or task going when the card was made; None when no run made it."""
     sessions_runs = (
         "SELECT id FROM runs WHERE session_id = ?"
         " UNION SELECT id FROM runs WHERE task_id ="

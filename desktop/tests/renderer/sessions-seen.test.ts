@@ -1,5 +1,4 @@
-// What this computer remembers of the sessions the user has seen: kept in localStorage, so a copy
-// an older app wrote, or a broken one, starts the count afresh instead of being trusted.
+// What this computer remembers of the sessions the user has seen.
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { loadSeen, saveSeen } from "../../src/renderer/store/seen";

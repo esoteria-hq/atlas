@@ -20,22 +20,13 @@ import { RunMark } from "./RunMark";
 import { WorthLine } from "../approvals";
 import { Facts } from "../person";
 
-/** Why a change can't be made now. */
 const OFFLINE = "Atlas hasn't answered yet. Try again when it's back.";
 
-/** Where Review takes the user for a run that left something waiting for them on Needs you: its
- * card (`id`, the run's execution) and, for a draft or another approval, that card (`tab`). */
 export interface RunReview {
   id: string;
   tab?: string;
 }
 
-/** A routine and its runs this week (the issue's approved panel,
- * .scratch/verification-2026-11-03/issues/73-routine-cards-in-the-users-words.md): what it does in
- * the user's words (never the instruction Atlas keeps for its runs), how often, when next and when
- * it ends, how every routine runs (folded), and each run as a row. Its keys: Run it now (or Resume,
- * when it's off), Edit, Pause and Delete (Edit and Delete for the user's own only); none while
- * Atlas hasn't answered. */
 export function RoutineRuns({
   r,
   rows,
@@ -54,9 +45,7 @@ export function RoutineRuns({
 }: {
   r: Routine;
   rows: readonly RunRow[];
-  /** Atlas couldn't read the week's runs. */
   unread: boolean;
-  /** When it runs next, in words; null when it has no clock. */
   next: string | null;
   onClose: () => void;
   onDraft: () => void;
@@ -65,11 +54,8 @@ export function RoutineRuns({
   onEdit: () => void;
   onDelete: () => void;
   onStop?: () => void;
-  /** Where a run's Review goes, for a run that left something waiting for the user. */
   reviewOf?: (taskId: string) => RunReview | undefined;
-  /** Atlas's sentence for why Run it now had nothing to run on, which stands in its place. */
   nothingToRun?: string;
-  /** What Run it now needs connected first, a Connect card in the sheet. */
   connectToRun?: ConnectFirst;
 }) {
   const navigator = useNavigator();
@@ -109,7 +95,6 @@ export function RoutineRuns({
     >
       {r.does && <p className="m-0 text-meta text-ink">{r.does}</p>}
       {connectToRun && <ConnectToRun connect={connectToRun} />}
-      {/* What its work put in play this month, with the same "How?" as a card's. */}
       {r.on &&
         r.worth?.map((worth) => (
           <WorthLine key={`${worth.book} ${worth.other?.currency ?? "USD"}`} worth={worth} />
@@ -118,17 +103,14 @@ export function RoutineRuns({
         facts={[
           { term: "How often", value: howOften(r) },
           ...(r.on && next ? [{ term: "Next", value: cap(next) }] : []),
-          // A routine that runs once ends with its run: it has no end to say.
           ...(r.builtIn || r.trigger?.kind === "once"
             ? []
             : [{ term: "Ends", value: endsSaid(r.endsAt, r.timezone) ?? "When you stop it" }]),
-          // Its switch already says it's on; only off is news.
           ...(r.on
             ? []
             : [{ term: "Mode", value: r.ended ? ENDED_WORDS[r.ended].line : cap(READS_NOTHING) }]),
         ]}
       />
-      {/* How every routine runs reads the same on each; folded, one press away (round 8 sweep). */}
       <details className="group text-meta">
         <summary className="cursor-pointer list-none text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
           <Icon name="chev" size="xs" className="mr-1 inline group-open:rotate-90" />
@@ -158,7 +140,6 @@ export function RoutineRuns({
       {r.trigger?.kind === "event" && r.trigger.source === "custom.webhook" && (
         <WebhookSetup key={r.id} routineId={r.id} enabled={r.on} />
       )}
-      {/* What its runs left to finish; what each found is its own row below. */}
       {Array.isArray(r.memory?.progress?.pending_items) &&
         r.memory.progress.pending_items.length > 0 && (
           <p className="m-0 text-meta text-ink-2">
@@ -187,15 +168,8 @@ export function RoutineRuns({
   );
 }
 
-/** A run's words longer than this many characters, or than two lines, are cut in its row. */
 const CUT_CHARS = 140;
 
-/** One run as a row: its mark (`RunMark`: the pause mark while something of it waits for the user;
- * a dot when it found something, in its book's colour when that carries money, else ink; the faint
- * dot when nothing was new), when in bold, its short outcome and two lines of what it said. A row whose
- * words are cut opens in place to show the rest, read then when Atlas listed only their start.
- * Only a run that left something for the user has a key, Review, to that card on Needs you; a
- * brief's run opens the brief it wrote. */
 function RunLine({
   routineId,
   run,
@@ -302,7 +276,6 @@ function RunsKeys({
   const why = offline ? OFFLINE : undefined;
   return (
     <>
-      {/* A finished one-off or an ended goal can't run again: switching it on says why. */}
       {!r.on && !r.ended ? (
         <Button variant="primary" disabled={offline} title={why} onClick={onDraft}>
           <Icon name="repeat" size="s" />
@@ -324,8 +297,6 @@ function RunsKeys({
           {r.running ? "Running now" : "Run it now"}
         </Button>
       ) : null}
-      {/* Atlas's own routines are switched (the Morning brief's time too, on its row), never
-          rewritten. */}
       {!r.builtIn && (
         <Button variant="quiet" disabled={offline} title={why} onClick={onEdit}>
           <Icon name="pen" size="s" />
@@ -342,7 +313,6 @@ function RunsKeys({
           Stop this goal
         </Button>
       )}
-      {/* Atlas's own routines switch off; only the rep's own are deleted. */}
       {!r.builtIn && (
         <Button variant="deny" disabled={offline} title={why} onClick={onDelete}>
           <Icon name="trash" size="s" />

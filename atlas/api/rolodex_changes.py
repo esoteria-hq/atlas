@@ -1,7 +1,5 @@
 """rolodex.changed: each client that has read the Rolodex on its socket hears it whenever the
-Rolodex changes, whoever changed it. Every change moves the pages' folder to a new commit; this
-process looks at it right after its own writes and every few seconds while anyone follows, which
-is how it notices a reading's changes."""
+Rolodex changes, whoever changed it."""
 
 import asyncio
 import contextlib
@@ -57,7 +55,6 @@ class RolodexFollowers:
             outbox.send_event(frame)
 
     def _count(self) -> str | None:
-        """The pages' newest change, which every change moves."""
         return rolodex_pages.head()
 
     async def aclose(self) -> None:

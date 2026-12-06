@@ -1,14 +1,5 @@
 """Builds atlas/integrations/catalogues/nutshell.json from Nutshell's published OpenAPI description
-of its REST API (`https://app.nutshell.com/rest`), one description per method, each page listed in
-the index its developer site keeps for agents (`https://developers.nutshell.com/llms.txt`).
-
-Each method's id is made from its summary ("Get a list of accounts" is `getListOfAccounts`; three
-methods sharing one summary, "Create a custom field", each take their path's first word), since
-Nutshell's own ids are digests. Its path and query parameters are kept, and its body's fields one
-level down, an array's items by their fields' names. A body that is one list (a JSON Patch's
-operations, a lead's installments) is one argument holding the whole body (`whole_body`), sent
-with the content type the description names. What Atlas never does (deletes, users) stays in, for
-the apps table's sheet to name and refuse.
+of its REST API (`https://app.nutshell.com/rest`), one description per method.
 
 Run by hand when Nutshell's API changes (`uv run python scripts/build_nutshell_catalogue.py`),
 and commit the result: Atlas never fetches it at runtime.
@@ -35,8 +26,7 @@ OUT = CATALOGUES / "nutshell.json"
 
 # Words a summary has that an id leaves out.
 FILLER = frozenset({"a", "an", "the", "by", "its"})
-# Words a rep would use for what a method touches, which Nutshell's don't say, by its path's first
-# word: Nutshell's accounts are companies, its leads deals, its stagesets pipelines.
+# Words a user would use for what a method touches: Nutshell's accounts are companies, leads deals.
 HINTS: dict[str, str] = {
     "accounts": "company companies organization business",
     "contacts": "people person contact",
@@ -71,7 +61,6 @@ def main() -> None:
 
 
 def _described(page: str, url: str) -> Json:
-    """The OpenAPI description a method's page carries in its one JSON block."""
     found = re.search(r"```json\n(.*?)\n```", page, re.S)
     if found is None:
         raise SystemExit(f"Nutshell's {url} no longer carries its OpenAPI description")
@@ -97,16 +86,12 @@ def _entry(path: str, method: str, operation: Json, described: Json) -> Json:
 
 
 def _id(summary: str) -> str:
-    """ "Get a list of accounts" as `getListOfAccounts`; "Get a market by the ID" as
-    `getMarket`, "Get a lead's custom fields" as `getLeadCustomFields`."""
     summary = re.sub(r"\s+by (the |its )?ID$", "", summary.replace("'s ", " "))
     words = [word for word in re.findall(r"[A-Za-z0-9]+", summary) if word.lower() not in FILLER]
     return words[0].lower() + "".join(word[:1].upper() + word[1:] for word in words[1:])
 
 
 def _name_apart(operations: list[Json]) -> None:
-    """Methods sharing an id each take their path's first word after its verb
-    (`createAccountsCustomField`)."""
     ids = [entry["id"] for entry in operations]
     for entry in operations:
         if ids.count(entry["id"]) > 1:
@@ -129,8 +114,6 @@ def _parameters(operation: Json) -> Json:
 
 
 def _body(path: str, operation: Json, described: Json) -> Json:
-    """The method's body: one level of its fields; or, for a body that is one list, the one
-    argument holding it, its content type and what goes in it."""
     content = cast(Json, cast(Json, operation.get("requestBody") or {}).get("content") or {})
     if not content:
         return {}
@@ -160,7 +143,6 @@ def _body(path: str, operation: Json, described: Json) -> Json:
 
 
 def _fields_of(schema: Json, schemas: Json) -> str:
-    """The names of an object's fields, as words."""
     names = list(cast(Json, resolved(schema, schemas).get("properties") or {}))
     return ", ".join(names)
 
@@ -180,7 +162,6 @@ def _about(summary: str, description: str) -> str:
 
 
 def _plain(text: str) -> str:
-    """Nutshell's words without their HTML: a break is a space, a link its words."""
     text = re.sub(r"<br\s*/?>", " ", text)
     return re.sub(r"<[^>]+>", "", text)
 

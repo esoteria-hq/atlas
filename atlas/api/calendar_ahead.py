@@ -1,8 +1,6 @@
-"""The selected calendar's coming days, listed for the reads that show what lies ahead: Routines'
-suggestions, whose calendar checks read the meetings a listing keeps, and Coming up's pre-meeting
-briefs. One listing of a calendar goes at a time, and every read that wants it waits on that
-one; a read waits only as long as it can spare and leaves the listing going, which keeps what it
-found when it ends, so a later read reuses it. The brief loop lists only two days ahead."""
+"""The selected calendar's coming days, listed for Routines' suggestions and Coming up, one listing
+of a calendar at a time. A read waits only as long as it can spare and leaves the listing going,
+which keeps what it found, so a later read reuses it."""
 
 from __future__ import annotations
 

@@ -1,7 +1,4 @@
-"""A routine that reads the Rolodex needs nothing connected: the Rolodex is Atlas's own, so reading
-a routine sentence and the chat's routine list (the `routine` tool's get) both tell the model it is
-there, read with the Rolodex page tools, and such a routine is saved with no account, even before
-any reading fills the Rolodex."""
+"""A routine that reads the Rolodex needs nothing connected."""
 
 import json
 

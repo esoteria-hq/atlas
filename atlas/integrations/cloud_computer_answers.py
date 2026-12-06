@@ -42,9 +42,6 @@ class BrowserSurface(CloudComputerError):
     """The service refused native observation of Chrome before releasing any pixels."""
 
 
-# What the model is told of a page holding a filled password or payment field Atlas didn't type,
-
-
 class FilledFields(CloudComputerError):
     """The page holds a filled password or payment field Atlas didn't type (the service's
     `FilledFieldsRefusal`): final, as the model is told (`FILLED_FIELDS`); `for_the_user` is the
@@ -84,9 +81,7 @@ class NoAnswer(CloudComputerError):
 # The requests that act on a page, any of which may have sent a sign-in its email (the service's
 # `acts_on_page`).
 ACTS_ON_PAGE = routes_where("acts_on_page")
-# The requests whose server failure may conceal an effect (`may_have_acted`). Not `ACTS_ON_PAGE`:
-# opening an address or going back only reads (`browser_results.reads_only`), and a page that
-# can't be opened is answered with why (a 502), which the model is told as it is.
+# The requests whose server failure may conceal an effect (`may_have_acted`).
 MAY_HAVE_ACTED = routes_where("may_have_acted")
 # The requests whose 409 still puts the task on the Screen: a protected page belongs there for
 # private Take over (`screen_on_refusal`).
@@ -133,7 +128,6 @@ _NAMES_FILES = ("/terminal/", "/files/")
 
 
 def _shown(value: object) -> object:
-    """`value` with every machine path of the home folder in it as the model names it."""
     if isinstance(value, str):
         return as_shown(value)
     if isinstance(value, dict):

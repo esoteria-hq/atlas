@@ -51,7 +51,6 @@ def excluded(
 
 
 def _linkedin(value: str) -> str:
-    """A LinkedIn profile as compared: a page's `linkedin:in/priya` is linkedin.com/in/priya."""
     profile = re.sub(r"^(https?://)?(www\.)?(linkedin\.com/)?", "", value.strip().lower())
     return profile.rstrip("/")
 

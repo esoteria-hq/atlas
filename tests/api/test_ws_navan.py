@@ -1,8 +1,4 @@
-"""Navan: the rep connects through Navan's MCP server as themselves (who signed in read from Navan's
-userinfo), Navan sits on the Finance shelf with nothing it may change yet, and chat reads the rep's
-trips and spend at once; a change is refused plainly before any request, since no rep-level Navan
-change is confirmed. A company on single sign-on that hasn't switched MCP on gets Navan's words
-and what their admin must do, with the admin's page, and nothing is connected."""
+"""Navan through its MCP server: chat reads the user's trips and spend, and refuses a change."""
 
 from fastapi.testclient import TestClient
 

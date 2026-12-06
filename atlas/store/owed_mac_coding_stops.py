@@ -1,8 +1,5 @@
-"""The Stops still owed to coding jobs on the user's Mac: those whose tasks are being deleted (a
-deleted chat), since a job's row in `coding_jobs` goes with its task but the job may still run on
-the Mac, which may be away; and a card's Stop the Mac didn't answer (`api.mac_coding_jobs.stop`).
-Kept here by the job and its Device until that Mac ends the job or has no such job
-(`api.coding_job_stops` sends them each upkeep pass), or the job's time limit passes."""
+"""The Stops still owed to coding jobs on the user's Mac, kept until that Mac ends the job or has
+no such job, or the job's time limit passes."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -17,8 +14,8 @@ class Owed:
 
 
 def keep(database: sqlite3.Connection, task_ids: list[str]) -> None:
-    """Keep the Stop each job of these tasks on a Mac still owes there: one not ended, not yet
-    stopped there. Call it in the transaction that deletes the tasks."""
+    """Keep the Stop each job of these tasks on a Mac still owes there. Must run in the
+    transaction that deletes the tasks."""
     marks = ",".join("?" * len(task_ids))
     database.execute(
         "INSERT OR IGNORE INTO owed_mac_coding_stops(job_id, device_id, give_up_at)"

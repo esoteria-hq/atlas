@@ -1,8 +1,4 @@
-// The Rolodex's tabs and finding over its pages (old Atlas apps/desktop/src/renderer/views/atlas/
-// RolodexModel.ts; .scratch/rolodex-wiki/spec.md, The app): each tab as the engine's list it
-// shows (the engine says who each holds, in what order, and how many: rolodex.pages), the tabs
-// worth showing with their counts, and a find on screen that matches a name, a company or a label
-// however it is accented while the engine's own answer comes.
+// The Rolodex's tabs, and finding over its pages on screen while the engine's own answer comes.
 import type {
   ListTab,
   RolodexPageEntry,
@@ -50,14 +46,11 @@ export const TABS: readonly { key: RolodexTab; label: string }[] = [
   { key: "all", label: "Everyone" },
 ];
 
-/** The tabs of pages that aren't people, which sit apart from the people's (RolodexPage's
- * `WhoToShow`): none is anyone's relationship. */
 export const PAGE_TABS: readonly RolodexTab[] = ["companies", "deals", "topics"];
 
 export const isRolodexTab = (key: string | null | undefined): key is RolodexTab =>
   TABS.some((tab) => tab.key === key);
 
-/** The engine's tab in the Rolodex's own names. */
 const OWN: Record<EngineTab, RolodexTab> = {
   clients: "clients",
   prospects: "prospects",
@@ -72,7 +65,6 @@ const OWN: Record<EngineTab, RolodexTab> = {
   personal: "setaside",
 };
 
-/** Each tab as the engine names its list. */
 export const LIST_OF: Record<RolodexTab, ListTab> = {
   owed: "owed",
   clients: "clients",
@@ -93,7 +85,6 @@ export const LIST_OF: Record<RolodexTab, ListTab> = {
   all: "all",
 };
 
-/** The relationships that go cold when quiet: everyone else is quiet by nature. */
 const GOES_COLD = new Set<RolodexTab>([
   "clients",
   "prospects",
@@ -102,8 +93,6 @@ const GOES_COLD = new Set<RolodexTab>([
   "advisors",
 ]);
 
-/** The tab a person's page puts them on, in the Rolodex's names; null for a company or someone on
- * no tab. */
 export const tabOf = (entry: RolodexPageEntry): RolodexTab | null =>
   entry.tab ? OWN[entry.tab] : null;
 
@@ -124,30 +113,23 @@ export function isCold(entry: RolodexPageEntry, now: number): boolean {
   return daysGoneQuiet(entry.last_touch, now) !== null;
 }
 
-/** Whether a page the engine answered shows on a tab. */
 export const inTab = (entry: RolodexPageEntry, tab: RolodexTab): boolean =>
   entry.shown_on.includes(LIST_OF[tab]);
 
-/** The tab the page opens on (brand v5): Everyone, with who needs the user first. */
 export const OPENING_TAB: RolodexTab = "all";
 
-/** How many a tab holds, as the engine counted it. */
 export const countOf = (counts: readonly TabCount[], tab: RolodexTab): number =>
   counts.find((each) => each.tab === LIST_OF[tab])?.count ?? 0;
 
-/** The tabs worth showing, each with how many it holds; an empty one hides unless it is Everyone
- * or the one lit. */
 export function tabsFor(counts: readonly TabCount[], lit: RolodexTab) {
   return TABS.map((tab) => ({ ...tab, count: countOf(counts, tab.key) })).filter(
     (tab) => tab.count > 0 || tab.key === "all" || tab.key === lit,
   );
 }
 
-/** Text folded for finding: no accents, lower case, single spaces. */
 export const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** Whether a page fits what was typed, on screen, before the engine answers. */
 export function findHit(entry: RolodexPageEntry, find: string): boolean {
   const words = fold(find);
   if (!words) return true;
@@ -157,8 +139,6 @@ export function findHit(entry: RolodexPageEntry, find: string): boolean {
   return fold(hay).includes(words);
 }
 
-/** The tab to keep lit while finding: this one when it has hits, else Everyone when it has any,
- * else Companies, Deals or Topics, else Pitches (the hits Everyone leaves out), else Everyone. */
 export function tabForFind(counts: readonly TabCount[], lit: RolodexTab): RolodexTab {
   const holding: readonly RolodexTab[] = [lit, "all", ...PAGE_TABS, "pitches"];
   return holding.find((tab) => countOf(counts, tab) > 0) ?? "all";

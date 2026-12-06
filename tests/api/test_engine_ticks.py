@@ -1,8 +1,5 @@
 """The engine's own ticks, called directly with a moment as each pass of the pass loop calls them
-(`api.own_work`), with no engine started: the hourly tidy-up admits its one run while a card on an
-Open item is on Home, and none again within the hour, a restarted engine's tick included. The
-memory upkeep and the skill review are
-jobs, tested on a clock in `test_upkeep_jobs.py`."""
+(`api.own_work`), with no engine started."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -42,8 +39,6 @@ def transport(fake_openai: FakeOpenAI, database: sqlite3.Connection) -> OpenAITr
 
 
 def _tidy_ups(database: sqlite3.Connection) -> list[str]:
-    """The status of each hourly tidy-up run admitted, oldest first (not the one-time look over
-    the Open items carried in, which runs on the same toolset)."""
     rows = database.execute(
         "SELECT t.status FROM tasks t JOIN sessions s ON s.id = t.session_id"
         " WHERE s.surface = 'tidy_up' ORDER BY t.created_at"

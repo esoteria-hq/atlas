@@ -1,10 +1,4 @@
-"""The toolsets as a run is offered them (`OfferedToolsets`, which `toolsets.TOOLSETS` is): each
-listed toolset less, as it is read, the tools that drive the cloud computer's screen and, for the
-runs that never ask, the tools that may wait on the user, both as the tools declare where they
-register and as the toolset's run kind says (`run_kind.RunKind`), and from every run but the
-user's own conversation, saving a skill and, unless the run drives the screen, Take over. Read
-at call time, once
-registration has finished, never at import."""
+"""The toolsets as a run is offered them (`OfferedToolsets`, which `toolsets.TOOLSETS` is)."""
 
 from collections.abc import Iterator, MutableMapping
 
@@ -25,18 +19,11 @@ def waits_on_the_user() -> frozenset[str]:
 def never_asks() -> frozenset[str]:
     """What Atlas's first runs on a new connection (the kinds that never ask) leave out, so they
     never wait on the user: what may wait on them, and the Subagents."""
-    # The Subagents' tools: these runs start no helpers, since a Subagent could ask for the run.
     return waits_on_the_user() | toolsets.SUBAGENT_TOOLS
 
 
-# Driving the cloud computer's browser and screen, which is a computerUse Subagent's alone: the
-# main agent cannot click, type or scroll its desktop
-# (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md): the element tools and
-# Computer. Every other run keeps a read-only look at the page (whose numbered elements its Vault
-# and Secure Form fills name) and at the Screen (`Screenshot`), and recording a demo of it. The
-# engine's private Vault fill and fill of a value the user sent stay with the user's current chat,
-# like its Secure Form and emailed-code fill. Handing the user the screen (Take over) is no tool
-# that drives it: `OfferedToolsets` says which runs keep it.
+# The main agent can't drive the cloud computer's desktop
+# (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md).
 LOOKS_AT_THE_SCREEN = frozenset(
     {"ReadPageElements", "Screenshot", "RecordScreen", "PublishScreenRecording"}
 )
@@ -58,13 +45,9 @@ class OfferedToolsets(MutableMapping[str, tuple[str, ...]]):
     screen (a Subagent's, whose type's manifest gives the screen to computerUse alone, and a login
     card's sign-in do), Compose and the runs that never start a Subagent included, only looks, so
     the tools that drive the screen (`drives_the_screen`) are left out as its toolset is read; so
-    are the tools that may wait on the user, from a kind that never asks (`never_asks`), and
-    saving a skill (`toolsets.SAVES_SKILLS`), from any kind but the user's own conversation.
-    Take over (`toolsets.BROWSER_ASK_USER`) is kept only by the user's own conversation (the chat,
-    a card's or a brief's discussion), and by the kinds that drive the screen: a login card's
-    sign-in, which the user's Continue started, and the Subagents' toolset, whose types' manifests
-    all withhold it. Compose answers within one press and work nobody watches leaves a login
-    card, so neither has it
+    are the tools that may wait on the user, from a kind that never asks (`never_asks`), and saving
+    a skill (`toolsets.SAVES_SKILLS`), from any kind but the user's own conversation. Take over
+    stays with the user's own conversation and the kinds that drive the screen
     (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
 
     def __init__(self, listed: dict[str, tuple[str, ...]]) -> None:

@@ -1,7 +1,6 @@
 """Glances sent by the desktop (`desktop.glances`): the text of the Mac's front window, read as the
 user moved to another app, window or page, kept by the user's day on their server
-(docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md). Refused from a Device whose
-`mac_glances` switch is off."""
+(docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md)."""
 
 from typing import Annotated
 

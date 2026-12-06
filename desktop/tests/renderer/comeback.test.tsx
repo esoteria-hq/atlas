@@ -1,7 +1,5 @@
-// A Comeback's reply in its chat (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md):
-// a divider saying Atlas came back and when, what it is watching above its first message, and its
-// next look under its last, once per Comeback however many messages it sent; none of it on a reply
-// the user asked for.
+// A Comeback's reply in its chat, once per Comeback
+// (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md).
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HistoryComeback, HistoryPart, MessageRole } from "../../src/contract/generated";
@@ -10,7 +8,6 @@ import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 
 const ITEM = "Hotel prices for the Lisbon offsite";
 
-/** A message Atlas sent, as session.history keeps it. */
 const sent = (callId: string, content: string): HistoryPart => ({
   kind: "message",
   tool_call_id: callId,
@@ -23,8 +20,6 @@ const sent = (callId: string, content: string): HistoryPart => ({
 
 const seconds = (date: Date) => date.getTime() / 1000;
 
-/** A chat where the user asked about Lisbon hotels and a Comeback sent `messages` at `cameAt`,
- * 9:05 am today unless said. */
 async function openComeback(
   messages: string[],
   nextCheckAt: number | null = seconds(new Date(2026, 9, 11, 9, 0)),
@@ -49,7 +44,6 @@ async function openComeback(
   return engine;
 }
 
-/** The log's words in the order they show. */
 const logText = () => (sessionLog().textContent ?? "").replace(/\s+/g, " ");
 
 describe("a Comeback in its chat", () => {
@@ -125,7 +119,6 @@ describe("a Comeback in its chat", () => {
     await log.findByText("The Harbour or Casa Alfama: which should I go with?");
 
     const run = engine.continueElsewhere("lisbon");
-    // It came back at 11:02, before the window's clock now says.
     const at = seconds(new Date(2026, 9, 9, 11, 2));
     run.comeback = { reply_id: 90, at, item_id: "item-1", item: ITEM, next_check_at: null };
     await engineDoes(() => run.send("The Harbour dropped to €180 a night."));
@@ -137,7 +130,6 @@ describe("a Comeback in its chat", () => {
     expect(log.getByText("Atlas came back · Today 11:02 am")).toBeInTheDocument();
     expect(log.getByText(`Watching: ${ITEM}`)).toBeInTheDocument();
 
-    // The run set the item's next check: the history read once it ends has it.
     run.comeback = { ...run.comeback, next_check_at: seconds(new Date(2026, 9, 11, 9, 0)) };
     await engineDoes(() => run.complete());
     expect(await log.findByText("Next look Sun 9:00 am")).toBeInTheDocument();
@@ -199,7 +191,6 @@ describe("a Comeback in its chat", () => {
     );
     const log = within(sessionLog());
     await log.findByText("Noted 19.");
-    // It sits above the newest page: the user brings it in.
     await user.click(log.getByRole("button", { name: "Show earlier messages" }));
     expect(await log.findByText("Next look Sun 9:00 am")).toBeInTheDocument();
 
@@ -208,7 +199,6 @@ describe("a Comeback in its chat", () => {
     const at = seconds(new Date(2026, 9, 9, 11, 2));
     run.comeback = { reply_id: 90, at, item_id: "item-1", item: ITEM, next_check_at: later };
     await engineDoes(() => run.status("is checking the Harbour's rate"));
-    // It set the item's next check and says nothing: the engine says it under the one shown.
     came.next_check_at = later;
     await engineDoes(() => run.status(null));
     await engineDoes(() => run.complete(""));

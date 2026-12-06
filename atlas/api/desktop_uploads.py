@@ -1,7 +1,6 @@
-"""What a desktop sends the user's own Atlas server for the developer to read (its crash reports):
-each kept privately in a folder of the profile's home, named by when it came and the desktop that
-sent it, only the newest few kept
-(docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md)."""
+"""Crash reports a desktop sends the user's own Atlas server, kept privately in the profile.
+
+See docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md."""
 
 import asyncio
 import os
@@ -37,7 +36,6 @@ async def keep_upload(request: Request, kept: Kept) -> tuple[str, int]:
     `<id><suffix>`, its oldest beyond `kept.newest` deleted; returns the id and its size. Refuses
     one past `max_bytes` (413) or empty (400), keeping nothing."""
     version = request.headers.get(CLIENT_VERSION_HEADER, "")
-    # Named by when it came, so the names sort oldest first, and by the desktop that sent it.
     name = "-".join(
         (
             datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),  # noqa: TID251 - written before the clock rule

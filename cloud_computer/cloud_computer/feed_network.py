@@ -14,8 +14,7 @@ from cloud_computer.public_address import is_public
 Resolve = Callable[[str, int], Awaitable[tuple[str, ...]]]
 
 
-# A query string is part of many public feeds' addresses (YouTube's channel_id, Google News's
-# q, WordPress's feed); one naming a key or token is a private feed.
+# Many public feeds carry a query (YouTube's channel_id); one naming a key or token is private.
 SIGN_IN_WORDS = frozenset(
     {"token", "access_token", "auth", "key", "api_key", "apikey", "password", "secret", "sig"}
 )
@@ -67,8 +66,7 @@ class FeedNetwork(httpcore.AsyncNetworkBackend):
         for value in addresses:
             if not is_public(ipaddress.ip_address(value)):
                 raise ValueError("Feed DNS contains a private, metadata or non-public destination.")
-        # The socket receives the checked literal, so it cannot resolve a rebound hostname.
-        # HTTPCore upgrades this stream with the original hostname and verified TLS context.
+        # httpcore upgrades this stream to TLS with the original hostname, not the checked address.
         return await self.sockets.connect_tcp(
             addresses[0],
             port,

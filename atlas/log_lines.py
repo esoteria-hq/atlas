@@ -36,7 +36,6 @@ class _JsonLines(logging.Formatter):
         if record.exc_info:
             line["exception"] = self.formatException(record.exc_info)
         elif record.exc_text:
-            # The trace as `credential_logging` left it, already scrubbed.
             line["exception"] = record.exc_text
         return json.dumps(line, ensure_ascii=False)
 

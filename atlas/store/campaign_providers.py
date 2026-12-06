@@ -183,7 +183,6 @@ def historical_recipients(database: sqlite3.Connection, campaign_id: str) -> set
     ).fetchall()
     values = [found["leads"], *(json.loads(row[0]) for row in rows)]
     owned = {str(lead["email"]).casefold() for value in values for lead in value.values()}
-    # Corrections recorded under the tool's old name too (`atlas.tool_names`).
     corrections = ("EditInstantlyCampaignQueue", *old_names("EditInstantlyCampaignQueue"))
     additions = database.execute(
         "SELECT arguments_json FROM campaign_operations WHERE campaign_id=? "

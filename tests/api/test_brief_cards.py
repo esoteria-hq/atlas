@@ -1,5 +1,5 @@
 """A brief's result card carries its Grow, Save or Answer with the reason the brief run wrote
-through SetBriefCategory. Briefs carry no monetary amount even with an open deal."""
+through SetBriefCategory."""
 
 import json
 import time
@@ -30,7 +30,6 @@ def app_options() -> dict[str, Any]:
 
 
 def brief_for_the_acme_review(rpc: Rpc, fake_google: FakeGoogle, clock: MovableClock) -> Json:
-    """Run it now on the pre-meeting brief for Priya's pilot review; its card once it finished."""
     rpc.call("brief.configure", {"morning": False})
     fake_google.calendar(ACCOUNT).add(
         meeting("Acme pilot review", clock.now + timedelta(days=2), "priya@acme.com")
@@ -87,8 +86,6 @@ def test_every_brief_is_told_once_to_say_what_its_card_is_worth(
     brief_for_the_acme_review(rpc, fake_google, clock)
 
     run = fake_openai.requests[-1]
-    # Said by the brief instructions every brief gets, so a personal skill can't drop it, and
-    # not again by the bundled skills that follow them.
     assert prompt_sent(run).count("SetBriefCategory") == 1
     for skill in ("morning-brief", "meeting-brief", "meeting-write-up"):
         assert "SetBriefCategory" not in load(skill)["content"]

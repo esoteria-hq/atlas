@@ -63,7 +63,6 @@ def test_knowledgework_loads_skills_and_builds_documents_as_an_executor_does_not
         for body in fake_openai.requests
         if prompt_sent(body).startswith("You are Atlas running as the knowledgeWork Subagent.")
     )
-    # The knowledgeWork base: no irreversible-actions section, its own no-user line.
     assert "just do the work and report what you found or did" in knowledge
     assert "## Irreversible and externally visible actions" not in knowledge
     assert "## Your report" in knowledge and outside_words(knowledge) == []

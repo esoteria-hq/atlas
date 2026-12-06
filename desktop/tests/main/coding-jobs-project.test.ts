@@ -34,8 +34,6 @@ import {
 
 afterEach(stopRunners);
 
-/** What the user has of the project that a job must leave as it was: their branch and commit,
- * their uncommitted work, and git's own files. */
 function whatTheUserHas(project: string) {
   return {
     head: git(project, "rev-parse", "--abbrev-ref", "HEAD"),
@@ -363,8 +361,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   },
 );
 
-/** A folder in the test's home with a file: no git, a git repository with no commit yet, or a
- * project with one. */
 function made(
   home: string,
   path: string,

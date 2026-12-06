@@ -9,7 +9,6 @@ from collections.abc import Callable
 
 
 def running_terminals() -> int:
-    """Count the actual terminal user processes for dock/Hand back conformance."""
     found = subprocess.run(
         ["pgrep", "-u", "cc-terminal", "-x", "xfce4-terminal"], capture_output=True
     )
@@ -17,8 +16,6 @@ def running_terminals() -> int:
 
 
 def what_the_audit_sees(identity: str) -> dict[str, object]:
-    """The task display's listed windows, and what the accessibility audit finds for Mousepad and
-    Thunar, now: the capture audit checks both (`Computer.verify_surface`)."""
     from run import native_fixture_metadata, task_display
 
     _, environment = task_display(identity)
@@ -36,7 +33,6 @@ def what_the_audit_sees(identity: str) -> dict[str, object]:
 
 
 def verify_desktop(ask: Callable[..., tuple[int, dict[str, object]]], key: str) -> None:
-    """Launch real task-owned apps through HTTP; no private pixels or entry values are retained."""
     identity = f"desktop-appearance-{time.time_ns()}"
     owner = {"session_id": identity, "task_id": identity, "epoch": 1, "trigger": "chat"}
     ask("/tasks/claim", owner, key, expect=200)
@@ -68,8 +64,6 @@ def verify_desktop(ask: Callable[..., tuple[int, dict[str, object]]], key: str) 
         ask("/computer/action", close, key, expect=200)
         ask("/computer/open", {**owner, "app": "editor"}, key, expect=200)
         status, seen = ask("/computer/observe", owner, key)
-        # CI saw this look refused as a protected surface, never reproduced off CI (ticket 12):
-        # what the audit finds now, and whether a second look is refused, name the cause.
         assert status == 200, {
             "status": status,
             "answer": seen,

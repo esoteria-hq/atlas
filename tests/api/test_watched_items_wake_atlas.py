@@ -1,9 +1,5 @@
 """News about something the user asked Atlas to watch always wakes Atlas, which then decides what
-to tell them: a change whose own source an Open item the user asked for cites wakes it without
-asking the Decision model, and a change the Decision model matches to such an item wakes it
-whatever the stop questions say. An item Atlas opened itself, or one whose tracking the user
-stopped, keeps the Decision model's verdict
-(docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md)."""
+to tell them (docs/adr/2026-11-18-what-the-user-asked-atlas-to-watch-always-wakes-it.md)."""
 
 import json
 import time
@@ -25,7 +21,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_typesafe import FakeTypeSafe
 from tests.fakes.google_data import Mail
 
-# A passed check, as sure of every stop as the Decision model can be.
 STOPPED_FOR_SURE = {"open_item": 0.82, "automated": 1.0, "nothing_to_act_on": 1.0}
 
 
@@ -46,8 +41,6 @@ def an_item(
     monitoring: Literal["active", "paused", "stopped"] = "active",
     goal: str = "watch-pr-248",
 ) -> str:
-    """An Open item watching PR #248, by its id: from the user's own chat when `asked`, else from
-    Atlas's own work; citing the email thread `cites` names (account, thread id)."""
     now = time.time()
     text = "Watch PR #248's CI for me until it merges."
     with closing(connect()) as database:
@@ -93,8 +86,6 @@ def an_item(
 
 
 def the_user_asks_to_watch(item_id: str) -> None:
-    """The user's chat writes onto an item Atlas opened, as a chat asked to watch something an
-    item already cites does: the chat's write lands on that item instead of a new one."""
     now = time.time()
     text = "Keep an eye on PR #248 and tell me when its CI fails."
     with closing(connect()) as database:
@@ -125,8 +116,6 @@ def the_user_asks_to_watch(item_id: str) -> None:
 
 
 def decision(subject: str) -> tuple[int, str | None, str, object]:
-    """The kept decision on the email with this subject: whether it woke Atlas, the item it
-    names, the model that decided and the scores."""
     with closing(connect()) as database:
         for context, woke, item, model, scores in database.execute(
             "SELECT o.context_json,d.woke,d.item_id,d.model,d.scores_json "
@@ -249,9 +238,6 @@ def test_an_item_atlas_opened_that_the_user_then_asked_to_watch_wakes_atlas_unas
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # Live 2026-11-18 (runs 2026-11-18-15-12-45-2138 and 2026-11-18-15-13-10-2410): a Wake-up
-    # opened the item on PR #512's mail before the user asked on Home to watch the PR, and the
-    # chat's write landed on that item, so it kept the Wake-up as its origin.
     account = connected(rpc, browser, fake_google, fake_openai)
     item = an_item(asked=False, cites=(account, CHECK_PASSED.thread_id))
     the_user_asks_to_watch(item)
@@ -273,9 +259,6 @@ def test_the_wake_up_on_a_watched_items_news_hears_what_the_user_asked_to_hear(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # Live 2026-11-25 (runs 2026-11-25-16-48-15-1967374 and 2026-11-25-16-58-00-1988782): told
-    # only the item's id, the Wake-up on a passed check showed "CI is green now" to a user who
-    # asked to hear when CI fails.
     account = connected(rpc, browser, fake_google, fake_openai)
     item = an_item(asked=False, cites=(account, CHECK_PASSED.thread_id))
     the_user_asks_to_watch(item)
@@ -303,8 +286,6 @@ def test_the_users_own_reply_on_a_watched_thread_is_still_decided(
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # The user writing on the thread is the user acting, not news coming to them: the Decision
-    # model still judges it, and "the user already handled it" can leave it asleep.
     account = connected(rpc, browser, fake_google, fake_openai)
     an_item(asked=True, cites=(account, CHECK_PASSED.thread_id))
     decision_model.by_words["I'll merge it after lunch"] = {"open_item": 0.9, "nothing_new": 1.0}
@@ -330,9 +311,6 @@ def test_a_watched_item_wakes_atlas_unasked_though_an_older_item_of_atlas_cites_
     clock: MovableClock,
     decision_model: FakeTypeSafe,
 ) -> None:
-    # Live 2026-11-18 (run 2026-11-18-15-34-00-30702): the merge's mail on the PR's thread went to
-    # the Decision model, since the oldest item citing that thread was one Atlas opened on Dana's
-    # order form, not the PR #512 watch the user asked for, which cited it too.
     account = connected(rpc, browser, fake_google, fake_openai)
     an_item(asked=False, cites=(account, CHECK_PASSED.thread_id), goal="dana-order-form")
     watch = an_item(asked=True, cites=(account, CHECK_PASSED.thread_id))

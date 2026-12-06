@@ -1,10 +1,6 @@
 """Builds atlas/integrations/catalogues/icypeas.json from Icypeas's API documentation
-(`https://api-doc.icypeas.com`, read 2026-10-12), which publishes no OpenAPI description: each
-method below is written from its page, under the API's base (`https://app.icypeas.com/api`).
-
-A search for an email, a domain or a check is a job: Icypeas answers with the search's `_id` at
-once, and its result is read with `readSearches` once its status is done. Left out: each search's
-`custom` object (`webhookUrl` would have Icypeas send its result to another address).
+(`https://api-doc.icypeas.com`), which publishes no OpenAPI description: each method below is
+written from its page. A search is a job, its result read with `readSearches` once it is done.
 
 Run by hand when Icypeas's API changes (`uv run python scripts/build_icypeas_catalogue.py`), and
 commit the result: Atlas never fetches anything at runtime.

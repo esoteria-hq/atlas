@@ -1,6 +1,4 @@
-"""routine.suggestions lists the connected calendar seven days ahead before it checks, at most
-once an hour: meetings past the two days the pre-meeting briefs read earn Week ahead. A calendar
-slow to answer holds a read no longer than its cap, and its listing goes on for the next read."""
+"""routine.suggestions lists the connected calendar seven days ahead before it checks."""
 
 import threading
 import time

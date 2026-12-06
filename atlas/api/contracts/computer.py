@@ -26,8 +26,6 @@ type BrowserPlace = Literal["cloud_computer", "atlas_chrome"]
 
 
 def _on_the_cloud_computer(place: BrowserPlace) -> bool:
-    """A hosted Atlas's place, left off the wire so its payloads stay as they were; a window
-    reads a missing `browser` as the cloud computer."""
     return place == "cloud_computer"
 
 

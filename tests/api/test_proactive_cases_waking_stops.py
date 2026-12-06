@@ -1,8 +1,7 @@
-"""Proof suite, waking: which email wakes Atlas and which it leaves asleep, by the Decision model's
-answers (docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md,
+"""Proof suite, waking: which email wakes Atlas and which it leaves asleep, by the Decision
+model's answers (docs/adr/2026-11-01-jev-decides-which-ambient-events-wake-atlas.md,
 docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md): a stop at 0.7 or more holds
-Atlas asleep over an ask. Each row is one email through Gmail's notice, the Decision model's scores,
-and the row it leaves in the Wake-up inbox (`tests/api/proactive_cases_waking.py`)."""
+Atlas asleep over an ask."""
 
 import pytest
 from fastapi.testclient import TestClient

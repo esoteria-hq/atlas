@@ -51,8 +51,7 @@ def woken_told(requests: list[dict[str, Any]]) -> str:
 
 
 def decided_told(request: dict[str, Any]) -> str:
-    """The newest line telling the model what became of the cards the user decided, after a
-    newline: on the user's message, or as atlas_news on the tool result the run read next
+    """The newest line telling the model of the user's decided cards
     (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
     said: list[str] = []
     for item in request["input"]:

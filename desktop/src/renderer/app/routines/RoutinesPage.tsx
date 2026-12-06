@@ -1,11 +1,5 @@
-// Routines (the approved design, 2026-12-06): one page in two columns, useful before the user has a
-// routine of their own. A line says how many of theirs run, what runs next and what the month put
-// in play; a box takes a routine in a sentence, with the templates behind its + key and four under
-// it. The main column holds what Atlas suggests from the user's own work, their routines as rows,
-// and ideas from the templates; the side column, which wraps under on a narrow window, holds
-// Atlas's own briefs, what comes up in the next seven days and what routines can read. One list the
-// arrows walk runs through both columns, the main one to its end and then the side one, as it does
-// when the side column wraps under. A routine said in words opens New routine on them.
+// Routines: the user's routines, what Atlas suggests, ideas from the templates, Atlas's own briefs
+// and what comes up.
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
@@ -63,30 +57,23 @@ import {
 
 const CLOCK_MS = 30_000;
 
-/** What the New routine drawer opens on: a routine to edit, its Templates tab, words, or a
- * suggestion to change before it is added. */
 type Composer = {
   edit?: Routine;
   start?: "say" | "templates";
   seed?: SetupSeed;
   suggestion?: RoutineSuggestion;
 };
-/** What is open over the page (Delete's question opens over a routine's runs, and Keep it goes
- * back to them). */
 type Open = { what: "new"; composer: Composer } | { what: "runs"; id: string } | null;
 
 export function RoutinesPage() {
   useScreenMeta({ crumbs: [["Routines"]] });
   const read = useRoutines();
-  // R57: the list "Added" is judged against is one Atlas sent in this window: a page copy restored
-  // from this computer is invalidated as it is restored, and never the baseline.
   const queries = useQueryClient();
   const fromEngine =
     !!read.data && read.isSuccess && queries.getQueryState(ROUTINES_KEY)?.isInvalidated === false;
   const page = useRoutinesPage(read.data, fromEngine);
   const { mine } = page;
   const nav = useStore(useNavigator().$nav);
-  // A link to a routine's editor opens it as the page draws, once for each routine it names.
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const linked = nav.tab === "edit" ? mine?.find((item) => item.id === nav.id) : undefined;
   if (linked && openedFor !== linked.id) {
@@ -99,11 +86,6 @@ export function RoutinesPage() {
   const upcoming = useUpcoming();
   const offers = useSuggestionMoves();
   const [menu, setMenu] = useState(false);
-  // R94: the page paints once. Everything under the say box waits for the read that carries the
-  // user's routines (a list from Atlas in this window or the page copy, even one with none of the
-  // user's own: ESO-484), and for the suggestions' read, then draws together; a failed read draws
-  // with its error line. Until then the say box stands alone, and after 300 ms skeleton rows hold
-  // the columns' place.
   const settled = useOnceTrue(read.isError || !!read.data) && !suggestionsRead.isPending;
   const {
     ref: walkRef,
@@ -198,25 +180,18 @@ export function RoutinesPage() {
           <Skeleton rows={3} height={44} />
         )}
       </div>
-      {/* What the user can say of their own routines stays said, never printed: the say box is the
-          page's one invitation (R49). A said change counts down its Undo here. */}
       <Phrases say={examplePhrases(page)} />
       <Layers page={page} runsUnread={!!read.data?.runsUnread} />
     </Page>
   );
 }
 
-/** True from the first render it is true on, and from then on (a later refetch never takes the
- * page back to its skeleton). */
 function useOnceTrue(now: boolean): boolean {
   const [held, setHeld] = useState(now);
   if (now && !held) setHeld(true);
   return held || now;
 }
 
-/** The page's first line: its routines and what runs next, then what every routine put in play
- * this month as the engine counts it (each deal once, routines switched off since included), said
- * as coming from Atlas's own when none of the user's routines put any of it in play (round 8). */
 function Summary({
   page,
   worth,
@@ -226,7 +201,6 @@ function Summary({
   page: RoutinesPageMoves;
   worth: readonly Worth[];
   suggested: number;
-  /** The first of the user's runs Atlas lists to come; undefined until that list is read. */
   next: { name: string; at: string } | null | undefined;
 }) {
   const mine = page.mine ?? [];
@@ -260,7 +234,6 @@ function Summary({
   );
 }
 
-/** The page's rows as shown (with changes on their way), what is open over it, and its moves. */
 function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean) {
   const now = new Date(useNow(CLOCK_MS));
   const zone = useRoutinesZone();
@@ -278,7 +251,6 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
       r.stuck?.fix === "connect"
         ? navigator.go("connectors", { id: r.stuck.connector ?? undefined })
         : void fix(r, answer),
-    /** Connectors, on the shelf of the tool a built-in waits on. */
     connect: (r: Routine) => {
       const shelf = waitsOnShelf(r);
       navigator.go("connectors", shelf ? { tab: shelf } : undefined);
@@ -307,8 +279,6 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
 
 type RoutinesPageMoves = ReturnType<typeof useRoutinesPage>;
 
-/** What the user can say here, naming their own routines: switching one (an off one on, else an
- * on one off) and running one. Each is also a click. */
 function examplePhrases(page: RoutinesPageMoves): Sayable[] {
   const mine = page.mine ?? [];
   const switched = mine.find((r) => !r.on) ?? mine[0];
@@ -336,7 +306,6 @@ function examplePhrases(page: RoutinesPageMoves): Sayable[] {
   ];
 }
 
-/** The user's routines as rows; none yet; can't be read; or still being read. */
 function YourRoutines({
   page,
   failed,
@@ -383,11 +352,9 @@ function YourRoutines({
         <p className="m-0 flex-1 text-body text-ink-2">{PAGE_WORDS.noneYet}</p>
       </div>
     );
-  // Two rows at their height, R29's one look: 44 px rows with no outline (R49).
   return <Skeleton rows={2} height={44} />;
 }
 
-/** The apps routines can read, and the way to connect more. */
 function ReadableApps() {
   const apps = useWatchedApps();
   const navigator = useNavigator();
@@ -418,12 +385,10 @@ function ReadableApps() {
   );
 }
 
-/** What opens over the page: a routine's runs, New routine or Edit, and Delete's question. */
 function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boolean }) {
   const reviewOf = useRunReviews();
   const { open, setOpen, asking, setAsking, switches } = page;
   const close = () => setOpen(null);
-  // Any routine's runs open here: the user's own and Atlas's built-in ones alike.
   const runsOf = open?.what === "runs" ? page.rows?.find((r) => r.id === open.id) : undefined;
   return (
     <>
@@ -471,7 +436,6 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
   );
 }
 
-/** The phrases a page keeps said without printing them; a said change counts down here. */
 function Phrases({ say }: { say: readonly Sayable[] }) {
   const waiting = useSaid(say);
   return waiting.length > 0 ? <SayingBars waiting={waiting} /> : null;

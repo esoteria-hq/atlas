@@ -19,7 +19,6 @@ for (const action of ["takeOver", "handBack"] as const) {
       const engine = {
         on: () => () => undefined,
         onState: () => () => undefined,
-        // Taking over and handing back change something; how the asks ended is a read.
         once,
         request: async () => ({ endings: [] }),
       } as unknown as EngineClient;

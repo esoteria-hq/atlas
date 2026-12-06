@@ -1,6 +1,4 @@
-"""An Open item's Next check keeps what its check routine carried: the upgrade switches every check
-routine off and moves whose work it finishes, its limits and its goal's end date onto the item,
-which a check's Wake-up runs with; a goal's end date passed stops following the item
+"""An Open item's Next check keeps what its check routine carried
 (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
 
 import json
@@ -123,7 +121,6 @@ def test_a_goal_past_its_end_date_stops_following_its_item_and_tells_the_user() 
 
 
 def _a_check_card(database: sqlite3.Connection, task_id: str, item_id: str) -> None:
-    """The task is the Wake-up of the item's Next check, as `events.enqueue` writes its card."""
     database.execute(
         "INSERT INTO execution_cards(task_id,title,scheduled_at,origin_kind,open_item_id) "
         "VALUES(?,'Acme',?,'check',?)",

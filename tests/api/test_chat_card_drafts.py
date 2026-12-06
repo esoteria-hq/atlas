@@ -1,5 +1,5 @@
-"""No double drafts: an email waiting on its card is never also saved to the mailbox's Drafts; the
-card's Save to Drafts puts it there (`.scratch/chat-cards/issues/14-no-double-drafts.md`)."""
+"""No double drafts: an email waiting on its card is never also saved to the mailbox's Drafts;
+the card's Save to Drafts puts it there."""
 
 import json
 from typing import Any

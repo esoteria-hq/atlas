@@ -49,7 +49,6 @@ export function packageSmoke(): boolean {
   return true;
 }
 
-/** Whether the package carries Atlas's coding skills, each a folder with its SKILL.md. */
 function carriesSkills(): boolean {
   const folder = codingSkillsFolder({ packaged: true, resources: process.resourcesPath, app: "" });
   if (!existsSync(folder)) return false;

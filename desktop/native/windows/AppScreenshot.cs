@@ -23,7 +23,6 @@ internal static class AppScreenshot
         };
     }
 
-    /// The window at the canvas's top-left at its scale, the rest black.
     private static string? Canvas(AppWindow window)
     {
         try

@@ -1,7 +1,4 @@
-// Counting presses on the channel that exists (FIX-SPEC-PILL P26): `compose.pressed` and
-// `compose.answered` carry a pinned grammar of details, and a press handled in Atlas's window
-// leaves one beat. Never a word the user said, a title, an address or its host, a highlight or an
-// answer: only the app's name.
+// Counting presses on the channel that exists.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answeredDetail, pressedDetail } from "../../src/main/compose/beat-detail";
 import { composeHarness, draftedCard } from "./compose-harness";
@@ -106,8 +103,6 @@ describe("the beats' details (P26)", () => {
     expect(compose.beats).toEqual([["compose.pressed", null, "where=atlas outcome=acted"]]);
   });
 
-  // FIX-SPEC-QUEUE Q-R7 (batch 3): a first spoken yes the window asks about first leaves the
-  // capsule at once, quiet, and its one beat says outcome=asked.
   it("a press the window asks about first: the capsule goes quietly, outcome=asked", async () => {
     const compose = composeHarness();
     compose.atlasInFront(true);

@@ -1,9 +1,4 @@
-"""Remove exclusions from every bound owned provider queue; failed removals pause and retry.
-
-The retained exclusion and provider roster are the durable pending work, surviving task or chat
-completion and restart. Removing a recipient and pausing only reduce sending; neither needs a
-new review decision. Mailbox campaigns check the same exclusions before each send.
-"""
+"""Remove exclusions from every bound owned provider queue; failed removals pause and retry."""
 
 import logging
 from dataclasses import replace
@@ -21,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 async def suppress(email: str, using: Using, *, source_campaign: str) -> list[str]:
-    """Remove this opt-out from every owned provider queue, including Stacked campaigns. Return
-    the names reconciled; a failed removal retains its roster, pauses and is retried by `retry`."""
+    """Returns the names reconciled; a failed removal retains its roster, pauses and is retried
+    by `retry`."""
     email = email.casefold()
     using = replace(using, before_request=None, stopped=None)
     left: list[str] = []
@@ -39,8 +34,7 @@ async def suppress(email: str, using: Using, *, source_campaign: str) -> list[st
 
 
 async def retry(using: Using) -> None:
-    """Reconcile any owned roster still containing an exclusion, without another task or rep
-    message. Failed provider reads/deletes retain that work for the next pass or process."""
+    """Failed provider reads or deletes retain that work for the next pass or process."""
     excluded: set[str] = set()
     for campaign_id in campaign_providers.owned_ids(using.database):
         found = campaign_providers.find(using.database, campaign_id)

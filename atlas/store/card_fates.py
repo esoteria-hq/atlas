@@ -11,18 +11,15 @@ from atlas.store import card_expiry, execution_cards
 from atlas.store.card_outcomes import THE_USERS_NO, OutcomeState
 
 type Fate = Literal[
-    # The user's yes on Atlas's words as written, or after changing them (a draft saved to their
-    # mailbox's Drafts counts as written: they took it as it was).
+    # A draft saved to the user's Drafts counts as acted on as written.
     "acted as written",
     "acted after edits",
-    # A question answered, a stuck card's fix given, a Finding the user opened a discussion of.
     "answered",
-    # A Result: the user's rule, permission level or Auto Review let it go; nobody had to decide.
+    # A Result: a rule, permission level or Auto Review let it go with nobody deciding.
     "went by itself",
     "dismissed",
-    # Not now holds it right now (a Not now whose morning came isn't kept).
     "set aside",
-    # On screen, then left: it ended unanswered, a Finding faded, or it still waits a day later.
+    # On screen, then left: ended unanswered, a Finding faded, or still waiting a day later.
     "seen and left",
     # Ended unanswered and never on screen: it teaches nothing.
     "never seen",
@@ -30,24 +27,18 @@ type Fate = Literal[
     "handled elsewhere",
     # Approved, and nothing went.
     "failed",
-    # Atlas withdrew it for its own reason: a redo replaced it, its Open item closed.
     "withdrawn by Atlas",
     "waiting",
-    # A Wake-up that ended with nothing brought.
     "no card",
-    # Nothing brought (a change left asleep, or a Wake-up with no card), and the user then wrote on
-    # that thread themselves.
+    # Nothing brought, and the user then wrote on that thread themselves.
     "missed",
 ]
 
-# How long a card may wait after it was first seen before it reads as seen and left.
+# Seconds a card may wait after it was first seen before it reads as seen and left.
 LEFT_AFTER = 24 * 3600.0
 
-# Why Atlas withdrew a card itself: the user wrote on its thread, it went unanswered at its End
-# time, or any other reason of Atlas's.
 type Withdrawn = Literal["moved on", "unanswered", "by Atlas"]
 
-# How an Atlas card was on screen on its own (Needs you, Home), when it was.
 type Shape = Literal["finding", "question", "stuck"]
 
 
@@ -65,9 +56,6 @@ def withdrawn(reason: str | None) -> Withdrawn | None:
 
 @dataclass(frozen=True)
 class ApprovalFacts:
-    """An approval card Atlas's own work proposed, or a Result (one it carried out with nobody
-    deciding, `result`)."""
-
     outcome: OutcomeState
     result: bool
     edited: bool
@@ -80,16 +68,12 @@ class ApprovalFacts:
 
 @dataclass(frozen=True)
 class AtlasFacts:
-    """An Atlas card on screen on its own: a Finding, a question card or a stuck card."""
-
     shape: Shape
     dismissed_by_user: bool
     withdrawn: Withdrawn | None
-    # Its question answered, its stuck card no longer stuck, or a Finding the user discussed.
     answered: bool
     waits_now: bool
     aside: bool
-    # A Finding still on Home: it may yet be seen, discussed or dismissed.
     on_home: bool
     seen_at: float | None
     user_wrote_while_open: bool
@@ -97,8 +81,6 @@ class AtlasFacts:
 
 @dataclass(frozen=True)
 class NothingBrought:
-    """A Wake-up that brought no card, or a change the Decision model left asleep."""
-
     missed: bool
 
 
@@ -108,7 +90,8 @@ _WENT: frozenset[OutcomeState] = frozenset({"went", "handed_back", "saved", "wor
 
 
 def fate(facts: Facts, *, now: float) -> Fate:
-    """The line's fate as of `now`."""
+    """The line's fate as of `now`. What the user did beats what Atlas did, which beats what
+    nobody did; whether the user saw the card splits only what nobody did."""
     match facts:
         case NothingBrought(missed=missed):
             return "missed" if missed else "no card"

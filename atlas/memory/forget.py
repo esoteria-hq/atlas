@@ -1,17 +1,6 @@
 """Forget in memory: a line's words, every wording it had, and every line on one of their topics,
-taken out of USER.md, MEMORY.md and the copies kept of them (`<file>.bak.<time>`), Archived
-memory, the daily files (Heard, not yet kept among them, and where each learning came from) and
-the memory log, whose records about them keep only that something was forgotten, and LESSONS.md
-with its change log and copies (`atlas.memory.lessons`); and Forget everything's emptying of all
-of them (`forget_all`) (.scratch/atlas-memory/spec.md, Remove and
-Forget; docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
-
-All of it runs under the lock every memory writer takes, so no save lands halfway through. The
-caller keeps the "don't relearn" marker first, so a writer that checks markers after that refuses
-the topic, and one that wrote before is purged here. The memory log, which names the line's other
-wordings, is rewritten last, and a Forget run again also takes every topic its marker kept
-(`Forgetting.with_topics`), so one that stopped halfway is finished by the next. `still_holding`
-reads every store again: Atlas says "forgotten" only once it names none.
+taken out of every memory store and its copies, and Forget everything's emptying of all of them
+(docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
 """
 
 import os
@@ -30,19 +19,15 @@ from atlas.memory.files import file_lock, path_of, read_raw, snapshot_lock, writ
 from atlas.memory.layout import SECTIONS, SELLING_LABELS, Line, Target, value_of
 from atlas.memory.old_files import convert_unlocked, lines_of
 
-# A memory store Forget takes the words out of.
 type Store = Literal[
     "USER.md", "MEMORY.md", "Archived memory", "daily files", "memory log", "LESSONS.md"
 ]
 _FILE_NAMES: dict[Target, Store] = {"user": "USER.md", "memory": "MEMORY.md"}
 _TARGETS: tuple[Target, ...] = ("memory", "user")
-# The labels a line's own field gives it ("Name: Dana", "The ask: a call"), which say nothing of
-# its topic; any other colon ("at 9:30", "https://") is the line's own words.
 _FIELD_LABELS = frozenset(
     label.casefold()
     for label in (*SELLING_LABELS.values(), *(rule.title for rule in SECTIONS if rule.single))
 )
-# A line of a memory file as written: its bullet, a card field's label and its evidence aside.
 _WRITTEN = re.compile(
     r"^\s*(?:[-*]\s+)?(?:\*\*(?P<label>[^*]+?):\*\*\s*)?(?P<words>.*?)\s*(?:<!--.*-->\s*)?$"
 )
@@ -92,12 +77,8 @@ class Forgetting:
 
 def of_line(words: str) -> Forgetting:
     """What the user's Forget of the line `words` takes: every wording the memory log says the
-    line had, before and after `words` (what each edit, Undo or move overwrote, and what it
-    became), followed both ways until none is left, so forgetting "Lives in Pune." or "Lives in
-    Mumbai." after an edit from one to the other takes both. Running it on any of them finds the
-    same wordings. Only the line's own wordings are followed: another line that once read like
-    one of them keeps what it became. An unreadable log adds none; `still_holding` then names
-    it."""
+    line had, before and after `words`, followed both ways until none is left. An unreadable log
+    adds none; `still_holding` then names it."""
     forgetting = Forgetting((words,))
     links = [(change.was, change.text) for change in log.read() or [] if change.was and change.text]
     while True:
@@ -114,11 +95,8 @@ def of_line(words: str) -> Forgetting:
 
 def purge(forgetting: Forgetting) -> None:
     """Take the words out of every memory store, under the writers' lock, the memory log last. A
-    memory file that can't be read, or holds text outside its sections, is left as it is
-    (`still_holding` names it). Archive retirements are resolved before changing active memory; an
-    unreadable archive leaves active memory alone too, preserving the proof needed to finish
-    those retirements. Raises RuntimeError or OSError when a store can't be rewritten, having
-    left the stores after it, the log among them, for the next Forget."""
+    store that can't be read is left as it is (`still_holding` names it). Raises RuntimeError or
+    OSError when a store can't be rewritten, leaving the stores after it for the next Forget."""
     with file_lock(snapshot_lock()):
         convert_unlocked()
         with file_lock(path_of("user")), file_lock(path_of("memory")):
@@ -153,8 +131,6 @@ def still_holding(forgetting: Forgetting) -> list[Store]:
 
 
 def _purge_file(target: Target, forgetting: Forgetting) -> set[str]:
-    """Take the forgotten lines out of `target`'s file, each logged as a forget; the learnings
-    their evidence names."""
     path = path_of(target)
     raw = read_raw(path)
     if raw is None or _outside(target, raw):
@@ -173,8 +149,6 @@ def _purge_file(target: Target, forgetting: Forgetting) -> set[str]:
 
 
 def _file_holds(target: Target, raw: str | None, forgetting: Forgetting) -> bool:
-    """Whether a file's lines, or any text outside them, still hold the words (never its own
-    guidance or where a line came from); a file that can't be read can't be said not to."""
     if raw is None:
         return True
     if layout.is_layout(raw):
@@ -186,16 +160,11 @@ def _file_holds(target: Target, raw: str | None, forgetting: Forgetting) -> bool
 
 
 def _copies(target: Target) -> list[Path]:
-    """The copies kept of `target`'s file: its text before it was converted, or when a write found
-    text outside its sections (`<file>.bak.<time>`)."""
     path = path_of(target)
     return sorted(path.parent.glob(f"{path.name}.bak.*"))
 
 
 def _purge_copies(target: Target, forgetting: Forgetting) -> None:
-    """Rewrite each copy of `target`'s file without the lines that hold the words, every other
-    byte as it was. A copy that can't be read or rewritten is left (`still_holding` names its
-    file)."""
     for copy in _copies(target):
         with suppress(OSError):
             lines = copy.read_bytes().split(b"\n")
@@ -210,7 +179,6 @@ def _purge_copies(target: Target, forgetting: Forgetting) -> None:
 
 
 def _copies_hold(target: Target, forgetting: Forgetting) -> bool:
-    """Whether a copy of `target`'s file still holds the words, or can't be read to say."""
     for copy in _copies(target):
         try:
             lines = copy.read_bytes().split(b"\n")
@@ -222,7 +190,6 @@ def _copies_hold(target: Target, forgetting: Forgetting) -> bool:
 
 
 def _written_holds(written: bytes, forgetting: Forgetting) -> bool:
-    """Whether a line of a memory file's copy, in either shape, holds the words."""
     found = _WRITTEN.match(written.decode("utf-8", errors="replace"))
     if found is None:
         return False
@@ -231,7 +198,6 @@ def _written_holds(written: bytes, forgetting: Forgetting) -> bool:
 
 
 def _without_its_label(wording: str) -> str:
-    """A line's words after its own field's label ("Dana" of "Name: Dana"), else all of them."""
     label = wording.partition(":")[0].strip().casefold()
     return value_of(wording) if label in _FIELD_LABELS else wording
 
@@ -248,16 +214,13 @@ def _learnings_of(line: Line) -> list[str]:
 
 
 def _same(a: str, b: str) -> bool:
-    """Two lines that say the same, whatever their case and end stop."""
     return a.casefold().strip().rstrip(". ") == b.casefold().strip().rstrip(". ")
 
 
 def forget_all() -> bool:
-    """Empty USER.md and MEMORY.md to their layout, each under the lock every writer takes, and
-    delete their drift copies (`<file>.bak.<time>`), the memory log, Archived memory and the daily
-    files, and LESSONS.md with its log and copies (`lessons.forget_all`): the user's Forget
-    everything. True when either file, Archived memory or LESSONS.md held a line. Raises
-    RuntimeError, having emptied neither memory file, when one exists but can't be read."""
+    """Empty USER.md and MEMORY.md to their layout and delete every other memory store: the
+    user's Forget everything. True when any held a line. Raises RuntimeError, having emptied
+    neither memory file, when one exists but can't be read."""
     files = [path_of(target) for target in _TARGETS]
     with file_lock(snapshot_lock()), file_lock(files[0]), file_lock(files[1]):
         raws = [read_raw(path) for path in files]

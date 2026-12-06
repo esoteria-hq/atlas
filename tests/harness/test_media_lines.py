@@ -83,7 +83,6 @@ def test_a_file_in_the_home_folders_own_folders_is_the_cloud_computers() -> None
 
 
 def test_a_coding_jobs_file_on_the_cloud_computer_is_the_cloud_computers() -> None:
-    # A cloud job's chart, in its folder there; a Mac job's folder is `~/Atlas/coding-jobs/`.
     answer = (
         "MEDIA:~/coding-jobs/job-1a/atlas-artifacts/chart.png\n"
         "MEDIA:~/Atlas/coding-jobs/job-2b/repo/atlas-artifacts/shot.png"
@@ -113,8 +112,6 @@ def test_a_background_tasks_home_root_file_is_cloud_but_mac_documents_stay_mac()
 
 
 def test_a_moved_projects_folder_is_the_cloud_computers_by_the_folder_name_it_was_given() -> None:
-    # A Project named `Q3 (2)` kept its name; one named Downloads moved to `~/Downloads (1)`,
-    # so the Mac's own ~/Downloads stays the Mac's.
     moved = {"Q3 (2)", "Downloads (1)"}
     answer = (
         "MEDIA:~/Q3 (2)/plan.pdf\nMEDIA:~/Q3/other.pdf\nMEDIA:~/Downloads (1)/a.pdf\n"

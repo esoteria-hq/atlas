@@ -6,7 +6,6 @@ from pathlib import Path
 
 
 def render(template: str, server: str, resolvers: str) -> str:
-    # Validate substituted values; neither the server nor resolv.conf becomes nft code.
     server_address = str(ipaddress.IPv4Address(server or "127.0.0.1"))
     rules: list[str] = []
     for line in resolvers.splitlines():

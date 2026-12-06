@@ -1,5 +1,4 @@
-// A question's accepted answer survives route changes, stays with its exact question/files,
-// and can still be undone or invalidated before it goes.
+// A question's accepted answer survives route changes and stays with its exact question and files.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TaskQuestionsResult, TaskView } from "../../src/contract/generated";

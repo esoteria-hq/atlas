@@ -1,10 +1,4 @@
 // A listening key's gesture (Dictate's fn, the Compose chord): helper key events in, actions out.
-//
-// Held 180 ms or longer is push-to-talk (release finishes); released sooner is a tap that latches
-// the take hands-free until the next press. A key the rep set to tap (old Atlas ADR-2153) has no
-// hold: every clean release toggles, however long the press. `prepare` fires at key-down so the mic
-// can open before the gesture is known; a press spoiled by another key (fn+arrow) is abandoned or
-// cancelled.
 import type { KeyMode } from "../shared/keys";
 import type { HotKey, KeyEvent } from "./helper/protocol";
 
@@ -121,7 +115,6 @@ export class KeyGesture {
   }
 }
 
-/** The Dictate key's gesture. */
 export class DictateGesture extends KeyGesture {
   constructor(onAction: (action: GestureAction) => void) {
     super("dictate", onAction);

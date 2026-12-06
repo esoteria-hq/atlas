@@ -1,5 +1,4 @@
-// Opens the main window against a fake engine for the Session page's tests, and lets a test drive
-// both as the rep would.
+// Opens the main window against a fake engine for the Session page's tests.
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
@@ -19,16 +18,14 @@ export async function openSessionPage(
   return { user, messageBox, compose };
 }
 
-/** Where the rep writes now: the Session page's box, or Home's ask box before a session opens. */
+/** The Session page's box, or Home's ask box before a session opens. */
 export const messageBox = () =>
   screen.queryByRole("textbox", { name: "Message Atlas" }) ??
   screen.getByRole("textbox", { name: "Ask Atlas" });
 
-/** Opens a session from the rail. A click, not user-event, and no waiting on a real timer: some
- * tests run on a fake clock. */
+/** A click, not user-event, and no real timer: some tests run on a fake clock. */
 export async function openFromRail(title: string) {
   if (vi.isFakeTimers()) await engineDoes(() => undefined);
-  // A chat Atlas is stopped on the user in is named so too (ESO-415); the user reads its title.
   const name = (said: string) => said === title || said === `${title}, waits on you`;
   const row = vi.isFakeTimers()
     ? screen.getByRole("button", { name })
@@ -58,11 +55,12 @@ export async function wait(ms: number): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(ms));
 }
 
-/** The open session's messages, as the page shows them. */
 export const sessionLog = () => screen.getByRole("log", { name: "Messages" });
 
-/** What the transcript shows, one entry per message: who said it ("you" or "atlas"), then what
- * it shows, leaving out words only a screen reader hears and the space a streaming reply ends on. */
+/**
+ * One entry per message: who said it ("you" or "atlas"), then what it shows, less words only a
+ * screen reader hears.
+ */
 export const said = () =>
   [...sessionLog().querySelectorAll("article")].map((message) => {
     const seen = message.cloneNode(true) as HTMLElement;
@@ -70,7 +68,6 @@ export const said = () =>
     return `${message.dataset.role === "rep" ? "you" : "atlas"}${(seen.textContent ?? "").trim()}`;
   });
 
-/** Session execution traffic, independent of background capacity and rail reads. */
 export const sessionCalls = (engine: FakeEngine) =>
   engine.calls.filter(
     (method) =>

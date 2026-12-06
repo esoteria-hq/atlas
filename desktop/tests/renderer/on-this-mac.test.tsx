@@ -1,15 +1,11 @@
-// The apps Atlas reaches only on the rep's own Mac are tiles on the Connectors page like any other
-// (old Atlas ADR-2156): iMessage on Chat, Apple Notes and Files on Documents. Each drawer turns the
-// app on or off on this Mac, leaves Files' folders in or out, and says what macOS still has to
-// allow before Atlas can get in; one macOS keeps out needs the rep on Connected and is fixed on
-// its tile (old Atlas ADR-2156).
+// The apps Atlas reaches only on the user's own Mac are tiles on the Connectors page like any
+// other.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import { openMainWindow, railTo, pickKind } from "./open-main-window";
 
-/** A Mac with Apple Notes, switched off. */
 function aMac() {
   const computer = new FakeComputer();
   computer.macApps = [{ connector: "apple_notes", on: false, needsPermission: false }];
@@ -25,7 +21,6 @@ async function openConnectors(computer = aMac(), platform = "darwin") {
   return opened;
 }
 
-/** Finds an app on Add an app by its name and opens its drawer. */
 async function connect(user: User, name: string) {
   await user.type(await screen.findByRole("searchbox", { name: "Search connectors" }), name);
   await user.click(await screen.findByRole("button", { name: `Connect ${name}` }));
@@ -34,7 +29,6 @@ async function connect(user: User, name: string) {
 
 const drawer = (name: string) => screen.getByRole("dialog", { name });
 
-/** The Manage panel's macOS access group: what macOS still has to allow, and its fix. */
 const access = (name: string) =>
   within(drawer(name)).findByRole("region", { name: "macOS access" });
 
@@ -52,7 +46,6 @@ describe("Connectors → the apps on this Mac", () => {
     const notes = await screen.findByRole("dialog", { name: "Apple Notes" });
     expect(notes).toHaveTextContent("Atlas reads your notes on this Mac when it needs them");
     expect(within(notes).getByRole("button", { name: "Turn on Apple Notes" })).toBeEnabled();
-    // Nothing sits above the tiles: this Mac's apps are tiles, not a list of their own.
     expect(screen.queryByRole("region", { name: "On this Mac" })).toBeNull();
   });
 
@@ -101,7 +94,6 @@ describe("Connectors → the apps on this Mac", () => {
         name: /^Apple Notes/,
       });
     const banner = () => screen.getByRole("region", { name: "Apple Notes needs you" });
-    // Its card's name says it needs you; its banner says why and carries the fix.
     expect(tile()).toHaveAccessibleName("Apple Notes, needs you");
     expect(within(tile()).getByText("Needs you")).toBeInTheDocument();
     expect(banner()).toHaveTextContent(

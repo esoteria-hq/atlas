@@ -1,5 +1,4 @@
-"""A message sent while a model call works waits for it, unless the call is stuck: a step stuck on
-an unresponsive model ends for a new message, never one still answering or thinking quietly
+"""A message sent to a stuck model call cuts it short, never one still answering
 (docs/adr/2026-11-07-a-message-sent-to-a-stuck-model-call-cuts-it-short.md)."""
 
 import asyncio
@@ -25,8 +24,6 @@ def short_stuck(monkeypatch: pytest.MonkeyPatch) -> None:
 async def _call(
     run: RunControl, events: list[tuple[float, Silence]], then: float
 ) -> AsyncGenerator[str]:
-    """A model call: each event after its wait, told to the run as the API stream tells it, then
-    `then` seconds of silence before its last part."""
     for wait, silence in events:
         await asyncio.sleep(wait)
         run.heard(silence)

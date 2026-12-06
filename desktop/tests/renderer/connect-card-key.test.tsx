@@ -26,7 +26,6 @@ const asked = (sessionId: string): Omit<ConnectCard, "state" | "asked_at"> => ({
   key_help: { words: HINT, link: "https://app.instantly.ai/app/settings/integrations" },
 });
 
-/** The user asks; Atlas asks for Instantly's key and its run ends, waiting for the answer. */
 async function askedForKey(engine: FakeEngine) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "How are my campaigns doing?{Enter}");

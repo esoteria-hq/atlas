@@ -1,8 +1,4 @@
-"""Auto Review's numbers over /ws (`auto_review.numbers`), as Settings → Auto-review shows them:
-of the last 30 days, how many actions it checked, how many it let go and how many it stopped (a
-block or a failed review), and of those stopped how many the user then allowed (Allow once,
-Always allow, Send on the card a block held), turned down, or still has waiting. A review older
-than 30 days isn't counted."""
+"""Auto Review's numbers over /ws (`auto_review.numbers`), as Settings → Auto-review shows them."""
 
 from contextlib import closing
 from typing import Any
@@ -22,7 +18,6 @@ from tests.tools.crm_cards import PILOT
 type Json = dict[str, Any]
 
 REASON = "This moves the Acme pilot. Nobody asked for that change."
-# 2026-09-01, far longer ago than 30 days.
 LONG_AGO = 1_788_220_800.0
 
 
@@ -49,8 +44,6 @@ def _allowed_change(fake_openai: FakeOpenAI, rpc: Rpc, stage: str) -> None:
 
 
 def _stopped(fake_openai: FakeOpenAI, rpc: Rpc, stage: str, *, retried: bool = True) -> Json | None:
-    """A chat whose CRM change Auto Review blocks; with `retried`, Atlas's retry asks the user and
-    its Auto Review card comes back."""
     review(fake_openai, blocked(REASON))
     fake_openai.reply(ToolCall("EditCrmRecord", _move(stage), call_id="call-1"))
     if retried:
@@ -108,7 +101,6 @@ def test_a_review_older_than_thirty_days_isnt_counted(fake_openai: FakeOpenAI, r
     _allowed_change(fake_openai, rpc, "Contract sent")
     _stopped(fake_openai, rpc, "Qualified to buy")
     assert _numbers(rpc)["checked"] == 2
-    # Both reviews long ago: the Trace's record of each, and the block's.
     with closing(connect()) as database:
         database.execute(
             "UPDATE trace_tool_calls SET started_at = ?, ended_at = ? WHERE name = 'auto_review'",

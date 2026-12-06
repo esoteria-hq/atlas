@@ -1,10 +1,5 @@
-"""Proof suite, ends: every reason Atlas woke shows how it ended
-(.scratch/one-inbox/issues/03-every-row-ends-visibly.md), read from the work it started through the
-whole engine. An email the Decision model leaves asleep says its why; a Wake-up that did something
-nobody had to decide (a send the user's rule let go) is done having done it; one whose draft waits
-for the user is done having asked; one whose card is shown is done having told; one that ended
-quietly is done with nothing. The endings no turn decides are in
-`tests/store/test_wake_up_ends.py`."""
+"""Proof suite, ends: every reason Atlas woke shows how it ended, read from the work it started
+through the whole engine."""
 
 from typing import Any
 

@@ -1,6 +1,4 @@
-"""The formats people still send that Atlas used to refuse: old Office files, RTF, OpenDocument,
-Apple's iWork files, zip archives, calendar invites and contact cards, each read through
-`ReadMessageFile` (.scratch/files-and-documents/issues/06-read-old-and-unusual-formats.md)."""
+"""The formats people still send that Atlas used to refuse."""
 
 import io
 import shutil

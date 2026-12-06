@@ -1,5 +1,4 @@
-// The routines routines.test.tsx and routines-unfinished.test.tsx read: Friday Oct 9 2026, the
-// user's routines, the built-ins and a suggestion, and the Routines page opened with them.
+// The routines routines.test.tsx and routines-unfinished.test.tsx read.
 import { act, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type { Routine, RoutineSuggestion, RoutineTemplate } from "../../src/renderer/api/routines";
@@ -7,7 +6,6 @@ import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 export const NOW = new Date(2026, 9, 9, 9, 30);
 
 const template = (
@@ -183,17 +181,13 @@ export async function goOffline(engine: FakeEngine) {
 }
 
 export const yours = () => screen.getByRole("region", { name: "Your routines" });
-/** A routine's row under Your routines. */
 export const rowOf = (name: string): HTMLElement => {
   const row = within(yours()).getByRole("button", { name }).closest("li");
   if (!row) throw new Error(`no row for ${name}`);
   return row;
 };
-/** The box a routine is said in, and its send key: sent empty, it opens New routine as it was
- * left. */
 export const sayBox = () =>
   screen.getByRole("textbox", { name: "Tell Atlas what to do, and when" });
 export const sayRoutine = () => screen.getByRole("button", { name: "Make the routine" });
-/** A suggestion's row under Suggested for you. */
 export const suggestionOf = (name: string): HTMLElement =>
   within(screen.getByRole("region", { name: "Suggested for you" })).getByRole("article", { name });

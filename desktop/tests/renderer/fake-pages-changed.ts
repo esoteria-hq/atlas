@@ -1,6 +1,5 @@
-// The pages a fake engine follows (pages.changed): named to each socket as it opens, as the
-// engine's page-change step does (atlas/api/page_changes.py), and named again when a test says
-// they changed.
+// The pages a fake engine follows (pages.changed), named to each socket as it opens and when they
+// change.
 import type { ChangedPage } from "../../src/contract/generated";
 import { type FakeSocket, tellEach } from "./fake-socket";
 

@@ -91,7 +91,6 @@ def _range(title: str) -> str:
 
 
 def _column(index: int) -> str:
-    """The letters of the column at 0-based `index`: A, Z, AA."""
     letters = ""
     index += 1
     while index:

@@ -1,11 +1,4 @@
-"""The user's Codex doing a coding job, through the chat socket: the first time a job names it,
-Atlas asks in the chat where it should run (the cloud computer, or the Mac, which
-`test_ws_coding_job_on_the_mac` covers) and remembers the answer. On the cloud computer the user
-signs in to Codex there once, by the device sign-in Atlas starts (a link and a one-time code shown
-in the chat, the sign-in kept on the machine), or gives an OpenAI API key through the private form
-for secrets, which goes to the job as a command secret and never reaches the model. "Always use my
-Codex" makes it the default. Codex not signed in fails its job in words that offer the sign-in or
-Atlas's coding agent; its card says "Codex", and its model calls never go through Atlas's relay."""
+"""The user's Codex doing a coding job, through the chat socket."""
 
 import base64
 import json
@@ -96,12 +89,10 @@ def test_the_first_job_asks_where_then_runs_there_on_codexs_kept_sign_in(
     assert started["agent"] == "Codex"
     [start] = _starts(fake_cloud_computer)
     assert start["agent"] == "codex"
-    # Its model calls are OpenAI's, under the user's own sign-in: no relay, no token for it.
     assert "model_relay" not in start
     [card] = rpc.call("coding_job.list", {"session_id": session})["cards"]
     assert (card["agent"], card["where"]) == ("Codex", "cloud_computer")
 
-    # Remembered: the next job with the user's Codex goes straight there.
     _, again = _launch(fake_openai, rpc, CODEX, "Use my Codex to add a footer")
     assert again["agent"] == "Codex"
     assert len(_starts(fake_cloud_computer)) == 2
@@ -128,8 +119,6 @@ def test_not_signed_in_offers_the_device_sign_in_which_shows_the_link_and_code(
     fake_cloud_computer.background_command(CODEX_SIGN_IN, output=DEVICE)
     fake_openai.reply(coding_agent({"action": "sign_in", "agent": "codex"}, call_id="sign-in"))
     signing = "Open https://auth.openai.com/codex/device and enter K7QP-3XWRT."
-    # Closing words in a chat with a job, in a turn that worked on none, are reminded to go by
-    # a send of the run's own (`undelivered_reply.ITS_JOBS`).
     fake_openai.reply(signing)
     fake_openai.reply(ToolCall("SendToUser", {"content": signing, "end_turn": True}))
     shown = rpc.submit(session, "Yes, sign me in")
@@ -142,7 +131,6 @@ def test_not_signed_in_offers_the_device_sign_in_which_shows_the_link_and_code(
     assert asked["agent"] == "codex"
     assert shown[-1]["payload"]["text"].endswith("enter K7QP-3XWRT.")
 
-    # Once the user enters the code, the sign-in's end wakes the run, which launches again.
     fake_openai.reply(coding_agent(CODEX, call_id="again"))
     fake_openai.reply("You're signed in; Codex is on it.")
     fake_cloud_computer.end_command(
@@ -181,7 +169,6 @@ def test_an_openai_api_key_goes_to_the_job_through_the_private_form_out_of_the_m
     replied = rpc.submit(session, "Also the footer")
     [reply] = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/reply"]
     assert reply["secrets"]["OPENAI_API_KEY"] == KEY
-    # Only Atlas's coding agent's model calls go through the relay: no token for this follow-up.
     assert "model_relay" not in reply
     for seen in (fake_openai.requests, events, carried, replied, rpc.received()):
         assert KEY not in json.dumps(seen)

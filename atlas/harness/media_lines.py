@@ -1,8 +1,6 @@
-"""The files a chat answer names on MEDIA: lines (Hermes's delivery), outside code fences, each
-path in the one spelling a published file records (`~/…`, or `work/…` for a task with no folder
-in the home folder). A file on the user's Mac (`/Volumes/…`, or `~/…` outside the home folder's
-own folders and the folders old Projects moved to) is a card the desktop shows from that Mac,
-never a file on the cloud computer."""
+"""The files a chat answer names on MEDIA: lines (Hermes's delivery), outside code fences, each path
+in the one spelling a published file records (`~/…`, or `work/…` for a task with no folder in the
+home folder)."""
 
 import re
 from collections.abc import Collection
@@ -24,12 +22,7 @@ def media_paths(
     folder: str | None = None,
     moved_folders: Collection[str] = (),
 ) -> list[str]:
-    """Each path named on a line of its own beginning `MEDIA:`, in order, once each. With
-    `task_digest`, a full path into another task's folder is never this task's file; with the
-    task's `folder` in the home folder, a path relative to it is named from `~/`; with the
-    `moved_folders` old Projects moved to at the home folder's top (`home_moves.moved_folders`),
-    a path into one of them is the cloud computer's. A background task working at `~` may also
-    name a file directly there as `~/report.csv`; Mac directory paths keep their usual meaning."""
+    """Each path named on a line of its own beginning `MEDIA:`, in order, once each."""
     paths: list[str] = []
     fence: Fence | None = None
     for line in text.splitlines():
@@ -59,8 +52,6 @@ def is_mac_path(path: str, moved_folders: Collection[str] = ()) -> bool:
 
 
 def _fenced(fence: Fence | None, line: str) -> tuple[Fence | None, bool]:
-    """The fence open after `line`, and whether `line` opened or closed one. A fence closes only
-    on a run of its own character at least as long, with nothing after it."""
     found = _FENCE.match(line)
     if not found:
         return fence, False

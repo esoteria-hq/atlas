@@ -164,7 +164,6 @@ internal sealed class Fields(JsonObject request)
 
     public Aim ReadElementAim() => new Aim.Element(String("snapshot"), Int("element", 0, int.MaxValue));
 
-    /// `{x, y}` under `name`.
     public Aim Point(string name)
     {
         if (request[name] is not JsonObject point) throw Bad;

@@ -19,7 +19,6 @@ from atlas.store.lifecycles import SECURE_FORMS
 from atlas.store.lifecycles import SecureFormState as State
 
 type FieldStatus = Literal["filled", "refused", "missing"]
-# What the user chose for a login they typed: kept in the Vault, or used for this fill only.
 type Saving = Literal["vault", "once"]
 
 
@@ -48,10 +47,8 @@ class SecureForm:
     settled_at: float | None = None
     receipt: tuple[FieldOutcome, ...] = ()
     submitted: bool = False
-    # The page's password rules, word for word, shown on the card.
     password_rules: str = ""
     saved: Saving | None = None
-    # The Vault login the user's values went into, when saved.
     vault_entry: str | None = None
     submission_started_at: float | None = None
 

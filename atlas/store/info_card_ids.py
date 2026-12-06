@@ -1,8 +1,5 @@
 """Info cards a tool registered in a chat under a short id, and the SendToUser call that showed
-each: a render card registry, kept in the
-store so the chat shows the cards again when it is reopened
-(docs/adr/2026-11-07-info-cards-show-by-id.md). An id is five characters from 0-9A-Z, matched
-without case, unique in its chat."""
+each (docs/adr/2026-11-07-info-cards-show-by-id.md)."""
 
 import json
 import secrets
@@ -21,8 +18,7 @@ type Card = dict[str, Any]
 
 @dataclass(frozen=True)
 class Registered:
-    """A card a tool registered: its id, the call whose result gave it, the card as the wire
-    carries it, and the SendToUser call that showed it (None until one did)."""
+    """A card a tool registered; `shown_by` is None until a SendToUser call showed it."""
 
     id: str
     call_id: str
@@ -33,7 +29,6 @@ class Registered:
 def register(
     database: sqlite3.Connection, *, session_id: str, call_id: str, card: Card, now: float
 ) -> str:
-    """Keep `card`, which the call `call_id` of the chat `session_id` found, under a new id."""
     while True:
         card_id = "".join(secrets.choice(_ALPHABET) for _ in range(_LENGTH))
         with transaction(database):
@@ -47,8 +42,8 @@ def register(
 
 
 def find(database: sqlite3.Connection, session_id: str, card_id: str) -> Registered | None:
-    """The card registered in the chat under `card_id`, in any case; None for an id it never
-    gave."""
+    """The card registered in the chat under `card_id`, matched without case; None for an id it
+    never gave."""
     row = database.execute(
         "SELECT id,call_id,card,shown_by FROM info_card_ids WHERE session_id=? AND id=?",
         (session_id, card_id.strip().upper()),

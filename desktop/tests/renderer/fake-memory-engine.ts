@@ -1,9 +1,4 @@
-// What Atlas knows as the engine serves it (`memory.overview`, `memory.files`) and changes it
-// (`memory.edit`, `memory.remove`, `memory.restore`, `memory.add_line`, `memory.fix_line`,
-// `memory.remove_line`, `memory.save_selling`, `memory.keep_heard`, `memory.dismiss_heard`,
-// `memory.forget`, `memory.markers`, `memory.remove_marker`): empty until a test fills it, every
-// change kept so the page reads it back, a read a test can make fail and a change it can make
-// refuse.
+// What Atlas knows as the engine serves and changes it (`memory.*`): empty until a test fills it.
 import type {
   ForgetStore,
   MemoryFilesResult,
@@ -52,7 +47,6 @@ export const NO_MEMORY_FILES: MemoryFilesResult = {
 
 type LineFile = "about" | "context" | "preferences" | "business" | "voice";
 
-/** What puts a line back: the point or the file's line, where it stood, and what replaced it. */
 type Undo =
   | { point: MemoryPoint; at: number }
   | { file: LineFile; text: string; at: number; now: string | null };
@@ -69,7 +63,6 @@ export class FakeMemoryEngine {
   /** What a change refuses with, by its method: the refusal ("full", "changed", …). */
   readonly refuse = new Map<Write, string>();
   private readonly undos = new Map<string, Undo>();
-  /** How each line the files held was shown, by its stored words. */
   private readonly shownAs = new Map<string, string>();
 
   readonly handlers: Handlers = {
@@ -197,7 +190,6 @@ export class FakeMemoryEngine {
       }),
   };
 
-  /** Answers a change, or refuses it with the test's refusal or the one it throws. */
   private change<M extends Write>(
     method: M,
     { answer, refuse }: Parameters<Handlers[M]>[1],
@@ -212,7 +204,6 @@ export class FakeMemoryEngine {
     }
   }
 
-  /** The heard line `key` names, off the list; refused as changed when it isn't there. */
   private decide(key: string) {
     const learned = this.files.learned;
     const heard = learned?.heard.find((h) => h.key === key);
@@ -227,7 +218,6 @@ export class FakeMemoryEngine {
     return key;
   }
 
-  /** A file's lines by their stored words, each one's shown words remembered. */
   private lines(file: LineFile): string[] {
     const { files } = this;
     if (file === "voice") return files.voice?.lines ?? [];
@@ -238,7 +228,6 @@ export class FakeMemoryEngine {
 
   private setLines(file: LineFile, change: (lines: string[]) => string[]) {
     const lines = change(this.lines(file));
-    // A line the engine showed or put away keeps how it is shown; a new one is shown as written.
     const told = (text: string): MemoryLine => ({
       text,
       shown: this.shownAs.get(text) ?? text,
@@ -254,7 +243,6 @@ export class FakeMemoryEngine {
   }
 }
 
-/** A marker's topic as the engine makes one: the line's longer words, at most four. */
 const topicOf = (text: string) =>
   text
     .split(/[^\p{L}\p{N}']+/u)

@@ -85,7 +85,6 @@ describe("on the page", () => {
     ).toEqual(["All", "People", "Calls"]);
     await user.click(within(tabs).getByRole("tab", { name: "Calls" }));
     expect(titles()).toEqual(["A plan for a call", "A call written up"]);
-    // A starter whose skill the engine doesn't list is nowhere.
     expect(within(main()).queryByRole("button", { name: "Who to answer first" })).toBeNull();
   });
 
@@ -116,7 +115,6 @@ describe("on the page", () => {
     const engine = engineWith();
     const { user } = await open(engine, "Operations");
     const tile = await within(main()).findByRole("button", { name: "Two vendors compared" });
-    // Keyboard-led, as after a Tab: a key that is not lit does nothing from a key (STOP-LINE).
     await user.keyboard("{Tab}");
     tile.focus();
     await user.keyboard("p");

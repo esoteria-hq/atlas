@@ -1,6 +1,5 @@
-"""CI's move of a cloud session's picture upload: an `evidence-upload/<name>` branch holding only a
-run's pictures and videos goes to `refs/evidence/<name>` at the same commit and the branch is
-deleted; anything else is left as it is, with the reason in the log."""
+"""CI's move of a cloud session's picture upload from its `evidence-upload/<name>` branch to
+`refs/evidence/<name>`."""
 
 import json
 import os
@@ -50,7 +49,6 @@ def checkout(tmp_path: Path, remote: Path) -> Path:
 
 
 def upload(remote: Path, files: dict[str, bytes], *, name: str = NAME, parent: str = "") -> str:
-    """An upload as a session pushes one: a commit of `files` on `evidence-upload/<name>`."""
     index = remote / f"index-{name}"
     env = {**UPLOADER, "GIT_INDEX_FILE": str(index)}
     for place, content in files.items():

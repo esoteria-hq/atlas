@@ -37,12 +37,10 @@ import { COVER_AT_REST, GRID } from "./StartGallery";
 import { MOST_SUBJECT_FACES } from "./starter-subject";
 import { ADD_ROUTINE, NOT_NOW, SECTION, TUNE } from "./work-words";
 
-/** The most noticed tiles drawn at once (A-R7). */
 export const MOST_NOTICED = 2;
-/** A noticed card is the width it is on Needs you (A-R2). */
 export const CARD_WIDTH = "max-w-[760px]";
 
-/** The people the engine's evidence names (areas ask 3, V28), read defensively: up to three. */
+/** The people the engine's evidence names, read defensively: up to three. */
 export function subjectsOf(opening: object): string[] {
   const subjects: unknown = Reflect.get(opening, "subjects");
   if (!Array.isArray(subjects)) return [];
@@ -66,18 +64,14 @@ export function Noticed({
   columns,
 }: {
   area: Area;
-  /** The area's openings in the engine's order (`nextFor`'s opening, then waiting). */
   openings: readonly RoutineSuggestion[];
-  /** How many tiles fit a row of the page's grid. */
   columns: number;
 }) {
   const [settled, setSettled] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const shown = openings.filter((one) => !settled.includes(one.id)).slice(0, MOST_NOTICED);
-  // With no evidence the shelf is not drawn, and nothing fills in for it (A-R7).
   if (!shown.length) return null;
   const opened = shown.find((one) => one.id === open) ?? null;
-  // Two columns where four or more fit; else the whole row, one over the other.
   const span = columns >= 4 ? "col-span-2" : "col-span-full";
   return (
     <section aria-label={SECTION.noticed} data-noticed="" className="flex flex-col gap-3">
@@ -129,8 +123,6 @@ function NoticedTile({
   span: string;
   onOpen: () => void;
 }) {
-  // One tile lit in the window (8.3 H14): keyboard-led, the one holding focus; else the one under
-  // the pointer.
   const { lit: raised, on } = useTileLit();
   const faces = subjectsOf(opening);
   return (
@@ -146,13 +138,11 @@ function NoticedTile({
         onClick={onOpen}
         {...on}
         className={cn(
-          // 96 px tall (A-R69); what leads it is its people, or nothing (2.5).
           "flex h-[96px] w-full items-start gap-3 rounded-[10px] bg-paper-2 p-4 text-left outline-offset-2",
           raised ? "raise" : COVER_AT_REST,
         )}
       >
         {faces.length > 0 && (
-          // Two at most, side by side, as a start shows them (M-15).
           <span data-noticed-faces="" className="flex flex-none gap-1">
             {faces.slice(0, MOST_SUBJECT_FACES).map((name) => (
               <span
@@ -173,8 +163,6 @@ function NoticedTile({
           >
             {opening.evidence}
           </span>
-          {/* Its second line at rest: the repeat glyph and the cadence, as the build rated 10 drew
-              it; the engine's `what` is the opened card's first line (7.5, ruling 2). */}
           <span className="flex min-w-0 items-center gap-2 text-faint text-ink-3">
             <span
               data-noticed-cadence=""
@@ -191,7 +179,6 @@ function NoticedTile({
   );
 }
 
-/** The opening opened in place: the lit card with `Not now` and `Add routine` (R161, R212). */
 function OpeningCard({
   area,
   opening,
@@ -214,8 +201,6 @@ function OpeningCard({
     bringOpenedIntoView(() =>
       document.querySelector<HTMLElement>(`main [data-card="${CSS.escape(key)}"]`),
     );
-    // Opened by the user's own act, the card takes focus, so the keyboard has a place in it; Tab
-    // goes on to its keys, Escape returns focus to the tile.
     place.current?.focus({ preventScroll: true });
     return () => dropRow(key);
   }, [key]);
@@ -223,7 +208,6 @@ function OpeningCard({
     act(opening);
     onSettled();
   };
-  /** A-R29: the routine added from this area is recorded at the press, for its `Routines` shelf. */
   const add = () => {
     noteAdded(queries, addedRecord(area.id, opening));
     settle(moves.add);
@@ -273,7 +257,6 @@ function OpeningCard({
   );
 }
 
-/** `Tune`'s card: one field holding the user's sentence, `Cancel` and `Save` (the black key). */
 export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => void }) {
   const [text, setText] = useState(brief.text);
   const save = (event: FormEvent) => {

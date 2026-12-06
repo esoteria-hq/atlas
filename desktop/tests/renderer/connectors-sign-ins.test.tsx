@@ -1,8 +1,4 @@
-// Signing in to a connector from its tile and drawer: each app shows once, a connection says the
-// products the rep allowed, a first Google connection is told the email the user signed in to Atlas
-// with, a second account of the same app is added from Manage, and what a
-// sign-in needs the rep to know (the provider's warning, an admin who must approve first, why a
-// connection stopped) is said in its drawer.
+// Signing in to a connector from its tile and drawer, and what a sign-in needs the user to know.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { SignInProblem } from "../../src/contract/generated";
@@ -17,7 +13,6 @@ async function openConnectors(engine: FakeEngine) {
   return page;
 }
 
-/** Microsoft's answer when the rep's company must approve Atlas before anyone there signs in. */
 const ADMIN_MUST_APPROVE: SignInProblem = {
   provider: "microsoft",
   text: "Not connected: your company's IT admin needs to approve Atlas first.",

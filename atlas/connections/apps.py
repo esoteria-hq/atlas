@@ -1,11 +1,4 @@
-"""The clients of an app of the apps table: its own kind of work ("apps": its actions, and running
-one, as the rep), and none of the kinds email, calendars, files, people and Slack go through. An
-app reached through its MCP server lists its actions and runs them there
-(`atlas.integrations.mcp_apps`), the rep's token or key (SignalHire's) its bearer, at the address
-the connection keeps for an app at the rep's own address (n8n); one reached through its API takes
-its actions from its committed catalogue and runs them on its API's own hosts
-(`atlas.integrations.api_apps`), with its token or key and, where a key travels with the rep's
-login (Nutshell's email), the connection's settings that hold it."""
+"""The clients of an app of the apps table: its actions, and running one, as the user."""
 
 from typing import Any, cast
 
@@ -35,7 +28,6 @@ class _OnItsMcpServer:
         return action in self._app.seen_by_others
 
     def _at(self, line: Line) -> str | None:
-        """The rep's own address the connection keeps, for an app at it; None for any other."""
         asked = address_asked(self._app)
         return line.settings.get(asked.id) if asked is not None else None
 
@@ -69,13 +61,10 @@ class _OnItsApi:
         return await line.call(request)
 
     def _entry(self) -> App:
-        """The app's entry as the table has it at the call: its base and hosts are what each
-        call is held to."""
         return app_named(self._app.id) or self._app
 
 
 def clients(app: App) -> Clients:
-    """`app`'s clients, the product its work goes by being the app itself."""
     products = {"apps": app.name}
     if app.id in {"twilio", "whatsapp_business"}:
         products["messaging"] = app.name

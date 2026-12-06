@@ -27,9 +27,8 @@ type Json = dict[str, Any]
 _BASE = "https://www.googleapis.com/calendar/v3"
 
 
-# The calendars that are the rep's own time: their primary one and those they own or write to. A
-# calendar ticked on in their list (`selected`) is only shown; a coworker's, a room's or a feed is
-# read-only (https://developers.google.com/workspace/calendar/api/v3/reference/calendarList).
+# The calendars that are the user's own time: their primary one and those they own or write to; a
+# coworker's, a room's or a feed is read-only.
 _OWN_ROLES = frozenset({"owner", "writer"})
 # A calendar's refusals that leave the account's other calendars answering.
 _ONE_CALENDARS = frozenset({"failed", "not_found", "not_allowed"})
@@ -44,8 +43,6 @@ class _Calendar:
 
 
 async def _own_calendars(http: httpx.AsyncClient, access_token: str) -> list[_Calendar]:
-    """Each calendar of the user's own, their primary one first, from every page of their list.
-    Raises ProviderError."""
     items: list[Json] = []
     page: str | None = None
     while True:
@@ -158,9 +155,9 @@ async def busy(
     start: datetime,
     end: datetime,
 ) -> BusyTimes:
-    """The rep's busy times across their own calendars, and each guest's (an address names their
+    """The user's busy times across their own calendars, and each guest's (an address names their
     primary calendar; None for one the account can't see). Google answers a calendar it couldn't
-    read with `errors` beside the others' times, so one of the rep's own that does is named in
+    read with `errors` beside the others' times, so one of the user's own that does is named in
     `problems` rather than taken as free. Raises ProviderError."""
     own = await _own_calendars(http, access_token)
     seen = await _free_busy(
@@ -192,7 +189,6 @@ def _seen(
 async def _free_busy(
     http: httpx.AsyncClient, access_token: str, ids: list[str], *, start: datetime, end: datetime
 ) -> dict[str, list[tuple[datetime, datetime]] | str]:
-    """Each calendar's busy times, or Google's reason it couldn't give them."""
     body = {
         "timeMin": start.isoformat(),
         "timeMax": end.isoformat(),
@@ -313,8 +309,8 @@ async def cancel(
 ) -> str:
     """Take it off the calendar. A meeting this calendar organizes (Google's `organizer.self`) is
     deleted, cancelling it for its guests when `notify`; one someone else organized is declined
-    through the guest marked as the rep, its organizer told when `notify`, as deleting an invite
-    would only drop it from the rep's calendar and tell no one. Raises ProviderError."""
+    through the guest marked as the user, its organizer told when `notify`, as deleting an invite
+    would only drop it from the user's calendar and tell no one. Raises ProviderError."""
     path = f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}"
     params = {"sendUpdates": "all" if notify else "none"}
     found = await _call(http, access_token, "GET", path)
@@ -340,7 +336,7 @@ async def respond(
     response: str,
 ) -> str:
     """Answer an invite as `account`, through the guest Google marks as this calendar's own
-    (`self`: the rep invited through a group or under another address), else the one of
+    (`self`: the user invited through a group or under another address), else the one of
     `account`'s address; every other guest is sent back as Google holds them, as a patch replaces
     the guest list whole. Its organizer is told. Raises ProviderError."""
     path = f"/calendars/{segment(calendar_id)}/events/{segment(event_id)}"
@@ -361,7 +357,6 @@ async def respond(
 
 
 def _own_guest(held: list[Json], account: str) -> Json | None:
-    """The guest Google marks as this calendar's own, else the one of `account`'s address."""
     return next((g for g in held if g.get("self")), None) or next(
         (g for g in held if str(g.get("email", "")).lower() == account), None
     )
@@ -449,7 +444,6 @@ def _when(value: Json) -> datetime:
 
 
 def _zone(name: object) -> str:
-    """A zone Google names, by its current IANA name; "" for none or one tzdata doesn't know."""
     return (time_zones.current_name(name) or "") if isinstance(name, str) else ""
 
 

@@ -1,7 +1,4 @@
-"""What a session resends byte for byte, and what it was built for: its frozen system prompt
-and its pinned tools and catalog, kept once each in `frozen_texts` under the SHA-256 of their text
-(sessions sharing one share the row), and the model, version of the main instructions and
-trigger instructions the prompt was built with."""
+"""What a session resends byte for byte, and what it was built for."""
 
 import hashlib
 import json
@@ -15,13 +12,11 @@ type JsonObject = dict[str, Any]
 
 
 def set_session_model(connection: sqlite3.Connection, session_id: str, model: str) -> None:
-    """Record the model the session's frozen prompt is built for (its `Model:` line)."""
     with transaction(connection):
         connection.execute("UPDATE sessions SET model = ? WHERE id = ?", (model, session_id))
 
 
 def set_prompt_version(connection: sqlite3.Connection, session_id: str, version: str) -> None:
-    """Record the version of the main instructions the session's frozen prompt is built from."""
     with transaction(connection):
         connection.execute(
             "UPDATE sessions SET prompt_version = ? WHERE id = ?", (version, session_id)
@@ -31,7 +26,6 @@ def set_prompt_version(connection: sqlite3.Connection, session_id: str, version:
 def set_session_instructions(
     connection: sqlite3.Connection, session_id: str, instructions: str | None
 ) -> None:
-    """Record the trigger instructions the session's prompt is built with from now on."""
     with transaction(connection):
         connection.execute(
             "UPDATE sessions SET instructions = ? WHERE id = ?", (instructions, session_id)
@@ -39,11 +33,8 @@ def set_session_instructions(
 
 
 def freeze_system_prompt(connection: sqlite3.Connection, session_id: str, prompt: str) -> None:
-    """Save the prompt every later run of the session resends byte for byte.
-
-    Compression saves a rebuilt one in its place; the text replaced goes unless another session
-    shares it.
-    """
+    """Save the prompt every later run of the session resends byte for byte; the text replaced
+    goes unless another session shares it."""
     digest = _freeze(connection, prompt)
     with transaction(connection):
         replaced = connection.execute(

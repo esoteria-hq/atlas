@@ -1,7 +1,5 @@
-"""What the bundled skills tell Atlas of its own service: whether a Profile is offered it is that
-Profile's (its prompt and tools say), so no bundled skill or reference calls it unavailable
-outright, and each that speaks of it says it runs only where it is offered. Each connector guide
-is listed with a connector Atlas knows, and no guide's package changed under a running campaign."""
+"""What the bundled skills tell Atlas of its own service: it runs only where a Profile is offered
+it."""
 
 import hashlib
 import re
@@ -14,7 +12,6 @@ from atlas.store.connections import PROVIDER_NAMES
 from atlas.tool_names import current_names
 from atlas.tools.skill_guides import ANY_APP, connector_guides
 
-# How skills said Atlas's own service was unavailable before it could be offered.
 OUTRIGHT = (
     "in this release",
     "does not offer atlas-funded",
@@ -36,7 +33,6 @@ def test_no_bundled_skill_calls_atlas_own_service_unavailable_outright() -> None
 
     outright = sorted(name for name, text in said.items() if any(o in text for o in OUTRIGHT))
     assert outright == []
-    # A skill offered whatever the Profile (no tools of Atlas's own service required).
     everywhere = {s.name for s in bundled if not current_names(s.requires_tools) & STACKLESS_TOOLS}
     speaking = [
         name
@@ -63,8 +59,6 @@ def test_the_office_skills_say_once_that_the_file_stays_in_atlas_unless_asked() 
 
 
 def test_the_file_skills_say_writedocuments_result_is_its_files_check() -> None:
-    # "Use CheckDocument to recheck the published id" had Atlas draw and look at every page of a
-    # file it had just written a second time (.scratch/verification-2026-11-03/issues/49).
     pairing = [
         s
         for s in catalog.catalog()
@@ -90,7 +84,6 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 
     assert sorted(set(table) - shipped) == []
     assert sorted(set(table.values()) - known) == []
-    # Listed whatever is connected: Atlas's own service's, whose tools come only while it is on.
     assert shipped - set(table) == {
         "using-atlas-lookups",
         "using-atlas-mailboxes",
@@ -126,9 +119,6 @@ def test_no_connector_guide_package_changed() -> None:
 
 
 def test_a_new_deck_follows_the_slides_workflow_with_the_user() -> None:
-    # The slides and slides-executor skills: the main agent settles the outline and the
-    # look with the user, a knowledgeWork Subagent builds the deck phase by phase by the
-    # executor, and each phase's slides are checked.
     skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
     parent = catalog.read_member(skills["slides"].directory, "SKILL.md").decode()
     child = catalog.read_member(skills["slides-executor"].directory, "SKILL.md").decode()
@@ -136,8 +126,6 @@ def test_a_new_deck_follows_the_slides_workflow_with_the_user() -> None:
 
     assert [parent.index(step) for step in steps] == sorted(parent.index(step) for step in steps)
     assert "read the `slides-executor` skill and follow it" in parent
-    # Atlas's default is a file in Atlas, and it leans to action: no question about the app
-    # before the outline when the user named none (PR #262's review).
     assert skills["slides"].description.endswith(
         "If they did not name a platform, build it in Atlas."
     )
@@ -154,9 +142,6 @@ def test_a_new_deck_follows_the_slides_workflow_with_the_user() -> None:
 
 
 def test_a_skill_that_builds_a_deck_by_slides_keeps_its_stops() -> None:
-    # Asked for an EBR and a recap deck, Atlas built each in one shot: the EBR's brief told its
-    # Subagent "This is a one-shot build: no outline approval", and the recap's that the user had
-    # seen the slide text, though the user never asked for one shot (PR #262's run).
     skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
     builders = {
         name: catalog.read_member(skill.directory, "SKILL.md").decode()
@@ -172,9 +157,6 @@ def test_a_skill_that_builds_a_deck_by_slides_keeps_its_stops() -> None:
 
 
 def test_the_deck_skills_keep_the_user_told_and_the_stops_held() -> None:
-    # Seen live in PR #262's re-review: two of three outlines left out Google Slides; "use your
-    # own style" skipped the storyboard's approval; every chat opened with "building the deck
-    # now"; a builder reported a pass its check didn't give, and the chat said nothing of it.
     skills = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
     parent = catalog.read_member(skills["slides"].directory, "SKILL.md").decode()
     child = catalog.read_member(skills["slides-executor"].directory, "SKILL.md").decode()
@@ -190,8 +172,6 @@ def test_the_deck_skills_keep_the_user_told_and_the_stops_held() -> None:
 
 
 def test_the_canvas_kit_reference_lists_every_block_the_kit_exports() -> None:
-    """The model writes a Canvas from `references/sdk-reference.md` alone, so each function the
-    kit exports to a Canvas (`atlas/canvas`, desktop/src/canvas/kit/index.ts) is listed there."""
     kit = Path(__file__).resolve().parents[2] / "desktop" / "src" / "canvas" / "kit"
     index = (kit / "index.ts").read_text()
     modules = re.findall(r'^export \* from "\./(\w+)";', index, re.MULTILINE)

@@ -1,6 +1,5 @@
-// One key taken from every other app (Esc, Tab) while some part of Atlas needs it, shared: the
-// part that armed it last gets each press, and the key goes back to the apps once none holds it.
-/** Electron's globalShortcut, as far as Atlas uses it. */
+// One key taken from every other app (Esc, Tab) while some part of Atlas needs it: the part that
+// armed it last gets each press.
 export interface Shortcuts {
   register(accelerator: string, callback: () => void): boolean;
   unregister(accelerator: string): void;
@@ -12,7 +11,6 @@ export interface KeyPort {
 }
 
 export class GlobalKey {
-  /** Each part holding the key and what a press does for it, oldest first. */
   private holders: { owner: symbol; onPress: () => void }[] = [];
   private registered = false;
   /** How many of Atlas's native menus are open: the key goes back to the apps meanwhile. */
@@ -39,9 +37,8 @@ export class GlobalKey {
     };
   }
 
-  /** A native menu opened: the key goes back to the apps (the menu reads Esc itself) until every
-   * menu has closed. Taken through a menu's own event loop, a press could reach Electron after
-   * Atlas let go of the key, which aborts the app (live 2026-10-20, live-test-fixes 19). */
+  /** A native menu opened: the key goes back to the apps until every menu has closed, since a press
+   * reaching Electron through a menu's event loop after Atlas let go of the key aborts the app. */
   suspend(): void {
     this.suspended++;
     this.sync();
@@ -53,7 +50,6 @@ export class GlobalKey {
     this.sync();
   }
 
-  /** Registered exactly while some part holds the key and no menu is open. */
   private sync(): void {
     const wanted = this.holders.length > 0 && this.suspended === 0;
     if (wanted === this.registered) return;

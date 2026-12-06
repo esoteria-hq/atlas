@@ -58,7 +58,6 @@ it("inspects a hosted MCP and saves the selected tools", async () => {
   };
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -86,7 +85,6 @@ it("keeps a pasted Bearer token in the protected setup flow", async () => {
   };
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -128,7 +126,6 @@ it("opens the provider sign-in and waits for tool inspection before Connect", as
     });
   const { user, openSignIn } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -184,11 +181,9 @@ it("manages a custom connection and removes it without delayed disconnect", asyn
   await user.clear(within(drawer).getByLabelText("Connection name"));
   await user.type(within(drawer).getByLabelText("Connection name"), "Sandbox CRM");
   await user.click(within(drawer).getByRole("button", { name: "Save name" }));
-  // Saved, the panel stays open under its new name (ESO-538).
   await screen.findByRole("dialog", { name: "Sandbox CRM" });
   const manage = () => within(screen.getByRole("dialog", { name: "Sandbox CRM" }));
   const confirm = () => within(screen.getByRole("dialog", { name: "Disconnect Sandbox CRM?" }));
-  // Disconnect asks first (live 2026-11-03 it removed at once, with no way back).
   await user.click(manage().getByRole("button", { name: "Disconnect" }));
   expect(removed).toBe(false);
   await user.click(confirm().getByRole("button", { name: "Keep it connected" }));
@@ -199,7 +194,6 @@ it("manages a custom connection and removes it without delayed disconnect", asyn
 });
 
 it("another account of a connection needs a name of its own", async () => {
-  // Live 2026-11-03 Add another account prefilled the same name and made an exact twin.
   const engine = new FakeEngine();
   const saved = {
     id: "conn-1",
@@ -256,7 +250,6 @@ it("lets the user restart failed browser sign-in without leaving setup stuck", a
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -269,8 +262,6 @@ it("lets the user restart failed browser sign-in without leaving setup stuck", a
   expect(within(drawer).getByLabelText("Server URL")).toBeVisible();
 });
 
-// Atlas checks a Meeting-notes app after outside meetings it didn't record (verifier 2026-11-09:
-// Granola's Connect dialog said connecting starts no background monitoring).
 const hosted = (id: string, name: string, notes: boolean): McpPresetView => ({
   id,
   service_id: id,
@@ -335,7 +326,6 @@ it("a connected meeting-notes app says Atlas checks it after meetings", async ()
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // Its card says it in full, as the page's line once did; its Manage panel says it in sight.
   expect(await screen.findByRole("article", { name: "My notes" })).toHaveAccessibleDescription(
     expect.stringContaining(NOTES),
   );

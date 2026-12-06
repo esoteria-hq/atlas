@@ -1,7 +1,6 @@
 """Files the rep sends with a chat message, sent over the socket in chunks before it goes.
 
-The side pane reads them back: their bytes, words and sheets, and a picture the desktop can't draw
-as the engine draws it (`FilePictureResult`, a card's file's too).
+The side pane reads them back: their bytes, words and sheets.
 """
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -121,7 +120,7 @@ class FilePictureResult(BaseModel):
     """A HEIC, HEIF or TIFF picture as the engine draws it for the side pane, which can't.
 
     Drawn as the model takes it (`atlas.pictures.for_model`): a JPEG, or a PNG when it has
-    transparency, at most 2048 pixels on its long side. The rep's file stays as sent.
+    transparency, at most 2048 pixels on its long side. The user's file stays as sent.
     """
 
     model_config = ConfigDict(extra="forbid")

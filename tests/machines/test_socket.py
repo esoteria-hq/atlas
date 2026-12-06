@@ -1,6 +1,5 @@
 """The broker's socket: the kernel says who is asking; root and a profile's own Linux user are
-answered, anyone else is refused. The profile side (`atlas.integrations.machine_broker`) speaks
-to it."""
+answered, anyone else is refused."""
 
 import asyncio
 import json
@@ -25,7 +24,6 @@ def test_callers_are_known_by_their_linux_user() -> None:
     assert caller_named("atlas-alice") == Caller(profile="alice")
     assert caller_named("caddy") is None
     assert caller_named("atlas-") is None
-    # The gateway's own user is named like a profile and isn't one.
     assert caller_named("atlas-gateway") is None
 
 
@@ -43,7 +41,7 @@ async def test_someone_neither_root_nor_a_profile_is_refused(tmp_path: Path) -> 
             server.close()
             await server.wait_closed()
 
-    assert open_to_all == 0o666  # anyone may ask; the kernel says who did
+    assert open_to_all == 0o666
     assert waking == Waking(
         "unavailable", "Only root and Atlas's profiles may use the machine broker."
     )
@@ -82,9 +80,6 @@ async def test_a_wake_names_why_on_the_socket_and_a_steps_own_wake_names_nothing
 async def test_an_answer_that_fails_is_still_answered_with_why(
     failure: Exception, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """profilectl reads one JSON line back; an AWS error (botocore's ClientError) or a refusal
-    raised as ValueError must reach it as an error, not as nothing."""
-
     def root(user: str) -> Caller:
         return Caller(profile=None)
 
@@ -110,9 +105,6 @@ async def test_an_answer_that_fails_is_still_answered_with_why(
 
 
 async def test_a_follow_whose_asker_hangs_up_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A follow waits for news as long as it takes; an engine that restarts or is deployed hangs
-    up, and the broker stops waiting for it, holding nothing open."""
-
     def alice(user: str) -> Caller:
         return Caller(profile="alice")
 
@@ -123,7 +115,7 @@ async def test_a_follow_whose_asker_hangs_up_is_dropped(monkeypatch: pytest.Monk
     async def answer(caller: Caller, request: dict[str, object]) -> dict[str, object]:
         asked.set()
         try:
-            await asyncio.Event().wait()  # no news, ever
+            await asyncio.Event().wait()
         except asyncio.CancelledError:
             dropped.set()
             raise

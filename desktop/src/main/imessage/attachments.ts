@@ -1,7 +1,5 @@
-// A text's files (FetchIMessageAttachment): listed on each text read
-// whole, and read a chunk at a time from Messages' own folder (~/Library/Messages/Attachments)
-// alone, the real path checked there, at most 100 MiB, a HEIC or HEIF picture made a JPEG with
-// `sips` once, in a folder of its own, deleted once the JPEG is read to its end.
+// A text's files: listed on each text read whole, read a chunk at a time from Messages' own folder
+// alone, at most 100 MiB, a HEIC or HEIF picture made a JPEG with `sips` once.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, open as openFile, realpath, rm, stat } from "node:fs/promises";
@@ -21,13 +19,11 @@ export interface FilePorts {
   open(): DatabaseSync;
   /** The user's home folder, where Messages' paths start (`~/…`). */
   home: string;
-  /** Write a JPEG of the picture at `from` to `to`. */
   toJpeg(from: string, to: string): Promise<void>;
 }
 
 const sips = promisify(execFile);
 
-/** A JPEG of a HEIC picture, through macOS's own `sips`. */
 export const sipsToJpeg = async (from: string, to: string): Promise<void> => {
   await sips("/usr/bin/sips", ["-s", "format", "jpeg", from, "--out", to], {
     timeout: 30_000,
@@ -35,7 +31,6 @@ export const sipsToJpeg = async (from: string, to: string): Promise<void> => {
   });
 };
 
-/** The columns of attachment this Messages has beyond its guid and path. */
 function attachmentColumns(db: DatabaseSync): string {
   const has = new Set(
     db
@@ -50,7 +45,6 @@ function attachmentColumns(db: DatabaseSync): string {
   );
 }
 
-/** The files each of the texts `ids` (Messages' rows) carries, by that row. */
 export function attachmentsOf(
   db: DatabaseSync,
   ids: readonly number[],
@@ -97,11 +91,9 @@ const ONE = `
   JOIN attachment a ON a.ROWID = maj.attachment_id
   WHERE m.guid = ? AND a.guid = ?`;
 
-/** How many HEIC pictures' JPEGs are kept while their chunks are read; the oldest goes first. */
 const KEPT_JPEGS = 4;
 
 export function textFiles(ports: FilePorts): Pick<DeviceHandlers, "imessage.attachment"> {
-  // Each HEIC picture's JPEG by its attachment, made once and kept until it is read to its end.
   const jpegs = new Map<string, Promise<string>>();
   const letGo = async (attachment: string) => {
     const kept = jpegs.get(attachment);
@@ -186,7 +178,6 @@ async function chunk(path: string, name: string, mime: string | null, offset: nu
 const isHeic = (path: string, mime: string | null) =>
   /\.hei[cf]$/i.test(path) || mime === "image/heic" || mime === "image/heif";
 
-/** A path as Messages writes it, `~/…`, from the home folder. */
 function expanded(path: string, home: string): string {
   return path.startsWith("~/") ? join(home, path.slice(2)) : path;
 }

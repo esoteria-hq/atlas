@@ -1,8 +1,5 @@
-"""What a store declares for Forget everything: a step and the phase it runs in, or
-the sessions it holds, which go as the user's Delete takes them; what a step is handed; and the
-one thing a step can't do in the store, stop work that is running (`Stopping`, the Agent's port);
-and the fate a table can have. `forget_everything` runs the declarations; `forget_everything_tables`
-gives each table its fate."""
+"""What a store declares for Forget everything: a step and the phase it runs in, the sessions it
+holds, and the fate a table can have."""
 
 from __future__ import annotations
 
@@ -46,8 +43,6 @@ class Stopping(Protocol):
 
 @dataclass
 class Forgetting:
-    """What every step is handed."""
-
     database: sqlite3.Connection
     stopping: Stopping
     now: float
@@ -61,7 +56,7 @@ class Forgetting:
 
 @dataclass(frozen=True)
 class Step:
-    """What one store forgets, in its phase. `run` may be a coroutine function."""
+    """`run` may be a coroutine function."""
 
     name: str
     phase: Phase
@@ -70,8 +65,8 @@ class Step:
 
 @dataclass(frozen=True)
 class Sessions:
-    """Sessions a store holds that Forget everything deletes, read when the sessions' phase
-    begins. `the_users` counts them in its answer: the user's own sessions."""
+    """Sessions a store holds that Forget everything deletes, read when the sessions' phase begins;
+    `the_users` counts them as the user's own."""
 
     name: str
     of: Callable[[sqlite3.Connection], list[str]]
@@ -81,7 +76,6 @@ class Sessions:
 type Declaration = Step | Sessions
 
 
-# The name a fate gives the runner's own phase, where every session a store names goes.
 THE_SESSIONS = "the sessions"
 
 
@@ -110,9 +104,7 @@ class Scrubbed:
 
 @dataclass(frozen=True)
 class GoesWith:
-    """Each row goes with the row of `parent` it hangs from (by a cascading foreign key, or a
-    trigger on its delete): with a session Forget everything deletes, or a forgotten observation.
-    One whose parent stays stays with it."""
+    """Each row goes with the row of `parent` it hangs from; one whose parent stays stays too."""
 
     parent: str
 

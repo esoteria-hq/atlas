@@ -36,8 +36,6 @@ RELAY = 53123
 
 
 class _Vendors(httpx.AsyncBaseTransport):
-    """Google's and Microsoft's fakes behind one client, by host."""
-
     def __init__(self, google: FakeGoogle, microsoft: FakeMicrosoft) -> None:
         self._google, self._microsoft = google, microsoft
 
@@ -50,7 +48,6 @@ class _Vendors(httpx.AsyncBaseTransport):
 
 @pytest.fixture
 def built_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Mac download's key file: Esoteria's desktop apps with Google and Microsoft."""
     monkeypatch.setenv("GOOGLE_DESKTOP_CLIENT_ID", GOOGLE_ID)
     monkeypatch.setenv("GOOGLE_DESKTOP_CLIENT_SECRET", GOOGLE_SECRET)
     monkeypatch.setenv("MS_DESKTOP_CLIENT_ID", MICROSOFT_ID)
@@ -89,7 +86,6 @@ def _consent(rpc: Rpc, provider: str, **relayed: int) -> dict[str, str]:
 
 
 def _come_back(client: TestClient, code: str, state: str) -> tuple[int, str]:
-    """What the browser shows coming back to the engine's root: its status and words."""
     with browser_beside(client) as browser:
         page = browser.get("/", params={"code": code, "state": state})
     return page.status_code, page.text

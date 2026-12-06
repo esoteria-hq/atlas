@@ -34,9 +34,7 @@ hash() { cat "$@" | shasum | cut -c1-12; }
 name="atlas-verify-$(printf '%s' "$root" | shasum | cut -c1-10)"
 running() { [ "$(docker container inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
 
-# A container's minutes since a command last reached it and its own idle limit, as its keeper
-# (keeper.sh) reads them: 0 while a driver command runs (the bracket keeps pgrep from matching this
-# script's own shell), and in a container an older wrapper started, which records no use.
+# The bracket keeps pgrep from matching this script's own shell.
 # shellcheck disable=SC2016 # expanded in the container
 quiet='limit=${ATLAS_VERIFY_IDLE_MINUTES:-60}
 pgrep -f "[a]tlas-verify.mjs" >/dev/null && { echo "0 $limit"; exit; }
@@ -46,7 +44,6 @@ echo "$(( ($(date +%s) - $(stat -c %Y /tmp/atlas-verify-used)) / 60 )) $limit"'
 prune() {
   local each status checkout why minutes limit
   for each in $(docker ps -a --filter 'name=^atlas-verify-' --format '{{.Names}}'); do
-    # One read for both: a container whose read fails is skipped, never removed.
     read -r status checkout < <(docker container inspect -f \
       '{{.State.Status}} {{range .Mounts}}{{if eq .Destination "/repo"}}{{.Source}}{{end}}{{end}}' \
       "$each" 2>/dev/null) || continue
@@ -81,7 +78,6 @@ case "${1-}" in
     prune
     exit 0 ;;
   publish)
-    # Runs on the Mac, whose GitHub sign-in it uploads with; the evidence is in the Mac's folder.
     exec node .claude/skills/verify-atlas/atlas-verify.mjs "$@" ;;
   up)
     prune ;;
@@ -98,8 +94,6 @@ case "${1-}" in
 esac
 
 image="atlas-verify-linux:$(hash infra/verify-linux/Dockerfile infra/verify-linux/apt-packages.txt infra/verify-linux/keeper.sh infra/verify-linux/hand-back.sh)"
-# This checkout's container is replaced when its image is an older one (an older wrapper's has no
-# keeper and shares the profile's folder with the Mac).
 if [ "$1" = up ] && { ! running "$name" ||
   [ "$(docker container inspect -f '{{.Config.Image}}' "$name")" != "$image" ]; }; then
   arch=$(docker info --format '{{.Architecture}}')
@@ -109,8 +103,7 @@ if [ "$1" = up ] && { ! running "$name" ||
   fi
   docker rm -f "$name" >/dev/null 2>&1 || true
   mkdir -p .verify/linux
-  # No core dumps: a desktop process that dies at a run's end ("GPU process isn't usable") would
-  # otherwise write a ~1 GB core into /repo, this checkout, under whatever ran it.
+  # No core dumps: a desktop process dying at a run's end would write a ~1 GB core into /repo.
   docker run -d --name "$name" --rm --shm-size=1g --init --ulimit core=0 \
     -v "$root:/repo" \
     -v /repo/.verify \
@@ -124,8 +117,6 @@ if [ "$1" = up ] && { ! running "$name" ||
     "$image" >/dev/null
 fi
 
-# This command counts as use; the Linux packages install once per lockfile, a lock keeping two
-# first runs from installing at once.
 docker exec "$name" bash -c '
   set -e
   touch /tmp/atlas-verify-used
@@ -151,13 +142,11 @@ docker exec "$name" bash -c '
   fi
 '
 
-# The Mac's .verify/linux/<run> is the container's .verify/<run>.
 args=()
 for arg in "$@"; do args+=("${arg//.verify\/linux\//.verify/}"); done
 mac_paths() { sed -u 's#\.verify/#.verify/linux/#g'; }
 set +e
 if [ "$1" = exec ]; then
-  # The run is the one given, else the first a path names, else the latest.
   run=() command=("${args[@]:1}")
   if [ "${command[0]-}" = --run ]; then
     run=(-e "ATLAS_VERIFY_RUN=${command[1]-}") command=("${command[@]:2}")
@@ -182,7 +171,6 @@ else
 fi
 status=${PIPESTATUS[0]}
 if [ "$1" = down ]; then
-  # The files the container (root) wrote into the checkout go back to this user first (hand-back.sh).
   docker exec "$name" atlas-verify-hand-back >/dev/null 2>&1 || true
   docker rm -f "$name" >/dev/null 2>&1
   echo "verify: removed $name" >&2

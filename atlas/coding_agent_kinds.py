@@ -38,16 +38,14 @@ class Kind:
     name: str
     # Only Atlas's coding agent's model calls go through the relay, so only its jobs get a token.
     relayed: bool = False
-    # The only command secrets the user's own is given on the cloud computer: its key first, then
-    # the base address it is pointed at. Any other, a GitHub token among them, would let it act
-    # past the server's push rules, so it stays on the server.
+    # The only command secrets the user's own is given on the cloud computer: its key, then its base
+    # address. Any other, a GitHub token among them, would let it act past the server's push rules.
     secrets: tuple[str, ...] = ()
     # Whether it signs in on the cloud computer (Codex's device sign-in); the user's own that
     # doesn't works there only once its key (`secrets[0]`) is saved.
     signs_in: bool = False
-    # The models a job may name for it, only when the user asks for one:
-    # what it calls them, and what the user is told of them. None for Atlas's coding agent, whose
-    # model is Atlas's own (the model relay's), never picked per job.
+    # The models a job may name for it, only when the user asks for one; None for Atlas's coding
+    # agent.
     models: tuple[str, ...] | None = None
     models_said: str = ""
 
@@ -89,7 +87,6 @@ def model_refused(agent: CodingAgentName, model: str) -> str | None:
     return None
 
 
-# What the user reads each coding agent as, by the name a job keeps.
 AGENT_NAMES: dict[str, str] = {agent: kind.name for agent, kind in KINDS.items()}
 
 

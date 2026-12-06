@@ -51,7 +51,7 @@ class SessionListResult(BaseModel):
 class SessionHistoryParams(BaseModel):
     """The whole session, or with `turns` one page of it.
 
-    A page is the newest `turns` of the rep's messages before `before` (a message id; the newest
+    A page is the newest `turns` of the user's messages before `before` (a message id; the newest
     when null) and the replies after them."""
 
     model_config = ConfigDict(extra="forbid")
@@ -61,7 +61,7 @@ class SessionHistoryParams(BaseModel):
     before: int | None = None
 
 
-# Who an entry of the history is from: the rep, or Atlas (its whole reply).
+# Who an entry of the history is from: the user, or Atlas (its whole reply).
 type MessageRole = Literal["rep", "atlas"]
 
 
@@ -101,7 +101,7 @@ class HistoryCorrection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["correction"]
-    # The rep's message as stored; Atlas reads it from the next model call on.
+    # The user's message as stored; Atlas reads it from the next model call on.
     message_id: int
     text: str
     files: list[MessageFileView] = Field(default_factory=list[MessageFileView])
@@ -162,7 +162,7 @@ type HistoryPart = (
     | HistoryScreenRequest
 )
 
-# The rep's word on one of Atlas's replies: a thumbs up or a thumbs down. The store's twin is
+# The user's word on one of Atlas's replies: a thumbs up or a thumbs down. The store's twin is
 # `atlas.store.sessions.Rating`: contracts import nothing outside themselves, so the generated
 # TypeScript reads them alone.
 type ReplyRating = Literal["up", "down"]
@@ -185,13 +185,13 @@ class HistoryComeback(BaseModel):
 class HistoryMessage(BaseModel):
     """One message as the rep sees it: what they wrote, or Atlas's whole reply to it.
 
-    A reply's `parts` are its words and tool steps in order, as they streamed, with the rep's
+    A reply's `parts` are its words and tool steps in order, as they streamed, with the user's
     corrections where the run took them in; its `text` is its answer, the last words Atlas
-    wrote. `interrupted` marks a reply the rep stopped, which ends
-    where it was stopped. The rep's messages have no parts and are never interrupted.
+    wrote. `interrupted` marks a reply the user stopped, which ends
+    where it was stopped. The user's messages have no parts and are never interrupted.
     `compacted`: compression summarized it (a reply, from its start), so the model no longer reads
-    it and the rep can't edit it; it stays here to read. `rating`: the rep's thumbs on a reply
-    (`reply.rate`), null when they gave none; a rep message never has one.
+    it and the user can't edit it; it stays here to read. `rating`: the user's thumbs on a reply
+    (`reply.rate`), null when they gave none; a user message never has one.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -204,7 +204,7 @@ class HistoryMessage(BaseModel):
     parts: list[HistoryPart]
     interrupted: bool
     compacted: bool
-    # The files the rep sent with it; a reply has none.
+    # The files the user sent with it; a reply has none.
     files: list[MessageFileView] = Field(default_factory=list[MessageFileView])
     rating: ReplyRating | None = None
     # A reply's tool calls it shows no step for (a chat's run, which talks through SendToUser), by
@@ -261,7 +261,7 @@ class SessionRenameResult(BaseModel):
 class ReplyRateParams(Keyed):
     """The rep's thumbs on the reply to one of their messages; null takes them off.
 
-    `message_id` is the rep's message the reply answers: its id in session.history, or from
+    `message_id` is the user's message the reply answers: its id in session.history, or from
     prompt.submit.
     """
 
@@ -291,7 +291,7 @@ class SessionTitlePayload(BaseModel):
 class SessionSearchParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The rep's words; nothing in them is read as search syntax.
+    # The user's words; nothing in them is read as search syntax.
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=50, ge=1, le=200)
 

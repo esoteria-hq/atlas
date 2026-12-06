@@ -1,6 +1,4 @@
-"""`read_file` and `SearchFiles` over the session's saved results (`saved/`): always offered,
-seeing only this session's saved results and nothing else on the server; the results go when the
-session is deleted."""
+"""`read_file` and `SearchFiles` over the session's saved results (`saved/`)."""
 
 import pytest
 

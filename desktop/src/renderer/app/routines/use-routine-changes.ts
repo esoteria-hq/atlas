@@ -1,10 +1,6 @@
-// Every change the Routines page makes (old Atlas apps/desktop/src/renderer/views/atlas/
-// RoutinesScreen.tsx; old Atlas ADR-1749, ADR-1779, ADR-1902): Off or Draft, shown at once and
-// kept until Atlas's fresh read lands (a change Atlas refused or couldn't confirm puts the row back
-// and says why); Run it now, one press at a time, its answer a sentence; Delete with Undo; saving a
-// routine; and a suggestion's Add and Dismiss. A routine of the rep's own that appears, from
-// whatever added it, says so once with Undo. While Atlas hasn't answered, nothing changes and the
-// page says why.
+// Every change the Routines page makes: Off or Draft, Run it now, Delete, saving, a suggestion's
+// Add.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/RoutinesScreen.tsx.
 import type { ConnectFirst } from "./ConnectToRun";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -28,18 +24,14 @@ import { nextWhen } from "./routine-words";
 
 const NOT_CONFIRMED = "Atlas could not confirm that change. Check the row before retrying.";
 
-/** What a change that didn't land says: Atlas's own reason when it refused, else `unknown`. */
 const whyNot = (problem: unknown, unknown: string) =>
   problem instanceof RoutineRefusal ? problem.message : unknown;
 
-/** How a row looks while a change to it is on its way. */
 interface Pending {
   on?: boolean;
   deleted?: boolean;
 }
 
-/** Reads the routines and the suggestions again, and the settings: the morning brief's switch on
- * its row (`MorningBrief.tsx`) reads the built-in Morning brief's. */
 function useReread() {
   const queries = useQueryClient();
   return async () => {
@@ -53,7 +45,6 @@ function useReread() {
   };
 }
 
-/** Off or Draft, and deleting: each row shows the change while it is on its way. */
 export function useRoutineSwitches() {
   const sources = useSources();
   const reread = useReread();
@@ -61,7 +52,6 @@ export function useRoutineSwitches() {
   const [pending, setPending] = useState<Record<string, Pending>>({});
   const inflight = useRef(new Map<string, number>());
 
-  /** One routine's change, shown as `look` until it lands; true once Atlas has it. */
   const change = async (id: string, look: Pending, send: () => Promise<void>) => {
     if (offline) {
       toast("Atlas hasn't answered yet, so nothing changed. Try again when it's back.");
@@ -84,7 +74,6 @@ export function useRoutineSwitches() {
   const unshow = (r: Routine) => change(r.id, { deleted: true }, () => sources.deleteRoutine(r.id));
 
   return {
-    /** The rows as they look with the changes on their way. */
     shown: (rows: readonly Routine[]) =>
       rows
         .filter((r) => !pending[r.id]?.deleted)
@@ -105,14 +94,10 @@ export function useRoutineSwitches() {
         if (!done) return;
         toastWithUndo(`Deleted ${r.name}.`, { label: `Delete ${r.name}`, run: () => restore(r) });
       }),
-    /** Takes back a routine just added, without a toast of its own. */
     unadd: (r: Routine) => void unshow(r),
   };
 }
 
-/** Run it now: what happened, in one toast; a second press waits for the first's answer. With
- * nothing for it to run on, `nothing` holds Atlas's sentence for that routine instead, to stand
- * where its Run it now was, or `connect` the connector it needs first, for a Connect card. */
 export function useRunNow() {
   const sources = useSources();
   const reread = useReread();
@@ -144,10 +129,8 @@ export function useRunNow() {
   };
   return {
     run,
-    /** Atlas's sentence standing where Run it now was, when connecting nothing would help. */
     nothing: (r: Pick<Routine, "id">): string | undefined =>
       nothing[r.id]?.connect ? undefined : nothing[r.id]?.said,
-    /** What to connect before it can run, as a Connect card. */
     connect: (r: Pick<Routine, "id">): ConnectFirst | undefined => {
       const said = nothing[r.id];
       return said?.connect ? { connector: said.connect, why: said.said } : undefined;
@@ -155,15 +138,11 @@ export function useRunNow() {
   };
 }
 
-/** A stuck routine's fix from Routines: its answer, or Try again (also a Take over's Hand back);
- * Reconnect goes to Connectors instead. It runs once when it takes, an answer once Atlas has
- * written it into the routine. */
 export function useFixRoutine() {
   const sources = useSources();
   const reread = useReread();
   return async (r: Pick<Routine, "id" | "name">, answer?: string) => {
     const took = await sources.fixRoutine?.(r.id, answer).catch(() => false);
-    // An answer waits for Atlas to write it into the routine, which then runs.
     const fixed =
       answer === undefined
         ? `${r.name} runs again now.`
@@ -173,7 +152,6 @@ export function useFixRoutine() {
   };
 }
 
-/** What Run it now did, in a sentence; a brief is a document, so it says where those go. */
 export function runSaid(name: string, answer: Exclude<RunAnswer, object>, brief = false): string {
   return {
     started: brief
@@ -231,8 +209,6 @@ async function addChanged(
   }
 }
 
-/** A suggestion's Add and Dismiss, one press at a time; Dismiss has Undo. An added routine of the
- * rep's own announces itself (useAnnounceAdded); one that switches a built-in back on says so. */
 export function useSuggestionMoves() {
   const sources = useSources();
   const reread = useReread();
@@ -274,14 +250,9 @@ export function useSuggestionMoves() {
   };
 }
 
-/** A routine of the rep's own that wasn't there before says so once: its row flashes, and its
- * toast has Undo. The first read only seeds what is known: a page just opened is not one where
- * something just happened. */
 export function useAnnounceAdded(
   own: readonly Routine[] | null,
   onUndo: (r: Routine) => void,
-  /** The list was read from the engine after the page opened (R57): the kept page copy a page
-   * draws first is never the baseline, so a routine merely newer than the copy is not "added". */
   fresh = true,
   /** The user's time zone, whose clock the toast says the first run on. */
   zone?: string | null,

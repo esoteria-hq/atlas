@@ -1,5 +1,4 @@
-// Routines by the keyboard: the arrows walk the main column to its end and then the side column
-// (Atlas's own, Coming up), never back and forth between the two as their rows sit side by side;
+// Routines by the keyboard: the arrows walk the main column to its end and then the side column,
 // and Return on a suggestion opens it as Change it first does.
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -25,8 +24,6 @@ const QUARTER: RoutineSuggestion = {
   next: at(12, 9),
 };
 
-/** Lays the page's rows out in two columns side by side, as a wide window does: the main
- * column's rows 100 px apart, the side column's between them. */
 function sideBySide(): { main: HTMLElement[]; side: HTMLElement[] } {
   const rows = [...document.querySelectorAll<HTMLElement>("[data-roving]")];
   const main = rows.filter((row) => !row.closest("aside"));

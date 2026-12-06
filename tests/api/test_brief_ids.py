@@ -1,7 +1,4 @@
-"""A brief names things the way the rep does: the context a brief run hands the model carries no
-internal id (a meeting's, its calendar's, a connection's, an earlier edition's or a recording's),
-its instructions say never to cite one, and a body that cites a Rolodex page or source note by
-its path anyway is kept with the page's name instead, or without the citation."""
+"""A brief names things the way the user does."""
 
 import hashlib
 import json
@@ -45,7 +42,6 @@ def wait_documents(rpc: Rpc, count: int) -> list[dict[str, Any]]:
 
 
 def wait_preview(rpc: Rpc, preview: str) -> None:
-    """Waits for a document that starts with `preview`."""
     end = time.monotonic() + HANG_GUARD
     documents: list[dict[str, Any]] = []
     while time.monotonic() < end:
@@ -68,7 +64,6 @@ def _strings(value: object) -> Iterator[str]:
 
 
 def _source(request: dict[str, Any]) -> object:
-    """The brief's source data, as the model was handed it."""
     text = next(text for text in _strings(conversation(request)) if SOURCE in text)
     source, _ = json.JSONDecoder().raw_decode(text.split(SOURCE, 1)[1])
     return source
@@ -128,22 +123,15 @@ def test_a_meeting_brief_hands_the_model_no_internal_ids(
     for internal in (first["meeting_id"], first["id"], "acme7781"):
         assert internal not in said
     assert "never by an internal id" in prompt_sent(request)
-    # Nor how Atlas works: a brief once said it "searched the LLM wiki".
     assert "without naming a page's path, a skill or a tool" in prompt_sent(request)
-    # Nor what isn't connected: a write-up once ended "CRM and Slack were not connected, and prior
-    # Open-item tracking could not be verified", and quoted the calendar's "needsAction".
     assert "leave out sources the user hasn't connected" in prompt_sent(request)
     assert "never its raw value" in prompt_sent(request)
-    # What it couldn't read ends it, as a research report does (V41): from the engine, so
-    # a user's own version of the skill keeps it.
     assert "End the brief with **Couldn't check:**" in prompt_sent(request)
     assert "or none" in prompt_sent(request)
     assert "Never list a source you chose not to read" in prompt_sent(request)
 
 
 def _heading(request: dict[str, Any]) -> list[str]:
-    """The brief's first message up to its source material: what it is and how it came, then
-    when its material was gathered."""
     text = next(text for text in _strings(conversation(request)) if SOURCE in text)
     return text.split(SOURCE, 1)[0].split("\n")
 

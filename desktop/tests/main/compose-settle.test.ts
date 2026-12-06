@@ -1,8 +1,4 @@
-// The answer stays while the user works (FIX-SPEC-PILL P22 as FIX-SPEC-PILL-2 changes it, P-R206):
-// a click outside the sheet and the bar never closes an answer. Once per answer it settles: Esc
-// and Tab go back to the app, the view is sent again settled with no Tab hint, and its clock is at
-// least SETTLED_MS. A waiting card settles the same way, its keys still there, its 60 s unchanged.
-// ✕ closes; Esc before any click still closes fast.
+// The answer stays while the user works: a click outside the sheet and the bar never closes it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SETTLED_MS } from "../../src/main/compose/capsule-words";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -21,7 +17,6 @@ async function press(compose: Harness, words: string): Promise<void> {
 }
 const view = (compose: Harness) =>
   compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined;
-/** A point well outside the fake capsule's box. */
 const outside = { x: 20, y: 20 };
 
 describe("a click outside settles the answer, never closes it (P22, P-R206)", () => {
@@ -130,7 +125,6 @@ describe("taught three times: hold the key to ask more (P22)", () => {
   it("an answer with no card and no Tab hint carries askMore while fewer than three were taught", async () => {
     const compose = composeHarness({ teach: true });
     await press(compose, "what did you change?");
-    // An answer after an action is words to read: no Tab hint.
     compose.engine.answer("I moved the call to Thursday.", "complete", { acted: true });
     expect(view(compose)).toMatchObject({ askMore: true, insertable: false });
   });

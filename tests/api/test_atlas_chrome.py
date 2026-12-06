@@ -1,7 +1,4 @@
-"""A self-hosted Atlas with Atlas's Chrome on the user's own computer and no cloud computer: its
-computerUse Subagent drives that browser with the same tools, a send waits on its card as with the
-cloud computer, and the engine asks it nothing but its browser, the user's take-over and the task's
-claim, which are all the browser-only service answers (it refuses the rest with 403)."""
+"""A self-hosted Atlas with Atlas's Chrome on the user's own computer and no cloud computer."""
 
 import pytest
 
@@ -16,14 +13,10 @@ from tests.fakes.reviewer import hold_what_reaches_people
 
 PRICING = "https://acme.com/pricing"
 ROSAS_PROFILE = "https://www.linkedin.com/in/rosa-lima"
-# What the browser-only service answers; it refuses every other route with 403.
 _ITS_ROUTES = ("/browser/", "/parked/", "/tasks/", "/screen/take-over", "/screen/hand-back")
 
 
 class _AtlasChrome(FakeCloudComputer):
-    """The pretend service, reached as Atlas's Chrome is: by the same client, which nothing
-    wakes (no machine broker)."""
-
     def client(self, key: str = KEY) -> CloudComputer:
         return CloudComputer(
             ADDRESS,
@@ -73,7 +66,6 @@ def test_the_computer_use_subagent_reads_a_page_in_atlas_chrome_and_asks_it_noth
     )
 
     assert tool_output(fake_openai, "open")["title"] == "Acme pricing"
-    # The desktop's Screen hears the browser is Atlas's Chrome on this computer.
     updates = [e["payload"] for e in heard if e["type"] == "computer.update"]
     assert updates
     assert {u["browser"] for u in updates} == {"atlas_chrome"}

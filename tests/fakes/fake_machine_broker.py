@@ -31,7 +31,6 @@ class FakeMachineBroker:
         self._decided: asyncio.Queue[Waking] = asyncio.Queue()
         # The stamp each follow named, oldest first.
         self.seen: list[str] = []
-        # The engine's loop, once it follows: a test's thread decides through it.
         self._following: asyncio.AbstractEventLoop | None = None
 
     def answers(self, *answers: Waking) -> None:

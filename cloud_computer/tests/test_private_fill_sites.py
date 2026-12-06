@@ -17,8 +17,6 @@ def test_a_page_that_left_the_fills_site_since_it_was_checked_gets_nothing_typed
     elsewhere = pages.replace("127.0.0.1", "localhost")
     opened(service, f"{elsewhere}/private-login.html")
 
-    # The page in front was on the fill's site when the fill first looked, and has loaded another
-    # site's document since.
     def first_look(url: str) -> str:
         return pages
 
@@ -42,8 +40,6 @@ def test_a_page_that_left_the_fills_site_since_it_was_checked_gets_nothing_typed
 def test_a_frame_of_another_site_that_takes_the_focus_gets_nothing_typed(
     service: TestClient, pages: str
 ) -> None:
-    # A chat widget from another site takes the focus back the moment it loses it, in its own
-    # process, so anything typed to "the focused field" would land in it.
     opened(service, f"{pages}/private-login-widget.html")
     deadline = time.monotonic() + 15
     while title(service) != "Sign in to Acme, chat open":

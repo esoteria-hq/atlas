@@ -1,8 +1,5 @@
-"""Atlas's code, docs and skills describe Atlas on its own terms: the product names listed under
-`names` in tests/outside_words.json stay out of every tracked text file except the few that hold a
-real identifier containing one. The public repository leaves that file out (.gitignore), so there
-the check has no names to look for.
-"""
+"""Atlas's code, docs and skills describe Atlas on its own terms: the product names in
+tests/outside_words.json stay out of every tracked text file."""
 
 import fnmatch
 import re
@@ -14,8 +11,6 @@ from tests.outside_words import words
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Real identifiers that hold a listed name: xAI's research model, vendors' published
-# API descriptions, and X's own helper repository.
 IDENTIFIERS = (
     "atlas/api/research.py",
     "atlas/integrations/catalogues/*/*.json",
@@ -29,7 +24,6 @@ _WORD = re.compile(r"[a-z0-9]+")
 
 
 def names_in(text: str, names: Collection[str]) -> bool:
-    """Whether a word of `text`, or two neighbouring words run together, is one of `names`."""
     found = _WORD.findall(text.lower())
     pairs = (a + b for a, b in zip(found, found[1:], strict=False))
     return any(word in names for word in (*found, *pairs))

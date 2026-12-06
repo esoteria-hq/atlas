@@ -1,5 +1,4 @@
-// Stuck cards the engine keeps itself, as Approvals shows them: what is stuck, in Atlas's words,
-// and its fix, never a raw wait code.
+// Stuck cards the engine keeps itself, as Approvals shows them.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { NotificationTarget, TaskView } from "../../src/contract/generated";
@@ -56,7 +55,6 @@ it("a stuck card whose work failed, or that has no run of its own, is stopped by
   const card = within(
     await screen.findByRole("region", { name: "Atlas can't keep reading your inbox" }),
   );
-  // One key stops the work, and it says so: Stop, never Dismiss (the user, 2026-11-06).
   expect(card.queryByRole("button", { name: "Dismiss" })).toBeNull();
   await user.click(card.getByRole("button", { name: "Stop" }));
   await waitFor(() =>
@@ -180,11 +178,9 @@ it("a “did it go through?” card carries its work's Save tag, and its letter 
   const card = within(await screen.findByRole("region", { name: "Did this go through?" }));
   expect(card.getByText("$18,000")).toBeVisible();
   expect(card.getByText("Save")).toBeVisible();
-  // The tag is a label: how Atlas worked the figure out isn't the user's to read.
   expect(card.queryByRole("button", { name: /^Save: / })).toBeNull();
   expect(card.queryByText("keeps Contoso")).toBeNull();
 
-  // Answer before a pick tells nothing to Atlas and says to pick one.
   await user.click(card.getByRole("button", { name: "Answer" }));
   expect(card.getByRole("status")).toHaveTextContent("Pick one first.");
   expect(engine.requests.some((r) => r.method === "task.resolve")).toBe(false);
@@ -274,12 +270,10 @@ it("a connection Atlas lost access to sits open, says what it needs and opens it
     await screen.findByRole("region", { name: "Google stopped letting Atlas in" }),
   );
   expect(card.getByText(/no longer accepts Atlas.s sign-in/)).toBeVisible();
-  // Its app by name (live 2026-10-22 it read "About a connection").
   expect(card.getByText("Google")).toBeVisible();
-  // Named for what the user does, never the wait's code or "Stuck".
   expect(card.queryByText(/^connect$/)).toBeNull();
   expect(card.queryByText("Stuck")).toBeNull();
-  // On its key; its top line names where it came from, so not its kind word again
+  // Not its kind word again: its top line says where it came from
   // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
   expect(card.getAllByText("Reconnect")).toHaveLength(1);
   await user.click(card.getByRole("button", { name: "Reconnect" }));
@@ -287,8 +281,6 @@ it("a connection Atlas lost access to sits open, says what it needs and opens it
 });
 
 it("a stuck card leads with what Atlas needs; its reason and what happened fold under Details", async () => {
-  // Live 2026-11-07 a check's card led with the failed job's annotation and four paragraphs, and
-  // never said the user's part.
   const engine = new FakeEngine();
   const story =
     "The failed job's annotation and traceback are only visible to an account with access.";
@@ -365,7 +357,6 @@ it("a stuck card hears its fix and Not now said over the window, as clicked (ESO
   const { user, say } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   const card = within(await screen.findByRole("region", { name: "The pipeline read is stuck" }));
-  // Its fix key can be said as well as clicked; the card doesn't spell its words out.
   expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
 
   expect((await say("try again")).kind).toBe("acted");
@@ -378,8 +369,6 @@ it("a stuck card hears its fix and Not now said over the window, as clicked (ESO
   );
 });
 
-// R71: a stuck card's printed word is its key's word. A connection's own card prints and hears
-// "Reconnect"; "Connect" stays heard, unprinted, with the same run.
 describe("the printed word is the key's word", () => {
   const lostGoogle = () => {
     const engine = new FakeEngine();
@@ -409,7 +398,6 @@ describe("the printed word is the key's word", () => {
     expect(within(card).getByRole("button", { name: "Reconnect" })).toHaveAttribute(
       "data-main-key",
     );
-    // Said, it waits out its Undo and reads as the key it is.
     expect(await page.say("connect")).toMatchObject({
       kind: "acted",
       notice: "Reconnect in 5 seconds. Undo is on the page.",

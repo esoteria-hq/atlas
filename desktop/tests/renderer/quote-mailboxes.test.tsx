@@ -1,9 +1,4 @@
-// A Quote card buying Atlas mailboxes: their line and their domains' at the price each a month and
-// a year, the 1, 3 and 12 months buttons asking the engine (approval.quote_months) and the card
-// showing the total it priced again, months said in words shown as chosen, a refused change
-// saying why; a campaign sent from them, saying how many send it, and once paid how many of them
-// are ready while they are getting ready, until every one is; and once settled, the receipt's
-// mailboxes bought and the day they end.
+// A Quote card buying Atlas mailboxes.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -135,7 +130,6 @@ describe("a Quote card buying Atlas mailboxes", () => {
     await waitFor(() => expect(rows("What it costs")[2]).toHaveTextContent("Up to$225.00"));
 
     await engineDoes(() => {
-      // Even were it called edited, as the engine once called a months choice.
       const chosen = engine.cards.get(MAILBOX_CARD.id);
       if (chosen) engine.cards.set(MAILBOX_CARD.id, { ...chosen, edited: true });
       settleQuote(engine, MAILBOX_CARD.id, MAILBOX_RECEIPT);

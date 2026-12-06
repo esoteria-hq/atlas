@@ -1,11 +1,9 @@
-// Copy: puts words (an answer of Atlas's, or a message of the rep's) on the clipboard, and says
-// "Copied" for a moment.
+// Copy: puts words on the clipboard and says "Copied" for a moment.
 import { useEffect, useState } from "react";
 import { Icon } from "./icon";
 import { Button } from "./ui/button";
 import { after } from "../lib/timers";
 
-/** How long Copy says "Copied". */
 const COPIED_MS = 1200;
 
 export function CopyKey({ text }: { text: string }) {

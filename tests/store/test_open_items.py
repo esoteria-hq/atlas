@@ -23,7 +23,6 @@ def test_an_add_missing_several_fields_names_them_all_and_saves_nothing() -> Non
         with pytest.raises(ValueError) as refused:
             open_items.add(database, dict(GOAL), evidence="", task_id=task.id, now=NOW)
         message = str(refused.value)
-        # An active item may wait for news without a check (.scratch/proactivity/spec.md).
         assert "check_at" not in message
         assert "Provide nonempty evidence" in message
         with pytest.raises(ValueError) as stopped:

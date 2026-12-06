@@ -43,8 +43,6 @@ LINEAR_RETURN = "http://localhost:8700"
 
 
 class _Vendors(httpx.AsyncBaseTransport):
-    """Linear's and GitHub's fakes behind one client, by host."""
-
     def __init__(self, linear: Linear, github: FakeGitHub) -> None:
         self._linear = httpx.MockTransport(linear.answer)
         self._github = github
@@ -57,7 +55,6 @@ class _Vendors(httpx.AsyncBaseTransport):
 
 @pytest.fixture
 def built_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Mac download's key file: Esoteria's desktop apps with Linear and GitHub."""
     monkeypatch.setenv("LINEAR_DESKTOP_CLIENT_ID", LINEAR_ID)
     monkeypatch.setenv("ATLAS_GITHUB_DESKTOP_CLIENT_ID", GITHUB_ID)
 
@@ -74,7 +71,6 @@ def github() -> FakeGitHub:
 
 @pytest.fixture
 def waits() -> list[float]:
-    """Each wait, in seconds, the engine made between asking GitHub."""
     return []
 
 

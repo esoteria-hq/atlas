@@ -1,6 +1,4 @@
-// Reading the gateway's account answers: a whole answer only in its contract's shape, an answer's
-// fields, none for an answer that isn't an object of fields, and the gateway's words for a refusal
-// only when they are text.
+// Reading the gateway's account answers: a whole answer only in its contract's shape.
 import { describe, expect, it } from "vitest";
 import {
   type AccountView,

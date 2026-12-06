@@ -1,11 +1,6 @@
-// The files each live answer made without naming them on a MEDIA: line. A live answer's id is the
-// window's own (its stored id comes only when the session is read again), so as it finishes it
-// claims the session's files that no stored answer and no earlier answer has; answers finish one
-// at a time, so each keeps its own. A file kept on no answer (a coding job's screenshots, kept at
-// its end) is no answer's, live or read again.
+// The files each live answer made without naming them on a MEDIA: line, claimed as it finishes.
 import { atom, type ReadableAtom } from "nanostores";
 
-/** A published file as claiming sees it: its id, and the stored answer it was made in. */
 interface Claimable {
   id: string;
   replyId: string | null;

@@ -1,7 +1,4 @@
-// window.atlas.selfHosting as main answers it (main/self-hosting/), driven by a test: the Esoteria
-// sign-in kept apart, the installer's progress told step by step and how it ends, the user's own
-// Claude Code and Codex, each install and sign-in ending when the test says, and updating Atlas on
-// this computer after the app updated, as the test tells it.
+// window.atlas.selfHosting as main answers it (main/self-hosting/), driven by a test.
 import type { AtlasBridge } from "../../src/preload/bridge";
 import type {
   EngineUpdate,

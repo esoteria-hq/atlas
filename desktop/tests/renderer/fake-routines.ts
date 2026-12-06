@@ -1,6 +1,4 @@
-// A fake of the rep's routines behind the sources: their own and the built-in ones, Atlas's
-// suggestions, and Atlas reading a routine said in a sentence. Every change is recorded and kept,
-// so the page reads it back as it would from Atlas.
+// A fake of the user's routines behind the sources; every change is recorded and kept.
 import type {
   Routine,
   RoutineReading,

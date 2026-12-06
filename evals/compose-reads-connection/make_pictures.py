@@ -16,7 +16,6 @@ SOFT = (81, 111, 144)
 
 
 def hubspot_board() -> Image.Image:
-    """The deal pipeline's board: a column per stage, each deal a card with its rounded amount."""
     picture = Image.new("RGB", (WIDTH, HEIGHT), (245, 248, 250))
     pen = ImageDraw.Draw(picture)
     pen.rectangle((0, 0, WIDTH, 64), fill=(45, 62, 80))
@@ -41,7 +40,6 @@ def hubspot_board() -> Image.Image:
 
 
 def stripe_home() -> Image.Image:
-    """Stripe's home page: the balance and the outstanding invoices, rounded to a short figure."""
     picture = Image.new("RGB", (WIDTH, HEIGHT), "white")
     pen = ImageDraw.Draw(picture)
     pen.rectangle((0, 0, 240, HEIGHT), fill=(247, 250, 252))

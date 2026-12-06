@@ -1,6 +1,5 @@
-"""`up --files` takes only a stand-in home Spotlight indexes: Files finds files through Spotlight,
-which never indexes a hidden folder, what is under one, or the system's temporary folders, so a run
-over such a folder reads nothing (the 2026-11-03 pass lost a run to `.verify/…/files-home`)."""
+"""`up --files` takes only a stand-in home Spotlight indexes: Spotlight never indexes a hidden
+folder or the system's temporary folders."""
 
 import subprocess
 from pathlib import Path

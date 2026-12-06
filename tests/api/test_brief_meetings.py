@@ -1,6 +1,6 @@
-"""Which meetings get a brief (.scratch/routines-rework/issues/11-notes-on-built-in-briefs.md): the
-user's switch, set in chat or on Routines (`brief.configure`), is checked in code before a
-pre-meeting brief or a write-up starts, so a meeting the switch leaves out starts no run at all."""
+"""Which meetings get a brief: the user's switch, set in chat or on Routines, is checked in code
+before a pre-meeting brief or a write-up starts, so a meeting the switch leaves out starts no run
+at all."""
 
 import hashlib
 import time
@@ -42,8 +42,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> None:
 def briefed(
     rpc: Rpc, fake_google: FakeGoogle, fake_openai: FakeOpenAI, clock: MovableClock, count: int
 ) -> list[str]:
-    """Tomorrow on the calendar, a sync with a colleague and then a call with Acme: the
-    pre-meeting briefs written for them once the hour before comes, by title."""
     events = fake_google.calendar(USER)
     events.add(meeting("Team sync", TOMORROW, "dana@example.com"))
     events.add(meeting("Acme call", TOMORROW + timedelta(minutes=30), "priya@acme.com"))

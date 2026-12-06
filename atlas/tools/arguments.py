@@ -1,14 +1,12 @@
 """Reading a tool call's arguments the way the model sends them: text trimmed (or kept exactly,
 for a file's content), lists that may come as one comma-separated string, counts, flags, times in
-the rep's timezone."""
+the user's timezone."""
 
 from datetime import datetime, tzinfo
 from typing import Any, cast
 
 from atlas.store.card_recipients import entries
 
-# Its own, not the registry's, so the registry's own modules (`tool_effects`) read arguments
-# the way the tools do.
 type JsonObject = dict[str, Any]
 
 

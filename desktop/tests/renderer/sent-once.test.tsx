@@ -1,6 +1,4 @@
-// A message whose connection dropped before Atlas answered: once connected again the desktop asks
-// whether it landed (prompt.status, by the id it sent it under) and shows it sent or not sent,
-// never refused, and never sends it twice.
+// A message whose connection dropped before Atlas answered.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
@@ -10,7 +8,6 @@ import { engineDoes, openSessionPage, said, sessionLog } from "./open-session";
 const NOT_SENT = "This message didn't reach Atlas. Send it again.";
 const REFUSED = /Atlas couldn't take this message/;
 
-/** The ids the desktop sent each prompt.submit and prompt.status under, in order. */
 const sentUnder = (engine: FakeEngine) =>
   engine.requests.flatMap(({ method, params }) =>
     method === "prompt.submit" || method === "prompt.status"
@@ -18,15 +15,12 @@ const sentUnder = (engine: FakeEngine) =>
       : [],
   );
 
-/** The engine takes the message in, but the connection drops before its answer reaches the
- * desktop. */
 function dropsTheAnswer(engine: FakeEngine) {
   const submit = engine.handlers["prompt.submit"];
   engine.handlers["prompt.submit"] = (params, exchange) =>
     submit(params, { ...exchange, answer: () => exchange.socket.lose() });
 }
 
-/** The connection drops before the message reaches the engine. */
 function dropsTheMessage(engine: FakeEngine) {
   engine.handlers["prompt.submit"] = (_params, { socket }) => socket.lose();
 }
@@ -75,8 +69,6 @@ it("a message that never reached Atlas, sent again, goes under its first id", as
 
   await user.type(messageBox(), "How is Acme doing?{Enter}");
 
-  // The first may still reach Atlas on the connection the window gave up on: under one id, the
-  // engine runs whichever comes first and answers the other as it.
   await waitFor(() => expect(sentUnder(engine).length).toBeGreaterThanOrEqual(3));
   const [first, , again] = sentUnder(engine);
   expect(again).toBe(first);
@@ -122,11 +114,9 @@ it("a correction whose fate Atlas couldn't then say reads as unknown, never as r
     refuse({ code: -32603, message: "Temporary read failure." });
 
   await user.type(messageBox(), "Omit Globex{Enter}");
-  // Both messages went, and once connected again the desktop asked whether the correction landed.
   await waitFor(() => expect(sentUnder(engine)).toHaveLength(3));
   await engineDoes(() => undefined);
 
-  // A status line, not an alert: nothing went wrong that the user must act on.
   expect(
     within(sessionLog()).getByText(
       "Atlas couldn't say whether it received this message. Temporary read failure.",
@@ -154,8 +144,6 @@ it("an edit that never reached Atlas puts the conversation back and says it wasn
   expect(said().slice(0, 2)).toEqual(["youHow is Acme doing?", "atlasAcme renews in March."]);
 });
 
-/** The rail's New chat key, pressed while the first message's chat is still being made: the chat
- * is made only once the press is in. */
 async function sentThenNewChat(engine: FakeEngine, words: string) {
   const { user, messageBox } = await openSessionPage(engine);
   const create = engine.handlers["session.create"];

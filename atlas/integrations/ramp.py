@@ -1,27 +1,9 @@
-"""Ramp, through its own MCP server, signing in as the rep (`finance_mcp`): Atlas's catalogue of
-Ramp's tools, the allow-list (`.scratch/finance-connections/catalogue.md`, Ramp), and who signed in
-(`ramp_get_simplified_user_detail`, keyed by the Ramp user's id).
-
-Ramp publishes its tools' arguments (`api.ramp.com/v1/public/agent-tools/spec/`): each argument
-here is Atlas's own name, sent as Ramp names it (`transaction_id` as `transaction_uuid`, or `id`),
-and each action's scope is the spec's. Every call carries the `rationale` Ramp's audit trail asks
-for; every answer's `external_agent_messages` and `agent_nps_invitation`, meant for Ramp's own
-agents, are dropped. Ramp writes money in whole units: a transaction's `amount_cents` or a
-reimbursement's `amount`, each beside its `currency`, are shown as Atlas's money, and Atlas's
-`{amount_minor, currency}` goes to Ramp as a decimal string.
-
-Ramp registers only a return address it has allowlisted, and its authorize address carries
-`auth_level=auto`, which the MCP sign-in keeps; Ramp is switched off (`config.FINANCE_SWITCHES`)
-until it has allowlisted Atlas's.
-
-Each change is the rep's own: a transaction's memo, attendees, trip, no-receipt reason or a
-comment; a reimbursement drafted from a receipt, edited, commented on or submitted; a card locked
-or unlocked; a new trip. Its Finance card shows the record as its guard reads it now, and the
-change is made only while what the card holds still stands. Nothing for bills or funds, and
-nothing that moves money, is here. Ramp's Agent Card credential tool (`AGENT_CARD_CREDENTIALS`) is
-never an action, so no finance tool can call it: a purchase on a Ramp Agent Card calls it from here
-alone (`agent_card`, once the rep approved the purchase card), and its answer goes straight into a
-`OneTimeCard` in memory, never a tool's output, a payload, a log line or an error's words
+"""Ramp, through its own MCP server, signing in as the user (`finance_mcp`): Atlas's catalogue of
+Ramp's tools, the allow-list, and who signed in. Every call carries the `rationale` Ramp's audit
+trail asks for; what Ramp adds to an answer for its own agents is dropped; Ramp writes money in
+whole units. Ramp registers only a return address it has allowlisted, so it is switched off until it
+has allowlisted Atlas's. Ramp's Agent Card credential tool is never an action: a purchase calls it
+from here alone (`agent_card`), its answer going straight into a `OneTimeCard` in memory
 (docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md).
 """
 
@@ -48,7 +30,7 @@ MCP_URL = "https://mcp.ramp.com/mcp"
 AGENT_CARD_CREDENTIALS = "ramp_get_agent_card_creds"
 # What Ramp adds to every answer for its own agents.
 _FOR_RAMPS_AGENTS = ("external_agent_messages", "agent_nps_invitation")
-# A reimbursement whose amount, date and merchant Ramp still lets the rep change.
+# A reimbursement whose amount, date and merchant Ramp still lets the user change.
 _EDITABLE = ("DRAFT", "REJECTED")
 
 _DATE = {"type": "string", "description": "A day, YYYY-MM-DD."}
@@ -71,7 +53,6 @@ def _object(properties: Json, *required: str) -> Json:
 
 
 def _renamed(names: dict[str, str], fixed: Json | None = None) -> Callable[[Json], Json]:
-    """Atlas's arguments as Ramp names them, beside the arguments Atlas always sends."""
     return lambda arguments: {
         **(fixed or {}),
         **{names.get(name, name): value for name, value in arguments.items()},
@@ -79,12 +60,10 @@ def _renamed(names: dict[str, str], fixed: Json | None = None) -> Callable[[Json
 
 
 def _given(arguments: Json, names: dict[str, str]) -> Json:
-    """The arguments `names` lists that the call gave, each under Ramp's name."""
     return {ramp: arguments[atlas] for atlas, ramp in names.items() if atlas in arguments}
 
 
 def _amount(arguments: Json) -> Json:
-    """An `_AMOUNT` argument as Ramp takes it: a decimal string and its currency code."""
     given = json_object(arguments.get("amount"))
     if not given:
         return {}
@@ -96,7 +75,6 @@ def _amount(arguments: Json) -> Json:
 
 
 def _money(answer: Json) -> Json:
-    """Ramp's answer for the rep: what it adds for its own agents dropped, amounts as money."""
     return _amounts({key: value for key, value in answer.items() if key not in _FOR_RAMPS_AGENTS})
 
 
@@ -121,9 +99,6 @@ def _amounts(value: object) -> Any:
 
 
 def _one(rows: str, key: str, wanted: str) -> Callable[[Json, Json], Json]:
-    """Reads the one row of the answer's `rows` whose `key` is the argument `wanted`; {} for
-    none."""
-
     def picked(arguments: Json, answer: Json) -> Json:
         listed = answer.get(rows)
         found = cast(list[object], listed) if isinstance(listed, list) else []
@@ -134,7 +109,6 @@ def _one(rows: str, key: str, wanted: str) -> Callable[[Json, Json], Json]:
 
 
 def _record(named: str, current: Json, day: str) -> tuple[str, Lines, Json | None]:
-    """A record as its card shows it: in a few words, its lines, and its amount."""
     amount = json_object(current.get("amount")) or None
     shown = str(amount["display"]) if amount and "display" in amount else ""
     record = ", ".join(part for part in (named, " on ".join(p for p in (shown, day) if p)) if part)
@@ -362,7 +336,6 @@ def _trip(arguments: Json) -> Json:
 
 
 def _with_rationale(action: FinanceAction) -> FinanceAction:
-    """`action` sending Ramp the rationale its audit trail asks of every call."""
     shaped = action.server_arguments
     rationale = f"Atlas, the user's assistant, at the user's request: {action.description}"[:1024]
 
@@ -578,8 +551,6 @@ CATALOGUE = Catalogue(provider="ramp", actions=tuple(map(_with_rationale, (*_REA
 
 
 async def _who(ramp: FinanceMcp, http: httpx.AsyncClient, access_token: str) -> Account:
-    """Who signed in: the Ramp user (the first business's, for one in several), keyed by their id.
-    Raises OAuthError."""
     try:
         answer = await ramp.call(http, access_token, "me", {})
     except (ProviderError, httpx.HTTPError) as error:
@@ -613,7 +584,7 @@ def ramp_app() -> OAuthApp:
 
 
 async def agent_card(http: httpx.AsyncClient, access_token: str, asked: Json) -> OneTimeCard:
-    """The rep's Agent Card for one purchase (`asked`: Ramp's `fund_id`, `amount` as a decimal
+    """The user's Agent Card for one purchase (`asked`: Ramp's `fund_id`, `amount` as a decimal
     string, `currency_code`, `merchant_name`, `merchant_url`, `merchant_country_code`,
     `rationale`), in memory only. Ramp answers at once, asking nobody. Raises ProviderError (Ramp
     refusing, in its words, never holding the card's details), httpx errors when Ramp doesn't

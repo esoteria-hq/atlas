@@ -1,6 +1,4 @@
-// R127 (RULINGS-R5-VERDICT): under 600 px of window height Home's head tightens (a smaller orb,
-// less room above the greeting) so that at rest the first stopping row is wholly in view; the
-// page's order is unchanged (N5). The live measure is at 840x560; this holds the switch.
+// Under 600 px of window height Home's head tightens so the first stopping row is wholly in view.
 import { screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { openMainWindow } from "./open-main-window";

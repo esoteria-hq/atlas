@@ -37,7 +37,6 @@ def test_a_broken_note_starts_the_tasks_browser_on_a_blank_page(
 
 
 def test_a_reader_only_ever_sees_a_whole_note(tmp_path: Path) -> None:
-    """Whatever instant the machine stops at, a wake reads the old note or the new one."""
     note = tmp_path / "atlas-page.json"
     addresses = [f"https://example.com/{'a' * 4000}", "https://example.com/short"]
     checkpoint(note, addresses[0])

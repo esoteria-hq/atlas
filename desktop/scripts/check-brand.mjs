@@ -149,7 +149,7 @@ const MEANING = {
     // the developer's approved Work design (spec story 24: whose move it is).
     ["renderer/app/work/board/OpenTable.tsx", 2],
     // A routine stuck on a run that did not go: its `Stuck` tag on Routines, red in the
-    // developer's approved Routines design (2026-12-06).
+    // developer's approved Routines design.
     ["renderer/app/routines/RoutineRows.tsx", 2],
     // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
     // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.

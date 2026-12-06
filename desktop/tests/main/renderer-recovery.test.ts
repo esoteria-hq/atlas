@@ -1,5 +1,4 @@
-// A window whose page process dies is reloaded, not left blank; one that keeps dying stops
-// reloading and asks the user to reload it or quit.
+// A window whose page process dies is reloaded, not left blank.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CRASHES_BEFORE_ASKING,

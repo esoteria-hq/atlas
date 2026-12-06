@@ -1,6 +1,4 @@
-// R117 (RULINGS-R5-VERDICT, D2): a count is drawn only once the read it counts has answered.
-// Until then Home's Stopping label says `All` with no number, the rail's Needs you has no badge,
-// and the rail's Chats show their place, never an empty list; then the true number, once.
+// A count is drawn only once the read it counts has answered.
 import { act, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { atlasWork } from "./fake-atlas-work";
@@ -11,7 +9,6 @@ import { WAITING } from "../../preview/world-cards";
 
 it("draws no count until the approval list has answered, then the true number once", async () => {
   const engine = new FakeEngine();
-  // One stuck work (it stops Atlas) is known first; two cards wait on the late list.
   atlasWork(
     engine,
     "paused-work",

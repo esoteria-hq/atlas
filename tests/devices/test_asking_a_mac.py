@@ -1,6 +1,5 @@
 """An ask goes to the Mac the user used last, and an action to the next only when it never reached
-that one: a Mac that took it and went quiet may have done it (.scratch/one-send-one-key/issues/05).
-A read goes on to the next awake Mac."""
+that one."""
 
 import asyncio
 from contextlib import closing
@@ -73,7 +72,6 @@ async def test_a_draft_asked_again_after_the_mac_used_last_went_quiet_goes_to_th
         _two_macs(devices, quiet, other)
         with pytest.raises(NotAnswered) as unanswered:
             await devices.ask("apple_mail", "mail.draft", {}, within_s=0.05)
-        # The user said it didn't go through, and Atlas asks for the draft again.
         answered = await devices.ask("apple_mail", "mail.draft", {}, within_s=5)
 
     assert "Work MacBook" in str(unanswered.value)
@@ -100,10 +98,8 @@ async def test_a_mac_that_went_quiet_is_first_again_once_the_user_uses_it() -> N
     with closing(connect()) as database:
         devices = Devices(database)
         _two_macs(devices, home, work)
-        # One slow read sends it on to the Work MacBook and leaves the Home iMac quiet.
         await devices.ask("apple_mail", "mail.search", {}, within_s=0.05, changes=False)
         home.answers = True
-        # The user sits at the Home iMac again.
         devices.active(next(d for d in devices.switched_on("apple_mail") if d.name == "Home iMac"))
         answered = await devices.ask("apple_mail", "mail.draft", {}, within_s=5)
 
@@ -140,9 +136,6 @@ async def test_a_read_goes_on_to_the_next_mac_when_the_first_goes_quiet() -> Non
 
 
 class _FailingSocket:
-    """A Device's socket whose send fails, as one that drops while its frame drains does: the
-    frame may already have gone out."""
-
     async def send_text(self, data: str) -> None:
         raise OSError("connection reset")
 

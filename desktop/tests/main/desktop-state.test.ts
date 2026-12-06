@@ -429,8 +429,6 @@ describe("the desktop's own state", () => {
   });
 });
 
-// A press asks how many presses were taught as its key goes down: the file is read once, not on
-// every press for the life of the app, and written only while a press still counts.
 describe("the presses taught", () => {
   it("are read from the file once and kept in step with it as presses count", () => {
     const path = fresh();
@@ -438,7 +436,6 @@ describe("the presses taught", () => {
     const presses = pressesTaught(path);
     expect(presses.taught()).toBe(1);
 
-    // Another write to the file isn't read again: the count already read stands.
     writePressesTaught(5, path);
     expect(presses.taught()).toBe(1);
 

@@ -1,6 +1,4 @@
-"""A chat answers "what did you send?" from What Atlas did: ReadTrail reads the Trail's records
-for a period, with what went, to whom and on whose say-so (D1, trace 44573907…: the chat said
-nothing went out this month while What Atlas did listed three)."""
+"""A chat answers "what did you send?" from What Atlas did."""
 
 import json
 import time
@@ -42,7 +40,6 @@ def _read(fake_openai: FakeOpenAI, rpc: Rpc, arguments: dict[str, Any]) -> dict[
 def test_the_chat_reads_what_went_out_with_whose_say_so(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # The engine's clock, not the wall's: ReadTrail's period runs back from the engine's today.
     now = clock.now.timestamp()
     with closing(connect()) as database:
         session = seed.chat(database, "Acme pilot", now=now - HOUR)
@@ -53,8 +50,6 @@ def test_the_chat_reads_what_went_out_with_whose_say_so(
 
     went_out = _read(fake_openai, rpc, {"went_out": True})
 
-    # The default period is the last 30 days: the email from 45 days ago is left out, and the one
-    # the user discarded never went.
     [email] = went_out["records"]
     assert went_out["count"] == 1
     assert email["what"] == "Emailed Priya Shah: Pilot terms"

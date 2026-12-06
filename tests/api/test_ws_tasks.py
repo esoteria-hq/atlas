@@ -1,4 +1,4 @@
-"""Durable task state through the rep's public engine socket."""
+"""Durable task state through the user's public engine socket."""
 
 import pytest
 
@@ -308,9 +308,6 @@ def test_an_unknown_command_outcome_waits_instead_of_retrying(
 def test_the_user_can_record_a_known_command_outcome_and_atlas_carries_on_from_it(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """In a chat the answer reaches Atlas as the user's message and it replies
-    (`.scratch/chat-cards/issues/13-did-this-go-through-in-chat.md`); the command never runs
-    twice."""
     from tests.api.cloud_computers import name_cloud_computer
     from tests.fakes.fake_openai import ToolCall
 
@@ -342,7 +339,6 @@ def test_the_user_can_record_a_known_command_outcome_and_atlas_carries_on_from_i
     asked = listed.pop(task["id"])
     [answered] = listed.values()
     assert answered["status"] == "completed"
-    # The turn that asked is over once answered: never left waiting, nor counted as stuck.
     assert asked["status"] == "completed"
     assert "42 rows" in str(conversation(fake_openai.requests[-1]))
     assert len([r for r in fake_cloud_computer.requests if r.path == "/terminal/start"]) == 1
@@ -381,7 +377,6 @@ def test_a_quantum_yields_quietly_then_finishes_the_same_task_automatically(
 
 
 def test_unchanged_operations_pause_despite_new_call_ids(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
-    # Refused after the 5th unchanged result; calling it again pauses (Hermes's limits).
     for n in range(7):
         fake_openai.reply(
             ToolCall("SearchPastChats", {"query": "unfindable-acme"}, call_id=f"search-{n}")
@@ -397,8 +392,7 @@ def test_unchanged_operations_pause_despite_new_call_ids(fake_openai: FakeOpenAI
     assert len(notices) == 1 and notices[0]["kind"] == "stuck"
 
 
-# DeepSeek's answer past its account's concurrency limit
-# (api-docs.deepseek.com/quick_start/rate_limit): a busy API, tried again like a failing one.
+# DeepSeek's answer past its concurrency limit (api-docs.deepseek.com/quick_start/rate_limit).
 _BUSY = "Rate limit reached for requests"
 
 
@@ -440,7 +434,6 @@ def test_a_busy_model_api_is_tried_again_no_sooner_than_it_asked(
     clock.now += timedelta(seconds=20)
     wakes.wait()
     assert len(fake_openai.requests) == 1
-    # Within a tenth past what it asked, so tasks it refused together don't all come back at once.
     clock.now += timedelta(seconds=14)
     rpc.events_until_complete()
     recovered = rpc.call("task.list", {"session_id": session})["tasks"][0]
@@ -620,5 +613,4 @@ def test_temporary_checkpoint_failure_retries_privately_with_no_tool_dispatch(
     checkpoint_calls = [request for request in fake_openai.requests if only_checkpoint(request)]
     assert len(checkpoint_calls) == 2
     assert all(request["tool_choice"] == "none" for request in checkpoint_calls)
-    # A private checkpoint's request is never stored: no later call holds it unanswered.
     assert GRACE_REQUEST.split(":")[0] not in str(fake_openai.requests[-1]["input"])

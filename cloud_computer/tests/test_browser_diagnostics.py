@@ -140,7 +140,6 @@ def test_owned_observer_sockets_close_at_lifecycle_boundaries(
         attached = list(clients)
         assert attached and all(client.ws is not None for client in attached)
         if boundary == "disconnect":
-            # External transport loss affects this observation socket, not the driver socket.
             assert service.portal is not None
             service.portal.call(attached[-1].stop)
             resumed = service.post("/browser/snapshot", json=OWNER)

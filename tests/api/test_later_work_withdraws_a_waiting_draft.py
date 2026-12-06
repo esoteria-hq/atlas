@@ -1,9 +1,5 @@
-"""Later work of Atlas's own withdraws a draft its earlier work proposed and left waiting, when the
-draft is now wrong: one Wake-up proposed an email to Dana and waits on it; the next Wake-up names
-that draft's id (as what already waits named it) with the item the earlier work's card belongs
-to, and only the newer card waits (live 2026-11-14, run
-2026-11-14-07-56-05-91292). A draft of work the user asked for, one the user changed, or one named
-with another item stays, and the refusal says it still waits."""
+"""Later work of Atlas's own withdraws a draft its earlier work proposed and left waiting, when
+the draft is now wrong."""
 
 import json
 import time
@@ -36,9 +32,6 @@ WHY = "Dana says Northwind's legal team still needs the signed form, so the kick
 def earlier_work(
     source: Source = "event", *, origin_kind: str | None = "event"
 ) -> tuple[str, str, str]:
-    """Atlas's earlier work (a Wake-up of an event, by default) that opened an Open item, which
-    took its card as its first write does, and proposed a new email to Dana, waiting on it with
-    no card of its own shown yet: (its task, the draft, the item)."""
     task = work(source, EARLIER, datetime.now(UTC))
     now = time.time()
     with closing(connect()) as database:
@@ -170,14 +163,10 @@ def test_a_draft_named_with_the_item_its_items_were_merged_into_is_withdrawn(
 
 
 def elsewhere() -> str:
-    """An item the later Wake-up's own card goes on: the draft's item already has its card, the
-    earlier work's, still waiting on the user."""
     return an_open_item("northwind-legal", "Northwind's legal team needs the signed form.")
 
 
 def refused(rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, item: str, draft: str) -> str:
-    """The error the next Wake-up's withdrawal of `draft` named with `item` gets, once the
-    Wake-up ended, its own card on an item of its own; the draft still waits."""
     fake_openai.reply(withdrawing(item, draft))
     fake_openai.reply(ToolCall("PublishResultCard", {**RESULT, "open_item": elsewhere()}))
     wake_up(rpc, browser, "one", time.time())

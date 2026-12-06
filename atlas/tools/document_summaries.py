@@ -1,7 +1,5 @@
-"""The `summary` argument of the tools that save a file as the user's document (WriteDocument,
-WriteDoc, PublishFile): the one line Atlas writes on what the file says, kept beside it
-(`store.document_summaries`) and shown under its title on its Documents card
-(.scratch/home-today-output/issues/04)."""
+"""The `summary` argument of the tools that save a file as the user's document: the one line Atlas
+writes on what the file says."""
 
 from atlas.tools.registry import JsonObject
 

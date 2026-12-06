@@ -1,12 +1,5 @@
 """Compacting the profile's database once (`atlas compact`, run with its engine and worker
-stopped): one made before incremental auto-vacuum is copied whole into a new file with it on
-(`VACUUM INTO`), which then takes its place, so the pages deleted work left are given back to the
-disk and later ones are given back as they free up (`db.give_back_free_pages`). The copy needs room
-for what the database holds, not twice its size; without it, or while something still has the
-database open, nothing changes. The copy is on the disk before it replaces the database, and the
-replacing is on the disk before `compact` returns, so a crash or power loss leaves one whole
-database, the old or the new
-(docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
+stopped) (docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
 
 import os
 import shutil
@@ -32,8 +25,6 @@ _SPARE = 64 * MIB
 
 @dataclass(frozen=True)
 class Compacted:
-    """Whether the database was compacted, and what happened, in words for the operator."""
-
     compacted: bool
     said: str
 
@@ -43,7 +34,6 @@ def _free_bytes(folder: Path) -> int:
 
 
 def _sync(path: Path) -> None:
-    """Flush `path` (a file, or a folder's entries) to the disk."""
     fd = os.open(path, os.O_RDONLY)
     try:
         os.fsync(fd)
@@ -53,7 +43,8 @@ def _sync(path: Path) -> None:
 
 def compact(*, disk_free: Callable[[Path], int] = _free_bytes) -> Compacted:
     """Compact the profile's database: rebuilt with incremental auto-vacuum when it was made
-    before it, else its free pages given back. Running it again only gives back what is free."""
+    before it, else its free pages given back. Running it again only gives back what is free. A
+    crash or power loss leaves one whole database, the old or the new."""
     path = paths.database()
     with closing(connect()) as database:
         if database.execute("PRAGMA auto_vacuum").fetchone()[0] == INCREMENTAL_AUTO_VACUUM:
@@ -70,7 +61,6 @@ def compact(*, disk_free: Callable[[Path], int] = _free_bytes) -> Compacted:
                 False,
                 f"No room for the copy: it needs {needed // MIB} MB free beside the database.",
             )
-        # A running engine or worker would go on writing to the file the copy replaces.
         if not leave_wal(database):
             return Compacted(False, "The database is still open: stop its engine and worker first.")
         copy = path.with_name(path.name + ".compacting")

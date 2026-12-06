@@ -1,7 +1,4 @@
-"""Routine suggestions' evidence over the calendar Atlas read (the `meetings` it keeps, which
-`routine.suggestions` lists seven days ahead first): the coming week's meetings with people
-outside the user's company (Operations' Week ahead, and Brief before every external meeting while
-pre-meeting briefs are off) and a one-on-one with a colleague (Manager 1:1 prep)."""
+"""Routine suggestions' evidence over the calendar Atlas read (the `meetings` it keeps)."""
 
 import datetime
 import json

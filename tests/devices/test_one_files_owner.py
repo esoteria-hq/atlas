@@ -1,6 +1,5 @@
 """One owner of a computer's files: the Atlas app on a Mac, the engine's own Device anywhere else,
-never both (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md). And the
-words when Files has nothing to read say where to switch it on where the engine runs."""
+never both (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md)."""
 
 from collections.abc import Iterator
 from contextlib import closing
@@ -184,7 +183,6 @@ def test_while_the_mac_sleeps_its_own_file_tools_are_held_back_though_the_engine
         ENGINE_DEVICE_ID, name="atlas-box", platform="linux", connectors=["mac_files"], line=_Line()
     )
 
-    # The Mac's tools wait for it to wake; reading files goes on through the engine's own Device.
     assert off_the_line(["OpenMacFile", "SearchComputerFiles"], devices, asked=True) == {
         "OpenMacFile"
     }

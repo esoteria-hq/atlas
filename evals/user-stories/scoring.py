@@ -1,9 +1,7 @@
 """Score one turn of a user-story case: what Atlas showed the user (its SendToUser messages, a
 widget question, a reaction) and the tools it called, by the rules every chat turn keeps
 (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md,
-docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md) and the case's own `atlas` checks.
-The corpus's expected evidence and failure modes are judged by a reader: the verdict carries them
-beside the turn's words."""
+docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md) and the case's own `atlas` checks."""
 
 import re
 from dataclasses import dataclass
@@ -19,9 +17,6 @@ type Json = dict[str, Any]
 
 @dataclass(frozen=True)
 class Turn:
-    """One case's turn: the events its run sent the client, and the steps it recorded (each tool
-    by the name it was recorded under, with its arguments), oldest first."""
-
     events: list[Json]
     steps: list[tuple[str, Json]]
 
@@ -49,8 +44,6 @@ class Turn:
 
 @cache
 def _named_tools() -> re.Pattern[str]:
-    """Any registered tool's name a user would never say: two or more capitalised words, such as
-    UpdateMemory (a bare noun like Task or Read is an ordinary word)."""
     names = sorted(
         (name for name in registered_names() if len(re.findall(r"[A-Z]", name)) > 1),
         key=len,
@@ -60,7 +53,6 @@ def _named_tools() -> re.Pattern[str]:
 
 
 def _rule_problems(turn: Turn) -> list[str]:
-    """What breaks the rules every chat turn keeps, whatever the case asked."""
     problems: list[str] = []
     if not (turn.messages or turn.questions or turn.reactions):
         problems.append("sent the user nothing: no message, question or reaction")
@@ -81,8 +73,6 @@ def _rule_problems(turn: Turn) -> list[str]:
 
 
 def _case_problems(checks: Json, turn: Turn) -> list[str]:
-    """What the case's own `atlas` checks find: a tool it must use, tools it must not, and whether
-    it should end on a widget."""
     problems: list[str] = []
     wanted: list[str] = checks.get("uses_any", [])
     if wanted and not set(wanted) & set(turn.tools):
@@ -97,7 +87,6 @@ def _case_problems(checks: Json, turn: Turn) -> list[str]:
 
 
 def _notes(turn: Turn) -> list[str]:
-    """What a reader should look at, though no rule fails it."""
     notes: list[str] = []
     if any(sent["tool_call_id"] is None for sent in turn.payloads("message.sent")):
         notes.append("ended on words outside SendToUser, which the engine sent for it")
@@ -107,9 +96,7 @@ def _notes(turn: Turn) -> list[str]:
 
 
 def verdict(case: Json, turn: Turn) -> Json:
-    """The case's result: `passed` when neither the chat rules nor its own checks found a
-    problem, with the turn's words, question, reaction and tools, and the corpus's expected
-    evidence and failure modes for the reader who judges them."""
+    """The case's result: `passed` when neither the chat rules nor its own checks find a fault."""
     problems = _rule_problems(turn) + _case_problems(case.get("atlas", {}), turn)
     return {
         "id": case["id"],

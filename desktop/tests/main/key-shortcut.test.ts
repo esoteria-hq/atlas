@@ -5,7 +5,6 @@ import type { KeyEvent } from "../../src/main/helper/protocol";
 class FakeShortcuts {
   readonly registered = new Map<string, () => void>();
   refuses = false;
-  /** Chords another app holds. */
   readonly taken = new Set<string>();
   register = (accelerator: string, callback: () => void): boolean => {
     if (this.refuses || this.taken.has(accelerator)) return false;

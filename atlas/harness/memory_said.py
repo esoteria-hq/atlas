@@ -1,17 +1,5 @@
-"""What a run's memory saves were learned from (`atlas.memory.daily.Said`): the newest message
-the user wrote in the session their own words started, its id, where (chat, Compose, their
-discussion of a card) and when on the engine's clock, in the user's time zone.
-
-The code picks the message, never the model: a save is learned from the user's newest message
-in the work's root session (a Subagent's is its parent's) at the moment it is saved, Atlas's own
-words carried into a chat aside. Work someone else's message started (a Wake-up, a round, a
-routine's run, news Atlas carries into a chat) is learned from the message it began with, heard,
-not yet kept: where it came from (an email, Slack, another message, else Atlas's own work) and who
-wrote it when the change names a sender. Its words are left empty here: that first message is
-Atlas's own account of the change, never quoted, and the save itself names the other person's
-words, which UpdateMemory checks against what the run read (`atlas.tools.heard_words`;
-docs/adr/2026-10-30-who-may-change-memory.md).
-"""
+"""What a run's memory saves were learned from (`atlas.memory.daily.Said`)
+(docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import sqlite3
 from collections.abc import Callable
@@ -24,8 +12,6 @@ from atlas.store.run_kind import DISCUSSIONS, started_by_the_user
 
 type Clock = Callable[[], datetime]
 
-# Where a change's source says someone else's words came from; any other source is Atlas's own
-# work.
 _HEARD_IN: dict[str, Where] = {
     "mail.changed": "email",
     "graph.mail": "email",
@@ -57,7 +43,6 @@ def said_in_task(
 
 
 def _heard(database: sqlite3.Connection, root: tasks.Task, clock: Clock) -> Said:
-    """The message `root`'s work began with, heard from whoever wrote it; no words yet."""
     source, heard_from = observations.sender_of(database, root.id) or ("", None)
     return Said(
         _HEARD_IN.get(source, "atlas_work"),

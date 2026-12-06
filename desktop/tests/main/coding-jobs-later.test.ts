@@ -1,6 +1,4 @@
-// Coding jobs on this Mac, past their first turn: a follow-up on the same session and pull
-// request, a session taken up again after its process died, and what a job is handed and writes
-// as it goes (coding-jobs.test.ts has its start, its folder and its stop; split for time).
+// Coding jobs on this Mac, past their first turn.
 import {
   chmodSync,
   existsSync,

@@ -1,15 +1,5 @@
-// Atlas's coding agent on this Mac: OpenCode 2's server (`opencode serve`, its `/api` routes and its
-// event stream as 2.2.7 serves them), one per job on loopback, driven as the cloud computer drives
-// its own (cloud_computer/cloud_computer/opencode.py, ported). Its sessions run the primary agent
-// `atlas` its configuration defines, whose system text is Atlas's (the job's brief), so OpenCode's
-// own prompt never reaches the model. Its one provider is the engine's model relay through the
-// app's forwarder (`relay.ts`), on the API the relay takes the job's calls on (the Responses API,
-// or the Messages API on the user's own Anthropic or OpenRouter key), keyed by the forwarder's key
-// from its environment, so the job's
-// own relay token never enters its box; it runs unattended (what would ask a person is refused), with no
-// web search, sharing or updating itself, none of its built-in skills that work outside the job, and
-// its own state in the job's folder. Its basic auth
-// (user `opencode`) takes a password made for each start, so nothing else on the Mac drives it.
+// Atlas's coding agent on this Mac: OpenCode 2's server (`opencode serve`, as 2.2.7 serves it), one
+// per job on loopback (ported from cloud_computer/cloud_computer/opencode.py).
 import type { CodingRelay, CodingWire } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { quoted } from "./programs";
@@ -29,9 +19,7 @@ const SUBAGENTS: Record<string, string> = {
 };
 const TOKEN_VARIABLE = "CODING_JOB_TOKEN";
 const PASSWORD_VARIABLE = "OPENCODE_SERVER_PASSWORD";
-/** OpenCode's rules, the last that matches winning: everything allowed, reading and listing
- * outside the repository too (`external_directory`), which the job's box guards as it does the
- * shell's, then a question refused, since nobody answers a coding job, and a .env file's read. */
+// OpenCode's rules: the last that matches wins.
 const PERMISSIONS = [
   { action: "*", resource: "*", effect: "allow" },
   { action: "question", resource: "*", effect: "deny" },
@@ -51,7 +39,6 @@ const TURN_ENDS = new Set(
   ["succeeded", "failed", "interrupted"].map((outcome) => `session.execution.${outcome}`),
 );
 
-/** How a session's turn (OpenCode's execution) settled. */
 export type Settled = "succeeded" | "failed" | "interrupted";
 /** How a reply reaches a running turn: at its next step (steer) or after its reply (queue). */
 export type Delivery = "steer" | "queue";
@@ -64,14 +51,10 @@ export interface PromptFile {
   name: string;
 }
 
-/** The `atlas` agent's system text: who it is, then the job's brief. */
 export function system(brief: string): string {
   return brief ? `${IDENTITY}\n\n${brief}` : IDENTITY;
 }
 
-/** The AI SDK provider OpenCode speaks to the relay with, by the API the relay takes the job's
- * calls on: the Responses API, or, on the user's own Anthropic or OpenRouter key, the Messages API,
- * which keys a call with `x-api-key`. */
 const PACKAGES: Record<CodingWire, string> = {
   responses: "aisdk:@ai-sdk/openai",
   messages: "aisdk:@ai-sdk/anthropic",
@@ -125,9 +108,7 @@ export function openCodeConfig(
 export interface ServeSpec {
   binary: string;
   repository: string;
-  /** Where OpenCode keeps its own state, caches and the provider package it fetches. */
   state: string;
-  /** What it writes is added to this file. */
   log: string;
   port: number;
   relay: CodingRelay;
@@ -160,7 +141,6 @@ export function serve(spec: ServeSpec): { command: string; env: Record<string, s
 /** The server didn't answer, or answered with an error. */
 export class OpenCodeDown extends Error {}
 
-/** One running OpenCode server, by its port and password, working in the job's repository. */
 export class OpenCodeServer {
   private readonly base: string;
   private readonly authorization: string;
@@ -183,7 +163,6 @@ export class OpenCodeServer {
     }
   }
 
-  /** A session of the `atlas` agent in the repository. */
   async newSession(title: string): Promise<string> {
     const body = { title, agent: AGENT, location: { directory: this.directory } };
     const made = await this.ask("POST", "/api/session", body);
@@ -272,7 +251,6 @@ export class OpenCodeServer {
     }
   }
 
-  /** The session's messages as OpenCode keeps them, oldest first. */
   async messages(session: string): Promise<Record<string, unknown>[]> {
     const found: Record<string, unknown>[] = [];
     let cursor = "";
@@ -307,7 +285,6 @@ export class OpenCodeServer {
   }
 }
 
-/** The coding agent's last words in the session: its summary of the turn. */
 export function lastWords(messages: Record<string, unknown>[]): string {
   for (const message of [...messages].reverse()) {
     if (message["type"] !== "assistant" || !Array.isArray(message["content"])) continue;
@@ -321,7 +298,6 @@ export function lastWords(messages: Record<string, unknown>[]): string {
   return "";
 }
 
-/** Why OpenCode said the turn failed: the last error its messages carry. */
 export function failure(messages: Record<string, unknown>[]): string {
   for (const message of [...messages].reverse()) {
     const error = message["error"];
@@ -334,7 +310,6 @@ function dataOf(answer: unknown): unknown {
   return isRecord(answer) ? answer["data"] : undefined;
 }
 
-/** The type of the event a `data:` line of the stream carries when it is about `session`. */
 function eventOf(line: string, session: string): string | null {
   if (!line.startsWith("data:")) return null;
   const event = readJson(line.slice(5));
@@ -343,7 +318,6 @@ function eventOf(line: string, session: string): string | null {
   return typeof event["type"] === "string" ? event["type"] : null;
 }
 
-/** The stream's next chunk, or null when none came within `ms`. */
 async function readWithin(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   ms: number,

@@ -1,9 +1,4 @@
-// Question cards in chat and on Approvals: lettered options, the user's own words behind
-// "Something else…", and dismissal. One pick (a click or its letter key) answers a single-choice
-// question; a multi-select question's picks wait for Done; several questions step with Back, Skip
-// and Next. In a chat an answered question stays as its settled line ("Question · Your answer ·
-// Current"), and a dismissal leaves a note for Atlas; dismissing a question on Approvals stops its
-// work.
+// Question cards in chat and on Approvals: lettered options, the user's own words, and dismissal.
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import type { AskedQuestion, TaskQuestionsResult, TaskView } from "../../../contract/generated";
@@ -67,8 +62,6 @@ export type AnswerInput = Required<QuestionReply> & {
 /** True once the exact question's answer and attached file IDs were accepted. */
 export type Answer = (input: AnswerInput) => Promise<boolean>;
 
-/** A chat's question once the user answered it: what was asked, and each question's answer (an
- * option, their words, picks one per line, or SKIPPED). */
 export interface AnsweredQuestions {
   questions: readonly AskedQuestion[];
   answers: readonly string[];
@@ -79,38 +72,24 @@ const FILES_ONLY = "Use the attached files for this question.";
 interface QuestionCardProps {
   task: TaskView;
   answer: Answer;
-  /** An answer can go now. */
   canSend?: boolean;
-  /** It is the one task waiting on the user: words said over the window answer its question. */
   takesWords?: boolean;
-  /** A pick waits out the click's Undo before it goes (an Atlas card outside a chat). */
   holdPress?: boolean;
   from?: CardFrom | null;
-  /** The work that asks: its figure's Grow or Save, else Answer; a question asked in a chat has
-   * none and shows no tag. */
   work?: WorkWorth | null;
-  /** After the kind, where no about line says more: a helper job's instruction in a chat. */
   meta?: string;
-  /** Why the last answer didn't go. */
   problem?: string | null;
-  /** An Atlas card's Not now (outside a chat), setting its work aside until the morning, and its
-   * Dismiss, which stops that work and takes the card off. */
   notNow?: {
     press: (question?: string | null) => void;
     dismiss: (question?: string | null) => void;
     busy: boolean;
     backNow?: (question?: string | null) => void;
-    /** Stop bringing these, behind More: on a question of Atlas's own work only. */
     stopBringing?: () => void;
   };
-  /** The user dismissed it in a chat: it stays where it was asked, as its settled line. */
   settled?: boolean;
-  /** A chat's own question, answered as the user's next message there: a question answered with
-   * a file offers a picker whose files go on that message. */
   inChat?: boolean;
 }
 
-/** The task's questions as they stand now; a new version of them is a fresh card. */
 export function QuestionCard(props: QuestionCardProps) {
   const engine = useEngine();
   const { task } = props;
@@ -118,14 +97,11 @@ export function QuestionCard(props: QuestionCardProps) {
     queryKey: ["task-questions", task.id, task.optional_question_id ?? task.updated_at],
     queryFn: () => engine.request("task.questions", { task_id: task.id }),
     ...kept,
-    // Dismissed, its run asks nothing now: the card keeps the words it was read with.
     enabled: !props.settled,
   });
   return <Asked key={asked.data?.question_id ?? "asking"} asked={asked} {...props} />;
 }
 
-/** An answered question in a chat, as its settled line: "Question · Your answer · Current", which
- * opens to the questions and what the user picked or wrote. */
 export function AnsweredQuestionCard({
   id,
   answered,
@@ -166,7 +142,6 @@ export function AnsweredQuestionCard({
   );
 }
 
-/** One answer as its settled line says it: picks joined, a skip as Skipped. */
 const answerWords = (said: string) => (said === SKIPPED ? "Skipped" : said.split("\n").join(", "));
 
 type AskedProps = QuestionCardProps & { asked: UseQueryResult<TaskQuestionsResult> };
@@ -181,7 +156,6 @@ function Asked(props: AskedProps) {
     return (asked.isPending && !settled) || asked.isError ? (
       <Unread task={task} from={from} meta={meta} failed={asked.isError} />
     ) : null;
-  // One question with files and no words: the files are the answer.
   const filesAnswer = !several && !steps.draft && files.ids.length > 0;
   const main = () => {
     if (several && !last) return steps.next();
@@ -212,8 +186,6 @@ function Asked(props: AskedProps) {
             : null
         }
       >
-        {/* In a chat the question is the card: no top line (the user,
-            2026-11-06). Off a chat it carries its about line and its tag. */}
         {!props.inChat && (
           <CardHead
             icon="help"
@@ -223,10 +195,8 @@ function Asked(props: AskedProps) {
             tag={<WorkCategoryTag work={work} />}
           />
         )}
-        {/* Where its figure comes from, first under its Details (R131). */}
         {!props.inChat && work && <FigureSource of={workMoney(work)} />}
         <CardHeading>{question.question}</CardHeading>
-        {/* What its top line said in a chat ("Research continues while you answer"), quietly. */}
         {props.inChat && meta && <p className="m-0 text-meta text-ink-3">{meta}</p>}
         {question.help_text && <p className="m-0 text-ink-2">{question.help_text}</p>}
         {from && asked.data?.happened && <Markdown text={withoutMedia(asked.data.happened)} />}
@@ -280,7 +250,6 @@ function Asked(props: AskedProps) {
             onBringBack={() => notNow.backNow?.(questionId)}
           />
         )}
-        {/* R192: out of reach the card says nothing false: no problem line (its keys wait). */}
         {!outOfReach && (problem || files.problem || asked.isError) && (
           <CardProblem>
             {problem || files.problem || "The question could not be read. Try again."}
@@ -291,8 +260,6 @@ function Asked(props: AskedProps) {
   );
 }
 
-/** A question set aside (not dismissed): when it comes back, and the key that brings it back
- * now. */
 function SetAsideFoot({
   card,
   until,
@@ -318,9 +285,6 @@ function SetAsideFoot({
   );
 }
 
-/** A question card's answering: its questions and steps through them, its files, the answer the
- * voice holds, the letter keys and what can be said; `go` sends an answer (held for its Undo
- * outside a chat). */
 function useAsking({
   task,
   asked,
@@ -332,8 +296,6 @@ function useAsking({
   inChat = false,
 }: AskedProps) {
   const questions = asked.data?.questions ?? [];
-  // Set aside with Not now, or dismissed: the card stays where it is, with no keys, until its
-  // morning (the toast said when).
   const quiet = settled || setAside({ set_aside_until: asked.data?.set_aside_until ?? null });
   const questionId = asked.data?.question_id;
   const files = useQuestionFiles(task, asked, inChat);
@@ -352,8 +314,6 @@ function useAsking({
     questionId: questionId ?? null,
     fileIds: files.ids,
   });
-  // R192 (merge B2): out of reach for 2 s, its answers, Skip, Back and Dismiss wait as main keys do
-  // (RN2's clock, `useKeysWait`).
   const outOfReach = useKeysWait();
   const disabled = sending || files.busy || !canSend || quiet || outOfReach;
   const go = (reply: QuestionReply) =>
@@ -361,16 +321,13 @@ function useAsking({
       ? voice.hold({ ...reply, answers: reply.by === "spoken" ? reply.answers : undefined })
       : void send(reply);
   const steps = useSteps({ questions, answer: go, disabled, tapAnswers: holdPress });
-  // "Something else…" opened by the user: its box takes the focus, once for that press.
   const [wrote] = useState(() => new FocusForPress());
   const only = steps.several ? undefined : questions[0];
   useQuestionTakesWords({
     takes: takesWords && !!only && !voice.taken && !disabled,
     hold: voice.hold,
   });
-  // Heard though no line names them: the ask box teaches the key.
   const listening = !voice.taken && !disabled;
-  // Lit as the one place words said go, unless a card the voice acts on is lit already.
   const lit = takesWords && listening && !!only && litCard === null;
   const write = () => {
     wrote.press();
@@ -414,10 +371,6 @@ function useAsking({
   };
 }
 
-/** A waiting question's keys: off a chat Not now and Dismiss (which stops its work), in a chat
- * Dismiss (Atlas carries on without an answer, told so on its next turn); Back and Skip between
- * several questions; and its main key, Next, Done, or Answer once the user writes (a
- * single-choice question's pick answers it, so it has none until then). */
 function QuestionKeys({
   task,
   asking,
@@ -430,14 +383,12 @@ function QuestionKeys({
   asking: ReturnType<typeof useAsking>;
   notNow: QuestionCardProps["notNow"];
   inChat: boolean;
-  /** The question has words, picks or files to answer with. */
   ready: boolean;
   onMain: () => void;
 }) {
   const engine = useEngine();
   const { questions, questionId, disabled, steps } = asking;
   const { step, several, last, question } = steps;
-  // In a chat, Dismiss lets Atlas carry on without an answer, told so on its next turn.
   const dismissInChat =
     inChat && !notNow && questionId
       ? () =>
@@ -454,8 +405,6 @@ function QuestionKeys({
         : steps.writing || question?.multi_select
           ? ANSWER
           : null;
-  // Lit (by a pick, or on arrival at Needs you, N6), a single-choice question prints its options as
-  // the words to say (backlog 5); its options register themselves, so they are only printed here.
   const arrived = useStore($arrived) === task.id;
   const words =
     !several && question && !question.multi_select
@@ -488,19 +437,15 @@ function QuestionKeys({
             disabled={notNow.busy}
             onClick={() => notNow.dismiss(questionId)}
           >
-            {/* Stop says what it does here: Atlas stops this work (the user, 2026-11-06). */}
             Stop
           </Button>
         </>
       )}
       {dismissInChat && (
-        // A quiet Skip puts the question away; with several questions, whose own Skip
-        // steps past one, it puts them all away as Dismiss.
         <Button size="sm" variant="decline" disabled={disabled} onClick={dismissInChat}>
           {several ? "Dismiss" : "Skip"}
         </Button>
       )}
-      {/* One question has no Skip: Dismiss already lets it go, and stops the work asking. */}
       {several && (
         <>
           <Button size="sm" variant="quiet" disabled={disabled || step === 0} onClick={steps.back}>
@@ -520,8 +465,6 @@ function QuestionKeys({
   );
 }
 
-/** A question card's letter keys: pressed anywhere in the card, or anywhere at all while the card
- * is lit, though never in another card or a field the user types in (`letterKey`). */
 function useLetterKeys(
   { live, lit, card }: { live: boolean; lit: boolean; card: string },
   onKey: (event: KeyboardEvent) => void,
@@ -540,7 +483,6 @@ function useLetterKeys(
   });
 }
 
-/** The card while its question is read, or when it couldn't be: never a blank. */
 function Unread({
   task,
   from,
@@ -560,9 +502,6 @@ function Unread({
   );
 }
 
-/** A question's options, lettered for their keys, and "Something else…" after them when `other`
- * offers the user's own words; what the user picked or skipped. A multi-select question's picks
- * are its answer's lines; a destructive option reads in red. */
 export function Options({
   question,
   answer,
@@ -572,9 +511,7 @@ export function Options({
   other,
 }: {
   question: AskedQuestion;
-  /** A single-choice question's answer: the option picked, the user's words, or SKIPPED. */
   answer: string | undefined;
-  /** A multi-select question's picks. */
   picks?: readonly string[];
   disabled: boolean;
   onPick: (option: string) => void;
@@ -583,7 +520,6 @@ export function Options({
   const optionId = useId();
   if (question.options.length === 0) return null;
   return (
-    // A group of options to pick from; a question with none has only the user's own words.
     <div role="group" aria-label={question.question} className="flex flex-col gap-2">
       {question.multi_select && (
         <p className="m-0 px-2 text-meta text-ink-3">Choose all that apply</p>
@@ -634,7 +570,6 @@ export function Options({
   );
 }
 
-/** One lettered row: its letter in a badge, filled once picked. */
 function OptionRow({
   letter,
   picked,
@@ -649,7 +584,6 @@ function OptionRow({
 }: {
   letter: string;
   picked?: boolean;
-  /** "Something else…": whether the user's own words are open. */
   expanded?: boolean;
   disabled: boolean;
   danger?: boolean;
@@ -676,8 +610,6 @@ function OptionRow({
       )}
     >
       <OptionLetter letter={letter} picked={picked} />
-      {/* A destructive option keeps the warning colour: a caution directly before a yes that
-          cannot be undone (Fable 2026-11-13). */}
       <span className={cn((picked || primary) && "font-medium", danger && "text-warn")}>
         {children}
       </span>
@@ -685,8 +617,6 @@ function OptionRow({
   );
 }
 
-/** An option's letter in its badge, filled once picked: on a question card's rows, and on a
- * chat's question as Needs you shows it. */
 export function OptionLetter({ letter, picked = false }: { letter: string; picked?: boolean }) {
   return (
     <span

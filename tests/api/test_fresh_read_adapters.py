@@ -1,6 +1,4 @@
-"""Each source family's fresh-read adapter, read against its provider's fake: what it read, or the
-outcome it raises (`fresh_reads`), and never a change to the task's state; what the work does
-next is the policy's (tests/api/test_fresh_reads.py, .scratch/fresh-reads/issues/04)."""
+"""Each source family's fresh-read adapter, read against its provider's fake."""
 
 import sqlite3
 from collections.abc import AsyncIterator, Iterator
@@ -41,8 +39,6 @@ from tests.fakes.google_data import GOOGLE_DOC, DriveFile, Mail
 
 pytestmark = pytest.mark.anyio
 
-# What an adapter raises once what admitted the work no longer holds: its own Gone, or the
-# authority check every request runs; the policy fences either.
 _FENCED = (Gone, AuthorityChanged)
 
 NOW = 1791532800.0
@@ -65,7 +61,6 @@ class Google:
 
 @pytest.fixture
 async def google(database: sqlite3.Connection) -> AsyncIterator[Google]:
-    """Dana's Google account, connected, its provider the fake."""
     fake = FakeGoogle()
     account = save_connection(
         database,
@@ -109,7 +104,6 @@ def agent(database: sqlite3.Connection, fake_openai: FakeOpenAI) -> Agent:
 
 @pytest.fixture
 def task(agent: Agent, database: sqlite3.Connection) -> tasks.Task:
-    """Event work admitted and claimed by this run, as the policy hands it to the adapter."""
     noticed = observations.Observation("linear.issue", "noticed", "ISSUE-0", "v1", NOW, {})
     task_id = events.enqueue(agent, database, noticed, NOW)
     assert task_id is not None

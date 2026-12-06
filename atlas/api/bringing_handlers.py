@@ -56,7 +56,6 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 _WEEK = timedelta(days=7)
-# What a lesson change Atlas didn't make says on the page; the writer's own words name its file.
 _SAID: dict[Refusal, str] = {
     "unreadable": "Atlas can't read what it noticed right now, so nothing changed.",
     "outside": "Atlas can't read what it noticed right now, so nothing changed.",
@@ -155,7 +154,6 @@ def _edit(change: Remove | Correct, now: datetime, forgotten: _Forgotten) -> Les
 def _change_lessons(
     connection: RpcConnection, change: Callable[[datetime, _Forgotten], Lessons]
 ) -> None:
-    """Make `change` as the user on the page, or refuse it in the page's words."""
     try:
         change(connection.accounts.clock(), update_lessons.forgotten_in(connection.database))
     except LessonsRefused as refused:
@@ -191,8 +189,6 @@ def _preferences() -> list[str] | None:
 
 
 def _lessons(today: date) -> list[BringingLesson] | None:
-    """What I noticed: the lines runs read, a lapsed one left out as they leave it out
-    (`lessons.live`) though no review has removed it yet; None when the file can't be read."""
     try:
         found = lessons.read()
     except LessonsRefused:
@@ -223,7 +219,6 @@ def _week(connection: RpcConnection, now: datetime) -> WeekNumbers:
 
 
 def _changes(since: datetime) -> list[LessonChange]:
-    """This week's changes, newest first; none when the log can't be read."""
     try:
         log = lessons.history()
     except LessonsRefused:

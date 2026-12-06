@@ -1,7 +1,4 @@
-"""The user is never a contact: an address that is theirs (a connected account, a send-as address,
-the Vault contact they keep as "Me", or one the Rolodex's reading ruled theirs) is on no list of
-people to read, so the first fill finishes, and is the user's wherever Atlas asks who the user is
-(`store.own_addresses`)."""
+"""The user is never a contact."""
 
 from collections.abc import Iterator
 from contextlib import closing
@@ -74,11 +71,9 @@ def test_an_address_the_reading_rules_the_users_own_is_read_once_and_is_the_user
     connect_google(rpc, browser, fake_google, "dana@example.com")
 
     wait_until(lambda: listed() == [(SECOND, "not_kept", 0, 0)])
-    # The reading is told how to rule an address the user's own.
     assert "`own | <address>: <why>`" in readings(fake_openai)[0]
     assert SECOND in rpc.call("rep.get")["addresses"]  # allow-word: rep (the method's name)
     with closing(connect()) as database:
-        # New mail from it later never puts it back on the list.
         database.execute("UPDATE rolodex_to_read SET last_at = last_at + 86400, kept_at = 1")
         database.commit()
     assert waiting() == 0

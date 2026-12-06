@@ -227,7 +227,6 @@ class Computer:
             _, window_class = await self._window(display)
         if window_class.lower() not in _NATIVE:
             raise NotAllowed("Select a supported app or use browser DOM tools.")
-        # An inaccessible terminal cannot prove the absence of credential prompts.
         if window_class.lower() == _APPS["terminal"]:
             raise NotAllowed(
                 "Use the terminal tool; this terminal has no verifiable credential surface."

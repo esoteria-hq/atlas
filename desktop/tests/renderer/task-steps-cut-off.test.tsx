@@ -39,7 +39,6 @@ async function stepsOf(status: TaskView["status"]) {
     origin: { kind: "routine", id: "pipeline" },
     title: "Pipeline review",
     communication: "Looking into Acme.",
-    // Made today: Home's Today's output lists only today's work.
     scheduled_at: Math.floor(Date.now() / 1000),
     task,
     files: [],
@@ -47,9 +46,7 @@ async function stepsOf(status: TaskView["status"]) {
     discussion: [],
     category: "answer",
   });
-  // Task details shows in developer mode.
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });
-  // On Home its row opens in place, the row growing into its body (FIX-SPEC F9).
   const card = within(await shownCard("Pipeline review"));
   await user.click(card.getByText("Task details"));
   return within(await screen.findByRole("list", { name: "Recorded task steps" }));

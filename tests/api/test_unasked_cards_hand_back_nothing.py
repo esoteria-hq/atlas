@@ -1,9 +1,5 @@
 """A card of work nobody asked for (a Wake-up, an Open item's check) hands the user nothing to do
-by hand: what it could do it does, what needs the user's yes is that action's own card, a missing
-connection is its Connect card, and a decision only they can make is a question. A card that says
-"close it in Linear" or "connect GitHub and I'll …" is refused for the run to do it or say what
-blocks it. Live 2026-11-15, every Your move line a Wake-up wrote handed work back (runs
-`2026-11-14-23-39-18-75358`, `2026-11-14-23-47-49-86892`, `2026-11-15-00-00-34-6419`)."""
+by hand."""
 
 import time
 
@@ -23,7 +19,6 @@ from tests.waits import HANG_GUARD
 HAND_BACK = (
     "If you want it off the board, you'd need to close ENG-42 in Linear or add a Done state first."
 )
-# Clay takes a key, so this Atlas can always connect it; HubSpot needs a sign-in it lacks here.
 CONNECT_CLAY = (
     "Three new prospects hired a sales lead. If you want their emails, connect Clay and I'll "
     "find them."
@@ -35,7 +30,6 @@ CONNECT_HUBSPOT = (
 
 
 def blocked(rpc: Rpc) -> Json:
-    """The card whose work waits on the user's fix, once there is one."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         cards = rpc.call("execution.list")["cards"]

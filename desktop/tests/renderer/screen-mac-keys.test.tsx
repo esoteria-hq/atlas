@@ -1,5 +1,6 @@
-// Take over from a Mac: the user's ⌘ shortcuts reach the cloud computer's Linux Chrome as Ctrl,
-// and ⌘V types the Mac's clipboard text into it.
+// Take over from a Mac.
+// The user's ⌘ shortcuts reach the cloud computer's Linux Chrome as Ctrl, and ⌘V types the Mac's
+// clipboard text into it.
 import { afterEach, describe, expect, it } from "vitest";
 import { macKeysToCloud, PASTE_LIMIT } from "../../src/renderer/app/screen/mac-keys";
 
@@ -21,7 +22,6 @@ function setUp({ clipboard = "", takingInput = true } = {}) {
   document.body.append(target);
   const sent: Sent[] = [];
   const pastes: [typed: number, whole: number][] = [];
-  // What noVNC's own keyboard, listening on its canvas, still hears.
   const novncHeard: string[] = [];
   canvas.addEventListener("keydown", (event) => novncHeard.push(`down ${event.code}`));
   canvas.addEventListener("keyup", (event) => novncHeard.push(`up ${event.code}`));
@@ -189,7 +189,6 @@ describe("⌘V in Take over on a Mac", () => {
 
     expect(sent).toHaveLength(PASTE_LIMIT);
     expect(pastes).toEqual([[PASTE_LIMIT, PASTE_LIMIT + 500]]);
-    // Long enough for any sign-in, code, address or short message.
     expect(PASTE_LIMIT).toBeGreaterThanOrEqual(1_000);
   });
 

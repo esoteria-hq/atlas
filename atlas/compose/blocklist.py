@@ -26,8 +26,7 @@ BLOCKED_APPS = (
     "google authenticator",
 )
 
-# Hosted vaults reached in a browser, matched on the tab's host or any subdomain of it, so a
-# lookalike (not1password.com) or a path never matches.
+# Matched on the tab's host or any subdomain of it, never a lookalike or a path.
 BLOCKED_HOSTS = (
     "1password.com",
     "1password.eu",

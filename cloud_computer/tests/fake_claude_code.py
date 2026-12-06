@@ -4,20 +4,10 @@
 --session-id ID | --resume ID [--append-system-prompt BRIEF] [--model MODEL]`), told stream-json
 lines on standard input and writing stream-json lines as Claude Code does: each user message
 echoed as it is taken (`isReplay`), then a turn and its `result`.
-
-With no `ANTHROPIC_API_KEY` its turn says it isn't logged in, as Claude Code does. A key holding
-"refused" gets Anthropic's 401 on every call: it says it is retrying, again and again, for a
-minute, before it gives up. Otherwise each turn commits a file in its working folder with the
-message's first line as the commit's subject and ends with a final text saying whether the key
-reached it, whether a brief came with `--append-system-prompt`, the session it was given or took
-up again, the skills in `CLAUDE_CONFIG_DIR/skills`, whether the repository holds a CLAUDE.md, the
-model it was given and how many images the message showed. A message holding SLOW adds a line to
-README.md and starts a long command instead: a message told meanwhile steers it (taken at once,
-the turn then commits that message's words and says it was steered), and an interrupt stops it
-(`error_during_execution`), the session kept. A message holding CRASH starts a long command and
-the process dies mid-turn once the file `$HOME/fake-crash` appears, with no result. Sessions are
-kept in `CLAUDE_CONFIG_DIR`, as Claude Code keeps its own, so `--resume` of one it never started
-fails.
+A key holding "refused" gets Anthropic's 401 for a minute; a message holding SLOW starts a long
+command a later message steers, and CRASH dies mid-turn once `$HOME/fake-crash` appears. As Claude
+Code does, it says it isn't logged in without `ANTHROPIC_API_KEY`, and `--resume` of a session it
+never started fails.
 """
 
 from __future__ import annotations
@@ -116,7 +106,6 @@ def main() -> int:
 
 
 def slow(session: str, turn: int) -> tuple[str, dict[str, Any] | None]:
-    """A long command, until a message told meanwhile steers it or an interrupt stops it."""
     with Path("README.md").open("a") as readme:
         readme.write("Rewriting slowly.\n")
     given = {"command": "sleep 600", "description": "Work slowly"}
@@ -157,7 +146,6 @@ def slow(session: str, turn: int) -> tuple[str, dict[str, Any] | None]:
 
 
 def crash(session: str, turn: int) -> None:
-    """A long command, until the process dies mid-turn."""
     given = {"command": "sleep 600", "description": "Work slowly"}
     tool: dict[str, object] = {"type": "tool_use", "id": f"toolu_crash{turn}", "name": "Bash"}
     tool["input"] = given
@@ -194,7 +182,6 @@ def images_in(line: dict[str, Any]) -> int:
 
 
 def retry(session: str) -> None:
-    """Anthropic's 401 on every call, retried for a minute as Claude Code retries it."""
     for attempt in range(1, 300):
         say(
             {
@@ -211,7 +198,6 @@ def retry(session: str) -> None:
 
 
 def commit(session: str, subject: str, turn: int) -> None:
-    """One Bash call that commits a file, and its result."""
     command = f"echo {turn} >> work.txt && git add work.txt && git commit -qm '{subject}'"
     given = {"command": command, "description": "Commit the work"}
     assistant(

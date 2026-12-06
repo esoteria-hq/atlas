@@ -1,6 +1,4 @@
-// The files an answer names on MEDIA: lines (Hermes's delivery), split out of its words: a whole
-// line beginning `MEDIA:`, outside a code fence of backticks or tildes, names one file on the
-// cloud computer, in the one spelling a published file records (atlas/store/published_files.py).
+// The files an answer names on MEDIA: lines, split out of its words.
 import { normalPath } from "../lib/cloud-path";
 import { type Fence, fenceAfter } from "../lib/fences";
 

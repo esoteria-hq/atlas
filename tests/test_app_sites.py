@@ -1,6 +1,4 @@
-"""Which app a page belongs to (`atlas.app_sites`): every app named is one Atlas can connect, an
-app's signed-in host and its subdomains are that app's, and a host that also serves the public
-is no app's."""
+"""Which app a page belongs to (`atlas.app_sites`)."""
 
 import pytest
 
@@ -44,8 +42,7 @@ def test_a_page_belongs_to_the_app_whose_site_it_is_on(url: str | None, app: str
 @pytest.mark.parametrize(
     ("url", "app"),
     [
-        # A browser reads `\` as `/` in a web address, so this page is evil.io's; Python's
-        # `urlsplit` alone takes the host after the `@` (the reviewer's case, 2026-11-18).
+        # A browser reads `\` as `/` in an address; `urlsplit` takes the host after the `@`.
         ("https://evil.io\\@app.hubspot.com/contacts/1", None),
         ("https://app.hubspot.com\\@evil.io/contacts/1", "hubspot"),
         ("https:\\\\app.hubspot.com\\contacts\\1", "hubspot"),
@@ -54,13 +51,11 @@ def test_a_page_belongs_to_the_app_whose_site_it_is_on(url: str | None, app: str
         # The sign-in part before the last `@` is not the host, for a browser either.
         ("https://app.hubspot.com@evil.io/contacts/1", None),
         ("https://evil.io@app.hubspot.com/contacts/1", "hubspot"),
-        # Tabs and line breaks are dropped and the ends trimmed; letters' case, a final dot and a
-        # port don't change the host; an escaped dot is a dot.
+        # Browsers drop tabs and line breaks, trim the ends, and ignore case, a final dot, a port.
         (" https://app.hub\tspot.com/contacts/1\n", "hubspot"),
         ("HTTPS://APP.HUBSPOT.COM./contacts/1", "hubspot"),
         ("https://app.hubspot.com:443/contacts/1", "hubspot"),
         ("https://app%2Ehubspot.com/contacts/1", "hubspot"),
-        # A host a browser refuses, or a scheme with no host, is no app's.
         ("https://evil.io%2F.app.hubspot.com/contacts/1", None),
         ("mailto:jordan@app.hubspot.com", None),
         ("javascript:alert(1)//app.hubspot.com", None),

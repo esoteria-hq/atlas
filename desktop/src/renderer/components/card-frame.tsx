@@ -74,9 +74,6 @@ export const CARD_KIND = {
   codingJob: "Coding job",
 } as const;
 
-/** The kind words of Atlas's own work's cards, which its top line leaves out once it names where the
- * work came from: the card kinds, and the words a stuck card names its fix by (StuckCard's
- * `FIX_KIND`). */
 const OWN_KINDS: ReadonlySet<string> = new Set([
   ...Object.values(CARD_KIND),
   "Sign-in",
@@ -84,29 +81,21 @@ const OWN_KINDS: ReadonlySet<string> = new Set([
   "Check-in",
 ]);
 
-/** The book of the figure the card shows, which its main key's dot follows. */
 const CardBook = createContext<Book | null>(null);
-/** Whether the waiting card around a main key holds the light; null outside one that can (R189:
- * anything waiting and unlit draws its main key quiet, in the same place and width). */
 const CardShines = createContext<boolean | null>(null);
 
-/** Cards drawn inside a list the arrows walk (Needs you's open card, Home's): each card's sheet
- * is one of the list's stops, as `roving` makes it. */
+/** Cards drawn inside a list the arrows walk: each card's sheet is one of the list's stops. */
 export const RovingCards = createContext(false);
 
-/** The id the lit card's description names: its printed words, said in full (R28). */
 const CardSayId = createContext<string | null>(null);
 
-/** How a card open in place of its row closes back to it (a need, a routine suggestion), as
- * Escape does: given by the list that opened it, and drawn as the Close card key on the top line
- * of that card alone, never on a card inside it (a card group's parts). */
+/** How a card open in place of its row closes back to it, as Escape does: drawn as the Close key on
+ * that card's own top line, never on a card inside it. */
 export const CardCloses = createContext<(() => void) | null>(null);
-/** The close this card's own top line draws (`CardCloses`, taken by its frame). */
 const HeadCloses = createContext<(() => void) | null>(null);
 
-/** ⌘Return anywhere in the lit card presses its main key, exactly as a click on it does
- * (REDESIGN-R5 3.3); a disabled main key stays put, and an unlit card takes nothing. A held chord's
- * repeats press nothing, so it never lands on the card that takes the keyboard's place next (R39). */
+/** ⌘Return anywhere in the lit card presses its main key as a click does; a disabled main key stays
+ * put, an unlit card takes nothing, and a held chord's repeats press nothing. */
 export function pressMainKey(event: KeyboardEvent<HTMLElement>, lit: boolean): void {
   if (event.repeat) return;
   if (event.key !== "Enter" || !event.metaKey || !lit) return;
@@ -118,30 +107,22 @@ export function pressMainKey(event: KeyboardEvent<HTMLElement>, lit: boolean): v
   key.click();
 }
 
-/** Whether a press landed on a card's body, not on one of its keys or links. */
 const onBody = (event: { target: EventTarget }) =>
   !(event.target instanceof Element && event.target.closest("button, a[href], [role='button']"));
 
-/** Each book's main key: black with the worth's dot, cobalt for Grow and oxblood for Save; plain
- * black without a figure. Never orange or red (`docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md`). */
+// Never orange or red (docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md).
 const MAIN_KEY = { grow: "yes", save: "save" } as const;
 
-/** The card's main key, rightmost in its keys, wearing its book's dot. `quiet` while another key
- * inside it is the one black key (a card group's open letter, R148): the same key in the same
- * place, its resting width kept, drawn quiet and not the main key. */
+/**
+ * The card's main key, rightmost in its keys, wearing its book's dot. `quiet` draws it quiet in the
+ * same place and width while another key inside the card is the one black key. */
 export function CardMainKey({
   quiet = false,
   ...props
 }: Omit<ComponentProps<typeof Button>, "variant"> & { quiet?: boolean }) {
   const book = use(CardBook);
-  // R189: a waiting card that does not hold the light draws its key quiet, the same key in the same
-  // place; the light and the black key move together.
   const unlit = use(CardShines) === false;
-  // Atlas can't be reached (R31): every main key waits, keeping its width; the card stays readable.
-  // From 2 s out of reach, with the top bar's line (RN2, R191); a press is never queued or replayed.
   const unreachable = useKeysWait();
-  // Pressed only by a fresh press: the window's fresh-press guard (fresh-press-guard.ts) refuses a
-  // held key's repeats and a Space let go here that went down elsewhere.
   return (
     <Button
       size="sm"
@@ -160,12 +141,9 @@ export interface SettledLine {
   icon: IconName;
   /** The app or site it acted in, else its kind ("Email", "Question"). */
   source: string;
-  /** The pill's words: Allowed once, Sent, Denied, Expired… */
   outcome: string;
   tone: SettledTone;
-  /** A few words after the pill: what it did, or why it didn't. */
   detail?: string;
-  /** What the user can still do with it, on the line itself: Open in Gmail. */
   keys?: ReactNode;
 }
 
@@ -185,10 +163,10 @@ export function CardFrame({
   presses = true,
   children,
 }: {
-  /** Command-Return presses its main key while it is lit; a card group's never does (R83). */
+  /** Command-Return presses its main key while it is lit; a card group's never does. */
   presses?: boolean;
   id?: string;
-  /** What a screen reader calls the card: its heading, the title it prints (R120, D-b2). */
+  /** What a screen reader calls the card: its heading, the title it prints. */
   label: string;
   /** Said after its name: the engine's longer words for it, when they differ from the title. */
   description?: string;
@@ -197,8 +175,7 @@ export function CardFrame({
   book?: Book | null;
   aimable?: boolean;
   compact?: boolean;
-  /** One of a list the arrows walk (`use-roving-list.ts`): the card takes Tab and shows its focus
-   * ring. */
+  /** One of a list the arrows walk: the card takes Tab and shows its focus ring. */
   roving?: boolean;
   /** What to know before saying yes, as a caption under the sheet: the card's warning, never a
    * key's colour (the main key stays black). */
@@ -211,7 +188,6 @@ export function CardFrame({
   const aboutId = useId();
   const about = !!description && description !== label;
   const inList = use(RovingCards);
-  // Lit because it was open as Needs you first showed (N6): lit as a picked card is.
   const arrived = useStore($arrived) === id && !!id;
   const shines = lit || arrived;
   // On a Work page the lit card is marked, not lit: its focus keeps its ring.
@@ -232,8 +208,6 @@ export function CardFrame({
     .join(" ");
   const describedBy = described === "" ? undefined : described;
   return (
-    // The dot light sits on a wrapper so its dots show only around the card, never through it;
-    // brought into view with room around it, clear of the chat's composer and the page's top.
     <div
       className={cn(
         "scroll-my-6 rounded-[14px]",
@@ -250,13 +224,10 @@ export function CardFrame({
       onKeyDown={(event) => pressMainKey(event, shines && presses)}
       data-card={id}
     >
-      {/* A card with an id takes focus when a notice opens it (ApprovalsPage). */}
       <section
         {...(stop && ROVING_ROW)}
         aria-label={label}
         tabIndex={id ? -1 : undefined}
-        // Lit, it is the current one, and its description says the words it prints (never
-        // meaning by sight alone; REDESIGN-R5 13).
         aria-current={shines ? "true" : undefined}
         aria-describedby={describedBy}
         className={cn(
@@ -282,7 +253,6 @@ export function CardFrame({
           </CardShines>
         </CardBook>
       </section>
-      {/* Beside the card, not in it: the card's own words never repeat its summary. */}
       {about && (
         <span id={aboutId} hidden>
           {description}
@@ -302,8 +272,6 @@ export function CardFrame({
   );
 }
 
-/** A settled card: its line, and the whole card under it once the user opens it. A click anywhere
- * on the line but its keys opens or shuts it; the chevron is the key a keyboard reaches. */
 function SettledCard({
   id,
   label,
@@ -356,7 +324,6 @@ function SettledCard({
           <span role="status" className="flex min-w-0 flex-1 items-center gap-2">
             <CardStatePill state={{ tone: line.tone, word: line.outcome }} />
             {line.detail && (
-              // One line however narrow the chat: cut short, its whole words on hover.
               <span title={line.detail} className="min-w-0 truncate text-ink-3">
                 {line.detail}
               </span>
@@ -397,8 +364,7 @@ function SettledCard({
   );
 }
 
-/** A card's kind word: never empty (`KindWord` takes no ""), so every top line names what its card
- * is. */
+/** A card's kind word, never empty, so every top line names what its card is. */
 export type KindWord<T extends string = string> = T extends "" ? never : T;
 
 /** The card's top line, built here for every card: its icon, its
@@ -427,9 +393,7 @@ export function CardHead<K extends string>({
   const came = aboutLine(from?.about, from?.origin?.kind);
   const closes = use(HeadCloses);
   const said = came ?? (meta && <span className="min-w-0 truncate">{meta}</span>);
-  // Atlas's own work's kind word ("Question", "Found") shows only when nothing names where the work
-  // came from (`meta` says more of the kind, not where it came from); an app's name ("Email",
-  // "Slack") is where the card acts and always stays
+  // Atlas's own kind word shows only when nothing says where the work came from
   // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
   const named = source
     ? [source, kind].filter(Boolean).join(" · ")
@@ -465,13 +429,10 @@ export function CardHead<K extends string>({
   );
 }
 
-/** What the card is: Atlas's heading for it. */
 export function CardHeading({ children }: { children: ReactNode }) {
   return <h3 className="m-0 text-row font-medium text-ink [overflow-wrap:anywhere]">{children}</h3>;
 }
 
-/** The card's one-line summary under its title: on a permission card, the change it asks to
- * make ("Move the Acme opportunity from Proposal to Negotiation"). */
 export function CardSub({ children }: { children: ReactNode }) {
   return (
     <p className="m-0 text-meta leading-[18px] text-ink-3 [overflow-wrap:anywhere]">{children}</p>
@@ -525,37 +486,29 @@ export function CardYourMove({ children }: { children: ReactNode }) {
   );
 }
 
-/** The lit card's words, beside the key: shown, never registered (CardFoot's useSaid does that).
- * At most three, in the order the card gives them: "Hold ⌥ Space and say “Send”, “Make it shorter”
- * or “Not now”". Under 480px of room (its slot is the container) only the first shows:
- * "Hold ⌥ Space and say “Send”". */
-/** How many cards on screen print their words now (R82): a page's own cue ("Show me the next one")
- * is drawn only while this is 0, so the screen invites once. */
+/**
+ * How many cards on screen print their words now: a page's own cue is drawn only while this is 0.
+ */
 export const $printedCardWords = atom(0);
 
 function CardSayWords({ say }: { say: readonly Sayable[] }) {
   const key = useComposeKey();
   const sayId = use(CardSayId);
-  // With no key that reaches Atlas there is nothing to say: the card's own keys stay.
   const shown = key
     ? say.filter((one) => one.run && !one.example && !one.clickOnly).slice(0, 3)
     : [];
   const prints = shown.length > 0;
-  // Counted before paint, so the page's cue and the card's are never on one frame together.
   useLayoutEffect(() => {
     if (!prints) return;
     $printedCardWords.set($printedCardWords.get() + 1);
     return () => $printedCardWords.set($printedCardWords.get() - 1);
   }, [prints]);
-  // The first time a lit card prints its words on this computer, its keycaps pulse once; never
-  // again, and not under reduced motion (R30).
   const [pulse] = useState(() => shown.length > 0 && !prefersReducedMotion() && teachKeyOnce());
   if (!key || !shown.length) return null;
   const { how, caps } = key;
   const words = shown.map((one) => one.words);
   return (
     <>
-      {/* The card's description: every phrase, though a narrow slot prints only the first. */}
       {sayId && (
         <span id={sayId} hidden>
           {`Say ${words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}` : words[0]}`}
@@ -598,10 +551,8 @@ function CardSayWords({ say }: { say: readonly Sayable[] }) {
   );
 }
 
-/** The card's keys, on the right, and its "always"-type choices in a menu on the left (`menu`, a
- * draft's Needs approval). While it is lit it says its words beside the keys, on their line, so
- * the hint costs no room (`CardSayWords`); while a said word waits out its Undo, that bar shows on
- * the left. */
+/** The card's keys on the right and its "always"-type choices in a menu on the left; while lit, its
+ * words beside the keys (`CardSayWords`). */
 export function CardFoot({
   say,
   lit = false,
@@ -623,16 +574,12 @@ export function CardFoot({
   const fold = use(CardFold);
   const details = !!fold && fold.count > 0;
   const detailsKey = useRef<HTMLButtonElement>(null);
-  // Out of reach, the card's keys are disabled and so are its words: it prints none (R82), from the
-  // same moment as its keys (RN2, R191).
   const unreachable = useKeysWait();
   const printed: readonly Sayable[] = unreachable
     ? []
     : say?.length || !words?.length
       ? (say ?? [])
       : words.map((w) => ({ words: w, run: () => undefined }));
-  // The words sit beside the keys while their first phrase fits there; where it does not (a draft
-  // with its menu and Details, R82), they take a line of their own over the keys, never none.
   const row = useRef<HTMLDivElement>(null);
   const [ownLine, setOwnLine] = useState(false);
   const printing = lit && printed.length > 0;
@@ -640,22 +587,19 @@ export function CardFoot({
     const line = row.current;
     if (!printing || !line) return setOwnLine(false);
     const measure = () => {
-      // No layout (a test's document): beside the keys, as drawn before.
+      // No layout (jsdom): beside the keys.
       if (line.clientWidth === 0) return setOwnLine(false);
       const hint = line.parentElement?.querySelector<HTMLElement>("[data-card-say]");
       const keys = line.lastElementChild;
       const left = line.firstElementChild;
       if (!hint || !keys || !left) return;
       const width = (part: Element) => part.getBoundingClientRect().width;
-      // The first phrase alone is what the slot must hold (a narrow slot prints only it): the
-      // lead, the keycaps, "and say" and the first quoted words, 6 px apart.
       const all = [...hint.children];
       const upTo = all.findIndex((part) => part.textContent?.includes("“"));
       const lead = all.slice(0, upTo + 1);
       const first = lead.reduce((sum, part) => sum + width(part), 6 * (lead.length - 1));
       const parts = [...left.children].filter((part) => !part.hasAttribute("data-say-slot"));
       const fixed = parts.reduce((sum, part) => sum + width(part), 0);
-      // 12 px between the left group's items, 16 px between it and the keys.
       const room = line.clientWidth - width(keys) - 16 - fixed - 12 * parts.length;
       setOwnLine(first > room);
     };
@@ -669,8 +613,6 @@ export function CardFoot({
       data-say-slot=""
       className={cn(
         "@container flex h-[30px] min-w-0 flex-wrap items-center overflow-hidden",
-        // On a line of its own it stays the same element (its keycaps' one pulse is kept): the
-        // group wraps and the words go first, over the menu and Details, the keys beside those.
         ownLine ? "order-first w-full basis-full" : "w-0 grow",
       )}
     >
@@ -679,10 +621,7 @@ export function CardFoot({
     </div>
   );
   return (
-    // mt-auto: in a card stretched to a taller neighbour's height (Routines' suggestions), the
-    // keys sit at its foot; a card as tall as its content has no room for it to take.
     <div className="mt-auto flex flex-col gap-2">
-      {/* Folded fields open here, under the card's body and over its keys: nothing above moves. */}
       <div
         ref={fold?.setPanel}
         id={fold?.id}
@@ -729,13 +668,6 @@ export function CardFoot({
                 />
               </button>
             )}
-            {/* Zero wide, so the hint never pushes the keys to a line of their own; one key-line
-                tall and clipped, so further phrases wider than the room left wrap out of sight
-                whole (after the empty first item). A container, so the hint fits the room this
-                slot has, as a page line's ask cue does (F20), not the window's width: under 480px
-                the hint is its first phrase ("Hold ⌥ Space and say “Book”", about 211px); from
-                480px, which holds the longest three-phrase hint (346px) with the keys clear of it,
-                all of them. */}
             {printing ? hintLine : null}
           </div>
         ) : (
@@ -747,19 +679,14 @@ export function CardFoot({
   );
 }
 
-/** How long a press's own "Atlas can't be reached." stays on its card (R206). */
+/** How long a press's own "Atlas can't be reached." stays on its card. */
 export const PRESS_LINE_MS = 6_000;
 
-/** A line the engine or the card's own keys answered with, when something didn't go through. A
- * press that failed because Atlas can't be reached says so for `PRESS_LINE_MS`, or until the top
- * bar shows its offline line, whichever comes first: the loss is the bar's to say from then on
- * (R206, WALK-B1 W2). A card's decision that never left the window says it in its own words
- * (`NOT_SENT`) and goes on the same clock. */
+/** A line the engine or the card's own keys answered with when something didn't go through. A lost
+ * press says so for `PRESS_LINE_MS` or until the top bar shows its offline line. */
 export function CardProblem({ children }: { children: ReactNode }) {
   const lost = children === REACH_WORDS.offline.askFailed || children === NOT_SENT;
   const offline = useShownReach() === "offline";
-  // Whether the line has stayed its time; a line that comes again (another words, then this one)
-  // starts its time again.
   const [spent, setSpent] = useState(false);
   const [wasLost, setWasLost] = useState(lost);
   if (wasLost !== lost) {

@@ -30,9 +30,6 @@ describe("frames in the main window", () => {
   });
 });
 
-// ink-4 is for marks only (main-window.css): about 3:1 on paper, too faint for words. Text takes
-// ink-3 at the least. A mark is an icon or a lone separator glyph; anything else wearing
-// text-ink-4 or placeholder:text-ink-4 is words.
 const RENDERER = join(__dirname, "..", "src", "renderer");
 const TSX = globSync("**/*.tsx", { cwd: RENDERER });
 const SEPARATORS = new Set(["/", "\u00b7", "|"]);
@@ -71,8 +68,8 @@ describe("faint ink in the renderer", () => {
   });
 });
 
-// Plus Jakarta Sans ships at 400, 500 and 700 only: a 600 is a weight that isn't there, drawn as the 700 face
-// in the main window and smeared by the browser in the capsule. Bold is 700.
+// Plus Jakarta Sans ships at 400, 500 and 700 only: a 600 isn't there, so the browser fakes it or
+// draws 700.
 const STYLED = globSync("**/*.{ts,tsx,css}", { cwd: RENDERER });
 
 describe("font weights in the renderer", () => {

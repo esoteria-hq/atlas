@@ -10,7 +10,6 @@ import { type CategoryOf, shownValue } from "./CategoryTag";
 import { FinancialHow } from "./FinancialLine";
 import { WorthHow } from "./WorthLine";
 
-/** Whether the figure a card's tag shows has a source to say under Details. */
 export function hasSource(of: CategoryOf): boolean {
   const value = shownValue(of);
   if (!value) return false;
@@ -18,8 +17,7 @@ export function hasSource(of: CategoryOf): boolean {
   return !!(value.worth.how || value.worth.source);
 }
 
-/** The card's figure, worked out and where from, first under its Details; nothing when the tag
- * shows no figure or the engine sent none of its working. */
+/** Draws nothing when the tag shows no figure or the engine sent none of its working. */
 export function FigureSource({ of }: { of: CategoryOf }) {
   const value = shownValue(of);
   if (!value || !hasSource(of)) return null;

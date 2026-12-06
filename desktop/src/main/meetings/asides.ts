@@ -1,6 +1,5 @@
-// When the rep talked to Atlas itself during a recording (a Dictate or Talk to Atlas take), in
-// seconds from the audio's start: the engine leaves their mic words then out of the meeting
-// (live 2026-10-20 a question to Atlas became a turn of the call, live-test-fixes 21).
+// When the user talked to Atlas itself during a recording, in seconds from the audio's start: the
+// engine leaves their mic words then out of the meeting.
 import type { TimeSpan } from "../../contract/generated";
 
 export class TakeAsides {

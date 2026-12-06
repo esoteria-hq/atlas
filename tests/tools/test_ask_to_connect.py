@@ -25,7 +25,6 @@ from atlas.workspace import Workspace
 
 
 def test_an_app_this_atlas_cant_connect_is_a_finding_not_a_card_or_a_failed_step() -> None:
-    # Live 2026-10-20 the refused ask read "Failed: Asking you to connect an app." in the chat.
     with closing(connect()) as database:
         context = ToolContext(
             "chat-1",
@@ -47,11 +46,9 @@ def test_an_app_this_atlas_cant_connect_is_a_finding_not_a_card_or_a_failed_step
 
         assert outcome.ok
         assert outcome.summary == "HubSpot can't be connected in this Atlas yet."
-        # Atlas goes on to tell the user: only a Connect card waiting ends its turn.
         assert not outcome.ends_run
         said = json.loads(outcome.output)["next"]
         assert "isn't available to connect" in said
-        # Live 2026-11-03 the reply said "no Connect card exists for it": the words are the user's.
         assert "in their words (no card or tool named)" in said
         assert connect_cards.of_session(database, "chat-1") == []
 
@@ -87,10 +84,8 @@ def test_an_app_the_connectors_page_lacks_is_refused_with_the_apps_that_can_be_c
         assert not outcome.ok and not outcome.ends_run
         refused = json.loads(outcome.output)["error"]
         listed = refused.split("Apps the user can connect here with AskToConnect: ")[1]
-        # Apps connected with a key; never one already connected or one it can't sign in to.
         assert "instantly" in listed and "clay" in listed
         assert "stripe" not in listed and "hubspot" not in listed
-        # Words for the model alone: the user's step never shows the list.
         assert "instantly" not in shown_summary(outcome.summary)
 
 
@@ -102,7 +97,6 @@ def test_an_app_this_atlas_cant_connect_points_atlas_at_one_it_can() -> None:
 
 
 def _add_server(database: Connection, url: str) -> ToolOutcome:
-    """The user asked in the chat to connect the MCP server at `url`, at 1000 seconds."""
     if find_session(database, "chat-1") is None:
         create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
     context = ToolContext(
@@ -141,17 +135,14 @@ def test_a_server_the_user_names_by_its_address_waits_on_a_custom_mcp_card() -> 
 def test_a_server_in_atlass_catalog_waits_on_its_catalog_entry_not_a_custom_one() -> None:
     paths.config_file().write_text("hosted_mcp:\n  enabled: [21st]\n")
     with closing(connect()) as database:
-        # Another path on the catalog server's host is still the catalog entry.
         outcome = _add_server(database, "https://21st.dev/api/other")
 
         assert outcome.ok
         [card] = connect_cards.of_session(database, "chat-1")
-        # The card opens the catalog entry's own setup: its address is the entry's.
         assert (card.connector, card.server_url) == ("custom_mcp", "https://21st.dev/api/mcp")
         assert json.loads(outcome.output)["message"].startswith(
             "Asked the user to connect 21st.dev;"
         )
-        # The model is told the card it made and its id.
         assert json.loads(outcome.output)["card"] == (
             f"Connecting 21st.dev is now a card in the chat (id: {card.id})."
         )
@@ -218,7 +209,6 @@ def test_the_connect_card_reaches_any_app_on_the_connectors_page() -> None:
 
 
 def _with_linear(database: Connection) -> ToolContext:
-    """A chat on an Atlas set up to sign in to Linear, with Sasha's personal workspace connected."""
     create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=1)
     save_connection(
         database,
@@ -280,7 +270,6 @@ def test_an_app_already_connected_says_how_to_ask_for_another_account() -> None:
 
 
 def _asked_at(context: ToolContext, at: float, call: str, **target: str) -> ToolOutcome:
-    """Ask for Linear at `at` (epoch seconds), as tool call `call`."""
     when = datetime.fromtimestamp(at, UTC)
     return asyncio.run(
         dispatch(
@@ -293,7 +282,6 @@ def _asked_at(context: ToolContext, at: float, call: str, **target: str) -> Tool
 
 
 def test_a_waiting_card_is_not_raised_again_in_the_same_chat() -> None:
-    # The reconnect guard: one card per connector while it waits, not one per attempt.
     with closing(connect()) as database:
         context = _with_linear(database)
         first = _asked_at(context, 1000, "ask-1", workspace="Esoteria")

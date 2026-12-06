@@ -1,7 +1,4 @@
-// The cards a piece of Atlas's work makes that need the rep, each its own card with the work's
-// about line and Not now: its stuck card, a Secure Form it waits on, and what each of its tasks (or their
-// helpers) waits on: a question, a step to check, a sign-in, a check-in. Its approval cards are the
-// approval store's, and its result card is ResultCard.
+// The cards a piece of Atlas's work makes that need the user, each its own card with Not now.
 import { answerOf } from "../../api";
 import { useEffect, useState } from "react";
 import type { ExecutionCard, TaskView } from "../../../contract/generated";
@@ -19,9 +16,7 @@ import { StuckCard } from "./StuckCard";
 import { useCardAttention, type WorkNotNow } from "./use-card-attention";
 
 export function WorkAsks({ work }: { work: ExecutionCard }) {
-  // On screen, its cards acknowledge the work's notices (task-notifications.ts).
   useEffect(() => displayExecution(work.id), [work.id]);
-  // Off a chat every ask has Not now, which sets the work aside until the morning.
   const attention = useCardAttention(work);
   const notNow: WorkNotNow = {
     press: attention.notNow,
@@ -53,7 +48,6 @@ export function WorkAsks({ work }: { work: ExecutionCard }) {
   );
 }
 
-/** What a task of the work and its helpers wait on, read with them. */
 function TaskWaits({
   work,
   root,
@@ -69,7 +63,6 @@ function TaskWaits({
   return (
     <>
       {tasks
-        // A task waiting on its Secure Form waits on that card alone.
         .filter((task) => waitsOnRep(task, work) && !waitsOnForm(task, work))
         .map((task) => (
           <TaskWait
@@ -118,9 +111,6 @@ function TaskWait({
     return <WorkQuestionCard task={task} work={work} refresh={refresh} />;
   if (wait === "sign-in")
     return <StuckCard work={work} task={task} reason={(place) => place.signIn} fix="take_over" />;
-  // A pause the work's own stuck card doesn't say: Continue is the task's carry-on
-  // (`task.continue`), as the engine's Try again is for the work's own. Beside that card, which
-  // already shows Atlas's words as what happened, it doesn't say them again.
   const own = ownWords(work, task);
   const said = work.stuck_by_atlas && own === work.communication ? null : own;
   return <StuckCard work={work} task={task} reason={said ?? waitWords(wait)} fix="continue" />;
@@ -132,15 +122,12 @@ function waitsOnForm(task: TaskView, work: ExecutionCard): boolean {
   );
 }
 
-/** Atlas's own words for where a routine's task stands; never a helper's or Atlas's own work's
- * private notes. */
 function ownWords(work: ExecutionCard, task: TaskView): string | null {
   if (task.parent_id) return null;
   if (work.origin.kind !== "routine") return work.communication ?? null;
   return task.checkpoint || task.result || null;
 }
 
-/** A question the work's task asks, an Atlas card with Not now. */
 function WorkQuestionCard({
   task,
   work,
@@ -167,8 +154,6 @@ function WorkQuestionCard({
   );
 }
 
-/** A question a task asks outside a chat, answered through that task (`task.answer`); a pick
- * waits out the click's Undo first. */
 export function TaskQuestionCard({
   task,
   from,
@@ -177,17 +162,14 @@ export function TaskQuestionCard({
   problem: attentionProblem,
 }: {
   task: TaskView;
-  /** The work that asks, outside a chat: its about line and its Grow/Save/Answer tag. */
   from?: ExecutionCard;
   refresh: () => void;
   notNow?: {
     press: (question?: string | null) => void;
     dismiss: (question?: string | null) => void;
-    /** Stop bringing these, behind More: on a question of Atlas's own work only. */
     stopBringing?: () => void;
     busy: boolean;
   };
-  /** Why Not now didn't go. */
   problem?: string | null;
 }) {
   const engine = useEngine();

@@ -12,8 +12,6 @@ from tests.page_view import ref
 
 
 class FencePeer:
-    """The external privileged OS peer; real cgroup behavior belongs to Linux conformance."""
-
     def __init__(self) -> None:
         self.release = ""
         self.released = False

@@ -1,6 +1,4 @@
-"""The hourly tidy-up's model pass, through the engine (.scratch/proactivity/spec.md): once an hour,
-with a card on Home, one run reads every card with its Open item; here it withdraws the card whose
-issue is over, saying why, and closes its item into CLOSED_ITEMS.md. It makes no card."""
+"""The hourly tidy-up's model pass, through the engine."""
 
 import time
 from contextlib import closing

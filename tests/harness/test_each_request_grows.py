@@ -1,6 +1,4 @@
-"""Each request a session sends is the one before it plus what happened since: the Task note is
-written into the conversation once and nothing is rebuilt after the history, so the model API's
-prefix cache serves every earlier item again
+"""Each request a session sends is the one before it plus what happened since
 (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
@@ -53,8 +51,6 @@ async def _turn(fake_openai: FakeOpenAI, text: str, when: datetime) -> None:
 
 
 def _dismissed_while_atlas_works(_body: dict[str, Any]) -> dict[str, Any]:
-    """The user dismisses an earlier card while the model writes this call, so the run hears of
-    it on the call's result (`atlas_news`)."""
     now = MONDAY.timestamp()
     with closing(connect()) as connection:
         card = approvals.create_card(
@@ -108,7 +104,6 @@ async def test_every_request_starts_with_the_whole_request_before_it(
         body for body in fake_openai.requests if body.get("prompt_cache_key", "").endswith(":chat")
     ]
     assert len(requests) == 3
-    # What the test is about: a reasoning item and a decided card's news, both sent once.
     assert any(item.get("type") == "reasoning" for item in requests[1]["input"]), (
         "the model's reasoning item never went back to it: the request after a call sends the "
         "reasoning that came with it (openai_transport._input_items)"

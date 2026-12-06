@@ -1,16 +1,6 @@
 """GitHub telling Atlas of its changes: the GitHub App's one webhook reaches this profile through
 the gateway's shared door, at the route the route broker gave the GitHub connection
-(`connections.instant_github`). A delivery is checked by its signature (`X-Hub-Signature-256`,
-with the App's webhook secret from the key file) and kept as a receipt, but only from an
-installation the user's sign-in reaches and a Repository the user picked; anything else is
-received and dropped. GitHub doesn't send a delivery again by itself, so every signed one is
-answered 200, used or not.
-
-A receipt on the pull request of one of Atlas's coding jobs brings its run news when CI failed, a
-review was submitted or a comment was written there (`github_event_wakes` wakes that run).
-Atlas's own doings bring none: the server's push and pull request, and a comment or review made
-through the GitHub App itself. Every receipt is also read for the routines whose GitHub
-trigger it matches (`github_routines`)."""
+(`connections.instant_github`)."""
 
 import hashlib
 import hmac
@@ -34,7 +24,6 @@ from atlas.text_security import redact
 
 type Json = dict[str, Any]
 
-# The events kept: what the coding jobs' runs hear of and routines start on.
 _KEPT = frozenset(
     {
         "check_run",
@@ -48,9 +37,7 @@ _KEPT = frozenset(
         "push",
     }
 )
-# How a check ends when CI failed.
 _FAILED = frozenset({"failure", "timed_out", "startup_failure"})
-# How much of a check's summary, a review or a comment the run is told.
 _SAID = 3000
 _REVIEWED = {
     "approved": "approved it",
@@ -91,7 +78,7 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
         expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, request.headers.get("x-hub-signature-256", "")):
             return refused("bad signature", 401, "Invalid signature.")
-        # Signed by GitHub: whatever follows is received with 200, used or not.
+        # GitHub never redelivers on its own, so every signed delivery is answered 200, used or not.
         event = request.headers.get("x-github-event", "")
         if event not in _KEPT:
             return unused("a kind of change Atlas doesn't follow", event[:60])
@@ -124,8 +111,6 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
         return GitHubEventReceipt(accepted=True, duplicate=not kept)
 
 
-# What a pull_request delivery's action makes the request, for its job's card (its pull
-# request's state: draft, open, merged, closed); a closed one is merged when GitHub says so.
 _PULL_REQUEST_NOW = {
     "opened": "open",
     "reopened": "open",
@@ -138,8 +123,6 @@ _PULL_REQUEST_NOW = {
 def _pull_request_moved(
     database: sqlite3.Connection, connection_id: str, event: str, body: Json, repository_id: int
 ) -> None:
-    """A coding job's pull request moved (opened, made a draft or ready, merged, closed): its card
-    shows it."""
     now_is = _PULL_REQUEST_NOW.get(str(body.get("action") or ""))
     request = _object(body.get("pull_request"))
     number = request.get("number")
@@ -231,8 +214,6 @@ def _what(
     job_id: str,
     head: str | None,
 ) -> str | None:
-    """What happened, in words for the job's run; None when it brings the run nothing: Atlas's own
-    push and pull request, a check that passed, or a comment or review the GitHub App made."""
     if event in ("check_run", "check_suite"):
         check = _object(body.get(event))
         conclusion = str(check.get("conclusion") or "")
@@ -283,7 +264,6 @@ def _what(
 
 
 def _pull_requests(event: str, body: Json) -> list[int]:
-    """The pull requests the event is on."""
     if event in ("check_run", "check_suite"):
         found = _object(body.get(event)).get("pull_requests")
         return [
@@ -312,7 +292,6 @@ def _head(event: str, body: Json) -> str | None:
 
 
 def _ours(said: Json) -> bool:
-    """Whether the GitHub App itself made it: Atlas's own comment or review."""
     app = _object(said.get("performed_via_github_app"))
     client = config.secret("GITHUB_APP_CLIENT_ID")
     return bool(app) and bool(client) and app.get("client_id") == client

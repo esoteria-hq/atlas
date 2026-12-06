@@ -1,11 +1,5 @@
 """What each page's first reads send stays within a budget on a busy user's profile
-(`heavy_profile.py`), as T3 Code's transfer budget test holds its cold open: a read that grows past
-its budget fails here, before a desktop waits on it. The desktop reads these ahead of every page
-(`desktop/src/renderer/app/page-reads.ts`), one after another while the window is idle.
-
-A budget is a ceiling, not an expected value: it was set at what the read sent on that profile
-with about a quarter more for ordinary growth. Raise one only for something the page draws when it
-opens; anything else waits for the user to open it."""
+(`heavy_profile.py`), as T3 Code's transfer budget test holds its cold open."""
 
 import json
 import time
@@ -29,12 +23,10 @@ MB = 1_000_000
 
 
 def sent(answer: Json | list[Json]) -> int:
-    """The answer's size in bytes as the engine encodes it on the socket."""
     return len(json.dumps(answer, separators=(",", ":"), ensure_ascii=False).encode())
 
 
 def said(card: Json) -> list[tuple[str, str]]:
-    """Who said what in a listed card's discussion, as the card draws it."""
     return [(m["role"], m["text"]) for m in card["discussion"] if m["text"]]
 
 
@@ -56,15 +48,11 @@ def test_home_and_approvals_cards_stay_within_budget(
     # its work area (`area`, about 8 KB), which places the card on an area page as it opens.
     assert sent(answer) < 1_445 * KB
     assert len(answer["cards"]) == 200
-    # What a listed card draws of its discussion until it opens: the newest exchange, who said
-    # what, and how many earlier messages execution.get carries; of its follow-ups, the newest
-    # (none is still going).
     card = answer["cards"][0]
     assert said(card) == [("rep", seed.prose(140, 4)), ("atlas", seed.prose(900, 4))]
     assert card["discussion_left_out"] == 8
     assert [task["status"] for task in card["followups"]] == ["completed"]
     assert card["followups_left_out"] == 4
-    # A desktop that doesn't ask, as 0.1.4 doesn't, still lists each card's whole discussion.
     whole = rpc.call("execution.list")["cards"][0]
     assert said(whole) == [
         line
@@ -90,12 +78,10 @@ def test_a_year_of_documents_stays_within_budget(
     answer = rpc.call("document.list")
 
     assert sent(answer) < 70 * KB
-    # A week of briefs and a month of the chats' documents, of the year's 2,000.
     assert len(answer["documents"]) <= 130
 
 
 def test_a_year_of_what_atlas_did_stays_within_budget(rpc: Rpc, database: Any) -> None:
-    # The Trail reads the wall clock, not the engine's (trail_handlers.list_trail).
     now = time.time()
     seed.decided_year(database, now=now - 3_600, per_day=4)
     seed.results_today(database, now=now - 60, count=40)
@@ -118,12 +104,10 @@ def test_a_years_routines_stay_within_budget(rpc: Rpc, database: Any, clock: Mov
 
     assert sent(answer) < 670 * KB
     assert all(len(routine["runs"]) == 50 for routine in answer["routines"])
-    # Each run's words as its row draws them closed, the rest read when the row opens.
     assert all(
         words["cut"] for routine in answer["routines"] for words in routine["run_words"].values()
     )
     assert all(len(routine["run_words"]) == 50 for routine in answer["routines"])
-    # A desktop that doesn't ask, as 0.1.4 doesn't, still reads each run's result.
     whole = rpc.call("routine.list")["routines"][0]
     assert whole["runs"][0]["result"] == whole["run_words"][whole["runs"][0]["id"]]["text"] != ""
 
@@ -131,7 +115,6 @@ def test_a_years_routines_stay_within_budget(rpc: Rpc, database: Any, clock: Mov
 def test_a_full_rolodex_stays_within_budget(rpc: Rpc) -> None:
     seed.rolodex(people=2_000, companies=300)
 
-    # What the Rolodex opens on: Everyone's first rows, every tab's count and Within reach's four.
     answer = rpc.call("rolodex.pages", {"tab": "all", "limit": 50, "reach": 4})
 
     assert sent(answer) < 29 * KB
@@ -151,7 +134,6 @@ def test_a_long_chats_newest_page_stays_within_budget(
 
     assert sent(page) < 405 * KB
     assert len(page["messages"]) == 200 and page["older"] is not None
-    # A chat from before SendToUser sends each step with its arguments.
     assert sent(old) < 1_200 * KB
     assert len(old["messages"]) == 200
 

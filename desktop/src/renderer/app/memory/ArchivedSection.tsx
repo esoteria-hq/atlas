@@ -1,5 +1,4 @@
-// All archived memory, including notes and context: still-current facts outside the prompt,
-// with their source, Restore and Forget everywhere. Show more keeps a long archive usable.
+// All archived memory: still-current facts kept outside the prompt, each with Restore and Forget.
 import { useState } from "react";
 import type { ArchivedLine } from "../../api/memory";
 import { Button } from "../../components/ui/button";

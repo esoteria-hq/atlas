@@ -10,8 +10,7 @@ from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -51,8 +50,6 @@ def test_requested_private_note_is_saved_without_approval(
         for record in rpc.call("trail.list")["records"]
         if record["id"] == "card:" + receipt_id
     )
-    # Auto Review checked it first, as it checks the user's files on their computer; the user
-    # asked for it in their chat, so it went on their ask.
     assert record["by"] == {"kind": "asked", "name": None}
     assert not any(event["type"] == "approval.request" for event in events)
     assert rpc.call("approval.list")["cards"] == []

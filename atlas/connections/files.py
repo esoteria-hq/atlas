@@ -1,8 +1,5 @@
-"""Files the rep has, in any connection: finding them (Drive, or OneDrive and SharePoint), a file's
-text (or its bytes, for a tool to read with scanned pages looked at), and its bytes as it would be
-attached (Docs, Sheets and Slides as PDF), or an email's attachment, and saving a file Atlas made
-into the rep's drive. Tools read them; file sources (`file_sources`) pin and fetch them for a
-card."""
+"""Files the user has, in any connection: finding, reading and attaching them, and saving a file
+Atlas made into the user's drive."""
 
 import asyncio
 from dataclasses import dataclass
@@ -22,14 +19,13 @@ class FileContent:
     content: bytes
 
 
-class Unreadable(Exception):
-    """Atlas can't read this file as text; the message says which and why."""
+class Unreadable(Exception): ...
 
 
 async def search(
     reach: Reach, *, words: str | None, name: str | None, kind: str | None, limit: int
 ) -> list[FileItem]:
-    """Files matching the words, name and kind, newest first. Raises ProviderError."""
+    """Newest first. Raises ProviderError."""
     return await _files(reach).search(reach, words=words, name=name, kind=kind, limit=limit)
 
 
@@ -38,16 +34,15 @@ async def item(reach: Reach, file_id: str) -> FileItem:
 
 
 async def only_the_rep_sees(reach: Reach, file_id: str) -> bool:
-    """Whether nobody but the rep can see the file, as Drive or OneDrive says now (a OneDrive
-    item's permissions, inherited ones included, all the owner's). False when it can't say."""
+    """As Drive or OneDrive says now (a OneDrive item's permissions, inherited ones included, all
+    the owner's). False when it can't say."""
     return await _files(reach).only_the_rep_sees(reach, file_id)
 
 
 async def read_text(
     reach: Reach, file_id: str, *, sheet: str | None = None
 ) -> tuple[FileItem, str]:
-    """The file and its words: Docs and Slides exported, Sheets as CSV per sheet (`sheet`: one),
-    other files converted. Raises ProviderError and Unreadable."""
+    """Sheets as CSV per sheet (`sheet`: one). Raises ProviderError and Unreadable."""
     found, read = await words_or_bytes(reach, file_id, sheet=sheet)
     if isinstance(read, str):
         return found, read
@@ -73,7 +68,7 @@ async def words_or_bytes(
 
 
 def as_text(name: str, mime_type: str, content: bytes) -> str:
-    """A file's bytes as words. Raises Unreadable."""
+    """Raises Unreadable."""
     kind = file_text.readable(mime_type, name)
     if kind is None:
         raise Unreadable(f"Atlas can't read {name} ({mime_type}) as text.")
@@ -84,8 +79,7 @@ def as_text(name: str, mime_type: str, content: bytes) -> str:
 
 
 async def drive_file(reach: Reach, file_id: str) -> FileContent:
-    """A file's bytes as it would be attached: Docs, Sheets and Slides as PDF. Raises
-    ProviderError."""
+    """Docs, Sheets and Slides as PDF. Raises ProviderError."""
     found = await item(reach, file_id)
     if found.mime_type in (google_drive.FOLDER, "folder"):
         raise ProviderError("not_found", f"{found.name} is a folder, not a file.")
@@ -96,7 +90,7 @@ async def drive_file(reach: Reach, file_id: str) -> FileContent:
 
 
 async def email_attachment(reach: Reach, message_id: str, attachment_id: str) -> FileContent:
-    """An attachment of one of the account's emails. Raises ProviderError."""
+    """Raises ProviderError."""
     info = await mail.attachment_info(reach, message_id, attachment_id)
     content = await mail.attachment(reach, message_id, attachment_id)
     return FileContent(info.name, info.mime_type, content)
@@ -128,8 +122,7 @@ async def email_attachment_named(
 
 
 async def save(reach: Reach, name: str, mime_type: str, content: bytes) -> str:
-    """A file Atlas made, put in the rep's Drive or OneDrive as a new file; its link. Raises
-    ProviderError."""
+    """Returns its link. Raises ProviderError."""
     return await _files(reach).save(reach, name, mime_type, content)
 
 

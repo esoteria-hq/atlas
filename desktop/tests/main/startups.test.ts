@@ -1,6 +1,4 @@
-// How launches went on this computer, kept in ~/.atlas: the last version that started (which the
-// could-not-start window links to go back) and the last that couldn't (never installed on its
-// own again), and where a version's installer is published.
+// How launches went on this computer, kept in ~/.atlas.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

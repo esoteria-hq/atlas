@@ -1,8 +1,5 @@
 """A task whose run met the user's own Claude or ChatGPT plan at its usage limit waits for the
-plan to reset (`plan-limit`): tried again at the reset the plan named, a minute past it at most so
-the work it held back doesn't all start in one second; when the plan named none, a minute and
-doubling to ten, as work waits out a busy model; and never paused, a week's limit included,
-since the limit passes by itself."""
+plan to reset (`plan-limit`), never paused."""
 
 import sqlite3
 from collections.abc import Callable
@@ -26,8 +23,6 @@ def _met(
     resets_at: float | None,
     jitter: Callable[[], float] = lambda: 1.0,
 ) -> bool:
-    """The running task met the plan's limit at `now`: True when it waits for the reset, left as
-    a run that yields for it leaves it."""
     waits = task_progress.wait_for_plan(database, task, now=now, resets_at=resets_at, jitter=jitter)
     if waits:
         yielded(database, task, MessageComplete("yielded", "", retry_after=now), None, now=now)
@@ -66,7 +61,6 @@ def test_work_whose_plan_named_no_reset_waits_a_minute_then_longer_up_to_ten() -
     with closing(connect()) as database:
         task = card_work(database)
         now = 1.0
-        # 1, 2, 4 and 8 minutes, then 10 each time.
         for tries in range(6):
             assert _met(database, task, now=now, resets_at=None)
             assert _ready_by(database, task, now + 599) == (tries < 4)
@@ -92,7 +86,6 @@ def test_a_weeks_limit_is_waited_out_and_never_pauses_the_work() -> None:
         assert _ready_by(database, task, WEEK + 60)
         task = _claimed(database, task, WEEK + 60)
 
-        # Still at a limit a week on (the next window's): it waits again, never paused as stuck.
         assert _met(database, task, now=WEEK + 61, resets_at=WEEK + 3_600)
         found = tasks.find(database, task.id)
         assert found is not None and (found.status, found.wait_reason) == ("waiting", "plan-limit")

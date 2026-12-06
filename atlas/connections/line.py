@@ -1,6 +1,5 @@
 """What a provider's clients use of one connection, its `Line`: the account, where and as whom it
-is reached, and calls made with a fresh token, carried as the connection's kind of credential
-takes it (a sign-in's token, or a key the user pasted)."""
+is reached, and calls made with a fresh token."""
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
@@ -42,8 +41,7 @@ class Line(Protocol):
     async def call[T](self, request: Callable[[str], Awaitable[T]]) -> T: ...
 
     def presents(self, token: str) -> dict[str, str]:
-        """The headers carrying `token`, the one `call` gave, on a request to the provider: a
-        sign-in's as a Bearer, a key the user pasted as its connector presents one (Linear's
+        """A sign-in's token as a Bearer; a pasted key as its connector presents one (Linear's
         alone, Figma's in its own header)."""
         ...
 
@@ -52,8 +50,7 @@ class Line(Protocol):
     ) -> None: ...
 
     def at_once(self, most: int) -> asyncio.Semaphore:
-        """A hold on one of `most` places for the connection's requests in flight at once, shared
-        by every run in this process (Xero allows five an organisation)."""
+        """Shared by every run in this process (Xero allows five an organisation)."""
         ...
 
 

@@ -1,13 +1,11 @@
-"""Make a saved routine one of Atlas's own goals, as Atlas made them before routine runs got chat's
-tools: its scope still lists the tools it was saved with, which no run reads any more. Or make it
-an Open item's check: Atlas's own work, whose runs may ask."""
+"""Make a saved routine one of Atlas's own goals, as Atlas made them before routine runs got
+chat's tools: its scope still lists the tools it was saved with, which no run reads any more."""
 
 import json
 from contextlib import closing
 
 from atlas.store.db import connect
 
-# The run controls (by their old names) every goal listed when routines were narrowed to tools.
 _LISTED_CONTROLS = (
     "routine_schedule",
     "UpdateRoutineProgress",

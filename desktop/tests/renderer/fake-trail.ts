@@ -1,6 +1,5 @@
-// A fake of the Trail behind the sources: records dated from the fake's now, served live first and
-// then newest first, `pageSize` at a time, with the whole Trail's counts, today's and the month's; `unreadable`
-// names the stores it says it couldn't read.
+// A fake of the Trail behind the sources: records dated from the fake's now, live first then newest
+// first.
 import type { AtlasSources } from "../../src/renderer/api/sources";
 import type { MonthBy, TrailPage, TrailRecord } from "../../src/renderer/api/trail";
 import { dayKeyOf } from "../../src/renderer/lib/time";
@@ -56,7 +55,6 @@ export class FakeTrail {
     };
   }
 
-  /** The whole Trail's actions in the user's name this month, by say-so, whatever the page. */
   private month(): MonthBy[] {
     const first = new Date(this.now.getFullYear(), this.now.getMonth(), 1).getTime();
     const month = new Map<string, MonthBy>();

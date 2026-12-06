@@ -1,5 +1,4 @@
-// Starting a session from outside the Session page: Home's ask box and ⌘K's "Ask Atlas" open it;
-// a background ask (Find a time, Send the link, check-ins, a promise) starts one beside it.
+// Starting a session from outside the Session page: Home's ask box, ⌘K and background asks.
 import { useDayAsk } from "../../api/starters";
 import type { OnScreen } from "../../../contract/generated";
 import { type EngineClient, reason } from "../../api";
@@ -32,19 +31,14 @@ export function startSession(
   return true;
 }
 
-/** How starting a session with files went. */
 export type StartedWithFiles =
   | { kind: "started" }
-  /** Nothing was asked; the files and words stay on the box, with why when there is one to show
-   * there (a toast says it when Atlas can't be reached). */
+  /** Nothing was asked; the files and words stay on the box, with why when there is one to show. */
   | { kind: "kept"; why: string | null }
-  /** The user opened another chat while the files went: they went to the new session, which the
-   * words never follow into the chat now open. */
+  /** The user opened another chat meanwhile: the files went to the new chat, the words didn't. */
   | { kind: "elsewhere" };
 
-/** `startSession` with files on the message: they go to Atlas first, into the new session, and the
- * words go with them, as the chat's box sends a new chat's first message. The page stays where it
- * is until the words go. */
+/** `startSession` with files: they go first, into the new session, then the words with them. */
 export async function startSessionWithFiles(
   chat: Chat,
   navigator: Navigator,
@@ -66,8 +60,6 @@ export async function startSessionWithFiles(
   return { kind: "started" };
 }
 
-/** A question printed for the user to say or click ("What did you do today?"): either way it asks
- * Atlas in a new chat. A question never opens a page; only a page's name does (ESO-159). */
 export function useAskPhrase(words: string) {
   const { chat } = useChatStores();
   const navigator = useNavigator();
@@ -79,8 +71,6 @@ export function useAskPhrase(words: string) {
   };
 }
 
-/** Home's door line and an empty Needs you's phrase: the first of the day's starters, else "What
- * did you do today?", asked in a new chat; a starter's pick reported as clicked or said. */
 export function useDayPhrase() {
   const day = useDayAsk();
   const phrase = useAskPhrase(day.words);
@@ -97,13 +87,10 @@ export function useDayPhrase() {
   };
 }
 
-/** The same background ask pressed again this soon is the same press. */
 const ASKED_AGAIN_MS = 5_000;
 
-/** Asks Atlas `text` in a chat of its own without leaving the page (Find a time's offer, Send the
- * link, a check-in, Ask Atlas to do it): the chat the rep has open stays open and untouched, what
- * Atlas drafts comes back as a card on Approvals, and `said` tells the rep so. False, with a toast
- * and nothing sent, while Atlas can't be reached; a refusal after that is said in a toast. */
+/** Asks in a chat of its own without leaving the page; false, with a toast and nothing sent, while
+ * Atlas can't be reached. */
 export function askInBackground(
   { engine, sessions }: Background,
   text: string,
@@ -113,9 +100,6 @@ export function askInBackground(
     toast("Atlas hasn't answered yet, so it can't do this yet. Try again when it's back.");
     return false;
   }
-  // One ask, however often it is pressed: its chat and its message go under the ask's request
-  // key, so a second press, or one after a lost answer, is answered as the first, never a second
-  // chat drafting the same thing.
   engine
     .command(
       "ask in background",
@@ -134,13 +118,11 @@ export function askInBackground(
   return true;
 }
 
-/** What a background ask goes through: the engine itself, and the rail's chats to show it in. */
 export interface Background {
   engine: EngineClient;
   sessions: SessionList;
 }
 
-/** The main window's way to ask in the background, for `askInBackground`. */
 export function useBackground(): Background {
   return { engine: useEngine(), sessions: useChatStores().sessions };
 }

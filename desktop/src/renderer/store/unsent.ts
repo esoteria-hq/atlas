@@ -1,7 +1,4 @@
-// Unsent text and attachment copies survive both navigation and desktop update restarts. Words
-// show at once and reach the disk once typing pauses (SAVE_PAUSE_MS a box), or sooner when the box
-// is left, the window hides or closes, or the words are sent. A deleted chat's draft goes with it,
-// and every draft goes at Sign out or when this computer is signed out elsewhere.
+// Unsent words and attachments, kept on disk across navigation and update restarts.
 import { map } from "nanostores";
 import type { DraftBridge, DraftFile } from "../../preload/drafts";
 import { keyedTimers } from "../lib/timers";
@@ -65,7 +62,6 @@ export function createUnsent(persistence?: DraftBridge): Unsent {
     if (text === undefined || !persistence) return;
     pauses.cancel(name);
     waiting.delete(name);
-    // Sent now, so saves reach main in the order typed; main writes them in that order.
     const saved = persistence.setText(name, text).then(
       (error) => remember("text:" + name, error),
       (error: unknown) =>
@@ -110,7 +106,6 @@ export function createUnsent(persistence?: DraftBridge): Unsent {
     setText(name, "");
     setFiles(name, []);
   };
-  /** Resolves once every save sent so far, and any sent while waiting, is done. */
   const saved = async () => {
     saveText();
     let tail: Promise<void>;
@@ -162,7 +157,6 @@ export function createUnsent(persistence?: DraftBridge): Unsent {
   return unsent;
 }
 
-/** The main window's unsent drafts, which Sign out forgets. */
 let current: Unsent | null = null;
 
 /** Forgets every unsent draft the window keeps, words and files, on screen and on disk: what the
@@ -171,7 +165,7 @@ export async function forgetUnsent(): Promise<void> {
   await current?.clear();
 }
 
-/** Saves the words still waiting whenever the rep leaves a box, the window hides or it closes;
+/** Saves the words still waiting whenever the user leaves a box, the window hides or it closes;
  * returns the unsubscribe, which saves them too. */
 export function saveTextOnLeave(unsent: Unsent): () => void {
   const save = () => unsent.saveText();

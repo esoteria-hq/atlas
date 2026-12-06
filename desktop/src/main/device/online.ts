@@ -5,7 +5,6 @@
 /** How often the network is read; a read is a flag, so it costs nothing. */
 export const ONLINE_EVERY_MS = 5_000;
 
-/** Reads the network every ONLINE_EVERY_MS; `cameBack` hears each time it is up after being down. */
 export function watchOnline(ports: { isOnline(): boolean; cameBack(): void }): { stop(): void } {
   let was = ports.isOnline();
   const timer = setInterval(() => {

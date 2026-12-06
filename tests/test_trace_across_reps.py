@@ -1,5 +1,5 @@
-"""`atlas trace` across the server's profiles, as an Admin runs it: every rep's runs read in place
-and never changed, one rep's, failures alone, a timeline of an evening, and an export."""
+"""`atlas trace` across the server's profiles, as an Admin runs it: every user's runs read in
+place and never changed."""
 
 import json
 import os
@@ -17,13 +17,11 @@ from atlas.store.sessions import create_session
 from atlas.store.usage import Usage
 from tests.trace_command_cases import atlas
 
-# 2026-10-09 15:00 UTC, and an hour after.
 AT = 1_791_558_000.0
 LATER = AT + 3_600
 
 
 def _profile(root: Path, name: str, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Connection:
-    """A profile's database at `root/<name>/.atlas/atlas.db`, as the server lays them out."""
     monkeypatch.setenv("ATLAS_HOME", str(root / name / ".atlas"))
     return connect()
 

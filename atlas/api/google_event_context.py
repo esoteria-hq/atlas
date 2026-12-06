@@ -70,8 +70,6 @@ async def read(
         raise Gone("the Google item is outside what the binding watches, or the binding changed")
     authorize()
     current = await google_current.snapshot(reach, accepted.product, resource, item)
-    # A document is read again with its open comments, as a comment may be the change that woke
-    # Atlas (ESO-243).
     if accepted.product == "drive" and (
         comments := await drive_comments.open_now(reach, item, current)
     ):

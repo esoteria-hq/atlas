@@ -131,7 +131,6 @@ class VisualTarget:
                 else [0, rect[1], rect[2], rect[3]]
             )
             facts["box"] = [value - box[index % 2] for index, value in enumerate(box)]
-            # Translation belongs to the intended thumb motion; scale/rotation stay fixed.
             matrix = await visual_call(
                 session,
                 self.backend_node_id,

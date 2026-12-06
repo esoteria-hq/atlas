@@ -1,10 +1,5 @@
-// The user's Auto Review rules as Settings → Auto-review shows them (`auto_review.read`; Auto
-// Review itself is always on), and each change the user makes there (`auto_review.add_rule`,
-// `edit_rule`, `remove_rule`): each answers both lists as the engine now keeps them, which
-// replace what the window holds. An "Add rule?" card pressed in a chat changes them too, and so do
-// an expired card's Always allow next time and a draft's Allow these recipients once its Send went:
-// the lists are read again once it went or saved, so an open Settings shows the rule at once (a
-// closed one reads them on opening).
+// The user's Auto Review rules as Settings → Auto-review shows them, and each change the user makes
+// there.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { AutoReviewSettings, RpcMethods } from "../../contract/generated";
@@ -48,7 +43,6 @@ export function useAutoReviewChange() {
   const queries = useQueryClient();
   return async <M extends AutoReviewChange>(method: M, params: RpcMethods[M]["params"]) => {
     const settings = await engine.once(method, params);
-    // Done before, its answer gone: every page reads again (`onLanded`).
     if (settings instanceof AlreadyDone) return;
     queries.setQueryData<AutoReviewSettings>(AUTO_REVIEW_KEY, settings);
   };

@@ -14,7 +14,6 @@ import {
 import { micNeeded } from "../../src/shared/meeting-words";
 import { standIn, standInsReady } from "./windows-stand-in";
 
-/** What a recording refused for the microphone says, on this computer. */
 const MIC = micNeeded(process.platform);
 
 const WINDOWS = process.platform === "win32";

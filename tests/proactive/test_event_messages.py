@@ -11,7 +11,6 @@ from atlas.proactive import event_messages
 from atlas.store import observations
 
 KOLKATA = ZoneInfo("Asia/Kolkata")
-# 2026-10-09 15:00 UTC: 20:30 in Kolkata.
 AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 CHANGE = observations.Observation(
     "slack.thread",
@@ -94,7 +93,6 @@ def test_a_wake_ups_heading_names_the_change_until_atlas_writes_one() -> None:
 
     assert heading("mail.changed") == "New mail in Gmail"
     assert heading("slack.thread") == "A Slack conversation moved"
-    # The change as Linear's webhook stores it: the issue read when it arrived.
     issue = {"identifier": "ENG-42", "title": "Pilot pricing", "id": "u1"}
     assert (
         heading("linear.issue", current_issue={"issue": issue})

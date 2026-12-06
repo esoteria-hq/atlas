@@ -24,8 +24,6 @@ async def publish_named(context: ToolContext, answer: str) -> None:
     digest = task_digest(task.id)
     moved = home_moves.moved_folders(context.database)
     for path in media_paths(answer, task_digest=digest, folder=folder, moved_folders=moved):
-        # A name retyped but for case and separators is the one file it fits, as the desktop's
-        # card shows it (session-files.ts, namedFile).
         if path not in published and loose.count(loose_name(path)) != 1:
             await dispatch(
                 "PublishFile",

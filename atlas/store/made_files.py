@@ -1,5 +1,5 @@
-"""The files Atlas made in the rep's accounts, so that editing one it made, while only the rep can
-see it, needs no approval card."""
+"""The files Atlas made in the user's accounts, so that editing one it made, while only the user
+can see it, needs no approval card."""
 
 import sqlite3
 

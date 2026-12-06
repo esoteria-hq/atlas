@@ -1,7 +1,5 @@
 """The user's own Codex as Atlas talks to it: `codex app-server`, JSON-RPC 2.0 over its stdin and
-stdout, one JSON message a line. `Connection` asks it (`request`), tells it (`notify`), answers the
-requests it makes of Atlas (`answer`, `refuse`) and hands over every other message in order
-(`next`). Tests stand in for the program with `use_server`
+stdout, one JSON message a line
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import asyncio
@@ -20,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 # A line of Codex's can carry a whole turn's items; asyncio's own limit is 64 KiB.
 _LONGEST_LINE = 64 * 1024 * 1024
-# How long Codex gets to end once asked, before it is killed.
 _CLOSING_SECONDS = 3.0
 # JSON-RPC's code for a method the other side doesn't answer.
 NOT_ANSWERED = -32601
@@ -72,7 +69,6 @@ class _Process:
         process = self._process
         if process.stdin is not None and not process.stdin.is_closing():
             process.stdin.close()
-        # Nothing of the thread is kept (`ephemeral`), so it ends at once, its turn with it.
         with suppress(ProcessLookupError):
             process.terminate()
         try:
@@ -96,7 +92,6 @@ async def _program(argv: list[str], env: dict[str, str], cwd: Path) -> AppServer
     return _Process(process)
 
 
-# How each Codex is started; only tests set another (`use_server`).
 _start: list[Start] = [_program]
 
 
@@ -106,8 +101,8 @@ def use_server(start: Start | None) -> None:
 
 
 async def start(argv: list[str], env: dict[str, str], cwd: Path) -> AppServer:
-    """Codex started as `argv` with only `env` and in `cwd`. Raises OSError when the program
-    can't be started."""
+    """Codex started as `argv` with only `env` and in `cwd`. Raises OSError when the program can't
+    be started."""
     return await _start[0](argv, env, cwd)
 
 

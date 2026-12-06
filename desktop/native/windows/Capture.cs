@@ -1,9 +1,6 @@
 // `capture` on Windows (old Atlas packages/capture/native-win/Program.cs Windows, Selection,
-// Screenshot): the foreground window's app, title and, in a browser, its address through UI
-// Automation; the highlighted text through UI Automation, else in a browser a Ctrl+C round trip
-// that puts the whole clipboard back; and the window's own picture (PrintWindow, so the capsule
-// above it is never in it), longest edge at most 1400 px, JPEG. Never a picture or the highlight of
-// a password field or a blocked app or page.
+// Screenshot): the foreground window's app, title, address, highlighted text and own picture
+// (PrintWindow, so the capsule above it is never in it); never of a password field or a blocked app or page.
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Text.Json.Nodes;
@@ -149,7 +146,6 @@ internal static class Capture
         return read.Wait(2_000) ? read.Result : null;
     }
 
-    /// The window drawn by itself, cropped to its frame, scaled to fit 1400 px; null on failure.
     private static string? Picture(IntPtr window, Win32.RECT frame)
     {
         try
@@ -167,11 +163,9 @@ internal static class Capture
     }
 }
 
-/// The Ctrl+C round trip a browser needs (its web content gives UI Automation no selection, old
-/// Atlas ADR-760): every clipboard format kept, Ctrl+C, up to 400 ms for the clipboard to move, read,
-/// everything put back whether or not the read worked. An unmoved clipboard means nothing was
-/// highlighted. On an STA thread, as the
-/// clipboard requires.
+/// The Ctrl+C round trip a browser needs (its web content gives UI Automation no selection): every
+/// clipboard format kept, up to 400 ms for the clipboard to move, everything put back; an unmoved
+/// clipboard means nothing was highlighted. On an STA thread, as the clipboard requires.
 internal static class SelectionCopy
 {
     public static string CopySelection()

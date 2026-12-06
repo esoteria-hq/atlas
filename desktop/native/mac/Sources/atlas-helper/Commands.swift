@@ -2,11 +2,8 @@
 import Foundation
 
 enum Commands {
-    /// Commands that read or drive another app, which may be slow: they run off the main thread,
-    /// which delivers the key tap's events.
     private static let offMain = AppCommands.names.union(["window-text", "clock"])
 
-    /// Whether a request line is one of those.
     static func runsOffMain(_ line: String) -> Bool {
         let request = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]
         return (request?["cmd"] as? String).map(offMain.contains) ?? false

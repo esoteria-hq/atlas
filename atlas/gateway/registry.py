@@ -1,12 +1,4 @@
-"""The gateway registry: the profiles on the server, re-read whenever the file changes.
-
-profilectl writes each profile under `profiles`, with the hash of the shared key it was set up
-with before Devices (`token_sha256`) until that is retired, and optional route/profile/connection
-metadata under linear_events atomically; the route broker writes each profile's own routes and,
-behind the shared Gmail, Linear and GitHub doors, the accounts it verified (`shared_events`). It
-stores no provider credentials; Devices and the profiles' own tokens are in
-`atlas.gateway.accounts`.
-"""
+"""The gateway registry: the profiles on the server, re-read whenever the file changes."""
 
 import json
 import logging
@@ -174,7 +166,6 @@ class Registry:
 
 
 def _parse(text: str) -> tuple[frozenset[str], dict[str, str]]:
-    """The profiles' names, and each shared key's hash -> its profile."""
     document = json.loads(text)
     if not isinstance(document, dict):
         raise ValueError("not an object")
@@ -295,8 +286,6 @@ def _shared_doors(document: dict[str, Any]) -> _Doors:
 
 
 def _many(accounts: dict[str, Any]) -> dict[str, list[SharedTarget]]:
-    """A door's accounts that each reach several profiles (a Linear organization, a GitHub App
-    installation)."""
     result: dict[str, list[SharedTarget]] = {}
     for account, entries in accounts.items():
         if isinstance(entries, list):

@@ -1,7 +1,4 @@
-// Suggested for you on Routines: each suggestion is a row saying what Atlas found, the people or
-// companies its evidence names and its money (as an area page's Atlas noticed tile draws them), its
-// area and when it would run, with Add routine, Change it first and Not now in place. No card opens
-// and nothing is lit; "Add it" and "Not now" said act on the row the user is in.
+// Suggested for you on Routines.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RoutineSuggestion } from "../../src/renderer/api/routines";
@@ -69,8 +66,6 @@ const QUARTER: RoutineSuggestion = {
   next: at(12, 9),
 };
 
-/** A suggestion as the engine sends it: the instruction its Add saves, its cron and its first
- * run. */
 const WEEK_AHEAD: RoutineSuggestion = {
   id: "week-ahead",
   area: "operations",
@@ -97,7 +92,6 @@ it("Atlas's suggestions are rows saying what it found, who, its area and when it
   ).toBeVisible();
   for (const key of ["Add routine", "Change it first", "Not now"])
     expect(within(quarter).getByRole("button", { name: key })).toBeEnabled();
-  // No card opens and nothing on the page wears the light.
   expect(document.querySelectorAll(".dotlight")).toHaveLength(0);
   expect(screen.queryByRole("button", { name: "Close card" })).toBeNull();
 });
@@ -186,7 +180,6 @@ it("Change it first opens New routine on the suggestion's instruction, when it r
   );
   expect(within(sheet).getByRole("textbox", { name: "Routine name" })).toHaveValue("Week ahead");
   expect(within(sheet).getByText("Every Sunday at 6 pm")).toBeVisible();
-  // Atlas already knows what it suggested: nothing is read until the words change.
   expect(within(sheet).getByRole("button", { name: "Create routine" })).toBeEnabled();
   expect(routines.readings).toEqual([]);
   expect(routines.calls).toEqual([]);
@@ -240,7 +233,6 @@ it("one that switches on Atlas's own brief says when from its settings, and has 
 it("“Add it” said to the suggestion the user is in adds it after its Undo, in the row", async () => {
   const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE, QUARTER]);
   const { user, say } = await openRoutines(routines);
-  // Two rows and focus in neither: "it" names nothing.
   await screen.findByRole("article", { name: "Quarter-end chase" });
   expect(phrasesSaid("Add it")).toHaveLength(0);
   await user.click(within(suggestionOf("Quarter-end chase")).getByText(/four times/));

@@ -1,10 +1,4 @@
-// The time card in the sheet (FIX-SPEC-PILL P48), in the questions' place: a showing-lane card the
-// chat draws too, compact here. A lead line, then three or four times, best first: a dot (filled
-// when everyone is free, hollow when someone has a conflict; never the only channel, the reason
-// says it in words), the time in the user's zone, the other side's when it differs. Choosing one
-// (a click, or the key held and the time said) shows Offer by email, quiet, and Book last as the
-// main key. Both answer the question, so the engine's own rule decides what acts: whether Book is
-// itself the yes or brings the calendar card (ESO-106). The capsule adds no path of its own.
+// The time card in the sheet, in the questions' place: three or four times, best first.
 import { useState } from "react";
 import type { TimeOption } from "../../../shared/time-options";
 import { CloseKey, Invite } from "./sheet-parts";
@@ -44,8 +38,6 @@ export function TimeCard({ lead, options }: { lead: string; options: readonly Ti
           ))}
         </div>
       </div>
-      {/* One row (REVIEW-FINAL section 6): before a time is chosen, the invitation and the close
-          key; once one is, the close key, Offer by email and Book last. */}
       {chosen ? (
         <div className="sheet-foot sheet-foot-card">
           <span className="sheet-keys">

@@ -40,7 +40,6 @@ internal static class Typing
         return new JsonObject { ["ok"] = true };
     }
 
-    /// Ctrl and a letter, pressed and let go, as one batch.
     public static void SendChord(int modifier, char letter)
     {
         var inputs = new[] { Key(modifier, false), Key(letter, false), Key(letter, true), Key(modifier, true) };

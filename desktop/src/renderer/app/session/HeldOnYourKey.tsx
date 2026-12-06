@@ -1,7 +1,4 @@
-// How a reply that failed or waits on the user's own AI ends: in the words for what Settings ›
-// Model offers on this Atlas (`heldOn`), with a button that opens it. With nothing chosen, that is
-// the Claude subscription, the ChatGPT subscription or the user's own key; on a subscription that
-// can't run, the engine's words, which name it and what fixes it; on a plan, their key.
+// How a reply that failed or waits on the user's own AI ends: what Settings › Model offers.
 import { useQuery } from "@tanstack/react-query";
 import { heldOn } from "../../../shared/no-ai";
 import { useEngine } from "../../api/engine-context";
@@ -14,8 +11,6 @@ export function HeldOnYourKey({ error }: { error: string }) {
   const engine = useEngine();
   const navigator = useNavigator();
   const read = useQuery(modelKeyQuery(engine));
-  // Said once Settings › Model's read is in, line and button together, so neither changes or
-  // shows alone under the user's eyes.
   if (!read.data && read.fetchStatus === "fetching") return null;
   const on = read.data ? heldOn(read.data) : "key";
   const line =

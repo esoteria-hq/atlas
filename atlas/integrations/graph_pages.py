@@ -59,7 +59,6 @@ def sync_lost(response: httpx.Response) -> bool:
 
 
 def _code(response: httpx.Response) -> str:
-    """The error code Graph answered with; "" when none."""
     try:
         body: object = response.json()
     except ValueError:

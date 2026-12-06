@@ -1,12 +1,6 @@
 """What the Rolodex reading hands the memory upkeep: a lasting fact the user wrote themselves, in
 their own mail or Slack, as a "you said" line of the day's daily file with the message it came
-from (.scratch/atlas-memory/spec.md, The Rolodex: the hand-over). The reading never writes USER.md
-or MEMORY.md; the next upkeep pass reads the lines `handed_to_upkeep`, decides what each changes
-as it does for what the user says to Atlas, and marks them `taken_by_upkeep` once its learnings
-landed, so a pass that dies first reads them again and adds nothing twice.
-
-Only the user's own words count: `own_words_hold` tells whether the words are in the part of the
-message the user wrote, which the caller cuts from what it quotes or forwards.
+from.
 """
 
 import re
@@ -18,8 +12,7 @@ from atlas.memory.daily import Learned, Said, Status
 from atlas.memory.files import file_lock, snapshot_lock
 from atlas.memory.layout import RULES, Section
 
-# A line the reading handed over, before and after the upkeep took it: never the learning itself,
-# which the upkeep keeps as a line of its own.
+# A line the reading handed over, before and after the upkeep took it.
 HANDED: tuple[Status, ...] = ("handed_to_upkeep", "taken_by_upkeep")
 _SPACE = re.compile(r"\s+")
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
@@ -61,7 +54,6 @@ def taken(learnings: Sequence[Learned]) -> None:
 
 
 def _handed() -> list[Learned]:
-    """Every line the reading handed over, newest first."""
     return [each for each in daily.newest_first() if each.said.status in HANDED]
 
 

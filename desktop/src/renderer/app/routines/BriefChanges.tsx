@@ -1,8 +1,5 @@
-// The meeting briefs' settings on their rows under Atlas's own: the pre-meeting brief's Change when
-// (how long before, and which meetings get one) and the post-meeting brief's Change what (which
-// meetings get a write-up). A pick saves at once as the briefs' settings, which the built-ins'
-// words on Routines and the brief loop both read, so the row says the change once Atlas has it.
-// Nothing shows while the settings are read or couldn't be: never a choice at a guessed default.
+// The meeting briefs' Change when and Change what on their rows under Atlas's own, each pick saved
+// at once as the briefs' settings.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { ROUTINES_KEY, UPCOMING_KEY } from "../../api/routines";
@@ -35,7 +32,6 @@ const OUTSIDE = "Only meetings with someone outside your company";
 
 const isLead = (value: string): value is keyof typeof LEADS => value in LEADS;
 
-/** A choice saved as the briefs' settings, then the settings and the routines read again. */
 function useBriefChange() {
   const { configureBriefs } = useSources();
   const settings = useSettings().data;
@@ -61,7 +57,6 @@ function useBriefChange() {
   return { settings: configureBriefs ? settings : null, busy: offline || saving, save };
 }
 
-/** A Change key and its menu, which its key names. */
 function ChangeMenu({
   label,
   busy,
@@ -90,7 +85,6 @@ const Heading = ({ children }: { children: ReactNode }) => (
   <span className="block px-2.5 pt-1.5 pb-1 text-faint font-medium text-ink-3">{children}</span>
 );
 
-/** How long before a meeting its brief comes, and which meetings get one. */
 export function PreMeetingWhen() {
   const { settings, busy, save } = useBriefChange();
   if (!settings?.preLead || !settings.preMeetings) return null;
@@ -136,7 +130,6 @@ const lowerLead = (lead: keyof typeof LEADS) =>
     ? "the day before a first outside meeting, an hour before the rest"
     : LEADS[lead].charAt(0).toLowerCase() + LEADS[lead].slice(1) + " each meeting";
 
-/** Which meetings get a write-up once their recording's transcript is ready. */
 export function PostMeetingWhat() {
   const { settings, busy, save } = useBriefChange();
   if (!settings?.postMeetings) return null;

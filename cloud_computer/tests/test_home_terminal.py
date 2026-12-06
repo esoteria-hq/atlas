@@ -1,7 +1,6 @@
 """A command of a task that names its task folder starts there, with `HOME` the home folder every
 task shares, so it reads and changes another task's files; and every command of every task, a
-routine's and a Subagent's too, is signed in to the user's CLI logins. Spec:
-`.scratch/home-folder/spec.md` (Terminal)."""
+routine's and a Subagent's too, is signed in to the user's CLI logins."""
 
 import time
 from pathlib import Path

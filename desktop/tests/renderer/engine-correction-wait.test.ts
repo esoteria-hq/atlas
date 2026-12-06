@@ -76,8 +76,6 @@ it("reports a lost connection without automatically submitting the correction ag
 });
 
 it("gives up on a new message the engine never answers", async () => {
-  // Review of PR 109: every send had lost its time limit, so a stalled engine left a new
-  // message sending for ever.
   const outcome = client
     .request("prompt.submit", { session_id: "research", text: "Hello" })
     .catch((error: unknown) => error);

@@ -1,22 +1,5 @@
-// A connector's consent drawer (old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx
-// `ConsentSheet`, ConnectorsPanelsMail.tsx `SuitePanel`, ConnectorsPanelsApps.tsx's pasted key,
-// ConnectorsPanelParts.tsx, and ConnectorsData.ts's sign-in watch): before the rep connects, what it
-// is for, what Atlas reads there, does when the rep asks and always asks the rep first, and
-// that disconnecting stops the reading; then its own flow, a sign-in in the rep's browser (with
-// what to know before and on the provider's page, and for an app at the rep's own address that
-// address first, refused in Atlas's words when it won't do; given up after three minutes, or when
-// it comes back unconnected, said with the IT admin's link to copy; where only an admin may sign
-// in, a link to send them instead; for a sign-in by a code to type on the provider's page
-// (GitHub's), that code to copy and the page opened on the user's word, waited on until the code
-// runs out; on an Atlas that signs in through the user's own app with the
-// provider, that app saved first, or its token pasted where the provider's sign-in can't come back
-// to this Atlas; where Esoteria's desktop app signs in, Connect at once with the own app folded
-// away as an alternative; for one that also takes a key, the key folded under "Paste a key
-// instead", or in view where only an admin may sign in) or a key Atlas checks before it keeps it,
-// with a link to where the key is, then what the connector asks once the key is good (and, where
-// only the user's own app could sign in and none is saved, that app folded under the key). Manage
-// reuses the flow for a new key or another account. Nothing claims an outcome it didn't have: it is connected when Atlas
-// says so.
+// A connector's consent drawer: what it is for and what Atlas does there, then its sign-in or key.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx `ConsentSheet`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -55,11 +38,8 @@ import { TypedField } from "./TypedField";
 import { type LandedKey, usePastedKeys } from "./usePastedKeys";
 import { after } from "../../lib/timers";
 
-/** How long Atlas waits for a sign-in to land before it says it stopped waiting. */
 const SIGN_IN_WAIT_MS = 3 * 60_000;
 
-/** Once a connector connects, however it did: the toast, then every read that shows it again (the
- * connectors, the mail account, one connection whichever page made it, and the health line). */
 export function useLanded(onDone: () => void) {
   const queries = useQueryClient();
   return (said: string) => {
@@ -70,15 +50,11 @@ export function useLanded(onDone: () => void) {
   };
 }
 
-/** Where a sign-in stands: not started (or over), waiting on the user in their browser, or waiting
- * on them to type the code shown on the provider's page. */
 export type SignInStage =
   { kind: "idle" } | { kind: "inBrowser" } | { kind: "code"; code: SignInCode };
 
 const IDLE: SignInStage = { kind: "idle" };
 
-/** A sign-in in the user's browser, waited on for three minutes at most; one by a code, until the
- * code runs out. Closing the drawer stops the wait without a word: the user left it. */
 export function useSignInWait() {
   const [stage, setStage] = useState<SignInStage>(IDLE);
   const stop = useRef<AbortController | null>(null);
@@ -95,7 +71,6 @@ export function useSignInWait() {
     landed: (account: string | null) => void,
     failed: (gaveUp: boolean, error: unknown) => void,
   ) => {
-    // A second sign-in (a Connect card's Reopen) stops waiting on the first, unheard.
     const controller = new AbortController();
     const before = stop.current;
     stop.current = controller;
@@ -127,16 +102,13 @@ export function ConsentSheet({
   onStepLeft,
 }: {
   c: Connector;
-  /** It connected. */
   onDone: () => void;
   onClose: () => void;
-  /** Its key connected with a step left to show here, before Done. */
   onStepLeft: () => void;
 }) {
   const offline = useOffline();
   const landed = useLanded(onDone);
   const verb = needsYou(c) ? "Reconnect" : "Connect";
-  // A first Google or Microsoft connection signs in as the email the user signed in to Atlas with.
   const account = useAccountView().data;
   const as = needsYou(c) ? undefined : loginHint({ connector: c.connector ?? c.id, account });
   const facts: Fact[] = [
@@ -172,9 +144,6 @@ export function ConsentSheet({
   );
 }
 
-/** A connector's own flow: a sign-in in the rep's browser (with the key it takes instead, for one
- * that takes either), or the keys it takes. While Atlas hasn't
- * answered it is held, not dropped: a key half typed stays. */
 export function ConnectFlow({
   c,
   how,
@@ -185,9 +154,7 @@ export function ConnectFlow({
   c: Connector;
   how: HowItConnects;
   onDone: (said: string) => void;
-  /** The account a sign-in tells its provider to sign in as (`loginHint`). */
   as?: string;
-  /** A key connected with a step left to show, before Done. */
   onStepLeft?: () => void;
 }) {
   const offline = useOffline();
@@ -232,7 +199,6 @@ export function ConnectFlow({
   );
 }
 
-/** The sign-in's own two sentences: what it lets Atlas read, and what it can never do. */
 function SignInWords({ reads, never }: { reads?: string | null; never?: string | null }) {
   return (
     <>
@@ -294,7 +260,6 @@ function SignIn({
       (signal, shown) => sources.signInTo(c.id, signal, answers, as, shown),
       (account) => onDone(account ? `Connected as ${account}.` : "Connected."),
       (gaveUp, error) => {
-        // Read again: a sign-in that came back unconnected is said from the tiles' read.
         void queries.invalidateQueries({ queryKey: CONNECTORS_KEY });
         if (gaveUp)
           toast(
@@ -364,8 +329,6 @@ function SignIn({
   );
 }
 
-/** A link for the rep's admin, who opens it to sign in for them: the connection lands in the
- * rep's Atlas. Said with until when it works, to copy. */
 function SendToAdmin({ c }: { c: Connector }) {
   const sources = useSources();
   const [link, setLink] = useState<AdminLink | null>(null);
@@ -422,10 +385,6 @@ function SendToAdmin({ c }: { c: Connector }) {
   );
 }
 
-/** Keys the rep pastes from the connector, checked by Atlas before it keeps them; a refusal stays
- * in the drawer in the connector's own words, with the keys still there to fix. Once a key is good,
- * what the connector asks next is asked here before the drawer closes; left unanswered, the
- * connection stands and Manage asks it again. */
 function PastedKey({
   c,
   how,
@@ -519,9 +478,6 @@ function PastedKey({
   );
 }
 
-/** A drawer closed after its key connected but before its answers were saved: the connectors and
- * the health line are read again, so the new connection shows. Call what it returns once they are
- * saved. */
 function useReadAgainIfLeft(landed: LandedKey | null): () => void {
   const queries = useQueryClient();
   const saved = useRef(false);

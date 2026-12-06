@@ -1,7 +1,5 @@
 """`SearchPublishedFiles`: the files Atlas published for the user in any chat or routine run, found
-by name. A published file lasts for good and is reached by its published id, which every file tool
-and `CopyToCloudComputer` take; any file in the cloud computer's home folder, `~`, is opened by
-its path without it."""
+by name."""
 
 import json
 from datetime import UTC, datetime

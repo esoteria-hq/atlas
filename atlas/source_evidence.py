@@ -109,7 +109,6 @@ def tool_result(
     return wrapped
 
 
-# Recent results as wrapped, oldest first, up to `_KEEP_CHARS` characters of results and wrappings.
 _wrapped: OrderedDict[tuple[object, ...], str] = OrderedDict()
 _kept_chars = 0
 _KEEP_CHARS = 16_000_000

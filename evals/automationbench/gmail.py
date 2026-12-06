@@ -75,8 +75,6 @@ class Gmail:
 
 
 def _message(flat: Json, shape: str, only: list[str] | None) -> Json:
-    """AutomationBench's flat email as Gmail's message resource in `shape` (full, metadata or
-    minimal)."""
     sent_at = int(flat.get("internal_date") or flat.get("date") or 0)
     sender = str(flat.get("from") or "")
     if name := flat.get("from_name"):

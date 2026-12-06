@@ -1,7 +1,5 @@
-"""Imported skills follow the shared import rules (`import_rules.json`, spec
-`.scratch/skills-upgrade/spec.md`), each imported plugin skill is a connector skill of
-a connector Atlas has, and the eleven campaign-pinned packages stay byte-identical, since any
-change to them re-plans live campaigns."""
+"""Imported skills follow the shared import rules (`import_rules.json`), and the campaign-pinned
+packages stay byte-identical."""
 
 import hashlib
 import json
@@ -116,7 +114,6 @@ SITE_GUIDES = {
     "site-zillow",
 }
 
-# The imported selling and finance skills, `lifecycle-email` being the customer-outreach one.
 SELLING_AND_FINANCE = {
     "business-finance",
     "advertising-campaigns",
@@ -127,17 +124,8 @@ SELLING_AND_FINANCE = {
     "lifecycle-email",
 }
 
-# The campaign packages on main at the rebase, preserved byte for byte by this import;
-# lead-qualification's changed on purpose when leadsworth's text replaced it (template ticket 2),
-# nine more when template skills were merged into them (template ticket 3), and ten when the
-# tool names in them were rewritten to the names now (harness v2 ticket 13); cold-outreach's and
-# seller-context's changed again when first-touch-drafts folded into cold-outreach and
-# seller-context's description said what it is for (2026-11-03 verification, issue 64), and
-# warm-outreach's when an Open item came to be closed, never resolved
-# (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md), and nine when their
-# descriptions came to say when to load them (evals/skill_picking), and ten when their
-# SOURCE.json and CHANGES.md kept only neutral facts before the repository went public. A running
-# campaign notices a changed version through `campaign_skills.unchanged`.
+# warm-outreach's version changed when an Open item came to be closed, never resolved
+# (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md).
 PINNED_VERSIONS = {
     "account-research": "c57435e8c2aee197569e6d64d9c2b1d44a6407f2cda41aea81a0817fb8529f4f",
     "campaign": "2d5e997230df7cc9c3d8bb03a232cba44744418c4aebcc33c0bd4c331ae31783",
@@ -153,7 +141,6 @@ PINNED_VERSIONS = {
 }
 
 
-# The plugin skills for Notion (plugin 404-notion-workspace) and Slack (674-slack).
 NOTION_PLUGIN = {
     "notion-create-database-row",
     "notion-create-page",
@@ -204,7 +191,6 @@ def test_every_imported_package_loads_and_follows_the_import_rules() -> None:
 
 
 def _plugins() -> dict[str, str]:
-    """Each bundled plugin skill with the plugin it came from."""
     return {
         s.name: entry["plugin"]
         for s in _imported()
@@ -221,12 +207,10 @@ def test_every_plugin_skill_is_a_connector_skill_of_a_connector_atlas_has() -> N
     assert set(plugins) >= NOTION_PLUGIN | SLACK_PLUGIN
     assert {plugins[name] for name in NOTION_PLUGIN} == {"404-notion-workspace"}
     assert {plugins[name] for name in SLACK_PLUGIN} == {"674-slack"}
-    # The table lists exactly the plugin packages, each with a connector Atlas has.
     assert set(table) == set(plugins)
     assert {table[name] for name in NOTION_PLUGIN} == {"notion"}
     assert {table[name] for name in SLACK_PLUGIN} == {"slack"}
     assert set(table.values()) <= known
-    # A plugin's skills all come with one connector.
     connectors: dict[str, set[str]] = {}
     for name, plugin in plugins.items():
         connectors.setdefault(plugin, set()).add(table[name])
@@ -240,7 +224,6 @@ def test_every_skill_of_a_built_connectors_plugin_is_imported_as_captured() -> N
         for plugin, record in capture["plugins"].items()
         for skill, files in record["skills"].items()
     }
-    # A file left out (`not_copied`, over the skill scan's size) is still recorded with its hash.
     imported = {
         (entry["plugin"], entry["skill"]): (
             s.name,
@@ -255,7 +238,6 @@ def test_every_skill_of_a_built_connectors_plugin_is_imported_as_captured() -> N
 
     assert sorted(set(expected) - set(imported)) == []
     assert sorted(set(imported) - set(expected)) == []
-    # Each records exactly the source files and hashes, and comes with the plugin's connector.
     assert {key: imported[key][1] for key in imported} == {key: expected[key] for key in imported}
     assert {key: table.get(imported[key][0]) for key in imported} == {
         key: capture["plugins"][key[0]]["connector"] for key in imported
@@ -276,7 +258,6 @@ def test_every_site_guide_runs_its_page_scripts_with_browser_run_code() -> None:
         for s in guides
         for line in (s.directory / "SKILL.md").read_text().splitlines()
     ]
-    # A line that is only a script sits in a reference block below a step naming the tool.
     steps = [
         (name, line)
         for name, line in lines
@@ -285,8 +266,8 @@ def test_every_site_guide_runs_its_page_scripts_with_browser_run_code() -> None:
 
     assert len(guides) == len(SITE_GUIDES)
     assert len(steps) >= 10
-    # browser_run_code runs them (docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md);
-    # in-page JavaScript, which it refuses, stays out of them.
+    # browser_run_code refuses in-page JavaScript
+    # (docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md).
     assert [
         s.name for s in guides for _, said in markers(s.directory) if said == "running page scripts"
     ] == []
@@ -297,7 +278,6 @@ def test_the_missing_capabilities_are_one_fixed_list() -> None:
     where: dict[str, list[str]] = {capability: [] for capability in rules()["capabilities"]}
     for skill in _imported():
         for _, capability in markers(skill.directory):
-            # A line naming what Atlas has is a problem the import rules' test fails on.
             if not has_capability(capability):
                 where.setdefault(capability, []).append(skill.name)
 
@@ -307,15 +287,12 @@ def test_the_missing_capabilities_are_one_fixed_list() -> None:
     assert set(where) == set(rules()["capabilities"])
 
 
-# What the mapping table names for the imported canvas tools and kit, now that Atlas has its own.
 CANVAS_TOOLS = (
     "WriteCanvas, EditCanvas, ReadCanvas and ListCanvases, and the atlas/canvas kit "
     "(useCanvasTheme, CanvasTheme)"
 )
 
 
-# Mapping entries a test supplies, so its names are its own: an old tool, an old link scheme, an
-# old folder and an old phrase, each with the Atlas route it names.
 OLD_NAMES = [
     {"imported": "list.write", "atlas": "TodoWrite", "names": ["list.write"]},
     {"imported": "ListOldTools", "atlas": "GetDynamicTools", "names": ["ListOldTools"]},
@@ -384,7 +361,6 @@ def test_a_package_breaking_the_rules_is_caught(
 def test_a_kit_name_joined_to_the_next_word_is_caught_and_a_missing_kit_stays_only_marked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A made-up kit: its names, and its live pages, which Atlas lacks.
     kit = {"imported": "the Acme kit", "atlas": CANVAS_TOOLS, "names": ["Acme", "AcmeTheme"]}
     live = {
         "imported": "Acme's live pages",
@@ -421,7 +397,6 @@ def test_a_kit_name_joined_to_the_next_word_is_caught_and_a_missing_kit_stays_on
         "SKILL.md: names 'acme/canvas' with no can't-do line for 'the live page kit'",
     ]
 
-    # The live page kit is still missing: marked, its name stays.
     marked = "Atlas can't do this step yet: the live page kit\nImport from acme/canvas.\n"
     (folder / "SKILL.md").write_text("---\nname: kit\ndescription: A page\n---\n" + marked)
 
@@ -469,8 +444,6 @@ def test_a_file_link_resolves_beside_its_file_past_an_anchor_or_in_a_skill_it_na
 def _plugin_package(
     root: Path, name: str, skill: str, body: str, files: dict[str, str], sha256: dict[str, str]
 ) -> Path:
-    """A plugin package in `root`: SKILL.md with `body`, the other `files` as given, and a
-    SOURCE.json recording `sha256` as its source's hashes."""
     folder = root / name
     folder.mkdir()
     (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: A process\n---\n{body}")
@@ -574,13 +547,10 @@ def test_the_selling_and_finance_skills_replace_atlas_own() -> None:
     assert source["sources"][0]["skill"] == "customer-outreach"
     assert "# Customer Outreach" in lifecycle
     assert "List membership alone is not consent." in lifecycle
-    # The pinned cold-outreach still points at lifecycle-email by name, and that name resolves.
     cold = (bundled["cold-outreach"].directory / "SKILL.md").read_text()
     assert "lifecycle-email for a requested nurture/customer sequence" in cold
 
 
-# The plugin skills for Glean, Mailgun, Figma, Ramp, Stripe and Firecrawl: how many each
-# plugin brings and the connector that lists them.
 SECOND_BATCH = {
     "734-glean": ("glean", 19),
     "58732520-glean-dev-docs": ("glean", 1),
@@ -604,7 +574,6 @@ def test_the_second_batch_of_plugin_skills_comes_with_their_connectors() -> None
     assert found == {
         plugin: ({connector}, count) for plugin, (connector, count) in SECOND_BATCH.items()
     }
-    # Ramp's plugin is MIT, which its packages name and the notices carry.
     ramp = json.loads((paths.bundled_skills_dir() / "ramp-book-flight" / "SOURCE.json").read_text())
     assert ramp["sources"][0]["licence"] == "MIT"
     assert ramp["licence"].startswith("MIT, Copyright (c) 2026 Ramp Business Corporation")
@@ -615,7 +584,6 @@ def _template_manifest() -> list[dict[str, Any]]:
 
 
 def _template_entries() -> list[tuple[str, dict[str, Any]]]:
-    """Each bundled package's template sources: the skill it is, or a skill merged into it."""
     return [
         (s.name, entry)
         for s in _imported()
@@ -625,13 +593,10 @@ def _template_entries() -> list[tuple[str, dict[str, Any]]]:
 
 
 def _template_sources() -> dict[str, dict[str, Any]]:
-    """Each bundled Template skill with its template source; a skill merged into another
-    package (`merged`) doesn't make that package a Template skill."""
     return {name: entry for name, entry in _template_entries() if not entry.get("merged")}
 
 
 def _targets(into: str | list[str] | None) -> set[str | None]:
-    """The packages a merge went into: one name, or a list for a skill split between two."""
     return set(into) if isinstance(into, list) else {into}
 
 
@@ -641,10 +606,6 @@ def test_the_template_skills_are_imported_as_decided() -> None:
     bundled = {s.name for s in _bundled()}
     landed = {e["name"]: (e["template"], e["skill"]) for e in decided if e["outcome"] == "import"}
 
-    # Every skill of the 88 templates in scope has one outcome (spec.md, Solution; import-bot's
-    # three memory skills wait for the memory import). Coding agents ticket 15 brought in the
-    # Engineering and Product bots' skills and the Nightly Audit Engineer's routine, and merged
-    # QA bot's post-merge routine.
     assert Counter(e["outcome"] for e in decided) == {
         "import": 237,
         "merge": 73,
@@ -652,10 +613,7 @@ def test_the_template_skills_are_imported_as_decided() -> None:
         "leave": 124,
     }
     assert sorted(set(landed) - bundled) == []
-    # Exactly the decided imports ship, so nothing waiting or left out does.
     assert {name: (e["template"], e["skill"]) for name, e in sources.items()} == landed
-    # Each merge is recorded in the package it went into (or each of them, when `into` lists
-    # several), and nothing else is merged.
     merges = {
         (e["template"], e["skill"]): _targets(e["into"]) for e in decided if e["outcome"] == "merge"
     }
@@ -675,7 +633,6 @@ def test_template_skills_replace_nine_atlas_skills() -> None:
         name: json.loads((bundled[name].directory / "SOURCE.json").read_text()).get("replaces")
         for name in REPLACED_BY_TEMPLATE.values()
     } == {new: [old] for old, new in REPLACED_BY_TEMPLATE.items()}
-    # lead-qualification keeps its name, which campaigns select it by, with leadsworth's text.
     qualification = bundled["lead-qualification"].directory
     assert (sources["lead-qualification"]["template"], sources["lead-qualification"]["skill"]) == (
         "leadsworth",
@@ -683,7 +640,6 @@ def test_template_skills_replace_nine_atlas_skills() -> None:
     )
     assert "A is worth a same-day reply" in (qualification / "SKILL.md").read_text()
     assert sorted(path.name for path in qualification.iterdir()) == ["SKILL.md", "SOURCE.json"]
-    # No bundled skill sends the model to a removed one ("the <name> skill", "the `<name>` skill").
     named = [
         (skill.name, old)
         for skill in bundled.values()
@@ -739,7 +695,6 @@ def test_a_template_package_without_its_template_or_category_is_caught(tmp_path:
 
 
 def test_an_over_budget_list_cuts_first_every_template_skill_and_connector_skill() -> None:
-    # `instruction_parts.skill_list` keeps every other skill's description whole the longest.
     assert cut_first() == frozenset(template_skills()) | frozenset(connector_skills())
     assert {"account-tiering", "notion-tasks-build"} <= cut_first()
     assert (

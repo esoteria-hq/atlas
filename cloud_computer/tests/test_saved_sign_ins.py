@@ -99,7 +99,6 @@ def test_saved_sign_ins_outlast_a_restart_and_only_the_service_user_can_write_th
 
     assert "Cookie: signed in as Dana" in later and "Token: signed in as Dana" in later, later
     store = data_dir / "sign-ins"
-    # The service's user alone reads and writes the store: no command does.
     assert stat.S_IMODE(store.stat().st_mode) == 0o700
     assert {stat.S_IMODE(file.stat().st_mode) for file in store.iterdir()} == {0o600}
 
@@ -124,13 +123,11 @@ def test_a_browser_that_missed_a_newer_sign_in_never_signs_the_other_tasks_out(
     _open(service, "fresh", f"{pages}/saved-sign-in.html?sign-out")
     _open(service, "fresh", f"{pages}/saved-sign-in.html?sign-in")
 
-    # The stale browser still holds the first session, which the site now ends.
     _open(service, "stale", f"{pages}/saved-sign-in.html?sign-out")
     later = _open(service, "later", f"{pages}/saved-sign-in.html")
     stale = _open(service, "stale", f"{pages}/saved-sign-in.html")
 
     assert "Cookie: signed in as Dana" in later and "Token: signed in as Dana" in later, later
-    # And the stale browser takes the newer sign-in.
     assert "Cookie: signed in as Dana" in stale and "Token: signed in as Dana" in stale, stale
 
 
@@ -140,7 +137,6 @@ def test_a_site_first_opened_in_a_later_tab_starts_with_the_saved_local_storage(
     other_site = pages.replace("127.0.0.1", "localhost")
     with service_on(data_dir, give_up_after=25) as service:
         _open(service, "first", f"{pages}/saved-sign-in.html?sign-in")
-        # Its next start reopens a page of another site in its first tab.
         _open(service, "first", f"{other_site}/saved-sign-in.html")
     with service_on(data_dir, give_up_after=25) as service:
         _open(service, "second", f"{pages}/saved-sign-in.html?sign-out")
@@ -158,8 +154,6 @@ def test_a_site_first_opened_in_a_later_tab_starts_with_the_saved_local_storage(
 def _read_local_storage_after(
     monkeypatch: pytest.MonkeyPatch, delay: Callable[[], Awaitable[object]]
 ) -> None:
-    """Each read of a page's local storage for writing back waits on `delay` first, as on a
-    machine too loaded to answer within a request's reply."""
     read = browser_sign_ins._local_storage  # pyright: ignore[reportPrivateUsage] - the read a loaded machine makes slow
 
     async def late(session: ReadySession) -> dict[str, Items]:
@@ -464,7 +458,6 @@ def test_a_desktop_action_stays_off_a_site_the_user_holds_until_hand_back(
 
     assert refused.status_code == 423, refused.text
     assert service.post("/screen/hand-back", json={"task_id": "signing-in"}).status_code == 200
-    # These tests' Chrome has no display of its own, so the action itself then says so.
     acted = service.post("/computer/action", json=acting)
     assert acted.status_code != 423 and "display" in acted.json()["error"], acted.text
 
@@ -491,8 +484,6 @@ def test_a_hold_covers_the_site_however_its_address_writes_the_port(tmp_path: Pa
 
 
 def test_a_take_over_interrupts_input_only_once_its_hold_is_placed(tmp_path: Path) -> None:
-    # Re-review of PR #261: Take over interrupted Atlas's input under way before a hold that then
-    # failed (the site held in another task), so the input stopped for a Take over that never was.
     holds = SiteHolds(tmp_path)
     interrupted: list[str] = []
 
@@ -503,7 +494,6 @@ def test_a_take_over_interrupts_input_only_once_its_hold_is_placed(tmp_path: Pat
                 "working", "https://portal.example/account", held=lambda: interrupted.append("w")
             )
         assert interrupted == []
-        # Placed, it interrupts before it waits for the inputs under way there to finish.
         async with holds.writer("https://crm.example/notes"):
             waiting = asyncio.create_task(
                 holds.take_over(
@@ -567,6 +557,5 @@ def test_picking_a_sign_in_for_a_task_is_gone_and_its_old_records_stay_for_a_rol
         shared = service.post("/accounts/share", json=share)
 
     assert (selected.status_code, shared.status_code) == (404, 404)
-    # The release before this one still reads them, so they go only in a later release.
     assert (old / "selections.json").read_text() == '{"task": {"https://portal.example": "a1"}}'
     assert (old / "a1.json").is_file()

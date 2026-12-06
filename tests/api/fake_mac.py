@@ -1,8 +1,4 @@
-"""A Mac on the device line, driven by the test: it says hello with the apps switched on, then
-the test takes each ask the engine sends and answers or refuses it, or lets the Mac answer every
-ask from its folders (`serving`, `tests/api/fake_mac_files.py`), meanwhile saying the rep uses it
-(`active`) or switched something (`switched_while_serving`). And a chat run that calls one tool,
-which the test lets ask the Mac before reading the run's events."""
+"""A Mac on the device line, driven by the test."""
 
 import json
 from collections.abc import Generator, Sequence
@@ -38,8 +34,8 @@ class FakeMac:
 
         async def receive() -> Message:
             with anyio.fail_after(HANG_GUARD):
-                # The test client's own receive has no time limit, and a run that never asks
-                # the Mac would hang the test.
+                # The test client's receive has no time limit: a run that never asks the Mac would
+                # hang.
                 return await self._sent.receive()
 
         return _ask(self.socket.portal.call(receive))
@@ -84,7 +80,7 @@ class FakeMac:
         assert self.socket.receive_json() == {"type": "ready"}
 
     def active(self) -> None:
-        """The rep is using this Mac (focus, unlock, wake)."""
+        """The user is using this Mac (focus, unlock, wake)."""
         self.socket.send_json({"type": "active"})
 
     def zoned(self, timezone: str) -> None:
@@ -93,7 +89,7 @@ class FakeMac:
         assert self.socket.receive_json() == {"type": "ready"}
 
     def switched_while_serving(self, *connectors: str) -> None:
-        """The rep switched something here, a folder of Files included, while the Mac serves its
+        """The user switched something here, a folder of Files included, while the Mac serves its
         folders: `serving` takes the ready that answers it."""
         self.socket.send_json({"type": "connectors", "connectors": list(connectors)})
 
@@ -109,8 +105,7 @@ class FakeMac:
             serving.cancel()
 
     async def _serve(self, folders: MacFolders) -> None:
-        # The test client's own streams, read and written on its loop rather than through its
-        # blocking calls, which would wait on the test's thread.
+        # On the test client's loop: its blocking calls would wait on the test's thread.
         sent = self._sent
         received = self.socket._receive_tx  # pyright: ignore[reportPrivateUsage] - the fake Mac writes what the engine receives on the test socket
         while True:
@@ -128,7 +123,6 @@ def _files_open(folders: Sequence[str] | None) -> Json:
 
 
 def _ask(message: Message) -> Json:
-    """The ask the engine sent in `message`; anything else fails the test."""
     assert message["type"] == "websocket.send", message
     frame: Json = json.loads(message["text"])
     assert frame["type"] == "ask", frame
@@ -171,8 +165,8 @@ def mac_on_the_line(
 
 
 def start_run(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> str:
-    """The rep asks; the model calls `name` once, then says Done. Returns the session's id; the
-    run's events are still to read (`rpc.events_until_complete()`)."""
+    """The user asks; the model calls `name` once, then says Done. Returns the session's id; the
+    run's events are still to read (`rpc.events_until_complete`)."""
     fake_openai.reply(ToolCall(name, arguments, call_id="call-1"))
     fake_openai.reply("Done.")
     session_id: str = rpc.call("session.create")["session_id"]

@@ -1,9 +1,6 @@
 """A meeting gets one brief, a repeating one is briefed against its last brief and kept out of
-Documents when Atlas judges nothing new, and a recording made during a calendar meeting is written
-up under that meeting's name (live 2026-11-07 to 11-10, profile rowanvholland10: a daily
-catch-up made a 24-hour brief and a 30-minute refresh every day, the Coordinator dropped four of
-them as nothing new yet each stayed an unread Document, and the call's write-up was titled
-"Unscheduled meeting")."""
+Documents when Atlas judges nothing new, and a recording made during a calendar meeting is
+written up under that meeting's name."""
 
 import hashlib
 import time
@@ -37,7 +34,6 @@ def app_options() -> dict[str, Any]:
 
 
 def catch_up(fake_google: FakeGoogle, day: int) -> datetime:
-    """The daily catch-up with Sasha on 10 November 2026 plus `day` days, at 15:00 UTC."""
     start = datetime(2026, 11, 10, 15, tzinfo=UTC) + timedelta(days=day)
     fake_google.calendar(USER).add(
         Event(
@@ -185,7 +181,6 @@ def test_a_repeating_meeting_is_briefed_against_its_last_brief_and_a_dropped_one
         "the last brief the user was given, not the one dropped"
     )
     assert wait_decided(news) == "show"
-    # Day 0's brief has left Documents by now: a meeting's brief is listed until the day after it.
     [listed] = wait_documents(rpc, 1)
     assert listed["task_id"] == news
     assert listed["title"] == "Daily Catch-Up"
@@ -205,7 +200,6 @@ def test_a_repeating_meetings_brief_that_finds_nothing_new_is_quiet_and_reaches_
     fake_openai.reply("Catch-up: main is red; ask Sasha about the launch.")
     clock.now = starts[0] - timedelta(minutes=59)
     [first] = wait_documents(rpc, 1)
-    # The document can appear before its Coordinator's final model call finishes.
     until(lambda: coordinator_completed(first["task_id"]))
     asked_coordinator = sum(map(is_coordinator_call, fake_openai.side_requests))
 
@@ -237,9 +231,6 @@ def test_a_brief_asked_for_in_chat_on_a_quiet_day_is_written_not_the_quiet_one_h
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """Verified 2026-11-12 (run 2026-11-12-16-47-11-74791): asked in chat on the quiet day,
-    GenerateBrief first handed back the dropped brief as completed, "nothing changed, this one
-    stays quiet", which the user never had."""
     rpc.call("brief.configure", {"morning": False})
     connect_google(rpc, browser, fake_google, USER)
     starts = [catch_up(fake_google, day) for day in range(2)]
@@ -302,7 +293,6 @@ def test_a_recording_made_during_a_calendar_meeting_is_written_up_under_its_name
     meeting_transcriber.turns = [{"at_sec": 0.0, "speaker": "Speaker 1", "text": "Main is red."}]
     recording_id = str(uuid.uuid4())
 
-    # The menu bar's Record names no meeting: the desktop sends no meeting id and its own title.
     registered = rpc.call(
         "recording.register",
         {
@@ -351,8 +341,6 @@ def test_a_recording_with_no_calendar_meeting_at_its_time_stays_unscheduled(
 
 
 def acme_sync(fake_google: FakeGoogle, day: int) -> datetime:
-    """A sync with Priya at Acme, outside the user's company, on 10 November 2026 plus `day`
-    days at 15:00 UTC."""
     start = datetime(2026, 11, 10, 15, tzinfo=UTC) + timedelta(days=day)
     fake_google.calendar(USER).add(
         Event(

@@ -8,7 +8,7 @@ from atlas.workspace import Workspace
 
 @dataclass(frozen=True)
 class Account:
-    """The person signed in, with a Slack/Notion workspace or the rep’s CRM account; an Apollo
+    """The person signed in, with a Slack/Notion workspace or the user's CRM account; an Apollo
     sign-in is one user (`member`) of one Apollo team (`team`)."""
 
     address: str

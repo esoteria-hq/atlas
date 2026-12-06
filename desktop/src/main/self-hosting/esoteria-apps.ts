@@ -21,7 +21,6 @@ const NAMES = [
   "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
 ] as const satisfies readonly BuiltInAppKey[];
 
-/** Each ID the build carries, by the name the installer and the engine read it under. */
 export type EsoteriaApps = Partial<Record<(typeof NAMES)[number], string>>;
 
 /** The IDs `file` holds; none when there is no such file (a build without them) or it holds

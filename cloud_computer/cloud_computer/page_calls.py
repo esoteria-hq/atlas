@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 
 
 async def evaluate(page: TargetPage, script: str, *args: str) -> str:
-    """`script` run in the page; browser-use leaves its extra arguments untyped."""
     return await page.evaluate(script, *args)  # pyright: ignore[reportUnknownMemberType] - browser_use leaves its extra arguments untyped
 
 
@@ -54,7 +53,6 @@ async def visible_formatting(page: TargetPage) -> str:
     return "\n\nVisible text formatting on the main page:\n" + "\n".join(notes)
 
 
-# What a call on an element answers when the page no longer holds it.
 _GONE = "\u0000atlas-element-gone"
 
 
@@ -68,7 +66,7 @@ async def call_on(session: BrowserSession, backend_node_id: int, function: str, 
     try:
         node = await send.DOM.resolveNode(params={"backendNodeId": backend_node_id}, session_id=on)
     except RuntimeError as error:
-        # The page removed or replaced the element since it was read (D02: HTTP 500).
+        # Chrome's error names the node when the page removed or replaced it since it was read.
         if "node" in str(error).lower():
             raise ElementGone(
                 "That element isn't on the page any more: read the page again with "
@@ -77,7 +75,6 @@ async def call_on(session: BrowserSession, backend_node_id: int, function: str, 
         raise
     called = await send.Runtime.callFunctionOn(
         params={
-            # An element the page took out (a re-render, a replaced document) is gone too.
             "functionDeclaration": "function(...given) { return this.isConnected ? ("
             + function
             + ").apply(this, given) : "

@@ -1,5 +1,4 @@
-// The one-time provider setup returned by connection.add_key. It stays in this drawer's state;
-// connection.list and the saved page copy never hold a webhook verification token.
+// The one-time provider setup returned by connection.add_key.
 import { useState } from "react";
 import type { MessagingSetupView } from "../../../contract/generated";
 import { toast } from "../../components/toast";
@@ -29,7 +28,6 @@ export function MessagingSetup({
   );
 }
 
-/** Whether `value` reached the clipboard. */
 const toClipboard = async (value: string) => !!(await window.atlas.clipboard?.writeText(value));
 
 function SetupValue({
@@ -54,8 +52,7 @@ function SetupValue({
   return (
     <div className="flex flex-col gap-1">
       {secret ? (
-        // A secret is not on the page until the user shows it: a password field still hands its
-        // value to the accessibility tree (live 2026-11-03 it read out the whole token).
+        // Hidden until shown: a password field still hands its value to the accessibility tree.
         <div className="flex flex-col gap-1 text-meta">
           {label}
           <output

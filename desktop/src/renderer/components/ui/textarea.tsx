@@ -1,6 +1,4 @@
-// A box of several lines (old Atlas paper's field): paper with a hairline, the ink ring when it has
-// focus. An approval card's email body is edited in one. No resize grip: it grows with its text
-// (R83).
+// A box of several lines (old Atlas paper's field), growing with its text, with no resize grip.
 import type { ComponentProps } from "react";
 import { cn } from "@renderer/lib/utils";
 

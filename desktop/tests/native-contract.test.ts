@@ -15,20 +15,16 @@ const PYTHON =
 const PLATFORMS = ["macos", "windows"] as const;
 type Platform = (typeof PLATFORMS)[number];
 
-// A command table's header, and a row of it: the command, then the Mac's and Windows's status.
 const HEAD = /^\| `cmd` +\| Mac +\| Windows +\|/;
 const STATUS = String.raw`(\*\*done\*\*|written|—)`;
 const ROW = new RegExp(String.raw`^\| \`([a-z][a-z0-9-]*)\` +\| ${STATUS} +\| ${STATUS} +\|`);
 const RULE = /^\|[\s|:-]+$/;
 
 interface Read {
-  /** Each command marked done or written, with the platform its column is. */
   finished: { command: string; platform: Platform }[];
-  /** The rows of a command table this can't read: a status other than **done**, written or —. */
   unread: string[];
 }
 
-/** What the contract's command tables say is done or written on each platform. */
 function readContract(contract: string): Read {
   const read: Read = { finished: [], unread: [] };
   let inTable = false;
@@ -48,7 +44,6 @@ function readContract(contract: string): Read {
   return read;
 }
 
-/** The commands the suite asks on each platform, as CI runs it (CI set, so `paste` runs). */
 function askedCommands(): Record<Platform, Set<string>> {
   const said: unknown = JSON.parse(
     execFileSync(PYTHON ?? "python3", [join(NATIVE, "conformance", "asks.py")], {

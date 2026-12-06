@@ -1,8 +1,4 @@
-"""Forget everything over /ws leaves nothing of what Atlas's own runs read and saved: first
-discovery's look at the user's recent mail, a routine's run and a round each read an email, saved
-a heard line and left a Rolodex note, and the round its round note. Afterwards no table holds
-those words, while the routine still runs and its card is still there (.scratch/atlas-memory/
-spec.md, Remove and Forget; issue 17)."""
+"""Forget everything over /ws leaves nothing of what Atlas's own runs read and saved."""
 
 import time
 from contextlib import closing
@@ -32,14 +28,11 @@ from tests.waits import HANG_GUARD
 
 ROUNDS = "# Doing rounds"
 
-# What Sarah's email asked, and what first discovery heard and noted from it.
 SARAH_ASKED = "Please send the Northwind order form by Friday"
 DISCOVERY_HEARD = "Owns the Northwind renewal."
 SARAH = "Sarah Kim now runs procurement at Northwind"
-# What Dana's email said, which the routine's run read, heard and noted.
 ROUTINE_HEARD = "Promoted to VP of Sales."
 SAM = "Sam Lee is now CEO of Acme"
-# What Lee's email said, which the round read, heard, noted and left for the next round.
 ROUND_HEARD = "Moved to the Pune office."
 PRIYA = "Priya Rao joined Globex as CFO"
 ROUND_NOTE = "Went over Gmail; Priya at Globex wants the security review next week."
@@ -55,16 +48,11 @@ EVERY_WORD = (
     ROUND_NOTE,
 )
 
-# How long after its first look first discovery takes its next: longer than the routine's run
-# and the round take, as on CI's faster runners (2026-11-08), so the next look comes after them.
 NEXT_LOOK_AFTER = 3.0
 
 
 @pytest.fixture(autouse=True)
 def late_next_look(monkeypatch: pytest.MonkeyPatch) -> None:
-    """First discovery looks at Sarah's thread twice, as a thread may hold more than one finding;
-    its next look comes `NEXT_LOOK_AFTER` seconds after its first, not at its next half-second
-    pass, so the test can't pass by the next look happening to come early."""
     collect = first_discovery.collect
     first_look: list[float] = []
 
@@ -80,7 +68,6 @@ def late_next_look(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so no round runs before the test moves the clock into the day.
     return MovableClock(datetime(2026, 10, 9, 3, 0, tzinfo=UTC))
 
 
@@ -95,7 +82,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _heard(content: str, words: str) -> ToolCall:
-    """A save the run's memory holds as heard, resting on the sender's `words`."""
     return ToolCall(
         "UpdateMemory",
         {"action": "write", "section": "Notes", "fact": content, "words": words},
@@ -128,8 +114,6 @@ def _in_a_round(body: dict[str, Any]) -> bool:
 
 
 def _mail(google: FakeGoogle, clock: MovableClock) -> None:
-    """Sarah's email lies in first discovery's 30 days; Dana's and Lee's are older, so only the
-    routine's run and the round read them."""
     now = clock().timestamp()
     box = google.mailbox("rep@acme.com")
     box.add(
@@ -166,8 +150,6 @@ def _settled(rpc: Rpc) -> None:
 
 
 def _discovery_finished(rpc: Rpc) -> None:
-    """Wait until first discovery has read all it will: every mailbox's 30 days covered and
-    nothing at work."""
     deadline = time.monotonic() + HANG_GUARD
     while not (accounts := rpc.call("discovery.status")["accounts"]) or not all(
         a["complete"] for a in accounts
@@ -178,8 +160,6 @@ def _discovery_finished(rpc: Rpc) -> None:
 
 
 def _first_discovery(rpc: Rpc, browser: TestClient, google: FakeGoogle, model: FakeOpenAI) -> None:
-    """Connecting the mailbox starts first discovery, which brings Sarah's ask as a card,
-    hears and notes what her email said, and finishes."""
     model.fallback_reply(
         "No further independent supported finding remains.",
         when=lambda body: any(t["name"] == "PublishFirstDiscovery" for t in body.get("tools", [])),
@@ -204,13 +184,10 @@ def _first_discovery(rpc: Rpc, browser: TestClient, google: FakeGoogle, model: F
         _note("people/sarah-kim.md", SARAH, "sarah@northwind.com"),
     )
     connect_google(rpc, browser, google, "rep@acme.com")
-    # A card and nothing running don't mean it's done: its next look at the thread may be due.
     _discovery_finished(rpc)
 
 
 def _routine_run(rpc: Rpc, model: FakeOpenAI) -> tuple[str, str]:
-    """A weekly routine's run reads Dana's email, hears and notes what it said and brings a card;
-    the routine's id and the card's."""
     routine = rpc.call(
         "routine.save",
         {
@@ -244,7 +221,6 @@ def _routine_run(rpc: Rpc, model: FakeOpenAI) -> tuple[str, str]:
 
 
 def _a_round(rpc: Rpc, model: FakeOpenAI, clock: MovableClock) -> None:
-    """The day's first round reads Lee's email, hears and notes what it said and leaves its note."""
     model.reply(_read("globex"), when=_in_a_round)
     model.reply(
         _heard(ROUND_HEARD, "She wants the security review"),
@@ -279,19 +255,15 @@ def test_forget_everything_leaves_no_word_rounds_first_discovery_or_routine_runs
     routine, card = _routine_run(rpc, fake_openai)
     _a_round(rpc, fake_openai, clock)
     before = _holding()
-    # Each run read, heard and noted its words; the round left its note.
     assert all(before.values()), before
 
     rpc.call("rep.forget")
 
-    # Nothing brings them back: first discovery, done reading, doesn't read that mail again.
     _discovery_finished(rpc)
     assert _holding() == {words: {} for words in EVERY_WORD}
-    # First discovery doesn't run again, and Home announces no card that went with its session.
     status = rpc.call("discovery.status")
     assert status["state"] == "ready"
     assert [(f["quote"], bool(f["seen_at"])) for f in status["findings"]] == [("", True)]
-    # The routine's card is kept and the routine runs again.
     assert rpc.call("execution.get", {"task_id": card})["card"]["title"] == "Acme has a new CEO"
     fake_openai.reply(
         "Nothing new this week.",

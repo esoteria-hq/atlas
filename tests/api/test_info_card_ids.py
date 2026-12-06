@@ -1,6 +1,4 @@
-"""Info cards shown by id (docs/adr/2026-11-07-info-cards-show-by-id.md): a tool
-that found a story gives the model its headline card's id, and the chat shows the card under the
-message that lists the id, the message's words its lead and then the card's line."""
+"""Info cards shown by id (docs/adr/2026-11-07-info-cards-show-by-id.md)."""
 
 import json
 from collections.abc import Iterator
@@ -75,29 +73,21 @@ def test_a_story_the_search_found_shows_as_its_card_under_the_message_listing_it
 
     events = hacker_news.submit(session, "Anything new about launches on Hacker News?")
 
-    # The chat is sent the story tools with its first request, not left to find them, so a news
-    # ask uses them rather than WebFetch or a Subagent, whose finds show no cards.
     sent = {tool["name"] for tool in fake_openai.requests[0]["tools"]}
     assert {"SearchHackerNews", "ListHackerNewsStories", "ReadFeed"} <= sent
-    # Reddit's aren't sent to fail while Reddit isn't connected.
     assert not {"SearchReddit", "ListSubredditPosts"} & sent
-    # Each tells the chat to choose the stories itself: a Subagent's ranking shows no cards.
     described = {tool["name"]: tool["description"] for tool in fake_openai.requests[0]["tools"]}
     for name in ("SearchHackerNews", "ListHackerNewsStories", "ReadFeed"):
         assert "pick and rank the stories yourself" in described[name], name
     found = _output(fake_openai.requests[1], "find")
-    # The model is told the card's id and how to show it.
     assert len(found["items"][0]["card"]) == 5
     assert "list its id in SendToUser cards" in found["cards"]
-    # The message is its lead, then the card's line; the chat shows the lead and the card.
     [sent] = [e["payload"] for e in events if e["type"] == "message.sent"]
     assert sent["content"] == f"{_LEAD}\n\n{_LINE}"
     assert sent["cards_at"] == len(f"{_LEAD}\n\n")
     [shown] = [e["payload"] for e in events if e["type"] == "info_cards.shown"]
     assert (shown["tool_call_id"], shown["cards"]) == ("send", [_CARD])
-    # What reads the reply's words alone (Compose's answer) reads the card's line too.
     assert events[-1]["payload"]["text"] == f"{_LEAD}\n\n{_LINE}"
-    # Reopened, the chat shows the same message and card.
     history = hacker_news.call("session.history", {"session_id": session})["messages"]
     parts = [part for message in history for part in message["parts"]]
     [message] = [part for part in parts if part["kind"] == "message"]
@@ -132,7 +122,6 @@ def test_a_message_that_restates_its_card_is_refused_and_nothing_is_sent(
     refused = _output(fake_openai.requests[-1], "send")
     assert "restates what a card in cards already shows" in refused["error"]
     assert "nothing was sent" in refused["error"]
-    # Only the message sent again reached the user, with its card once.
     assert [e["payload"]["tool_call_id"] for e in events if e["type"] == "message.sent"] == [
         "again"
     ]
@@ -147,7 +136,6 @@ def test_a_card_found_on_an_earlier_turn_shows_on_a_later_one(
     session = hacker_news.call("session.create")["session_id"]
     hacker_news.submit(session, "Anything new about launches on Hacker News?")
     found = _output(fake_openai.requests[1], "find")
-    # The model is told its ids outlast the turn, so it can show them once it has chosen.
     assert "later turns of this chat" in found["cards"]
     old = str(found["items"][0]["card"])
     fake_openai.reply(

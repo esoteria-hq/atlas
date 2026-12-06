@@ -85,7 +85,6 @@ async def views(connection: RpcConnection, area: WorkArea | None) -> list[Routin
             ),
             instruction=s.template.instruction or None,
             schedule=s.template.schedule,
-            # When a routine saved now first runs: in the user's zone, as Add saves it.
             next_at=(
                 next_run(s.template.schedule, clock_zone(None), now)
                 if s.template.schedule

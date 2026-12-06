@@ -1,10 +1,4 @@
-// The permission checklist (old Atlas apps/desktop/src/renderer/components/atlas/GrantChecklist.tsx):
-// one row each, its own key asking for it, ticked once allowed. Read when it opens, when the
-// window comes back into focus (the rep was in System Settings), every few seconds while shown,
-// and after each ask. A row has one key and nothing else: pressed again, it asks again (main opens
-// System Settings for a switch, or for a prompt macOS won't show twice), and the row turns to
-// Allowed by itself. Only Full Disk Access says more, since it takes hold when Atlas reopens.
-// A row may hold two permissions (a call's), asked one after the other and read as one.
+// The permission checklist: one row each, its own key asking for it, ticked once allowed.
 import { useEffect, useState } from "react";
 import { GRANT_KEYS, type GrantKey, type GrantStates } from "../../../preload/bridge";
 import { Icon } from "../../components/icon";
@@ -17,8 +11,7 @@ import { every } from "../../lib/timers";
 import { attempt } from "../../lib/attempt";
 
 const READ_EVERY_MS = 3_000;
-/** Calls in the browser read the browsers' Automation, which takes macOS seconds (live
- * 2026-11-07), so they are read apart and no other row waits on them. */
+/** macOS takes seconds to read the browsers' Automation, so calls in the browser are read apart. */
 const READS: readonly (readonly GrantKey[])[] = [
   GRANT_KEYS.filter((key) => key !== "browser_calls"),
   ["browser_calls"],
@@ -31,7 +24,6 @@ export function useGrantChecklist() {
   const [states, setStates] = useState<GrantStates | null>(null);
   const [asking, setAsking] = useState<GrantKey | null>(null);
   const [asked, setAsked] = useState<ReadonlySet<GrantKey>>(new Set());
-  /** The permissions a read has answered for: a row waits for all of its own. */
   const [answered, setAnswered] = useState<ReadonlySet<GrantKey>>(new Set());
   const read = () => {
     for (const keys of READS)
@@ -56,8 +48,6 @@ export function useGrantChecklist() {
       window.removeEventListener("focus", read);
     };
   }, [read]);
-  /** Asks for each of `keys` not allowed yet, one after the other. `asking` names the first,
-   * which is its row's. */
   const askEach = async (keys: readonly GrantKey[]) => {
     const [row] = keys;
     if (!row) return;
@@ -65,7 +55,6 @@ export function useGrantChecklist() {
     for (const key of keys) {
       if (states?.[key] === "granted") continue;
       const said = await attempt(window.atlas.grants.ask(key));
-      // Refused, the last read stands.
       if (said.ok) {
         const now = said.value;
         setStates((was) => was && { ...was, [key]: now });
@@ -81,7 +70,6 @@ export function useGrantChecklist() {
     asked,
     answered,
     ask: (key: GrantKey) => askEach([key]),
-    // A row of two asks only for those this computer can read, when it can read any.
     askRow: (row: GrantRow) => {
       const keys = rowKeys(row);
       const readable = keys.filter((key) => states?.[key] !== "unknown");
@@ -99,7 +87,6 @@ export function GrantRows({
 }: {
   rows: readonly GrantRow[];
   checklist: GrantChecklist;
-  /** The list's name: onboarding shows two, the needed ones and those for later. */
   label?: string;
 }) {
   const windows = asksOnlyTheMic();
@@ -109,7 +96,8 @@ export function GrantRows({
       className="m-0 flex list-none flex-col overflow-hidden rounded-paper-2 bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
     >
       {rows.map((row) => {
-        // A row of two waits for both reads: the browsers' Automation takes macOS seconds.
+        // A row of two waits for both reads: macOS takes seconds to answer for the browsers'
+        // Automation.
         const waiting = !rowKeys(row).every((key) => checklist.answered.has(key));
         const allowed = !waiting && rowState(row, checklist.states) === "granted";
         const stuck =

@@ -1,13 +1,10 @@
-// The website's voice keys (window.atlas.voice): the mic in a chat box types what the rep said
-// into it, and Talk to Atlas, held, works the page with the words as Compose over Atlas's window
-// does, saying what they did.
+// The website's voice keys (window.atlas.voice).
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { HeardOutcome, VoiceBridge } from "../../src/preload/bridge";
 import type { FakeCompose } from "./fake-bridge";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
 
-/** A voice that hears `words`: Dictate gives them back, Compose hands them to the window. */
 function voiceHearing(words: string, compose: () => FakeCompose): VoiceBridge {
   return {
     dictate: async () => ({ stop: async () => words, cancel: () => undefined }),

@@ -37,7 +37,6 @@ SKETCH: Json = {
 
 
 def asks_for_projects(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """The user asks what code projects they have; the model reads them, then answers."""
     fake_openai.reply(coding_agent(PROJECTS, "projects"))
     fake_openai.reply("Here they are.")
     session = rpc.call("session.create")["session_id"]

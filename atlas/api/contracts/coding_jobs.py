@@ -1,11 +1,6 @@
 """The coding job card on the wire: under the latest message
 of Atlas's that lists the job
-(SendToUser `coding_jobs`), never in place of its words. It names the coding agent and where it
-runs, how the job stands, the Repository or "New project", a branch that reads as words (never
-Atlas's own `atlas/job-<id>`), its change counts, its pull request and that request's state, and
-the screenshots, recordings and files it saved; "Open" shows the job's own work as it goes
-(`coding_job.work`). It needs nothing from the user and carries no Grow, Save or Answer tag. It
-changes as the job moves (`coding_job.card`)."""
+(SendToUser `coding_jobs`), never in place of its words."""
 
 from typing import Literal
 

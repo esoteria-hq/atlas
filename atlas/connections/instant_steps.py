@@ -1,6 +1,5 @@
 """One app's setup or removal steps, each on its own: a step that fails leaves the others done, and
-the first failure is raised once all have been tried (`instant_sources` keeps it on source
-health)."""
+the first failure is raised once all have been tried."""
 
 from collections.abc import Awaitable, Callable
 
@@ -11,7 +10,6 @@ from atlas.integrations.errors import ProviderError
 from atlas.integrations.route_broker import NotRouted, RouteBroker
 
 type Step = Callable[[Reach, RouteBroker], Awaitable[None]]
-# What a step can fail with: the app, the route broker, the network, or what the app answered.
 FAILURES = (ProviderError, NotRouted, httpx.HTTPError, ValueError)
 
 

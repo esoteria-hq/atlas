@@ -1,6 +1,4 @@
-"""A routine's task folder in the cloud computer's home folder: `routines/<name>`, named when the
-routine is created, sent by every run, kept through a rename, and each run's published result
-a new version of which `SearchPublishedFiles` lists the newest."""
+"""A routine's task folder in the cloud computer's home folder."""
 
 import base64
 import hashlib

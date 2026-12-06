@@ -1,14 +1,6 @@
-"""Files on the computer the engine runs on, answered by the engine itself where no Mac app answers
-them (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md): the engine's
-own Device, a `Line` attached to `Devices` like a Mac's, so every Files tool and the Rolodex's
-readings ask it as they ask a Mac. It answers as a Mac does (`desktop/src/main/mac-files/`):
-files.changed by the files' own times, files.scope and files.read here, with Filter 1 and the
-off-limits places applied; files.search and files.list in `engine_file_search`. Params and
-results are checked against the device line's contracts, as a Mac's answers are.
+"""Files on the computer the engine runs on, answered by the engine where no Mac app answers.
 
-Its reach is the folders `atlas.devices.local_folders` names, as switched on in config.yaml, for
-chat too: where keys and sign-ins are kept is refused however a path gets there, its links
-followed first. The work runs off the event loop."""
+See docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md."""
 
 import asyncio
 import base64
@@ -51,14 +43,11 @@ PAGE_FILES = 50
 # Entries files.changed looks at in one folder, at most: past it the folder is said to be
 # incomplete, never empty.
 MOST_WALKED = 200_000
-# A name placed inside a folder to ask whether files there would be in reach (files.ts).
 _FOLDER_PROBE = "atlas-scope.txt"
 
 
 @dataclass(frozen=True)
 class _Found:
-    """A file Filter 1 lets through, as it is now."""
-
     real: str
     path: str
     stats: os.stat_result
@@ -178,8 +167,6 @@ class _Walked:
 
 
 def _walk(reach: Reach, root: Root, most_bytes: int) -> _Walked:
-    """The files under `root` Filter 1 lets through, of at most `most_bytes`; links to folders
-    aren't followed, a link to a file is taken where it really is."""
     found: list[_Found] = []
     looked = 0
     whole = True
@@ -209,7 +196,6 @@ def _walk(reach: Reach, root: Root, most_bytes: int) -> _Walked:
 
 
 def _look(reach: Reach, path: str, most_bytes: float = float("inf")) -> _Found | None:
-    """The file at `path` when Filter 1 lets it through, of at most `most_bytes`; else None."""
     try:
         real = os.path.realpath(path)
         stats = os.stat(real)

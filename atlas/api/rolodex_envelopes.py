@@ -1,12 +1,4 @@
-"""Reading the envelopes of the user's mail and calendar for the Rolodex, beside the engine's
-other upkeep (.scratch/rolodex-every-person/spec.md, decision 1): each mail and calendar connection
-the Rolodex reads back (`atlas.rolodex_sources`) is read back three years, newest first, a page
-at a time within the provider's quota, then caught up on what is new every few minutes. Only who,
-when, subject and thread are kept (`store.rolodex_envelopes`). What the provider marks as spam,
-trash, drafts or promotions, mail a list or a machine sent, and robot addresses never reach the
-list; mail in Gmail's Updates, Social and Forums tabs is kept marked, and lists its sender only
-when the user wrote to them; the user's own addresses are never a person. A page that fails notes
-its problem and is tried again at the next pass."""
+"""Reading the envelopes of the user's mail and calendar for the Rolodex."""
 
 import asyncio
 import json
@@ -39,8 +31,6 @@ BACK = timedelta(days=3 * 365)
 LOOK_EVERY = timedelta(minutes=15)
 _OVERLAP = timedelta(hours=1)
 _CALENDAR_LOOK_BACK = timedelta(days=7)
-# Seconds between passes when nothing is due, and how long the user's own addresses in an account
-# are kept before they are asked for again.
 _IDLE = 1.0
 _OWN_FOR = 3600.0
 
@@ -62,9 +52,7 @@ class EnvelopeReader:
 
     def __init__(self, using: Using) -> None:
         self._using = using
-        # When each connection's part may next be read by its quota, on the engine's clock.
         self._next: dict[tuple[str, Part], float] = {}
-        # The user's own addresses in each account: for the connection made when, and asked when.
         self._own: dict[str, tuple[float, float, set[str]]] = {}
 
     async def look(self) -> None:
@@ -118,8 +106,6 @@ class EnvelopeReader:
     ) -> int:
         database = self._using.database
         if read.back_done:
-            # From the last look, or the newest email kept should that be later; an overlap
-            # before it finds mail filed late.
             newest = envelopes.newest(database, reach.connection.id, "mail") or 0.0
             after = max(newest, read.looked_at) - _OVERLAP.total_seconds()
             items: list[Item] = []
@@ -134,8 +120,8 @@ class EnvelopeReader:
                     break
             envelopes.caught_up(database, reach.connection.id, "mail", items, now=now)
             return count
-        # A page token answers the query it came from, so it is kept with that query's end.
-        # Gmail's `before` leaves out its own second, so the oldest second read is read again.
+        # A page token answers the query it came from. Gmail's `before` leaves out its own second,
+        # so the oldest second read is read again.
         start = None if read.reached is None else read.reached + 1
         before: float | None
         token: str | None
@@ -179,8 +165,6 @@ class EnvelopeReader:
                 database, reach.connection.id, "calendar", items, now=now, gone=gone
             )
             return
-        # A calendar is listed a month at a time and costs little, so it is read back whole,
-        # each month kept as it is read.
         cursor = read.cursor
         while True:
             page = await calendar_reading.page(
@@ -233,12 +217,9 @@ def _emails(messages: list[MailHeaders], own: set[str]) -> list[Item]:
 
 
 def _meetings(meetings: list[CalendarMeeting], own: set[str]) -> tuple[list[Item], list[str]]:
-    """The meetings held with someone, and the ids of those cancelled or the user declined."""
     items: list[Item] = []
     cancelled: list[str] = []
     for meeting in meetings:
-        # A meeting the user declined is no meeting with its guests: taken away like one
-        # cancelled, should it have been kept before they declined.
         declined = any(
             _is_own(normal_handle(each.email), own) and each.response == "declined"
             for each in meeting.attendees
@@ -253,7 +234,6 @@ def _meetings(meetings: list[CalendarMeeting], own: set[str]) -> tuple[list[Item
         for each in meeting.attendees:
             on.append((MailAddress(each.email, each.name), "attendee"))
         people = _people(on, own)
-        # Each one's answer, in the first role they appear in, as `_people` takes them.
         responses: dict[str, str] = {}
         for each in (meeting.organizer, *meeting.attendees):
             if each is not None:
@@ -276,7 +256,6 @@ def _meetings(meetings: list[CalendarMeeting], own: set[str]) -> tuple[list[Item
 
 
 def _people(on: list[tuple[MailAddress, Role]], own: set[str]) -> tuple[tuple[str, str, Role], ...]:
-    """Everyone on an item once, in the first role they appear in, but the user and robots."""
     seen: dict[str, tuple[str, str, Role]] = {}
     for address, role in on:
         handle = normal_handle(address.address)
@@ -287,5 +266,4 @@ def _people(on: list[tuple[MailAddress, Role]], own: set[str]) -> tuple[tuple[st
 
 
 def _is_own(handle: str, own: set[str]) -> bool:
-    """Whether an address is the user's: one of `own`, or a +tag of one."""
     return handle in own or untagged(handle) in own

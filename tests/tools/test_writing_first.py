@@ -1,7 +1,5 @@
-"""SetWritingFirst as the model calls it: "not before 10am" moves only the start of the saved hours
-and "nothing after 6pm" only the end; every call says what is saved after it; a run the user's own
-words didn't start (a Wake-up) is refused and changes nothing; a call that only reads says so on
-the Status line."""
+"""SetWritingFirst as the model calls it: each phrase moves only its end of the saved hours, and
+a run the user's words didn't start changes nothing."""
 
 import json
 from contextlib import closing
@@ -51,15 +49,12 @@ def test_a_call_with_nothing_to_change_says_what_is_saved() -> None:
     said = _call({})
 
     assert said["hours"] == {"start": "09:00", "end": "22:00"}
-    # No number of the user's is saved: the default in force is given apart from it.
     assert said["notifications_a_day"] is None
     assert said["default_notifications_a_day"] == 10
     assert _call({"notifications_a_day": 3})["notifications_a_day"] == 3
 
 
 def test_the_reply_says_whose_number_and_hours_hold_and_what_the_number_counts() -> None:
-    # Live, Atlas left out that 10 was its default and that 3 was the user's, and once said
-    # routines and checks count against the number.
     unset = _call({})
 
     assert "10 a day is Atlas's default at the balanced level; the user hasn't set a number" in str(
@@ -80,7 +75,6 @@ def test_the_reply_says_whose_number_and_hours_hold_and_what_the_number_counts()
 
 
 def test_at_zero_atlas_says_routines_and_follow_ups_the_user_set_up_still_notify() -> None:
-    # The number limits only Atlas's own work: at 0 a routine's card still notifies in the hours.
     said = " ".join(str(SCHEMA["description"]).split())
 
     assert "only cards you mark urgent will notify them" not in said
@@ -91,7 +85,6 @@ def test_at_zero_atlas_says_routines_and_follow_ups_the_user_set_up_still_notify
 
 
 def test_at_zero_the_reply_itself_says_what_still_notifies() -> None:
-    # Live, a description alone left the routines out of Atlas's words at 0.
     at_zero = _call({"notifications_a_day": 0})
 
     assert "routines and the follow-ups they set up still notify" in str(at_zero["at_zero"])
@@ -109,7 +102,6 @@ def test_a_run_the_users_words_didnt_start_is_refused_and_changes_nothing() -> N
         "hours": {"start": "09:00", "end": "22:00"},
         "notifications_a_day": None,
     }
-    # Reading what is set is still allowed.
     assert _call({}, memory_writes="heard")["hours"] == {"start": "09:00", "end": "22:00"}
 
 
@@ -147,8 +139,6 @@ def test_an_unknown_level_is_refused_and_changes_nothing() -> None:
 
 
 def test_a_general_be_quieter_sets_the_level_alone_and_a_number_needs_the_users_own() -> None:
-    # Live, "You're bringing me too much, be quieter" read 10 and saved level quiet with 5 a
-    # day beside it, so Quiet's default of 3 never held and Atlas called 5 the user's number.
     said = " ".join(str(SCHEMA["description"]).split())
     level = " ".join(str(SCHEMA["parameters"]["properties"]["level"]["description"]).split())
 

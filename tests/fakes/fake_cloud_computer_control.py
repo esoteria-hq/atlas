@@ -12,7 +12,6 @@ class TaskControls:
         # Who holds a task none switched yet: Atlas, unless a test says the user took over before
         # the engine started.
         self.default = "atlas"
-        # Each switched task's holder and epoch.
         self._held: dict[str | None, tuple[str, int]] = {}
 
     def holder_of(self, task_id: str | None) -> str:

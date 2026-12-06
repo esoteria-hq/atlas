@@ -33,7 +33,6 @@ async def issue(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
-# Every Linear tool's connection argument.
 CONNECTION: JsonObject = {
     "type": "string",
     "description": "The Linear connection's id, as a Linear result names it. Needed only when"
@@ -109,7 +108,6 @@ FIND_KINDS = ("issues", "projects", "teams", "members", "states", "labels")
 
 
 def _plural(kind: str) -> str:
-    """The kind as `find` names it: the model asking for one "issue" means the issues kind."""
     return kind + "s" if kind + "s" in FIND_KINDS else kind
 
 
@@ -135,8 +133,6 @@ async def _read(args: JsonObject, context: ToolContext, kind: str, identifier: s
 
 
 async def read_project(args: JsonObject, context: ToolContext) -> str:
-    # A call by the project reader's old name could page an issue's comments (kind comments,
-    # the issue as id); it still does, as ListLinearComments.
     if text(args, "kind") == "comments":
         return await list_comments({**args, "issue": args.get("issue", args.get("id"))}, context)
     return await _read(args, context, "project", text(args, "id") or "")
@@ -162,7 +158,6 @@ register(
             "properties": {
                 "kind": {
                     "type": "string",
-                    # One issue or many, the kind is the same (`_plural`).
                     "enum": [*FIND_KINDS, *(kind.removesuffix("s") for kind in FIND_KINDS)],
                     "description": "What to find; issues if not given.",
                 },
@@ -323,8 +318,7 @@ def register_change(
     tells_people: bool = False,
 ) -> None:
     """A Linear change: `fields` says which fields it sets, `id` what its id names (none for one
-    that makes something new). Each is scope checked, reviewed on its card and checked by Auto
-    Review when it runs; one that `tells_people` (a comment) goes once Auto Review lets it."""
+    that makes something new)."""
 
     async def handler(args: JsonObject, context: ToolContext) -> str:
         return await change(args, context, operation)
@@ -364,7 +358,6 @@ def register_change(
         namespace="linear",
         step=step,
         row=row,
-        # A change Linear makes for the user, as Notion's and Obsidian's are: it acts.
         effects=Effects(
             scope_checked=True,
             review="card",
@@ -375,7 +368,6 @@ def register_change(
     )
 
 
-# How each change's card reads: the fields Linear is asked to set, by their names in Linear.
 _LINEAR = AppCards("Linear", ("connection", "request_id"))
 _ISSUE = (
     Line("Title", "fields.title"),

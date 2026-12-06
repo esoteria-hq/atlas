@@ -1,7 +1,5 @@
-// Where the app's Atlas runs, as main says it and Settings › Where Atlas runs and Welcome show it
-// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md): this
-// computer, another computer the user owns, Esoteria's server, or nowhere yet; and why a connect
-// code changed nothing.
+// Where the app's Atlas runs, and why a connect code changed nothing
+// (docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md).
 
 /** Where Atlas runs: at this computer's own address; at another computer's, named as its engine
  * names it (null while it doesn't answer), with whether an Atlas is set up here too; on Esoteria's

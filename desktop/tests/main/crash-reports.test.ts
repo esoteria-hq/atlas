@@ -1,5 +1,5 @@
 // The desktop's crash reports go to the user's own Atlas server and leave this computer once it
-// keeps them; one still being written, or one the server didn't take, waits for the next time.
+// keeps them.
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,8 +13,10 @@ import { DESKTOP_VERSION } from "../../src/shared/client-version";
 
 const SERVER = { serverUrl: "https://atlas.example", token: "desktop-key" };
 
-/** Crashpad's folder with a finished report on a Mac (`pending`, where it stays with uploading
- * off), one on Windows (`reports`) and one it is still writing (`new`). */
+/**
+ * Crashpad's folder: a finished report on a Mac (`pending`), one on Windows (`reports`) and one
+ * being written (`new`).
+ */
 function crashFolder(): string {
   const dir = mkdtempSync(join(tmpdir(), "atlas-crashes-"));
   for (const [folder, name] of [
@@ -80,8 +82,6 @@ describe("sending crash reports", () => {
   });
 });
 
-// A report kept while signed out or out of reach would go to whoever signs in next: signing out
-// deletes every finished one, so none reaches another user's server.
 describe("crash reports at sign-out", () => {
   it("are deleted unsent, so the next user's server never gets them", async () => {
     const dir = crashFolder();

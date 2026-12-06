@@ -1,6 +1,4 @@
-// A view's card in a chat (FIX-SPEC-R6 S28): Atlas's one head line with the connection's name and
-// never the tool's, few words of Atlas's own, one frame for a kind however many views it sent,
-// and no frame for a card far from view.
+// A view's card in a chat.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
@@ -56,7 +54,6 @@ it("serves the view's page again on Try again, as main may have let its address 
     if (!kept) throw new Error("no frame yet");
     return kept;
   });
-  // Main answers the address no more: the page loads, and the view never starts.
   act(() => frame.dispatchEvent(new Event("load")));
   await act(() => vi.advanceTimersByTimeAsync(START_MS));
   const view = screen.getByRole("group", { name: "Company CRM's view" });
@@ -73,7 +70,6 @@ it("heads the view with its connection's name, never the tool's, and few words o
   expect(within(card).getByText("Company CRM")).toBeTruthy();
   expect(card.textContent).not.toContain("find_contact_tool");
   expect(document.body.textContent).not.toContain("find_contact_tool");
-  // Atlas's own words on the card: the name, and the sr-only opening line at most.
   const shown = (card.querySelector("header")?.textContent ?? "").trim().split(/\s+/);
   expect(shown.length).toBeLessThanOrEqual(3);
 });

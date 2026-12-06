@@ -1,5 +1,5 @@
-// One run the stand-in engine is answering: the test sends Atlas's messages (a chat's run talks only
-// through SendToUser), or streams an older run's reply and runs its tool steps.
+// One run the stand-in engine is answering: the test sends Atlas's messages, or streams a reply and
+// runs steps.
 import type {
   ApprovalCard,
   HistoryPart,
@@ -17,7 +17,6 @@ import type {
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
-// The usage each run reports; the renderer shows none of it yet.
 const NO_USAGE: RunUsage = {
   input_tokens: 0,
   cached_tokens: 0,
@@ -57,7 +56,7 @@ export class FakeRun {
   text = "";
   /** The reply so far as the engine keeps it: its words, tool steps and corrections in order. */
   readonly parts: HistoryPart[] = [];
-  /** What the rep sent while the run worked, which the run took in, in order. */
+  /** What the user sent while the run worked, which the run took in, in order. */
   readonly corrections: string[] = [];
   /** The step waiting on a busy provider now, if one is. */
   waiting: ToolWaitingPayload | null = null;
@@ -67,17 +66,15 @@ export class FakeRun {
   onCloudComputer = false;
   /** The run is a Comeback's, as `session.resume` says it; its stored reply carries it. */
   comeback: InflightComeback | null = null;
-  /** What the run's latest model call wrote: a tool step starts a new one, like the engine. */
   private answer = "";
-  /** The ids of the steps a chat's run made unseen (`quietStep`). */
   private readonly quietSteps: string[] = [];
 
   constructor(
     private readonly engine: FakeEngine,
     readonly sessionId: string,
-    /** What the rep sent. */
+    /** What the user sent. */
     readonly prompt: string,
-    /** Edit and regenerate: the id of the rep message the prompt replaced. */
+    /** Edit and regenerate: the id of the user's message the prompt replaced. */
     readonly replacing: number | null = null,
   ) {}
 
@@ -117,7 +114,6 @@ export class FakeRun {
       coding_jobs: codingJobs,
     };
     this.parts.push({ kind: "message", ...message });
-    // The engine stores a message as it goes: a reply there now.
     this.engine.stored.sent(this.sessionId);
     this.engine.publish(this.sessionId, "message.sent", message);
   }
@@ -136,7 +132,7 @@ export class FakeRun {
       });
   }
 
-  /** Atlas reacts to the rep's message `messageId` with `emoji`, or takes it off (null); one sent
+  /** Atlas reacts to the user's message `messageId` with `emoji`, or takes it off (null); one sent
    * while the run worked keeps it on the reply's correction. */
   react(messageId: number, emoji: string | null): void {
     for (const part of this.parts)
@@ -252,7 +248,6 @@ export class FakeRun {
       return;
     }
     const words = { doing: "Making cards of the findings", did: "Made cards of the findings" };
-    // The call's arguments, as JSON.
     const args = JSON.parse(JSON.stringify({ cards }));
     this.toolStart(toolCallId, "show_info_cards", args, words);
     const summary = `Showed ${cards.length} card${cards.length === 1 ? "" : "s"}.`;
@@ -270,7 +265,7 @@ export class FakeRun {
   }
 
   /**
-   * The run takes in a message the rep sent while it worked, stored under a new id, which
+   * The run takes in a message the user sent while it worked, stored under a new id, which
    * `answered` hears before `message.correction` goes out, as the engine answers the submit
    * first. A new model call follows, so the answer starts again.
    */
@@ -287,7 +282,7 @@ export class FakeRun {
     this.engine.publish(this.sessionId, "message.correction", { message_id: messageId, text });
   }
 
-  /** The rep sent `text` from another computer while the run worked. */
+  /** The user sent `text` from another computer while the run worked. */
   correctedElsewhere(text: string): void {
     this.corrected(text);
   }
@@ -316,7 +311,6 @@ export class FakeRun {
   complete(text = this.answer, { beforeSteps = false } = {}): void {
     const last = this.parts.at(-1);
     const sent = this.parts.filter((part) => part.kind === "message");
-    // A run that sent messages ends on its last message's words, as the engine says them.
     if (sent.length) text = sent.at(-1)?.content ?? "";
     else if (last?.kind === "text") last.text = text;
     else if (text && !beforeSteps) this.parts.push({ kind: "text", text });

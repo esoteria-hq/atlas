@@ -1,5 +1,5 @@
-// The follow-up emails a routine drafted, waiting as one card group, and Needs you opened on
-// them: shared by the card group tests.
+// The follow-up emails a routine drafted, waiting as one card group, shared by the card group
+// tests.
 import { screen } from "@testing-library/react";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";

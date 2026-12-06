@@ -1,6 +1,4 @@
-"""An Open item never stops by itself: one made with no Next check waits for news, still followed,
-and the user's Resume holds (verified 2026-11-11, runs 2026-11-11-08-14-21-20 and
-2026-11-11-08-07-09-37529: both read "stopped (The owning goal was stopped.)" within a second)."""
+"""An Open item never stops by itself."""
 
 import time
 from contextlib import closing
@@ -29,8 +27,6 @@ def tracking(rpc: Rpc, card: str) -> str | None:
 
 
 def held(rpc: Rpc, card: str, state: str) -> None:
-    """The card's item is tracked as `state`, and still is after the engine's upkeep has passed
-    over it more than once."""
     deadline = time.monotonic() + HANG_GUARD
     while tracking(rpc, card) != state:
         assert time.monotonic() < deadline, tracking(rpc, card)
@@ -83,8 +79,6 @@ def test_resume_holds_on_an_item_the_user_paused(
 def test_an_item_written_from_chat_with_no_next_check_stays_followed(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-11 (PR #293's runs): "Keep an eye on PR #512" made an item with no Next check
-    that read "Tracking: stopped (The owning goal was stopped.)" a second later."""
     session = rpc.call("session.create")["session_id"]
     waiting = {**TRACKED, "check_at": None, "check_reason": "waiting for the merge email"}
     perform(fake_openai, rpc, session, waiting)
@@ -97,7 +91,6 @@ def test_an_item_written_from_chat_with_no_next_check_stays_followed(
 def test_resume_on_an_item_whose_goal_ended_looks_at_it_again(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    """The user's Resume is their word to follow it again, past the end date its goal had."""
     card, item = a_card_on_its_item(rpc, browser, fake_openai)
     with closing(connect()) as database, database:
         database.execute(

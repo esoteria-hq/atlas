@@ -1,18 +1,8 @@
-"""Atlas's catalogue of Xero's accounting API, the allow-list (`.scratch/finance-connections/
-catalogue.md`, Xero): what the rep may read (the organisation, contacts, sales invoices and whether
-they're paid, an invoice's payments, the profit and loss report and a contact's aged receivables)
-and the changes each made on a Finance card (a contact made, a sales invoice made, an invoice
-emailed). Paths are under `https://api.xero.com/api.xro/2.0`, in the organisation the connection is.
-
-Never in it: payments made or allocated, batch payments, bank transfers, bank transactions,
-overpayments and prepayments (each records money moving), voiding or deleting an invoice, credit
-notes, quotes, purchase orders, manual journals and any update.
-
-Atlas's arguments name ids as `<record>_id` and money as `{amount_minor, currency}`; Xero's are its
-own (`ContactIDs`, a line's `UnitAmount` in whole units). A contact's balances and a report's
-amounts carry no currency, so their reads first read the organisation's base currency, which they
-are in (`BaseCurrency` on the answer). What each change's card shows, and the words once it is
-made, are in `xero_cards`.
+"""Atlas's catalogue of Xero's accounting API, the allow-list: what the user may read and the
+changes each made on a Finance card (a contact made, a sales invoice made, an invoice emailed).
+Never in it: anything that records money moving, voiding or deleting an invoice, and any update. A
+contact's balances and a report's amounts carry no currency, so their reads first read the
+organisation's base currency (`BaseCurrency`). What each change's card shows is in `xero_cards`.
 """
 
 import re
@@ -46,9 +36,6 @@ def _object(properties: Json, *required: str) -> Json:
 
 
 def _first(kind: str) -> Callable[[Json, Json], Json]:
-    """How a read of one record is read: the one record Xero lists under `kind`, with the
-    organisation's base currency where the read added it."""
-
     def read(arguments: Json, answer: Json) -> Json:
         found = cast(list[Json], answer.get(kind) or [])
         base = {"BaseCurrency": answer["BaseCurrency"]} if "BaseCurrency" in answer else {}
@@ -58,9 +45,6 @@ def _first(kind: str) -> Callable[[Json, Json], Json]:
 
 
 def _in_base_currency(call: str) -> Steps:
-    """A read whose amounts are in the organisation's base currency: the organisation's, then the
-    read, its answer given the base currency."""
-
     async def steps(send: Send, arguments: Json) -> Json:
         organisations = await send(Request("GET", "/Organisation", {}, ORGANISATION))
         found = cast(list[Json], organisations.get("Organisations") or [{}])
@@ -76,7 +60,6 @@ def _organisation(arguments: Json, answer: Json) -> Json:
 
 
 def _named_like(arguments: Json) -> Json:
-    """A new contact's guard: the contacts already named so."""
     return {"query": arguments["name"]}
 
 

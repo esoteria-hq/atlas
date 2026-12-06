@@ -1,7 +1,5 @@
-"""How long before a meeting its brief comes, the user's to choose on Routines: 15, 30 or 60
-minutes, or the day before, which is what every profile had before the choice (a first meeting
-with someone outside the day before, the rest an hour before), so nobody's briefs move unless they
-choose."""
+"""How long before a meeting its brief comes, the user's to choose on Routines. The default is the
+day before, what every profile had before the choice, so nobody's briefs move unless they choose."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any

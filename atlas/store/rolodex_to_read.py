@@ -1,16 +1,5 @@
-"""The Rolodex's list of people to read (.scratch/rolodex-every-person/spec.md, decisions 2-4):
-everyone on the user's mail and meetings (`rolodex_envelopes`) who wrote to the user, was written
-to by the user or met them, the people last in touch first. Someone only ever on mail a third
-party sent (an invitation's other guests, a machine's list of recipients) is no one to read:
-RULES.md gives a page only to someone writing to the user as themselves, written to by them or in
-a meeting with them.
-A reading is given a batch of them with every thread and meeting they are on; once it ends, each
-it gave a page or a `not kept` heading is read up to the newest item it was given, however many
-of their threads it read (a page written from part of their mail is theirs), and the rest are
-tried again, `TRIES` times at most, until something new comes from them (a reading that didn't
-complete counts as no try). Someone the user said to forget (`rolodex_forgotten`) is on no list
-and named beside no one else's meeting, and the user's own addresses (`own_addresses`) are never
-on it."""
+"""The Rolodex's list of people to read: everyone on the user's mail and meetings who wrote to the
+user, was written to by the user or met them, the people last in touch first."""
 
 import json
 import sqlite3
@@ -23,11 +12,6 @@ from atlas.store.rolodex_forgotten import FORGOTTEN_HANDLES
 
 TRIES = 3
 
-# Someone waits to be read while something of theirs is newer than what was read, they aren't
-# being read now, haven't run out of tries on it, are neither forgotten nor the user (an
-# address of the user's own, the second parameter, as JSON, or a +tag of one), and wrote to the
-# user, were written to by them or met them; mail of theirs filed under a services tab (a CRM's
-# sequence, a payment service's receipt) counts as their writing only once the user wrote to them.
 _WAITING = (
     "SELECT address, last_at FROM rolodex_to_read t WHERE last_at > read_upto"
     " AND given_to IS NULL AND NOT (tries >= ? AND last_at <= tries_upto)"
@@ -47,9 +31,6 @@ def _waiting_args(database: sqlite3.Connection) -> tuple[int, str]:
 
 @dataclass(frozen=True)
 class Thread:
-    """An email thread a person is on: its connection, id and subject, when it ran, and how many
-    of its messages they are on."""
-
     connection_id: str
     thread: str
     subject: str
@@ -60,8 +41,7 @@ class Thread:
 
 @dataclass(frozen=True)
 class Meeting:
-    """A meeting a person is on: when, its title, everyone else on it by name, and the person's
-    answer to its invitation (`rolodex_envelopes.Item.responses`; "" when not known)."""
+    """`response` is the person's answer to its invitation, "" when not known."""
 
     connection_id: str
     at: float
@@ -72,8 +52,7 @@ class Meeting:
 
 @dataclass(frozen=True)
 class Person:
-    """One person to read: their address, the name the mail gives them, when they were last in
-    touch, and every thread and meeting they are on, newest first."""
+    """One person to read; their threads and meetings newest first."""
 
     address: str
     name: str
@@ -97,7 +76,7 @@ def waiting(database: sqlite3.Connection, connection_id: str | None = None) -> i
 
 def being_read(database: sqlite3.Connection, connection_id: str | None = None) -> int:
     """How many people a reading was given and hasn't settled yet; with `connection_id`, those on
-    its items. They wait no more, and aren't read yet either."""
+    its items."""
     query = "SELECT count(*) FROM rolodex_to_read t WHERE given_to IS NOT NULL"
     if connection_id is None:
         return int(database.execute(query).fetchone()[0])
@@ -127,9 +106,9 @@ def next_batch(database: sqlite3.Connection, *, people: int, threads: int) -> li
 def touched(
     database: sqlite3.Connection, addresses: Collection[str], *, new_at: float | None = None
 ) -> None:
-    """Bring each address's newest item up to date from the envelopes kept; called inside the
-    transaction that kept or took away their items. With `new_at` (what is new, caught up after
-    the read back), someone whose newest item is newer than before is new then."""
+    """Bring each address's newest item up to date from the envelopes kept; must run inside the
+    transaction that kept or took away their items. With `new_at`, someone whose newest item is
+    newer than before is new then."""
     database.executemany(
         "INSERT INTO rolodex_to_read (address, last_at, kept_at) SELECT ?, coalesce((SELECT"
         " max(i.at) FROM rolodex_items i JOIN rolodex_item_people p ON p.connection_id ="
@@ -167,8 +146,6 @@ def left_waiting(database: sqlite3.Connection, upto: float) -> bool:
 def give(
     database: sqlite3.Connection, reading: str, people: Sequence[Person], *, log_headings: int
 ) -> None:
-    """The people given to `reading`, with the threads given for each, when log.md had
-    `log_headings` headings."""
     with transaction(database):
         for person in people:
             given = json.dumps([[t.connection_id, t.thread] for t in person.threads])
@@ -190,7 +167,6 @@ def given_to(database: sqlite3.Connection, reading: str) -> list[str]:
 
 
 def log_given(database: sqlite3.Connection, reading: str) -> int:
-    """How many headings log.md had when `reading` was given its people."""
     row = database.execute(
         "SELECT min(given_log) FROM rolodex_to_read WHERE given_to = ?", (reading,)
     ).fetchone()
@@ -207,7 +183,6 @@ def readings_given(database: sqlite3.Connection) -> list[str]:
 def thread_read(
     database: sqlite3.Connection, task_id: str, connection_id: str, thread_id: str
 ) -> None:
-    """Note a thread a Rolodex reading read: how far it got, for the developer to read."""
     with transaction(database):
         database.execute(
             "INSERT OR IGNORE INTO rolodex_threads_read (task_id, connection_id, thread_id)"
@@ -224,10 +199,9 @@ def settle(
     *,
     tried: bool = True,
 ) -> None:
-    """Settle everyone given to `reading`: read up to what it was given when they are `kept` (a
-    page holds them) or `not_kept` (log.md says so), from however much of their mail it read;
-    one try more otherwise, unless not `tried` (the reading didn't complete, one that ended
-    before its first model call among them), which only gives them back to the list."""
+    """Settle everyone given to `reading`: read up to what it was given when they are `kept` or
+    `not_kept`; one try more otherwise, unless not `tried`, which only gives them back to the
+    list."""
     with transaction(database):
         for address, upto in database.execute(
             "SELECT address, given_upto FROM rolodex_to_read WHERE given_to = ?",
@@ -265,7 +239,6 @@ def _person(database: sqlite3.Connection, address: str, last_at: float) -> Perso
             (address,),
         )
     )
-    # One meeting on two of the user's calendars (the same title at the same time) is one.
     held: dict[tuple[str, float], Meeting] = {}
     for meeting in (
         Meeting(connection_id, at, title, tuple(others.split("\x1f")) if others else (), response)
@@ -292,8 +265,6 @@ def _person(database: sqlite3.Connection, address: str, last_at: float) -> Perso
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget the list of people to read and the threads each reading read: the user's Forget
-    everything."""
     with transaction(database):
         database.execute("DELETE FROM rolodex_to_read")
         database.execute("DELETE FROM rolodex_threads_read")

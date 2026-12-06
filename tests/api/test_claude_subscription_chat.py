@@ -54,8 +54,6 @@ def _events(events: list[Json], kind: str) -> list[Json]:
 
 
 def _stored(session: str) -> list[tuple[str, str, list[str], str | None]]:
-    """The session's messages as the record holds them: role, words, calls and the call a result
-    answers."""
     with connect() as database:
         rows = database.execute(
             "SELECT role, content, tool_calls, tool_call_id FROM messages"
@@ -81,14 +79,12 @@ def test_a_lookup_then_the_answer_runs_on_claude_through_atlass_tools(
 
     assert [sent["content"] for sent in _events(events, "message.sent")] == [ANSWER]
     [claude] = fake_claude.sessions
-    # Claude got Atlas's tools alone, none of its own or the user's, and never an API key.
     options = claude.options
     assert options.tools == [] and options.setting_sources == [] and options.strict_mcp_config
     assert options.env["ANTHROPIC_API_KEY"] == ""
     assert "## Who you are" in claude.instructions and "Who is Dana?" not in claude.instructions
     assert "Who is Dana?" in claude.prompt
     assert '"atlas_source"' in claude.answers["toolu_look"]
-    # Each step is saved with its call before the call's result, under Claude's own call ids.
     calls = [(role, ids, answers) for role, _, ids, answers in _stored(session)[1:]]
     assert calls == [
         ("assistant", ["toolu_look"], None),
@@ -197,7 +193,6 @@ def test_a_question_ends_claudes_turn_there(rpc: Rpc, fake_claude: FakeClaude) -
     events = rpc.submit(session, "Email Dana")
 
     [claude] = fake_claude.sessions
-    # Claude's session closed at the question: no answer went back, no later step ran.
     assert claude.played == 0 and claude.closed
     assert "toolu_ask" not in claude.answers
     assert not any("Never said" in json.dumps(event) for event in events)
@@ -238,7 +233,6 @@ def test_a_message_sent_while_claude_works_is_read_in_a_fresh_session(
     events = rpc.events_until_complete(session_id=session)
 
     first, second = fake_claude.sessions
-    # The first session closed once the lookup ran; the second read the lookup and the message.
     assert first.closed and first.played == 0 and "toolu_look" not in first.answers
     assert "I mean Dana at Globex." in second.prompt
     assert '<atlas_called tool="SearchRolodex">' in second.prompt
@@ -335,7 +329,6 @@ def test_claude_code_gets_no_key_of_the_engines(
     assert secret not in sees.values()
     assert sees["ATLAS_FAKE_SECRET"] == sees["ANTHROPIC_API_KEY"] == ""
     assert sees["ANTHROPIC_AUTH_TOKEN"] == ""
-    # What it needs to find the user's login and run is left as it is.
     assert sees["CLAUDE_CODE_OAUTH_TOKEN"] == "the-users-own-token"
     assert (sees["HOME"], sees["PATH"], sees["LANG"]) == (
         os.environ["HOME"],
@@ -353,7 +346,6 @@ def test_with_no_claude_code_installed_the_turn_never_starts(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    # This machine's own /usr/local/bin or /opt/homebrew/bin may hold a real one.
     monkeypatch.setattr(
         claude_subscription,
         "INSTALL_PLACES",
@@ -403,7 +395,6 @@ def test_without_the_claude_extra_the_user_reads_how_to_add_it(
 
 
 def test_the_engine_starts_without_the_claude_extra() -> None:
-    # The server and an install without the extra have no claude_agent_sdk.
     started = subprocess.run(
         [
             sys.executable,

@@ -1,6 +1,5 @@
-// Closes what a streaming reply has opened but not yet closed (bold, italics, strikethrough,
-// inline code, a code fence of backticks or tildes, a link), so its markdown reads while it
-// streams as it will once done.
+// Closes what a streaming reply has opened but not yet closed, so its markdown reads as it will
+// once done.
 import { type Fence, fenceAfter } from "../lib/fences";
 
 const MARKERS = ["**", "~~", "*"] as const;
@@ -10,13 +9,10 @@ type Marker = (typeof MARKERS)[number];
  * nothing follows yet is dropped, and a link shows its words until its address has arrived. */
 export function repairStreaming(text: string): string {
   const { open, after } = fences(text);
-  // Inside an open fence every word is code: close it with its own kind and repair nothing in it.
   if (open) return text.endsWith("\n") ? `${text}${open}` : `${text}\n${open}`;
   return text.slice(0, after) + repairProse(text.slice(after));
 }
 
-/** The fence still open at the end of `text` (as its run, which closes it), and where the prose
- * after the last closed fence begins. */
 function fences(text: string): { open: string | null; after: number } {
   let open: Fence | null = null;
   let after = 0;
@@ -45,7 +41,6 @@ function repairProse(prose: string): string {
   return closers.length ? repaired.trimEnd() + closers.join("") : repaired;
 }
 
-/** The markers still open at the end of `text` and where each opened, outside inline code. */
 function scan(text: string): { open: Map<Marker, number>; inCode: boolean } {
   const open = new Map<Marker, number>();
   let inCode = false;
@@ -72,7 +67,6 @@ function scan(text: string): { open: Map<Marker, number>; inCode: boolean } {
   return { open, inCode };
 }
 
-/** A star that starts a list item: only spaces before it on its line, and a space after. */
 function isBullet(text: string, at: number): boolean {
   const lineStart = text.lastIndexOf("\n", at - 1) + 1;
   return text.slice(lineStart, at).trim() === "" && text[at + 1] === " ";

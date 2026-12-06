@@ -32,7 +32,6 @@ def work(
     status: tasks.TaskStatus = "completed",
     parent_id: str | None = None,
 ) -> tuple[str, str]:
-    """A session of `source` with one task that ended `ended_days_ago`; (session, task)."""
     at = NOW - ended_days_ago * DAY
     session_id = uuid.uuid4().hex
     create_session(database, session_id, source=source, model="gpt-6-luna", now=at)
@@ -319,8 +318,6 @@ def test_the_oldest_go_first_at_most_the_limit(database: sqlite3.Connection) -> 
 def test_every_column_naming_a_session_task_or_run_is_decided(
     database: sqlite3.Connection,
 ) -> None:
-    """A table that names a session, task or run says whether it keeps Atlas's finished work or
-    goes with it (or copes without it), so a new one can't make old work vanish from under it."""
     named: set[str] = set()
     tables = [
         row[0]

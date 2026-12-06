@@ -1,14 +1,6 @@
 """A self-hosted Atlas's cloud computer in Docker on the user's own computer, with no AWS
-(`atlas cloud-computer docker`). The same machine the server's broker starts on EC2: Debian with
-systemd, set up from this checkout by `infra/cloud-computer/provision.sh`, as
-`infra/cloud-computer/conformance/in-docker.sh` does for its checks.
-
-The container is made and set up once (about five minutes); later runs start it if it is stopped,
-and set it up again when this checkout's cloud computer code has changed since, so the machine
-never runs older code than the engine that calls it. Its files live on a volume, and it comes back
-after the computer restarts. Every run gives it a fresh key, checks that it answers with that key
-on its published address, and only then points this profile's engine at it. Hosted Atlas's
-machines are untouched: they come from the broker, never from here
+(`atlas cloud-computer docker`): the same machine the server's broker starts on EC2, set up from
+this checkout by `infra/cloud-computer/provision.sh`
 (docs/adr/2026-11-28-a-self-hosted-atlas-runs-its-cloud-computer-in-docker.md)."""
 
 from __future__ import annotations
@@ -32,8 +24,7 @@ NAME = "atlas-cloud-computer"
 PORT = 18790
 PUBLISH = "127.0.0.1"
 SERVICE_PORT = 8790
-# The digest of the code `provision.sh install` last finished with here: a run that stopped half
-# way, or newer code, sets it up again (install is safe to repeat).
+# The digest of the code `provision.sh install` last finished with here.
 SET_UP = "/etc/cloud-computer/self-hosted"
 SYSTEMD_WAIT_S = 180
 # How long the service may take to answer once its new key is set: it restarts to read it.
@@ -164,8 +155,6 @@ def _address(publish: str, port: int) -> str:
 
 
 def _found(docker: Docker) -> tuple[bool, str] | None:
-    """Whether the container runs, and the address its service is published on; None when
-    there is none."""
     try:
         state = docker(
             [
@@ -248,7 +237,6 @@ def _wait_to_answer(answers: Answers, address: str, key: str) -> None:
 
 
 def _set_up_with(docker: Docker) -> str | None:
-    """The digest of the code the machine was last set up with; None when it never was."""
     try:
         return docker(["exec", NAME, "cat", SET_UP], None).strip()
     except SetupError:
@@ -276,15 +264,11 @@ def _set_up(docker: Docker, checkout: Path, digest: str) -> None:
         ],
         None,
     )
-    # No release server answers here, and a machine that names one waits a minute for it at boot;
-    # the firewall keeps the rule install already wrote.
     docker(["exec", NAME, "rm", "-f", "/etc/cloud-computer/server"], None)
     docker(["exec", "-i", NAME, "tee", SET_UP], digest.encode())
 
 
 def _source_files(checkout: Path) -> list[Path]:
-    """The files of `cloud_computer/` and `infra/cloud-computer/` the machine is set up from, as
-    conformance copies them, in a fixed order."""
     return sorted(
         path
         for part in SOURCE_PARTS
@@ -303,7 +287,6 @@ def source_digest(checkout: Path) -> str:
 
 
 def _source(checkout: Path) -> bytes:
-    """Those files as a tar."""
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode="w") as tar:
         for path in _source_files(checkout):

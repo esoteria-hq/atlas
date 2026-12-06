@@ -5,7 +5,6 @@
 import type { FinancialFigure, FinancialSummary } from "../../../contract/generated";
 import { moneyBasis } from "../../api/financial";
 
-/** One figure an area holds: a book's amount in one currency. */
 export type AreaFigure = FinancialFigure;
 
 /** What an area says of its money: the basis Home uses and the area's figures on it. */

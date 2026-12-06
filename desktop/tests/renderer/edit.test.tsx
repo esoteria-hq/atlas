@@ -1,11 +1,10 @@
-// Editing one of the rep's messages and regenerating Atlas's last reply, on the Session page.
+// Editing one of the user's messages and regenerating Atlas's last reply, on the Session page.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { sayTurn } from "./fake-turn-states";
 import { sessionLog, engineDoes, openSessionPage, said } from "./open-session";
 
-/** The transcript entry showing `text`. */
 const messageSaying = (text: string) => {
   const message = within(sessionLog()).getByText(text).closest("article");
   if (!message) throw new Error(`no message says ${text}`);
@@ -15,7 +14,6 @@ const messageSaying = (text: string) => {
 const editButton = (text: string) =>
   within(messageSaying(text)).getByRole("button", { name: "Edit message" });
 
-/** Opens the Session page on a stored session where the rep asked about Acme, then Globex. */
 async function openAcme(engine: FakeEngine) {
   engine.seed("acme", [
     ["rep", "How is Acme doing?"],
@@ -75,7 +73,6 @@ describe("editing and regenerating", () => {
     const bubble = within(message).getByText("How is Acme doing?");
     const keys = within(message).getByRole("button", { name: "Edit message" }).parentElement;
     if (!keys) throw new Error("the keys have no row");
-    // The keys and the words share one row, the keys first (on the left).
     expect(keys.parentElement).toBe(bubble.parentElement);
     expect(keys.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -92,7 +89,6 @@ describe("editing and regenerating", () => {
     const run = await engine.nextRun();
 
     expect(run.prompt).toBe("How is Acme doing? And Initech?");
-    // Globex's message is 1: the engine stored this one as 2 and said so when it took it.
     expect(run.replacing).toBe(2);
   });
 
@@ -144,7 +140,6 @@ describe("editing and regenerating", () => {
     const edits = within(sessionLog()).getAllByRole("button", { name: "Edit message" });
     expect(edits).toHaveLength(3);
     for (const edit of edits) expect(edit).toBeDisabled();
-    // The answer being written has no keys until it ends.
     expect(screen.queryByRole("button", { name: "Ask it again" })).not.toBeInTheDocument();
     await engineDoes(() => run.complete("Dana signs."));
     expect(editButton("Who signs at Acme?")).toBeEnabled();
@@ -185,8 +180,6 @@ describe("editing and regenerating", () => {
     ]);
   });
 
-  /** Nothing says Atlas is at work: no Stop in the message box, no working line, and the user's
-   * messages can be edited again. */
   const idle = () => {
     expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
     expect(screen.queryByText(/is working/i)).not.toBeInTheDocument();
@@ -215,7 +208,6 @@ describe("editing and regenerating", () => {
   ])("%s the engine refuses puts the chat back as it was, not working", async (_, act) => {
     const engine = new FakeEngine();
     const { user } = await openAcme(engine);
-    // An engine that says turn states: its idle chat says nothing more once a submit is refused.
     await engineDoes(() => sayTurn(engine, "acme", { state: "idle", ended: "answered" }));
     engine.submitRefusal = "That message can't be sent here.";
 

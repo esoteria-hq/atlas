@@ -135,7 +135,6 @@ def _line(data: bytes) -> bytes:
 
 
 def _lines(data: bytes) -> list[bytes | None]:
-    """git's pkt-lines in `data`, None for each flush; stops at anything that isn't one."""
     lines: list[bytes | None] = []
     at = 0
     while at + 4 <= len(data):

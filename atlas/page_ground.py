@@ -1,9 +1,5 @@
-"""The ground of a page's suggestions (.scratch/personal-suggestions/spec.md, decision 3): what
-Atlas knows about the user, their day, the page's subject and what was asked there, as typed data
-built by pure reads (`atlas.api.page_grounds`), and the one place it becomes text for the model:
-fenced, every part within its count and its characters (`CAPS`), the whole within `GROUND_CHARS`,
-every line cleaned as a page's line is and unable to close a fence. `keyed` is what of it the kept
-answer's key covers: the parts a suggestion can rest on, never those that only add colour."""
+"""The ground of a page's suggestions: what Atlas knows about the user, their day, the page's
+subject and what was asked there, and the one place it becomes text for the model."""
 
 import re
 from collections.abc import Iterable, Mapping
@@ -16,12 +12,8 @@ FENCES = ("<<<GROUND", "GROUND>>>")
 MATERIAL_FENCES = ("<<<PAGE", "PAGE>>>", *FENCES)
 
 
-# The most of a waiting draft's own words a line naming it carries: its subject and the start of
-# its body, room for the greeting and the two or three sentences where a reply says what it gives
-# ("Here are the revised terms with a two-year option, the first year flat"). Without them three
-# suggestions prepared again what a draft already held (the final verdict on `b4cf179b`).
+# The most of a waiting draft's words a line naming it carries: its subject and its body's start.
 DRAFT_CHARS = 240
-# What a line naming a draft grows by: "; it says: " and the words.
 _SAYS = len("; it says: ") + DRAFT_CHARS
 
 
@@ -37,7 +29,6 @@ class Cap:
 CAPS: Mapping[str, Cap] = {
     "name": Cap(1, 100),
     "addresses": Cap(5, 100),
-    # Memory as the chat's prompt shows it, USER.md first: its first lines are who the user is.
     "memory": Cap(24, 160),
     "apps": Cap(12, 40),
     "skills": Cap(10, 40),
@@ -61,16 +52,10 @@ CAPS: Mapping[str, Cap] = {
     "picked": Cap(5, 100),
     "ignored": Cap(5, 100),
 }
-# The most the rendered ground can be: every part full, with its labels. About 6,500 tokens, room
-# for a whole day, a company's people, deals and promises, and the words of the drafts waiting,
-# while the page's own lines (80 of 500 characters) stay the larger part of the call.
 GROUND_CHARS = 26_000
 
-# Where a meeting stands as of the moment the ground was read, worked out from its start and end.
 type MeetingState = Literal["to come", "under way", "over"]
-# Where a promise stands as far as Atlas knows. Someone else's ("theirs") is not the user's to
-# mark done, and the store does not track it. One the user asked Atlas to do runs in a chat of
-# its own, where what Atlas made for it waits on them ("waiting in its chat").
+# "theirs" is someone else's promise, not the user's to mark done.
 type PromiseState = Literal["open", "overdue", "waiting in its chat", "done", "theirs"]
 
 
@@ -91,11 +76,9 @@ class PersonFacts:
     left_out: bool = False
     # What is owed, each "you owe: …" or "they owe: …" with its due day.
     owes: tuple[str, ...] = ()
-    # The page's overview, which Atlas writes from its words in its own time: colour, never in the
-    # key, as it lands during a first visit.
+    # Written by Atlas from the page's words: colour, never in the key.
     overview: str = ""
-    # The fingerprint of the page's words, which the overview summarises: in the key (`keyed`
-    # reads every field), never said, and no part of what the facts are.
+    # The fingerprint of the page's words: in the key, never said.
     words: str = field(default="", compare=False)
 
 
@@ -108,17 +91,14 @@ class PromiseFact:
     task: str
     # A YYYY-MM-DD day, or the words it was said in ("next week"); None when none was said.
     due: str | None
-    # The day of the meeting it was made in ("Monday 12 October 2026"), which a due said in words
-    # counts from.
+    # The meeting's day ("Monday 12 October 2026"), which a due said in words counts from.
     said_on: str
     state: PromiseState
-    # A draft to the person it was made to, waiting on the user, for an open or overdue promise
-    # of the user's: its heading and what it says; "" when none waits.
+    # A draft for an open or overdue promise of the user's: heading and words; "" when none.
     draft: str = ""
     # When that draft, set aside by the user with Not now, comes back; "" when it waits.
     draft_until: str = ""
-    # The title of the chat where that draft waits, or where a promise waiting in its chat waits;
-    # "" for a draft waiting on Needs you.
+    # The chat where that draft or promise waits; "" for a draft waiting on Needs you.
     waits_in: str = ""
     # "today", "tomorrow" or "yesterday" for a due day near today, counted by code; "" otherwise.
     when_due: str = ""
@@ -158,19 +138,15 @@ class DayGround:
     meetings: tuple[str, ...] = ()
     # Open items due today or overdue.
     due: tuple[str, ...] = ()
-    # What waits on the user in Needs you, a draft with what it says: only what Needs you shows
-    # (`card_scope.places`).
+    # What waits on the user in Needs you, a draft with what it says.
     needs_you: tuple[str, ...] = ()
-    # What waits on the user in one of their chats, each "Draft waiting in the chat “Acme intro”:
-    # …": prepared, and never on Needs you (a chat's cards stay in that chat).
+    # What waits on the user in one of their chats, never on Needs you.
     in_chats: tuple[str, ...] = ()
-    # What the user set aside on Needs you with Not now, each "Draft set aside by the user until
-    # Thursday 19 November, 8:00 am: …": prepared, and waiting on no one.
+    # What the user set aside on Needs you with Not now, each with when it comes back.
     set_aside: tuple[str, ...] = ()
     # Unread documents' titles.
     unread: tuple[str, ...] = ()
-    # Only what touches the page's subject (its people, its company, its meeting), for a page
-    # with one; the whole day for a list page.
+    # Only what touches the page's subject, for a page with one; the whole day for a list page.
     of_the_subject: bool = False
 
 
@@ -186,8 +162,7 @@ class MeetingGround:
     promises: tuple[PromiseFact, ...]
     # The Open items that name its people.
     open_items: tuple[str, ...]
-    # What Atlas already prepared for it: its brief, its write-up, what waits on the user for its
-    # people, on Needs you or in a chat.
+    # What Atlas already prepared for it, on Needs you or in a chat.
     prepared: tuple[str, ...]
     # An excerpt of the write-up, or of the brief before the meeting.
     written: str
@@ -206,11 +181,9 @@ class RolodexGround:
     page: PersonFacts
     # The open items that name them.
     open_items: tuple[str, ...]
-    # The promises made to or by them on any recorded call, newest call first, each with where it
-    # stands: the page's "you owe" line can outlive a promise done.
+    # Promises made to or by them on any recorded call, newest call first.
     promises: tuple[PromiseFact, ...]
-    # What waits on the user for them, each as its card is (a draft with what it says, an action,
-    # a payment) and where it waits: on Needs you, or in a chat by its title.
+    # What waits on the user for them, as its card is, and where it waits.
     prepared: tuple[str, ...]
     # The last meeting with them that has ended, and the next to come.
     last_meeting: str
@@ -245,8 +218,7 @@ class DocumentGround:
     meeting: str
     # Its meeting's people, else the Rolodex pages its lines name.
     people: tuple[PersonFacts, ...]
-    # The document itself, and what waits on the user for its people, each as its card is and
-    # where it waits.
+    # The document itself, and what waits on the user for its people, and where.
     prepared: tuple[str, ...]
 
 
@@ -281,8 +253,7 @@ _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def clock(moment: datetime) -> str:
-    """A time as the app shows it ("10:45 pm", desktop `lib/time.ts` `clockOf`), so a suggestion
-    that names one says it the user's way."""
+    """A time as the app shows it ("10:45 pm", desktop `lib/time.ts` `clockOf`)."""
     return f"{moment.hour % 12 or 12}:{moment.minute:02d} {'am' if moment.hour < 12 else 'pm'}"
 
 
@@ -295,13 +266,8 @@ def plain(line: str, chars: int) -> str:
 
 
 def keyed(ground: PageGround) -> object:
-    """What of the ground the kept answer's key covers: who the user is and their memory, the
-    subject (a meeting's state, what is prepared, a waiting draft's words among it, and every
-    promise's standing; a page's words by their fingerprint, never its overview, written from them
-    in Atlas's own time), and what was asked and ignored there. Their connected apps, skills,
-    recent chats, their day and what they picked lately anywhere only add colour, and change
-    through the day, so they never make a page ask again on their own: one pick would make every
-    page ask again."""
+    """What of the ground the kept answer's key covers: who the user is, the subject, and what
+    was asked and ignored there. The rest only adds colour and never makes a page ask again."""
     user = ground.user
     return {
         "user": [user.name, list(user.addresses), list(user.memory)],
@@ -311,8 +277,6 @@ def keyed(ground: PageGround) -> object:
 
 
 def _without_overviews(value: object) -> object:
-    """`value`, an `asdict` of a subject, without any page's overview: its words' fingerprint
-    stands for what it summarises."""
     if isinstance(value, dict):
         fields = cast(dict[str, object], value)
         return {k: _without_overviews(v) for k, v in fields.items() if k != "overview"}
@@ -322,10 +286,8 @@ def _without_overviews(value: object) -> object:
 
 
 def earns_nothing(ground: PageGround) -> bool:
-    """Whether the page's subject earns no suggestion, whatever else Atlas knows: a recorded
-    meeting whose write-up's reading found nothing decided or promised (live 2026-11-18 a
-    stand-up where nothing was discussed got chips from its people's names and its words on two
-    runs of three)."""
+    """Whether the page's subject earns no suggestion: a recorded meeting whose write-up's
+    reading found nothing decided or promised."""
     return isinstance(ground.subject, MeetingGround) and _read_empty(ground.subject)
 
 
@@ -451,11 +413,8 @@ def _read_empty(meeting: MeetingGround) -> bool:
     return meeting.read and not meeting.decisions and not meeting.promises
 
 
-# A person or company Atlas holds no past meeting with: their last touch is no call.
 _NO_MEETING = "none on record"
 _NOTHING_FOUND = "Its write-up's reading: nothing decided or promised"
-# A person's or company's promises come from any recorded call that names them, whether or not
-# they were on it: never "from a call with them" (P3 on `b4cf179b`).
 _THEIR_PROMISE = "Promise made to or by them, on a recorded call"
 
 

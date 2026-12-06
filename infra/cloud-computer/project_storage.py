@@ -66,7 +66,6 @@ def initialize(capacity: int) -> None:
             run("/usr/bin/umount", str(staging))
         READY.write_text(str(capacity))
     if not (PRIVATE / "before-upgrade").exists():
-        # Keep any pre-upgrade data as an operator-visible recovery copy; never silently evict it.
         backup = PRIVATE / "before-upgrade"
         ROOT.rename(backup)
         ROOT.mkdir(mode=0o2770)
@@ -93,7 +92,6 @@ def copy_preserving_owners(source: Path, destination: Path) -> None:
 
 
 def profile_data() -> None:
-    # The hard cap includes task environments and downloads, preserving the host reserve.
     profile = ROOT / ".profile"
     profile.mkdir(mode=0o710, exist_ok=True)
     if profile.is_symlink():

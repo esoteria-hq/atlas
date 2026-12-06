@@ -1,8 +1,4 @@
-// Approving a card that spends with this computer's passkey
-// (.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md): the engine refuses its
-// Approve without one (NEEDS_A_PASSKEY), so a challenge from passkey.begin is signed here after
-// Touch ID and the decision goes again with the signature. The engine checks it; nothing here
-// decides that a card may pay. With no passkey on this computer yet, the card offers to add one.
+// Approving a card that spends with this computer's passkey; the engine checks the signature.
 import { RPC_ERROR_CODES, type PasskeyAssertion } from "../../contract/generated";
 import type { AtlasBridge, PasskeyFailure } from "../../preload/bridge";
 import { type EngineClient, EngineError, reason } from "../api";
@@ -35,13 +31,11 @@ const NOT_PAID: Record<PasskeyFailure, string> = {
 const NOT_HERE = "Approve purchases in the Atlas app on your computer: nothing was paid.";
 const NOT_MADE = "This computer couldn't make a passkey, so nothing was paid.";
 
-/** The ports window.atlas gives, read when asked. */
 export const windowPasskeys = (): PasskeyPorts => ({
   passkey: window.atlas.passkey,
   thisDevice: () => window.atlas.thisDevice(),
 });
 
-/** Whether the engine refused a yes for want of the passkey's signature. */
 export const needsPasskey = (error: unknown): error is EngineError =>
   error instanceof EngineError && error.code === RPC_ERROR_CODES.NEEDS_A_PASSKEY;
 

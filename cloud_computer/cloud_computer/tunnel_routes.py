@@ -1,9 +1,5 @@
 """The Mac route's tunnel endpoint, which the engine's relay attaches for a Mac, and the read of
-which route the browser is using.
-
-One tunnel at a time: a new attach replaces the one before, closed with the reason, so the Mac
-that connected last carries the browsing. While a tunnel is attached the proxy uses the Mac route;
-when it goes, the Cloud route again. Either change closes every open connection
+which route the browser is using
 (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 """
 
@@ -47,7 +43,6 @@ def add_tunnel_routes(app: FastAPI, proxy: BrowserProxy, key_hash: str) -> None:
             attached.route.end()
         attached.route = route
         try:
-            # `use` takes the route before it first waits, so a later attach always wins.
             await proxy.use(route)
             if replaced is not None:
                 with suppress(RuntimeError, OSError, WebSocketDisconnect):
@@ -66,7 +61,6 @@ def add_tunnel_routes(app: FastAPI, proxy: BrowserProxy, key_hash: str) -> None:
 
 
 async def _carry(line: WebSocket, route: MacRoute) -> None:
-    """Hands each frame from the Mac to the route until the line or the tunnel ends."""
     while True:
         message = await line.receive()
         if message["type"] == "websocket.disconnect":

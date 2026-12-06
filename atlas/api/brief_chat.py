@@ -1,10 +1,4 @@
-"""Route chat brief requests into the same durable generation and document delivery path. A
-request for a brief that already stands (today's morning brief, a meeting's own:
-`brief_request.standing`) hands that one back, and only `refresh` writes it again, once the one
-being written is done (live
-2026-10-22 "how is my day lined up today?" wrote a second morning brief beside the 6 am one). A
-write-up of a meeting Atlas didn't record is refused saying where the chat writes it from instead:
-the user's own record of it (Granola or Gong notes, a Meet or Teams transcript)."""
+"""Route chat brief requests into the same durable generation and document delivery path."""
 
 import asyncio
 import json
@@ -58,7 +52,6 @@ async def invoke(
                 doc = briefs.get(context.database, identity)
                 if doc and doc["body"]:
                     return json.dumps(doc)
-                # Still being written is no failure (live 2026-10-22 the step read "Failed").
                 task = tasks.find(context.database, doc["task_id"]) if doc else None
                 if doc and task and brief_request.stands(doc["body"], task):
                     return json.dumps(
@@ -85,8 +78,6 @@ async def invoke(
             found = await brief_request.going(using, params)
         else:
             found = await brief_request.standing(using, params)
-        # A brief that already stood, or was still being written (which a refresh joins), is no
-        # one's to stop from here: stopping this chat leaves it.
         mine = found is None
         run = found or await brief_request.generate(agent, using, params)
         until = time.monotonic() + 60  # real clock: a time limit on waiting for the brief

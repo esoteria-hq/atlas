@@ -1,7 +1,5 @@
-"""The lifecycle of a Wake-up before its work: the change it was woken by, kept as an Observation,
-from when it is kept until it starts work or never will; and of a yes that failed on a card of
-Atlas's own work, by Atlas's one try of its own. Declared as `atlas.store.lifecycles` declares the
-rest, and listed in its `DECLARED`."""
+"""The lifecycle of a Wake-up before its work, and of a yes that failed on a card of Atlas's own
+work, by Atlas's one try of its own."""
 
 from typing import Literal
 
@@ -12,10 +10,7 @@ type WakeUpStage = Literal["pending", "waiting", "held", "admitted", "cancelled"
 type WakeUpGroup = Literal["unadmitted", "handled"]
 
 # A change is kept pending (`observations.receive`); a promise's settling is kept already admitted
-# (`promise_observations.settle`). `observations` writes every move, and with it the five columns
-# the release before reads the stage from (`admitted`, `task_id`, `closed_reason`,
-# `waiting_reason` with `waiting_since`, `held_owners`); a trigger keeps the stage in step when that
-# release writes them (202611101600_wake_ups_have_one_stage.sql).
+# (`promise_observations.settle`). `observations` writes every move.
 WAKE_UPS = Lifecycle[WakeUpStage, WakeUpGroup](
     table="proactive_observations",
     column="stage",
@@ -35,16 +30,10 @@ WAKE_UPS = Lifecycle[WakeUpStage, WakeUpGroup](
         "cancelled": (),
     },
     groups={
-        # Not yet work, nor dropped: what `observations.pending` and a round's waiting Wake-ups
-        # are drawn from (the release before's `admitted=0`).
         "unadmitted": ("pending", "waiting", "held"),
-        # Became work, or never will (the release before's `admitted=1`).
         "handled": ("admitted", "cancelled"),
     },
     starts=("pending", "admitted"),
-    # Held waits on its routines, which only the user resumes; waiting, on its reason, which may
-    # be the user's (proactivity off, an app switched off, an account to reconnect,
-    # `source_observers`).
     rests=("waiting", "held", "admitted", "cancelled"),
     literals=("atlas.store.proactive_lifecycles.WakeUpStage",),
 )
@@ -53,9 +42,8 @@ type RetryStage = Literal["none", "due", "going", "went", "failed_again", "unkno
 
 type RetryGroup = Literal["over"]
 
-# A yes that failed on a card of Atlas's own work, by Atlas's one try of its own
-# (`failed_yeses`): due when Atlas can tell whether a try went, so trying never sends twice (a
-# checked send, `checked_sends.checked`), else none, which only the user's Try again carries on.
+# Kept due by `failed_yeses` when Atlas can tell whether a try went (`checked_sends.checked`),
+# else none.
 FAILED_YESES = Lifecycle[RetryStage, RetryGroup](
     table="failed_yeses",
     column="retry",
@@ -74,10 +62,8 @@ FAILED_YESES = Lifecycle[RetryStage, RetryGroup](
         "failed_again": (),
         "not_tried": (),
     },
-    # Atlas's own try is behind it, or never was to come.
     groups={"over": ("none", "went", "failed_again", "not_tried")},
     starts=("none", "due"),
-    # Unknown waits on the user's answer to "did it go?", as its card does.
     rests=("none", "went", "failed_again", "unknown", "not_tried"),
     literals=("atlas.store.proactive_lifecycles.RetryStage",),
 )

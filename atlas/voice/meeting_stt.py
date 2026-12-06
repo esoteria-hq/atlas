@@ -1,8 +1,5 @@
-"""Batch transcription of stereo meetings through Deepgram's batch client
-(`atlas.integrations.deepgram`), speaker bleed first cancelled from the mic
-(`atlas.voice.bleed`), listening for the meeting's own names, optionally relabeled by a Mac
-speaker timeline. The transcript says whether the mic heard the speakers, so the meeting's page
-can suggest headphones next time."""
+"""Batch transcription of stereo meetings through Deepgram's batch client, speaker bleed first
+cancelled from the mic."""
 
 import asyncio
 import logging
@@ -25,8 +22,7 @@ type Json = dict[str, Any]
 
 # A silence this long, in seconds, ends a voice's line.
 _PAUSE = 0.8
-# Far below Deepgram's 100: on a 34-minute call, 26 keyterms or more made Nova-3 drop minutes of
-# speech in every run, while 14 or fewer heard it exactly as with none (ESO-218).
+# Far below Deepgram's 100: with 26 keyterms or more, Nova-3 dropped minutes of speech.
 MOST_MEETING_KEYTERMS = 12
 
 
@@ -141,8 +137,6 @@ def turns_from_words(words: list[Json], speakers: list[Json], asides: list[Json]
         )
         + 1
     )
-    # Each voice's line still being said, and when its last word ended: another voice talking over
-    # it never cuts it, so crosstalk reads as whole lines in the order they began.
     open_lines: dict[str, tuple[Json, float]] = {}
     for w in clean:
         label = _speaker(w, timeline, room, room_offset)

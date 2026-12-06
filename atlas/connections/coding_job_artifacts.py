@@ -1,10 +1,4 @@
-"""A coding job's screenshots and recordings in its pull request, as links: each one
-its report names, read from the cloud computer
-by the server, kept as a file Atlas made in the job's chat (shown on no reply) and linked by a
-share of it that ends in `file_shares.MOST_DAYS`, at the server's public address, which GitHub
-shows the picture from. The pull request is the user's launch's, so its links need no card, as the
-pull request needs none; the user sees and revokes each on its file's Share. GitHub's key stays on
-the server and nothing is pushed for them: the Work branch keeps only the job's work."""
+"""A coding job's screenshots and recordings in its pull request, as links."""
 
 import hashlib
 import sqlite3
@@ -16,17 +10,14 @@ from atlas.sign_in_return import SHARE_PREFIX
 from atlas.store import file_shares, published_files, tasks
 from atlas.store.coding_jobs import Job
 
-# How a pull request shows each kind: a picture inline, anything else as a link.
 _PICTURES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 
 
 def kept(
     database: sqlite3.Connection, job: Job, found: list[tuple[str, bytes]], *, now: float
 ) -> list[published_files.PublishedFile]:
-    """Each of `found` (its path on the cloud computer and its bytes) kept as a file Atlas made in
-    the job's chat, shown on no reply: its card's tiles and chips show it from there.
-    None when the job's task is gone; one too big to keep is
-    left out. Keeping the same bytes again gives the same file."""
+    """None when the job's task is gone; one too big to keep is left out. Keeping the same bytes
+    again gives the same file."""
     task = tasks.find(database, job.task_id)
     if task is None:
         return []
@@ -59,10 +50,8 @@ def linked(
     relay: str | None,
     now: float,
 ) -> list[tuple[str, str]]:
-    """Each of `found` (its path on the cloud computer and its bytes) by its name and the link
-    GitHub reaches it at (`kept` first); none when the server has no public address (`relay`,
-    the job's model relay's, built on it) or the job's task is gone. Running again links the same
-    files by the same links."""
+    """Run `kept` first. Empty when the server has no public address or the job's task is gone.
+    Running again links the same files by the same links."""
     public = public_url_of(relay) if relay else None
     if public is None:
         return []
@@ -86,7 +75,6 @@ def linked(
 
 
 def described(links: list[tuple[str, str]]) -> str:
-    """The pull request's lines for `links`: a picture shown, a recording linked."""
     if not links:
         return ""
     lines = [

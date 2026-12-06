@@ -25,8 +25,6 @@ from atlas.store.payment_tags import pays
 from atlas.store.sessions import create_session
 
 NOW = 1791532800.0
-# A website's Pay the cloud computer parked (`site_sends.propose`'s card), for a renewal whose
-# invoice says what paying late costs.
 PAY: dict[str, Any] = {
     "site": "Northwind",
     "url": "https://billing.northwind-saas.example/renewal",
@@ -39,7 +37,6 @@ DUE = "Pay the Northwind renewal, $1,200, by Friday, when a $45 late fee is adde
 
 
 def _found(category: str, **said: object) -> dict[str, Any]:
-    """Money research's finding on the Pay card, citing the card's own words."""
     return {
         "category": category,
         "reason": "Paying by Friday avoids the $45 late fee.",
@@ -93,7 +90,6 @@ def _viewed(database: sqlite3.Connection, card: Card) -> ApprovalCard:
 
 
 def _figure(view: ApprovalCard) -> tuple[str, int | None]:
-    """The tag the card shows from its research, as the desktop's `hasFigure` reads it."""
     money = view.financial
     if (
         money
@@ -154,8 +150,6 @@ def test_a_cancel_on_a_website_pays_nothing_so_its_save_is_its_own(
 def _prepared_by_atlas(
     database: sqlite3.Connection, card: Card, category: str, estimate: bool
 ) -> None:
-    """Atlas's own work that prepared `card`, choosing `category` for it, with an estimate of the
-    late fee when `estimate`."""
     task = tasks.begin(
         database,
         session_id=card.session_id,

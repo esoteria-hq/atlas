@@ -43,7 +43,6 @@ def seed_sources(
             modified=clock() - timedelta(days=10),
         )
     )
-    # Casey's Rolodex page, as a reading wrote it from the CRM.
     write(
         [
             Change(

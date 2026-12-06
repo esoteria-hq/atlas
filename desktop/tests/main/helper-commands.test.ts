@@ -11,7 +11,6 @@ function helper() {
   return { helper: new Helper(client), child };
 }
 
-/** A helper whose clock reads 0 when main's reads 1000 ms, and main's clock to move by hand. */
 function clockedHelper() {
   const child = new FakeHelperChild();
   const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
@@ -20,8 +19,6 @@ function clockedHelper() {
   return { commands: new Helper(client, null, () => clock.now), child, clock };
 }
 
-/** Answers `clock` requests from the `answered`-th on as they come, the helper reading as each
- * arrives and main reading each reply `returnMs` later. */
 async function answerClock(
   child: FakeHelperChild,
   clock: { now: number },
@@ -202,7 +199,6 @@ describe("the helper's commands", () => {
     const child = new FakeHelperChild();
     const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
     client.start();
-    // main's clock (ms) at each read: three round trips of 2, 1 and 4 ms, then the key's turn.
     const reads = [1000, 1002, 1010, 1011, 1020, 1024, 1105];
     const commands = new Helper(client, null, () => reads.shift() ?? 1105);
     expect(commands.keyTime(600_000_000)).toBeUndefined();
@@ -215,7 +211,6 @@ describe("the helper's commands", () => {
     }
     await synced;
     expect(child.requests).toEqual([{ cmd: "clock" }, { cmd: "clock" }, { cmd: "clock" }]);
-    // The second trip's middle, 1010.5 ms, was 509.6 ms on the helper's clock.
     expect(commands.keyTime(600_000_000)).toBeCloseTo(1100.9, 6);
   });
 
@@ -241,8 +236,6 @@ describe("the helper's commands", () => {
     const { commands, child, clock } = clockedHelper();
     void commands.syncClock();
     await answerClock(child, clock, 0, [30, 30, 30]);
-    // The replies sat 30 ms in main's queue, so its guess runs up to 15 ms ahead; a key heard
-    // 5 ms after it went down still went down before now.
     clock.now = 2_000;
     await vi.waitFor(() => expect(commands.keyTime(995_000_000)).toBeDefined());
     expect(commands.keyTime(995_000_000)).toBeLessThanOrEqual(2_000);

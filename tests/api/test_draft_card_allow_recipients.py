@@ -1,7 +1,4 @@
-"""A draft card's Allow these recipients: chosen in its Needs approval menu, it
-rides with the user's Send (`allow_recipients`) and is saved to Allow automatically only once the
-send went; a send that didn't go drops it, and the card says which
-(`.scratch/card-parity/issues/07-draft-card.md`)."""
+"""A draft card's Allow these recipients."""
 
 import time
 from collections.abc import Callable
@@ -35,7 +32,6 @@ def _email(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json = TO_SAM) -> Json:
     fake_openai.reply("It waits for your Send.")
     events = rpc.submit(rpc.call("session.create")["session_id"], "Email Sam a follow-up")
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    # Atlas's answer once the send settles and wakes it.
     fake_openai.reply("Done.")
     return card
 
@@ -58,7 +54,6 @@ _SEEN: dict[str, Json] = {}
 
 
 def _card(rpc: Rpc, card_id: str) -> Json:
-    """The card as the newest approval event told it, else as `approval.list` lists it."""
     for event in rpc.received():
         if (told := event.get("payload", {}).get("card")) and told.get("id") == card_id:
             _SEEN[card_id] = told
@@ -133,7 +128,6 @@ def test_a_card_that_offers_no_rule_refuses_the_choice_and_nothing_is_sent(
         "title": "Acme pricing",
         "start": "2026-10-15T15:00:00",
         "end": "2026-10-15T15:30:00",
-        # More guests than the floor lets go, so it waits on its card.
         "attendees": [f"guest{n}@acme.com" for n in range(11)],
     }
     fake_openai.reply(ToolCall("calendar_change", invite))

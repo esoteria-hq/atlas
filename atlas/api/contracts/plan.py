@@ -1,7 +1,6 @@
 """The Account's Plan as the gateway answers it, not the engine: `GET /account/plan`, and the body
 of the 402 a request gets when the Plan doesn't let it through
-(docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md). The gateway may not
-import `atlas.api`, so it answers plain JSON this model checks (`tests/gateway/test_plans.py`)."""
+(docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md)."""
 
 from typing import Literal
 

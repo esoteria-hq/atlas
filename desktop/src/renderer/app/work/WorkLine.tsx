@@ -16,7 +16,6 @@ import type { AreaMoney } from "./area-money";
 import type { Area } from "./areas";
 import { NOTHING_HERE } from "./work-words";
 
-/** The basis words Home's money uses (`moneyBasis`), lower case. */
 const basisWords = (money: AreaMoney) => (money.realized ? "realized this month" : "in play");
 
 export function WorkLine({
@@ -28,12 +27,10 @@ export function WorkLine({
   area: Area;
   sentences: readonly string[];
   money: AreaMoney | null;
-  /** The page shows something below (A-R23): `Atlas has nothing to show here yet.` is not said. */
   quiet?: boolean;
 }) {
   const { chat } = useChatStores();
   const navigator = useNavigator();
-  // The cue asks the model: with the model off it is neither drawn nor heard (R31).
   const modelOff = useModelOff();
   const ask = area.ask;
   const example =

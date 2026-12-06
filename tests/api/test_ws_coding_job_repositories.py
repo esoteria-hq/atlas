@@ -1,11 +1,4 @@
-"""A coding job in the user's real repository: the picked Repository comes to the cloud computer
-with its history, fetched through the server with the GitHub connection's token, so the key never
-reaches the cloud computer; when the job is done the server pushes its Work branch, refusing any
-other branch, a forced push or a change under `.github/`, and opens the job's pull
-request with no card (the check was the launch). A pull request outside a coding job keeps its
-card, and only a Repository the user picked can be launched on. A new project gets a private
-Repository made on the user's GitHub, with no card, and goes on as a picked one; without GitHub's
-Administration permission it stays on the cloud computer and the user is told what to grant."""
+"""A coding job in the user's real repository."""
 
 import json
 import re
@@ -28,7 +21,6 @@ from tests.fakes.fake_openai import FakeOpenAI, task_note
 
 type Json = dict[str, Any]
 
-# GitHub connected, with acme/private picked (`tests.api.picked_repository`).
 github = picked_repository.github
 fake_providers = picked_repository.fake_providers
 picked = picked_repository.picked
@@ -45,7 +37,6 @@ def named(picked: str) -> None:
 
 
 def _launch(fake_openai: FakeOpenAI, rpc: Rpc, launch: Json = LAUNCH) -> tuple[str, Json]:
-    """A chat that launched a coding job: its session and what the launch answered."""
     fake_openai.reply(coding_agent(launch))
     fake_openai.reply("A coding job is on the login fix.")
     session = rpc.call("session.create")["session_id"]
@@ -65,7 +56,6 @@ def test_a_job_works_in_the_picked_repository_with_its_history_and_never_holds_t
     [start] = [r.body for r in fake_cloud_computer.requests if r.path == "/coding/start"]
     assert start["directory"] == f"~/coding-jobs/{job_id}"
     checkout = fake_cloud_computer.coding_checkout(job_id)
-    # The whole history, so git log and git blame work in it.
     assert _git(checkout, "log", "--format=%s", "main").split("\n")[:-1] == [
         "Fix the header",
         "Add the login page",
@@ -73,7 +63,6 @@ def test_a_job_works_in_the_picked_repository_with_its_history_and_never_holds_t
     ]
     assert "summary Fix the header" in _git(checkout, "blame", "--porcelain", "README.md")
     assert _git(checkout, "rev-parse", "--abbrev-ref", "HEAD").strip() == f"atlas/{job_id}"
-    # Its commits are the user's on GitHub, and it has no remote to push to with a key.
     assert _git(checkout, "config", "user.name").strip() == "Octocat"
     assert _git(checkout, "config", "user.email").strip() == "42+octocat@users.noreply.github.com"
     assert _git(checkout, "remote").strip() == ""
@@ -132,7 +121,6 @@ def test_a_done_jobs_work_branch_lands_on_github_and_its_pull_request_opens_with
     fake_openai.reply("It's done.")
     rpc.submit(session, "Where is it?")
     assert output(fake_openai, "get")["pr_url"] == URL
-    # Read again, nothing is pushed or opened twice.
     assert github.git.services.count("git-receive-pack") == 1
     opened = [r for r in github.requests if r.method == "POST" and r.url.path.endswith("/pulls")]
     assert len(opened) == 1
@@ -165,7 +153,6 @@ def test_the_screenshots_and_recording_its_report_names_go_in_its_pull_request(
     fake_cloud_computer.finish_coding_job(job_id, summary=said)
     rpc.events_until_complete(session_id=session)
 
-    # Each is linked in the pull request, served by Atlas.
     assert github.pr is not None
     body = github.pr["body"]
     links = dict(re.findall(r"\[([\w.-]+)\]\((https://atlas\.example\.com/shared/[^)]+)\)", body))
@@ -177,11 +164,9 @@ def test_the_screenshots_and_recording_its_report_names_go_in_its_pull_request(
         assert served.content == content
     assert "draft.png" not in body
     assert body.endswith(f"Made by Atlas's coding agent (coding job {job_id}).")
-    # The run is told where they are, to show the user.
     note = task_note(fake_openai.requests[-1])
     assert f"~/coding-jobs/{job_id}/atlas-artifacts/signed-in.png" in note
     assert f"~/coding-jobs/{job_id}/atlas-artifacts/login.mp4" in note
-    # The GitHub key still never reached the cloud computer.
     sent = json.dumps([r.body for r in fake_cloud_computer.requests])
     assert "server-only-github-token" not in sent
 
@@ -193,7 +178,6 @@ def _refused(
     session: str,
     job_id: str,
 ) -> str:
-    """Finish the job as its checkout stands; what its run was told."""
     fake_openai.reply("Nothing was pushed.")
     fake_cloud_computer.finish_coding_job(job_id, summary="Done.")
     rpc.events_until_complete(session_id=session)
@@ -349,13 +333,11 @@ BUILD: Json = {
 
 
 def _made(github: FakeGitHub) -> list[Json]:
-    """What each Repository Atlas asked GitHub to make was asked with."""
     asked = [r for r in github.requests if r.method == "POST" and r.url.path == "/user/repos"]
     return [json.loads(r.content) for r in asked]
 
 
 def _then(fake_openai: FakeOpenAI, rpc: Rpc, session: str, arguments: Json, call_id: str) -> Json:
-    """The chat's next turn makes one CodingAgent call; what it answered."""
     fake_openai.reply(coding_agent(arguments, call_id))
     fake_openai.reply("Done.")
     rpc.submit(session, "Go on.")
@@ -363,7 +345,6 @@ def _then(fake_openai: FakeOpenAI, rpc: Rpc, session: str, arguments: Json, call
 
 
 def _built(fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer) -> Json:
-    """A new project launched, its page committed and its run ended: its session and launch."""
     session, launched = _launch(fake_openai, rpc, BUILD)
     checkout = fake_cloud_computer.coding_checkout(launched["job_id"])
     _commit(checkout, {"index.html": "<h1>Acme</h1>\n"}, "Build the page")
@@ -387,7 +368,6 @@ def test_a_new_project_starts_unpublished_and_is_published_only_on_the_users_ans
     fake_cloud_computer: FakeCloudComputer,
     github: FakeGitHub,
 ) -> None:
-    # A new repository starts as an unpublished draft; creating one needs a yes first.
     built = _built(fake_openai, rpc, fake_cloud_computer)
     session, job_id = built["session"], built["job_id"]
 
@@ -413,7 +393,6 @@ def test_a_new_project_starts_unpublished_and_is_published_only_on_the_users_ans
     assert "published once" in again["error"]
     assert len(_made(github)) == 1
 
-    # Its later runs' work comes as a pull request to the Repository it became.
     fake_openai.reply(
         coding_agent({"action": "reply", "job_id": job_id, "prompt": "Add a footer."})
     )
@@ -442,8 +421,6 @@ def test_a_new_project_is_published_private_never_public(
     fake_cloud_computer: FakeCloudComputer,
     github: FakeGitHub,
 ) -> None:
-    # Its choices are only you or your team, never public; making it public is the user's own
-    # step on GitHub.
     built = _built(fake_openai, rpc, fake_cloud_computer)
     session, job_id = built["session"], built["job_id"]
     public = {**PUBLISH, "job_id": job_id, "visibility": "public"}

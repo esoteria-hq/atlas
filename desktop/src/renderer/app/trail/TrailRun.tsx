@@ -1,6 +1,4 @@
-// An inbox read's result, opened in its row (old Atlas apps/desktop/src/renderer/views/atlas/
-// TrailRun.tsx): what it found, when it last ran, how it went and how many runs found the same.
-// Closing it puts the rep back on its row.
+// An inbox read's result, opened in its row: what it found, when it last ran and how it went.
 import type { TrailRecord } from "../../api/trail";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";

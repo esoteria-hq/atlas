@@ -1,7 +1,5 @@
-// Where a routine starts on Routines (the approved design, 2026-12-06): a box to say one, with a +
-// key whose menu lists the templates Atlas has and a send key, four Start from chips under it, and
-// Ideas that fit your apps. Each opens New routine on its words for Atlas to read: what the user
-// typed, or the template's sentence under its own name.
+// Where a routine starts on Routines: the say box with its template menu and chips, and Ideas
+// that fit your apps.
 import { type FormEvent, useState } from "react";
 import type { Routine, RoutineTemplate } from "../../api/routines";
 import { Icon, type IconName } from "../../components/icon";
@@ -16,12 +14,9 @@ import {
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { PAGE_WORDS, allOf } from "./routine-words";
 
-/** How many templates stand under the box as chips. */
 const CHIPS = 4;
-/** How many ideas the page shows before All opens the rest. */
 const IDEAS = 4;
 
-/** Each template's mark on the chips and ideas, by its id: the engine sends none. */
 const MARKS: Readonly<Record<string, IconName>> = {
   "replies-i-owe": "mail",
   "meeting-prep": "cal",
@@ -36,9 +31,6 @@ const MARKS: Readonly<Record<string, IconName>> = {
 };
 const markOf = (t: RoutineTemplate): IconName => MARKS[t.id] ?? "repeat";
 
-/** The templates the page offers as ideas: those whose apps are connected, not already one of
- * the user's routines (by name, which a picked template keeps), nor live as Atlas's suggestion,
- * nor done by one of Atlas's own that is on. */
 export function ideasFrom(
   templates: readonly RoutineTemplate[],
   routines: readonly Pick<Routine, "id" | "name" | "on" | "builtIn">[],
@@ -54,8 +46,6 @@ export function ideasFrom(
   );
 }
 
-/** The box, its + menu and its chips. `menu` is whether the template menu is open, which the
- * ideas' All key opens too. */
 export function SayBox({
   templates,
   menu,
@@ -71,7 +61,6 @@ export function SayBox({
 }) {
   const [text, setText] = useState("");
   const said = text.trim();
-  // Sent empty, New routine opens on the words the user left there last.
   const send = (event: FormEvent) => {
     event.preventDefault();
     onSay(said);
@@ -140,7 +129,6 @@ export function SayBox({
   );
 }
 
-/** Templates that fit, each a tile that opens New routine on it; none drawn when none is left. */
 export function Ideas({
   ideas,
   all,
@@ -148,7 +136,6 @@ export function Ideas({
   onAll,
 }: {
   ideas: readonly RoutineTemplate[];
-  /** How many templates the menu All opens lists. */
   all: number;
   onPick: (template: RoutineTemplate) => void;
   onAll: () => void;

@@ -1,7 +1,4 @@
-"""What a card shows beyond its fields, read when the user opens it: a reply card's thread and the
-email it answers, whole, through its mail account; and a card's files (an email's attachments, a
-Slack message's or a text's files), fetched as they would be to send and kept briefly so reading
-one a chunk at a time fetches it once."""
+"""What a card shows beyond its fields, read when the user opens it: a reply's thread, its files."""
 
 import base64
 from typing import Any, cast
@@ -21,7 +18,6 @@ from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.integrations.errors import ProviderError
 from atlas.store.approvals import Card, find_card
 
-# The most of a card file one read gives back.
 _CHUNK = 1024 * 1024
 
 
@@ -30,7 +26,6 @@ class CardReads:
 
     def __init__(self, using: Using) -> None:
         self._using = using
-        # Card files read to show them, kept briefly (`attached`).
         self._card_files: dict[tuple[str, int], tuple[float, FileContent]] = {}
 
     async def thread(self, card_id: str) -> ApprovalThreadResult:
@@ -101,7 +96,6 @@ class CardReads:
         )
 
     def _reply(self, card_id: str) -> tuple[Card, Reach]:
-        """A reply card and the mail account it goes from. Raises approvals.CardRefused."""
         card = find_card(self._using.database, card_id)
         if card is None or card.kind != "email.send" or not card.payload.get("thread_id"):
             raise approvals.CardRefused("That card isn't a reply to an email.")
@@ -128,8 +122,6 @@ class CardReads:
             raise approvals.CardRefused(
                 "The card's files changed since this one opened: open it from the card again."
             )
-        # A file kept by Atlas needs no account; one in an account is read through its own, or
-        # (pinned before file sources) through the card's.
         reach = reach_by_id(self._using, card.connection_id) if card.connection_id else None
         try:
             content = await file_sources.fetch(listed[index], self._using, reach)

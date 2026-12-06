@@ -96,8 +96,6 @@ def recorded_meeting(
     transcriber: FakeMeetingTranscriber,
     others: tuple[str, ...] = (),
 ) -> tuple[str, str]:
-    """A held call with Priya on the calendar and in the Rolodex, recorded; its meeting and
-    recording ids. `others` are more attendees, each with no page."""
     rpc.call("brief.configure", {"morning": False, "pre": False})
     connect_google(rpc, browser, fake_google, "rep@example.com")
     fake_google.calendar("rep@example.com").add(
@@ -130,7 +128,6 @@ def recorded_meeting(
 
 
 def wait_write_up(rpc: Rpc, meeting_id: str, ready: bool = True) -> Json:
-    """The meeting as its page reads it once its write-up is written (and read into parts)."""
     end = time.monotonic() + HANG_GUARD
     read: Json = {}
     while time.monotonic() < end:
@@ -196,21 +193,15 @@ def test_a_write_up_carries_its_parts_each_backed_by_the_transcript(
             "filed": None,
         },
     ]
-    # A moment to find is the transcript's. What to ask next is the page's own suggestions,
-    # asked when it is viewed: the reading, written once before any promise is done, asks none.
     assert write_up["moments"] == ["Where did Priya agree the three-year term?"]
     assert "asks" not in write_up
     [reading] = [r for r in fake_openai.side_requests if is_write_up_parts_call(r)]
     assert "asks" not in reading["text"]["format"]["schema"]["properties"]
     assert "asks:" not in reading["instructions"]
-    # What the transcript doesn't say is taken out, and says so.
     assert write_up["unbacked"] == [
         {"section": "decisions", "line": "Acme drops the pilot."},
         {"section": "actions", "line": "Share the security review"},
     ]
-    # The call read the finished write-up and the transcript, both as material. It is found by
-    # its instructions, not its place: the finished write-up also wakes the Coordinator, whose
-    # call can land after it.
     [reading] = [r for r in fake_openai.side_requests if is_write_up_parts_call(r)]
     sent = str(conversation(reading))
     assert "Priya takes the renewal to the board." in sent
@@ -225,8 +216,6 @@ def test_a_meetings_promises_stay_with_its_write_up_for_the_reading_to_file(
     fake_openai: FakeOpenAI,
     meeting_transcriber: FakeMeetingTranscriber,
 ) -> None:
-    # Code collects nothing: the Rolodex's nightly reading files the meeting's promises onto
-    # Priya's page from the transcript (.scratch/rolodex-wiki/spec.md, Solution).
     meeting_id, recording_id = recorded_meeting(rpc, browser, fake_google, meeting_transcriber)
     before = read("people/priya-shah.md")
     fake_openai.reply("## Outcome\nPriya takes the renewal to the board.")
@@ -264,10 +253,8 @@ def test_a_write_up_atlas_couldnt_read_into_parts_keeps_its_words_and_is_read_ag
     read = wait_write_up(rpc, meeting_id, ready=False)
     assert read["meeting"]["write_up_id"] is not None
     assert read["recording"]["write_up"] is None
-    # Tried once: a failed reading isn't asked again on every pass.
     assert len([r for r in fake_openai.side_requests if is_write_up_parts_call(r)]) == 1
 
-    # A model that was busy is asked again a while later, and the parts land.
     fake_openai.reply(PARTS, when=is_write_up_parts_call)
     clock.now += timedelta(hours=1)
     write_up = wait_write_up(rpc, meeting_id)["recording"]["write_up"]
@@ -297,8 +284,6 @@ def test_a_transcript_too_long_to_send_whole_is_read_as_cut_short(
     [reading] = [r for r in fake_openai.side_requests if is_write_up_parts_call(r)]
     sent = str(conversation(reading))
     assert "The last words of the call." not in sent
-    # The reading is told, before the transcript, that it stops partway through the line at
-    # 10:00, so the missing end isn't taken for the call's end.
     told = sent.split("<<<TRANSCRIPT")[0]
     assert "cut short" in told and "10:00" in told
 
@@ -311,8 +296,6 @@ def test_the_reading_speaks_to_the_user_and_keeps_a_garbled_figure_as_heard(
     fake_openai: FakeOpenAI,
     meeting_transcriber: FakeMeetingTranscriber,
 ) -> None:
-    """Issue 41 (.scratch/verification-2026-11-03): a summary said "The user's side promised",
-    and a transcript's "30 6 thousand" was shown as a confident 30,600."""
     meeting_id, recording_id = recorded_meeting(rpc, browser, fake_google, meeting_transcriber)
     fake_openai.reply("## Outcome\nPriya takes the renewal to the board.")
     fake_openai.reply(PARTS, when=is_write_up_parts_call)
@@ -321,9 +304,7 @@ def test_the_reading_speaks_to_the_user_and_keeps_a_garbled_figure_as_heard(
 
     [reading] = [r for r in fake_openai.side_requests if is_write_up_parts_call(r)]
     told = prompt_sent(reading)
-    # What the page shows is said to the user.
     assert "shown to the user on the meeting's page, so speak to them" in told
     assert 'never "the user"' in told
-    # A figure the machine transcript may have garbled is given as heard, not made exact.
     assert "speech turned into text by machine" in told
     assert "give it as the transcript has it and say it is unclear" in told

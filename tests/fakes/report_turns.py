@@ -23,9 +23,7 @@ from atlas.store.sessions import model_task_context
 from tests.fakes.holds import Hold
 
 _lock = threading.Lock()
-# Why each lucky report turn's run must not be waited for, by run id.
 _runs: dict[str, str] = {}
-# Its completion, published and not yet numbered (by the payload's id), then numbered.
 _unnumbered: dict[int, str] = {}
 _completions: dict[tuple[str, int], str] = {}
 
@@ -91,7 +89,6 @@ class Watch:
         self._lock = threading.Lock()
         self._replies: dict[str, list[Reply]] = {}
         self._last_call: dict[str, float] = {}
-        # The last reply of each Subagent already checked against a report turn.
         self._checked: dict[str, Reply] = {}
 
     def served(self, reply: Reply | None, arrived: float) -> None:
@@ -121,7 +118,6 @@ class Watch:
                 if not replies or self._checked.get(child_id) is replies[-1]:
                     continue
                 self._checked[child_id] = replies[-1]
-                # A hold in any of its replies kept it from ending until released.
                 if max(_free_at(each) for each in replies) < before:
                     why = _lucky(job)
                     lucky(running.id, why)
@@ -130,8 +126,6 @@ class Watch:
 
 
 def _free_at(reply: Reply) -> float:
-    """When nothing the test holds stood between a request and this reply's end: when it was
-    scripted, or when its last hold was released (never, while one still holds)."""
     released = [hold.released_at for hold in reply.holds()]
     if None in released:
         return float("inf")

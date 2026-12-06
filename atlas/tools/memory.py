@@ -1,35 +1,10 @@
 """`UpdateMemory` and `RecallMemory`, the memory tools over Atlas's memory
-(.scratch/atlas-harness-v2/spec.md, Memory tools).
+(docs/adr/2026-10-30-who-may-change-memory.md).
 
-`UpdateMemory` writes or forgets one fact, one line of USER.md (the user) or MEMORY.md, in its
-section of the memory layout (`atlas.memory.layout`): the section names the file. A correction is a
-forget, then a write. It writes through the one memory writer (`atlas.memory.store`) as today's
-`memory` tool did: evidence on every line, a save past a file's limit moving lines to Archived
-memory to make room (`atlas.memory.archive`), the threat and credential scans. `memory`, the old
-name (`atlas.tool_names`), resolves here; a call still in its shape (add, replace, remove, read,
-search, evidence, `target`, `operations`) is refused with what to call instead.
-`RecallMemory` searches what isn't in the prompt: every day's learnings (`atlas.memory.daily`)
-and Archived memory (`atlas.memory.learnings.search`).
+Ports Hermes's `tools/memory_tool.py` (commit 517b5e1); see THIRD_PARTY_NOTICES.md.
 
-Hermes's `tools/memory_tool.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md): its argument checks
-and error messages, without approval staging.
-Work someone else's message started (`ToolContext.memory_writes` "heard": a Wake-up, a check, a
-round, a routine's run, news Atlas carries into a chat) never writes the files: a write waits in
-Heard, not yet kept (`atlas.memory.heard`) until the user keeps it, quoting the other person's own
-words it names (`words`), which code finds in what the run read (`heard_words`: the sender's
-only when in the message the run began with, else heard in Atlas's own work from nobody named),
-and a forget is refused (docs/adr/2026-10-30-who-may-change-memory.md). No write
-brings back what the user said to forget from the Rolodex (`rolodex_forgotten.named_in`), so no
-run keeps it here instead (nor the memory upkeep, which checks the same), unless the user's own
-word in their chat, Compose or discussion of a card (`users_word`, as the Rolodex's writes take
-it) asks for it, which keeps it and lifts the mark; work the user didn't start has no such word
-(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md). No write repeats a detail the
-user's Vault holds (an address, phone or email, a login's password): memory may say only where
-one is; a prospect's email or phone isn't the Vault's and may be kept. Writes reach disk at once;
-current-memory request context refreshes ongoing sessions. A write waits for the memory file's
-lock, which another writer in any process may hold, on a worker thread: never on the engine's
-loop, which would stop every chat and socket for as long (`atlas.memory.files.file_lock`).
-"""
+No write brings back what the user said to forget
+(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
 
 import asyncio
 import json
@@ -58,7 +33,6 @@ from atlas.tools.users_word import NotSaid, latest, said_in_full, users_word
 
 _SECTIONS = [rule.title for rule in SECTIONS]
 _BY_NAME = {rule.title.casefold(): rule for rule in SECTIONS}
-# The old `memory` tool's shape, which a stored session's model may still call by its old name.
 _OLD_ACTIONS = frozenset({"add", "replace", "remove", "read", "search", "evidence"})
 _OLD_SHAPE = (
     "The memory tool is now UpdateMemory: one fact a call, with action 'write' or 'forget', "
@@ -70,8 +44,7 @@ _OLD_SHAPE = (
 RECALL_LIMIT = 20
 _MOST_RECALLED = 50
 
-# Vault details stay out of memory (docs/specs/2026-10-29-cloud-computer.md, The Vault), and nothing
-# goes in while the Vault holds entries it can't open to check against.
+# Vault details stay out of memory (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 _IN_THE_VAULT = tool_error(
     "That detail is saved in the user's Vault, and memory never repeats one. Change it there "
     "with EditVaultEntry (or add a new one with SaveVaultEntry), then, if useful, note in memory"
@@ -87,8 +60,6 @@ _VAULT_SHUT = tool_error(
 )
 
 _NOT_THEIRS = tool_error(NOT_THEIRS, success=False)
-# How much Atlas brings in general is the level: as a Preference the Decision model would read it
-# as the user's rule and leave real mail asleep (`memory.how_much`).
 _THE_LEVEL = tool_error(
     "Nothing was saved: that's the level, not a Preference. It says only how much or how often"
     " you bring the user, naming no topic, person or kind of card. Call SetWritingFirst with"
@@ -97,14 +68,11 @@ _THE_LEVEL = tool_error(
     ' invitations".',
     success=False,
 )
-# A Preference in the user's own words outranks every lesson (LESSONS.md).
 _ABOUT_THE_LESSONS = (
     "The user's Preferences outrank these lessons, what Atlas noticed from what they did. If this"
     " Preference contradicts or overrides a line here, remove that line with UpdateLessons in the"
     " same turn; leave the rest."
 )
-# The user's name and what to call them are kept only as they said it in their own chat
-# (`stated_name`).
 _NAME_NOT_STATED = (
     "Nothing was saved: the user's name, or what to call them, is kept only as the user stated it "
     "in their own chat, with their words quoted exactly as users_word. A name from a draft, an "
@@ -116,8 +84,6 @@ _WORDS_NEEDED = (
     "note of the change or an id. Those words weren't found in what you read; give them."
 )
 
-# What UpdateMemory says of forget and the user's word, which only the user's own work is offered:
-# work someone else's message started is always refused both.
 _FORGET_SAID = (
     "write saves a fact (deduped); forget drops one line by its text, or a part of it no other "
     "line holds (quotes and dashes may differ; find it with RecallMemory), so pair it with a "
@@ -137,7 +103,6 @@ _USERS_WORD: JsonObject = {
 
 
 def _update_schema(*, forget: bool) -> JsonObject:
-    """UpdateMemory's schema, with forget and the user's word or (`forget` False) without."""
     return {
         "description": (
             "Change your durable memory: USER.md and MEMORY.md, which your instructions show you "
@@ -222,8 +187,6 @@ def _update_schema(*, forget: bool) -> JsonObject:
 
 
 UPDATE_SCHEMA = _update_schema(forget=True)
-# UpdateMemory as work the user's own words didn't start is pinned it, its Subagents' too
-# (`run_kind.pinned_for_the_user`): a forget there is always refused.
 WRITE_ONLY_SCHEMA = _update_schema(forget=False)
 
 RECALL_SCHEMA: JsonObject = {
@@ -326,9 +289,6 @@ def recall_memory(args: JsonObject, context: ToolContext) -> str:
 
 
 def _users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:
-    """The user's own word on this call (`users_word`), which work the user didn't start never
-    has: the background review, or a run begun on other people's text, may quote the user's
-    chat, but it is not the user asking."""
     if context.memory_writes != "full" and args.get("users_word") is not None:
         return NotSaid(
             "users_word is only for what the user asked in their own chat, Compose or discussion"
@@ -338,21 +298,14 @@ def _users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:
 
 
 def _named_themself(context: ToolContext, fact: str, word: str) -> bool:
-    """Whether the user named themself with the name `fact` gives, in a message of theirs holding
-    the quote `word`, read whole: a name quoted alone out of "Draft a reply to Dana Whitfield"
-    is someone else's."""
     return any(stated_name.states(fact, message) for message in said_in_full(word, context))
 
 
 def _forgotten(context: ToolContext, fact: str) -> tuple[int, ...]:
-    """The marks of what the user said to forget from the Rolodex that `fact` would keep: a
-    forgotten line, a forgotten handle or domain, a forgotten company's name or a forgotten
-    person's full name (a namesake the Rolodex keeps may be named)."""
     return tuple(dict.fromkeys(rolodex_forgotten.named_in(context.database, fact, _kept_names())))
 
 
 def _kept_names() -> list[str]:
-    """Every name a page the Rolodex keeps goes by."""
     return [
         str(name)
         for page in pages.listed()
@@ -361,9 +314,6 @@ def _kept_names() -> list[str]:
 
 
 def _vault_refusal(context: ToolContext, written: list[str]) -> str | None:
-    """Why memory keeps none of `written` (`vault.memory_refusal`): an entry repeats a detail the
-    user's Vault holds, or the Vault can't be opened to check against. Source evidence is checked
-    even when it contains an instruction the saved summary leaves out."""
     said = context.memory.said_now() if context.memory_writes == "full" else None
     checked = list(written)
     checked += said.evidence_texts() if said else []
@@ -386,8 +336,6 @@ def _refused(context: ToolContext, marks: tuple[int, ...]) -> str:
 
 
 def _with_lessons(section: str, result: Result, today: date) -> Result:
-    """`result`, and when it saved a Preference while LESSONS.md has lines, those lines and that
-    one this Preference overrides is removed in the same turn."""
     if section != "preferences" or result.get("success") is False:
         return result
     held = lessons.prompt_block(today)
@@ -395,16 +343,12 @@ def _with_lessons(section: str, result: Result, today: date) -> Result:
 
 
 def _lifting(context: ToolContext, marks: tuple[int, ...], result: Result) -> Result:
-    """`result`, once the user's word kept what they had said to forget: the marks lifted."""
     if marks and result.get("success") is not False:
         rolodex_forgotten.lift(context.database, marks)
     return result
 
 
 async def _heard(context: ToolContext, target: Target, fact: str, section: str, words: str) -> str:
-    """`fact` kept as heard, not yet kept, quoting `words`, the other person's that the run read;
-    the files are never written. It is heard from the sender of the message the run began with
-    only when the words are in that message as Atlas carried it in."""
     said = context.memory.said_now()
     if said is None or said.status != "heard":
         return _NOT_THEIRS
@@ -413,10 +357,8 @@ async def _heard(context: ToolContext, target: Target, fact: str, section: str, 
         return tool_error(_WORDS_NEEDED, success=False)
     said = replace(said, words=words.strip())
     if read_in_a_mac_file(context.database, read_in, words):
-        # The user's own file: heard there, never from someone else.
         said = replace(said, where="mac_files", heard_from=None)
     elif not carried_in(context.database, said.session_id, said.message_id, words):
-        # Read in a tool's result, which may hold anyone's words: never the sender's.
         said = replace(said, where="atlas_work", heard_from=None)
     if refusal := _vault_refusal(context, [fact, *said.evidence_texts()]):
         return refusal

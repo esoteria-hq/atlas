@@ -36,25 +36,13 @@ from atlas.store.proactive_lifecycles import WAKE_UPS
 from tests.fakes.holds import PREPARING, held
 from tests.waits import HANG_GUARD
 
-# Passes a task may sit ready, or due to be woken, before it counts as not going to run soon: the
-# engine takes up ready work, and wakes what its waits ended for, every pass.
 _PASSES_TO_START = 3
 
-# The loops that carry an app's change to its Wake-up: reading it (a new connection's first review
-# among it), then admitting what was read. A change either loop has passed over twice since the
-# settle saw it, with no run going meanwhile, is waiting on something else (a held workflow, an
-# app's problem), not on its way.
 _BRINGING = ("source_production", "source_admission")
 _PASSES_TO_BRING = 2
 
 
 class _Engine:
-    """The engines' pass loops going on, the passes they ended (counted by the step that ends
-    each, taking up ready work) and the engine's clock at the last, the owner whose leases the
-    last one renewed (the engine making passes, which owns every run it starts), and the cloud
-    upkeep's reads of background commands. Each task the engine prepares names its session to
-    the holds reached as it does (`PREPARING`)."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.loops = 0
         self.ended = 0
@@ -62,7 +50,6 @@ class _Engine:
         self.owner: str | None = None
         self.follows_started = 0
         self.follows_ended = 0
-        # The passes each loop carrying an app's change ended, and how many of them are going on.
         self.brought: Counter[str] = Counter()
         self.bringing = 0
         self._changed = threading.Condition()
@@ -89,7 +76,6 @@ class _Engine:
             try:
                 await run_passes(*args)  # pyright: ignore[reportArgumentType] - passed on as given
             finally:
-                # Cancelled as its engine stops: a stopped engine makes no more passes.
                 with self._changed:
                     self.loops -= 1
                     self._changed.notify_all()
@@ -122,8 +108,6 @@ class _Engine:
         self._count_bringing(monkeypatch)
 
     def _count_bringing(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Counts the passes of the loops that carry an app's change to its Wake-up, and whether
-        both are going on (an engine started without them reads no app)."""
         passed = background_loops.passed
 
         def pass_ended() -> None:
@@ -194,9 +178,6 @@ class Settle:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.engine = _Engine(monkeypatch)
         self._database: sqlite3.Connection | None = None
-        # The passes ended and the database's version when the last settle found nothing due:
-        # replies scripted one after another, with no pass ended and nothing written between,
-        # settle once.
         self._settled_at: tuple[int, int] | None = None
 
     def __call__(self) -> None:
@@ -220,14 +201,11 @@ class Settle:
         coming_seen: dict[str, tuple[int, ...]] = {}
         busy = engine.ended
         while True:
-            # Read before what is due, so a write landing meanwhile settles the next reply.
             at = (engine.ended, _version(database))
             running, queued = _due(database, engine, read_since=follows_from)
             if running:
                 busy = engine.ended
                 coming_seen.clear()
-            # A task ready, or due to be woken, that the engine let sit while nothing else ran is
-            # waiting on something else (a queue's limit, a later engine), not due to call.
             queued = [
                 task
                 for task_id, task in queued
@@ -262,9 +240,6 @@ def _version(database: sqlite3.Connection) -> int:
     return int(database.execute("PRAGMA data_version").fetchone()[0])
 
 
-# For each wait the engine's next pass may end by itself, the tasks it wakes from it by the
-# engine's clock: work going on by itself (`waits.ON_ITS_WAY`, and a background command's), and
-# work resuming on a timer (`waits.RESUMING`, a routine's quiet retry, work that lost its place).
 _WOKEN: dict[str, Callable[[sqlite3.Connection, float], list[str]]] = {
     "children": lambda database, _: subagent_reports.parents_to_wake(database),
     "command": lambda database, _: tasks.polling_commands(database),
@@ -279,9 +254,6 @@ assert _WOKEN.keys() >= waits.ON_ITS_WAY | waits.RESUMING, (
 
 
 def _coming(database: sqlite3.Connection) -> list[tuple[str, str]]:
-    """App changes on their way to a Wake-up, by key, as `<what> <where>`: a connection not yet
-    reviewed under its grants (its first review is a Wake-up), and an observation read but not yet
-    admitted (a round's and a Next check's start otherwise, `observations.pending`)."""
     reviewed = dict(database.execute("SELECT connection_id, grants FROM source_bootstraps"))
     unreviewed = [
         (f"review {account.id} {grants}", f"first review of {account.provider}")
@@ -303,11 +275,6 @@ def _coming(database: sqlite3.Connection) -> list[tuple[str, str]]:
 def _due(
     database: sqlite3.Connection, engine: _Engine, *, read_since: int
 ) -> tuple[list[str], list[tuple[str, str]]]:
-    """The runs going on that the engine runs, as `running <trigger>` (with the tasks whose
-    background command the cloud upkeep hasn't read since the settle began: it may have ended),
-    and the tasks queued to start, by id, as `<status> <trigger>`: ready, or woken on the
-    engine's next pass. A run, or a task being prepared, waiting at a hold is the test's to go on
-    with, and so is its session's queued work; a hold reached outside both holds no task."""
     holding = held()
     rows = database.execute(
         "SELECT id, status, trigger, session_id, owner FROM tasks "

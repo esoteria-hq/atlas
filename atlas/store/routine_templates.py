@@ -1,9 +1,6 @@
-"""Routines to start from, as the composer's Templates and the Routines page's Ideas list them:
-each a whole instruction written by the writing-routines recipe (when it runs, the work, who gets
-the result, what happens when nothing is new), with the apps its runs need. One Atlas also
-suggests (`routine_suggestions.CATALOGUE`) is that suggestion, by its name, schedule and
-instruction, with when it runs said in front, so a picked template is saved under the name that
-holds the suggestion back. No network and no model."""
+"""Routines to start from, as the composer's Templates and the Routines page's Ideas list them,
+each a whole instruction with the apps its runs need. One Atlas also suggests is saved under that
+suggestion's name, which holds the suggestion back."""
 
 from dataclasses import dataclass
 

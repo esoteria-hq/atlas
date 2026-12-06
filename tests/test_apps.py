@@ -1,12 +1,5 @@
-"""The apps table: every entry sits on a shelf the Connectors page has, says where Atlas reaches it
-and how the rep connects it (an app at the rep's own address asking that address before its
-sign-in; an API app signing in somewhere, its catalogue loading, holding every action its sheet
-names, and refusing record deletion while permitting explicit relationship removal; a key app
-saying where to find it, testing it with a
-free read, and asking the login a key travels with; a launch reading its campaign's status with a
-free read), and is a provider on the wire, in the display names and in the connections table; the
-table holds the more-apps spec's 29 apps and the vendor MCP spec's 13, those switched off the
-more-apps spec's twelve and four of the 13, each saying why; the table's kinds are the wire's."""
+"""The apps table: every entry sits on a shelf the Connectors page has, and says where Atlas
+reaches it and how the user connects it."""
 
 from dataclasses import replace
 from typing import get_args
@@ -37,7 +30,6 @@ from atlas.tools.app_rules import how_it_runs
 
 _SIGN_INS = set(get_args(Provider.__value__))
 _KEYS = set(get_args(KeyProvider.__value__))
-# The spec's 29 apps, by the provider ids `.scratch/more-apps/research.md` lists.
 _RESEARCHED = frozenset(
     {
         *("attio", "close", "folk", "streak", "dayai", "affinity", "activecampaign", "copper"),
@@ -46,24 +38,16 @@ _RESEARCHED = frozenset(
         *("zerobounce", "theirstack", "storeleads", "explorium", "coresignal", "smartlead", "n8n"),
     }
 )
-# The 13 apps reached through their own MCP servers, by the provider ids
-# `.scratch/vendor-mcp-apps/spec.md` lists.
 _VENDOR_MCP = frozenset(
     {
         *("atlassian", "asana", "monday", "clickup", "todoist", "airtable", "calendly"),
         *("fireflies", "intercom", "dropbox", "gamma", "canva", "miro"),
     }
 )
-# The apps the spec switches off until each vendor permits apps like Atlas in writing
-# (`.scratch/more-apps/spec.md`), by provider id. Switching one on takes it out of here, in the
-# commit that changes its entry to name the permission and its date
-# (`docs/guides/api/connections.md`, Switched-off apps).
 _SWITCHED_OFF = frozenset(
     {
         *("activecampaign", "smartlead", "lusha", "zerobounce", "dropcontact"),
         *("affinity", "dayai", "leadmagic", "explorium", "bouncer", "fullenrich"),
-        # Until Fireflies consents in writing and Intercom lets Atlas's sign-in address in
-        # (`.scratch/vendor-mcp-apps/research/`).
         *("fireflies", "intercom"),
     }
 )
@@ -83,7 +67,6 @@ _RELATIONSHIP_REMOVALS = {
 
 
 def _problems(app: App) -> list[str]:
-    """What the entry lacks, in words; empty when it has everything this table asks."""
     problems: list[str] = []
     if app.shelf not in get_args(ConnectorShelf.__value__):
         problems.append("no shelf")
@@ -108,8 +91,6 @@ def _problems(app: App) -> list[str]:
 
 
 def _key_problems(app: App) -> list[str]:
-    """What an app taking a key lacks, in words: where to find the key, a free read to test it
-    with, the login a key travels with asked beside it; or, for any other app, a key test."""
     if app.connects_by != "key":
         return ["a key test for an app that takes no key"] if app.key_check else []
     problems: list[str] = []
@@ -130,9 +111,6 @@ def _key_problems(app: App) -> list[str]:
 
 
 def _mcp_route_problems(app: App, route: McpRoute) -> list[str]:
-    """What the entry's MCP route gets wrong, in words: an app at an address of its own without
-    an https one; an app at the rep's own address naming a whole address rather than the path
-    after the rep's, or not asking that address, as text, before its sign-in, alone."""
     before = [setting for setting in app.settings if setting.asked == "before_sign_in"]
     if app.connects_by != "address_then_sign_in":
         problems = (
@@ -148,9 +126,6 @@ def _mcp_route_problems(app: App, route: McpRoute) -> list[str]:
 
 
 def _api_route_problems(app: App, route: ApiRoute) -> list[str]:
-    """What the entry's API route gets wrong, in words: no https base among its hosts, a sign-in
-    with nowhere to sign in, no catalogue, an action its sheet names that its catalogue lacks, a
-    delete that could run, a free read its catalogue says changes something."""
     problems: list[str] = []
     if route.tenant_setting:
         if not any(s.id == route.tenant_setting and s.identity for s in app.settings):
@@ -183,8 +158,6 @@ def _api_route_problems(app: App, route: ApiRoute) -> list[str]:
 
 
 def _named(app: App) -> set[str]:
-    """Every action the entry names: its sheet's, its balance reads, its key's test and its
-    who-is-signed-in read."""
     named = {*app.never, *app.free, *app.changes, *(cap.action for cap in app.caps)}
     named |= {spends.action for spends in app.credits}
     named |= {spends.balance.action for spends in app.credits if spends.balance is not None}
@@ -196,10 +169,6 @@ def _named(app: App) -> set[str]:
 
 
 def _sheet_problems(app: App) -> list[str]:
-    """What the entry's sheet gets wrong, in words: an action listed as two kinds, a cost that
-    can't be or is said two ways, a cost by what each item asks for that names no items, a launch
-    that doesn't say which argument names its campaign, a balance read that isn't free, a cap that
-    holds a search to nothing."""
     problems: list[str] = []
     if app.shelf == "find_people" and not app.credits:
         problems.append("a finder without its credit actions")
@@ -276,7 +245,6 @@ def test_an_entry_missing_its_shelf_route_or_wire_provider_is_found_out() -> Non
 
     broken = replace(
         hunter,
-        # An app old Atlas listed that this one doesn't.
         id="snov",
         shelf="pipeline",
         route=McpRoute("http://mcp.snov.io/mcp"),
@@ -391,11 +359,9 @@ def test_an_api_app_whose_catalogue_lacks_an_action_or_could_delete_is_found_out
     deleting = replace(copper, never=tuple(a for a in copper.never if a != "deletePerson"))
     writing = replace(tomba, free=(*tomba.free, "postLeads"), changes=())
     nowhere = replace(copper, route=replace(copper.route, sign_in=None))
-    # An app old Atlas listed that this one doesn't.
     uncatalogued = replace(copper, id="snov")
 
     assert _problems(unknown) == ["getEverything isn't in its catalogue"]
-    # Its name says it deletes, so it is never offered even off the never-list.
     assert _problems(deleting) == []
     explicitly_listed = replace(deleting, changes=("deletePerson",))
     assert how_it_runs(explicitly_listed, "deletePerson") == "never"

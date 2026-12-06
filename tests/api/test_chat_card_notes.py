@@ -1,5 +1,4 @@
-"""Dismissing a chat card never wakes Atlas: it is told once, at the start of its next turn
-(`.scratch/chat-cards/issues/03-next-turn-notes.md`)."""
+"""Dismissing a chat card never wakes Atlas: it is told once, at the start of its next turn."""
 
 import json
 import time
@@ -57,5 +56,4 @@ def test_a_dismissed_chat_draft_wakes_nothing_and_is_told_once_on_the_next_turn(
         if REFUSED in json.dumps(item)
     ]
     assert REFUSED in told[0]
-    # Written once into the conversation: every later call reads that one note, none adds another.
     assert len({json.dumps(note) for note in notes}) == 1

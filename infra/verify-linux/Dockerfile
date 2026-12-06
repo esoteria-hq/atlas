@@ -7,14 +7,11 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     TZ=UTC
 
-# Electron's runtime libraries, Xvfb, fonts, and the tools the driver calls (apt-packages.txt).
 COPY apt-packages.txt /tmp/apt-packages.txt
 RUN apt-get update -q \
     && grep -v '^#' /tmp/apt-packages.txt | xargs apt-get install -y -q --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
-# ffmpeg turns `record`'s frames into a GIF and an mp4. Here, not in apt-packages.txt: CI's real-app
-# job installs that list and never records.
 RUN apt-get update -q \
     && apt-get install -y -q --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
@@ -31,7 +28,6 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_LINK_MODE=copy
 RUN uv python install 3.12
 
-# The virtual screen the app's window opens on, kept up until nobody uses the container (keeper.sh).
 # Electron needs --no-sandbox as root in a container; the driver adds it on Linux.
 ENV DISPLAY=:99
 COPY keeper.sh /usr/local/bin/atlas-verify-keeper

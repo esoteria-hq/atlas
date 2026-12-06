@@ -1,5 +1,4 @@
-// Words Atlas wrote and then gave up (its reply stopped at the output limit and was asked again)
-// come off the reply as the engine takes them back, so the words that replace them stand alone.
+// Words Atlas wrote and then gave up come off the reply as the engine takes them back.
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, messageBox, openSessionPage, said } from "./open-session";

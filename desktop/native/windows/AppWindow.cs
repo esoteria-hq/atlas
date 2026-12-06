@@ -8,7 +8,6 @@ using System.Text.Json.Nodes;
 using ScreenPoint = System.Windows.Point;
 using ScreenRect = System.Windows.Rect;
 
-/// A refusal carried out of a helper step as its contract error code.
 internal sealed class Refusal(string code) : Exception(code)
 {
     public string Code { get; } = code;
@@ -103,7 +102,6 @@ internal sealed record AppWindow(IntPtr Handle, Win32.RECT Frame, string? Title,
         return AppWin32.GetGUIThreadInfo(ThreadId, ref info) ? info.hwndFocus : IntPtr.Zero;
     }
 
-    /// A screen rectangle in canvas pixels, rounded.
     public JsonObject CanvasRect(ScreenRect rect) => new()
     {
         ["x"] = (int)Math.Round((rect.X - Frame.Left) * Scale),

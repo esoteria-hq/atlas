@@ -1,7 +1,5 @@
-"""A Wake-up's stage before its work (pending, waiting, held, admitted, cancelled) is one declared
-column, every writer moving it through the declaration, and the five columns the release before
-reads it from stay in step with it whoever writes them
-(.scratch/state-machines/issues/16-wake-ups-and-waits.md)."""
+"""A Wake-up's stage before its work is one declared column, kept in step with the five columns
+the release before reads it from."""
 
 import sqlite3
 from contextlib import closing
@@ -12,7 +10,6 @@ from tests.store.work_origins import woken
 
 NOW = 1_000_000.0
 
-# The stage the release before reads off its five columns, as a reader of that release would.
 _AS_THE_RELEASE_BEFORE_READS = (
     "SELECT CASE WHEN admitted=1 AND task_id IS NULL AND closed_reason IS NOT NULL "
     "THEN 'cancelled' WHEN admitted=1 THEN 'admitted' WHEN held_owners IS NOT NULL THEN 'held' "
@@ -26,7 +23,6 @@ def _change(resource: str = "message-1") -> observations.Observation:
 
 
 def _in_step(database: sqlite3.Connection, receipt: str) -> str | None:
-    """The stage, once the release before would read the same one off its columns."""
     stage = observations.stage(database, receipt)
     assert database.execute(_AS_THE_RELEASE_BEFORE_READS, (receipt,)).fetchone()[0] == stage
     return stage
@@ -94,8 +90,6 @@ def test_a_cancelled_change_keeps_its_first_reason() -> None:
 
 
 def test_the_release_befores_writes_keep_the_stage_in_step() -> None:
-    """Rolled back, the release before writes the five columns alone: the stage follows them, so
-    the release after doesn't start a Wake-up that release already started."""
     with closing(connect()) as database:
         receipt = observations.receive(database, _change(), NOW).id
         database.execute(

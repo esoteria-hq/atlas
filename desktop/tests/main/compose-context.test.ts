@@ -86,7 +86,6 @@ it("canceling an answer delivery before the app check finishes inserts nothing",
 });
 
 it("reads a read-only highlight after release without treating its context token as insertion permission", async () => {
-  // On Windows Tab still copies an answer with no field; a Mac never takes Tab then (P21).
   const compose = composeHarness({ platform: "win32" });
   compose.helper.capture = { app: "Google Chrome", selectionTarget: "read-only-context" };
   let readTarget = "";

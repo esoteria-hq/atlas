@@ -1,7 +1,4 @@
-"""What the side pane reads of a file the desktop can't draw from its bytes: a file the rep sent
-(`message_file.text`, `.sheets`, `.picture`) and a card's file (`approval.card_file_text`,
-`_sheets`, `_picture`) read as their words, a workbook's sheets, or a picture the desktop can't
-draw (an iPhone's HEIC, a TIFF) as the engine draws it; another chat's file is refused."""
+"""What the side pane reads of a file the desktop can't draw from its bytes."""
 
 import base64
 import io
@@ -40,8 +37,8 @@ def sent(rpc: Rpc, session: str, name: str, content: bytes, media_type: str = ""
     return upload(rpc, session, name, content, media_type, chunk=WHOLE)
 
 
-# Office files are made when the tests are collected, each time with its own timestamps, so their
-# ids are fixed words rather than drawn from the bytes.
+# Office files carry the time they were made, so ids are fixed words: xdist's workers must collect
+# one name.
 @pytest.mark.parametrize(
     ("name", "content", "words"),
     [
@@ -128,7 +125,6 @@ def test_an_email_cards_word_file_and_workbook_read_as_their_words_and_sheets(
     with pytest.raises(RpcError, match="isn't on this card") as refused:
         rpc.call("approval.card_file_text", {"approval_id": card["id"], "index": 2})
     assert refused.value.code == RpcErrorCode.INVALID_PARAMS
-    # A pane opened on a place the card now holds another file at reads nothing of that one.
     with pytest.raises(RpcError, match="files changed since this one opened"):
         rpc.call(
             "approval.card_file_text",
@@ -137,7 +133,6 @@ def test_an_email_cards_word_file_and_workbook_read_as_their_words_and_sheets(
 
 
 def drawn(read: dict[str, str]) -> tuple[str, str | None, tuple[int, int]]:
-    """A picture read's media type, and the kind and size of the picture its bytes hold."""
     picture = Image.open(io.BytesIO(base64.b64decode(read["data"])))
     return read["media_type"], picture.format, picture.size
 
@@ -150,7 +145,6 @@ def test_an_iphone_photo_the_rep_sent_reads_as_a_jpeg_the_pane_draws(rpc: Rpc) -
     read = rpc.call("message_file.picture", {"session_id": session, "file_id": photo})
 
     assert drawn(read) == ("image/jpeg", "JPEG", (1229, 2048))
-    # The rep's file stays as sent: Download reads it whole.
     kept = rpc.call("message_file.read", {"session_id": session, "file_id": photo})
     assert base64.b64decode(kept["data"]) == iphone_photo()
     with pytest.raises(RpcError, match="isn't a picture") as refused:
@@ -181,7 +175,6 @@ def test_a_cards_tiff_reads_as_a_jpeg_and_a_changed_place_reads_nothing(
     with pytest.raises(RpcError, match="Atlas can't open order.docx") as refused:
         rpc.call("approval.card_file_picture", {"approval_id": card["id"], "index": 1})
     assert refused.value.code == RpcErrorCode.INVALID_PARAMS
-    # A pane opened on a place the card now holds another file at reads nothing of that one.
     with pytest.raises(RpcError, match="files changed since this one opened") as refused:
         rpc.call(
             "approval.card_file_picture",

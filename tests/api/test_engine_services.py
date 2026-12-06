@@ -1,6 +1,4 @@
-"""The engine starts and stops from its one declaration (`api.own_work.concerns`): with all of it
-running (every concern `atlas serve` runs, the apps' watch and the briefs), every declared service
-and piece of work starts as the engine starts and closes as it stops, each after what it needs
+"""The engine starts and stops from its one declaration (`api.own_work.concerns`)
 (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 from pathlib import Path
@@ -30,7 +28,6 @@ def test_every_declared_concern_starts_with_the_engine_and_closes_when_it_stops(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The engine's own Device reads files from HOME: an empty stand-in, never the developer's.
     monkeypatch.setenv("HOME", str(tmp_path / "stand-in-home"))
     app = create_app(
         openai=fake_openai.client(),

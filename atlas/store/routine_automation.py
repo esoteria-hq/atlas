@@ -42,10 +42,9 @@ def find(database: sqlite3.Connection, routine_id: str) -> Automation | None:
 
 
 def scope(database: sqlite3.Connection, routine_id: str) -> dict[str, Any]:
-    """What an automatic routine was scheduled with (`scope_json`): the limits it carries down
+    """What an automatic routine was scheduled with: the limits it carries down
     (`authority_limits`); {} for a routine the user made. An older row's `requirements` and
-    `allowed_tools` are read by nothing: a run has its toolset's tools and a routine is its four
-    fields (docs/adr/2026-10-29-routine-runs-get-chats-tools.md)."""
+    `allowed_tools` are read by nothing (docs/adr/2026-10-29-routine-runs-get-chats-tools.md)."""
     row = database.execute(
         "SELECT scope_json FROM routine_automation WHERE routine_id=?", (routine_id,)
     ).fetchone()
@@ -81,7 +80,7 @@ def matching(database: sqlite3.Connection, key: str) -> str | None:
 
 
 def add_origin(database: sqlite3.Connection, routine_id: str, origin: Origin, key: str) -> None:
-    """Add a bounded acyclic origin and dispatch identity in the caller's save transaction."""
+    """Add a bounded acyclic origin and dispatch identity, in the caller's save transaction."""
     count = database.execute(
         "SELECT count(*),max(creator_task_id=?) FROM routine_origins WHERE routine_id=?",
         (origin.creator_task_id, routine_id),
@@ -172,9 +171,6 @@ def save(
 
 
 def _made_from(database: sqlite3.Connection, routine_id: str, root_id: str) -> None:
-    """Atlas's routine continues the root task `root_id`: a check finishing a task the user
-    asked for (or a routine run of theirs) continues it, one from a check that was itself such a
-    continuation the task that one continues; one from Atlas's own work stays Atlas's own."""
     from atlas.store import execution_cards, round_started, routines
 
     round_started.routine_set_up(database, routine_id, root_id)
@@ -233,7 +229,6 @@ def stop_derived(
 
 
 def _serves_an_open_item(database: sqlite3.Connection, routine_id: str) -> bool:
-    """Whether the routine is a still-open Open item's check, or tied to one."""
     return (
         database.execute(
             "SELECT 1 FROM open_item_checks c JOIN open_items i ON i.id=c.item_id "
@@ -246,7 +241,6 @@ def _serves_an_open_item(database: sqlite3.Connection, routine_id: str) -> bool:
     )
 
 
-# Why a stuck card ends when the rep stops its routine (`stuck_cards.ended`).
 STOPPED = "Its routine was stopped."
 
 
@@ -294,12 +288,9 @@ def stop_occurrences(
     why: str = STOPPED,
     keeping: Collection[str] = (),
 ) -> list[str]:
-    """Cancel outstanding occurrence families and release held results, their delivery time now
-    (`execution_cards.deliver_due`), retaining the definition; the tasks in `keeping` (the run
-    making the change, ending its own routine) carry on.
-
-    Stuck cards end too; restoring a soft-deleted routine never revives this canceled work.
-    """
+    """Cancel outstanding occurrence families and release held results, their delivery time now,
+    retaining the definition; the tasks in `keeping` carry on. Stuck cards end too; restoring a
+    soft-deleted routine never revives this canceled work."""
     database.execute(
         "UPDATE execution_cards SET deliver_at=? WHERE routine_id=? AND visible=0 AND deliver_at>?",
         (now, routine_id, now),
@@ -436,7 +427,6 @@ def resume_tree(
         )
         routine_states.resume(database, identity, next_at=moment, expired=expired)
         if not expired:
-            # Only work the pause still holds comes back, never work that moved on meanwhile.
             for task_id, waiting in database.execute(
                 "SELECT id,wait_reason IS NOT NULL FROM tasks WHERE paused_by_routine=?",
                 (identity,),

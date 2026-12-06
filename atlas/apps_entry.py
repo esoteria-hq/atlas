@@ -1,10 +1,6 @@
-"""What an entry of the apps table (`atlas.apps`) holds: the app's shelf, its route (its MCP server,
-at an address of its own or at the rep's, or its API, with how the rep signs in there and how a
-call carries the rep's token or key), how the rep connects it, its tile's words, its key help,
-the read that tests a key the rep pastes, and its settings, whether it is switched off, who is
-signed in there, and its sheet: the actions it never offers, its free reads and changes, those
-that spend credits or launch a campaign, its balance read, the caps that hold a search's results
-down, and the argument that confirms a spend. Data only; it imports nothing of Atlas."""
+"""What an entry of the apps table (`atlas.apps`) holds: the app's shelf, its route, how the user
+connects it, its tile's words, its settings and its sheet. Data only; it imports nothing of
+Atlas."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -23,8 +19,7 @@ type AppShelf = Literal[
     "projects",
     "code",
 ]
-# How the rep connects it: signing in on the app's page, a key they paste, or the address of their
-# own account or instance (n8n, ActiveCampaign) and then signing in there.
+# How the user connects it: sign in, paste a key, or give their own address then sign in.
 type HowItConnects = Literal["sign_in", "key", "address_then_sign_in"]
 # What a setting takes, and when the Connectors page asks it (the wire's `SettingKind` and
 # `SettingAsked`): beside the key, once the key is good, or before the sign-in starts.
@@ -34,26 +29,20 @@ type SettingAsked = Literal["with_key", "after_key", "before_sign_in"]
 
 @dataclass(frozen=True)
 class McpRoute:
-    """The app's own MCP server: Atlas signs in there, or carries the rep's key as its bearer
+    """The app's own MCP server: Atlas signs in there, or carries the user's key as its bearer
     (`connects_by="key"`: SignalHire's), and calls its tools."""
 
-    # Its Streamable HTTP address. For an app at the rep's own address (`address_then_sign_in`),
-    # the path its server is at after the address the rep gives (n8n's `/mcp-server/http`), or
-    # empty where the rep gives the server's whole address (ActiveCampaign's).
+    # Its Streamable HTTP address; for an app at the user's own address, the path after it, or empty
+    # where the user gives the server's whole address.
     address: str
     # The scopes asked at registration and sign-in; none asks for none, and the server grants
     # what it assigns.
     scopes: tuple[str, ...] = ()
-    # The issuer its sign-in server's metadata names, where that isn't the server its MCP
-    # server's metadata names (Prospeo's names mcp.prospeo.io, whose metadata says
-    # prod.prospeo.io); None where they agree, as RFC 8414 asks.
+    # The issuer its sign-in server's metadata names, where it isn't the one its MCP metadata names.
     issuer_named: str | None = None
-    # Whether its sign-in gives a refresh token. Where it gives none, a sign-in lasts until its
-    # access runs out or is refused (Anymail Finder's: twelve months), then the rep reconnects.
+    # Whether its sign-in gives a refresh token; without one the user reconnects when access ends.
     refreshes: bool = True
-    # The key file's names for the id and secret of the client Esoteria registers with the vendor,
-    # where its server registers no clients and reads no descriptions (Asana's); until the key
-    # file holds both, the app's tile is unavailable. None where each profile registers itself.
+    # The key file's names for the client Esoteria registers, where the server registers none.
     client: tuple[str, str] | None = None
     # What its consent page is asked beyond OAuth's own, where a sign-in needs more (Dropbox's
     # `token_access_type=offline`, without which it gives no refresh token).
@@ -92,11 +81,8 @@ class RegistersItself:
     scopes: tuple[str, ...]
 
 
-# How a call to an app's API carries the rep's token or key: `bearer`, as `Authorization: Bearer
-# <token>`; `authorization`, the key as the whole `Authorization` header (Icypeas's); `apikey`, as
-# an `apikey` header (Coresignal's); `basic`, as HTTP Basic auth, the rep's login there its user
-# name and the key its password (Nutshell's); `api_key`, as the `api_key` query parameter
-# (Smartlead's), so every request's address holds it and is never logged as it is.
+# How a call carries the user's token or key; `api_key` puts it in every request's address, which
+# is never logged as it is.
 type ApiAuth = Literal["bearer", "authorization", "apikey", "basic", "api_key", "zoho"]
 
 
@@ -108,7 +94,7 @@ class ApiRoute:
     base: str
     # The only hosts a call may go to.
     hosts: tuple[str, ...]
-    # How the rep signs in there; None for an app the rep connects with a key.
+    # How the user signs in there; None for an app connected with a key.
     sign_in: EsoteriasApp | RegistersItself | None = None
     auth: ApiAuth = "bearer"
     # Headers every call sends besides its auth (Copper's `X-PW-Application`).
@@ -116,8 +102,7 @@ class ApiRoute:
     # Fields Atlas never passes on from any answer, wherever in it they are (Tomba's account read
     # holds the account's API secret).
     withheld: tuple[str, ...] = ()
-    # For `basic`, the setting asked with the key that holds the rep's login there (Nutshell's
-    # `email`): it travels with the key on every call, and the connection is shown as it.
+    # For `basic`, the setting asked with the key that holds the user's login there.
     login: str | None = None
     # Headers of an answer Atlas passes on as its fields, by the field each becomes (Coresignal's
     # `x-credits-remaining` and the next page's cursor).
@@ -135,7 +120,7 @@ class ApiRoute:
 
 @dataclass(frozen=True)
 class KeyHelp:
-    """Where the rep finds the app's key, in the app's own words, and its page."""
+    """Where the user finds the app's key, in the app's own words, and its page."""
 
     words: str
     link: str
@@ -143,26 +128,22 @@ class KeyHelp:
 
 @dataclass(frozen=True)
 class KeyCheck:
-    """The free read Atlas tests a key the rep pastes with, as the rep, before keeping it, and
-    what its answer says of whose account the key is."""
+    """The free read Atlas tests a key the user pastes with, before keeping it, and what its
+    answer says of whose account the key is."""
 
     action: str
     arguments: Mapping[str, object] = field(default_factory=dict[str, object])
-    # Dot paths into its answer whose values, joined, tell the app's accounts apart (Nutshell's
-    # instance); none where it doesn't say, so the app keeps one connection for each login (one in
-    # all, for an app that asks none) that a new key replaces.
+    # Dot paths into its answer whose values, joined, tell the app's accounts apart.
     account: tuple[str, ...] = ()
-    # A dot path into its answer that the app makes negative for a key it doesn't know, answering
-    # it as though it took it (ZeroBounce's credits read: `{"Credits": -1}`); such a key is
-    # refused.
+    # A dot path the app makes negative for a key it doesn't know (ZeroBounce's): it is refused.
     refused_when_negative: str | None = None
     matches_settings: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True)
 class AppSetting:
-    """A question the app's drawer asks besides the key, or before the sign-in (the rep's own
-    address, for an app at it), kept as the connection's setting."""
+    """A question the app's drawer asks besides the key, or before the sign-in, kept as the
+    connection's setting."""
 
     id: str
     label: str
@@ -179,7 +160,7 @@ class AppSetting:
 
 @dataclass(frozen=True)
 class BalanceRead:
-    """The free read that says the rep's credits left: the action, and where its answer holds
+    """The free read that says the user's credits left: the action, and where its answer holds
     them (a dot path, read inside a `data` object when the answer is wrapped in one)."""
 
     action: str
@@ -192,8 +173,7 @@ class BalanceRead:
 @dataclass(frozen=True)
 class BalanceInAnswers:
     """For an app with no free read of the balance: where each of its answers holds the credits
-    left (a dot path; Coresignal's `credits_remaining`, its answer header). A card shows what the
-    answer of the last action the rep approved there said, as of then."""
+    left (a dot path). A card shows what the answer of the last action the user approved said."""
 
     credits_left: str
 
@@ -204,37 +184,29 @@ class AskedFor:
     in each item naming them, and the credits each costs (FullEnrich's `enrich_fields`: a work
     email 1, a personal email 3, a mobile 10)."""
 
-    # The list's name in each item.
     argument: str
     credits: Mapping[str, float]
 
 
 @dataclass(frozen=True)
 class CreditAction:
-    """An action that spends the rep's credits, as its cost card estimates it: `credits_per_item`
+    """An action that spends the user's credits, as its cost card estimates it: `credits_per_item`
     for each `items_per_charge` of the items it runs on, a part counting whole."""
 
     action: str
     # The credits each item costs; None when the app publishes no figure (the card says so).
     credits_per_item: float | None
-    # The argument holding the items it runs on, whose count the estimate multiplies: a list,
-    # counted by its length, or a whole number of them (a search's most results); a dot path
-    # into an object argument (Icypeas's `pagination.size`); None when it runs on one, as it does
-    # when the call leaves the argument out.
+    # The argument holding the items it runs on: a list by its length, a whole number, or a dot
+    # path.
     items: str | None = None
     # The app charges only when it finds something: the card says "up to".
     only_on_result: bool = False
     # How many items one charge of `credits_per_item` covers (Hunter's domain search: a credit
     # for each 1-10 emails).
     items_per_charge: int = 1
-    # The arguments that, set (true, or a list or object with something in it), make each item
-    # cost more, and what it costs then (Prospeo's `enrich_mobile`: a mobile 10 credits rather
-    # than an email's 1); a dot path into an object argument (Explorium's
-    # `filters.business_intent_topics`).
+    # The arguments that, set, make each item cost more, and what it costs then.
     costlier_when: Mapping[str, float] = field(default_factory=dict[str, float])
-    # What it costs in the app's words where no one figure says it (TheirStack's webhook, which
-    # charges for each record it sends, every day it runs): said in search and on its cost card,
-    # whose estimate is then unknown.
+    # What it costs in the app's words where no one figure says it; its estimate is then unknown.
     in_words: str | None = None
     # The read of the credits it spends, where they aren't those the app's balance read says
     # (Tomba's verifier spends verification credits, not search credits).
@@ -288,9 +260,8 @@ class LaunchAction:
     people: tuple[str, ...] = ()
     # What the app calls what it launches, as the card says it.
     called: str = "campaign"
-    # For an action adding people, the read saying whether the campaign is sending: while it
-    # sends nothing, adding them is a change the rep asked for, run at once; None where every
-    # call launches.
+    # For an action adding people, the read saying whether the campaign is sending (adding them to a
+    # quiet one runs at once); None where every call launches.
     while_sending: CampaignStatus | None = None
     # The read that names the campaign the call names, for its card; None where none does.
     named_by: CampaignStatus | None = None
@@ -298,16 +269,15 @@ class LaunchAction:
 
 @dataclass(frozen=True)
 class WhoSignedIn:
-    """The read that says who the rep is in the app (an MCP tool or an API action), and where its
-    answer holds them, each a dot path into the answer, read inside a `data` object when the
-    answer is wrapped in one."""
+    """The read that says who the user is in the app (an MCP tool or an API action), and where its
+    answer holds them, each a dot path, read inside a `data` object when the answer is wrapped."""
 
     action: str
     # The fields that together tell the app's accounts apart: the connection's account key.
     account: tuple[str, ...]
-    # The rep's email there: the address the connection is shown as.
+    # The user's email there: the address the connection is shown as.
     address: str
-    # The fields joined to make the name the rep goes by there.
+    # The fields joined to make the name the user goes by there.
     name: tuple[str, ...] = ()
     arguments: Mapping[str, object] = field(default_factory=dict[str, object])
 
@@ -328,11 +298,10 @@ class App:
     # when it only reads.
     reads: str
     may_change: str | None
-    # Who the rep is there; None for an app with no such read, which keeps one connection that
-    # signing in again replaces.
+    # Who the user is there; None for an app with no such read, which keeps one connection.
     who_signed_in: WhoSignedIn | None
     key_help: KeyHelp | None = None
-    # For an app the rep connects with a key, the read that tests it.
+    # For an app the user connects with a key, the read that tests it.
     key_check: KeyCheck | None = None
     settings: tuple[AppSetting, ...] = ()
     # A money app: whether it is on before config.yaml's `finance.providers` says
@@ -342,34 +311,20 @@ class App:
     # replaces this with a comment naming the vendor's written permission and its date.
     switched_off: str | None = None
     # Whether its terms ask that Atlas reach it on its own only when the user chose that (Canva's
-    # Developer Terms §5.1: scheduled or background retrieval opt-in, never on by default): then
-    # beyond work the user asked for (or Atlas finishing it), only a run of a saved routine whose
-    # instruction names the app reaches it, never a round, a Wake-up or a built-in brief
-    # (`tools.app_connections.may_reach`).
+    # Developer Terms §5.1); then only a saved routine naming the app reaches it unasked.
     reached_when_asked: bool = False
-    # The changes it runs only in work the user asked for, each with the words (a pattern) a
-    # saved routine's instruction asks for it in, counted only as an instruction (where one
-    # starts, never after "never" or as a state: `tools.app_connections.instructed`): beyond the
-    # user's request (or Atlas finishing it), only such a routine's run, never a Round, a Wake-up
-    # or Atlas's own follow-up (GitHub's merge: `tools.app_connections.unasked`).
+    # The changes it runs only in work the user asked for, each with the words a saved routine's
+    # instruction asks for it in (GitHub's merge: `tools.app_connections.unasked`).
     asked_only: tuple[tuple[str, str], ...] = ()
-    # Its sheet: the actions it never offers, its free reads (they only read and cost nothing,
-    # so they run at once in every kind of run, Compose too), its free changes (they change
-    # something there and cost nothing, so they run at once when the rep asked for them, never in
-    # Compose), those that spend credits or launch a campaign, and its balance. On Find people
-    # and Research an action the sheet doesn't list spends credits; elsewhere it is a change. An
-    # action whose name says it does what Atlas never does (deleting, keys, billing:
-    # `atlas.tools.app_rules`) is never offered unless it is listed here as something else, nor
-    # is one whose name holds a word of its `never_words` (what this app never offers, whatever a
-    # tool doing it is called: Lusha's webhooks). Its caps hold a search's results down.
+    # Its sheet: the actions it never offers, its free reads (run at once in every kind of run), its
+    # free changes (run at once when the user asked), those that spend credits or launch a campaign,
+    # and its balance. An action whose name says it does what Atlas never does is never offered.
     never: tuple[str, ...] = ()
     # What a refused `never` action is told instead of doing it in the app, by action (GitHub's
     # file writes: a coding job's work).
     never_because: tuple[tuple[str, str], ...] = ()
     never_words: tuple[str, ...] = ()
-    # The arguments Atlas never passes to any of its actions (Gamma's `sharingOptions`, which
-    # emails a deck to whoever it names): left out of every input schema Atlas offers, and a call
-    # giving one is refused with nothing sent.
+    # The arguments Atlas never passes to any of its actions: a call giving one is refused.
     never_arguments: tuple[str, ...] = ()
     free: tuple[str, ...] = ()
     changes: tuple[str, ...] = ()
@@ -383,7 +338,6 @@ class App:
     launches: tuple[LaunchAction, ...] = ()
     balance: BalanceRead | BalanceInAnswers | None = None
     caps: tuple[Cap, ...] = ()
-    # The argument its actions that spend credits take saying the rep agreed to spend
-    # (SignalHire's `spend_credits_confirmed`): never passed on from a call Atlas makes, and set
+    # The argument saying the user agreed to spend (SignalHire's `spend_credits_confirmed`): set
     # true only on the call a cost card's Approve runs; None for an app that asks none.
     confirms_spending: str | None = None

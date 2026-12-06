@@ -1,6 +1,4 @@
-"""Reading a routine sentence: the model reads it by the writing-routines skill, its reply held to
-a strict shape that routine.read turns into a draft of the four fields (name, instruction,
-trigger, end date)."""
+"""Reading a routine sentence."""
 
 from typing import Any, get_args
 
@@ -183,7 +181,6 @@ GMAIL_SENTENCE = "Every weekday at 9am, list the unread emails in my Gmail inbox
 def test_a_routine_needing_an_app_not_connected_always_says_so(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The reader names what the work needs but misses that it isn't connected: code catches it.
     _reading(
         fake_openai,
         name="Unread inbox",

@@ -1,7 +1,4 @@
-"""A launch card launches exactly what it shows: while one waits, its campaign can't be edited or
-given leads but can still be paused; a campaign changed in Instantly after the card was made, given
-more people or had them swapped isn't launched; the card shows every variant, link, copy and start
-time and names anyone left out; and Instantly failing mid-launch ends unknown."""
+"""A launch card launches exactly what it shows."""
 
 from collections.abc import Callable
 from contextlib import closing

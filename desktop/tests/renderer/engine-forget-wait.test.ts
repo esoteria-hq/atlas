@@ -1,7 +1,5 @@
-// Forget everything takes as long as the user's history does (thousands of chats pass 30 s), and the
-// engine carries it to its end whether or not the window waits, so the window waits for its answer
-// instead of telling the user it failed (ESO-213). So does saving the user's own model server, whose
-// check waits minutes for a model on a computer without a graphics card.
+// Forget everything and saving the user's own model server wait for the engine's answer, however
+// long.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ModelKeyView, RpcRequest } from "../../src/contract/generated";
 import { EngineClient } from "../../src/shared/engine-client";

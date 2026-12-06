@@ -1,17 +1,8 @@
-"""A small MCP client over Streamable HTTP, as the bearer of the rep's access token (or of the key
+"""A small MCP client over Streamable HTTP, as the bearer of the user's access token (or of the key
 they pasted, for a server that takes one: SignalHire's) on a server the caller names: one tool
-called, or the server's tool list read, each in a session of its own (`initialize`, then
-`notifications/initialized`, then `tools/call` or `tools/list`, each a JSON-RPC 2.0 POST), with any
-headers the caller names on every request (GitHub's toolsets).
-
-A server answers a request with JSON or with a server-sent event stream; in a stream, the
-message answering the request is read and anything else the server says first is skipped. The
-tool list is each tool's name, description, input schema and MCP annotations (`ANNOTATIONS`),
-every page of it. The annotations are only something Auto Review's reviewer reads:
-they never decide what a tool may do (old Atlas found paid reveals annotated read-only), which is
-the caller's to decide. Refusals become `ProviderError`'s kinds, with the status and what the server
-said of them, so a connection's `call` refreshes a refused token and marks a lost sign-in as it
-does for every provider, and a key the server refuses is refused in its words.
+called, or the server's tool list read, each in a session of its own. A server answers with JSON or
+a server-sent event stream. The tool list's MCP annotations (`ANNOTATIONS`) are only something Auto
+Review's reviewer reads: they never decide what a tool may do.
 """
 
 import json
@@ -85,7 +76,7 @@ async def call_tool(
     strict: bool = False,
     headers: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """`tool` with `arguments` on the MCP server at `url`, `server` naming it for the rep
+    """`tool` with `arguments` on the MCP server at `url`, `server` naming it for the user
     ("Apollo"): what the tool answered, its structured content or its text read as JSON
     (`{"text": …}` when the text isn't a JSON object). Raises ProviderError: `token_refused`
     (HTTP 401: a refreshed token may do), `not_allowed` (403), `rate_limited` (429, with how long
@@ -183,7 +174,6 @@ def _tool(listed: object) -> McpTool | None:
 
 
 def _app(meta: dict[str, Any]) -> str:
-    """The `ui://` resource a tool's `_meta` names for its MCP App, or ""."""
     uri = json_object(meta.get("ui")).get("resourceUri") or meta.get("ui/resourceUri")
     return uri if isinstance(uri, str) and uri.startswith("ui://") and len(uri) <= 2048 else ""
 
@@ -226,7 +216,6 @@ async def _open(
     strict: bool = False,
     headers: Mapping[str, str] | None = None,
 ) -> _Session:
-    """A session on the server, initialized and told so."""
     session = await _initialize(
         http, url, access_token, server=server, strict=strict, headers=headers or {}
     )
@@ -300,8 +289,6 @@ async def _request(
 
 
 def _result(response: httpx.Response, request_id: int, server: str) -> dict[str, Any]:
-    """The result of the JSON-RPC request `request_id` in the server's answer, JSON or a stream.
-    Raises ProviderError."""
     _raise_for_status(response, server)
     message = _answering(response, request_id)
     if message is None:
@@ -313,7 +300,6 @@ def _result(response: httpx.Response, request_id: int, server: str) -> dict[str,
 
 
 def _answering(response: httpx.Response, request_id: int) -> dict[str, Any] | None:
-    """The message answering `request_id`: the body, or the event in a stream that carries it."""
     if response.headers.get("content-type", "").startswith("text/event-stream"):
         messages = [_parsed(data) for data in _event_data(response.text)]
     else:
@@ -329,7 +315,6 @@ def _answering(response: httpx.Response, request_id: int) -> dict[str, Any] | No
 
 
 def _event_data(stream: str) -> list[str]:
-    """Each event's data in a server-sent event stream, its `data:` lines joined."""
     events: list[str] = []
     for block in stream.replace("\r\n", "\n").split("\n\n"):
         data = [

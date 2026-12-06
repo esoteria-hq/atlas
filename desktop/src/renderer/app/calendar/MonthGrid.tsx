@@ -1,6 +1,4 @@
-// The month (old Atlas apps/desktop/src/renderer/views/atlas/CalendarScreen.tsx `DayCell` and its
-// grid): six weeks from Monday, each day saying what is on it. The grid is one Tab stop: arrows
-// move by day and week, Home and End to the week's ends, Page Up and Down by month.
+// The month: six weeks from Monday, one Tab stop, the arrows moving by day and week.
 import { type KeyboardEvent, useRef } from "react";
 import type { Meeting } from "../../api/meetings";
 import { Icon } from "../../components/icon";
@@ -34,12 +32,9 @@ export function MonthGrid({
   mo: number;
   chosen: number;
   meetings: readonly Meeting[];
-  /** Reading claims nothing yet, the skeleton its sign; failed claims nothing either and shows
-   * no sign, since a day it couldn't read is not a free one. */
   state: "reading" | "failed" | "ready";
   now: number;
   onPick: (day: number, open?: string | null) => void;
-  /** A move to another day, perhaps in another month. */
   onMove: (to: Date) => void;
 }) {
   const grid = useRef<HTMLDivElement>(null);
@@ -89,7 +84,6 @@ export function MonthGrid({
   );
 }
 
-/** Where a key moves the chosen day, or null for a key that moves nothing. */
 function moveTo(from: Date, key: string): Date | null {
   const weekday = (from.getDay() + 6) % 7;
   const by: Record<string, number> = {

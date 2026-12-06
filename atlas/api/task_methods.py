@@ -91,8 +91,8 @@ from atlas.store.sessions import Message, add_message
 from atlas.tools.registry import parse_arguments
 from atlas.tools.step_words import shown_summary, step_words
 
-# The rep's answer to a Check-in when they press Continue, kept in the chat as their message, as
-# Hermes's rep sends "continue" (`agent/turn_failure_copy.py`).
+# The user's answer to a Check-in when they press Continue, kept in the chat as their message, as
+# Hermes sends "continue" (`agent/turn_failure_copy.py`).
 KEEP_GOING = "Keep going."
 
 
@@ -173,7 +173,6 @@ def _step_view(database: sqlite3.Connection, step: dict[str, str]) -> TaskStepVi
     arguments = step.pop("arguments")
     atlas_run = stackless_campaigns.atlas_run(database, step["call_id"]) is not None
     words = step_words(step["name"], parse_arguments(arguments) or {}, atlas_mailboxes=atlas_run)
-    # Filtered whole before it's cut, so a sentence meant for the model never shows in part.
     summary = shown_summary(step["summary"])[:200]
     return TaskStepView.model_validate(
         {**step, "summary": summary, "doing": words.doing, "did": words.did}
@@ -204,7 +203,6 @@ async def continue_task(
         return TaskContinueResult(accepted=False)
     held = routine_states.run_fence(connection.database, task.id)
     if task.wait_reason == "routine-pause" or held == "paused":
-        # The rep paused the routine; only resuming it carries its work on.
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Resume the routine first.")
     if held:
         return TaskContinueResult(accepted=False)
@@ -212,12 +210,10 @@ async def continue_task(
     with transaction(connection.database):
         accepted = tasks.continue_task(connection.database, params.task_id, now=now)
         if accepted and task.wait_reason == waits.LOGIN_CARD:
-            # The user's own press: their login card's sign-in may fill a saved login.
             task_directions.add_authority(
                 connection.database, task.id, login_cards.CONTINUED, now=now
             )
         if accepted and task.wait_reason == waits.CHECK_IN:
-            # Atlas asked whether to keep going: Continue is the rep's yes.
             task_directions.add_authority(connection.database, task.id, KEEP_GOING, now=now)
             add_message(
                 connection.database,
@@ -240,11 +236,6 @@ async def continue_task(
 
 
 def _try_again(connection: TaskConnection, card_id: str) -> TaskContinueResult | None:
-    """Try again on a stuck card: a card with no run of its own follows its thing again; any other
-    runs the work that got stuck again, which may be one of its helpers, carried past an action no
-    one can tell went (`stuck_fixes`). The press makes the card's work, and its Open item, the
-    user's, as their answer does (`round_started.directed_by_the_user`). None for a card not
-    stuck with Try again."""
     database, now = connection.database, connection.accounts.clock().timestamp()
     held = stuck_cards.find(database, card_id)
     if held is None or held.fix != "try_again" or watched_stuck_cards.holds(database, card_id):
@@ -256,7 +247,6 @@ def _try_again(connection: TaskConnection, card_id: str) -> TaskContinueResult |
     work = stuck_cards.stuck_work(database, card_id)
     stuck_fixes.reconciled(database, work, now)
     if work == card_id:
-        # The card's own work: continued as any work is, its routine's pause respected.
         return None
     found = tasks.find(database, work)
     if found is None or found.wait_reason in waits.ENDED_BY_THE_REP:
@@ -298,13 +288,11 @@ async def stop(
         if task:
             if session := connection.sessions.get(task.session_id):
                 session.interrupt()
-                # Between its runs no run hears the Stop: its chat is told the turn ended.
                 session.tell_turn()
             if computer := connection.accounts.cloud_computer:
                 await _revoke_task(
                     computer, Asker(task.session_id, task.trigger, task.id, task.epoch)
                 )
-    # The Stops its coding jobs owe on the cloud computer go now; a Mac's, on the upkeep pass.
     await coding_job_stops.send(connection.database, connection.accounts.cloud_computer, None, now)
     for campaign_id in campaign_ids:
         await campaign_controls.pause(
@@ -345,7 +333,6 @@ async def resolve(connection: TaskConnection, params: TaskResolveParams) -> Task
         for result in action_reviews.outcomes(connection.database, params.task_id):
             if card := find_card(connection.database, str(result["id"])):
                 connection.accounts.desk.published(card)
-        # In a chat, the answer reaches Atlas as the user's message.
         chat_wakes.after_did_it_go(
             connection.agent,
             connection.database,
@@ -509,9 +496,7 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
         else ""
     )
     root = allowances.root_task(connection.database, task.id)
-    # Answering this question leaves independent drafts waiting for their own exact review.
     with transaction(connection.database):
-        # The answer settles the question asked, never a fresh, broader direction.
         asked = "; ".join(question.question for question in current.questions)
         task_directions.add_authority(
             connection.database,

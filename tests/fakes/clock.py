@@ -39,7 +39,6 @@ class MovableClock:
         await woken
 
     def since(self, days: float = 1) -> str:
-        """`--since` for the trace commands, `days` before this clock, as a UTC time. A relative
-        window ("30d") counts back from the real time, which the fixed test clock falls out of as
-        real days pass (2026-11-08: the clock's 2026-10-09 left "30d")."""
+        """`--since` for the trace commands, `days` before this clock, as a UTC time, since a
+        relative window counts back from the real time."""
         return (self._now - timedelta(days=days)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M")

@@ -1,6 +1,4 @@
-// Atlas's own on Routines: the pre-meeting brief's Change when (how long before, which meetings)
-// and the post-meeting write-up's Change what (which meetings), each saved as the briefs' settings
-// (`brief.configure`), with the row's words following from Atlas's answer.
+// Atlas's own on Routines: the meeting briefs' Change when and Change what.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { BriefSettings } from "../../src/contract/generated";
@@ -27,8 +25,6 @@ const POST = routine({
   cadence: "When the transcript is ready",
 });
 
-/** Atlas keeping the briefs' settings, whose built-ins say when they run from them as the engine's
- * `brief_cadence` does; every configure it was sent. */
 function briefsKept(routines: FakeRoutines) {
   const engine = new FakeEngine();
   const sent: Partial<BriefSettings>[] = [];

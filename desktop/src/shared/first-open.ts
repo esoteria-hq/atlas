@@ -1,22 +1,15 @@
 // The engine client's hold on its way to a start's first socket: a read or press made meanwhile
-// waits for it, however many dials that takes (a window's pages read as they open, and the
-// website's first sockets are often turned away while the server sets the user's Atlas up or
-// restarts its engine), and is sent once it opens or refused once it can't.
+// waits for it, and is sent once it opens or refused once it can't.
 import { NotSentError } from "./engine-answers";
 
-/** How long a start waits for its first socket before a request made meanwhile is refused: long
- * enough for the few dials again a server turning the first ones away takes (setting the user's
- * Atlas up, its engine restarting). */
+/** How long a start waits for its first socket before a request made meanwhile is refused. */
 export const FIRST_OPEN_MS = 10_000;
 
-/** A request waiting for the first socket, told whether it opened; a `press` is the user's intent
- * (`EngineClient.command`), which the window says it waits on at once (`pressHeld`). */
 interface Held {
   go: (opened: boolean) => void;
   press: boolean;
 }
 
-/** A start on its way to its first socket: what waits for it, and the timer that gives up. */
 interface Opening {
   held: Set<Held>;
   giveUp: ReturnType<typeof setTimeout>;
@@ -78,7 +71,6 @@ export class FirstOpen {
     return [...(this.opening?.held ?? [])].some(({ press }) => press);
   }
 
-  /** Told each time `pressHeld` changes. */
   onPressHeld(listener: (held: boolean) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

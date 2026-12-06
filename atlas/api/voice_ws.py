@@ -1,5 +1,5 @@
 """WS /voice/dictate and /voice/compose: binary audio in, transcript events out, one take per
-socket. A Dictate take reports where its text went and is saved; a Compose press is neither."""
+socket."""
 
 import asyncio
 import time
@@ -31,21 +31,18 @@ from atlas.voice.stt import SpeechStream, SpeechToText, SpeechToTextUnavailable
 
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
 PCM16_BYTES_PER_MS = 32  # 16 kHz mono, two bytes a sample
-OUTCOME_WAIT_S = 10  # typing waits on the helper (5 s at most) and the clipboard
+OUTCOME_WAIT_S = 10
 
 
 class _BadFrame(Exception):
     pass
 
 
-class _Gone(Exception):
-    """The desktop hung up or cancelled: the take is dropped."""
+class _Gone(Exception): ...
 
 
 @dataclass(frozen=True)
 class _Heard:
-    """One listening press, its TranscriptFinal sent."""
-
     start: DictateStart
     started_at: datetime
     text: str
@@ -101,8 +98,6 @@ async def _take(socket: WebSocket, speech_to_text: SpeechToText) -> None:
 
 
 async def _heard(socket: WebSocket, speech_to_text: SpeechToText, kind: Listening) -> _Heard | None:
-    """Listen from `start` to `stop` and answer TranscriptFinal. None when speech to text is down
-    (the desktop was told)."""
     start = await _receive_frame(socket)
     if not isinstance(start, DictateStart):
         raise _BadFrame
@@ -119,8 +114,6 @@ async def _heard(socket: WebSocket, speech_to_text: SpeechToText, kind: Listenin
     try:
         audio_bytes = await _stream_until_stop(socket, stream)
     except BaseException:
-        # Hung up, cancelled, a bad frame, or the engine stopping: the stream goes now, so the
-        # take's line is written and its socket to the service isn't left open.
         await stream.close()
         raise
     stopped = time.monotonic()  # real clock: measures how long the finish took
@@ -132,7 +125,6 @@ async def _heard(socket: WebSocket, speech_to_text: SpeechToText, kind: Listenin
 
 
 async def _stream_until_stop(socket: WebSocket, stream: SpeechStream) -> int:
-    """Forward audio until `stop`; returns the bytes forwarded."""
     audio_bytes = 0
     while True:
         message = await socket.receive()
@@ -167,14 +159,12 @@ def _parse(text: str | None) -> DictateFrame:
 
 
 async def _reported_outcome(socket: WebSocket) -> TakeOutcome | None:
-    """The desktop's outcome frame, or None if it hangs up or stays quiet too long."""
     try:
         async with asyncio.timeout(OUTCOME_WAIT_S):
             while True:
                 message = await socket.receive()
                 if message["type"] == "websocket.disconnect":
                     return None
-                # Mic audio can straggle in after `stop`; it no longer matters.
                 if message.get("text") is None:
                     continue
                 frame = _parse(message["text"])

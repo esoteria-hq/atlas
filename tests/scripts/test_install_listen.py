@@ -1,7 +1,5 @@
-"""scripts/install.sh --listen: the engine on every address of this computer, so the Atlas app on
-another computer reaches it at the address given, and the connect code that app takes printed at
-the end and kept out of every file. --no-listen goes back to this computer only. On the test
-computer of install_harness.py."""
+"""scripts/install.sh --listen: the engine on every address, reached by the Atlas app on another
+computer through the printed connect code."""
 
 import plistlib
 import shlex

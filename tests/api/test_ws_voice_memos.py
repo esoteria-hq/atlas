@@ -47,7 +47,6 @@ def sent(events: list[Json]) -> list[Json]:
 
 @pytest.fixture
 def speaker(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
-    """Deepgram's Speak API, answering each request with MP3 bytes naming the words it spoke."""
     asked: list[httpx.Request] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -100,7 +99,6 @@ def test_playing_a_memo_speaks_each_stretch_once_and_costs_it_once(
     assert request.url.params["mip_opt_out"] == "true"
     assert request.headers["authorization"] == "Token dg-key"
     with closing(connect()) as database:
-        # The memo's speech is the profile's, outside any task's run.
         [(cost,)] = database.execute(
             "SELECT actual_usd FROM call_allowances WHERE task_id IS NULL"
         ).fetchall()
@@ -110,7 +108,6 @@ def test_playing_a_memo_speaks_each_stretch_once_and_costs_it_once(
 def test_a_memos_speech_shows_as_its_own_call_and_counts_in_the_spend_alarm(
     fake_openai: FakeOpenAI, rpc: Rpc, speaker: list[httpx.Request]
 ) -> None:
-    # 56 words to the first stretch, 279 characters, and 144 to the second, 719 characters.
     long_memo = " ".join(["Acme"] * 200)
     fake_openai.reply(memo(long_memo), usage=_NO_TOKENS)
     session = rpc.call("session.create")["session_id"]
@@ -122,7 +119,6 @@ def test_a_memos_speech_shows_as_its_own_call_and_counts_in_the_spend_alarm(
     with closing(connect()) as database:
         [speech] = traces.side_calls(database)
         spent = run_metrics.said(database, "dana", since=0, until=4e9)
-    # Aura-2: 719 characters at $0.030 per 1,000.
     listed = trace_view.side_line(speech)
     assert "side call speech  answered  $0.0216" in listed
     assert "atlas.spend_cents:2|c|#profile:dana" in spent
@@ -151,7 +147,6 @@ def test_a_memos_words_go_with_its_chat_its_speech_recorded_only_by_length(
             "SELECT request || output FROM trace_calls UNION ALL SELECT text FROM trace_texts"
         ).fetchall()
 
-    # The speech's side call outlives the chat, so it holds the memo's length and voice alone.
     assert sent["input"] == [
         {"role": "user", "content": f"{len(MEMO)} characters as aura-2-thalia-en"}
     ]
@@ -249,7 +244,7 @@ def test_no_audio_file_follows_a_memo_in_its_turn_but_one_may_in_the_next(
 
 
 def test_a_memo_is_spoken_in_stretches() -> None:
-    sentence = "This is one short sentence of the memo. "  # 40 characters
+    sentence = "This is one short sentence of the memo. "
     long = sentence * 200
 
     cut, truncated = segments(long)

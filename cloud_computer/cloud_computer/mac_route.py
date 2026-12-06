@@ -1,10 +1,5 @@
-"""The Mac route: the proxy's connections carried as streams over the one tunnel a Mac attached.
-
-Each connection Chrome makes is a stream with its own id, opened, carried and closed by the
-frames in tunnel_frames.py, as docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md
-lays them out. Each direction of a stream sends only as much `data` as the other end has granted,
-so nothing here buffers more of a stream than the credit it gave. When the tunnel ends, every
-stream on it fails at once, and so does every later open.
+"""The Mac route: the proxy's connections carried as streams over the one tunnel a Mac attached
+(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 """
 
 import asyncio
@@ -64,7 +59,6 @@ class MacRoute:
             await self.send(Open(stream.id, host, port))
             await stream.opened
         except BaseException:
-            # Given up on (the proxy's deadline, or Chrome went away): the Mac drops it too.
             if stream.id in self._streams:
                 self._abandon(stream)
             raise
@@ -84,7 +78,6 @@ class MacRoute:
                 if stream is None:
                     if frame.stream >= self._next:
                         await self.send(Error(frame.stream, "protocol_error"))
-                    # Otherwise it was sent before the Mac heard this end finish the stream.
                     return
                 if (reason := stream.heard(frame)) is not None:
                     self.forget(stream, ConnectionResetError(f"The Mac's stream broke: {reason}."))
@@ -109,7 +102,6 @@ class MacRoute:
             stream.fail(failure)
 
     def _abandon(self, stream: "_Stream") -> None:
-        # Nothing waits on the open any longer, so nothing should hear how it ended.
         stream.opened.cancel()
         self.forget(stream, ConnectionResetError("The connection was given up on."))
         task = asyncio.get_running_loop().create_task(self.lost(stream.id))
@@ -123,8 +115,6 @@ class MacRoute:
 
 
 class _Stream:
-    """One connection over the tunnel, as the proxy's Upstream."""
-
     def __init__(self, route: MacRoute, stream: int) -> None:
         self.id = stream
         self.opened: asyncio.Future[None] = asyncio.get_running_loop().create_future()
@@ -132,19 +122,14 @@ class _Stream:
         self._inbound: deque[bytes] = deque()
         self._arrived = asyncio.Event()
         self._credited = asyncio.Event()
-        # What the Mac may still send before this end grants more, and what it has consumed
-        # since this end last granted.
         self._window = INITIAL_CREDIT
         self._consumed = 0
-        # What this end may still send before the Mac grants more.
         self._credit = INITIAL_CREDIT
         self._their_close = False
         self._our_close = False
         self._failure: Exception | None = None
 
     def heard(self, frame: Frame) -> Reason | None:
-        """Takes in a frame from the Mac on this stream; the reason to end the stream when the
-        frame doesn't fit it."""
         match frame:
             case Opened() if not self.opened.done():
                 self.opened.set_result(None)
@@ -214,7 +199,6 @@ class _Stream:
             self._route.forget(self)
 
     async def close(self) -> None:
-        """Ends the stream; unless both ends had closed it, the Mac is told it broke."""
         finished = self._our_close and self._their_close
         if finished or self._failure is not None:
             return
@@ -223,8 +207,6 @@ class _Stream:
 
 
 def _failure(reason: Reason, *, before_opened: bool) -> Exception:
-    """What the Mac's `reason` reads as to the proxy, which tells Chrome as it would have heard
-    reaching the site itself: refusals as a refused connection, a name as a name not resolved."""
     if not before_opened:
         return ConnectionResetError(f"The Mac's connection to the site broke: {reason}.")
     match reason:

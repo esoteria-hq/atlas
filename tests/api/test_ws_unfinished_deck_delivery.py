@@ -15,8 +15,6 @@ from tests.fakes.side_calls import is_side_call, is_vision_call
 def test_a_file_sent_whose_checks_failed_tells_atlas_to_tell_the_user(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The builder delivered a slide its look failed, and the chat sent it with no word on what
-    # was left: the user saw only the card's "Unfinished" (PR #262's run).
     def attach(_: Json) -> Json:
         with closing(connect()) as database:
             [made] = [f for f in published_files.list_files(database) if f.name == "wins.pptx"]
@@ -41,7 +39,6 @@ def test_a_file_sent_whose_checks_failed_tells_atlas_to_tell_the_user(
 
 
 def _a_failed_deck(fake_openai: FakeOpenAI) -> Json:
-    """A deck whose look fails its one slide, as WriteDocument writes it."""
     fake_openai.fallback_reply(
         '{"passed": false, "reason": "The table\'s header row is an empty band."}',
         when=is_vision_call,
@@ -69,8 +66,6 @@ TOLD = "Slide 1 still has an empty header band on its table. Want me to fix it?"
 def test_a_turn_that_ends_after_an_unfinished_deck_is_told_to_say_what_is_left(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Told by the send's result, the chat still ended on the attachment, and the user saw only
-    # "Unfinished: its checks failed" (PR #262's third run, 2 of 2).
     deck = _a_failed_deck(fake_openai)
     fake_openai.reply(ToolCall("SendToUser", {"content": "Writing the deck now."}), when=_chat)
     fake_openai.reply(ToolCall("WriteDocument", deck), when=_chat)

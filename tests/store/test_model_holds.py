@@ -28,10 +28,6 @@ def _running(database: sqlite3.Connection, owner: str) -> tasks.Task:
 
 
 def test_work_held_while_its_run_went_on_goes_on_after_another_runs_call_worked() -> None:
-    """A run meets the problem and is held while still going; before it ends, another run's call
-    works and clears the problem, letting go only work already waiting. Before, nothing let this
-    one go: with no problem kept, the next pass and the next working call both looked no
-    further."""
     with closing(connect()) as database:
         task = _running(database, "a")
         model_holds.hold(database, task, "out", cause="out of credit", now=NOW, raises=False)

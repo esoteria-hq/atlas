@@ -12,7 +12,6 @@ from cloud_computer.app import create_app
 from cloud_computer.keys import hash_of
 from tests.conftest import KEY
 
-# Long enough that a test's waiting request is still waiting when the test checks it.
 WAIT_AT_MOST = 4.0
 
 
@@ -39,8 +38,6 @@ def release(service: TestClient, session_id: str) -> None:
 
 
 class Waiting(threading.Thread):
-    """A request from `session_id` that waits for its turn in the background."""
-
     def __init__(self, service: TestClient, session_id: str, trigger: str) -> None:
         super().__init__(daemon=True)
         self._service, self._session_id, self._trigger = service, session_id, trigger

@@ -1,7 +1,4 @@
-"""The month's money reads in time that grows with the findings shown, not their square: the money
-line and Routines read it every second while the app is open (ESO-185: 379 findings kept a core
-busy, each benefit looking through every card for its own, and each research step's page looked
-for under every research session)."""
+"""The month's money reads in time that grows with the findings shown, not their square."""
 
 import sqlite3
 from contextlib import closing
@@ -18,7 +15,6 @@ from tests.api.money_findings import money_findings
 
 
 def _steps(database: sqlite3.Connection) -> int:
-    """How much SQLite's machine ran to read the month's money, in thousands of its steps."""
     steps = 0
 
     def counted() -> int:
@@ -66,5 +62,4 @@ def test_the_months_money_reads_in_time_that_grows_with_the_findings_not_their_s
         before = _steps(database)
         _findings(database, 100, 200)
 
-        # Three times the findings: about three times the work (main's took 8.4 times).
         assert _steps(database) < 5 * before

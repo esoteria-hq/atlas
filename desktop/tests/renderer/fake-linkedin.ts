@@ -1,7 +1,4 @@
-// The fake engine's LinkedIn connections file (rolodex.upload_linkedin, rolodex.linkedin_file):
-// each part the desktop sends kept in `uploads`, answered with `read` (else as every connection
-// under the header new) or refused in `refusal`'s words, and the last file as the engine keeps it,
-// a part that continues it adding its connections.
+// The fake engine's LinkedIn connections file (rolodex.upload_linkedin, rolodex.linkedin_file).
 import {
   type RolodexLinkedinFileResult,
   type RolodexUploadLinkedinParams,
@@ -40,7 +37,6 @@ export class FakeLinkedIn {
   };
 }
 
-/** Every non-blank line after LinkedIn's header, added. */
 function counted(text: string): RolodexUploadLinkedinResult {
   const lines = text.split(/\r?\n/);
   const header = lines.findIndex((line) => line.startsWith("First Name,"));

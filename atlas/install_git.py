@@ -1,6 +1,5 @@
 """The git a Windows install carries, as a PC has none of its own: scripts/install.ps1 keeps
-MinGit in <install>\\git\\<version>. Apart from atlas.paths, which names that folder but lists
-none, so the tests that reach paths aren't chosen by every change (scripts/selected_tests.py)."""
+MinGit in <install>\\git\\<version>."""
 
 import re
 from pathlib import Path

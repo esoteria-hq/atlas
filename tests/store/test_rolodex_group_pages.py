@@ -1,6 +1,5 @@
 """Group pages through the page store's public functions: a team or a buying committee kept as
-its own page beside people and companies, linking its members, its top block checked like theirs
-(.scratch/atlas-memory/spec.md, The Rolodex)."""
+its own page, linking its members."""
 
 import pytest
 

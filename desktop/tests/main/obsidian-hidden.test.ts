@@ -1,5 +1,4 @@
-// Windows' Hidden attribute for a vault ask: PowerShell's answer for each folder says whether the
-// folder is hidden and which of its children are; an answer in another shape refuses the ask.
+// Windows' Hidden attribute for a vault ask.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const powershell = vi.hoisted(() => ({ prints: "" }));

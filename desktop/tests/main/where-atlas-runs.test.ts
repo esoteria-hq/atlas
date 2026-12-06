@@ -16,15 +16,12 @@ import { describe, expect, it } from "vitest";
 import { DESKTOP_VERSION } from "../../src/shared/client-version";
 import { whereAtlasRuns } from "../../src/main/where-atlas-runs";
 
-/** `atlas connect`'s code for http://100.64.0.9:8700 and token tok-123, as the engine prints it
- * (atlas/connect_command.py). */
 const MAC_MINI_CODE =
   "atlas1_eyJzZXJ2ZXJfdXJsIjoiaHR0cDovLzEwMC42NC4wLjk6ODcwMCIsInRva2VuIjoidG9rLTEyMyJ9";
 const THIS_COMPUTER = { server_url: "http://127.0.0.1:8700", token: "mine", self_hosted: true };
 
 type Answer = { status: number; body?: unknown } | "down";
 
-/** A profile folder, and engines that answer by address: /health takes only their own token. */
 function world({
   client,
   clientHere,

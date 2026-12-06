@@ -1,17 +1,5 @@
-"""What the weekly Lessons review (`atlas.api.lessons_review`) may write, with no database, model
-or clock of its own: counting is code's and judging is the model's
-(docs/adr/2026-11-19-lessons-are-atlass-own-file-under-the-users-preferences.md).
-
-`prepare` reads the Cards log of the last 28 days into what the model is shown: every card's line
-named by a short id (c1, c2, … oldest first) that maps back to the real line, the newest week
-whole and older days while the text stays under 40,000 characters, and the lessons less those
-unchecked for 35 days, which lapse. `judged` holds each edit the model answered to the cards it
-cites: every one shown, none a card no lesson may rest on (a buyer's, money's, one on a watched
-or due Open item: `never`, read by `lesson_bounds`), and enough of them seen for its section
-(`BARS`); a line the user removed
-comes back only on cards seen after the removal; at most three adds a run and one change a line.
-It computes a kept line's record from those cards itself. It never weighs a lesson's wording or
-how wide it is: that is the model's judgment, and the user's Remove is the correction."""
+"""What the weekly Lessons review may write: counting is code's and judging is the model's
+(docs/adr/2026-11-19-lessons-are-atlass-own-file-under-the-users-preferences.md)."""
 
 import re
 from collections.abc import Mapping, Sequence
@@ -39,13 +27,11 @@ from atlas.store.cards_log import ACTED_ON, Line
 WINDOW = timedelta(days=28)
 NEWEST_WHOLE = timedelta(days=7)
 LOG_CHARS = 40_000
-# Fewer seen cards than this in the window, and no miss, makes no model call.
 FEWEST_SEEN = 5
 LAPSED = f"no fresh evidence for {LAPSES_AFTER_DAYS} days"
 MOST_ADDS = 3
 
 type Op = Literal["add", "update", "remove"]
-# Why code kept back one of the model's edits.
 type Rule = Literal[
     "unknown_card",
     "unknown_line",
@@ -61,8 +47,6 @@ type Rule = Literal[
     "watched",
     "has_deadline",
 ]
-# Why no lesson may rest on a card (`lesson_bounds`): the Decision model was sure its change is a
-# buyer's or about money, or it is on an Open item the user asked Atlas to watch or with a deadline.
 type Never = Literal["buyer", "money", "watched", "deadline"]
 _NEVER: dict[Never, Rule] = {
     "buyer": "about_a_buyer",
@@ -71,17 +55,12 @@ _NEVER: dict[Never, Rule] = {
     "deadline": "has_deadline",
 }
 
-# A failure says nothing about the user, so its card counts as if it was never seen.
 _UNCOUNTED: frozenset[Fate] = frozenset({"failed"})
-# The user dealt with it outside Atlas: the topic mattered.
 _HANDLED: frozenset[Fate] = frozenset({"handled elsewhere"})
 
 
 @dataclass(frozen=True)
 class Bar:
-    """What an add or update in a section rests on: at least `fewest` counted cards (seen, or seen
-    and acted on), from `threads` threads on `days` days, none cited with a fate in `forbids`."""
-
     counts: Literal["seen", "acted"]
     fewest: int
     threads: int = 1
@@ -89,8 +68,6 @@ class Bar:
     forbids: frozenset[Fate] = frozenset()
 
 
-# A "how to bring it" line can quieten a kind as a "bring less" one can, so it holds the same
-# floor; only cards the user acted on may count for it, as how they use that kind.
 BARS: dict[Section, Bar] = {
     "bring_less": Bar("seen", 4, threads=3, days=3, forbids=ACTED_ON | _HANDLED),
     "keep_bringing": Bar("acted", 3, threads=2),
@@ -100,8 +77,7 @@ BARS: dict[Section, Bar] = {
 
 @dataclass(frozen=True)
 class Proposed:
-    """One edit as the model answered it: for an update or remove, `line` names the lesson it
-    changes; for an add or update, `words` are the new line (an update's "" keeps its words);
+    """`line` names the lesson an update or remove changes; an update's "" `words` keeps its words;
     `cards` are short ids."""
 
     op: Op
@@ -120,22 +96,17 @@ class Refused:
 
 @dataclass(frozen=True)
 class Material:
-    """What one review reads of the Cards log and LESSONS.md."""
-
-    # The shown Cards log: the newest week's number, the window's, then its lines.
     log: str
     # A shown line's short id to the real line.
     cards: Mapping[str, Line]
-    # The file less its lapsed lines: what the model is shown and may edit.
+    # The file less its lapsed lines.
     lessons: Lessons
     lapsed: tuple[Remove, ...]
-    # The words the user took out, still standing (`lessons.removed_by_user`).
     removed: tuple[Change, ...]
     seen: int
     misses: int
     zone: tzinfo
     today: date
-    # The cards no lesson may rest on, by their real id, with why (`lesson_bounds.never`).
     never: Mapping[str, Never] = field(default_factory=dict[str, Never])
 
     @property
@@ -158,8 +129,7 @@ def prepare(
     now: datetime,
     never: Mapping[str, Never] | None = None,
 ) -> Material:
-    """The review's material from the window's `lines` (oldest first), the file and the user's
-    standing Removes, as of `now`, and the cards no lesson may rest on (`never`)."""
+    """`lines` come oldest first."""
     today = now.astimezone(zone).date()
     stale = [line for line in file.lines if line.lapsed(today)]
     named: list[Line] = []
@@ -198,8 +168,7 @@ def prepare(
 
 
 def judged(material: Material, proposed: Sequence[Proposed]) -> Judged:
-    """The edits code stands behind, in the model's order, their records counted here, and the
-    rest with why."""
+    """The kept edits in the model's order, and the refused ones with why."""
     kept: list[Add | Replace | Remove] = []
     refused: list[Refused] = []
     touched: set[str] = set()
@@ -218,7 +187,6 @@ def judged(material: Material, proposed: Sequence[Proposed]) -> Judged:
 def _edit(
     material: Material, each: Proposed, touched: set[str], adds: int
 ) -> Add | Replace | Remove | Rule:
-    """The edit `each` becomes, or why code won't make it."""
     lesson: Lesson | None = None
     if each.op != "add":
         lesson = lesson_named(material.lessons, each.line)
@@ -251,7 +219,6 @@ def _edit(
 
 
 def _barred(material: Material, cited: Sequence[Line]) -> Never | None:
-    """Why no lesson may rest on the first cited card it may never rest on; None when none."""
     for line in cited:
         why = material.never.get(line.card_id or "")
         if why is not None:
@@ -262,7 +229,6 @@ def _barred(material: Material, cited: Sequence[Line]) -> Never | None:
 def _short_of(
     bar: Bar, cited: Sequence[Line], counted: Sequence[Line], zone: tzinfo
 ) -> Rule | None:
-    """Where the cards fall short of `bar`; None when they hold it up."""
     if any(line.fate in bar.forbids for line in cited):
         return "acted_on"
     base = [line for line in counted if bar.counts == "seen" or line.fate in ACTED_ON]
@@ -276,8 +242,6 @@ def _short_of(
 
 
 def _relearned(words: str, counted: Sequence[Line], removed: Sequence[Change]) -> bool:
-    """Whether `words` bring back a line the user removed, on its words or its topic, with a card
-    seen before that removal."""
     for change in removed:
         if change.was is None:
             continue
@@ -300,8 +264,6 @@ def _evidence(counted: Sequence[Line], today: date, zone: tzinfo) -> Evidence:
 
 
 def _fitted(lines: Sequence[Line], now: datetime, zone: tzinfo) -> list[Line]:
-    """The newest week's lines, and as many of the older days' as the text has room for, newest
-    first."""
     start = (now - NEWEST_WHOLE).timestamp()
     older = [line for line in lines if line.at < start]
     newest = [line for line in lines if line.at >= start]
@@ -322,8 +284,8 @@ def _fitted(lines: Sequence[Line], now: datetime, zone: tzinfo) -> list[Line]:
 
 
 def lesson_named(file: Lessons, line: str) -> Lesson | None:
-    """The one lesson `line` names: its words, or as the model was shown it, with its bullet and
-    its record ("- … (5 seen, 0 acted on, since Nov 3)"), which a model quotes back."""
+    """`line` may be the lesson's words or the line as the model was shown it, with its bullet and
+    record ("- … (5 seen, 0 acted on, since Nov 3)")."""
     words = [lesson.words for lesson in file.lines]
     quoted = line.strip().removeprefix("- ").strip()
     for each in dict.fromkeys((quoted, _RECORD.sub("", quoted))):
@@ -333,7 +295,6 @@ def lesson_named(file: Lessons, line: str) -> Lesson | None:
     return None
 
 
-# A line's record as `Lesson.in_words` shows it, at its end.
 _RECORD = re.compile(r"\s*\([^()]*\bseen\b[^()]*\)\s*$")
 
 
@@ -350,7 +311,6 @@ def _key(words: str) -> str:
 
 
 def _thread(line: Line) -> str:
-    """What makes two cards one thread: the change's thread, else the Open item, else the card."""
     start = line.started
     if start.thread:
         return f"{start.app}:{start.thread}"

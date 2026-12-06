@@ -1,7 +1,5 @@
-"""The month's money names where each figure came from (How?'s From) and opens the Rolodex, and
-reads the pages cited, once for it, however many figures cite a Rolodex page (live 2026-11-18: a
-test profile's engine froze about three minutes at a time, every time the desktop connected,
-opening the Rolodex once for each step of research behind each figure)."""
+"""The month's money names where each figure came from and reads each Rolodex page cited once,
+however many figures cite it."""
 
 import json
 import uuid
@@ -32,7 +30,6 @@ Uncertainties: none.
 
 
 def counted(monkeypatch: pytest.MonkeyPatch, *names: str) -> list[int]:
-    """Calls of these functions of the Rolodex's index, together."""
     calls = [0]
     for name in names:
         real: Callable[..., Any] = getattr(rolodex_page_index, name)
@@ -46,7 +43,6 @@ def counted(monkeypatch: pytest.MonkeyPatch, *names: str) -> list[int]:
 
 
 def a_figure_from_priyas_page(order: str) -> None:
-    """A figure whose research read Priya's Rolodex page, which From names as her page."""
     passage = f"{order} pays 800 USD; direct costs 50 USD."
     with closing(connect()) as database:
         key = prepare(database, order=order)
@@ -86,7 +82,6 @@ def test_the_months_money_opens_the_rolodex_once_however_many_figures_cite_it(
     write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
     a_figure_from_priyas_page("order-0")
     opened = counted(monkeypatch, "open_index")
-    # Each page read on its own was a third of a look at 400 findings' money (ESO-185).
     pages_read = counted(monkeypatch, "indexed_page", "pages_at")
     month = month_of(None, now=NOW, zone=UTC)
 

@@ -1,10 +1,5 @@
 """The parts of a round's first message about other work, so the round builds on it rather than
-redoing it: the Wake-ups rounds started, each with its Open item, the round's reason and how it
-ended, then the other Wake-ups and Open item checks with what each ended with, each that began,
-ended or changed since the last round (so one still at work then is told again when it ends),
-the Open item changes made since and by what work, and Atlas's cards in front of the user, set
-aside or dismissed lately. Each part is bounded, newest first, and says what it left out and how
-to read it."""
+redoing it. Each part is bounded, newest first, and says what it left out."""
 
 import sqlite3
 from collections.abc import Callable
@@ -17,7 +12,6 @@ from atlas.store.waits import WAIT_MEANINGS
 
 # The most of the message each part takes; past it, the part says how many older ones it left out.
 PART_CHARS = 10_000
-# The most of a run's result, or a change's evidence, one line quotes.
 _QUOTE = 400
 
 _WORK: dict[other_work.Kind, str] = {
@@ -89,16 +83,12 @@ def _started(started: round_wake_ups.Started, zone: ZoneInfo | None) -> str:
 
 
 def _ended_at(status: str | None, changed_at: float | None, zone: ZoneInfo | None) -> str:
-    """When work that has ended ended, so the round sees it ended since the last round."""
     if status not in TASKS.group("finished") or changed_at is None:
         return ""
     return f", ended {on_rep_clock_at(changed_at, zone)}"
 
 
 def _stands(started: round_wake_ups.Started) -> str:
-    """How a round's Wake-up ended, or where it stands: done (with a card for the user, or
-    quietly), stuck, held, failed, stopped, waiting on the user's answer, still running, or not
-    started."""
     task = f" (task {started.task_id})" if started.task_id else ""
     if started.status is None:
         return f"not started: {started.not_started or 'its Open item was no longer followed'}"

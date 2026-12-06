@@ -27,7 +27,7 @@ export class MeetingCalendar {
     if (owner && this.pending === null && now >= this.nextRead) this.refresh(now);
     return this.cached;
   }
-  /** The rep's own addresses on their connected calendar accounts, as last read. */
+  /** The user's own addresses on their connected calendar accounts, as last read. */
   repAddresses(): readonly string[] {
     return this.addresses;
   }

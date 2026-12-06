@@ -1,9 +1,5 @@
-// The keeper of a chat's view frames (FIX-SPEC-R6 S28, S29, S32, S33). One `iframe` per card,
-// made here and never by React, carrying `data-view="<card id>"`, so the same live frame moves
-// between its card in the chat and the pane beside it (`moveBefore` keeps its page; any other
-// move loads it again, and it is told its input and answer again). One window listener answers
-// every kept frame, each message for the frame that sent it alone, through `mcp-app-host.ts`.
-// The seal is unchanged: sandboxed to scripts and pointer lock, no `allow`, no referrer.
+// The keeper of a chat's view frames: one `iframe` per card, made here and never by React.
+// `moveBefore` moves a frame between card and pane keeping its page; any other move reloads it.
 import { createContext, use, useSyncExternalStore } from "react";
 import type { JsonValue, McpAppCard } from "../../../contract/generated";
 import { after, type Cancel, every } from "../../lib/timers";
@@ -22,47 +18,31 @@ import {
   viewLabel,
 } from "./view-words";
 
-/** How many tool calls one click in a view lets it make; another click gives it more. */
 export const MOST_CALLS_PER_CLICK = 3;
-/** How often a spent click is looked at, to see its activation run out. */
 const WEAR_OFF_MS = 250;
-/** A view that has not started this long after its page loaded has failed (S28). */
 export const START_MS = 10_000;
-/** After it says it is ready, how long a view's first height is waited for (S28). */
 export const FIRST_SIZE_MS = 400;
-/** No skeleton is drawn for a view that opens sooner than this (R29). */
 export const SKELETON_MS = 300;
-/** How long a view is given to answer its teardown (S28). */
 export const TEARDOWN_MS = 300;
-/** How long a held change waits for the user's yes (S32). */
 export const HELD_MS = 10 * 60_000;
-/** The box a view opens in before it says its height. */
 export const FIRST_BOX = 160;
-/** A frame's box changes settle this long before the view is told (S27). */
 const SETTLE_MS = 100;
 
-/** The one line Atlas says under a view (S32). */
 export type ViewFoot =
   { kind: "refused"; text: string } | { kind: "no-answer"; text: string } | { kind: "waiting" };
 
 export interface ViewState {
   phase: "loading" | "ready" | "failed";
-  /** The loading box shows its skeleton (from SKELETON_MS on). */
   skeleton: boolean;
-  /** The view's own height, as it last said it. */
   said: number;
-  /** The card's height: what the view said, from CARD_LEAST to CARD_MOST. */
   height: number;
   mode: DisplayMode;
   listed: DisplayMode[];
   foot: ViewFoot | null;
   past: boolean;
-  /** Decided when the view first shows (S29): it lists inline and is 420 px or less, so it is a
-   * card; else it is a row in the chat, offered to the pane. Null until then. */
   fits: boolean | null;
 }
 
-/** A held change's outcome (views ask 31; V43). */
 export type HeldOutcome =
   { decided: "yes"; result: { [key: string]: JsonValue } } | { decided: "no" };
 
@@ -74,18 +54,12 @@ export interface KeeperDeps {
     args: { [key: string]: JsonValue },
   ): Promise<{ result: { [key: string]: JsonValue }; pending?: { approval_id: string } }>;
   openLink(url: string): void;
-  /** The view asked, after a click, for `mode`: the pane opens it beside or puts it back (S29).
-   * Answers the mode it is in afterwards. */
   requestMode(card: McpAppCard, mode: DisplayMode, said: number): DisplayMode;
-  /** The view asked to put words in the box (S33): true only if the box was empty and open. */
+  /** True only if the box was empty and open. */
   offer(card: McpAppCard, text: string): boolean;
-  /** What a view shares rides the next message (views ask 32, not yet on the list). */
   share?: (card: McpAppCard, text: string) => void;
-  /** The held change's outcome, once the user decides (views ask 31; V43). */
   held?: (approvalId: string) => Promise<HeldOutcome>;
-  /** The reason a refused call gives, as words. */
   reason(error: unknown): string;
-  /** The view showed for the first time; `fits` says where it starts (S29). */
   revealed?: (card: McpAppCard, fits: boolean) => void;
 }
 
@@ -102,42 +76,29 @@ interface Kept {
   watch: ResizeObserver | null;
   settle: Cancel | null;
   answers: Map<string | number, () => void>;
-  /** The view has said it is ready since its page last loaded. */
   initialized: boolean;
-  /** The start clock: cancelled once the view starts. */
   failing: Cancel | null;
-  /** Its teardown has begun. */
   leaving: boolean;
-  /** When its foot line was last said: a click before it does not take it away. */
   footAt: number;
 }
 
-/** The last height a page had in this window's life, for its next box while it loads. */
 const lastHeights = new Map<string, number>();
 
 const clampCard = (height: number) => Math.min(CARD_MOST, Math.max(CARD_LEAST, height));
 
 export interface ViewKeeper {
-  /** The card's frame, made once and kept; `url` is its served page. */
   keep(card: McpAppCard, url: string, past: boolean): HTMLIFrameElement;
   has(id: string): boolean;
-  /** The cards whose frames are kept now. */
   cards(): McpAppCard[];
-  /** Puts the frame in `slot`, in `mode`, and tells the view if its mode or box moved. */
   adopt(id: string, slot: HTMLElement, mode: DisplayMode): void;
-  /** The slot is going: the frame leaves it if it is still there. */
   leave(id: string, slot: HTMLElement): void;
   state(id: string): ViewState | null;
   subscribe(id: string, heard: () => void): () => void;
-  /** Takes the foot line away (a message was sent, or the user clicked in the view). */
   clearFoot(id?: string): void;
-  /** Serves and loads the view again after it failed. */
   retry(id: string, url: string): void;
   /** Tells the view it is going, waits for its answer (TEARDOWN_MS at most), then removes it. */
   release(id: string): Promise<void>;
-  /** Every frame, released at once (the chat closes). */
   releaseAll(): Promise<void>;
-  /** The newest of what the chat page gives the keeper. */
   update(next: Partial<KeeperDeps>): void;
 }
 
@@ -146,8 +107,7 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
   const kept = new Map<string, Kept>();
   const listeners = new Map<string, Set<() => void>>();
   let asked = 0;
-  // Where a frame waits while no slot shows it: in the window, unseen and inert, so its page
-  // lives on (a frame taken out of the window loads again when it comes back).
+  // An iframe taken out of the document reloads when it comes back, so an unshown frame is parked.
   let parking: HTMLElement | null = null;
   const park = (frame: HTMLIFrameElement) => {
     if (!parking || !parking.isConnected) {
@@ -202,7 +162,6 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
     changed(each, { phase: "ready", skeleton: false, fits });
     each.frame.classList.add("animate-open");
     showFrame(each);
-    // A box that moved while it loaded was not told then.
     tellBox(each);
     if (first) deps.revealed?.(each.card, fits);
   };
@@ -251,7 +210,6 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
         (error: unknown) => {
           const said = deps.reason(error);
           refuse(said);
-          // Other refusals (too many, one running, not offered) go to the view only.
           const foot = footOf(said);
           if (foot) {
             each.footAt = performance.now();
@@ -263,7 +221,6 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
         each.running = false;
       });
   };
-  /** A change held for the user's yes on Atlas's own card (views ask 31). */
   const hold = (each: Kept, id: string | number, approvalId: string) => {
     changed(each, { foot: { kind: "waiting" } });
     let done = false;
@@ -295,7 +252,6 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
       case "notify":
         return post(each, { method: action.method, params: action.params });
       case "listed":
-        // Started: it is not failing any more.
         each.failing?.();
         each.failing = null;
         return changed(each, { listed: action.modes });
@@ -356,14 +312,12 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
         past: each.state.past,
         shares: deps.share !== undefined,
       })) {
-        // Listed only in the answer to `ui/initialize`, which tells the view its whole context.
         if (action.kind === "listed") each.told = now;
         act(each, action);
       }
       return;
     }
   };
-  // A click in a view takes Atlas's foot line away: focus leaves the window for the frame.
   const blurred = () => {
     const at = performance.now();
     after(0, () => {
@@ -432,9 +386,7 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
     each.watch?.disconnect();
     each.frame.remove();
     for (const heard of listeners.get(id) ?? []) heard();
-    // Kept again while it was leaving, the view has a new frame under the same id.
     if (kept.get(id) === each) kept.delete(id);
-    // A chat page makes its own keeper each time it mounts: one with no views leaves no listener.
     if (kept.size === 0) unlisten();
   };
 
@@ -442,7 +394,6 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
     keep(card, url, past) {
       listen();
       const was = kept.get(card.id);
-      // A view being torn down has heard it is going: kept again, it starts in a new frame.
       if (was && !was.leaving) {
         if (was.state.past !== past) changed(was, { past });
         return was.frame;
@@ -452,7 +403,6 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
       frame.dataset["view"] = card.id;
       frame.setAttribute("sandbox", "allow-scripts allow-pointer-lock");
       frame.setAttribute("referrerpolicy", "no-referrer");
-      // Under reduced motion the reveal is instant; under forced colours the frame keeps an edge.
       frame.className =
         "block w-full border-0 bg-paper-2 motion-reduce:animate-none forced-colors:outline forced-colors:outline-1";
       const each: Kept = {
@@ -516,7 +466,6 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
     },
     state: (id) => kept.get(id)?.state ?? null,
     subscribe(id, heard) {
-      // Held by id, so a slot that asks before its frame is kept still hears it.
       const set = listeners.get(id) ?? new Set();
       listeners.set(id, set);
       set.add(heard);
@@ -551,11 +500,10 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
   };
 }
 
-/** The open chat's keeper (SessionPage provides it); none outside a chat. */
+/** The open chat's keeper; null outside a chat. */
 export const ViewKeeperContext = createContext<ViewKeeper | null>(null);
 export const useViewKeeper = (): ViewKeeper | null => use(ViewKeeperContext);
 
-/** One kept view's state, live; null until it is kept. */
 export function useViewState(keeper: ViewKeeper | null, id: string): ViewState | null {
   return useSyncExternalStore(
     (heard) => keeper?.subscribe(id, heard) ?? (() => undefined),

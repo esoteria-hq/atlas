@@ -1,5 +1,4 @@
-// The work areas as other places use them (FIX-SPEC-R6 S1 to S4, S23): the one table, which area
-// a thing belongs to, and an area's share of what the window reads.
+// The work areas as other places use them: the one table, which area a thing belongs to, its reads.
 export {
   type Area,
   type AreaId,

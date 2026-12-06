@@ -18,7 +18,6 @@ from tests.test_working_a_page import open_page, ref_of
 
 @pytest.fixture
 def service(tmp_path: Path) -> Iterator[TestClient]:
-    """Normal multi-tab startup shares the existing ten-second compatibility-test deadline."""
     preferences = tmp_path / "browser-profile" / "Default" / "Preferences"
     preferences.parent.mkdir(parents=True)
     preferences.write_text(

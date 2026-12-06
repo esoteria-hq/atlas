@@ -3,10 +3,6 @@ machines, so the server never opens a stranger's page
 (docs/adr/2026-10-10-web-search-through-tavily-not-openai.md), and, with a Perplexity key,
 Perplexity's search for every search without pictures
 (docs/adr/2026-11-25-web-search-comes-from-perplexity-pages-and-pictures-from-tavily.md).
-
-A search or a page Tavily answered is reused for 20 minutes; monitors request fresh extraction
-to compare each scheduled observation. A page it could not read is asked for again.
-Every refusal is a `WebError` whose message tells the model what happened.
 """
 
 from __future__ import annotations
@@ -149,7 +145,6 @@ class Tavily:
         self._account: Callable[[int], WebAdmission] | None = None
         self._searches: dict[tuple[object, ...], tuple[datetime, SearchEvidence]] = {}
         self._pages: dict[str, tuple[datetime, Page]] = {}
-        # Every picture address a search found, which `found_picture` answers.
         self._pictures: set[str] = set()
 
     async def search(
@@ -350,7 +345,6 @@ def web_search_configured() -> bool:
 def tavily_from_config() -> Tavily | None:
     """Tavily with the server's key, searching through Perplexity when the server has its key
     too; None without a Tavily key."""
-    # Imported here: perplexity_search imports this module's WebError and Found.
     from atlas.integrations.perplexity_search import perplexity_search_from_config
 
     key = config.secret(KEY_NAME)

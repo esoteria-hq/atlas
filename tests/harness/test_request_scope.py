@@ -1,7 +1,5 @@
-"""The gate before a consequential tool call is code, never a model: a call runs while its task
-still owns its run, and a card Atlas made for sales work runs without the user's click only when
-it is a CRM edit, an app change its app says needs no card, a correction to or the launch draft of
-a campaign Atlas runs, or an effect the paid quote covers."""
+"""The gate before a consequential tool call is code, never a model: a call runs only while its
+task still owns its run."""
 
 import sqlite3
 from collections.abc import Iterator

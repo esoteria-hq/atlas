@@ -1,5 +1,5 @@
-"""A suggestion's label is said aloud as shown, so one too long is cut between words, never inside
-one (live 2026-11-25: "Compare tightened NDA with 5 May agreem…" on a Rolodex page, ESO-483)."""
+"""A suggestion's label is said aloud as shown, so one too long is cut between words, never
+inside one."""
 
 from atlas.store.day_starters import LABEL_CHARS as STARTER_CHARS
 from atlas.store.day_starters import written

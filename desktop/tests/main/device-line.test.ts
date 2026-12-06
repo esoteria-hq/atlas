@@ -1,6 +1,4 @@
-// The device line: main dials WS /device with the token, says hello with what is switched on, answers
-// each ask (or refuses it), sends the switches when they change, checks a quiet line is alive, and
-// redials after a drop, a dead line or a wake that finds it down.
+// The device line: main dials WS /device with the token and keeps the line alive.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { version } from "../../package.json";
 import {
@@ -86,7 +84,6 @@ function line(
       connectors = now;
       opened.switched();
     },
-    /** macOS lets Atlas into `now` of Files' folders; the line isn't told until it's switched. */
     foldersOpen: (now: FilesFolder[]) => {
       filesOpen = now;
     },
@@ -341,7 +338,6 @@ describe("the device line", () => {
       timezone: "Asia/Kolkata",
       random: () => 0.9,
     });
-    // Down long enough that its redials are half a minute apart.
     for (let drop = 0; drop < 8; drop += 1) {
       latest().drops();
       vi.advanceTimersByTime(60_000);
@@ -349,7 +345,6 @@ describe("the device line", () => {
     latest().drops();
     const dials = sockets.length;
     opened.check();
-    // 0.9 of 250 ms.
     vi.advanceTimersByTime(224);
     expect(sockets).toHaveLength(dials);
     vi.advanceTimersByTime(1);

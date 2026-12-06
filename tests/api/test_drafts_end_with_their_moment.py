@@ -1,9 +1,4 @@
-"""A draft on Needs you is one the user can still usefully send: it ends with its card, once the
-card's moment has passed (`card_expiry`), and a draft whose work was stopped, so it can never go,
-leaves Needs you on the next end-time pass, the ones older releases left among them
-(.scratch/card-lifecycle/spec.md; live 2026-11-11, a draft to Phil pending 342 hours after its
-card was withdrawn). A chat's draft, and one made in the user's discussion of a card, keep a
-chat's rules, and a draft the user brought back stays."""
+"""A draft on Needs you is one the user can still usefully send."""
 
 from contextlib import closing
 from datetime import timedelta
@@ -19,17 +14,13 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import until
 
-# The end-time pass runs at most this often (`api.card_endings.EVERY`).
 PASS = timedelta(minutes=6)
-# What the user reads on a card that ended because the work that prepared it was stopped.
 WORK_STOPPED = "Its work stopped, so this ended with it. Nothing was sent or done."
 
 
 def a_draft_on_its_card(
     clock: MovableClock, useful_for: timedelta | None = None
 ) -> tuple[str, str]:
-    """A ready-to-approve card of Atlas's own work on its Open item, shown now, its work waiting
-    on a reply to Olivia offering times; useful for `useful_for` when given: (card, draft)."""
     card, made, _ = a_card_with_a_draft(clock.now)
     if useful_for is not None:
         with closing(connect()) as database:
@@ -52,7 +43,6 @@ def waiting(rpc: Rpc) -> list[str]:
 
 
 def review(rpc: Rpc, card: str, draft: str) -> Any:
-    """The draft as the card shows it to the user."""
     reviews = rpc.call("execution.get", {"task_id": card})["card"]["reviews"]
     return next(each for each in reviews if each["id"] == draft)
 
@@ -69,8 +59,6 @@ def test_a_draft_whose_card_was_withdrawn_after_its_work_stopped_leaves_needs_yo
 ) -> None:
     config.save_rep_timezone("UTC")
     card, made = a_draft_on_its_card(clock)
-    # Its work was stopped first, and the card withdrawn later by a release that let go only of
-    # the work its withdraw stopped itself, as Phil's was: a draft older releases left.
     stop(card)
     with closing(connect()) as database:
         execution_attention.withdraw(
@@ -110,7 +98,6 @@ def test_a_card_whose_work_stopped_ends_saying_so_in_words_for_any_card(
     clock.now += PASS
 
     until(lambda: status(made) == "dismissed")
-    # The same pass ends a held action's or a money card of stopped work, so it never says draft.
     ended = review(rpc, card, made)
     assert (ended["status"], ended["problem"]) == ("dismissed", WORK_STOPPED)
 
@@ -152,7 +139,6 @@ def test_a_draft_the_user_brought_back_after_its_card_was_dismissed_stays(
     rpc.call("execution.attention", {"task_id": card, "action": "dismiss"})
     rpc.call("trail.bring_back", {"card": "approval", "id": made})
     assert made in waiting(rpc)
-    # A draft of stopped work, which the pass ends, shows the pass ran.
     other, ended = a_draft_on_its_card(clock)
     stop(other)
 
@@ -179,7 +165,6 @@ def test_a_chats_draft_and_one_made_in_the_users_discussion_of_a_card_stay(
             database, discussion, "olivia@tessellate.example", "Re: One-pager", "Olivia,", now
         )
         database.commit()
-    # Each turn was stopped, as a chat's Stop does; a chat's drafts never expire.
     stop(chat.id)
     stop(discussion.id)
     other, ended = a_draft_on_its_card(clock)

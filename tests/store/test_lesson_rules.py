@@ -74,8 +74,6 @@ def test_an_update_on_fresh_cards_gets_a_record_checked_today() -> None:
 
 
 def test_an_edit_citing_a_buyers_cards_is_refused_and_on_marginal_cards_kept() -> None:
-    """Live 2026-11-19 (runs -34524, -34968): the review wrote "Draft replies to
-    dana@northwind.io: keep bringing them quietly", telling later runs to quieten a buyer."""
     lines = [card(ago, f"t{ago}") for ago in (1, 2, 3, 4)]
     words = "Replies drafted to Dana at Northwind: bring them quietly."
     buyer: dict[str, lesson_rules.Never] = {line.card_id or "": "buyer" for line in lines[:1]}
@@ -126,7 +124,6 @@ def test_a_line_quoted_with_its_record_is_the_line() -> None:
 
 
 def _one_thread_in_a_minute() -> list[Line]:
-    """The review's live dodge: three cards on one thread in one minute, one handled elsewhere."""
     lines = [replace(card(1 + n / 24 / 60 / 3, "podcast-1"), card_id=f"pod-{n}") for n in range(3)]
     return [*lines[:2], replace(lines[2], fate="handled elsewhere")]
 
@@ -151,9 +148,6 @@ def _three_threads_one_handled_elsewhere() -> list[Line]:
 def test_a_line_that_can_quieten_a_kind_meets_one_bar_whichever_section_it_names(
     section: Section, seeded: Any, reason: str
 ) -> None:
-    """Live review 2026-11-20: "Podcast guest invitations: bring them quietly" was refused as
-    bring_less and kept as how_to_bring on three cards of one thread in one minute, one of them
-    handled elsewhere. Both sections can only skip a card or bring it quietly."""
     lines = seeded()
     material = lesson_rules.prepare(lines, Lessons(), (), zone=UTC, now=NOW)
     words = "Podcast guest invitations: bring them quietly; the user left them."

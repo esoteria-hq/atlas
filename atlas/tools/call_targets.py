@@ -1,11 +1,5 @@
 """A tool's target: how a call finds which of the user's accounts it acts through, from its
-arguments, declared where the tool registers (`register(target=...)`). The permission gate finds
-it once, before the call runs (`connector_actions.call_actions`); a call it binds to one account
-keeps what was found (`ToolContext.target`), and the handler takes that (`Target.of`) instead of
-searching again, so the level that applies, the account its card names (Auto Review's account
-line) and the account acted through are one. What is kept is the account's id and the search's
-other findings, never its `Reach`: the handler makes the `Reach` for that id from its own context,
-whose guards a `Reach` carries."""
+arguments, declared where the tool registers (`register(target=...)`)."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -84,7 +78,6 @@ class Target[T]:
         if found is None or action is None:
             return []
         if len(found.reaches) != 1:
-            # A read spans them all; a call that acts in several acts in none: its handler asks.
             acts = action.effect != "reads"
             return [] if acts else [CallAction(r.connection.id, action) for r in found.reaches]
         connection_id = found.reach.connection.id
@@ -107,7 +100,6 @@ class Target[T]:
         return await self._find(args, context)
 
 
-# The arguments a tool names its account by, in the order they are read.
 _NAMED_BY = ("account", "workspace", "connection", "connection_id", "crm")
 
 
@@ -144,9 +136,7 @@ class NamedAccount:
         return [CallAction(reach.connection.id, action) for reach in chosen]
 
 
-# A tool with a row that declares no target names its account by its arguments.
 NAMED_ACCOUNT = NamedAccount()
-# One whose handler takes the first of several accounts the call could mean.
 FIRST_UNLESS_NAMED = NamedAccount(lambda args: True)
 
 

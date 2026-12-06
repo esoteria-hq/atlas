@@ -80,7 +80,6 @@ async def refresh(context: ToolContext) -> None:
                 context.skill_roots.clear()
                 return
             except (CloudComputerError, ValueError, OSError):
-                # An absent recognized root is ordinary; stale cached copies never grant access.
                 continue
 
 

@@ -1,7 +1,5 @@
-"""Where Atlas's Chrome can't start because the computer lacks libraries it loads (a bare server or
-container), scripts/install.sh still installs Atlas and exits 10 naming what to install: on Debian
-and Ubuntu the apt command, with the package names that release uses; elsewhere the libraries
-themselves, as `ldd` finds them missing. The test computer is install_harness.py's."""
+"""Where Atlas's Chrome lacks libraries it loads, scripts/install.sh still installs Atlas and
+exits 10 naming what to install."""
 
 from pathlib import Path
 
@@ -26,10 +24,9 @@ WORDS = (
     "Atlas can't browse the web yet: Atlas's Chrome can't start, as this computer lacks libraries"
     " it needs."
 )
-# What ldd on Chrome for Testing 158 printed in a bare ubuntu:24.04 (2026-12-03), its first three.
+# What ldd on Chrome for Testing printed in a bare ubuntu:24.04, its first three.
 MISSING = ("libglib-2.0.so.0", "libnss3.so", "libasound.so.2")
-# The packages that held them there and on Debian 12, each list installed and run to a start of
-# Chrome for Testing on its own release (2026-12-03).
+# The packages that held them there and on Debian 12.
 T64_PACKAGES = (
     "fonts-liberation libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64"
     " libcairo2 libcups2t64 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0t64 libgtk-3-0t64 libnspr4"
@@ -44,8 +41,6 @@ OLD_PACKAGES = (
 
 
 def bare(tmp_path: Path, os_release: str, sudo: bool = True) -> Computer:
-    """A computer with no Chrome installed whose downloaded Chrome for Testing can't load its
-    libraries, as on a bare server or in a container."""
     linux = computer(tmp_path)
     linux.os_release.write_text(os_release)
     (Path(linux.env["FAKES"]) / "google-chrome").unlink()

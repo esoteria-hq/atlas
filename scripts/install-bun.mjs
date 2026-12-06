@@ -5,21 +5,15 @@
 //   node scripts/install-bun.mjs --version   prints the pinned version, as desktop/package.json's
 //                                            packageManager names it
 //
-// CI runs it through .github/actions/desktop-packages, the Linux verify container through
-// infra/verify-linux/verify.
-// It fetches the platform's package from npm rather than through oven-sh/setup-bun: setup-bun
-// downloads from Bun's GitHub releases, where a canary is one tag that moves with every build, so
-// it can't hold a canary still; npm keeps each canary under its own version and checksum.
+// npm keeps each Bun canary under its own version and checksum; Bun's GitHub releases move one tag.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, createReadStream, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-// A canary, npm's name for Bun 1.4.6-canary.1: `bun lint`, which the desktop's lint moves to
-// next, exists only in it, so one binary installs, runs the scripts and lints
-// (docs/adr/2026-11-21-the-desktop-installs-and-runs-its-scripts-with-bun.md). Move to the first
-// stable release that has `bun lint`.
+// A canary: `bun lint`, which the desktop's lint moves to, exists only there
+// (docs/adr/2026-11-21-the-desktop-installs-and-runs-its-scripts-with-bun.md).
 export const VERSION = "1.4.5-canary.20261121.1";
 const REVISION = "1.4.6-canary.1+b15f51302";
 

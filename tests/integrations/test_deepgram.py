@@ -1,6 +1,4 @@
-"""A recording the rep sent, heard by Deepgram's batch Listen API as one channel with its own
-media type: who said what and when, each voice "Speaker 1", "Speaker 2" in the order they first
-speak (.scratch/working-files/issues/10-audio-files-become-transcripts.md)."""
+"""A recording the user sent, heard by Deepgram's batch Listen API: who said what and when."""
 
 import logging
 from collections.abc import AsyncIterator, Callable
@@ -25,7 +23,6 @@ def said(at: float, text: str, speaker: int) -> Json:
 
 
 def heard(words: list[Json], seconds: float = 95.2) -> Json:
-    """Deepgram's answer for one channel, as its pre-recorded API gives it."""
     return {
         "metadata": {"duration": seconds, "channels": 1},
         "results": {

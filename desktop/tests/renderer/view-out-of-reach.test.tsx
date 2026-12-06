@@ -1,5 +1,4 @@
-// R191 on a view's card (2d3a49ead): a view that failed to open keeps its Try again waiting while
-// the top bar says Atlas can't be reached, as every main key does.
+// A view that failed to open keeps its Try again waiting while Atlas can't be reached.
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
@@ -23,7 +22,6 @@ it("a view that failed to open waits to try again while Atlas is out of reach", 
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
-  // The page cannot be served: the card says so, with Try again.
   window.atlas.pages.serveApp = async () => {
     throw new Error("The view's page could not be served.");
   };

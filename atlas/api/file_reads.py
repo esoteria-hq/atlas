@@ -1,11 +1,4 @@
-"""What the side pane reads of a file the desktop can't draw from its bytes: its words, read as
-data, and a workbook's sheets cut to the grid, in the shapes `artifact.text` and `artifact.sheets`
-answer, and a picture Chromium can't draw (an iPhone's HEIC, a TIFF) as the engine draws it for
-the model. A file Atlas made reads so (artifacts.py), and so do, from FILE_READ_ANSWERS, a file
-the rep sent (`message_file.text`, `.sheets`, `.picture`: only in the chat it was sent in, as
-`message_file.read`) and a card's file, an email's attachment or a Slack message's or a text's
-file (`approval.card_file_text`, `_sheets`, `_picture`: fetched as it would be to send, as
-`approval.card_file`)."""
+"""What the side pane reads of a file the desktop can't draw from its bytes."""
 
 from __future__ import annotations
 
@@ -47,7 +40,6 @@ from atlas.store import message_files as stored
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# The most rows and columns of a sheet the preview's grid shows.
 _MOST_SHEET_ROWS = 2_000
 _MOST_SHEET_COLUMNS = 100
 
@@ -94,8 +86,6 @@ async def picture(content: bytes, name: str) -> FilePictureResult:
 
 
 def _sheet(name: str, read: Sequence[Sequence[str]]) -> SheetView:
-    """The sheet cut to the grid's size, after dropping the blank cells past each row's last value
-    and the blank rows past the last row with one (a formatted but empty edge isn't content)."""
     rows = [_without_blank_end(row) for row in read]
     while rows and not rows[-1]:
         rows.pop()
@@ -129,7 +119,6 @@ async def message_file_picture(
     connection: RpcConnection, params: MessageFileParams
 ) -> FilePictureResult:
     file = message_files.sent_in(connection.database, params.session_id, params.file_id)
-    # Never a 200 MB recording read whole to find it isn't one.
     if not file.is_picture:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, f"{file.name} isn't a picture.")
     return await picture(stored.content(file), file.name)

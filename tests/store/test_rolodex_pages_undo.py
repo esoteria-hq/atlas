@@ -64,7 +64,6 @@ def _a_wrong_edit() -> Commit:
 
 
 def _overview_written() -> Commit:
-    """What opening the page in the app commits (`api/rolodex_overviews.py`)."""
     page = _page()
     raw, body = split_page(page.text)
     fields = cast("dict[str, Any]", yaml.safe_load(raw or ""))
@@ -80,7 +79,6 @@ def _overview_written() -> Commit:
 
 
 def _touches_listed(section: str = TOUCHES) -> Commit:
-    """What a reading's end commits (`rolodex_touches.refresh`)."""
     page = _page()
     body, _ = touch_section.split(page.text)
     return write(

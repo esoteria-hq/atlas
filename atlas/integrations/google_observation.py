@@ -32,9 +32,8 @@ async def request(
     return response.json() if response.content else {}
 
 
-# Mail Gmail never tells Atlas of: spam and the bin, which Atlas never reads anywhere. Promotions
-# are told, and the Decision model judges them
-# (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md).
+# Mail Gmail never tells Atlas of: spam and the bin; promotions are told, and the Decision model
+# judges them (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md).
 QUIET_LABELS = ("SPAM", "TRASH")
 
 

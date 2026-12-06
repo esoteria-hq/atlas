@@ -1,8 +1,4 @@
-"""What undoing a Rolodex change also undoes outside the pages: the Open items its ask's work added
-close as not needed (`open_items_undone`), and the work their cards held and Atlas's routines for
-them are let go; a figure the user gave a deal's card comes off the cards with the change that put
-it on the deal (`card_worth.off_the_cards`). The user's Undo in History and a chat run's undo both
-come here."""
+"""What undoing a Rolodex change also undoes outside the pages."""
 
 import json
 import sqlite3

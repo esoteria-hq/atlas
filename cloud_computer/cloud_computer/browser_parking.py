@@ -72,11 +72,9 @@ class ParkedPages:
         typed: tuple[int, str] | None = None,
     ) -> Parked:
         """Hold the page in front still with its send button and its fields' words, for the
-        user's yes; Atlas carries on in a fresh tab. The button is the element `ref`; else the
-        one a click at the viewport point `at` presses; else the one Enter presses in the field
-        `typed` names once its words are put in as words (`parking.PUT_TYPED`, the line break
-        that ends them dropped), or in the focused field (`parking.MARK_PRESSED`), each the first
-        that reads as a send. The browser has moved off held tabs already."""
+        user's yes; Atlas carries on in a fresh tab. The button is the element `ref`, else the one a
+        click at `at` presses, else the one Enter presses in the field `typed` names or in the
+        focused field."""
         session = self._session()
         self.expire()
         node = await self._element(session, ref) if ref is not None else None
@@ -119,8 +117,6 @@ class ParkedPages:
         )
 
     async def _mark_pressed(self, page: TargetPage, at: tuple[int, int] | None, id: str) -> str:
-        """Mark the control that reads as a send among those a click at `at` presses, or Enter
-        on the focused field, as parked page `id`'s button; what it says."""
         point = json.dumps({"x": at[0], "y": at[1]}) if at else ""
         key = "" if at else "enter"
         target = f"(point ? ({AT_POINT})(point) : document.activeElement)"
@@ -140,15 +136,12 @@ class ParkedPages:
     async def _mark_typed(
         self, session: BrowserSession, field: EnhancedDOMTreeNode, key: str, id: str
     ) -> str:
-        """Mark the control that reads as a send among those `key` presses in `field`."""
         index = _first_send(await call_on(session, field.backend_node_id, PRESSES, key))
         return await call_on(session, field.backend_node_id, MARK_PRESSED, key, index, id)
 
     async def send(self, parked_id: str, edits: dict[str, str]) -> SendOutcome:
-        """Type the rep's edits into the parked page, check every field holds exactly the card's
-        words, then click its button and wait for the page to finish loading; nothing is clicked
-        unless all match, nor if the user took the cloud computer over meanwhile. A clicked page
-        stays open in front of the task's browser."""
+        """Type the user's edits into the parked page, check every field holds exactly the card's
+        words, then click its button; nothing is clicked unless all match, nor after a Take over."""
         epoch = self._control_epoch()
         self.expire()
         parked = self._parked.pop(parked_id, None)
@@ -159,7 +152,6 @@ class ParkedPages:
         session = self._session()
         page = TargetPage(session, parked.target_id)
         outcome = SendOutcome(outcome="expired", detail=EXPIRED)
-        # The tab the task works in, which sending brings the parked page in front of.
         working = session.agent_focus_target_id
         try:
             outcome = await send_on(
@@ -168,14 +160,10 @@ class ParkedPages:
             return outcome
         finally:
             if outcome.outcome in ("sent", "unknown"):
-                # The page the click led to comes to the front of the task's browser, so the
-                # task reads what the site said (sent, or what went wrong) when it carries on.
                 with contextlib.suppress(Exception):
                     await self._dispatched(session, SwitchTabEvent(target_id=parked.target_id))
             else:
                 if outcome.outcome != "changed":
-                    # A changed page stays open, no longer held, for the user to finish on the
-                    # Screen.
                     await self._close(parked.target_id)
                 # The task's own tab comes back in front: a page behind runs throttled.
                 if working is not None and working != parked.target_id:
@@ -185,14 +173,14 @@ class ParkedPages:
                         )
 
     async def release(self, parked_id: str) -> None:
-        """The rep dismissed the card: let go of the parked page."""
+        """The user dismissed the card: let go of the parked page."""
         parked = self._parked.pop(parked_id, None)
         if parked is not None:
             await self._close(parked.target_id)
 
     async def show(self, parked_id: str) -> bool:
-        """The rep will send it themselves: stop holding the parked page and bring its tab to the
-        front, where they take over and press its button. False when it is gone."""
+        """The user will send it themselves: stop holding the parked page and bring its tab to the
+        front. False when it is gone."""
         parked = self._parked.pop(parked_id, None)
         if parked is None:
             return False
@@ -200,7 +188,7 @@ class ParkedPages:
         return True
 
     def has(self) -> bool:
-        """Whether a page is parked, waiting for the rep's yes (for at most two hours)."""
+        """Whether a page is parked, waiting for the user's yes (for at most two hours)."""
         self.expire()
         return bool(self._parked)
 
@@ -212,14 +200,12 @@ class ParkedPages:
                 del self._parked[parked_id]
 
     async def _close(self, target_id: str) -> None:
-        # A tab whose page hangs still closes; one that won't is left to Chrome.
         with contextlib.suppress(Exception):
             async with asyncio.timeout(_ANSWER_SECONDS * 3):
                 await self._dispatched(self._session(), CloseTabEvent(target_id=target_id))
 
 
 def _first_send(presses: str) -> str:
-    """Where, among the controls `PRESSES` found, the first that reads as a send is."""
     pressed = pressed_send(presses)
     if pressed is None:
         raise ElementGone(

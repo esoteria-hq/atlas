@@ -1,7 +1,4 @@
-// Teach a task on the Screen: one press starts recording the
-// cloud computer, a timer shows while it records, Stop recording (or the ten minutes running out)
-// has Atlas learn the task in the chat (its message arrives through the chat's own events), as
-// soon as the chat is free; Discard recording deletes it, or clears a recording that failed.
+// Teach a task on the Screen: record the cloud computer, then Atlas learns the task in the chat.
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -12,7 +9,6 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { every } from "../../lib/timers";
 
-/** How long before the ten minutes end the timer warns. */
 const WARN_SECONDS = 60;
 
 export function TeachingButton({
@@ -129,7 +125,6 @@ function useTeaching(engine: EngineClient, sessionId?: string | null, onStart?: 
     if (!done.ok) setProblem(reason(done.error));
     setBusy(false);
   }
-  // The clock last ticked before the recording began, so the countdown is held to its length.
   const remaining = demo
     ? Math.max(
         0,

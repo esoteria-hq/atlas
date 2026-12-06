@@ -96,8 +96,8 @@ def publish(
 
 
 def not_now(database: sqlite3.Connection, task_id: str, until: float) -> None:
-    """Set the card aside until `until`, its notices settled; its work and the approval cards it
-    prepared stay as they are. ValueError when no card is kept for `task_id`."""
+    """Its notices settled; its work and its approval cards stay as they are. ValueError when no
+    card is kept for `task_id`."""
     _kept(database, task_id)
     with transaction(database):
         database.execute("INSERT OR IGNORE INTO execution_attention(task_id) VALUES(?)", (task_id,))
@@ -110,8 +110,7 @@ def not_now(database: sqlite3.Connection, task_id: str, until: float) -> None:
 
 
 def question_not_now(database: sqlite3.Connection, task_id: str, until: float) -> None:
-    """Set a chat's question aside until `until` (its run waiting for the rep's answer, with no
-    Atlas card of its own), its notice settled; the run keeps waiting and an answer still takes.
+    """Set a chat's question aside until `until`; the run keeps waiting and an answer still takes.
     ValueError when the run isn't waiting for an answer."""
     chat_question(database, task_id)
     with transaction(database):
@@ -125,8 +124,8 @@ def question_not_now(database: sqlite3.Connection, task_id: str, until: float) -
 
 
 def question_aside_until(database: sqlite3.Connection, task_id: str, now: float) -> float | None:
-    """When a chat's question set aside comes back; None when it isn't set aside (its morning
-    came, which tells the rep nothing new)."""
+    """When a chat's question set aside comes back; None when it isn't set aside or its morning
+    came."""
     row = database.execute(
         "SELECT until_at,question_id FROM question_attention WHERE task_id=?", (task_id,)
     ).fetchone()
@@ -136,7 +135,7 @@ def question_aside_until(database: sqlite3.Connection, task_id: str, now: float)
 
 
 def chat_question(database: sqlite3.Connection, task_id: str) -> tasks.Task:
-    """The chat's run `task_id` waiting for the rep's answer. ValueError for anything else."""
+    """ValueError unless `task_id` is a chat's run waiting for the user's answer."""
     task = tasks.find(database, task_id)
     if task is None or task.status != "waiting" or task.wait_reason != "answer":
         raise ValueError("This card is no longer kept.")
@@ -146,11 +145,9 @@ def chat_question(database: sqlite3.Connection, task_id: str) -> tasks.Task:
 def dismiss(
     database: sqlite3.Connection, task_id: str, now: float, *, withdrawn_reason: str | None = None
 ) -> None:
-    """Remove the card for good, kept for Bring back; a dismissed optional opportunity stays
-    quiet until its evidence changes. The caller dismisses the approval cards its work prepared,
-    and first stops the work a stuck or asking card holds (`to_stop`). ValueError, changing
-    nothing, while that work still holds it. With `withdrawn_reason`, Atlas withdrew the card
-    itself: the reason is kept for What Atlas did, and no opportunity counts as declined."""
+    """Remove the card for good, kept for Bring back. The caller dismisses its prepared approval
+    cards and first stops what `to_stop` names: ValueError, changing nothing, while that work still
+    holds it. With `withdrawn_reason`, Atlas withdrew it and no opportunity counts as declined."""
     if stuck_cards.find(database, task_id) is not None:
         raise ValueError("This card is stuck: give it its fix, or Stop it.")
     if _asks(database, task_id):
@@ -184,13 +181,9 @@ def _dismiss(
 
 
 def withdraw(database: sqlite3.Connection, task_id: str, now: float, reason: str) -> list[str]:
-    """Atlas withdraws the card itself for `reason`, together: every unfinished task of its work
-    stops (its routines kept), and so does its own while it is stuck, its work ended or not, so
-    nothing keeps it stuck; then it is dismissed (`dismiss`). Returns the tasks whose helpers,
-    reviews and holds the caller lets go: those it stopped, and any other of its work whose
-    draft still waits, however that work ended (stopped long before, done), so a draft ends with
-    its card at once (`docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md`).
-    Its work is stopped first, so letting go of a draft wakes none of it. ValueError, changing
+    """Atlas withdraws the card for `reason`: its work stops first, then it is dismissed. Returns
+    the tasks the caller lets go, any whose draft still waits included
+    (docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md). ValueError, changing
     nothing, when it can't be dismissed."""
     with transaction(database):
         stuck = [task_id] if stuck_cards.find(database, task_id) is not None else []
@@ -209,22 +202,14 @@ def withdraw(database: sqlite3.Connection, task_id: str, now: float, reason: str
 
 @dataclass(frozen=True)
 class Brought:
-    """What Bring back brought: the card (`card`), with the approval cards its Dismiss took along
-    (`taken`, for the caller to bring back too), or its Open item's check running now (`check`),
-    which shows nothing until Atlas has looked."""
-
     kind: Literal["card", "check"]
     taken: tuple[str, ...] = ()
 
 
 def bring_back(database: sqlite3.Connection, task_id: str, now: float) -> Brought:
-    """The dismissed card is back on Home, its opportunity no longer declined. A card whose work
-    was stopped and that said nothing (an expired question or draft, a stuck or asking card's
-    Dismiss) would show nothing, so it stays in history and its Open item's check runs now
-    instead (`next_checks.run_now`): Atlas asks again on a fresh card if it still needs the
-    user, and the caller tells the user so. ValueError, changing nothing, when it isn't
-    dismissed, when its Open item has another card now (an item has one card), or when its item
-    can't be looked at again."""
+    """A stopped card that said nothing stays in history and its Open item's check runs now
+    instead (`check`). ValueError, changing nothing, when it isn't dismissed, its Open item has
+    another card now, or its item can't be looked at again."""
     if card_dismissals.find(database, task_id) is None:
         raise ValueError("This card isn't dismissed.")
     card = _kept(database, task_id)
@@ -233,8 +218,6 @@ def bring_back(database: sqlite3.Connection, task_id: str, now: float) -> Brough
     ):
         raise ValueError("Its Open item already has a card: look there, or dismiss that one first.")
     work = tasks.find(database, task_id)
-    # Work that ended without a result and is no longer stuck was stopped (a card with no run of
-    # its own ends failed, and stays so once stopped).
     ended = work is not None and work.status in TASKS.group("not_done")
     held = find(database, task_id)
     if (
@@ -249,7 +232,6 @@ def bring_back(database: sqlite3.Connection, task_id: str, now: float) -> Brough
                 database, card.open_item_id, f'The user brought back "{card.title}".', now
             )
             _forget(database, task_id, held)
-            # Its approval cards stay dismissed, each listed with its own Bring back.
             database.execute(
                 "UPDATE card_dismissals SET with_card=NULL WHERE with_card=?", (task_id,)
             )
@@ -268,8 +250,7 @@ def bring_back(database: sqlite3.Connection, task_id: str, now: float) -> Brough
 
 
 def approval_may_come_back(database: sqlite3.Connection, approval_id: str, now: float) -> None:
-    """ValueError when the dismissed approval card can't come back: the Open item of the Atlas
-    card whose work prepared it has another card now (an item has one card)."""
+    """ValueError when the Open item whose card prepared the approval card has another card now."""
     row = database.execute(
         "SELECT task_id FROM action_reviews WHERE card_id=?", (approval_id,)
     ).fetchone()
@@ -284,7 +265,6 @@ def approval_may_come_back(database: sqlite3.Connection, approval_id: str, now: 
 
 
 def _forget(database: sqlite3.Connection, task_id: str, held: Attention) -> None:
-    """The card is no longer listed as dismissed, and its opportunity no longer declined."""
     card_dismissals.forget(database, task_id)
     if held.opportunity_key:
         database.execute(
@@ -293,9 +273,8 @@ def _forget(database: sqlite3.Connection, task_id: str, held: Attention) -> None
 
 
 def recall(database: sqlite3.Connection, task_id: str) -> None:
-    """A dismissed card whose work got stuck comes back, since stuck always reaches the rep; the
-    approval cards its Dismiss took stay dismissed, each listed with its own Bring back. A card
-    set aside comes back too (`needed_afresh`)."""
+    """A dismissed or set-aside card whose work got stuck comes back; the approval cards its
+    Dismiss took stay dismissed."""
     with transaction(database):
         needed_afresh(database, task_id)
         if database.execute(
@@ -310,8 +289,7 @@ def recall(database: sqlite3.Connection, task_id: str) -> None:
 
 
 def needed_afresh(database: sqlite3.Connection, task_id: str) -> None:
-    """The card's work needs the rep afresh (newly stuck, a new question, a new approval card):
-    its Not now ends, so it is back now and tells them."""
+    """The card's work needs the user afresh: its Not now ends and it is back now."""
     database.execute(
         "UPDATE execution_attention SET until_at=NULL WHERE task_id=? AND until_at IS NOT NULL",
         (task_id,),
@@ -319,8 +297,8 @@ def needed_afresh(database: sqlite3.Connection, task_id: str) -> None:
 
 
 def back_now(database: sqlite3.Connection, task_id: str, now: float) -> bool:
-    """The rep brought a card they set aside back before its morning: as `wake` does at 8am.
-    Whether it is back: one already back is; one dismissed meanwhile never comes back."""
+    """As `wake` does at 8am. Whether it is back: one already back is; one dismissed meanwhile
+    never comes back."""
     with transaction(database):
         changed = database.execute(
             "UPDATE execution_attention SET until_at=NULL "
@@ -337,14 +315,13 @@ def back_now(database: sqlite3.Connection, task_id: str, now: float) -> bool:
 
 
 def question_back_now(database: sqlite3.Connection, task_id: str) -> None:
-    """The rep brought a chat's question they set aside back before its morning."""
     with transaction(database):
         database.execute("DELETE FROM question_attention WHERE task_id=?", (task_id,))
 
 
 def wake(database: sqlite3.Connection, now: float) -> None:
-    """Each card whose morning came is back on Home as it was. It tells the rep nothing new: a card
-    notifies again only when its work needs them afresh (`needed_afresh`)."""
+    """Each card whose morning came is back on Home as it was; it notifies again only when its
+    work needs the user afresh (`needed_afresh`)."""
     rows = database.execute(
         "SELECT task_id FROM execution_attention WHERE declined=0 AND until_at<=?", (now,)
     ).fetchall()
@@ -353,7 +330,6 @@ def wake(database: sqlite3.Connection, now: float) -> None:
             database.execute(
                 "UPDATE execution_attention SET until_at=NULL WHERE task_id=?", (identifier,)
             )
-            # Still true? A card whose thread the user answered meanwhile goes instead.
             if execution_cards.withdraw_if_moved_on(database, identifier, now):
                 continue
             _came_again(database, identifier, now)
@@ -361,14 +337,10 @@ def wake(database: sqlite3.Connection, now: float) -> None:
 
 
 def _came_again(database: sqlite3.Connection, task_id: str, now: float) -> None:
-    """A card back from Not now came in front of the user now, so its day starts again: what it
-    needs ends, and its result fades, at the end of that day (`card_expiry`,
-    `card_liveness.faded`)."""
     database.execute("UPDATE execution_cards SET shown_at=? WHERE task_id=?", (now, task_id))
 
 
 def _withdrawn_saying(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether Atlas withdrew the card after it had said something, which it can come back with."""
     dismissal = card_dismissals.find(database, task_id)
     card = execution_cards.find(database, task_id)
     return bool(dismissal and dismissal.withdrawn_reason and card and card.communication)
@@ -381,8 +353,6 @@ def _kept(database: sqlite3.Connection, task_id: str) -> execution_cards.Card:
     return card
 
 
-# The waits on which the work needs the rep's answer or fix, which Dismiss can't leave unanswered: a
-# question card's and a stuck card's (a sign-in's too), whose Dismiss is the rep's stop.
 _ASKING = frozenset(
     wait for wait, meaning in waits.WAIT_MEANINGS.items() if meaning in ("question", "stuck")
 )
@@ -397,8 +367,8 @@ def _asks(database: sqlite3.Connection, task_id: str) -> list[str]:
 
 
 def to_stop(database: sqlite3.Connection, task_id: str) -> list[str]:
-    """The work the rep's Dismiss stops before the card is dismissed: the card's own while it is
-    stuck, and each of its tasks waiting for their answer or fix; none for any other card."""
+    """The work the user's Dismiss stops first: the card's own while it is stuck, and each of its
+    tasks waiting for an answer or fix."""
     stuck = [task_id] if stuck_cards.find(database, task_id) is not None else []
     return list(dict.fromkeys([*stuck, *_asks(database, task_id)]))
 
@@ -410,6 +380,5 @@ def _settle_notifications(database: sqlite3.Connection, task_id: str) -> None:
 
 
 def question_id(database: sqlite3.Connection, task_id: str) -> str | None:
-    """The latest required question's exact tool call, or None when there is none."""
     newest = question_steps.newest(database, task_id)
     return newest[0] if newest else None

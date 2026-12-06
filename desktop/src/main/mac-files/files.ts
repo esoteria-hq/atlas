@@ -1,9 +1,6 @@
-// Files (mac_files) on this Mac, answered when the engine asks: the rep's files in the folders they
-// left on, listed through Spotlight newest first a page at a time (up to the size and pages the
-// engine reads), each with its SHA-256 fingerprint, found again when moved or renamed, and sent a
-// chunk at a time while they still match it. Nothing Filter 1 keeps out is listed, found or sent,
-// and nothing macOS keeps only in iCloud is opened, since reading it would download it. Enabled
-// folders that cannot be read are reported as incomplete while permitted folders continue.
+// Files (mac_files) on this Mac, answered when the engine asks: the user's files in the folders
+// they
+// left on, newest first; nothing macOS keeps only in iCloud is opened, as reading it downloads it.
 import { createHash } from "node:crypto";
 import { createReadStream, type Stats } from "node:fs";
 import { open, realpath, stat } from "node:fs/promises";
@@ -28,7 +25,7 @@ import { errorCode } from "../../shared/narrow";
 import { FOLDER_PATHS, folderState } from "./folders";
 import { onDisk } from "./names";
 
-/** Spotlight's index of the rep's files. Its answers may be a little out of step with the files
+/** Spotlight's index of the user's files. Its answers may be a little out of step with the files
  * (it indexes a moment after a change), so each file is looked at again before it is listed. */
 export interface Spotlight {
   /** Files under `folders` of at most `mostBytes` whose contents changed, or which arrived in their
@@ -40,18 +37,15 @@ export interface Spotlight {
     before: number | null,
     mostBytes: number,
   ): Promise<string[]>;
-  /** Files under `folders` of exactly `size` bytes. */
   sized(folders: readonly string[], size: number): Promise<string[]>;
-  /** The pages Spotlight counts in each of `paths` it knows. */
   pages(paths: readonly string[]): Promise<Map<string, number>>;
 }
 
 export interface MacFilesPorts {
-  /** The rep's home folder: paths go over the line from it, as `~/…`. */
+  /** The user's home folder: paths go over the line from it, as `~/…`. */
   home: string;
   /** Selected on-demand vaults stay outside the background reader, including while disconnected. */
   excludedRoots?(): readonly string[];
-  /** The folders switched on for Atlas here, read at each ask. */
   foldersOn(): readonly MacFolder[];
   /** Whether `folder` may be opened now: on a Mac only once the user was asked for it or with
    * Full Disk Access, so opening one never brings up macOS's prompt (`foldersOpen`). */
@@ -61,17 +55,13 @@ export interface MacFilesPorts {
   notDownloaded(paths: readonly string[]): Promise<Set<string>>;
 }
 
-/** A files.changed page holds at most this many files. */
 const PAGE_FILES = 50;
-/** A files.fetch answer carries at most this many bytes. */
 const CHUNK_BYTES = 1024 * 1024;
-/** Files looked at side by side. */
 const AT_ONCE = 16;
 /** A file moved is looked for among at most this many of the same size. */
 const MOST_ALIKE = 20;
 /** A name placed inside a folder to ask whether files there would be in reach. */
 const FOLDER_PROBE = "atlas-scope.txt";
-/** Fingerprints kept, the latest used. */
 const REMEMBERED = 1_000;
 
 type FilesHandlers = Pick<
@@ -79,7 +69,6 @@ type FilesHandlers = Pick<
   "files.scope" | "files.changed" | "files.present" | "files.fetch"
 >;
 
-/** A file Filter 1 lets through, as it is now. */
 interface Found {
   real: string;
   path: string;
@@ -99,11 +88,6 @@ export function macFiles(ports: MacFilesPorts): FilesHandlers {
   };
 }
 
-/** Background monitors obey the same live reach as files.changed, even though an explicit
- * on-demand file read may have broader reach. Folder checks never enumerate their contents. The
- * answer names an eligible path as files.changed would (links followed, `.` and case settled; a
- * folder still ends in `/`), so the engine keeps one form of it, and as files.read and files.list
- * would (where it really is), so the engine can check their answers name the same file. */
 async function scope(ports: MacFilesPorts, params: FilesScopeParams): Promise<FilesScopeResult> {
   const reach = await reachNow(ports, params.path);
   if (!params.path.startsWith("~/")) {
@@ -114,7 +98,6 @@ async function scope(ports: MacFilesPorts, params: FilesScopeParams): Promise<Fi
   let path = params.path;
   let readPath = params.path;
   try {
-    // Matched as files.read matches it; a refusal here names nothing, so no name is offered.
     const named = join(ports.home, params.path.slice(2).replace(/\/$/, ""));
     const real = await onDisk(named, () => false);
     const info = await stat(real);
@@ -260,8 +243,6 @@ async function isHere(
   }
 }
 
-/** Where a file moved or renamed is now: a file Atlas reads of the same size (the same name looked
- * at first) whose fingerprint matches; null when there is none. */
 async function foundAgain(
   ports: MacFilesPorts,
   reach: Reach,
@@ -293,7 +274,6 @@ async function foundAgain(
   return null;
 }
 
-/** Failure to search one enabled folder never makes another folder unreadable or proves absence. */
 async function indexed(
   reach: Reach,
   find: (folder: string) => Promise<string[]>,
@@ -365,14 +345,11 @@ async function fetch(
   }
 }
 
-/** `real` as files.read and files.list name it (anywhere.ts): from `~` under the home folder, else
- * its real path (a folder linked onto a drive under /Volumes). */
 function shownAsRead(home: string, real: string): string {
   const under = relative(home, real);
   return under.startsWith("..") || under.startsWith(sep) ? real : `~/${under}`;
 }
 
-/** Where a path as the rep sees it (`~/…`) really is. */
 async function realOf(home: string, path: string): Promise<string> {
   if (!path.startsWith("~/")) {
     throw new DeviceRefused("bad_request", "That isn't a file Atlas reads on this Mac.");
@@ -388,7 +365,6 @@ async function realOf(home: string, path: string): Promise<string> {
   }
 }
 
-/** Accessible enabled folders and the scope that could not be verified on this ask. */
 async function readableScope(
   ports: MacFilesPorts,
   knownPaths: readonly string[] = [],
@@ -414,13 +390,11 @@ async function readableScope(
   return { reach: await Reach.of(ports.home, allowed, ports.excludedRoots?.() ?? []), incomplete };
 }
 
-/** Verify the requested file's own scope; inaccessible sibling folders do not block it. */
 async function reachNow(ports: MacFilesPorts, path: string): Promise<Reach> {
   const { reach, incomplete } = await readableScope(ports, [path]);
   const requested = path.startsWith("~/") ? resolve(ports.home, path.slice(2)) : path;
   if (
     incomplete.some((folder) => {
-      // Each is said as `~/<folder>/`: its root is the folder itself, without the slash.
       const root = join(ports.home, folder.slice(2, -1));
       return requested === root || requested.startsWith(`${root}/`);
     })
@@ -433,8 +407,6 @@ async function reachNow(ports: MacFilesPorts, path: string): Promise<Reach> {
   return reach;
 }
 
-/** The page's files Atlas may read, with their pages and fingerprints: not those kept only in
- * iCloud (never opened) nor those Spotlight counts over `mostPages`. */
 async function listed(
   ports: MacFilesPorts,
   fingerprints: Fingerprints,
@@ -465,8 +437,6 @@ async function listed(
   return files.filter((file) => file !== null);
 }
 
-/** The files at `paths` that Filter 1 lets through, of at most `mostBytes`, each once (a path
- * Spotlight gives twice, or a file reached two ways, is one file). Every ask's Filter 1 is this. */
 async function look(
   reach: Reach,
   paths: readonly string[],
@@ -498,8 +468,7 @@ function missingFile(error: unknown): boolean {
   return code === "ENOENT" || code === "ENOTDIR";
 }
 
-/** No sooner than the file arrived in its folder: its status-change time, which copying, moving
- * (rename sets it on APFS) and unzipping set, though its contents keep their old date. */
+// Its status-change time, which copying, moving (rename sets it on APFS) and unzipping set.
 function arrived(file: Found): number {
   return file.stats.ctimeMs / 1000;
 }
@@ -555,10 +524,8 @@ export class Fingerprints {
   }
 }
 
-/** `work` over every item, `AT_ONCE` side by side, the answers in the items' order. */
 async function eachAtOnce<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
   const answers: R[] = new Array<R>(items.length);
-  // One queue the workers share: each takes the next item when it is free.
   const queue = items.entries();
   const worker = async () => {
     for (const [index, item] of queue) answers[index] = await work(item);

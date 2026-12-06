@@ -1,10 +1,7 @@
 // Whether an address the Mac resolved is on the public internet, the only kind the Mac route
-// connects to (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md): never
-// loopback, private, link-local, CGNAT (Tailscale), multicast, unspecified, documentation or
-// otherwise reserved space, IPv6 unique-local or link-local, nor any IPv6 form that carries an
-// IPv4 address (mapped, NAT64, 6to4), whatever it carries. The cloud computer's public_address.py
-// judges alike: both pass cloud_computer/tests/public_addresses.json. The sign-in page of an app at
-// the user's own address is held to it too (`sign-in.ts`).
+// connects to (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md); the cloud
+// computer's public_address.py judges alike, both passing
+// cloud_computer/tests/public_addresses.json.
 import { isIPv4, isIPv6 } from "node:net";
 
 type Range = readonly [base: bigint, prefix: number];
@@ -63,7 +60,6 @@ function v4Bits(address: string): bigint {
   return address.split(".").reduce((bits, octet) => (bits << 8n) | BigInt(Number(octet)), 0n);
 }
 
-/** A valid IPv6 literal's 128 bits, a dotted IPv4 tail included. */
 function v6Bits(address: string): bigint {
   let text = address.toLowerCase();
   const dotted = text.lastIndexOf(":") + 1;

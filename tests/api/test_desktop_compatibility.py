@@ -34,7 +34,6 @@ def test_the_floor_refuses_old_and_unversioned_sockets(client: TestClient) -> No
 
 
 def test_the_website_the_gateway_names_needs_no_desktop_version(client: TestClient) -> None:
-    """The server serves the website itself, so it is always the server's own version."""
     paths.config_file().write_text("desktop:\n  min_version: 0.5.0\n")
     website = {"X-Atlas-Device": "dev_0123456789abcdef", "X-Atlas-Device-Kind": "website"}
 

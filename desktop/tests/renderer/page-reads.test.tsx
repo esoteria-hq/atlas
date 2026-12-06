@@ -1,7 +1,4 @@
-// Pages that open at once: each page's first reads asked before the user opens it (all of them
-// while the window is idle once Atlas answers, and a page's as the pointer comes over its way in),
-// and the page copy, which opens the next window's pages with what they last showed and which
-// sign-out forgets.
+// Pages that open at once.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -22,12 +19,10 @@ function engineWithPriya(): FakeEngine {
 }
 
 const rail = () => within(screen.getByRole("navigation", { name: "Atlas" }));
-/** Whether the shelf holds the Rolodex's list. */
 const holdsRolodex = (shelf: ReturnType<typeof memoryShelf>) =>
   [...shelf.reads.values()].some(({ read }) => read.queryKey.join(" ") === "people pages all");
 const asked = (engine: FakeEngine, method: string) =>
   engine.requests.filter((request) => request.method === method).length;
-/** Moves the page copy's clock past a second, when it writes a read that changed. */
 const written = () => act(() => vi.advanceTimersByTimeAsync(1_000));
 
 describe("reading pages before they open", () => {
@@ -49,8 +44,6 @@ describe("reading pages before they open", () => {
       for (const method of ["rolodex.pages", "routine.list", "document.list", "memory.overview"])
         expect(engine.calls).toContain(method);
     });
-    // Once: Everyone's first rows. The people the Calendar names come with its meetings, never
-    // the whole Rolodex.
     expect(asked(engine, "rolodex.pages")).toBe(1);
     expect(engine.rolodexPages.asked).toEqual([{ tab: "all", skip: 0, limit: 50, reach: 4 }]);
     engine.answering = false;
@@ -60,8 +53,6 @@ describe("reading pages before they open", () => {
   });
 
   it("reads Settings' Vault ahead into the window, never onto this computer's disk", async () => {
-    // Live 2026-11-07 the Vault drew grey lines before it showed; its logins and details stay
-    // sealed on the server, so they are read ahead, never kept in the page copy.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubGlobal("requestIdleCallback", (run: IdleRequestCallback) =>
       setTimeout(() => run({ didTimeout: false, timeRemaining: () => 50 }), 0),
@@ -196,9 +187,6 @@ describe("the page copy in the window", () => {
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
 
-  // ESO-484: Needs you drew grey lines until Atlas answered approval.list (about 0.4 s against a
-  // far engine, every launch), and Home held its Stopping Atlas card back as long: the cards'
-  // list was the one page read not in the copy.
   it("opens the next window's Needs you and its count with the cards last shown, before Atlas answers", async () => {
     const shelf = memoryShelf();
     const { PRICING_DRAFT } = await import("./fake-execution-reviews");
@@ -221,8 +209,6 @@ describe("the page copy in the window", () => {
     const silent = withDraft();
     silent.handlers["approval.list"] = () => undefined;
     const next = await openMainWindow({ engine: silent, pageCopy: shelf });
-    // Found, not got: under load the copy can land a moment after the window drew (the next test
-    // is that case); the engine never answers, so the count still comes from the copy.
     expect(await screen.findByRole("button", { name: /^Needs you, 1/ })).toBeInTheDocument();
     await railTo(next.user, /^Needs you/);
 
@@ -230,9 +216,6 @@ describe("the page copy in the window", () => {
     expect(screen.queryByLabelText("Loading")).toBeNull();
   });
 
-  // ESO-484: a card decided within a second of a relaunch came back as waiting, the rail's count
-  // up one, for a third of a second (live at 9, 500 and 800 ms): the shorter list was written a
-  // second on, after the window had closed.
   it("never brings back a card the user decided, even in a window closed at once", async () => {
     const shelf = memoryShelf();
     const { PRICING_DRAFT } = await import("./fake-execution-reviews");
@@ -260,9 +243,6 @@ describe("the page copy in the window", () => {
     expect(await screen.findByRole("button", { name: /^Needs you$/ })).toBeInTheDocument();
   });
 
-  // ESO-484: Needs you's cards from the copy had live keys and no word that they may be out of
-  // date while Atlas never answered: the window had never reached it, so it was "out of reach
-  // since" nothing.
   it("says Needs you's cards from the copy may be out of date while Atlas doesn't send the list", async () => {
     const shelf = memoryShelf();
     const { PRICING_DRAFT } = await import("./fake-execution-reviews");
@@ -324,7 +304,6 @@ describe("the page copy in the window", () => {
     ).toBeNull();
   });
 
-  // ESO-484: Needs you's Set aside drew 0.4 s after the page on every launch: its read wasn't kept.
   it("opens the next window's Set aside from the copy, before Atlas answers", async () => {
     const shelf = memoryShelf();
     const { PRICING_DRAFT } = await import("./fake-execution-reviews");
@@ -357,7 +336,6 @@ describe("the page copy in the window", () => {
     expect(screen.getByRole("region", { name: "Set aside" })).toBeInTheDocument();
   });
 
-  // ESO-484: a Rolodex page's reminder came after the page, its read not kept.
   it("opens the next window's Rolodex page with its reminder, before Atlas answers", async () => {
     const shelf = memoryShelf();
     const withEmail = () => {
@@ -422,9 +400,8 @@ describe("the page copy in the window", () => {
     expect(screen.getByRole("button", { name: "Remind me" })).toBeDisabled();
   });
 
-  // ESO-484: an open card's email thread came after the press. An email is never kept on this
-  // computer (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md), so it is read as the pointer
-  // comes to Show.
+  // An email is never kept on this computer (docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md),
+  // so it is read as the pointer comes to Show.
   it("reads a card's thread as the pointer comes to Show the thread, never keeping it", async () => {
     const shelf = memoryShelf();
     const { PRICING_DRAFT } = await import("./fake-execution-reviews");
@@ -513,14 +490,12 @@ describe("the page copy in the window", () => {
     const silent = withDraft();
     silent.handlers["approval.list"] = () => undefined;
     await openMainWindow({ engine: silent, pageCopy: shelf });
-    // Past the half second the window waits for its copy: it draws without it.
     await screen.findByRole("button", { name: /^Needs you$/ }, { timeout: 2_000 });
     await act(async () => release());
 
     expect(await screen.findByRole("button", { name: /^Needs you, 1/ })).toBeInTheDocument();
   });
 
-  // ESO-484: Home's discovery line came about 0.4 s after the page, its read the one Home didn't keep.
   it("opens the next window's Home with its discovery line, before Atlas answers", async () => {
     const shelf = memoryShelf();
     const waiting = () => {
@@ -545,8 +520,6 @@ describe("the page copy in the window", () => {
     expect(screen.getByText("Connect your email and Atlas starts looking.")).toBeInTheDocument();
   });
 
-  // ESO-484: a user with no routines of their own saw Routines' grey lines until Atlas answered,
-  // though the copy held the page: it waited for a list from Atlas or one with the user's own.
   it("opens the next window's Routines from the copy for a user with none of their own", async () => {
     const shelf = memoryShelf();
     const first = await openMainWindow({ engine: engineWithPriya(), pageCopy: shelf });
@@ -568,8 +541,6 @@ describe("the page copy in the window", () => {
     expect(screen.getByText("Morning brief")).toBeInTheDocument();
   });
 
-  // ESO-484: Routines' Watching line came 0.3 s after the page (live, run 2026-11-25-13-35-43-34),
-  // its read of the apps' health not kept; the apps routines can read come from the same read.
   it("opens the next window's apps routines can read from the copy", async () => {
     const shelf = memoryShelf();
     const watching = () => {
@@ -614,8 +585,6 @@ describe("the page copy in the window", () => {
     ).toBeInTheDocument();
   });
 
-  // ESO-484: Connectors opened saying "3 connected" and its Research shelf came 0.4 s later, on
-  // every launch (run 2026-11-25-14-22-47-35): the shelf's reads weren't kept.
   it("opens the next window's Connectors with its Research shelf, before Atlas answers", async () => {
     const shelf = memoryShelf();
     const researching = () => {

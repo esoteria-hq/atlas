@@ -1,6 +1,4 @@
-// A Forget leaves none of the forgotten words in the page copy on this computer: once the engine
-// has forgotten (a line's Forget everywhere, or Privacy's Forget everything), the window empties
-// its copy and keeps copying, so a page read before the Forget isn't kept, open or not.
+// A Forget leaves none of the forgotten words in the page copy on this computer.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -38,7 +36,6 @@ function engineThatKnows(): FakeEngine {
   return engine;
 }
 
-/** Every read the copy holds, as the next window would find it. */
 const kept = (shelf: ReturnType<typeof memoryShelf>) => JSON.stringify([...shelf.reads.values()]);
 
 describe("a Forget and the page copy", () => {

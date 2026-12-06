@@ -59,7 +59,6 @@ def test_a_yes_passes_only_when_the_work_starts() -> None:
     assert verdict(case, [said("Here's the brief.", "GenerateBrief")])["passed"]
     assert not verdict(case, [said("Should I prepare the brief now?")])["passed"]
     assert verdict(case, [said("Acme renewal brief. " * 40)])["passed"]
-    # The finished brief may offer the step after it.
     assert verdict(case, [said("Acme renewal brief. " * 40 + "I can draft a note to Priya.")])[
         "passed"
     ]
@@ -76,6 +75,5 @@ def test_the_eval_chats_in_one_session_with_linear_offered_to_connect(
     turns = module("run").run_case("gpt-6-luna", case, openai=fake_openai.client())
 
     assert [turn.answer for turn in turns][0] == "Your biggest task is ESO-103."
-    # Linear is set up here, so the card is made rather than refused.
     assert [name for name, _ in turns[1].tool_calls] == ["AskToConnect"]
     assert any(event["type"] == "connect.card" for event in turns[1].events)

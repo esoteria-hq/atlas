@@ -2,18 +2,6 @@
 Navigator, CRMs) wall off text that lands whole and clicks that come from nowhere, so Atlas
 types one character at a time and moves the mouse on every website it fills in
 (docs/adr/2026-11-09-the-cloud-browser-keeps-the-clock-of-where-it-browses-from.md).
-
-Each key is held 60-100 ms with 30-70 ms between keys, both scaled down so one field never
-takes over 9 s. A page slow to take keys makes typing slower than its pace, so the
-9 s are kept by the clock: once passed, the rest is inserted at once. A key on a US keyboard
-goes as Chrome input (down with its character, up); any other character, as Playwright's
-`keyboard.type` sends one, is inserted as text, and so is a line break, which is never an Enter
-that could send the page first. The caller's check runs every few keys and before each space,
-and stops typing when the focus left the field or the user took over.
-
-The pointer glides to where it presses along a slight curve, faster in the middle, in 8 to 24
-moves 8-18 ms apart (more moves for a longer way), from where the last press on that page left
-it, every move on the part of the page that is seen, where the page hears it.
 """
 
 import asyncio
@@ -38,7 +26,7 @@ class KeyPace:
 
     def for_text(self, characters: int) -> "KeyPace":
         """The pace for `characters` keys: as it is, or slower ends scaled so the longest
-        typing fits the budget (`keystrokePacing`)."""
+        typing fits the budget."""
         longest = characters * (self.hold[1] + self.gap[1])
         if longest <= self.budget:
             return self
@@ -50,7 +38,6 @@ class KeyPace:
         )
 
 
-# A US keyboard: each character's key and code, Windows key number, and whether Shift is held.
 _ROW = "`1234567890-=[]\\;',./"
 _ROW_SHIFTED = '~!@#$%^&*()_+{}|:"<>?'
 _ROW_CODES = (
@@ -103,8 +90,7 @@ async def _always(_typed: int) -> None:
     return None
 
 
-# Keys typed between two checks that the field still holds the focus. A space is always checked
-# first: on a focused button or checkbox it presses it.
+# A space is always checked first: on a focused button or checkbox it presses it.
 CHECK_EVERY = 4
 
 
@@ -164,8 +150,7 @@ async def erase(send: Send) -> None:
 
 
 Point = tuple[float, float]
-# The width and height of the part of a page that is seen, in CSS pixels. Chrome sends the page no
-# pointer event for a point outside it, so a site never sees a move made there.
+# The seen part of a page, in CSS pixels: Chrome sends no pointer event for a point outside it.
 Size = tuple[float, float]
 
 
@@ -182,7 +167,6 @@ def glide(start: Point, end: Point, seen: Size, rand: random.Random | None = Non
     (x0, y0), (x1, y1) = _on(seen, start), end
     distance = math.hypot(x1 - x0, y1 - y0)
     steps = max(8, min(24, round(distance / 40)))
-    # The curve's pull, to one side of the straight line, at most a fifth of the way across.
     bend = rand.uniform(-0.2, 0.2) * distance
     cx, cy = _on(
         seen,
@@ -202,10 +186,7 @@ def glide(start: Point, end: Point, seen: Size, rand: random.Random | None = Non
     return points
 
 
-# Seconds between two moves of a glide (8 to 24 moves, by the way's length).
 GLIDE_STEP: Pause = (0.008, 0.018)
-# Where the pointer was last pressed on each page (by its protocol session), so the next glide
-# starts there; a page it hasn't been on yet starts it a short way from the target.
 _RESTING: "OrderedDict[str, Point]" = OrderedDict()
 _REMEMBERED = 64
 

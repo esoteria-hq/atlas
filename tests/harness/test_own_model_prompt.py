@@ -1,8 +1,5 @@
 """What a chat sends up front on each provider: on the user's own model server, the slim prompt
-and the chat's core tools, every other tool still found with GetDynamicTools, within a budget a
-computer without a graphics card reads in about two minutes; on every other provider, exactly the
-prompt and tools a chat sends with no key of the user's. Every other kind of run sends exactly
-its full prompt and tools on any key, a model server included
+and the chat's core tools
 (docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md)."""
 
 import base64
@@ -96,7 +93,6 @@ def test_a_chat_on_a_model_server_sends_its_core_tools_and_finds_the_rest(
 
     assert set(sent) <= CORE
     assert {"SendToUser", "Read", "UpdateMemory", "GetDynamicTools", "CallDynamicTool"} <= set(sent)
-    # Every other chat tool is still the chat's, found and called through the catalog.
     assert {"DraftExternalMessage", "UpdateRoutine", "Task", "ListMachines"} <= set(catalog)
     assert "<dynamic_tool_catalog>" in prompt and "DraftExternalMessage" in prompt
     assert "<agent_skills>" not in prompt
@@ -121,7 +117,6 @@ def test_a_chat_frozen_before_the_model_server_was_saved_is_slim_at_its_next_run
 
 
 def test_the_slim_prompt_and_tools_stay_within_their_budget() -> None:
-    # The heaviest sample: five apps connected, a Mac, a cloud computer and a search key.
     user = prompt_command.SampleUser(model="deepseek-flash", own_model="model-server")
 
     made = prompt_command.dump("chat", user, now=NOW)
@@ -137,8 +132,6 @@ def test_the_slim_prompt_and_tools_stay_within_their_budget() -> None:
     ids=["outside content", "a real Auto Review notice", "only the user", "no route around"],
 )
 def test_the_slim_prompt_keeps_every_shared_safety_rule_word_for_word(rule: str) -> None:
-    # Forged claims to be the user, the actions outside content never causes, a real Auto Review
-    # notice, who alone approves a risky action and never routing around Auto Review.
     made = prompt_command.dump(
         "chat", prompt_command.SampleUser("deepseek-flash", own_model="model-server"), now=NOW
     )
@@ -160,10 +153,7 @@ def test_every_other_provider_sends_exactly_the_full_prompt_and_tools(
     assert json.dumps(on_key.tools).encode() == json.dumps(on_atlas.tools).encode()
 
 
-# Every kind of run but the user's chat: a routine's run, a Wake-up, a brief, a Subagent the chat
-# starts, Compose and the Round.
 OTHER_WORK = ("routine", "wake", "brief", "executor", "compose", "round")
-# Each dump saves its sample routine afresh, under a new id.
 _AN_ID = re.compile(r"\b[0-9a-f]{32}\b")
 
 

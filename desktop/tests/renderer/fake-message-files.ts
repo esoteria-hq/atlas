@@ -1,6 +1,4 @@
-// Files sent with a chat message, as the engine keeps them (`message_file.*`): what arrived of
-// each, whether it was kept, the words, sheets and drawn picture the engine reads of one, and a
-// refusal a test sets.
+// Files sent with a chat message, as the engine keeps them (`message_file.*`).
 import type {
   FilePictureResult,
   MessageFileView,
@@ -55,7 +53,6 @@ export class FakeMessageFiles {
    * then (drops the network). */
   losing: { write: number; then: () => void } | null = null;
   private writes = 0;
-  /** `message_file.finish` answers kept back while a hold is on (`holdFinish`). */
   private finishing: (() => void)[] | null = null;
   /** The words the engine reads of a sent file (`message_file.text`), by its name. */
   readonly words = new Map<string, string>();
@@ -65,13 +62,11 @@ export class FakeMessageFiles {
    * name. */
   readonly pictures = new Map<string, FilePictureResult>();
 
-  /** The kept file `file_id` names when it was sent in `session_id`, else undefined. */
   private keptIn(session_id: string, file_id: string): Sent | undefined {
     const file = this.sent.get(file_id);
     return file?.kept && file.session_id === session_id ? file : undefined;
   }
 
-  /** How much of `file_id` has arrived. */
   private arrived(file_id: string): number {
     return this.sent.get(file_id)?.data.reduce((sum, chunk) => sum + atob(chunk).length, 0) ?? 0;
   }
@@ -132,7 +127,6 @@ export class FakeMessageFiles {
       if (this.finishing) this.finishing.push(finish);
       else finish();
     },
-    // As the engine: the whole file at once, only in the chat it was sent in.
     "message_file.read": ({ session_id, file_id }, { answer, refuse }) => {
       const file = this.keptIn(session_id, file_id);
       if (!file) return refuse(NOT_HERE);

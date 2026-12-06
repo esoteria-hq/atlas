@@ -1,13 +1,7 @@
 """Password managers: signed in once, by the user with Take over, usable in every task's browser.
 
-The managers keep their sign-in in their own extension storage, per Chrome profile, which saved
-sign-ins don't carry. Keeper (`tests/extensions/keeper`) is a small manager standing in for
-1Password and Bitwarden: it keeps its account in chrome.storage.local and IndexedDB, its unlock in
-chrome.storage.session (or, set never to lock, its key in chrome.storage.local under Bitwarden's
-own keys), answers its popup as Bitwarden's and 1Password's popups settle, and fills from an inline
-menu opened by ArrowDown and chosen with Enter. A test page signs it in, unlocks it or sets it never
-to lock by its address (`?keeper-sign-in=<name>`, `?keeper-unlock`, `?keeper-never-lock`), as the
-user would in its own window.
+Keeper (`tests/extensions/keeper`) stands in for 1Password and Bitwarden; a test page drives it by
+its address (`?keeper-sign-in=<name>`, `?keeper-unlock`, `?keeper-never-lock`).
 """
 
 import stat
@@ -27,8 +21,6 @@ KEEPER_ID = "nokcdbifnhmkmjmhjccpbdllnlgckfmd"
 
 @pytest.fixture(autouse=True)
 def keeper_is_the_manager(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Chrome loads Keeper as the image's Chrome loads the managers, and it stands in for
-    Bitwarden, whose popup routes it answers with."""
     monkeypatch.setattr(chrome, "EXTENSIONS", KEEPER)
     monkeypatch.setattr(password_managers, "MANAGERS", {"bitwarden": KEEPER_ID})
 
@@ -72,8 +64,6 @@ def _sign_in_with_take_over(
     manager: str = "bitwarden",
     never_lock: bool = False,
 ) -> None:
-    """Atlas connects the manager; the user signs in to it in this task's browser (and, with
-    `never_lock`, sets it never to lock), then hands it back."""
     _open(service, task, f"{pages}/manager-sign-in.html")
     _connect(service, task, manager)
     _open(service, task, f"{pages}/manager-sign-in.html?keeper-sign-in=Dana")
@@ -97,8 +87,7 @@ def test_a_manager_signed_in_in_one_task_is_signed_in_in_a_task_started_later(
 
     _open(keeper_service, "later", f"{pages}/manager-sign-in.html")
 
-    # Its sign-in came with it; its unlock is in the first browser's memory, as the managers keep
-    # it, so it starts locked.
+    # The managers keep their unlock in the browser's memory, so a later browser starts locked.
     assert _status(keeper_service, "later") == {
         "name": "bitwarden",
         "installed": True,
@@ -116,8 +105,7 @@ def test_a_manager_the_user_set_never_to_lock_is_unlocked_in_a_task_started_late
 
     _open(keeper_service, "later", f"{pages}/manager-sign-in.html")
 
-    # Bitwarden's vault timeout "Never" keeps its key in its own chrome.storage.local, which the
-    # store carries: the later browser unlocks itself, and nothing passed through Atlas.
+    # Bitwarden's vault timeout "Never" keeps its key in its own chrome.storage.local.
     assert _status(keeper_service, "later") == {
         "name": "bitwarden",
         "installed": True,
@@ -141,8 +129,7 @@ def test_1password_says_from_its_own_popup_whether_it_is_signed_in_and_unlocked(
 
     assert (signed_out["connected"], signed_out["unlocked"]) == (False, False)
     assert (signed_in["connected"], signed_in["unlocked"]) == (True, True)
-    # 1Password locks whenever its browser closes, unless paired with its desktop app, which
-    # the cloud computer doesn't run: a later task's browser finds it signed in and locked.
+    # 1Password locks whenever its browser closes, unless paired with its desktop app.
     assert later == {
         "name": "1password",
         "installed": True,
@@ -184,7 +171,6 @@ def test_a_manager_connected_but_not_signed_in_to_reads_as_not_connected(
         "unlocked": False,
         "stays_unlocked": False,
     }
-    # Its popup was read in a hidden tab, closed again: the task's own tabs are as they were.
     tabs = keeper_service.post("/browser/tabs", json={**_as("first"), "action": "list"})
     assert [tab["url"] for tab in tabs.json()["tabs"]] == [f"{pages}/manager-sign-in.html"]
 
@@ -211,8 +197,6 @@ def test_a_task_that_started_before_the_sign_in_does_not_sign_the_manager_out(
     with service_on(data_dir, give_up_after=25) as service:
         _open(service, "earlier", f"{pages}/manager-sign-in.html")
         _sign_in_with_take_over(service, "first", pages)
-    # Both browsers closed as the service stopped: the earlier one's signed-out copy is older
-    # than the sign-in and is not written over it.
 
     with service_on(data_dir, give_up_after=25) as service:
         _open(service, "later", f"{pages}/manager-sign-in.html")

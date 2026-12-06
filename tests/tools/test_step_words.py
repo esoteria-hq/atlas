@@ -1,6 +1,5 @@
-"""What a tool step says to the rep (`step_words`): plain words for every registered tool, while it
-runs and once it ran, with who or what from its arguments where that's cheap; never the tool's
-name."""
+"""What a tool step says to the user (`step_words`): plain words for every registered tool, never
+the tool's name."""
 
 import ast
 import re
@@ -73,7 +72,6 @@ def test_an_email_names_who_it_is_to() -> None:
     assert step_words("SendEmail", {"to": ["dan@northwind.com"]}).did == (
         "Sent an email to dan@northwind.com"
     )
-    # A step stored under the old send tool reads as the tool its call goes to now.
     assert step_words("email_send", {"to": ["dan@northwind.com"]}).did == (
         "Drafted an email to dan@northwind.com"
     )
@@ -89,7 +87,6 @@ def test_a_lookup_says_who_and_a_search_says_what() -> None:
     assert step_words("WebSearch", {"query": "Acme pricing"}).doing == (
         "Searching the web for “Acme pricing”"
     )
-    # A search for an app to connect asks the user nothing (ask_to_connect's query).
     assert step_words("AskToConnect", {"query": "notion"}).did == (
         "Searched the apps you can connect for “notion”"
     )
@@ -117,7 +114,6 @@ def test_a_result_shows_the_rep_only_its_sentences_written_for_them() -> None:
     assert shown_summary("Wrote to priya_shah@acme.com.") == "Wrote to priya_shah@acme.com."
     assert shown_summary("Saved q3_plan.pdf for you.") == "Saved q3_plan.pdf for you."
     assert shown_summary("The LLM wiki has no pages yet: it fills as Atlas reads.") == ""
-    # A tool's PascalCase name is the model's word too; a product's name and a noun aren't.
     assert shown_summary("Read it whole with ReadTranscript. Task done.") == "Task done."
     assert shown_summary("Opened it in PowerPoint.") == "Opened it in PowerPoint."
     assert (
@@ -156,7 +152,6 @@ def test_a_step_says_to_the_rep_what_its_result_tells_the_model_about_them() -> 
     assert shown_summary("Slack is not one the rep signs in to.") == (
         "Slack is not one you sign in to."
     )
-    # The repository is no rep.
     assert shown_summary("The repository has overlapping paths.") == (
         "The repository has overlapping paths."
     )
@@ -193,7 +188,6 @@ def test_a_sentence_telling_the_model_to_tell_or_ask_the_rep_is_never_shown() ->
 
 
 def test_no_words_atlas_writes_ever_reach_a_step_speaking_of_the_rep() -> None:
-    # Every string Atlas's tools, connections and integrations could return, as a step shows it.
     seen = 0
     for path in sorted(ATLAS.glob("*/**/*.py")):
         if path.parts[len(ATLAS.parts)] not in WHERE_RESULTS_COME_FROM:
@@ -202,7 +196,7 @@ def test_no_words_atlas_writes_ever_reach_a_step_speaking_of_the_rep() -> None:
             seen += "the rep" in text.lower()
             shown = shown_summary(text)
             assert not re.search(r"(?i)\bthe rep\b", shown), (path, text, shown)
-    assert seen > 100
+    assert seen > 60
 
 
 ATLAS = Path(__file__).resolve().parents[2] / "atlas"
@@ -210,9 +204,8 @@ WHERE_RESULTS_COME_FROM = {"tools", "connections", "integrations", "approvals", 
 
 
 def _strings(tree: ast.AST) -> list[str]:
-    """Each string literal, an f-string with its holes as "{…}"."""
     found: list[str] = []
-    inside: set[int] = set()
+    inside: set[int] = {id(docstring) for docstring in _docstrings(tree)}
     for node in ast.walk(tree):
         if isinstance(node, ast.JoinedStr):
             inside.update(id(part) for part in ast.walk(node) if part is not node)
@@ -226,6 +219,18 @@ def _strings(tree: ast.AST) -> list[str]:
         ):
             found.append(node.value)
     return found
+
+
+def _docstrings(tree: ast.AST) -> list[ast.Constant]:
+    return [
+        node.body[0].value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+        and isinstance(node.body[0].value.value, str)
+    ]
 
 
 def test_the_notepad_reads_as_atlas_noting_and_rereading_what_it_found() -> None:

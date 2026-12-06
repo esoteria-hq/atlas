@@ -6,7 +6,7 @@ from atlas.connections.reach import Reach, Using, reachable
 
 
 def finance_reaches(using: Using) -> list[Reach]:
-    """Every finance connection the profile hasn't switched off, in the order the rep made them."""
+    """In the order the user made them."""
     return [
         reach
         for reach in reachable(using, "finance")

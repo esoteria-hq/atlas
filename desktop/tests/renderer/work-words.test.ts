@@ -1,5 +1,4 @@
-// The words an area page prints (FIX-SPEC-R6 S5, S6, S10, S17, R162): every form of the account,
-// singular and plural, and what never appears in app/work/.
+// The words an area page prints.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -26,7 +26,6 @@ def _replaced(text: str, name: str, value: str) -> str:
     try:
         document = loader.get_single_node()
     finally:
-        # PyYAML's cleanup stub omits its return type.
         loader.dispose()  # pyright: ignore[reportUnknownMemberType] - PyYAML's stub omits dispose's return type
     line = f"{name}: {value}"
     if isinstance(document, MappingNode):

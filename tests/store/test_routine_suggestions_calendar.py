@@ -1,7 +1,5 @@
-"""Routine suggestions over the calendar Atlas read: Week ahead while the next seven days hold
-meetings with people outside the user's company, and Brief before every external meeting while
-pre-meeting briefs are off; each names the first guests, when the first meeting is and the
-largest deal they are on."""
+"""Routine suggestions over the calendar Atlas read: Week ahead and Brief before every external
+meeting."""
 
 import sqlite3
 

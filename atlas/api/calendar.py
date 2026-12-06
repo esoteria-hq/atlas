@@ -202,7 +202,6 @@ async def create(using: Using, params: CalendarCreateParams) -> CalendarCreateRe
     if reach is None:
         raise ValueError("Connect Google or Microsoft with Calendar before creating a meeting.")
     request_id = params.request_id.hex
-    # Who decided it isn't what it is: an invite said, then pressed after a failure, is one.
     event_id = calendar_creates.begin(
         using.database, request_id, reach.connection.id, params.model_dump_json(exclude={"by"})
     )

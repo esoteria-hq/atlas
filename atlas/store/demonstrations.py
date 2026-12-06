@@ -1,6 +1,4 @@
-"""Profile-owned demonstration state and fenced transitions. The draft, proposal, save and
-test columns are no longer written (Atlas learns in the chat); they stay until no kept release
-reads them. Forget everything takes the words of one whose session went."""
+"""Profile-owned demonstration state and fenced transitions."""
 
 import sqlite3
 from typing import Any
@@ -72,8 +70,8 @@ def change(
 
 def pending(database: sqlite3.Connection) -> list[dict[str, Any]]:
     """Pending work stays visible even when newer finished demonstrations fill the library: a
-    recording, one waiting for its chat to be free to learn from it, one being learned from
-    (its recording goes once that turn ends), or a deletion to retry."""
+    recording, one waiting for its chat to be free to learn from it, one being learned from, or a
+    deletion to retry."""
     cursor = database.execute(
         "SELECT * FROM demonstrations "
         "WHERE state IN ('recording', 'captured', 'learning', 'generating', 'draft', 'saving') "
@@ -85,9 +83,6 @@ def pending(database: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def forget_unbound(database: sqlite3.Connection) -> None:
-    """Forget what each demonstration whose session is gone said and showed: the user's Forget
-    everything. Its id, state and task stay, so its recording on the cloud computer is still
-    deleted (`teaching_processor.cleanup`)."""
     with transaction(database):
         database.execute(
             "UPDATE demonstrations SET goal='',detail=NULL,evidence='{}',draft='',"

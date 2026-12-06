@@ -1,6 +1,4 @@
-// Atlas answers for a view (FIX-SPEC-R6 S32) and what a view says back (S33): a refused change
-// is said under the view in the engine's words with Ask Atlas, which fills only an empty box and
-// never sends; words a view offers after a click land in the box unsent with a line over them.
+// Atlas answers for a view and what a view says back.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -101,19 +99,16 @@ it("says a refused change under the view in the engine's words; Ask Atlas fills 
   expect(box()).toHaveValue("In Company CRM: ");
   expect(document.activeElement).toBe(box());
   expect(document.querySelectorAll("article[data-role='rep']")).toHaveLength(sentBefore);
-  // A draft in the box is kept.
   await opened.user.clear(box());
   await opened.user.type(box(), "my own words");
   await opened.user.click(within(card).getByRole("button", { name: "Ask Atlas" }));
   expect(box()).toHaveValue("my own words");
-  // A message sent takes the line away.
   await opened.user.type(box(), "{Enter}");
   await waitFor(() => expect(within(card).queryByText(REFUSED)).toBeNull());
 });
 
 it("puts the words a view offers after a click in the empty box, unsent, under its line", async () => {
   const { says, click, box, posted } = await viewInTheChat();
-  // No click: refused, and nothing changes.
   await says({
     id: 3,
     method: "ui/message",
@@ -130,7 +125,6 @@ it("puts the words a view offers after a click in the empty box, unsent, under i
   expect(posted.find((each) => each["id"] === 4)).toEqual({ jsonrpc: "2.0", id: 4, result: {} });
   expect(box()).toHaveValue("Why did Acme drop?");
   expect(screen.getByText("From Company CRM's view. Read it before you send.")).toBeTruthy();
-  // With words in the box, a second offer is refused and the words stay.
   await click();
   await says({
     id: 5,
@@ -139,7 +133,6 @@ it("puts the words a view offers after a click in the empty box, unsent, under i
   });
   expect(posted.find((each) => each["id"] === 5)).toHaveProperty("error");
   expect(box()).toHaveValue("Why did Acme drop?");
-  // Too long, or not words: refused.
   await says({
     id: 6,
     method: "ui/message",

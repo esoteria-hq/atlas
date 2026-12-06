@@ -1,5 +1,5 @@
-"""A Subagent never asks the rep: its questions come back to Atlas, which answers and continues
-it, while a sign-in still reaches the rep."""
+"""A Subagent never asks the user: its questions come back to Atlas, which answers and continues
+it, while a sign-in still reaches the user."""
 
 from collections.abc import Callable
 
@@ -54,8 +54,6 @@ def test_atlas_answers_a_subagents_question_and_it_continues_its_work(
         when=_parent,
     )
     fake_openai.reply("A subagent is comparing renewals.", when=_parent)
-    # The subagent's answer waits until Atlas's own replies to it are scripted: once it ends,
-    # Atlas is woken at once and takes them.
     asked = Hold()
     fake_openai.reply(
         asked, "Draft table started. Open question: current or previous contract?", when=_child
@@ -101,8 +99,6 @@ def test_a_continued_subagent_keeps_its_job_and_reports_without_waiting_for_othe
     def about(name: str) -> Callable[[Json], bool]:
         return lambda body: _child(body) and name in prompt_sent(body)
 
-    # Each Subagent's answer waits until Atlas's turn that started it has ended: one that ends
-    # before Atlas's next call is told in that call (`conversation_notes`), and wakes no report.
     acme_asks, globex = Hold(), Hold()
     fake_openai.reply(
         ToolCall(

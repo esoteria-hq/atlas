@@ -1,7 +1,4 @@
-"""Routines to start from, on the engine: routine.templates lists each with the apps it needs,
-whether they are connected (`fits`, as routine.save checks them), the apps it uses in the user's
-words, Atlas's suggestion of the same work while that holds, and Atlas's own routine that already
-does it."""
+"""Routines to start from, on the engine (routine.templates)."""
 
 from contextlib import closing
 from typing import Any

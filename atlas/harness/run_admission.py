@@ -1,7 +1,5 @@
-"""Whether a run `Agent.run` admits starts at once or is queued ready for Task recovery to start
-later, and what its chat is told then: any run while Forget everything runs (`forget_hold`,
-docs/adr/2026-11-09-forget-everything-holds-new-work.md), and a new top-level one when the work
-running is at its limit, failed instead when the queue is full too."""
+"""Whether a run starts at once or is queued for Task recovery to start later
+(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 import sqlite3
 from collections.abc import AsyncIterator
@@ -12,7 +10,6 @@ from atlas.harness.events import MessageComplete, RunEvent
 from atlas.store import forget_hold, task_counts, tasks
 from atlas.store.db import transaction
 
-# Why a run was queued instead of started, and the ending its chat is told.
 type NotStarted = Literal["forgetting", "queued", "full"]
 NOT_STARTED: dict[NotStarted, MessageComplete] = {
     "forgetting": MessageComplete(
@@ -29,7 +26,7 @@ def not_started(
     connection: sqlite3.Connection, task: tasks.Task, *, now: float, resumed: bool
 ) -> NotStarted | None:
     """Why `task`'s run doesn't start now, with the task left ready (or failed, when the queue is
-    full) in the same transaction; None when it starts. Its chat is told `NOT_STARTED[why]`."""
+    full) in the same transaction; None when it starts."""
     forgetting = not forget_hold.free()
     if not forgetting and (
         resumed
@@ -61,11 +58,10 @@ def held(task: tasks.Task) -> bool:
 
 
 def replaced(connection: sqlite3.Connection, task: tasks.Task, *, now: float) -> list[str]:
-    """The chat's earlier messages Forget everything holds before they began, stopped as the
-    user's new one `task` comes while it runs: its run reads the whole chat, theirs included, or
-    asks again in place of one (Ask it again), so each would run once more after it for a message
-    already answered or gone. Their ids. Outside Forget everything nothing is stopped: a message
-    queued for a free place runs as it always has."""
+    """The chat's earlier messages Forget everything holds before they began, stopped as the user's
+    new one `task` comes while it runs: its run reads the whole chat, theirs included, or asks again
+    in place of one (Ask it again), so each would run once more after it for a message already
+    answered or gone."""
     if forget_hold.free():
         return []
     waiting = [

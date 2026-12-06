@@ -1,5 +1,4 @@
-// The user's connected accounts as Glances follow them on Compose's connection: read when it opens
-// and on each `connections.changed`, the latest answer kept, none connected until the engine says.
+// The user's connected accounts as Glances follow them on Compose's connection.
 import { describe, expect, it } from "vitest";
 import type { ConnectionListResult, ConnectionView } from "../../src/contract/generated";
 import type { ConnectionState } from "../../src/shared/engine-client";
@@ -24,7 +23,6 @@ const account = (provider: ConnectionView["provider"], address: string): Connect
   connected_by: null,
 });
 
-/** Compose's connection, answering each `connection.list` when the test says. */
 class FakeLine implements AccountsLine {
   state: ConnectionState = "connecting";
   asked: { answer(result: ConnectionListResult): void; fail(): void }[] = [];

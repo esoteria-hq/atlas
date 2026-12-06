@@ -1,6 +1,4 @@
-// Settings › This Mac, a Mac's: every permission macOS gives Atlas, in Permissions and Apps, each
-// with its one line and either its ask or Allowed with Change (System Settings, the only place a
-// permission turns off). Opening it asks macOS nothing. Open Atlas at login is Voice and keys'.
+// Settings › This Mac, a Mac's.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MacConnector } from "../../src/preload/bridge";
@@ -67,8 +65,6 @@ describe("Settings › This Mac", () => {
     expect(computer.asked).toEqual([]);
   });
 
-  // Live 2026-11-07 every row waited seconds on the browsers' Automation, which only calls in the
-  // browser needs.
   it("the other rows say Allowed while calls in the browser are still being read", async () => {
     const computer = new FakeComputer();
     computer.allowAll();

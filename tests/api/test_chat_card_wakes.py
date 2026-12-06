@@ -1,6 +1,5 @@
-"""A click on a chat card carries the chat on: Send on a chat draft is done by the
-engine, then wakes Atlas with exactly what went out, and Atlas replies in that chat
-(`.scratch/chat-cards/issues/02-send-wakes-atlas.md`)."""
+"""A click on a chat card carries the chat on: Send on a chat draft is done by the engine, then
+wakes Atlas with exactly what went out, and Atlas replies in that chat."""
 
 import json
 import time
@@ -37,7 +36,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 
 def _drafted(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
-    """A chat turn that drafts the email to Priya and answers; its session and the card."""
     fake_openai.reply(
         ToolCall("SendToUser", {"content": "Here's the reply to Priya."}),
         ToolCall("email_send", TO_PRIYA, call_id="call-1"),
@@ -50,7 +48,6 @@ def _drafted(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
 
 
 def _reply(rpc: Rpc, session: str) -> list[Json]:
-    """Every event until Atlas's next reply in `session` completes; fails if none comes."""
     events: list[Json] = []
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
@@ -62,7 +59,6 @@ def _reply(rpc: Rpc, session: str) -> list[Json]:
 
 
 def _settled(rpc: Rpc, card_id: str) -> None:
-    """Wait until the card is no longer going (sent, failed or unknown)."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         for e in rpc.received():
@@ -78,7 +74,6 @@ def _model_texts(request: Any) -> str:
 
 
 def _says(words: str) -> ToolCall:
-    """The woken run's reply, sent as the wake tells it to: through SendToUser, ending the turn."""
     return ToolCall("SendToUser", {"content": words, "end_turn": True})
 
 
@@ -108,9 +103,8 @@ def test_send_on_a_chat_draft_wakes_atlas_with_what_went_out_and_it_replies(
 def test_a_send_that_settles_during_the_turns_last_call_still_wakes_atlas(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    """formal/chat_cards found it (WokenWithItsOutcome): the Send settled while the drafting turn
-    made its last model call, so the wake left it to that turn as news, and the turn ended
-    without reading it."""
+    """Found by formal/chat_cards (WokenWithItsOutcome): the Send settled during the turn's last
+    call."""
     last_call = Hold()
     fake_openai.reply(
         ToolCall("SendToUser", {"content": "Here's the reply to Priya."}),
@@ -269,7 +263,6 @@ def test_the_wake_is_never_a_direction_of_the_users(fake_openai: FakeOpenAI, rpc
     [told] = [
         text for text in map(_model_texts, fake_openai.requests[asked:]) if "pressed Send" in text
     ]
-    # Once, as the wake's own words: never again among the user's directions in its context.
     assert told.count("The user pressed Send on your email draft card") == 1
 
 
@@ -327,7 +320,6 @@ def test_a_wake_that_cannot_be_admitted_keeps_the_outcome_for_the_next_turn(
 def test_a_wake_from_send_that_fails_still_shows_in_the_chats_job(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Unlike a Comeback nobody asked for, the user's press started this turn."""
     session, card = _drafted(fake_openai, rpc)
     [drafting, *_] = rpc.call("task.list", {"session_id": session, "latest": True})["tasks"]
     fake_openai.fail(400, "invalid_request_error")

@@ -1,5 +1,5 @@
 """Chat searches Slack: SearchSlack runs Slack's search in every connected workspace and labels
-each message with its workspace, channel, author, time in the rep's timezone, readable text,
+each message with its workspace, channel, author, time in the user's timezone, readable text,
 thread, files and link."""
 
 from typing import Any
@@ -22,7 +22,6 @@ RAJ = SlackMember("U0RAJ", "raj@acme.com", real_name="Raj Patel", handle="raj")
 SAM = SlackMember("U0SAM", "sam@acme.com", real_name="Sam Lee", handle="sam")
 GLOBEX = SlackWorkspace("T0GLOBEX", "Globex", "globex")
 ROWAN = SlackMember("U0ROWAN", "rowan@globex.com", real_name="Rowan K", handle="rowan")
-# 2026-10-09 15:00 UTC, 20:30 in Kolkata.
 TS = "1791558000.000100"
 THREAD = "1791555000.000100"
 

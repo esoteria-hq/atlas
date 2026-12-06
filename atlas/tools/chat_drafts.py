@@ -1,7 +1,5 @@
-"""What a card's tool tells the model in a chat: drafting doesn't end its turn,
-the user's Send wakes it with what went (`api/chat_wakes.py`), and a dismissal reaches it with
-its next turn; a card that spends holds the turn, and its outcome wakes it
-(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`)."""
+"""What a card's tool tells the model in a chat
+(docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md)."""
 
 from atlas.store import sessions
 from atlas.tools.registry import ToolContext

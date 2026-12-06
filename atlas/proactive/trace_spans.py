@@ -1,11 +1,7 @@
 """A Trace as the OpenTelemetry spans Langfuse v4 reads (its `langfuse.*` attributes, mapped here
-alone, since the GenAI conventions are not stable): one trace per run, named for the rep's profile
-and session, a generation per model call and a tool span per tool call; a job run's model calls as
-a trace of their own; a coding job's model calls as one trace, sent a few calls at a time, and
-every other side call as a trace of its own.
-
-A run's Langfuse trace id is its own id, so it can be found, marked and deleted by it. Every span
-carries the rep and session, which v4 no longer copies down from the root.
+alone, since the GenAI conventions are not stable): one trace per run, a generation per model call
+and a tool span per tool call. Every span carries the user and session, which v4 no longer copies
+down from the root.
 """
 
 import hashlib
@@ -83,8 +79,6 @@ def run_spans(database: sqlite3.Connection, run: runs.Run, *, profile: str, labe
         )
     ]
     spans += [_generation(database, run.id, root, call, shared) for call in calls]
-    # A card's press never goes with its run: the worker sends it alone once it is final
-    # (`trace_outbox.queue_card_presses`), so a press is never sent twice.
     spans += [
         _tool(run.id, root, tool, shared)
         for tool in traces.tool_calls(database, run.id)
@@ -101,16 +95,13 @@ def tool_spans(
     profile: str,
     labels: Labels,
 ) -> Json:
-    """A card's press kept in the run's Trace, alone as an OTLP JSON export into the run's trace,
-    under its root, carrying what every span of the run does: Langfuse files a span sent again as
-    a second copy, so the run is never sent twice and the press never goes with it."""
+    """A card's press kept in the run's Trace, alone as an OTLP JSON export into the run's trace:
+    Langfuse files a span sent again as a second copy."""
     shared = _shared(database, run, profile=profile, labels=labels)
     return export([_tool(run.id, run.id[:16], tool, shared)])
 
 
 def _shared(database: sqlite3.Connection, run: runs.Run, *, profile: str, labels: Labels) -> Json:
-    """What every span of the run's trace carries: where it came from, the user and session, the
-    trace's name, tags and the run's facts."""
     change = observations.started_by(database, run.task_id) if run.task_id else None
     round_of = rounds.of_task(database, run.task_id) if run.task_id else None
     check = (
@@ -204,9 +195,7 @@ def coding_job_spans(
 ) -> Json:
     """`calls`, of a coding job, as one OTLP JSON export into the coding job's trace, with its
     root span when `with_root` (the first export only: Langfuse files a span sent again as a
-    second copy, never replacing it). The trace is named for the coding job, its user the
-    profile, its session the launching chat's, its metadata the job and the task and run that
-    launched it."""
+    second copy)."""
     trace_id = traces.coding_job_trace_id(profile, coding_job_id)
     root = trace_id[:16]
     job = coding_jobs.find(database, coding_job_id)
@@ -235,8 +224,6 @@ def coding_job_spans(
     }
     spans = [_generation(database, trace_id, root, call, shared) for call in calls]
     if with_root and calls:
-        # The root span goes once, with the first export, so its end is that export's last call:
-        # a later batch's calls end after it. Sending it again to stretch it would file it twice.
         ended = max(call.ended_at or call.started_at for call in calls)
         opened = shared | {"langfuse.observation.type": "span"}
         spans.insert(0, span(trace_id, root, None, name, calls[0].started_at, ended, opened))
@@ -269,7 +256,6 @@ def side_spans(
 
 
 def _launching_run(database: sqlite3.Connection, session_id: str, tool_call_id: str) -> str | None:
-    """The run of the chat whose tool call launched the coding job."""
     row = database.execute(
         "SELECT trace_tool_calls.run_id FROM trace_tool_calls JOIN runs"
         " ON runs.id = trace_tool_calls.run_id WHERE runs.session_id = ?"
@@ -337,9 +323,7 @@ def _generation(
 
 def _usage_buckets(usage: Usage) -> dict[str, int]:
     """Each kind of token in one bucket, as Langfuse adds them up: output without the reasoning
-    tokens it holds, which get their own; a kind the call didn't use is left out. A call recorded
-    with more reasoning than output broke `Usage`'s rule (a provider counting them apart): its
-    answer bucket goes as zero, never negative, and a WARNING says so each time it is built."""
+    tokens it holds, which get their own."""
     answer = usage.output_tokens - usage.reasoning_tokens
     if answer < 0:
         logger.warning(

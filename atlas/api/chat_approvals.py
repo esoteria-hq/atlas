@@ -2,9 +2,7 @@
 it was raised with nobody waiting (a turn Atlas started itself), 10 for a command on the user's
 Mac or a card asking to use an app there; and the user's next
 message in
-that chat cancels it. An Atlas card on Approvals waits until the user presses one of its keys.
-Both are kept as why the card was dismissed (`store.card_expiries` with its wait,
-`store.card_cancellations`), apart from the words that tell the model."""
+that chat cancels it."""
 
 import sqlite3
 
@@ -32,9 +30,6 @@ INTERRUPTED = (
 
 
 def _waiting_in_chats(database: sqlite3.Connection, session_id: str | None) -> list[Card]:
-    """The held-action cards waiting for the user, in `session_id` (or any chat); never one an
-    Auto Review card holds, which goes with it, nor one a page's ask box raised, which lives on
-    Approvals."""
     waiting = waiting_in(database, in_family("held_action"), session_id=session_id)
     chats = sessions.in_chats(database, sorted({card.session_id for card in waiting}))
     return [
@@ -74,7 +69,6 @@ def _about_the_mac(card: Card) -> bool:
 
 
 def _waits(card: Card) -> float:
-    """How long `card` waits before it expires, in seconds."""
     return ON_THE_MAC_EXPIRES_AFTER if _about_the_mac(card) else EXPIRES_AFTER
 
 
@@ -85,7 +79,6 @@ def _out_of_time(database: sqlite3.Connection, card: Card, now: float) -> bool:
 
 
 def _nobody_waiting(database: sqlite3.Connection, card: Card) -> bool:
-    """Whether the card's turn is one Atlas started itself, with nobody waiting."""
     task = action_reviews.task_for(database, card.id)
     return task is not None and sessions.started_by_atlas(
         database, tasks.root(database, task).message_id

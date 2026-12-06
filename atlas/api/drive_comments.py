@@ -1,11 +1,6 @@
-"""The comments on a Google Doc, Sheet or Slides file, read with each change Atlas observes to it:
-the comments and replies written or changed since Atlas last read them (`new_comments`), or the
-file's open comments the first time, and the time of the newest comment on it (`comments_read_to`,
-Drive's clock), which joins the file's fingerprint so a comment that changes nothing else is still
-a change. The Decision model reads them as lines of who said what on which words, and whom they
-mention or assign. Reading them writes nothing; a list Drive refuses leaves the change as it was,
-and one Drive failed on has the change read again
-(docs/adr/2026-11-19-atlas-reads-a-documents-comments-with-its-changes.md)."""
+"""The comments on a Google Doc, Sheet or Slides file, read with each change Atlas observes.
+
+See docs/adr/2026-11-19-atlas-reads-a-documents-comments-with-its-changes.md."""
 
 import json
 import logging
@@ -22,10 +17,7 @@ from atlas.store import observations, own_addresses
 
 logger = logging.getLogger(__name__)
 
-# The files people comment on in Google's editors.
 _COMMENTED = (google_drive.GOOGLE_DOC, google_drive.GOOGLE_SHEET, google_drive.GOOGLE_SLIDES)
-# The most comments and replies kept, newest first; the most characters of one's words, and of the
-# document's words it is on or the comment a reply answers.
 _MOST_REMARKS = 10
 _MOST_CHARS = 500
 _MOST_QUOTED = 100
@@ -141,9 +133,6 @@ def headed(context: dict[str, object]) -> str | None:
 async def _listed(
     reach: Reach, file_id: str, since: str | None
 ) -> list[google_drive.Comment] | None:
-    """The file's comments changed since `since` ("" or None: all); None when Drive refuses to
-    list them, which is logged. Raises ProviderError when Drive failed or didn't answer, which may
-    pass: the change is then read again (ESO-286), where a refusal would only repeat."""
     try:
         return await reach.call(
             lambda token: google_drive.comments(reach.http, token, file_id, since=since or None)
@@ -158,16 +147,12 @@ async def _listed(
 
 
 def _refused(error: ProviderError) -> bool:
-    """Whether Drive refused the file's comments, as it will on every try (a 4xx), rather than
-    failing on its own side, being busy past Atlas's wait, or the sign-in needing attention."""
     if error.kind in ("not_allowed", "not_found"):
         return True
     return error.kind == "failed" and error.status is not None and error.status < 500
 
 
 def _new(reach: Reach, found: list[google_drive.Comment], since: str | None) -> NewComments | None:
-    """The comments and replies in `found` new since `since` ("": all of them), or the open ones
-    for None, the newest kept."""
     after = None if since is None else _at(since)
     shown = (
         [comment for comment in found if not comment.resolved]
@@ -191,8 +176,6 @@ def _new(reach: Reach, found: list[google_drive.Comment], since: str | None) -> 
 def _remarks(
     comment: google_drive.Comment, after: datetime | None, you: frozenset[str]
 ) -> list[tuple[str, Remark]]:
-    """The comment and its replies new after `after` (all for None), each with when it was
-    written; the comment as changed when nothing of it is new but it changed."""
 
     def remark(kind: RemarkKind, author: str, said: str, mentions: tuple[str, ...]) -> Remark:
         answers = kind not in ("comment", "change")
@@ -279,7 +262,6 @@ def _mime_type(current: dict[str, object]) -> object:
 
 
 def _file(context: dict[str, object]) -> dict[str, object]:
-    """The file's details a read of it kept (`google_current.snapshot`); none when it kept none."""
     resource = context.get("current_resource")
     file = cast(dict[str, object], resource).get("file") if isinstance(resource, dict) else None
     return cast(dict[str, object], file) if isinstance(file, dict) else {}

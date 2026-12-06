@@ -9,7 +9,7 @@ in order (method, host, path, query, JSON or form body, the token it carried).
     fake = FakeLink(clock)
     fake.add_user(MAYA)                                     # a Link user, their limits and cards
     returned = fake.returned(consent_url, MAYA)             # code and state
-    fake.allow(spend_request_id)                            # the rep taps Allow on their phone
+    fake.allow(spend_request_id)                            # the user taps Allow on their phone
     fake.deny(spend_request_id)
 
 Sign-in: the page at `AUTHORIZE_URL` takes Esoteria's publishable key as `key`, its `client_id`,
@@ -169,7 +169,7 @@ class FakeLink(httpx.AsyncBaseTransport):
         self.spend_requests[spend_request_id] = made
 
     def allow(self, spend_request_id: str) -> None:
-        """The rep taps Allow in Link."""
+        """The user taps Allow in Link."""
         self.spend_requests[spend_request_id].status = "approved"
 
     def deny(self, spend_request_id: str) -> None:

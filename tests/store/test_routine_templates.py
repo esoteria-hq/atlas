@@ -1,6 +1,4 @@
-"""Routines to start from: each says in front when its schedule runs and ends on who gets the
-result and what happens when nothing is new, the list says it in a line or two, and one Atlas
-also suggests goes by that suggestion's name."""
+"""Routines to start from."""
 
 import re
 
@@ -27,7 +25,6 @@ def test_each_template_says_in_front_when_its_schedule_runs() -> None:
 
 
 def test_a_template_atlas_also_suggests_goes_by_the_suggestions_name() -> None:
-    """A picked template is saved under its name, which holds the suggestion back."""
     suggested = {s.id: s.name for s in CATALOGUE}
 
     assert {t.id: t.name for t in TEMPLATES if t.id in suggested} == {

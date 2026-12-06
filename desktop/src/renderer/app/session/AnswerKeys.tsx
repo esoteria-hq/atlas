@@ -1,22 +1,17 @@
-// A finished answer's keys (old Atlas `.akeys`): Copy, the user's thumbs up or down on it, and Ask
-// it again, which asks the user's last question again in place of the answer. Beside each message
-// Atlas sent, they show while the user points at or tabs into it: Copy for that
-// message, and on the last one the thumbs and Ask it again. Under a reply from before SendToUser,
-// the newest answer's keys always show and an earlier one's while the user points at it.
+// A finished answer's keys (old Atlas `.akeys`): Copy, the user's thumbs, and Ask it again.
 import type { ReplyRating } from "../../../contract/generated";
 import { CopyKey } from "../../components/copy-key";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 
-/** Ask it again, offered on the last answer while there is a question to ask again. */
 export interface AskAgain {
   run: () => void;
   /** A run is going, or the session isn't ready. */
   disabled: boolean;
 }
 
-/** The rep's thumbs on an answer the engine has stored the question of. */
+/** The user's thumbs on an answer the engine has stored the question of. */
 export interface Rating {
   value: ReplyRating | null;
   /** Rate it, or take the rating off with null. */
@@ -37,7 +32,6 @@ export function AnswerKeys({
 }: {
   text: string;
   newest: boolean;
-  /** Beside a message Atlas sent, which shows them itself while pointed at. */
   beside?: boolean;
   rating: Rating | null;
   askAgain: AskAgain | null;
@@ -64,7 +58,6 @@ export function AnswerKeys({
               aria-label={thumb.label}
               aria-pressed={pressed}
               title={thumb.label}
-              // Pressing the one already pressed takes the rating off.
               onClick={() => rating.set(pressed ? null : thumb.rating)}
             >
               <Icon name={thumb.icon} size="xs" />

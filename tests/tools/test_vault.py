@@ -1,8 +1,5 @@
-"""The Vault's tools in a chat run, driven through the chat WebSocket with the scripted model: a
-contact saved, listed, updated and deleted; blank fields keep what is saved; logins and unknown
-ids refused; no Vault without its key; and memory sending a detail the Vault holds to the Vault
-instead, while a prospect's email or phone stays (docs/specs/2026-10-29-cloud-computer.md, The
-Vault)."""
+"""The Vault's tools in a chat run, driven through the chat WebSocket with the scripted model
+(docs/specs/2026-10-29-cloud-computer.md, The Vault)."""
 
 import asyncio
 import base64
@@ -146,7 +143,6 @@ def test_unknown_ids_logins_and_empty_contacts_are_refused(
 def test_without_its_key_atlas_offers_no_vault(
     monkeypatch: pytest.MonkeyPatch, fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A chat finds the Vault's tools in its <dynamic_tool_catalog>.
     fake_openai.reply("Hi.")
     rpc.submit(rpc.call("session.create")["session_id"], "Hello")
     assert "ListVaultEntries" in _catalog(fake_openai.requests[-1])
@@ -158,7 +154,6 @@ def test_without_its_key_atlas_offers_no_vault(
 
 
 def _catalog(request: Json) -> str:
-    """The <dynamic_tool_catalog> the chat's prompt lists its other tools in."""
     instructions = str(request["instructions"])
     return instructions[instructions.index("<dynamic_tool_catalog>") :]
 

@@ -1,11 +1,4 @@
-// Note five (A-KEYS-8 ruling 2; DESIGN-ROUND-START-TILES 10.6 line 2): code puts focus on a thing
-// that acts only when the window shows it. A come-back in a window the keyboard did not lead gives
-// back the scroll place and the tile he left as its list's tab stop, with focus on that list and
-// never on the tile; Tab or ArrowDown then lands on the tile he left, Home on the first. Led by the
-// keyboard: the tile itself. A row he left with no list of its own: the scroll place, focus on main.
-// This is the come-back with no key (a swipe, a crumb or Back pressed by pointer, 10.8 (a)); the
-// come-back made with a key is come-back-by-key.test.tsx. Note six's walking keys on the list are
-// roving-list-walking-keys.test.tsx.
+// Code puts focus on a thing that acts only when the window shows it.
 import { useStore } from "@nanostores/react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -69,8 +62,6 @@ const list = () => screen.getByRole("list", { name: "What Atlas does here" });
 let stopRings: () => void = () => undefined;
 afterEach(() => stopRings());
 
-/** Home, left on `name`, gone to Calendar and come back by Back. `keyboard`: the window was led by
- * the keyboard when he came back. */
 async function comeBack(name: string, keyboard: boolean) {
   stopRings = ringsFollowTab();
   const $nav = atom<NavState>(navInit("home"));

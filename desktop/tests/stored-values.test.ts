@@ -1,6 +1,4 @@
-// One writer per stored value (docs/adr/2026-11-09-one-writer-per-stored-value.md): each value the
-// desktop keeps across restarts has one owner in stored-values.json, which alone names its key; the
-// lint lets only owners touch the browser's storage, and each owner keeps only its listed keys.
+// One writer per stored value (docs/adr/2026-11-09-one-writer-per-stored-value.md).
 import { globSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import ts from "typescript";
@@ -43,8 +41,6 @@ function withoutComments(code: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 }
 
-/** The files whose code (not comments) names `value`'s key as a string's start, or as a whole
- * string when it is a single key. */
 function namers(value: Stored): string[] {
   const key = value.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`["'\`]${key}${value.prefix ? "" : "[\"'`]"}`);
@@ -54,17 +50,11 @@ function namers(value: Stored): string[] {
 }
 
 interface OwnerReading {
-  /** The keys it writes ("key*" for a family). */
   keys: string[];
-  /** Written keys the reading can't follow back to a string in the file. */
   unfollowed: string[];
-  /** Storage itself, anywhere but before a dot or after `typeof`: handed out to others. */
   handedOut: string[];
 }
 
-/** What each file writes to storage, read from its code: the first argument of every setItem,
- * removeItem, indexedDB.open and the owners' helper's `keep`, followed through the file's own
- * constants, helpers and their callers. */
 function readOwners(owners: string[]): Map<string, OwnerReading> {
   const program = ts.createProgram({
     rootNames: owners.map((owner) => join(DESKTOP, owner)),
@@ -161,7 +151,6 @@ function readOwners(owners: string[]): Map<string, OwnerReading> {
             ts.isIdentifier(callee.expression) &&
             STORAGES.has(callee.expression.text)
           );
-        // The owners' helper (src/renderer/store/kept.ts) writes the key its caller names.
         return (
           ts.isIdentifier(callee) &&
           callee.text === "keep" &&

@@ -33,9 +33,7 @@ type Method =
   | "model_key.leave_subscription"
   | "model_key.programs";
 
-/** What the check finds of the user's own Claude Code. */
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
-/** What the check finds of the user's own Codex. */
 type Codex = "signed-in" | "signed-out" | "api-key" | "missing";
 
 const NOT_INSTALLED =
@@ -116,11 +114,13 @@ export class FakeModelKey {
   /** The key kept, as the engine seals it (empty for a model server that asks none); null when none is. */
   saved: string | null = null;
   plan: ModelPlan | null = null;
+  /** What the check finds of the user's own Claude Code. */
   claude: ClaudeCode = "signed-in";
   /** The tokens from `claude setup-token` Claude takes. */
   readonly takesTokens = new Set<string>();
   /** The sign-in token kept, as the engine seals it; null when none is. */
   token: string | null = null;
+  /** What the check finds of the user's own Codex. */
   codex: Codex = "signed-in";
   /** What Settings says of the user's Codex when it isn't the version Atlas was proven with. */
   codexNote: string | null = null;

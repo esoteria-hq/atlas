@@ -1,6 +1,5 @@
 """`atlas model-ready`: the deploy's smoke check refuses a release whose configured model has no
-key on the server (live 2026-10-25: a deploy switched to DeepSeek without DEEPSEEK_API_KEY and
-every run failed for an hour and a half)."""
+key on the server."""
 
 import pytest
 import yaml

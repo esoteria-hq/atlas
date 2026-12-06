@@ -1,13 +1,10 @@
-// The Mac's own Contacts through the Helper: people found by name, number or email, each number as
-// the card writes it (the engine reads it in the user's region); names for the handles texts name;
-// refused, and asked for at switch-on only, while macOS keeps Atlas out.
+// The Mac's own Contacts through the Helper.
 import { describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import type { HelperRequest } from "../../src/main/helper/client";
 import type { HelperReply } from "../../src/main/helper/protocol";
 import { contactsAccess, macContacts, namesFor } from "../../src/main/mac-contacts/contacts";
 
-/** A Helper answering each command as `replies` says, and keeping what it was asked. */
 function helper(replies: Record<string, HelperReply>) {
   const asked: HelperRequest[] = [];
   return {

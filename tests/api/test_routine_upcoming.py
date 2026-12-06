@@ -1,6 +1,4 @@
-"""What runs in the next days, as Routines' Coming up shows it (`routine.upcoming`): each on
-routine's scheduled runs, each morning brief, and each pre-meeting brief by its meeting, at the time
-the brief loop would write it, grouped by the user's day."""
+"""What runs in the next days, as Routines' Coming up shows it (`routine.upcoming`)."""
 
 import threading
 import time

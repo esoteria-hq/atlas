@@ -1,10 +1,6 @@
-"""A shared Google document Atlas has read before reaches the Decision model as what changed since
-that read, with who changed it, so a typo fixed reads as one word changed rather than the whole
-document again; a document Atlas never read reaches it whole (ESO-242). Its comments new since
-Atlas last read them come with it, a comment that changes nothing else included, and its open
-comments the first time; a list of comments Drive refuses leaves the change as it was (ESO-243).
-A comment past Drive's first page of a hundred reaches it, and so does one whose list Drive failed
-on, once, when the change is read again (ESO-286)."""
+"""A shared Google document Atlas has read before reaches the Decision model as what changed
+since that read, with who changed it, so a typo fixed reads as one word changed rather than the
+whole document again; a document Atlas never read reaches it whole."""
 
 import json
 import time
@@ -73,9 +69,6 @@ def app_options(decision_model: FakeTypeSafe) -> dict[str, Any]:
 
 @dataclass
 class SharedDocument:
-    """Dana's proposal in the user's Drive, and Drive's change feed for it: `token` is the feed's
-    page Atlas reads next."""
-
     google: FakeGoogle
     account: str
     clock: MovableClock
@@ -126,7 +119,6 @@ class SharedDocument:
         self._list()
 
     def comment(self, comment: DriveComment) -> None:
-        """Someone comments on the document, its text, modifiedTime and version as they were."""
         found = self.google.drive(ME).find(DOCUMENT)
         assert found is not None
         found.comments.append(comment)
@@ -179,8 +171,6 @@ def document(
 
 
 def the_change(state: str) -> str:
-    """The change as the Decision model's state gives it, without the open items, rules and
-    standing checks after it."""
     return state.split("\n\nThe user's open items:")[0]
 
 
@@ -310,7 +300,6 @@ def test_a_change_reaches_the_decision_model_as_it_was_when_drive_wont_list_its_
 
 
 def older_comments(count: int) -> list[DriveComment]:
-    """`count` open comments written the day before Dana's, oldest first."""
     return [
         DriveComment(
             f"old{at}",

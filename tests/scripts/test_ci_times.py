@@ -51,7 +51,6 @@ def test_a_rerun_job_created_after_it_started_is_not_split() -> None:
 
 
 def test_blacksmith_bills_each_job_by_the_started_minute_times_its_vcpus() -> None:
-    # 48 seconds on 8 vCPUs is one started minute: 8 vCPU-minutes.
     assert billed_vcpu_minutes(_job()) == 8
     assert billed_vcpu_minutes(_job(vcpus=2) | {"completed_at": "2026-11-21T10:01:08Z"}) == 4
 

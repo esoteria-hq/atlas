@@ -1,5 +1,4 @@
-// A hosted MCP connection's name, tool refresh and removal; its tools' toggles and levels are its
-// action rows (`ConnectorActions`), saved one at a time. Only removal closes its Manage panel.
+// A hosted MCP connection's name, tool refresh and removal.
 import { answerOf } from "../../api";
 import { useState } from "react";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";

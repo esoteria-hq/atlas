@@ -58,8 +58,6 @@ async def collect(original: Reach) -> None:
                 "The Slack startup coverage changed.",
             )
             if reach is None:
-                # This conversation's coverage changed (the user left it, the binding moved on):
-                # the others are still read.
                 logger.info("Slack catch-up passed over %s: its coverage changed", channel)
                 continue
             try:
@@ -257,13 +255,10 @@ def _receive(
 
 
 def covered(database: sqlite3.Connection, observation: observations.Observation) -> bool:
-    """Whether a Slack event's change already had its look: a change the startup pass (any pass)
-    kept for the same conversation started a Wake-up after the event happened (`event_ts`), and
-    that Wake-up read the conversation and didn't fail or stop. Slack retries a delivery that
-    failed during a restart; the retry is still kept (its words, author and time, for routine
-    filters, `observations.replied_since` and `atlas trace why`) but starts no second Wake-up. A
-    pass's change closed before any look (the Decision model leaving it asleep, a fence) or a look
-    that failed covers nothing, so the event wakes Atlas as any other."""
+    """Whether a Slack event's change already had its look: a change the startup pass kept for the
+    same conversation started a Wake-up after the event happened, and that Wake-up read the
+    conversation and didn't fail or stop. Slack retries a delivery that failed during a restart;
+    the retry is kept but starts no second Wake-up."""
     happened = observation.context.get("event_ts")
     if observation.source != "slack.thread" or not isinstance(happened, str):
         return False
@@ -311,8 +306,6 @@ def remember(
 
 
 def _first_read(reach: Reach, bound: slack_events.Binding, channel: str, *, baseline: bool) -> None:
-    """The conversation's first read (`baseline`) takes what is there as already known: said
-    once."""
     if not baseline:
         return
     passed_over.first_read(

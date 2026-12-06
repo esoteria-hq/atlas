@@ -1,6 +1,5 @@
-/* The markdown face on the sheet (old Atlas styles/pill.css's .sheet-md, ADR-1065): values from
-   capsule-tokens.css, since the capsule window loads no theme. Blocks carry their own spacing, so
-   the face is not pre-wrap: that would double every block's newline. Keep comments ASCII. */
+/* The markdown face on the sheet; not pre-wrap, which would double every block's newline.
+   Keep comments ASCII. */
 .sheet .sheet-md {
   white-space: normal;
 }
@@ -66,7 +65,6 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
   background: rgba(18, 17, 23, 0.06);
-  /* The keycaps' radius (P41). */
   border-radius: 5px;
   padding: 0 4px;
 }
@@ -111,7 +109,6 @@
   margin: 10px 0;
 }
 
-/* A table cut at six rows says how many more (P23), under it in 12px muted. */
 .sheet-table-more {
   caption-side: bottom;
   text-align: left;

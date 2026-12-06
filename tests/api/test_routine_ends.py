@@ -1,5 +1,5 @@
 """A goal Atlas saved ends with its deadline, its stuck card becoming the result saying so, and a
-routine the user saved ends at its end date (`.scratch/card-system/spec.md` decision 1)."""
+routine the user saved ends at its end date."""
 
 import time
 from contextlib import closing

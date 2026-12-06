@@ -7,7 +7,6 @@ import { openMainWindow, railTo, signIn } from "./open-main-window";
 
 afterEach(() => vi.useRealTimers());
 
-/** Let `ms` pass on the fake clock, and what it set off land. */
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 it("New routine waits through a reconnect and reads the sentence once Atlas is back", async () => {

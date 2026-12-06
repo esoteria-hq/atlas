@@ -1,8 +1,5 @@
 """A Comeback's approval card that nobody answers expires as the card of any turn Atlas started
-itself does: after 30 minutes it is dismissed, saying it expired before anyone answered; a typed
-turn's card waits as long as the user needs
-(`test_chat_approval_cards.test_a_card_in_the_users_own_turn_waits_as_long_as_they_need`)
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+itself does (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from typing import Any
 

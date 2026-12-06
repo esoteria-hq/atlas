@@ -1,11 +1,4 @@
-""" "Add rule?" cards from chat (.scratch/approvals-auto-review/issues/06): when the user says a
-lasting rule, Atlas's `ProposeRuleChange` shows a click-only card (`rule.change`) with the exact
-sentence and its list; nothing is saved until the user presses it, and then the rule is in
-Settings → Auto-review, saved from chat. The card is the whole ask: the turn ends
-on it with nothing said of it, and the user's press (Add rule or Not now) wakes Atlas in the chat
-to confirm in a line. Update and Remove name a rule the user already has; a spoken approve never
-decides one, and only chat and Compose offer the tool. A list holds 20 rules at most: a full list
-gets no card, and neither Settings nor a click adds a 21st."""
+""" "Add rule?" cards from chat."""
 
 import json
 from contextlib import closing
@@ -31,9 +24,6 @@ NOW = 1_791_558_000.0
 def propose(
     fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json, said: str, *, carded: bool = True
 ) -> tuple[Json, Json]:
-    """A chat run in which the user says `said` and the model calls ProposeRuleChange once: what the
-    call gave the model, and the card it made (empty when it made none). A call that made one
-    ends the turn there (`carded`); one that didn't carries it on to an answer in words."""
     rpc.settle_review_turns()
     fake_openai.reply(ToolCall("ProposeRuleChange", arguments, call_id="call-rule"))
     if not carded:
@@ -45,8 +35,6 @@ def propose(
 
 
 def _output() -> Json:
-    """What the ProposeRuleChange call gave back, as its step kept it: a call that made a card
-    ended the turn, so no later request carries it to the model."""
     with closing(connect()) as database:
         (output,) = database.execute(
             "SELECT output FROM task_steps WHERE call_id = 'call-rule' ORDER BY rowid DESC LIMIT 1"
@@ -55,8 +43,6 @@ def _output() -> Json:
 
 
 def press(fake_openai: FakeOpenAI, rpc: Rpc, card: Json, decision: str) -> Json:
-    """The user's click on the card, and its settled card; the wake it starts in the chat takes
-    a one-line reply, sent through SendToUser as the wake asks."""
     fake_openai.reply(
         ToolCall("SendToUser", {"content": "Done, that's your rule now.", "end_turn": True})
     )
@@ -91,7 +77,6 @@ def test_a_lasting_rule_shows_an_add_rule_card_with_its_sentence_and_list(
         "kind": "allow_automatically",
         "before": None,
     }
-    # Nothing is saved until the click.
     assert rpc.call("auto_review.read")["allow_automatically"] == []
 
 
@@ -126,8 +111,6 @@ def test_the_card_is_the_whole_ask_so_the_turn_ends_on_it_with_nothing_said_of_i
         "From now on send my follow-ups without asking",
     )
 
-    # One model call, the one that made the card: no words follow it ("send no message
-    # describing the card"), and the model is told so.
     assert len(fake_openai.requests) == asked + 1
     history = rpc.call("session.history", {"session_id": card["session_id"]})["messages"]
     [said] = [m for m in history if m["role"] == "atlas"]
@@ -225,7 +208,6 @@ def test_stopping_a_rule_offers_remove_for_it_and_the_click_removes_it(
     settled = press(fake_openai, rpc, card, "approve")
     assert settled["status"] == "sent"
     assert rpc.call("auto_review.read")["allow_automatically"] == []
-    # The user sees the button they pressed gone through, the engine's yes word, never Saved.
     assert settled["outcome"]["word"] == "Removed rule"
 
 
@@ -263,9 +245,6 @@ def test_an_update_card_shows_the_rule_before_and_after_and_the_click_changes_it
 def test_an_edit_in_settings_into_another_rules_words_in_other_capitals_leaves_that_rule(
     rpc: Rpc,
 ) -> None:
-    """Rules match whatever their capitals, as adding one does: an edit into the words of a rule
-    the list holds leaves that rule, not a twin the user would remove twice. Sent again under
-    its request key, the edit is answered the same."""
     kept = rpc.call("auto_review.add_rule", {"text": FOLLOW_UPS, "kind": "allow_automatically"})
     edited = kept_rule(CLIENTS, "allow_automatically")
     edit = {
@@ -387,7 +366,6 @@ def test_compose_offers_the_tool_up_front() -> None:
 def test_a_chat_finds_the_tool_in_its_catalog_and_calls_it_through_call_dynamic_tool(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A chat sends only its 21 always-sent tools; the rest are in its catalog.
     assert "ProposeRuleChange" in tools_in("chat")
     assert "ProposeRuleChange" not in defined("chat")
     rpc.settle_review_turns()
@@ -411,7 +389,6 @@ def test_a_chat_finds_the_tool_in_its_catalog_and_calls_it_through_call_dynamic_
     "toolset", ["routine", "proactive", "wake_up", "round", "child", "first_discovery", "brief"]
 )
 def test_runs_atlas_starts_itself_never_offer_it(toolset: str) -> None:
-    # A rule comes only from the user's own words.
     assert "ProposeRuleChange" not in tools_in(toolset)
 
 

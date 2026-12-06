@@ -27,7 +27,6 @@ import {
 
 const ON = (id: string, shelf: string) => connector(id, id, shelf);
 
-/** Reads that feed every shelf `areaId` can draw today. */
 function fullReads(areaId: AreaId): BoardReads {
   const chat = `chat-${areaId}`;
   const here = { area: areaId };
@@ -157,7 +156,6 @@ describe("useBoardHolds (A-R23)", () => {
   });
 
   it("is false for a tile only another area draws", () => {
-    // A campaign is Sales' alone; Marketing has no campaign shelf.
     expect(boardHolds(emptyReads("marketing", { campaigns: [campaign("c1")] }))).toBe(false);
   });
 });

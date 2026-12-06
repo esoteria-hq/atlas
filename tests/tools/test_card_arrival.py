@@ -1,8 +1,5 @@
-"""A card arrives quietly only in work Atlas started itself (.scratch/proactivity-lessons/spec.md,
-How Atlas reads the lessons), only when a lesson to bring less that hasn't lapsed or the user's
-Quiet level gives it a reason, and never for work about a buyer, money, a deadline or something
-the user asked Atlas to watch; the rows of tests/api/proactive_cases_notices_limits.py drive a
-quiet card through a Wake-up."""
+"""A card arrives quietly only in work Atlas started itself, only with a reason, and never for
+work about a buyer, money, a deadline or something watched."""
 
 import json
 import sqlite3
@@ -74,8 +71,6 @@ def _bring_less_ci_mail(checked: datetime) -> None:
 def test_quiet_with_no_lesson_and_the_balanced_level_is_refused(
     in_memory: sqlite3.Connection,
 ) -> None:
-    """Live 2026-11-19: with the lesson taken back and the user's Preference asking for podcast
-    invitations, a Wake-up still brought one quietly, reasoning from past behaviour."""
     said = card_arrival.read({"quiet": "Left the last five alone."}, _atlas_own(in_memory))
 
     assert said == card_arrival.NO_REASON
@@ -106,7 +101,6 @@ def test_a_lapsed_bring_less_line_is_no_reason_to_be_quiet(in_memory: sqlite3.Co
 
 
 def _read_quiet(database: sqlite3.Connection, task_id: str) -> card_arrival.Arrival | str | None:
-    """What a card tool's call saying quiet gets in the Wake-up `task_id`."""
     task = tasks.find(database, task_id)
     assert task is not None
     context = ToolContext(
@@ -121,13 +115,10 @@ def _read_quiet(database: sqlite3.Connection, task_id: str) -> card_arrival.Arri
 
 
 def _refused(said: card_arrival.Arrival | str | None, why: str) -> bool:
-    """Whether quiet was refused, the refusal saying the work is `why`."""
     return isinstance(said, str) and why in said and "arrives as usual" in said
 
 
 def test_quiet_on_a_buyers_email_is_refused_under_a_lesson_about_another_kind() -> None:
-    """A lesson never applies to a buyer, money, a deadline or something the user asked Atlas to
-    watch (.scratch/proactivity-lessons/spec.md), whatever lesson the run cites."""
     _bring_less_ci_mail(records.AT)
     buyer, money, marginal = (records.wake_up(thread) for thread in ("dana-1", "inv-1", "pod-1"))
     bounds.scored(buyer, {"buyer": 0.9, "money": 0.1})
@@ -143,7 +134,6 @@ def test_quiet_on_a_buyers_email_is_refused_under_a_lesson_about_another_kind() 
 
 
 def test_quiet_at_the_quiet_level_on_an_item_with_a_deadline_or_one_watched_is_refused() -> None:
-    """The Quiet level still rings for what clearly needs the user."""
     bringing.save_level("quiet")
     due, watched = records.wake_up("due-1"), records.wake_up("watch-1")
     bounds.on_item(due, by=due, deadline=records.NOW + records.DAY)
@@ -160,9 +150,6 @@ def test_quiet_at_the_quiet_level_on_an_item_with_a_deadline_or_one_watched_is_r
 
 
 def test_the_words_quiet_rests_on_ring_for_any_deadline_as_its_refusal_does() -> None:
-    """Quiet is refused on an Open item with any deadline (`lesson_bounds`), a week out as much as
-    today, so the words a run reads on when a card may come quietly say so, never "a deadline
-    within a day" (the Quiet level) or "a deadline today" (the reading, the quiet field)."""
     bringing.save_level("quiet")
     due = records.wake_up("due-1")
     bounds.on_item(due, by=due, deadline=records.NOW + 7 * records.DAY)

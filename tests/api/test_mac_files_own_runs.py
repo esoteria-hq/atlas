@@ -1,10 +1,5 @@
 """Work Atlas starts on its own reads only the folders the user leaves on for Files, as Manage
-Files promises ("any file on this Mac when you ask, and on its own the folders you leave on"):
-ListComputerFolder, Read and SearchComputerFiles in such a run first ask the Mac whether the
-path is in
-that reach, and refuse what isn't, with nothing listed or read; a run the user asked for still
-reaches the whole Mac. What such a run saves to memory from the user's own file is heard in their
-files, never said by someone else."""
+Files promises ("any file on this Mac when you ask, and on its own the folders you leave on")."""
 
 import base64
 import hashlib
@@ -33,7 +28,6 @@ type Json = dict[str, Any]
 
 
 def _atlas_s_own_routine(rpc: Rpc) -> str:
-    """A routine Atlas made itself (a Wake-up's follow-up), so its runs are Atlas's own work."""
     routine_id: str = rpc.call(
         "routine.save",
         {
@@ -206,8 +200,6 @@ def test_a_refusal_in_atlas_s_own_run_names_only_the_folders_open_to_it(
 async def test_atlas_s_own_run_reads_documents_mounted_outside_the_home_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Docker's image mounts the user's documents at /documents, outside the home folder (/data),
-    # and the engine's own Device names them as they are, not from ~.
     mounted = tmp_path / "documents"
     (mounted / "Acme").mkdir(parents=True)
     (mounted / "Acme" / "brief.md").write_text("Acme renews in March")

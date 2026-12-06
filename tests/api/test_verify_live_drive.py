@@ -1,7 +1,4 @@
-"""The live fixture's shared document (`live_drive`): Drive's first read after `doc-watch` only
-learns where its change feed stands; `doc-comment` reaches Atlas as one Drive change holding Dana's
-comment and the document's text as it was, and `doc-typo` and `doc-ask-in-text` each as one holding
-the document as it now reads, through Atlas's own Drive observer."""
+"""The live fixture's shared document (`live_drive`)."""
 
 import importlib
 import json

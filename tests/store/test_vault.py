@@ -1,6 +1,5 @@
-"""The Vault's sealing (`store.vault`): an entry it can't open is set apart as unreadable while the
-rest keep working; a key that doesn't open the Vault refuses every save rather than splitting it
-between two keys; and an entry copied into another profile's Vault never opens there."""
+"""The Vault's sealing (`store.vault`): an entry it can't open is set apart, and a wrong key
+refuses every save."""
 
 import base64
 import shutil
@@ -105,7 +104,6 @@ def test_an_empty_vault_takes_a_new_key(
 def test_only_a_key_that_opens_the_vault_leaves_its_entries_readable(
     database: sqlite3.Connection,
 ) -> None:
-    # `set-key` refuses an ATLAS_VAULT_KEY that would lock a Vault, and lets the right key back.
     assert vault.opens(OTHER_KEY, database) is True
     vault.save_contact(database, HOME, now=NOW)
 
@@ -136,8 +134,6 @@ def test_a_claude_sign_in_token_alone_keeps_the_vaults_key(database: sqlite3.Con
 def test_whether_the_vault_is_available_is_answered_while_the_engine_holds_the_write_lock(
     database: sqlite3.Connection,
 ) -> None:
-    # The engine asks while it freezes a chat's prompt inside a transaction: a check that waited
-    # for the write lock held each prompt five seconds per Vault tool (2026-10-30).
     database.execute("BEGIN IMMEDIATE")
     started = time.monotonic()
 
@@ -161,7 +157,6 @@ def test_an_entry_copied_into_another_profiles_vault_doesnt_open_there(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every profile on the server shares ATLAS_VAULT_KEY, so each Vault seals under its own."""
     acme = vault.save_login(database, ACME, now=NOW)
     row = database.execute(
         "SELECT id,kind,sealed,created_at,updated_at FROM vault_entries"
@@ -229,7 +224,6 @@ def test_a_typed_password_left_a_day_is_never_used(database: sqlite3.Connection)
 
 
 def _read_back(password: str) -> str:
-    """What Atlas reads of a page echoing `password`."""
     return redact(f"Welcome back! Your password {password} was changed.")
 
 

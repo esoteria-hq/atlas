@@ -1,7 +1,4 @@
-// What the user was shown and picked of a page's suggestions, reported to Atlas
-// (suggestion.shown, suggestion.picked; .scratch/personal-suggestions/spec.md, decision 8): a
-// page's chips once a visit, never while it has none or for a chip already asked; a pick by click
-// and by voice, by where it was shown; and a report that fails changes nothing on the page.
+// What the user was shown and picked of a page's suggestions, reported to Atlas.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PageSuggestion } from "../../src/contract/generated";
@@ -90,7 +87,6 @@ it("reports a page's chips once a visit, by the page's subject, and a click as a
     page: ON_DANA,
     text: NUDGE.ask,
   });
-  // The chip asked is hidden; what is left was reported already, so nothing is reported again.
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: `“${NUDGE.label}”` })).toBeNull(),
   );
@@ -98,8 +94,6 @@ it("reports a page's chips once a visit, by the page's subject, and a click as a
   expect(engine.requests.filter((r) => r.method === "suggestion.shown")).toHaveLength(1);
 });
 
-// ESO-484: a Rolodex page's Say line came 1.2 s after the page at every launch (Arjun Kapoor's page,
-// run 2026-11-25-14-22-47-35): the suggestions weren't kept, and were asked only after the stay.
 it("opens the next window's Say line with what was suggested last, before Atlas answers, reported once", async () => {
   const shelf = memoryShelf();
   await openDana(engineWithDana([NUDGE]), shelf);
@@ -111,7 +105,6 @@ it("opens the next window's Say line with what was suggested last, before Atlas 
 
   const silent = engineWithDana([]);
   silent.handlers["page.suggest"] = () => undefined;
-  // The next window comes back on the page the last one was on.
   await openMainWindow({ engine: silent, pageCopy: shelf, served: { meetings: "engine" } });
   await screen.findByRole("heading", { level: 1, name: "Dana Kim" });
 
@@ -135,8 +128,6 @@ it("shows what was suggested last for a page whose words changed, until Atlas an
   expect(screen.getByRole("button", { name: `“${NUDGE.label}”` })).toBeInTheDocument();
 });
 
-// ESO-484: after a relaunch the Say line drew from the copy, then went at 1.16 s when Atlas's fresh
-// read of the page's suggestions failed (run 2026-11-25-15-45-56-35).
 it("keeps what was suggested last for a page when Atlas fails to suggest again", async () => {
   const engine = engineWithDana([NUDGE]);
   await openDana(engine);
@@ -213,7 +204,6 @@ const DOCS: FakeDocument[] = [
   },
 ];
 
-/** Reports kept as a list page's line makes them. */
 function reported() {
   const shown: { place: unknown; labels: readonly string[] }[] = [];
   const picked: { place: unknown; chip: AskChip; how: string }[] = [];
@@ -248,7 +238,6 @@ it("a list's line reports its chips once a visit, by the list's kind and title, 
   await user.click(line());
   await user.click(await chip("What is new?"));
 
-  // The line's example at rest, then the box's chips once it opens; opening it again adds none.
   expect(reports.shown).toEqual([
     { place: { kind: "documents list", id: "Documents" }, labels: ["What is new?"] },
     { place: { kind: "documents list", id: "Documents" }, labels: ["What is new?"] },

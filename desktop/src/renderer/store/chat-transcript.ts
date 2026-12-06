@@ -1,7 +1,6 @@
-// The chat store's transcript: the shape of what the rep sees in the open session (their messages,
-// Atlas's replies and each reply's parts) and every change the rest of the store makes to it. In a
-// chat, a reply's parts are the messages Atlas sent (SendToUser), its cards and the user's
-// corrections (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+// The chat store's transcript: what the user sees in the open session, and every change made to it.
+// A reply's parts are Atlas's messages, its cards and the user's corrections
+// (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { atom } from "nanostores";
 import type {
   ApprovalCard,
@@ -31,9 +30,8 @@ export interface RepMessage {
   messageId: number | null;
   /** Compression summarized it: Atlas no longer reads it and it can't be edited. */
   compacted: boolean;
-  /** When the rep sent it, in ms since the epoch. */
+  /** When the user sent it, in ms since the epoch. */
   sentAt: number;
-  /** The files sent with it. */
   files: MessageFile[];
   /** The one emoji Atlas reacted to it with (ReactToMessage), a pill on it; none when null. */
   reaction?: string | null;
@@ -66,11 +64,9 @@ export interface ToolStep {
   infoCards: InfoCard[];
 }
 
-/** A message Atlas sent the user (`message.sent`): its Markdown words with any images below them,
- * or a file sent alone. `callId` is the SendToUser call that sent it; null for the words a run
- * ended on unsent, which the engine sent for it. `voiceMemo`: its words are a voice memo the user
- * plays (`VoiceMemoBubble`). `codingJobs`: the coding jobs it lists, each one's card under its
- * words unless a later message lists the job too (`jobCardsUnderLatest`). */
+/**
+ * A message Atlas sent the user: its Markdown words with any images, or a file sent alone. `callId`
+ * is null for the words a run ended on unsent, which the engine sent for it. */
 export interface SentMessage {
   kind: "message";
   callId: string | null;
@@ -83,7 +79,7 @@ export interface SentMessage {
   codingJobs: string[];
 }
 
-/** A message the rep sent while Atlas worked on the reply, where the run took it in. */
+/** A message the user sent while Atlas worked on the reply, where the run took it in. */
 export interface Correction {
   files?: MessageFile[];
   kind: "correction";
@@ -99,13 +95,13 @@ export interface Correction {
   problem: { kind: "refused" | "unsent" | "uncertain"; message: string } | null;
 }
 
-/** Something Atlas wants to do that waits for the rep's yes, as the engine says it stands. */
+/** Something Atlas wants to do that waits for the user's yes, as the engine says it stands. */
 export interface CardPart {
   kind: "approval";
   card: ApprovalCard;
-  /** The rep's decision is on its way to the engine. */
+  /** The user's decision is on its way to the engine. */
   deciding: boolean;
-  /** Why the rep's last decision didn't go through, in words for the rep; else null. */
+  /** Why the user's last decision didn't go through, in words for them; else null. */
   problem: string | null;
   /** The decision needs this computer's passkey: enroll it, then retry the same decision. */
   addPasskey?: { decision: ApprovalDecision; edits: ApprovalEdits | undefined } | null;
@@ -130,16 +126,20 @@ export interface ReplyScreenRequest {
 export type ReplyPart =
   ReplyText | ToolStep | Correction | CardPart | SentMessage | ReplyInfoCards | ReplyScreenRequest;
 
-/** Atlas's answer from one run; `streaming` until the run ends, `interrupted` if the rep stopped
- * it there. */
+/**
+ * Atlas's answer from one run; `streaming` until the run ends, `interrupted` if the user stopped
+ * it.
+ */
 export interface Reply {
   id: string;
   role: "atlas";
-  /** What Atlas wrote, the tool steps it took and the rep's corrections, in the order they
-   * happened. */
+  /**
+   * What Atlas wrote, the tool steps it took and the user's corrections, in the order they
+   * happened.
+   */
   parts: ReplyPart[];
   status: "streaming" | RunStatus;
-  /** What went wrong, in words for the rep; set only when status is error. */
+  /** What went wrong, in words for the user; set only when status is error. */
   error: string | null;
   /** It failed or waits on the user's own AI (`your_key`): what Settings › Model offers carries
    * it on, so its ending line names that and opens the page. Live only. */
@@ -158,7 +158,7 @@ export interface Reply {
   /** When the run last wrote, took a step or took in the user's words, in milliseconds on this
    * computer's clock: what Atlas has been thinking since. */
   changedAt: number;
-  /** The rep's thumbs on it; null when they gave none. */
+  /** The user's thumbs on it; null when they gave none. */
   rating: ReplyRating | null;
   /** Its tool calls it shows no step for, by id: where a Connect card or Secure Form one of them
    * asked for sits. */
@@ -184,12 +184,14 @@ export type TranscriptMessage = RepMessage | Reply;
 
 export interface ChatState {
   connection: ConnectionState;
-  /** Null until the rep's first message opens a session on the engine, or a stored one is opened. */
+  /**
+   * Null until the user's first message opens a session on the engine, or a stored one is opened.
+   */
   sessionId: string | null;
   /** A reply streaming in it is the run going: what the user sends is a correction to it, and
    * nothing can be edited. Whether Atlas is at work is the chat's turn (`turns.ts`). */
   messages: TranscriptMessage[];
-  /** The open session's history is loading: the rep can't send until it lands. */
+  /** The open session's history is loading: the user can't send until it lands. */
   opening: boolean;
   /** Earlier messages of the open session not loaded yet: `before` for the page ahead, or null. */
   older: number | null;
@@ -208,7 +210,7 @@ export interface StartedFrom {
   starter: string | null;
 }
 
-/** The rep's words for each way a reply, or opening a session, can fail. */
+/** What the user reads for each way a reply, or opening a session, can fail. */
 export const ERRORS = {
   runFailed: (why: string | null) => `Atlas couldn't finish this reply. ${why ?? ""}`.trim(),
   heldOnModel: "Atlas will answer this once its model is back.",
@@ -238,8 +240,8 @@ export function jobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMe
   return drawn;
 }
 
-// The chat's scroll follows a new array of messages, and React's compiler can't keep a value
-// passed to a hook, so a fresh array on every redraw moved the chat under the user's pointer.
+// React's compiler can't keep a value passed to a hook, so the same transcript must be the same
+// array.
 const drawnTranscripts = new WeakMap<TranscriptMessage[], TranscriptMessage[]>();
 
 function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {
@@ -259,7 +261,6 @@ function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessa
   });
 }
 
-/** Whether a reply among `messages` is still streaming in. */
 export const aReplyStreams = (messages: readonly TranscriptMessage[]): boolean =>
   messages.some(isStreaming);
 
@@ -283,7 +284,6 @@ export function createTranscript(connection: ConnectionState) {
   let ids = 0;
   const nextId = () => `m${++ids}`;
 
-  /** Changes the reply still streaming, if any; an ended reply never changes again. */
   const updateReply = (change: (reply: Reply) => Partial<Reply>) =>
     update(({ messages }) => ({
       messages: messages.map((message) =>
@@ -349,13 +349,12 @@ export function createTranscript(connection: ConnectionState) {
       update(({ messages }) => ({
         messages: [...messages, { ...newReply(), status: "error", error }],
       })),
-    /** Compression is done: the rep's messages stored up to `through` can no longer be edited. */
+    /** Compression is done: the user's messages stored up to `through` can no longer be edited. */
     markCompacted: (through: number) =>
       update(({ messages }) => ({ messages: messages.map(compactedThrough(through)) })),
-    /** Changes the correction with this id, in whichever reply it sits. */
     updateCorrection: (id: string, change: Partial<Correction>) =>
       update(({ messages }) => ({ messages: messages.map(withCorrectionChanged(id, change)) })),
-    /** Gives the reply with this id the rep's rating, or takes it off. */
+    /** Gives the reply with this id the user's rating, or takes it off. */
     rateReply: (id: string, rating: ReplyRating | null) =>
       update(({ messages }) => ({
         messages: messages.map((message) =>
@@ -365,7 +364,6 @@ export function createTranscript(connection: ConnectionState) {
     /** Atlas's reaction on the user's message stored as `messageId` is now `emoji` (null: off). */
     react: (messageId: number, emoji: string | null) =>
       update(({ messages }) => ({ messages: messages.map(withReaction(messageId, emoji)) })),
-    /** Changes the approval card with this id, in whichever reply it sits. */
     updateCard: (id: string, change: Partial<CardPart>) =>
       update(({ messages }) => ({ messages: messages.map(withCardChanged(id, change)) })),
   };
@@ -394,8 +392,6 @@ const withCardChanged =
         }
       : message;
 
-/** The user's message stored as `messageId`, on its own or sent while Atlas worked, with Atlas's
- * reaction `emoji` (null: none). */
 const withReaction =
   (messageId: number, emoji: string | null) =>
   (message: TranscriptMessage): TranscriptMessage => {

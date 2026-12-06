@@ -1,7 +1,5 @@
 """What Atlas knows shows memory to the user as "you" while it stays stored about "the user", as
-the model reads it (.scratch/verification-2026-11-03/spec.md, decision 7): every line carries the
-words the page shows beside the stored words that name it, and an edit to a line shown as "you"
-is stored about the user again."""
+the model reads it."""
 
 import time
 from contextlib import closing
@@ -74,7 +72,6 @@ def test_every_section_shows_its_lines_as_you_and_names_them_as_stored(
             "your old clients",
         ),
     ]
-    # The model reads the files as they were.
     assert (text_on_disk(isolated_home, "USER.md"), text_on_disk(isolated_home, "MEMORY.md")) == (
         stored
     )
@@ -176,7 +173,6 @@ def test_the_shown_words_saved_unchanged_correct_nothing(rpc: Rpc, isolated_home
 def test_a_line_the_user_adds_or_one_never_shown_as_you_keeps_their_words(
     rpc: Rpc, isolated_home: Path
 ) -> None:
-    """There "you" is Atlas, as in anything the user tells Atlas."""
     write_entries(isolated_home, "USER.md", "Lives in Pune.")
 
     rpc.call("memory.add_line", {"file": "preferences", "text": "You should cc my manager."})

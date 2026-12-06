@@ -57,12 +57,12 @@ Prospect lists and the research Clay runs on them. Moved from `atlas/tools/AGENT
   Each run is started once: a start whose answer was lost, or that Clay failed on its side (a
   5xx), or a restart during it, is `unknown`, a start Clay refuses `refused` in its words (a 404 as
   `clay.FUNCTION_NOT_FOUND`), and no later run is started after either (`not_run`). Then every
-  `clay.poll_every` (`Providers.wait`, so the test clock moves and nothing sleeps; longer when
+  Clay's `poll_every` (`Providers.wait`, so the test clock moves and nothing sleeps; longer when
   Clay's Retry-After asks more than Reach waits itself) each running run's results are read
   (`GET /routines/run/{id}/results?limit=100`, every page): `complete` writes each company's
   `answer`, `why` and `source` on all its rows, a `failed` company stays unanswered with Clay's
   message in the outcome; a status Atlas doesn't know, a refusal reading it, or a run past
-  `clay.give_up_after` (from its start, across restarts) is `unknown`. Busy or failing reads are
+  Clay's `give_up_after` (from its start, across restarts) is `unknown`. Busy or failing reads are
   tried at the next check. The outcome counts companies answered, failed (Clay's first message),
   not run and not known, with "about" the balance's drop (before the first run, after the last)
   and the balance after; any unknown run ends the card `unknown` ("Check the function's runs in

@@ -1,5 +1,4 @@
-// The release notes check: a version bumped, or built for a release, has notes the app can show,
-// or the empty file an urgent fix commits; the check says how to write them.
+// The release notes check: a bumped version has notes the app can show.
 import { describe, expect, it } from "vitest";
 import { notesProblem } from "../scripts/check-release-notes";
 

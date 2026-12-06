@@ -1,6 +1,5 @@
-// A card returned to waiting after its connection turned its send back (V17;
-// FIX-SPEC-QUEUE Q3, Q-R8 to Q-R10): it comes up as a reminder that it didn't go, and asks for the
-// yes again with "{Yes} now". The engine marks it `failed_before` (atlas/store/returned_cards.py).
+// A card returned to waiting after its connection turned its send back: a reminder, and "{Yes}
+// now".
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard, McpConnectionView } from "../../src/contract/generated";
@@ -53,11 +52,9 @@ const POST: ApprovalCard = {
   },
 };
 
-/** V18's mark, as the engine will send it: the connection whose loss failed the yes. */
 const marked = <T extends ApprovalCard>(card: T, connectionId: string): T =>
   ({ ...card, failed_before: { at: Date.now() / 1000 - 600, connection_id: connectionId } }) as T;
 
-/** A card whose engine says its failed yes in `notWent`, the way `outcome.yes` carries it. */
 const sayingNotWent = (card: ApprovalCard, notWent: string): ApprovalCard => {
   const outcome = olderEngineOutcome(card);
   return { ...card, outcome: { ...outcome, yes: { ...outcome.yes, not_went: notWent } } };
@@ -136,8 +133,6 @@ describe("the reminder's words (Q-R8)", () => {
     expect(failedBeforeWords(POST, apps, { readAt })).toBeNull();
   });
 
-  // V18, driven: the card's update reaches the window before the window's next read of its
-  // connections, which still lists Slack connected from before the send.
   it("says only the first sentence from connections read before the card came back", () => {
     const card = marked(sayingNotWent(POST, "Didn't post"), "c-slack");
     const before = (card.failed_before?.at ?? 0) - 1;
@@ -150,20 +145,16 @@ describe("a returned card on Needs you", () => {
     const { card } = await openReturned();
     const line = within(card).getByText("This didn't post. Slack is back.");
     const heading = within(card).getByRole("heading", { name: "Post in #deals" });
-    // Under the title, before the rest of the card.
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.closest("header")).toBe(heading.closest("header"));
     const body = within(card).getByDisplayValue("Acme pilot update: kickoff held.");
     expect(line.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // A reminder, not a failure: no alert colour, no icon.
     expect(line.className).toContain("text-ink-2");
     expect(line.className).not.toMatch(/warn|oxblood|vermilion|danger|red/);
     expect(line.querySelector("svg")).toBeNull();
     const main = document.querySelectorAll("[data-main-key]");
     expect(main).toHaveLength(1);
     expect(main[0]).toHaveTextContent(/^Post now$/);
-    // Picked, its say line prints the yes word the engine reads (lit by arrival it prints none,
-    // as any card does until V7).
     act(() => show(POST.id));
     await waitFor(() =>
       expect(card.querySelector("[data-card-say]")?.textContent).toContain("“Post”"),
@@ -172,8 +163,6 @@ describe("a returned card on Needs you", () => {
     expect(card.querySelector("[data-card-state]")).toBeNull();
   });
 
-  // REVIEW-1-2 fix D: lit by arrival, with no V7 rule, it prints no yes word (N6), and its
-  // Post now is the black key a click presses.
   it("lit by arrival: no yes word on its say line, and its black Post now takes a click", async () => {
     const { engine, page, card } = await openReturned();
     expect($arrived.get()).toBe(POST.id);
@@ -242,9 +231,6 @@ describe("a returned card on Needs you", () => {
     expect(row).toHaveTextContent("This didn't post. Slack is back.");
   });
 
-  // Code review of PR #312: a returned card is kept out of its group (Q-R9), but the list looked
-  // its group up by its group id, found the group the other two still make, and skipped it as
-  // not that group's head: the card the user must say yes to again had no row anywhere.
   it("still has its own row when the rest of its group stays a group", async () => {
     const { engine, slack } = slackEngine();
     const group = "session-1|slack.send|slack";
@@ -262,7 +248,6 @@ describe("a returned card on Needs you", () => {
     const page = await openMainWindow({ engine });
     await railTo(page.user, /^Needs you/);
 
-    // The other two are still one group, drawn once.
     await screen.findByText(/First post/);
     const returned = await screen.findByRole("button", { name: /Returned post/ });
     expect(returned).toHaveTextContent("This didn't post. Slack is back.");
@@ -348,7 +333,6 @@ describe("a returned card in a chat beside a newer lit thing (R189)", () => {
     expect(returned.querySelector("[data-card-say]")).toBeNull();
     expect(document.querySelectorAll("[data-main-key]")).toHaveLength(1);
 
-    // Lit by a press on its body, the same key turns black, its say line printing “Send”.
     act(() => sendNow.focus());
     await waitFor(() => expect(document.querySelector(".dotlight")?.contains(returned)).toBe(true));
     expect(sendNow).toHaveAttribute("data-main-key");
@@ -356,9 +340,6 @@ describe("a returned card in a chat beside a newer lit thing (R189)", () => {
   });
 });
 
-// ESO-536, driven: a held action through Company CRM came back waiting when its yes found the
-// connection lost, and read "This failed." beside its Allow once now. A held action says what it
-// waits on, then that its yes runs it once the connection is back; a draft keeps its words (above).
 describe("a returned held action through a custom connector", () => {
   const CRM: ApprovalCard = {
     ...structuredClone(POST),
@@ -397,7 +378,6 @@ describe("a returned held action through a custom connector", () => {
       "Company CRM is back. Allow once now runs it.",
     );
     expect(failedBeforeWords(returned, [], { readAt })).toBe("This failed.");
-    // Custom connections read before the card came back still list Company CRM as it was.
     const stale = { ...back, readAt: (returned.failed_before?.at ?? 0) - 1 };
     expect(failedBeforeWords(returned, [], { readAt, customs: stale })).toBe("This failed.");
   });

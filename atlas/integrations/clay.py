@@ -1,13 +1,7 @@
-"""Clay, through its public API (v0) with a key the rep pasted
-(docs/adr/2026-10-10-campaign-tools-through-their-apis-apollo-through-its-mcp.md; every shape in
-`.scratch/campaign-connectors/issues/09-find-out-what-clays-api-needs.md`): its app as the
-providers list holds it; testing a key at connect (`GET /me`, free, naming the workspace and
-user) and checking the rep's research function without running it; and one request as the rep,
-its refusals read into ProviderError.
-
-Only a 401, or a 403 on `/me`, means the key no longer works (`needs_reconnect`): Clay refuses
-other things to a good key with a 403 (the balance to a member without billing access, a function
-to a role without it), and those stay Clay's words on what was asked.
+"""Clay, through its public API (v0) with a key the user pasted
+(docs/adr/2026-10-10-campaign-tools-through-their-apis-apollo-through-its-mcp.md). Only a 401, or a
+403 on `/me`, means the key no longer works (`needs_reconnect`): Clay refuses other things to a
+good key with a 403.
 """
 
 from collections.abc import Mapping
@@ -29,8 +23,8 @@ NAME = "Clay"
 # Who the key is: the one read whose 403 means the key itself lost its way in.
 WHO_AM_I = "/me"
 
-# The connection's settings: the id of the rep's Atlas research function, and the credits it
-# costs per company.
+# The connection's settings: the id of the user's Atlas research function, and its credits per
+# company.
 FUNCTION_ID = "function_id"
 CREDITS_PER_COMPANY = "credits_per_company"
 
@@ -63,7 +57,7 @@ async def request(
     params: dict[str, Any] | None = None,
     body: Json | None = None,
 ) -> Json:
-    """Clay's answer to `method` `path` (under `BASE`, such as "/credits/balance") as the rep.
+    """Clay's answer to `method` `path` (under `BASE`, such as "/credits/balance") as the user.
     Raises ProviderError (`needs_reconnect` for a 401, or a 403 on `/me`; `not_allowed` for any
     other 403 or a 402, in Clay's words; `rate_limited` with Clay's Retry-After; `not_found`;
     `failed`), httpx errors when Clay doesn't answer."""
@@ -74,18 +68,17 @@ async def request(
 
 
 def routine_path(function_id: str) -> str:
-    """Where Clay runs the rep's function (`/routines/function:t_...`), from its id as the rep
+    """Where Clay runs the user's function (`/routines/function:t_...`), from its id as the user
     pasted it, with `function:` in front or not."""
     routine = function_id if function_id.startswith("function:") else f"function:{function_id}"
     return "/routines/" + quote(routine, safe=":")
 
 
 async def check_key(http: httpx.AsyncClient, key: str, settings: Mapping[str, str]) -> KeyAccount:
-    """Whose Clay workspace and user `key` is, once `GET /me` works: the account is both (a key
-    belongs to its user, in one workspace), named by the workspace. The research function in
-    `settings` is then checked without spending; one Clay can't find, or didn't let Atlas check,
-    is the account's `notice`, never a refusal. Raises KeyRefused in the rep's words: a wrong
-    key, a key shut out, Clay busy or not answering."""
+    """Whose Clay workspace and user `key` is, once `GET /me` works, named by the workspace. The
+    research function in `settings` is then checked without spending; one Clay can't find is the
+    account's `notice`, never a refusal. Raises KeyRefused in the user's words: a wrong key, a key
+    shut out, Clay busy or not answering."""
     try:
         response = await _send(http, key, "GET", WHO_AM_I)
     except httpx.HTTPError as error:
@@ -104,9 +97,6 @@ async def check_key(http: httpx.AsyncClient, key: str, settings: Mapping[str, st
 
 
 async def _function_notice(http: httpx.AsyncClient, key: str, function_id: str) -> str | None:
-    """What the rep should know of their research function, checked by asking Clay for a batch
-    upload address, which runs nothing and spends nothing; None when Clay gave one. Whether Clay
-    checks API access there is unconfirmed (ticket 09), so this only ever warns."""
     try:
         await request(http, key, "POST", routine_path(function_id) + "/run-batch/upload-url")
     except ProviderError as problem:
@@ -170,7 +160,6 @@ def _problem(response: httpx.Response, path: str) -> ProviderError:
 
 
 def _message(response: httpx.Response) -> str:
-    """Clay's own words in an error body (`message`); empty when it gave none."""
     try:
         body: object = response.json()
     except ValueError:

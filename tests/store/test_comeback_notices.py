@@ -1,6 +1,4 @@
-"""A Comeback that spoke raises one notification that opens its chat, as Atlas writing first: it
-waits for the user's hours and counts against the day's number; a silent one raises none; a
-question it asks notifies as that card does, also only in the user's hours
+"""A Comeback that spoke raises one notification that opens its chat, in the user's hours
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import json
@@ -30,7 +28,6 @@ def from_nine() -> None:
 
 
 def _sends(database: sqlite3.Connection, turn: tasks.Task, words: str, now: float) -> None:
-    """The turn's SendToUser that worked, stored as its run stores it."""
     call = sessions.ToolCall("call-" + turn.id, "SendToUser", json.dumps({"content": words}))
     sessions.add_message(
         database,
@@ -51,7 +48,6 @@ def _sends(database: sqlite3.Connection, turn: tasks.Task, words: str, now: floa
 
 
 def _comeback(now: float, words: str | None) -> tuple[str, str]:
-    """A Comeback at `now` that ended having said `words`, or nothing; its chat and its task."""
     with closing(connect()) as database:
         chat, item = chats_item(database, uuid.uuid4().hex)
         turn = came_back(database, chat, item.id, now)
@@ -63,7 +59,6 @@ def _comeback(now: float, words: str | None) -> tuple[str, str]:
 
 
 def _claimed(now: float, viewing: str | None = None) -> list[dict[str, object]]:
-    """The notices the Mac claims at `now` and shows, each acknowledged as it does."""
     with closing(connect()) as database:
         claimed = notifications.claim(database, "mac", viewing, now)
         notifications.acknowledge(database, "mac", [str(notice["id"]) for notice in claimed])

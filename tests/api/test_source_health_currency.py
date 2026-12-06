@@ -1,5 +1,5 @@
 """Source health says Interrupted once what it last proved has lapsed: a Gmail watch past its
-expiry. A quiet Slack is not interrupted: nothing checks it, it tells Atlas of a message."""
+expiry."""
 
 import json
 from contextlib import closing

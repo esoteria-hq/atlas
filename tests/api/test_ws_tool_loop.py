@@ -27,17 +27,14 @@ from tests.fakes.fake_openai import (
     task_note,
 )
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
-# The tests' clock (tests/api/conftest.py), which stamps each tool step.
 STEP_AT = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 
 
 def available() -> str:
-    """What a run in chat is told it may call instead of a tool it wasn't offered."""
     return ", ".join(sorted(offered_in_chat()))
 
 
@@ -124,7 +121,6 @@ def _output(item: dict[str, Any]) -> dict[str, Any]:
 def test_failed_calls_come_back_to_the_model_as_error_results_and_the_run_goes_on(
     fake_openai: FakeOpenAI, rpc: Rpc, isolated_home: Path
 ) -> None:
-    # A file where the memories folder belongs makes the memory tool itself raise.
     shutil.rmtree(isolated_home / "memories", ignore_errors=True)
     (isolated_home / "memories").write_text("not a folder")
     fake_openai.reply(
@@ -166,7 +162,6 @@ def test_failed_calls_come_back_to_the_model_as_error_results_and_the_run_goes_o
     assert outputs["call-bad-json"] == invalid
     assert outputs["call-not-object"] == invalid
     assert outputs["call-raises"]["error"].startswith("Tool execution failed: ")
-    # The error names tools, words for the model: the step shows the rep none of it.
     assert completes[0]["summary"] == ""
     assert events[-1]["payload"]["status"] == "complete"
     assert events[-1]["payload"]["text"] == "I couldn't save that."
@@ -233,8 +228,6 @@ def test_message_complete_totals_every_model_call_of_the_run(
 
     events = rpc.submit(session_id, "I'm Dana")
 
-    # 1,000 × $0.10/M + 50 × $0.50/M = $0.000125; then 1,000 uncached × $0.10/M + 1,000 cached
-    # × $0.01/M + 30 × $0.50/M = $0.000125. The run: $0.00025.
     assert events[-1]["payload"]["usage"] == {
         "input_tokens": 2_000,
         "cached_tokens": 1_000,
@@ -276,7 +269,6 @@ def test_a_call_a_crash_left_without_a_result_is_answered_before_the_next_reques
     fake_openai.reply("Yes.")
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Hi")
-    # The engine stopped after saving a call and before saving its result; a stray result too.
     with closing(connect()) as db:
         lost = StoredCall("call-lost", "memory", '{"action": "add"}')
         add_message(db, session_id, Message("assistant", "", tool_calls=[lost]), now=1.0)

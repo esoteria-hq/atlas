@@ -22,8 +22,6 @@ FILLED_BY_THE_PAGE = "typed-by-the-page-317"
 
 
 def fill_password_on_look(monkeypatch: pytest.MonkeyPatch, look: int) -> list[int]:
-    """The page fills its password field just as evidence's `look`-th look at the target starts
-    (counted from 1), as a site's own script might; returns the looks seen so far."""
     send = CDPClient.send_raw
     looks: list[int] = []
 
@@ -172,8 +170,6 @@ def test_action_evidence_omits_hidden_form_tokens(service: TestClient, pages: st
         )
 
 
-# The source covered once the pointer reaches it; the drop column covered then (re-review of
-# PR #261: only the source was checked again after the glide).
 @pytest.mark.parametrize("covers", ["hover-cover=a", "reach-covers=b"])
 def test_drag_refuses_an_end_covered_once_the_pointer_reaches_the_source(
     service: TestClient, pages: str, covers: str
@@ -271,8 +267,6 @@ def password_evidence(service: TestClient, button: int) -> list[str]:
 def test_a_secret_field_atlas_filled_is_in_evidence_as_filled_with_its_value_hidden(
     service: TestClient, pages: str
 ) -> None:
-    # value="<redacted>" for a secret field holding anything, none for an
-    # empty one.
     page = opened(service, f"{pages}/private-login.html")
     button = page_view.ref(str(page["snapshot"]), "button", "Sign in")
     empty = password_evidence(service, button)

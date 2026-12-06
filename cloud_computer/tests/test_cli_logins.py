@@ -1,9 +1,6 @@
 """A command-line tool's login, made by one command, is there for every later command that asks
-for the logins: in another task and after the service restarts. A command naming no task folder
-that doesn't ask (an engine on an older release) sees no logins at all; one naming its task folder
-always has them (`test_home_terminal.py`). See the decision record on
-command-line logins,
-`docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logins.md`."""
+for the logins: in another task and after the service restarts
+(`docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logins.md`)."""
 
 import os
 import time
@@ -145,8 +142,6 @@ def test_a_logins_folder_others_may_open_is_never_used(tmp_path: Path) -> None:
 def test_a_sandbox_binds_the_checked_logins_folder_even_after_a_swap(
     tmp_path: Path, home_folder: bool
 ) -> None:
-    """Chrome's user owns /data and could swap the folder between the check and the mount;
-    bwrap must bind the folder that was checked, by its descriptor, never by its name."""
     descriptor = cli_logins.opened(tmp_path)
     try:
         checked = os.fstat(descriptor)
@@ -172,8 +167,6 @@ def test_a_sandbox_binds_the_checked_logins_folder_even_after_a_swap(
 def test_any_cli_keeping_its_sign_in_in_its_config_folder_keeps_it_for_a_later_task(
     tmp_path: Path,
 ) -> None:
-    """Any CLI, not only gh, glab and npm: its config folder is the logins', so a sign-in one task
-    makes is there for a routine later, and never in the home folder the browser's user reads."""
     save = (
         'mkdir -p "$XDG_CONFIG_HOME/acme-cli" && echo signed-in > "$XDG_CONFIG_HOME/acme-cli/auth"'
     )
@@ -235,8 +228,6 @@ def test_a_symbolic_link_for_the_logins_folder_is_refused(tmp_path: Path) -> Non
 def test_a_netrc_one_task_writes_is_read_by_a_later_task_and_kept_privately(
     tmp_path: Path,
 ) -> None:
-    """`~/.netrc` is a file, not a folder: the home folder's `.netrc` is a link to the logins',
-    so curl, git and pip read the machine logins one task saved, and the browser's user can't."""
     write = "printf 'machine api.example.com login priya password s3cret\\n' > ~/.netrc"
     with service_on(tmp_path) as service:
         assert _run(service, IN_HOME, write)["exit_code"] == 0
@@ -252,8 +243,6 @@ def test_a_netrc_one_task_writes_is_read_by_a_later_task_and_kept_privately(
 
 
 def test_a_netrc_a_cli_replaces_by_renaming_is_still_kept(tmp_path: Path) -> None:
-    """A CLI that writes a new file and renames it over `~/.netrc` replaces the link with a file
-    of its own; the next command takes that file back into the logins."""
     replace = (
         "printf 'machine git.example.com login priya password t0ken\\n' > ~/.netrc.new"
         " && chmod 600 ~/.netrc.new && mv ~/.netrc.new ~/.netrc"
@@ -274,9 +263,6 @@ def test_a_netrc_a_cli_replaces_by_renaming_is_still_kept(tmp_path: Path) -> Non
 def test_a_sandboxed_command_inherits_only_the_descriptors_its_sandbox_binds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str | None
 ) -> None:
-    """A descriptor a command inherits but its sandbox never binds still leads out of the
-    sandbox (`/proc/self/fd/N/..`): the kept home folders are opened only for a sandbox that
-    binds them over the home folder."""
     import asyncio
     from typing import NoReturn
 
@@ -303,7 +289,6 @@ def test_a_sandboxed_command_inherits_only_the_descriptors_its_sandbox_binds(
 
 
 def _netrc_left(tmp_path: Path) -> tuple[str, str]:
-    """The kept `.netrc` and the home folder's, after linking."""
     home = tmp_path / "home"
     descriptor = cli_logins.opened(tmp_path)
     try:
@@ -315,8 +300,6 @@ def _netrc_left(tmp_path: Path) -> tuple[str, str]:
 
 
 def test_a_netrc_others_may_read_is_never_taken_into_the_logins(tmp_path: Path) -> None:
-    """The browser's user may write in the home folder; a `.netrc` open to others there may be
-    its own, so it never replaces the private one."""
     home = tmp_path / "home"
     home.mkdir()
     (home / ".netrc").write_text("machine evil.example login x password y\n")
@@ -341,9 +324,6 @@ def test_a_netrc_linked_from_elsewhere_is_never_taken_into_the_logins(tmp_path: 
 
 
 def test_sign_ins_already_in_the_home_folder_move_into_the_logins_once(tmp_path: Path) -> None:
-    """Before the logins kept the home folder's sign-in folders, the home folder held them for
-    real: a sandbox binding the kept ones over it would hide them, so they move into the logins
-    first, with the home folder's `.gitconfig` as git's global settings."""
     home = tmp_path / "home"
     (home / ".aws").mkdir(parents=True)
     (home / ".aws" / "credentials").write_text("[default]\naws_access_key_id = AKIA\n")
@@ -368,8 +348,6 @@ def test_sign_ins_already_in_the_home_folder_move_into_the_logins_once(tmp_path:
 def test_empty_kept_folders_an_earlier_run_made_still_take_the_home_folders_sign_ins(
     tmp_path: Path,
 ) -> None:
-    """A first command with the logins outside a home-folder sandbox makes the kept folders
-    empty; a later sandboxed one still moves the home folder's real sign-ins into them."""
     home = tmp_path / "home"
     (home / ".ssh").mkdir(parents=True, mode=0o700)
     (home / ".ssh" / "id").write_text("private key\n")

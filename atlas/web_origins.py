@@ -69,8 +69,6 @@ def _split(address: str) -> SplitResult | None:
 
 
 def _host(hostname: str) -> str:
-    """`hostname` as an origin writes it, or "" for one that is neither a name nor an IP address
-    (an IPv6 zone included, which no website has)."""
     if ":" in hostname:
         try:
             return f"[{ipaddress.IPv6Address(hostname).compressed}]" if "%" not in hostname else ""

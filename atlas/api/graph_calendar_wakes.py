@@ -1,8 +1,4 @@
-"""An Outlook meeting wakes Atlas shortly before it starts, as a Google one does
-(`google_calendar_wakes`): each event Graph told Atlas of, and each meeting already ahead when the
-calendar was first read, keeps its start, and as it comes near the event is read again and, still
-on, handed to Atlas as an approaching meeting. A moved meeting waits for its new time; a cancelled
-one never wakes."""
+"""An Outlook meeting wakes Atlas shortly before it starts, as a Google one does."""
 
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -86,7 +82,6 @@ async def collect(reach: Reach, route: str, bound: Binding, authorize: Any) -> N
             remember(reach, route, resource, event, version)
             continue
         if briefs.prepared(database, reach.connection.id, resource.rsplit("/", 1)[-1]):
-            # Its brief prepares the meeting: no run of its own.
             with transaction(database):
                 database.execute(
                     "UPDATE graph_calendar_wakes SET emitted=1 WHERE connection_id=? AND route=? "

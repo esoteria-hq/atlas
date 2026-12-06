@@ -147,8 +147,6 @@ async def test_no_more_than_deepgrams_hundred_keyterms_are_sent() -> None:
 
 
 async def test_long_names_stay_well_inside_deepgrams_500_token_limit() -> None:
-    # 41 letters is 21 tokens at the conservative two letters a token: 23 of them make 483, a
-    # 24th would pass 500, and a short name after them still fits.
     long_names = tuple(f"{n:02d}" + "x" * 39 for n in range(40))
     async with running(FakeDeepgram()) as fake:
         stt = DeepgramStt(api_key="k", vocabulary=lambda: (*long_names, "Bo"), url=fake.url)
@@ -168,12 +166,10 @@ async def test_a_vocabulary_that_cannot_be_read_still_dials_with_the_configured_
     assert parse_qs(urlsplit(fake.paths[0]).query)["keyterm"] == ["Esoteria"]
 
 
-# One second of 16 kHz mono PCM16.
 SECOND = b"\x00\x00" * 16_000
 
 
 def _lines(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
-    """The lines a listening session to Deepgram left."""
     return [record for record in caplog.records if "Deepgram" in record.getMessage()]
 
 
@@ -196,7 +192,6 @@ async def test_a_finished_take_leaves_one_line_with_its_audio_time_and_words(
     assert "1.5 s of audio sent" in said
     assert "closed 1000" in said
     assert "6 words returned" in said
-    # Never the words themselves.
     assert "Sarah" not in said
 
 

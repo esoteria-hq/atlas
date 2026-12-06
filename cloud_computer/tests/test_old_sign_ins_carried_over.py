@@ -27,8 +27,6 @@ def _open(service: TestClient, task: str, url: str) -> str:
 
 
 def _old_task_signs_in(data_dir: Path, task: str, url: str) -> None:
-    """A task's own profile as a release before saved sign-ins left it: signed in at `url`,
-    with Chrome closed and nothing in the store."""
     profile = data_dir / "tasks" / hashlib.sha256(task.encode()).hexdigest() / "browser-profile"
     asyncio.run(_sign_in(profile, url))
 
@@ -60,7 +58,6 @@ async def _sign_in(profile: Path, url: str) -> None:
 
 
 def _carried_over(data_dir: Path) -> bytes:
-    """Wait for the service to finish carrying over; answer the store as it left it."""
     marker = data_dir / "sign-ins" / "carried-over"
     deadline = time.monotonic() + 60
     while not marker.exists():
@@ -133,7 +130,6 @@ def test_a_profile_that_cant_be_read_is_skipped_and_the_others_are_carried_over(
     other_site = pages.replace("127.0.0.1", "localhost")
     _old_task_signs_in(data_dir, "unreadable", f"{pages}/old-sign-in.html?as=Lee")
     _old_task_signs_in(data_dir, "readable", f"{other_site}/old-sign-in.html?as=Kim")
-    # Profiles are read in their folders' order, one Chrome each.
     order = sorted(
         ["unreadable", "readable"], key=lambda task: hashlib.sha256(task.encode()).hexdigest()
     )

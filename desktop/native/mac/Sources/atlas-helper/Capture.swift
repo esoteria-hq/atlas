@@ -170,8 +170,6 @@ enum Capture {
         return failure("target_changed")
     }
 
-    /// `image` with the window's `bounds` (where the desktop rings it), or `no_image` with the
-    /// first reason that applies, in the contract's order.
     private static func picture(of window: FrontWindow, pid: pid_t) -> [String: Any] {
         guard
             let frame = window.frame,

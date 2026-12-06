@@ -1,9 +1,6 @@
 """One AutomationBench task through Atlas's own app: a throwaway profile whose Google and Salesforce
 are connected the way a user connects them, then pointed at the task's world; the request sent
 in a new chat; every card approved with a click, as the user would; scored by the task's checks.
-
-Atlas may ask a question where AutomationBench's own agent is told not to; the eval answers it as
-a user who wants no questions would, at most `ANSWERS` times, and the report counts them.
 """
 
 import os
@@ -39,7 +36,6 @@ from tests.fakes.slack_content import SlackMember, SlackWorkspace
 
 type Json = dict[str, Any]
 
-# The apps this eval can point Atlas at, by AutomationBench's name for them.
 SUPPORTED = frozenset(
     {"gmail", "google_calendar", "google_sheets", "google_drive", "salesforce", "slack"}
 )
@@ -52,17 +48,13 @@ NO_QUESTIONS = (
 )
 _WORKING = frozenset({"ready", "running"})
 _WAITS_ON_ITS_OWN = frozenset({"children", "command", "capacity", "provider", "checkpoint"})
-# A card the eval approved that hasn't gone through yet.
 _CARD_GOING = frozenset({"approved", "pending", "sending"})
-# Looks with nothing new before the run counts as over, and the seconds between looks.
 QUIET = 60
 LOOK_EVERY = 0.5
 
 
 @dataclass
 class Outcome:
-    """What one task's run did and how its checks came out."""
-
     score: Json
     status: str
     wait_reason: str | None
@@ -73,9 +65,7 @@ class Outcome:
     questions: list[str] = field(default_factory=list[str])
     calls: list[Call] = field(default_factory=list[Call])
     spent_usd: float = 0
-    # Cards still listed when the run ended, any status: what Atlas left for the user.
     cards_left: list[Json] = field(default_factory=list[Json])
-    # The chat's turns: the request's, then any Atlas started itself, such as after a card.
     turns: int = 0
     timed_out: bool = False
 
@@ -92,9 +82,7 @@ def run_task(
 ) -> Outcome:
     """Run the loaded `task` in a fresh profile on `model` and score its world afterwards.
 
-    `openai` stands in for the real OpenAI (the tests' fake); left out, the key in the environment
-    is used and every call is billed. The run is over after `QUIET` looks, `look_every` seconds
-    apart, with nothing new."""
+    `openai` stands in for the real OpenAI; left out, every call is billed."""
     from atlas import config, paths
     from atlas.api.app import create_app
     from atlas.integrations.providers import Provider, Providers
@@ -173,9 +161,6 @@ def _connect_salesforce(rpc: Rpc, browser: TestClient, fake: FakeSalesforce, add
 
 
 def _drive(rpc: Rpc, session: str, *, deadline: float, every: float) -> Outcome:
-    """Approve every card and answer up to ANSWERS questions until the chat's work has ended,
-    every approved card has gone through (a card can still wait after the reply that made it), and
-    nothing new has happened for QUIET looks; or the time runs out."""
     outcome = Outcome({}, "running", None, 0)
     cards: dict[str, Json] = {}
     quiet = 0
@@ -195,8 +180,7 @@ def _drive(rpc: Rpc, session: str, *, deadline: float, every: float) -> Outcome:
         roots = [t for t in tasks if not t["parent_id"]]
         root = max(roots, key=_created) if roots else None
         outcome.turns = len(roots)
-        # A chat sends its clients no tool.* events, its steps staying in its Trace
-        # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md); its tasks list them.
+        # No tool events in a chat (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
         outcome.tools = [str(s["name"]) for t in sorted(roots, key=_created) for s in t["steps"]]
         settled = root is not None
         if root is not None:
@@ -232,7 +216,6 @@ def _answer(rpc: Rpc, task_id: str, outcome: Outcome) -> None:
 
 
 def _read_events(events: list[Json], outcome: Outcome, cards: dict[str, Json]) -> None:
-    """Keep the replies the events show, and each approved card's latest status."""
     for event in events:
         payload = json_object(event.get("payload")) or {}
         card = json_object(payload.get("card")) or {}

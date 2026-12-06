@@ -36,10 +36,7 @@ def approve_campaign_action(
             "error": done["problem"],
             "uncertain": True,
         }
-    # The click woke Atlas in the chat (`api/chat_wakes.py`): that turn ends before the user
-    # writes, so it takes none of the replies scripted for their next message.
     after_the_wake(rpc, session_id)
-    # The chat turn ended with the card: the user's next message is where Atlas reads it.
     fake_openai.reply(ToolCall(name, arguments, call_id="after-review"))
     fake_openai.reply("Read the settled campaign receipt.")
     rpc.submit(session_id, "Did it go?")
@@ -48,7 +45,7 @@ def approve_campaign_action(
 
 def after_the_wake(rpc: Rpc, session_id: str) -> None:
     """Wait for the turn a chat card's click woke to end, then let its events go: a turn whose
-    first words are Atlas's own "[The user pressed ...]". Called once the card was heard settled:
+    first words are Atlas's own "[The user pressed...]". Called once the card was heard settled:
     Atlas starts the wake before any client hears that (`chat_wakes`), so a chat without one by
     then has none coming."""
 

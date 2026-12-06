@@ -1,7 +1,5 @@
-// How Atlas's launches went on this computer, kept in ~/.atlas: the last version that started and
-// the last that couldn't (startup-recovery.ts), and where a version's installer is published, so
-// the could-not-start window can link the one that started and the updater never installs the one
-// that couldn't on its own (updater.ts).
+// How Atlas's launches went on this computer, kept in ~/.atlas: the last version that started, the
+// last that couldn't, and where a version's installer is published.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord, isString, readJson } from "../shared/narrow";

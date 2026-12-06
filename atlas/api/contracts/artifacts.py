@@ -17,10 +17,10 @@ type ArtifactKind = Literal[
     "pdf", "office", "text", "markdown", "image", "video", "canvas", "doc", "other"
 ]
 # How a read of a published file with a Drive file went: the Drive file as it is now, or the
-# version Atlas made because the drive couldn't be read (`stale`) or the rep removed the file from
+# version Atlas made because the drive couldn't be read (`stale`) or the user removed the file from
 # it (`removed`). None on a file with no Drive file.
 type DriveState = Literal["current", "stale", "removed"]
-# Why a spreadsheet, document or deck isn't in the rep's Atlas folder: its placement failed (no
+# Why a spreadsheet, document or deck isn't in the user's Atlas folder: its placement failed (no
 # drive_file then, and the file keeps Save to Drive), the folder was shared, so it went to the top
 # of the drive, or Atlas last found its Drive file removed from the drive (`removed`: the card says
 # so instead of opening it).
@@ -46,7 +46,7 @@ class DriveFileView(BaseModel):
     """A published file's Drive file, the rep's own file in their Atlas folder.
 
     `account` is the connection's account it is in, `app` what it opens in (Google Sheets), and
-    `link` its web link, which opens only in the rep's browser.
+    `link` its web link, which opens only in the user's browser.
     """
 
     model_config = ConfigDict(extra="forbid")

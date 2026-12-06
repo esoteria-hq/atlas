@@ -1,7 +1,5 @@
-// The user's conversations in Messages (FindIMessageChats, IMessageActivity):
-// each with when its newest row came, found by words of the name the user gave it (any case) or by
-// a person in it;
-// and each conversation's texts counted over a window, tapbacks and group events left out.
+// The user's conversations in Messages: each with when its newest row came, found by name or by a
+// person in it, and each conversation's texts counted over a window.
 import type { DatabaseSync } from "node:sqlite";
 import type {
   ImessageActivityChat,

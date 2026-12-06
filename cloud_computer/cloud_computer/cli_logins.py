@@ -1,21 +1,6 @@
 """The user's command-line logins: one folder on the data disk that every command sees, where any
 CLI keeps its sign-in, so `gh auth login` or `vercel login` is done once for every later task.
-gh, glab and npm are sent to their places by their own
-variables; every other CLI keeps its sign-in where it always does, in the home folder's `.config`,
-`.local` or one of the dot-folders kept here (`HOME_FOLDERS`), which a command's sandbox binds
-from here over the home folder (`prepare_home`, `home_folders`); git's global settings and stored
-credentials go in that `.config`, and the home folder's `.netrc` (the machine logins curl, git and
-pip read) is a link to the logins' own (`link_netrc`). A coding job's commands see none of it but
-its coding agents' own folders (`CODING_JOB_FOLDERS`, `coding_job_folders`).
-
-The folder belongs to the terminal's user alone (cc-terminal, 0700): the browser's user can't read
-it, and commands still can't read the saved sign-ins. A trusted repository transfer never sees it.
-It is used only while it is still that: the browser's user owns `/data` and could swap another
-folder in. Each CLI's settings live beside its login, so a command could name a program there
-for every later signed-in command to run; for gh, glab and npm the variables they read before
-their own settings fix those programs (pager, browser, editor, npm's script shell). For any other
-CLI, Auto Review, which checks every command, is the guard.
-See `docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logins.md`.
+Why: docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logins.md.
 """
 
 import contextlib
@@ -27,13 +12,9 @@ from pathlib import Path
 from cloud_computer.files import FileRefusal
 
 FOLDER = "cli-logins"
-# Where a command's sandbox sees the folder.
 IN_SANDBOX = Path("/cli-logins")
-# The folder inside it holding the home folder's sign-in folders, under their own names.
 HOME = "home"
-# The home folder's folders where CLIs keep their sign-ins: XDG's config and data, and the
-# dot-folders CLIs commonly use. Folders only: a
-# file bound alone breaks every CLI that saves by writing a new file and renaming it over.
+# Folders only: a file bound alone breaks every CLI that saves by renaming a new file over it.
 HOME_FOLDERS = (
     ".config",
     ".local",
@@ -51,11 +32,8 @@ HOME_FOLDERS = (
     ".wrangler",
 )
 
-# The kept folders a coding job's commands see, its coding agents' own (OpenCode's sessions; the
-# installs, settings and sessions of the user's Claude Code and Codex, Codex's sign-in among
-# them), and nothing else of the logins: each of `HOME_FOLDERS` is an empty, throwaway folder for
-# it, so no gh login, git credential or key reaches a coding agent, whose pushes go through the
-# server (the ADR "A coding job's pushes go through the server", 2026-11-07).
+# A coding job sees only its agents' folders, so no login reaches it: the 2026-11-07 ADR,
+# "A coding job's pushes go through the server and its pull request needs no card".
 CLAUDE_CODE_FOLDER = ".local/share/atlas-claude-code"
 CODEX_FOLDER = ".local/share/atlas-codex"
 CODING_JOB_FOLDERS = (
@@ -65,22 +43,16 @@ CODING_JOB_FOLDERS = (
     CODEX_FOLDER,
 )
 
-# The one home file kept with the logins: the machine logins curl, git, pip and Heroku's CLI read.
-# A file bound alone breaks a CLI that saves by renaming over it, so the home folder's `.netrc` is
-# a link to the kept one instead (`link_netrc`).
+# Linked from the home folder, not bound: a file bound alone breaks CLIs that save by renaming.
 NETRC = ".netrc"
-# The most of a `.netrc` taken back into the logins.
 MOST_NETRC_BYTES = 1024 * 1024
 
-# Each supported CLI's config location, by the variable the CLI itself reads it from, as a path
-# inside the folder. A CLI is supported only when it can be told where its config lives.
 CONFIG_LOCATIONS: dict[str, str] = {
     "GH_CONFIG_DIR": "gh",
     "GLAB_CONFIG_DIR": "glab-cli",
     "NPM_CONFIG_USERCONFIG": "npmrc",
 }
-# The programs a CLI's own settings could name, fixed by the variables it reads first. npm skips
-# an empty variable, so Node's options get its own default rather than nothing.
+# npm skips an empty variable, so Node's options get npm's own default rather than nothing.
 FIXED_PROGRAMS: dict[str, str] = {
     "GH_PAGER": "cat",
     "GH_BROWSER": "false",
@@ -101,17 +73,14 @@ FIXED_PROGRAMS: dict[str, str] = {
 
 
 def folder(data: Path) -> Path:
-    """Where the logins folder is under the data folder `data`, unchecked: a command run
-    without a sandbox (tests) names it by this path."""
+    """The logins folder under `data`, unchecked (`opened` checks it)."""
     return data / FOLDER
 
 
 def opened(data: Path) -> int:
-    """A descriptor of the logins folder under `data`, made when missing, for a command's
-    sandbox to bind (bwrap's `--bind-fd`): the folder checked is the folder bound, even if
-    another is swapped in by name. A symbolic link there (a restored disk pointing it
-    elsewhere), or a folder that isn't this user's own or that anyone else may open, is refused
-    rather than used. The caller closes the descriptor."""
+    """A descriptor of the logins folder under `data`, made when missing, for a sandbox to bind
+    (bwrap's `--bind-fd`), so the folder checked is the folder bound. A link, or a folder not this
+    user's own or open to others, is refused. The caller closes the descriptor."""
     logins = folder(data)
     with contextlib.suppress(FileExistsError):
         logins.mkdir(mode=0o700)
@@ -129,13 +98,9 @@ def opened(data: Path) -> int:
 
 
 def prepare_home(logins: int, home: Path | None) -> None:
-    """Make the kept home folders in the logins folder `logins` (a descriptor from `opened`), and
-    git's global settings and credentials files in `.config/git`, so git saves there. Given the
-    home folder `home` the sandbox binds them over, a sign-in folder of `HOME_FOLDERS` or a
-    `.gitconfig` the home folder already holds for real (from before the logins kept them) is
-    moved into the logins first, once: one the logins hold already is never replaced unless it is
-    still empty, and only the terminal's own folder or file is moved, never one another user put
-    there."""
+    """Make the kept home folders and git's global settings in the logins folder `logins` (from
+    `opened`). Given `home`, its own sign-in folders and `.gitconfig` move in once, never replacing
+    a non-empty one, and only the terminal user's own."""
     kept = _folder_at(logins, HOME)
     try:
         if home is not None:
@@ -150,11 +115,9 @@ def prepare_home(logins: int, home: Path | None) -> None:
 
 
 def home_folders(logins: int) -> list[tuple[int, str]]:
-    """Each of `HOME_FOLDERS` in the logins folder `logins` (a descriptor from `opened`; made by
-    `prepare_home`), as a descriptor and its name, for a sandbox to bind over the home folder by
-    that descriptor: opened from the checked folder without following a link, so nothing swapped
-    in by name is bound. Only for a sandbox that binds them all: a descriptor a command inherits
-    unbound leads out of its sandbox. The caller closes each."""
+    """Each of `HOME_FOLDERS` in `logins` as a descriptor and its name, opened without following a
+    link. Only for a sandbox that binds them all: an unbound descriptor leads out of it. The caller
+    closes each."""
     kept = _folder_at(logins, HOME)
     try:
         return [(_folder_at(kept, name), name) for name in HOME_FOLDERS]
@@ -163,10 +126,8 @@ def home_folders(logins: int) -> list[tuple[int, str]]:
 
 
 def coding_job_folders(logins: int) -> list[tuple[int, str]]:
-    """Each of `CODING_JOB_FOLDERS` in the logins folder `logins` (a descriptor from `opened`),
-    made private when missing, as a descriptor and its path in the home folder, opened as
-    `home_folders` opens its own, for a coding job's sandbox to bind and nothing else. The caller
-    closes each."""
+    """Each of `CODING_JOB_FOLDERS` in `logins`, made private when missing, as a descriptor and its
+    home folder path, for a coding job's sandbox alone. The caller closes each."""
     kept = _folder_at(logins, HOME)
     found: list[tuple[int, str]] = []
     try:
@@ -192,9 +153,6 @@ def coding_job_folders(logins: int) -> list[tuple[int, str]]:
 
 
 def _adopt(kept: int, home: Path) -> None:
-    """Move each sign-in folder the home folder `home` holds for real, and its `.gitconfig`, into
-    the kept folder `kept` where the logins hold none yet, or only an empty one an earlier command
-    made before it could move them (`_unused`)."""
     try:
         home_fd = os.open(home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError:
@@ -220,8 +178,6 @@ def _adopt(kept: int, home: Path) -> None:
 
 
 def _make_room(kept: int, name: str, home: int, found: str, *, folder: bool) -> None:
-    """Remove `name` from the kept folder `kept` when it holds nothing (`_unused`) and the home
-    folder `home` has its own `found` to move in its place."""
     if _movable(home, found, folder=folder) is None or not _unused(kept, name):
         return
     if not folder:
@@ -236,8 +192,6 @@ def _make_room(kept: int, name: str, home: int, found: str, *, folder: bool) -> 
 
 
 def _unused(parent: int, name: str) -> bool:
-    """Whether `name` in `parent` holds no sign-in: an empty file, or a folder of nothing but
-    empty folders and files (as `prepare_home` makes them), with no link anywhere."""
     try:
         top = os.stat(name, dir_fd=parent, follow_symlinks=False)
     except OSError:
@@ -263,8 +217,6 @@ def _there(parent: int, name: str) -> bool:
 
 
 def _movable(source: int, name: str, *, folder: bool) -> os.stat_result | None:
-    """`name` in the folder `source` when it is the terminal's own folder (or regular file), not
-    a link; None for anything else."""
     try:
         found = os.stat(name, dir_fd=source, follow_symlinks=False)
     except OSError:
@@ -274,8 +226,6 @@ def _movable(source: int, name: str, *, folder: bool) -> os.stat_result | None:
 
 
 def _moved(source: int, name: str, target: int, as_name: str, *, folder: bool) -> None:
-    """Rename `name` in the folder `source` to `as_name` in `target` when it is `_movable`; one
-    swapped in between the check and the move is put back."""
     found = _movable(source, name, folder=folder)
     if found is None:
         return
@@ -290,11 +240,8 @@ def _moved(source: int, name: str, target: int, as_name: str, *, folder: bool) -
 
 
 def link_netrc(logins: int, home: Path, seen_at: Path) -> None:
-    """Make the home folder `home`'s `.netrc` a link to the logins' own (in the logins folder
-    `logins`, a descriptor from `opened`, which a command sees at `seen_at`), made private when
-    missing. A `.netrc` file of this user's own found there instead (a CLI renamed its new file
-    over the link) is taken into the logins first, so its machine logins are kept. Anything
-    else there (another user's file, a folder) is left as it is."""
+    """Make `home`'s `.netrc` a link to the logins' own (seen by a command at `seen_at`). A `.netrc`
+    file of this user's own found there is taken in first; anything else is left as it is."""
     kept = _folder_at(logins, HOME)
     try:
         _take_back(kept, home / NETRC)
@@ -319,10 +266,6 @@ def link_netrc(logins: int, home: Path, seen_at: Path) -> None:
 
 
 def _take_back(kept: int, found: Path) -> None:
-    """The private file `found`, this user's own, written into the kept folder `kept` as
-    `.netrc`, and removed from the home folder. One that others may read or write, or that has
-    another name too (a hard link), may have been put there by the browser's user, which may
-    write in the home folder: it never replaces the private one."""
     try:
         descriptor = os.open(found, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
@@ -354,7 +297,6 @@ def _take_back(kept: int, found: Path) -> None:
 
 
 def _made(kept: int, folders: tuple[str, ...], files: tuple[str, ...]) -> None:
-    """The folder path `folders` under `kept`, made when missing, with empty private `files`."""
     opened = [kept]
     try:
         for name in folders:
@@ -369,7 +311,6 @@ def _made(kept: int, folders: tuple[str, ...], files: tuple[str, ...]) -> None:
 
 
 def _folder_at(parent: int, name: str) -> int:
-    """The folder `name` in the folder `parent`, made private when missing; a link is refused."""
     with contextlib.suppress(FileExistsError):
         os.mkdir(name, 0o700, dir_fd=parent)
     try:
@@ -388,10 +329,8 @@ def _not_its_own() -> FileRefusal:
 def environment(
     logins: Path | None, *, sandboxed: bool, home: Path | None = None
 ) -> dict[str, str]:
-    """The variables that send gh, glab and npm to their places in `logins`, as a command sees the
-    folder, and fix the programs their settings could name; and, given `home` (where the command
-    sees the kept home folders: the home folder its sandbox binds them over, or for a command run
-    unsandboxed the logins' own), XDG's folders and git's global settings there. None for a command
+    """The variables that send gh, glab and npm to their places in `logins` and fix the programs
+    their settings could name, plus XDG's folders and git's settings under `home` when given; none
     without the logins (a repository transfer)."""
     if logins is None:
         return {}

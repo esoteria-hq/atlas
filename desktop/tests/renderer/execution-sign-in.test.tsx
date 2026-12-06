@@ -1,5 +1,5 @@
-// A protected sign-in is a card of its own (a stuck card whose fix is Take over), with its own
-// cloud computer, and the work carries on only after an explicit Hand back.
+// A protected sign-in is a card of its own with its own cloud computer; work goes on only after
+// Hand back.
 import { within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -24,8 +24,8 @@ it("a helper's sign-in on Home: Take over that helper's computer, then Hand back
   const { user } = await openMainWindow({ engine });
   const card = within(await shownCard("Pricing follow-up"));
   expect(card.getByText("Paused")).toBeVisible();
-  // Its top line names where its work came from, so not its kind word "Sign-in"
-  // (docs/adr/2026-11-06-cards-say-each-thing-once.md); the pill says Paused, never a second state.
+  // Its top line names where its work came from, not "Sign-in"
+  // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
   expect(card.queryByText("Sign-in")).toBeNull();
   expect(engine.screenControl).toEqual([]);
   await user.click(await card.findByRole("button", { name: "Take over" }));
@@ -56,7 +56,6 @@ it("keeps two cards' protected computers and handoffs on their own work", async 
   engine.tasks.set(second.id, second.task);
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
-  // One card open at a time on Needs you (ESO-101): each opens from its line.
   const firstCard = within(await openCard(user, /Pricing follow-up/));
   expect(engine.screenControl).toEqual([]);
   await user.click(await firstCard.findByRole("button", { name: "Take over" }));
@@ -69,7 +68,6 @@ it("keeps two cards' protected computers and handoffs on their own work", async 
     { asked: "take_over", session: "event-pricing" },
     { asked: "take_over", session: "other-session" },
   ]);
-  // The computer the user still holds comes back with its card, Hand back and all.
   const firstAgain = within(await openCard(user, /Pricing follow-up/));
   await user.click(await firstAgain.findByRole("button", { name: "Hand back" }));
   expect(engine.screenControl.at(-1)).toEqual({
@@ -95,7 +93,6 @@ it("Take over on the Screen itself carries the task waiting on a sign-in on afte
   const computer = within(await card.findByRole("complementary", { name: "Screen" }));
   await user.click(computer.getByRole("button", { name: "Hand back" }));
 
-  // Atlas meets a second sign-in; the rep takes over from the Screen still open on the card.
   await user.click(await computer.findByRole("button", { name: "Take over" }));
   await user.click(await computer.findByRole("button", { name: "Hand back" }));
 

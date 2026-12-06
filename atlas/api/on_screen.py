@@ -1,6 +1,5 @@
 """Words said over Atlas's window as the model reads them: the on-screen record as data, then the
-words, the way a Compose press reads its screen (`atlas.compose.compose.as_read`). A lit approval
-card is read whole from the card itself: who it reaches, its subject, its own words."""
+words, the way a Compose press reads its screen (`atlas.compose.compose.as_read`)."""
 
 import json
 import sqlite3
@@ -37,12 +36,9 @@ def as_heard(database: sqlite3.Connection, words: str, on_screen: OnScreen | Non
 
 
 def _draft(database: sqlite3.Connection, card: OnScreenCard) -> str:
-    """The lit card's draft as the card holds it now, the user's edits in it; "" for a card that
-    is no approval card (a routine Atlas proposed) or carries nothing to read."""
     found = approvals.find_card(database, card.id)
     return carried(found, None) if found else ""
 
 
 def _quoted(value: str) -> str:
-    """One line in double quotes, with any quote or line break inside escaped."""
     return json.dumps(value, ensure_ascii=False)

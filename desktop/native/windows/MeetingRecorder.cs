@@ -93,7 +93,7 @@ internal static class Recorder
                     lock (_chunks)
                     {
                         while (_chunks.Count == 0 && !_ended) Monitor.Wait(_chunks);
-                        if (_chunks.Count == 0) return written; // ended and drained
+                        if (_chunks.Count == 0) return written;
                         _current = _chunks.Dequeue();
                         _offset = 0;
                     }
@@ -129,7 +129,7 @@ internal static class Recorder
                     Native.ShutdownBlockReasonCreate(Handle, "Atlas is saving your meeting recording");
                     _ending();
                 }
-                m.Result = IntPtr.Zero; // not yet
+                m.Result = IntPtr.Zero;
                 return;
             }
             if (m.Msg == WM_ENDSESSION && m.WParam != IntPtr.Zero)

@@ -1,4 +1,4 @@
-// The rep's explicit invite form writes to the selected connected account's primary calendar.
+// The user's invite form, written to the selected account's primary calendar.
 import { type FormEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSources } from "../../api/sources";
@@ -12,8 +12,6 @@ function localTime(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
-/** Where the form's start opens: 9:00 on the chosen day, or today the next half hour once 9:00
- * has passed (live 2026-10-20 a meeting set in the afternoon opened at 9:00, in the past). */
 export function firstStart(day: Date, now: Date): Date {
   const first = new Date(day);
   first.setHours(9, 0, 0, 0);
@@ -103,15 +101,12 @@ function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
     const reread = await attempt(queries.invalidateQueries({ queryKey: ["meetings"] }));
     if (!reread.ok) return failed(reread.error);
     onClose();
-    // Only a spoken invite waits on its card; this form is pressed.
     if (made.value) navigator.go("meeting", { id: made.value });
     done();
   };
   return { start, end, setStart, setEnd, problem, busy, clashes, submit };
 }
-/** This computer's time zone by its name ("India Standard Time"), which the form's times are in;
- * its IANA id when the system has no name for it. Never the id alone: an older alias
- * ("Asia/Calcutta") reads as a different place from the one shown elsewhere. */
+/** The zone's name, not its IANA id alone: an alias ("Asia/Calcutta") reads as another place. */
 function zoneName(): string {
   return (
     new Intl.DateTimeFormat("en-US", { timeZoneName: "long" })
@@ -125,8 +120,6 @@ export function NewMeetingForm(props: NewMeetingProps) {
   const { account, onClose } = props;
   const { start, end, setStart, setEnd, problem, busy, clashes, submit } = useNewMeeting(props);
   const input = "rounded-paper border border-hair-2 bg-paper px-3 py-2 text-ink";
-  // One Escape closes it wherever focus is (Rule B, `OpenLayer`); a field being edited gives its
-  // focus up first.
   return (
     <OpenLayer onClose={onClose}>
       <form

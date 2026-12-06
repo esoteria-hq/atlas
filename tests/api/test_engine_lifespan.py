@@ -38,8 +38,6 @@ THE_FIX = (
 
 @dataclass
 class Opened:
-    """Each client opened, and whether the engine's work was starting or stopping when it was."""
-
     clients: list[tuple[Client, bool]] = field(default_factory=list[tuple[Client, bool]])
     in_engine_work: int = 0
 
@@ -55,8 +53,6 @@ def _named(client: Client) -> str:
 
 
 def counting_clients(monkeypatch: pytest.MonkeyPatch) -> Opened:
-    """Notes each `httpx` client made from now on, and whether `EngineWork` was starting or
-    stopping then."""
     opened = Opened()
 
     def noting(made: Callable[..., None]) -> Callable[..., None]:

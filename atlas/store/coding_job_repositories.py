@@ -1,8 +1,4 @@
-"""The Repository each coding job works in: the GitHub connection and picked Repository it was
-checked out from, the branch and commit it started at, whether its pull request opens as a draft,
-and what the server has pushed to its Work branch and the pull request it opened. A job working in
-a folder of its own (a greenfield job's new repository) has none. Kept until its task is deleted;
-no tokens."""
+"""The Repository each coding job works in."""
 
 import sqlite3
 from dataclasses import dataclass, replace
@@ -25,8 +21,7 @@ class JobRepository:
     pushed: str | None = None
     pr_number: int | None = None
     pr_url: str | None = None
-    # Its pull request's state as GitHub last told it (draft, open, merged, closed); None until
-    # GitHub says it moved.
+    # As GitHub last told it (draft, open, merged, closed); None until GitHub says it moved.
     pr_state: str | None = None
 
 
@@ -101,7 +96,6 @@ def taken_over(database: sqlite3.Connection, job_id: str, task_id: str) -> None:
 
 
 def pushed(database: sqlite3.Connection, job: JobRepository, tip: str) -> JobRepository:
-    """GitHub took the Work branch at `tip`."""
     with transaction(database):
         database.execute(
             "UPDATE coding_job_repositories SET pushed=? WHERE job_id=?", (tip, job.job_id)

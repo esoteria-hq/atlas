@@ -1,7 +1,5 @@
-"""Any file Atlas can reach goes in a Slack message: a file the rep sent in this chat, a file Atlas
-made, a file on the cloud computer. The card names each one as it was when the card was made, and
-Send uploads exactly those bytes and shares them with the words as one message, or shares nothing
-and says which file changed or is gone. A card made before file sources still shares its files."""
+"""Any file Atlas can reach goes in a Slack message: a file the user sent in this chat, a file
+Atlas made, a file on the cloud computer."""
 
 import base64
 import json
@@ -48,8 +46,6 @@ def esoteria(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
 def ask(
     fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, message: Json, *files: str
 ) -> list[Json]:
-    """The rep's message in `session_id`, carrying `files`, in a run where the model calls
-    slack_send with `message`; the run's events."""
     fake_openai.reply(ToolCall("slack_send", message, call_id="call-1"))
     fake_openai.reply("It's waiting for your Send.")
     params = {
@@ -152,7 +148,6 @@ def test_a_file_whose_chat_was_deleted_since_the_card_shares_nothing(
     session = rpc.call("session.create")["session_id"]
     prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
     events = ask(fake_openai, rpc, session, {**TO_DEALS, "files": [{"message_file_id": prices}]})
-    # Deleting the chat deletes its files first, while its card is still being sent.
     with closing(db.connect()) as database:
         message_files.delete_session(database, session)
 
@@ -221,7 +216,6 @@ def test_a_card_made_before_file_sources_still_shares_its_files(
     rpc.submit(session, "Hello")
     with closing(db.connect()) as database:
         connections = {c.provider: c.id for c in list_connections(database)}
-        # As a card named its files before file sources: no media type and no digest.
         old_shape = [
             {
                 "source": "file",

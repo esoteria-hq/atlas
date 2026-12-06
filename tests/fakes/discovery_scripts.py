@@ -26,8 +26,6 @@ def script_discovery(
         outcome_goal
         or hashlib.sha256(json.dumps([args["thread_id"], args["quote"]]).encode()).hexdigest()
     )
-    # The item names the obligation it follows, as the model writes its heading: one item per
-    # obligation, found again by the same words.
     heading = f"Follow up: {outcome_goal or args['quote']}"
     added = {
         "action": "add",

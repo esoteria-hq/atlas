@@ -1,6 +1,4 @@
-"""A published spreadsheet's sheets for the preview's grid: each sheet's name and rows as its
-cells show them, cut to the grid's size, read from the kept copy; a file that isn't a readable
-workbook is refused."""
+"""A published spreadsheet's sheets for the preview's grid."""
 
 import io
 from datetime import date

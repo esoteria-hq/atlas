@@ -1,8 +1,6 @@
 """The Rolodex's change tool: Atlas reads the user's Rolodex pages through the readers
 (`rolodex_page_reads`), and changes them through `UpdateRolodex` alone (write, edit, undo, forget,
-log). The
-Rolodex reaches no one, so a change saves at once (.scratch/rolodex-wiki/spec.md, Atlas uses it),
-but a delete is a destructive delete and waits on the user's card (`rolodex_deletes`)."""
+log)."""
 
 import json
 from collections.abc import Awaitable
@@ -48,29 +46,23 @@ from atlas.tools.wording import counted
 _LOG_BY_HEADING = (
     "log.md takes headings one at a time, through UpdateRolodex's log action, never a rewrite."
 )
-# What the model hears once a forget or the user's word to stop keeping a page leaves a mark.
 _NOT_AGAIN = " Atlas won't keep a page on them again unless the user asks for one."
-# A run whose words aren't the user's changes no page
+# Only the user's own runs change pages
 # (docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md).
 _LEAVE_A_NOTE = (
     "This run began with someone else's words, not the user's, so it changes no Rolodex page:"
     " leave what you learned with LeaveRolodexNote, and the next reading checks it."
 )
-# RULES.md: "Change them with the user when they ask for something different."
 _RULES_WITH_THE_USER = (
     "RULES.md changes only with the user, when they ask for something different: give their"
     " words asking for it as users_word, or leave the rules as they are."
 )
-# A reading's check corrects and trims the reading's pages and logs itself; it never undoes,
-# forgets or deletes a page, so no card ever holds the reading's changes back.
 _CHECK_ACTIONS = frozenset({"write", "edit", "log"})
 _A_CHECK_CHANGES = (
     "A check changes a page's words with action edit (or write) and logs with action log; it"
     " never undoes, forgets or deletes a page. Empty a page no source supports down to its"
     " Uncertainties line, saying why."
 )
-# Forgetting is the user's ask in their own chat alone: Compose, a card's discussion and the
-# reading change pages but never forget, and a chat run Atlas's own words started changes none.
 _FORGETS_IN = "chat"
 _FORGET_IN_CHAT = (
     "Only the user's chat with Atlas forgets from the Rolodex, in a run the user's own words"
@@ -87,7 +79,6 @@ def _write_files(args: JsonObject, context: ToolContext) -> str:
 
 
 def _files_given(args: JsonObject) -> tuple[list[Change], str] | str:
-    """A write's files, each as its change, and its why; or why the call can't be read."""
     files = args.get("files")
     why = text(args, "why")
     if not isinstance(files, list) or not files or why is None:
@@ -114,7 +105,6 @@ def _edit(args: JsonObject, context: ToolContext) -> str:
     if path is None or version is None or why is None or not isinstance(edits, list) or not edits:
         return tool_error("path, version, edits and why are required for action edit.")
     path = page_path(path)
-    # Before any check of the edit itself: no version or old text makes an edit of log.md right.
     if path == LOG:
         return tool_error(_LOG_BY_HEADING)
     try:
@@ -158,9 +148,6 @@ def _log(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _undo(args: JsonObject, context: ToolContext) -> str:
-    """Every page of the change's ask put back, the Open items that ask's work added closed with
-    it, and a figure the user gave a deal's card taken off the cards with the deal
-    (`api.rolodex_undone`)."""
     change, why = text(args, "change"), text(args, "why")
     if not _may_change_pages(context):
         return tool_error(_LEAVE_A_NOTE)
@@ -201,10 +188,6 @@ async def _undo(args: JsonObject, context: ToolContext) -> str:
 
 
 def _undo_tied(args: JsonObject) -> str | None:
-    """Why an undo can't go while a page it deletes (`rolodex_deletes.undone`) would stay named
-    on a page tied to it, as the undo leaves the pages (`rolodex_undo_deletes.undo_leaves`: a tie
-    its own change wrote goes with it): an undo puts back only what its change wrote, so the
-    delete goes as a write that takes the ties off in the same change."""
     change = args.get("change")
     leaves = undo_leaves(change.strip()) if isinstance(change, str) else {}
     changes = [
@@ -234,7 +217,6 @@ def _undo_tied(args: JsonObject) -> str | None:
 def _forget_checked(
     args: JsonObject, context: ToolContext
 ) -> tuple[str, list[str], list[str]] | str:
-    """A forget's why, lines and pages, or why it can't go."""
     if (context.task and context.task.toolset != _FORGETS_IN) or not _may_change_pages(context):
         return tool_error(_FORGET_IN_CHAT)
     why = text(args, "why")
@@ -257,8 +239,6 @@ def _forget_checked(
 
 
 def _texts(value: object) -> list[str] | None:
-    """`value` as the list of text it must be, blank ones left out; None for anything else: one
-    string read as a list would be forgotten a letter at a time, from every page."""
     given = cast("list[object]", value) if isinstance(value, list) else None
     if given is None or not all(isinstance(x, str) for x in given):
         return None
@@ -333,9 +313,6 @@ def _write(changes: list[Change], why: str, args: JsonObject, context: ToolConte
 def _prepared(
     changes: list[Change], args: JsonObject, context: ToolContext
 ) -> tuple[list[Change], str | None] | str:
-    """`changes` as the write makes them (a delete allowed on its card at the version the folder
-    holds, with the source notes only the pages it deletes cite) and the user's word they carry;
-    or the tool's error refusing them, before the store's own checks."""
     if not _may_change_pages(context):
         return tool_error(_LEAVE_A_NOTE)
     if any(change.path == LOG for change in changes):
@@ -355,10 +332,6 @@ def _prepared(
 
 
 def _unmarked(changes: list[Change], word: str | None) -> str | None:
-    """Why a change of pages can't go as the model wrote it: the user's word it gives added to a
-    page unmarked, or Left out's why addressed to the user (`store.rolodex_page_checks`). A page
-    tied to one the change deletes for good, written to drop the tie, holds no words of the
-    user's: they asked for the delete, not for words on that page."""
     untied = {tied for path, _mark in unmerged(changes) for tied in _tied_to(path)}
     for change in changes:
         if change.text is None or not is_page_path(change.path):
@@ -380,8 +353,6 @@ def _unmarked(changes: list[Change], word: str | None) -> str | None:
 
 
 def _tied_to(path: str) -> set[str]:
-    """The pages linked with `path`, either way: a deal's people, a group's members, a company,
-    a `[[link]]`."""
     links_to, linked_from = pages.links(path)
     return {*links_to, *linked_from}
 
@@ -393,8 +364,6 @@ def _left_out_why(path: str, text: str | None) -> object:
 
 
 def _stopped(changes: list[Change]) -> list[rolodex_forgotten.Forgotten]:
-    """The pages the user's word deletes to stop keeping them: each person or company deleted
-    that no page written in the same change takes in, since a merge stops keeping no one."""
     return [mark for _path, mark in unmerged(changes) if mark is not None]
 
 
@@ -432,27 +401,19 @@ def delete_refused(args: JsonObject, context: ToolContext) -> str | None:
 
 
 def _may_change_pages(context: ToolContext) -> bool:
-    """Whether the run may change pages: a Rolodex reading, or a run the user's own words started.
-    Only those runs' toolsets offer the page changes; a chat that Atlas's own words started (news
-    it carries into a card's work) has chat's tools, but its words are not the user's, as its
-    memory says (`ToolContext.memory_writes` "heard")."""
     return _reading(context) is not None or context.memory_writes == "full"
 
 
 def _reading(context: ToolContext) -> str | None:
-    """The Rolodex reading (its task) the run is, or checks; None for any other run."""
     task = context.task
     return task and rolodex_readings.held_by(context.database, task.id, task.toolset)
 
 
 def _checking(context: ToolContext) -> bool:
-    """Whether the run is a reading's check, which corrects the reading's pages and logs."""
     return context.task is not None and context.task.toolset == rolodex_readings.CHECK_TOOLSET
 
 
 def _ask(context: ToolContext) -> str | None:
-    """The user's ask a change belongs to: the task of a chat or Compose run, whose writes undo
-    together; None for any other run, each of whose commits stands alone."""
     if context.task is None or context.trigger not in {"chat", "compose"}:
         return None
     return context.task.id
@@ -617,7 +578,6 @@ register(
     namespace="atlas",
     step=Step(("update", "your Rolodex"), about=step_words.rolodex),
     card=delete_card,
-    # Adding a heading to the Rolodex's log never acts for the user.
     effects=Effects(
         acts=lambda args: args.get("action") != "log",
         deletes_for_good=deletes,

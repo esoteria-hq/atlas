@@ -1,8 +1,5 @@
-// A link in Atlas's answer to a place in the app (`#atlas/<page>[/<row>]` or
-// `#atlas/settings/<section>[/<row>]`, as `ui_map` gives them) opens that page or Settings section
-// in the window, at the row it names, marked for a moment; one to a Rolodex page
-// (`people/<slug>.md`, as the pages link each other) opens that page; one to a place the app
-// doesn't have stays words, never a link out.
+// A link in Atlas's answer to a place in the app opens that page or section; an unknown place stays
+// words.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -27,8 +24,6 @@ describe("a link to a place in the app", () => {
       expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument(),
     );
     expect(screen.getByRole("button", { name: "Add a login" })).toBeInTheDocument();
-    // R108: the bar's crumb never names the page being shown: Settings is the h1, so no
-    // `Settings` crumb points at it.
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     await waitFor(() =>
       expect(within(crumbs).queryByRole("button", { name: "Settings" })).toBeNull(),

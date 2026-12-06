@@ -1,10 +1,8 @@
 // Whether macOS lets Atlas record the Mac's own sound (a meeting's other side), and its prompt.
 import Foundation
 
-/// macOS has no public way to read or ask for audio capture (kTCCServiceAudioCapture): a process
-/// tap returns silence when refused and prompts only once capture starts. So, as other Mac
-/// recorders do, this reads and asks through TCC's own functions, loaded at run time; where they
-/// are missing (a future macOS), the state is "unknown" and asking does nothing.
+/// macOS has no public way to read or ask for audio capture (kTCCServiceAudioCapture), so this uses
+/// TCC's own functions, loaded at run time; where they are missing the state is "unknown".
 enum MeetingAudioAccess {
     private typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
     private typealias Request = @convention(c) (CFString, CFDictionary?, @escaping (Bool) -> Void) -> Void
@@ -18,7 +16,7 @@ enum MeetingAudioAccess {
         return unsafeBitCast(found, to: type)
     }
 
-    /// Process taps, and with them meeting recording, need macOS 14.2.
+    // Process taps, and with them meeting recording, need macOS 14.2.
     private static var supported: Bool {
         ProcessInfo.processInfo.isOperatingSystemAtLeast(
             OperatingSystemVersion(majorVersion: 14, minorVersion: 2, patchVersion: 0))

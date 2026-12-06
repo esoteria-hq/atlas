@@ -13,8 +13,6 @@ from tests.api.rpc import Rpc, RpcError
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Reasoning, conversation, prompt_sent
 
-# A run's usage when the fake reports its default 100 input and 20 output tokens:
-# 100 × $0.10/M + 20 × $0.50/M = $0.00002. tests/api/test_ws_usage.py covers usage itself.
 FAKE_USAGE = {
     "input_tokens": 100,
     "cached_tokens": 0,
@@ -39,7 +37,6 @@ def test_session_create_returns_an_id_and_stores_nothing(rpc: Rpc) -> None:
 def test_a_submitted_message_gets_atlas_s_message_then_completes(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A chat's run talks through SendToUser; words it ends on unsent are sent for it, whole.
     fake_openai.reply(Reasoning("enc-1"), "Hel", "lo")
     session_id = rpc.call("session.create")["session_id"]
 
@@ -93,8 +90,6 @@ def test_the_first_submit_stores_the_session_and_both_messages(
     rpc.call("prompt.submit", {"session_id": session_id, "text": "Hi"})
     rpc.events_until_complete()
 
-    # Listed among the rep's chat sessions; the reasoning is stored too, and resent with the
-    # history (test_a_second_message_resends_the_frozen_prompt_and_the_whole_history).
     listed = rpc.call("session.list")["sessions"]
     history = rpc.call("session.history", {"session_id": session_id})["messages"]
     assert [entry["id"] for entry in listed] == [session_id]
@@ -113,11 +108,9 @@ def test_the_request_names_the_model_effort_privacy_and_output_limit(
     sent = ("model", "reasoning", "store", "include", "max_output_tokens", "stream")
     assert {key: request[key] for key in sent} == {
         "model": "gpt-6-luna",
-        # The summaries of its thinking the step line shows (models.yaml reasoning_summary).
         "reasoning": {"effort": "high", "summary": "auto"},
         "store": False,
         "include": ["reasoning.encrypted_content"],
-        # A 16,000-token answer budget plus 16,000 tokens of reasoning headroom.
         "max_output_tokens": 32_000,
         "stream": True,
     }
@@ -161,8 +154,6 @@ def test_the_first_system_prompt_opens_with_safety_and_names_the_start_date_and_
     instructions: str = prompt_sent(fake_openai.requests[0])
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     assert "## Who you are\nYou are Atlas, a warm, concise desktop assistant." in instructions
-    # The last line of Time (v2's chat prompt), then the day it started first in the session
-    # context, and no model named.
     assert (
         "parroting it back.\nThe current date and time are on the [Now: …] line of each message."
         "\n\n"

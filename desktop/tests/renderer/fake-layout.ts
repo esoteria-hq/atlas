@@ -1,9 +1,6 @@
-// A screen's layout for the window under test, which jsdom has none of: the page (`main`) shows
-// `screen` pixels and scrolls, and every part a long list draws (`long-list.tsx`, Legend List's
-// boxes) is `part` pixels tall (or as tall as `heightOf` says, for parts that grow), placed where
-// the list put it. Without it a long list draws nothing, since nothing is in view. `fakeLayout()`
-// in a test; `scrollPageTo(y)` scrolls the page as the
-// user would; `drawnRows()` is how many of its rows the list drew.
+// A screen's layout for the window under test, which jsdom has none of: the page, a long list's
+// parts, scrolling.
+// Without it a long list draws nothing, since nothing is in view.
 import { act, screen } from "@testing-library/react";
 import { onTestFinished, vi } from "vitest";
 
@@ -44,8 +41,6 @@ export function fakeLayout({
       0,
     );
   const contentOf = (main: Element) => {
-    // A long list's parts sit in a box as tall as the list, beside its header and footer, and
-    // under them the room the list pads on for a moment to scroll a part in above into place.
     const list = main.querySelector<HTMLElement>(".legend-list-content-container");
     if (list)
       return (
@@ -59,7 +54,6 @@ export function fakeLayout({
     return stack ? stackedHeight(main.querySelector(stack)) : 0;
   };
   const furthest = (main: Element) => Math.max(0, contentOf(main) - screen);
-  /** How far an element is scrolled: on a fitted page, never past its end. */
   const scrollOf = (element: Element) => {
     const top = scrolled.get(element) ?? 0;
     return fitted && element === page() ? Math.max(0, Math.min(top, furthest(element))) : top;
@@ -68,8 +62,7 @@ export function fakeLayout({
     return this === page() ? screen : 0;
   });
   vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(() => 800);
-  // Room to scroll anywhere, so no scroll is cut short by a height jsdom can't know; a fitted page
-  // as tall as what it shows.
+  // jsdom knows no heights: room to scroll anywhere, or a fitted page as tall as what it shows.
   vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
     return fitted && this === page() ? Math.max(screen, contentOf(this)) : 1_000_000;
   });
@@ -98,7 +91,6 @@ export function fakeLayout({
   ) {
     if (typeof by === "object" && by.top !== undefined) this.scrollTop += by.top;
   });
-  // A part sits where the list placed it; a stacked child under the children before it.
   const top = (box: HTMLElement) => {
     const before = [...(box.parentElement?.children ?? [])];
     if (isPartBox(box)) return placed(box);
@@ -106,7 +98,6 @@ export function fakeLayout({
       .slice(0, before.indexOf(box))
       .reduce((sum, child) => sum + (child instanceof HTMLElement ? heightOf(child) : 0), 0);
   };
-  // A part or stacked child, and what is in it, sits as above; anything else at the page's top.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const main = page();
     if (this === main) return DOMRect.fromRect({ x: 0, y: 0, width: 800, height: screen });
@@ -119,12 +110,10 @@ export function fakeLayout({
   });
 }
 
-/** The app's Chromium moves an element with `moveBefore`, which jsdom lacks: Legend List puts its
- * parts back in order with it half a second after they move, and the part moved keeps its focus, so
- * keys the user goes on typing still land in a field it holds. jsdom moves it with `insertBefore`,
- * which drops the focus to the page mid-word. Here a moved part keeps its focus (jsdom tells it
- * focus came, which Chromium doesn't). jsdom loads a moved frame again, so a move of one is refused
- * rather than passed off as Chromium's. */
+/**
+ * Chromium's `moveBefore` keeps a moved part's focus and jsdom lacks it, so a moved part keeps
+ * focus here.
+ */
 function moveKeepingFocus() {
   const element = Element.prototype;
   if ("moveBefore" in element) return;
@@ -139,13 +128,13 @@ function moveKeepingFocus() {
         focused !== document.activeElement &&
         node.contains(focused)
       )
+        // jsdom then tells the part focus came, which Chromium's moveBefore doesn't.
         focused.focus({ preventScroll: true });
     },
   });
   onTestFinished(() => void Reflect.deleteProperty(element, "moveBefore"));
 }
 
-/** The child of a stacked container an element is drawn in, if any. */
 function stackedOf(element: Element, stack: string): HTMLElement | null {
   for (let at: Element | null = element; at?.parentElement; at = at.parentElement)
     if (at.parentElement.matches(stack))
@@ -155,7 +144,6 @@ function stackedOf(element: Element, stack: string): HTMLElement | null {
   return null;
 }
 
-/** The part box an element is drawn in, if any. */
 function boxOf(element: Element): HTMLElement | null {
   for (let at: Element | null = element; at; at = at.parentElement) if (isPartBox(at)) return at;
   return null;

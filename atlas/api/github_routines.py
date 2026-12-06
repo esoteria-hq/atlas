@@ -1,17 +1,4 @@
-"""GitHub events start routines. Each kept delivery (`store.github_events`, only from a Repository
-the user picked) is read as a routine's event (`pr-opened`, `ci-failed`, ...) and starts
-the run of every routine whose `github` trigger it matches: its account and Repository, one of its
-events, and its filters (one pull request, the users it is about, a CI branch). A delivery starts
-a routine's run once, its occurrence `github:<delivery id>` (`scheduler.enqueue`), so a delivery
-seen again starts nothing more; one the queue can't take yet is looked at again on the next pass.
-The run is given the event's own data, labelled as data, never instructions.
-
-A routine on one pull request that watches `pr-merged` or `pr-closed` ends itself:
-once the run the pull request's close started (or joined) has ended, it is deleted the way
-the Routines page deletes one, its runs kept in its history and the Trail.
-
-A comment or review the GitHub App made itself starts nothing, so Atlas's own writes never start
-its routines again."""
+"""GitHub events start routines."""
 
 import json
 import sqlite3
@@ -40,7 +27,6 @@ from atlas.text_security import redact
 
 type Json = dict[str, Any]
 
-# What a pull request's action is, as a routine's event; `closed` is merged or closed.
 _PULL_REQUEST: dict[str, GitHubEvent] = {
     "opened": "pr-opened",
     "reopened": "pr-opened",
@@ -56,15 +42,11 @@ _THREAD: dict[str, GitHubEvent] = {
     "resolved": "review-thread-resolved",
     "unresolved": "review-thread-unresolved",
 }
-# How a check suite settles when CI failed (as `api.github_events` reads a failure).
 _FAILED = frozenset({"failure", "timed_out", "startup_failure"})
-# Who an event is about, for a routine's `user_allowlist`: its pull request's author, its actor
-# (who reviewed, commented or assigned), or either; CI is never narrowed by user.
 _BY_AUTHOR = frozenset(
     {"pr-opened", "pr-pushed", "pr-merged", "pr-closed", "pr-comment", "inline-review-comment"}
 )
 _BY_ACTOR = frozenset({"issue-assigned"})
-# How much of a comment's or review's words a run is given.
 _WORDS = 3000
 
 
@@ -277,7 +259,6 @@ def _trigger(routine: routines.Routine) -> GitHubTrigger | None:
 
 
 def _ours(said: Json) -> bool:
-    """Whether the GitHub App itself made it: Atlas's own comment or review."""
     app = _object(said.get("performed_via_github_app"))
     client = config.secret("GITHUB_APP_CLIENT_ID")
     return bool(app) and bool(client) and app.get("client_id") == client

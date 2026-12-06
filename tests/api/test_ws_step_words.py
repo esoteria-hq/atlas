@@ -7,8 +7,7 @@ import pytest
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -55,7 +54,6 @@ def test_a_stored_step_and_a_recorded_task_step_keep_their_words(
 def test_a_result_written_for_the_model_is_never_shown_beside_its_step(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # GetDynamicTools answers with tools' names and schemas: words for the model.
     fake_openai.reply(ToolCall("GetDynamicTools", {"pattern": "rolodex"}, call_id="call-1"))
     fake_openai.reply("Found it.")
     session_id = rpc.call("session.create")["session_id"]
@@ -72,7 +70,6 @@ def test_a_result_written_for_the_model_is_never_shown_beside_its_step(
 def test_a_step_speaks_to_the_rep_while_the_model_still_reads_its_own_words(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Nothing is connected: the calendar tool tells the model to "Ask the user to connect …".
     fake_openai.reply(ToolCall("ListCalendarEvents", {}, call_id="call-1"))
     fake_openai.reply("Connect a calendar first.")
     session_id = rpc.call("session.create")["session_id"]

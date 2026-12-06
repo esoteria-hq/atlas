@@ -24,9 +24,7 @@ class ModelError(Exception):
     ) -> None:
         super().__init__(message)
         self.status = status
-        # The fewer tries the call's route gives a model too busy to answer; None: the usual.
         self.busy_tries = busy_tries
-        # The seconds the API asked to be left before the next try (Retry-After); None: unsaid.
         self.retry_after = retry_after
         self.retryable = (
             retryable
@@ -52,14 +50,13 @@ class ModelError(Exception):
         return "too_slow" if self.status in _TOO_SLOW else "other"
 
 
-# The HTTP statuses of a model too busy to take the call, and of one that took too long.
 _BUSY = frozenset({429, 503, 529})
 _TOO_SLOW = frozenset({408, 504})
 
 
 class ModelTooSlow(ModelError):
     """The model sent nothing for longer than the call allows (`model_call_limits`): before its
-    first word, or between two. Worth trying again."""
+    first word, or between two."""
 
     def __init__(self) -> None:
         super().__init__(plainly(408), retryable=True)
@@ -70,11 +67,10 @@ class ModelTooSlow(ModelError):
 
 
 class ModelNotSetUp(ModelError):
-    """The model can't be called for anyone until an Admin fixes the server: its key is missing
-    or refused, or its account is out of credit. Never one run's problem, so the run waits
-    (`model_holds`) rather than failing. Its message is the user's plain words, the same on the
-    health line; `cause` names the API and the key or account that needs fixing, for the server's
-    log and Esoteria's Slack alone, never the user (developer, 2026-11-04)."""
+    """The model can't be called for anyone until an Admin fixes the server: its key is missing or
+    refused, or its account is out of credit. Never one run's problem, so the run waits
+    (`model_holds`) rather than failing. `cause` names the API and the key or account to fix, for
+    the server's log only, never the user."""
 
     def __init__(self, message: str, *, cause: str, status: int | None = None):
         super().__init__(message, status=status, retryable=False)
@@ -99,30 +95,27 @@ class AllowanceUsedUp(ModelNotSetUp):
 
 
 class YourKeyNeeded(ModelNotSetUp):
-    """Where Atlas's key can't stand in (the Own-key plan; a self-hosted Atlas whose key file has
-    no key), the user's own model key is missing, refused or won't open, or the subscription they
-    chose can't run (its program missing or signed out): the run waits as for a model nobody can
-    call, until the user fixes it or chooses another in Settings › Model (`own_model`,
-    `responses_errors.no_key`, `claude_once`, `codex_once`). The message says so in their
-    words."""
+    """Where Atlas's key can't stand in (the Own-key plan; a self-hosted Atlas whose key file has no
+    key), the user's own model key is missing, refused or won't open, or the subscription they chose
+    can't run (its program missing or signed out): the run waits as for a model nobody can call,
+    until the user fixes it or chooses another in Settings › Model (`own_model`,
+    `responses_errors.no_key`, `claude_once`, `codex_once`)."""
 
     @property
     def failure(self) -> RunFailure:
         return "your_key"
 
 
-# What the user reads of it: the health line, a held chat reply's error and a Compose press.
 ALLOWANCE_USED_UP = (
     "Your free week's AI allowance is used up. Start a plan and Atlas carries on where it left off."
 )
 
 
 class UsedUpUntil(ModelError):
-    """The user's own provider takes no more calls until `resets_at` (Unix seconds): its free
-    tier's requests for the day are used up. Trying sooner can't work, so a run's turn is never
-    tried again early: work nobody waits on waits for it to renew, as for a plan at its usage limit
-    (`plan_limit.waits`), and the user's own turn ends saying so. A call beside a run is worth
-    trying later (a chat's title), so it is retryable."""
+    """The user's own provider takes no more calls until `resets_at` (Unix seconds): its free tier's
+    requests for the day are used up. Trying sooner can't work, so a run's turn is never tried again
+    early: work nobody waits on waits for it to renew, as for a plan at its usage limit
+    (`plan_limit.waits`), and the user's own turn ends saying so."""
 
     def __init__(self, message: str, *, resets_at: float, now: float) -> None:
         super().__init__(message, status=429, retryable=True, retry_after=resets_at - now)

@@ -1,5 +1,4 @@
-// The page copy's files: emptying the copy deletes IndexedDB's files for the window's page, since
-// IndexedDB keeps a deleted or overwritten record's words on disk until it next compacts.
+// The page copy's files: emptying the copy deletes IndexedDB's files for the window's page.
 import { describe, expect, it, vi } from "vitest";
 import { erasePageCopy } from "../../src/main/page-copy-files";
 

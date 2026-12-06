@@ -24,7 +24,6 @@ export function areaOfCategory(category: Category | null): AreaId | null {
   return AREAS.find((area) => area.apps.includes(category))?.id ?? null;
 }
 
-/** The area of a connector, by its business category. */
 export function areaOfConnector(connector: Connector): AreaId | null {
   return areaOfCategory(connectorCategory(connector));
 }

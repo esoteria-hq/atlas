@@ -1,10 +1,8 @@
-// A table: columns, rows of text, toned text or any block, one emphasised column, and each
-// column's alignment (numbers to the end on their own).
+// A table: columns, rows of text, toned text or any block, and each column's alignment.
 import type { ReactNode } from "react";
 import { placed } from "./place";
 import type { Tone } from "./text";
 
-/** Text, toned text, or a block (an `Avatar`, a `Status`). */
 export type TableCell = string | { text: string; tone?: Tone } | ReactNode;
 export type Align = "auto" | "start" | "end";
 

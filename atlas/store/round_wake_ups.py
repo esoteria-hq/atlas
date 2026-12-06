@@ -1,9 +1,5 @@
 """The Wake-ups the hourly round starts for the Open items it finds needing work now, and the
-hourly tidy-up for a card it finds out of date: who may start one (`starter`), the observation
-each is admitted as (source `atlas.round`, origin "round" or "tidy_up"), one per item a run, what
-keeps one from starting, and, for the round's note and the next round, which a round started and
-where each stands (.scratch/round-starts-wake-ups/spec.md;
-.scratch/card-lifecycle/issues/05-the-tidy-up-redoes-out-of-date-cards.md)."""
+hourly tidy-up for a card it finds out of date."""
 
 import json
 import sqlite3
@@ -15,11 +11,7 @@ from atlas.store.lifecycles import TASKS
 from atlas.store.observations import Observation
 
 SOURCE = "atlas.round"
-# The most of the round's reason kept: well past the one sentence it is asked for, so only a
-# runaway reason is cut; the model is told no number (no fixed rules in its instructions).
 WHY_CHARS = 1000
-# The hourly tidy-up's surface (`api.tidy_up`), which tells it apart from the settle and the
-# one-time cleanup that share its tools.
 TIDY_UP_SURFACE = "tidy_up"
 
 type Origin = Literal["round", "tidy_up"]
@@ -27,8 +19,6 @@ type Origin = Literal["round", "tidy_up"]
 
 @dataclass(frozen=True)
 class Starter:
-    """The run starting Wake-ups this way, by its root task, and which run it is."""
-
     task_id: str
     origin: Origin
 
@@ -48,8 +38,6 @@ def starter(database: sqlite3.Connection, task: tasks.Task | None) -> Starter | 
 
 @dataclass(frozen=True)
 class Source:
-    """Something the round read for the item, as its tools named it."""
-
     record: str
     connection_id: str = ""
     product: str = ""
@@ -64,11 +52,8 @@ def observation(
     *,
     card: str | None = None,
 ) -> Observation:
-    """The finding as the observation its Wake-up is admitted under. Its version is the run that
-    started it and the item, so a round or a tidy-up starts one Wake-up an item; its thread
-    (`thread_of`) is what a Wake-up on that same record waits for at pickup, or is waited for by
-    (`open_item_runs`). A tidy-up's
-    names the item's `card` it redoes, which the Wake-up's own card replaces (`card_redos`)."""
+    """The finding as the observation its Wake-up is admitted under, versioned by the run and the
+    item, so a round or a tidy-up starts one Wake-up an item."""
     connection_id, thread = thread_of(item, sources)
     return Observation(
         SOURCE,
@@ -95,10 +80,9 @@ def observation(
 
 
 def thread_of(item: open_items.Item, sources: list[Source]) -> tuple[str, str]:
-    """The connection and thread a round's Wake-up is on. The item's own source reference on the
-    first named source's connection comes first (the id a tool gave, such as an email's thread,
-    where the round may have typed a message's id); else the first named source; with none named,
-    the item's first source reference; else the item itself, which no app's Wake-up shares."""
+    """The connection and thread a round's Wake-up is on: the item's own source reference on the
+    first named source's connection, else the first named source, else the item's first source
+    reference, else the item itself."""
     refs = [
         (str(ref.get("connection_id", "")), str(ref.get("resource", "")))
         for ref in cast(list[dict[str, object]], json.loads(item.sources_json or "[]"))
@@ -112,7 +96,6 @@ def thread_of(item: open_items.Item, sources: list[Source]) -> tuple[str, str]:
 
 
 def started_this_round(database: sqlite3.Connection, round_task: str, item_id: str) -> bool:
-    """Whether this round (or tidy-up) already started a Wake-up for the item."""
     return (
         database.execute(
             "SELECT 1 FROM proactive_observations WHERE source=? AND version=? LIMIT 1",
@@ -126,13 +109,9 @@ def work_on(
     database: sqlite3.Connection, item_id: str, *, redoing: str | None = None
 ) -> str | None:
     """The work on the item a round or tidy-up may start no Wake-up beside, by task id; None for
-    none. Work whose card belongs to the item (a Wake-up or check) refuses only while it waits on
-    the user or a limit, its card in front of them; except the card a tidy-up redoes (`redoing`),
-    whose wait is what the redo replaces. While it is at work (running, queued, or waiting on its
-    helpers or a command) it refuses nothing: the new Wake-up waits at pickup until it ends
-    (`open_item_runs`). A Wake-up the Decision model woke guessing the item refuses while
-    unfinished, on purpose: pickup never holds by a guess, which is only a hint, and a second
-    Wake-up on a guessed item costs more than a missed start, which the next round can make."""
+    none. Work whose card belongs to the item refuses only while it waits on the user or a limit,
+    but for the card a tidy-up redoes (`redoing`); a Wake-up woken on a guessed item refuses while
+    unfinished."""
     for task_id, status, wait, owned in database.execute(
         "SELECT t.id,t.status,t.wait_reason,? IN (c.open_item_id,k.item_id) FROM tasks t "
         "LEFT JOIN execution_cards c ON c.task_id=t.id "
@@ -165,10 +144,9 @@ def items_started_by(database: sqlite3.Connection, round_task: str) -> list[str]
 
 @dataclass(frozen=True)
 class Started:
-    """A Wake-up a round started: its Open item, the round's reason, when, and where its task
-    stands (`task_id` None if it never started, with `not_started` saying why, as it does for
-    work fenced before it ran) and since when (`changed_at`, None without a task); `carded` when
-    its card reached the user; `by` the tidy-up for one it started to redo a card."""
+    """`task_id` None if it never started, with `not_started` saying why; `changed_at` None without
+    a task; `carded` when its card reached the user; `by` the tidy-up for one started to redo a
+    card."""
 
     item_id: str
     why: str
@@ -185,8 +163,7 @@ class Started:
 
 def started_since(database: sqlite3.Connection, moment: float) -> list[Started]:
     """Every Wake-up a round or the tidy-up started at or after `moment`, and every one started
-    before whose task ended or changed at or after it, so a Wake-up still at work at one round has
-    its ending told to a later one; the latest started or changed first."""
+    before whose task ended or changed at or after it; the latest started or changed first."""
     return [
         Started(
             str(item),
@@ -220,8 +197,8 @@ def started_since(database: sqlite3.Connection, moment: float) -> list[Started]:
 
 
 def followed(database: sqlite3.Connection, found: Observation) -> bool:
-    """Whether the item a round's Wake-up is for is still open and followed, as it must be when
-    the Wake-up starts: one closed, paused or stopped since gives it nothing to do."""
+    """Whether the item a round's Wake-up is for is still open and followed, as it must be when the
+    Wake-up starts."""
     return no_longer_followed(database, found) is None
 
 

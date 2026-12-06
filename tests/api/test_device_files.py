@@ -1,5 +1,6 @@
-"""The rep's files through their Mac (mac_files): the engine asks through Devices over the device
-line, and the pretend Mac answers files.changed, files.present and files.fetch from its folders."""
+"""The user's files through their Mac (mac_files): the engine asks through Devices over the
+device line, and the pretend Mac answers files.changed, files.present and files.fetch from its
+folders."""
 
 import base64
 from collections.abc import Iterator
@@ -20,24 +21,18 @@ from tests.api.fake_mac_files import MacFolders
 
 type Json = dict[str, Any]
 
-# 2026-10-09 15:00 UTC.
 T = 1_791_558_000.0
-# SHA-256 of b"hello".
 HELLO = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
 ICLOUD = "~/Library/Mobile Documents/com~apple~CloudDocs"
-# What files.changed lists at most, by the spec's defaults.
 LIMITS = {"most_bytes": 20 * 1024 * 1024, "most_pages": 250}
 
 
 @dataclass(frozen=True)
 class Engine:
-    """The engine's end of the device line: its Devices, and a client to open lines to it."""
-
     client: TestClient
     devices: Devices
 
     def ask(self, method: str, params: Json) -> Json:
-        """What the Mac with Files switched on answered; raises what Devices.ask raises."""
         assert self.client.portal is not None
         answered = self.client.portal.call(
             partial(self.devices.ask, "mac_files", method, params, within_s=5)
@@ -198,7 +193,6 @@ def test_a_file_gone_kept_only_in_icloud_or_in_a_folder_switched_off_is_refused(
 
 
 def listed(folders: MacFolders, *paths: str) -> list[Json]:
-    """The files as files.changed listed them, for files.present."""
     return [
         {"path": p, "size": len(folders.files[p].data), "fingerprint": folders.fingerprint(p)}
         for p in paths

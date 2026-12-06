@@ -95,8 +95,6 @@ def check(spec: DocumentSpec, content: bytes, root: Path, original: bytes = b"")
             "Content was parsed but not compared against expected source content."
         )
     elif spec.mode == "inspect":
-        # Nothing was asked of it to compare with: its text still reads back below and its pages
-        # are drawn for a look, but no content check is claimed or counted against it.
         verification.content = "not_applicable"
     images: list[str] = []
     preview = b""
@@ -176,8 +174,6 @@ def check(spec: DocumentSpec, content: bytes, root: Path, original: bytes = b"")
 
 
 def _slide_words(slide: Slide) -> list[str]:
-    """The words a slide was given that its deck reads back: its title, its placeholders' lines, its
-    table's cells and its notes (a chart's words live in the chart, not the slide's text)."""
     return [
         slide.title,
         *slide.body,
@@ -188,15 +184,11 @@ def _slide_words(slide: Slide) -> list[str]:
 
 
 def _all_written(expected: list[str], words: str) -> bool:
-    """Each requested text is in what the file reads back as, wherever lines were broken: a
-    page wraps a long link or a table cell mid-word, and a reader puts a space there."""
     read = "".join(words.split())
     return all("".join(text.split()) in read for text in expected if text)
 
 
 def _left(old: str, new: str, words: str) -> bool:
-    """Whether `old` still reads back after it was replaced by `new` everywhere, wherever lines
-    were broken; never when `new` itself holds it."""
     squeezed = "".join(old.split())
     return (
         bool(squeezed)

@@ -199,8 +199,6 @@ def _schema(operation: Operation) -> JsonObject:
     }
 
 
-# What the step line says of each of the partner's operations (`blitz_catalogue.OPERATIONS`); an
-# operation with none fails here, as Atlas starts.
 _WORDS: dict[str, Words] = {
     "GetPartnerStatus": ("check", "your data service availability"),
     "FindPartnerDecisionMaker": ("find", "a company's decision maker"),
@@ -222,8 +220,6 @@ _WORDS: dict[str, Words] = {
     "GetPartnerEmployeeCountries": ("check", "where a company's employees work"),
     "GetPartnerEmployeeDepartments": ("check", "a company's employee departments"),
 }
-# The operations that look up one person, which the Status line shows as looking up who that
-# is rather than prospecting.
 _STATUS: dict[str, StatusKind] = {
     "ReadPartnerPerson": "people",
     "FindPartnerPersonByEmail": "people",

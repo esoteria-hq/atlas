@@ -1,8 +1,4 @@
-"""A cloud computer that is on but whose service has stopped answering heals itself: after five
-minutes of silence the broker restarts it, and if it is still silent five minutes after that it
-is turned off, so the next wake starts it fresh. Only then is the user told it is given up on
-for half an hour. Seen live 2026-10-20: the EC2 machine stayed running, its service never
-answered, and the broker said "starting" for as long as anyone asked, using up the month's hours."""
+"""A cloud computer that is on but whose service has stopped answering heals itself."""
 
 import calendar
 from pathlib import Path
@@ -60,7 +56,6 @@ def broker(fleet: PretendFleet, clock: Clock, tmp_path: Path) -> Broker:
 
 
 async def hung_machine(broker: Broker, fleet: PretendFleet) -> str:
-    """Alice's machine, on, its service silent."""
     await broker.answer(ROOT, {"op": "create", "profile": "alice"})
     machine_id = next(iter(fleet.machines))
     fleet.boot(machine_id)
@@ -143,10 +138,10 @@ async def test_silent_after_a_fresh_start_too_is_given_up_on_for_half_an_hour(
 
     await broker.answer(ALICE, {"op": "wake"})
     clock.now += 301
-    await broker.answer(ALICE, {"op": "wake"})  # restarted
+    await broker.answer(ALICE, {"op": "wake"})
     clock.now += 301
-    await broker.answer(ALICE, {"op": "wake"})  # turned off
-    await broker.answer(ALICE, {"op": "wake"})  # started fresh
+    await broker.answer(ALICE, {"op": "wake"})
+    await broker.answer(ALICE, {"op": "wake"})
     fleet.boot(machine_id)
     fleet.machines[machine_id].service_up = False
     await broker.answer(ALICE, {"op": "wake"})
@@ -161,17 +156,15 @@ async def test_silent_after_a_fresh_start_too_is_given_up_on_for_half_an_hour(
 async def test_a_fresh_start_much_later_gets_its_own_five_minutes(
     broker: Broker, fleet: PretendFleet, clock: Clock
 ) -> None:
-    # Review of PR 109: turned off to start fresh, then woken ten minutes later, the machine's
-    # first slow answer went straight to giving up on it.
     machine_id = await hung_machine(broker, fleet)
     fleet.reboot_heals = False
     await broker.answer(ALICE, {"op": "wake"})
     clock.now += 301
-    await broker.answer(ALICE, {"op": "wake"})  # restarted
+    await broker.answer(ALICE, {"op": "wake"})
     clock.now += 301
-    await broker.answer(ALICE, {"op": "wake"})  # turned off
+    await broker.answer(ALICE, {"op": "wake"})
     clock.now += 600
-    await broker.answer(ALICE, {"op": "wake"})  # started fresh, ten minutes later
+    await broker.answer(ALICE, {"op": "wake"})
     fleet.boot(machine_id)
     fleet.machines[machine_id].service_up = False
 

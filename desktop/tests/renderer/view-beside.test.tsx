@@ -1,6 +1,4 @@
-// A view beside the chat (FIX-SPEC-R6 S29): where a view starts, how it asks for more room and
-// back, the same frame moved (never a second one), a newer view of its kind taking its place,
-// and a past view shown as it was.
+// A view beside the chat.
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -111,8 +109,6 @@ const start = async (
 
 afterEach(async () => {
   Reflect.deleteProperty(navigator, "userActivation");
-  // A chat's frames are let go after their teardown's answer (300 ms at most): none is left
-  // to answer for the next test's.
   cleanup();
   await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
@@ -132,12 +128,10 @@ it("starts a view that only goes full, or is taller than a card, beside the chat
   const { frame, says } = talk("app-1");
   await start(says, ["fullscreen"], 900);
   const aside = await screen.findByRole("complementary", { name: "Company CRM's view" });
-  // The same frame, moved: never a second.
   expect(within(aside).getByTitle("Company CRM's view")).toBe(frame);
   expect(document.querySelectorAll("iframe[data-view]")).toHaveLength(1);
   const row = document.querySelector("[data-view-row]");
   expect(row?.getAttribute("aria-current")).toBe("true");
-  // It never starts expanded: the chat is still there.
   expect(screen.getByRole("textbox", { name: "Message Atlas" })).toBeVisible();
 });
 
@@ -145,7 +139,6 @@ it("moves beside on a clicked ask for more room, and answers with the mode alone
   const { talk } = await chatWithViews();
   const { frame, says, posted, click } = talk("app-1");
   await start(says, ["inline", "fullscreen"], 200);
-  // No click: nothing moves, and the answer is the mode it is in.
   await says({ id: 2, method: "ui/request-display-mode", params: { mode: "fullscreen" } });
   expect(posted.find((each) => each["id"] === 2)).toEqual({
     jsonrpc: "2.0",
@@ -153,7 +146,6 @@ it("moves beside on a clicked ask for more room, and answers with the mode alone
     result: { mode: "inline" },
   });
   expect(preview()).toBeNull();
-  // A mode Atlas has not, or one the view did not list: unchanged.
   await click();
   await says({ id: 3, method: "ui/request-display-mode", params: { mode: "pip" } });
   expect(posted.find((each) => each["id"] === 3)?.["result"]).toEqual({ mode: "inline" });
@@ -161,8 +153,7 @@ it("moves beside on a clicked ask for more room, and answers with the mode alone
   expect(posted.find((each) => each["id"] === 4)?.["result"]).toEqual({ mode: "fullscreen" });
   const aside = await screen.findByRole("complementary", { name: "Company CRM's view" });
   expect(within(aside).getByTitle("Company CRM's view")).toBe(frame);
-  // jsdom has no moveBefore, so the moved frame starts again (the reload path) and is told,
-  // as it starts, that it is beside now. With moveBefore it hears host-context-changed instead.
+  // jsdom has no moveBefore, so the moved frame reloads and is told it is beside as it starts.
   const again = talk("app-1");
   await again.says({
     id: 9,
@@ -177,7 +168,6 @@ it("moves beside on a clicked ask for more room, and answers with the mode alone
       },
     },
   });
-  // Back to its card, from beside, when it fits one.
   await again.click();
   await again.says({ id: 5, method: "ui/request-display-mode", params: { mode: "inline" } });
   expect(again.posted.find((each) => each["id"] === 5)?.["result"]).toEqual({ mode: "inline" });
@@ -204,7 +194,6 @@ it("lets a newer view of the kind take the older one's place beside; the older i
   const { talk, opened, engine } = await chatWithViews();
   await start(talk("app-1").says, ["fullscreen"], 900);
   await screen.findByRole("complementary", { name: "Company CRM's view" });
-  // A follow-up brings a newer view of the same kind.
   await opened.user.type(opened.messageBox(), "Only the open deals{Enter}");
   const next = await engine.nextRun();
   await engineDoes(() => {
@@ -214,14 +203,12 @@ it("lets a newer view of the kind take the older one's place beside; the older i
     next.complete("Here they are.");
   });
   await waitFor(() => expect(document.querySelector('[data-view="app-2"]')).not.toBeNull());
-  // The newer one is beside now, its row raised; the older one is a past row.
   await waitFor(() =>
     expect(
       document.querySelector("[data-view-row][aria-current='true']")?.closest("article")
         ?.textContent,
     ).toContain("Here they are."),
   );
-  // The older one, opened beside again by its row, is out of date, with the newest a press away.
   const rows = [...document.querySelectorAll<HTMLElement>("[data-view-row]")];
   const older = rows.find((row) => row.getAttribute("aria-current") !== "true");
   if (!older) throw new Error("no past row");

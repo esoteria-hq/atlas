@@ -1,8 +1,4 @@
-// Not now and Dismiss on every card (.scratch/card-system/spec.md decision 11): Not now sets an
-// approval card or an Atlas card aside until the next morning and says when it comes back, the
-// card hidden until then; Dismiss removes it for good (a result's takes the approval cards its
-// work prepared); What Atlas did lists what was dismissed, with Bring back. A spoken "not now"
-// sets aside, "dismiss it" dismisses, and a card in a chat set aside stays in its place, keyless.
+// Not now and Dismiss on every card.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -17,7 +13,6 @@ afterEach(() => vi.useRealTimers());
 
 const DRAFT: ApprovalCard = { ...structuredClone(PRICING_DRAFT), session_id: "compose-1" };
 const BACK = /^Set aside\. Back (tomorrow |\w+day )?at 8 am\.$/;
-/** The set-aside toast's Undo, named for its words: every Not now's toast has one (ESO-157). */
 const undoSetAside = () =>
   screen.findByRole("button", { name: /^Undo: Set aside\. Back (tomorrow |\w+day )?at 8 am$/ });
 
@@ -48,7 +43,6 @@ it("says when it comes back on the rep's own clock, not this computer's", () => 
 });
 
 it("an approval card's Not now says when it would come back on the rep's clock", async () => {
-  // 6:30 am in Kolkata: the card would be back at 8 am today there.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(Date.UTC(2026, 9, 16, 1, 0));
   const engine = new FakeEngine();
@@ -143,7 +137,6 @@ it("Needs you lists what is set aside, and Bring it back now puts each back (liv
     expect(screen.queryByRole("region", { name: DRAFT.summary })).not.toBeInTheDocument(),
   );
 
-  // Once set aside, a card was nowhere until 8 am: Needs you now lists it apart.
   const aside = within(await screen.findByRole("region", { name: "Set aside" }));
   const row = within(await aside.findByRole("listitem", { name: DRAFT.heading ?? DRAFT.summary }));
   expect(row.getByText(/^Back (tomorrow |\w+day )?at 8 am\.$/)).toBeVisible();
@@ -226,7 +219,6 @@ it.each([
     { status: "waiting" as const, wait_reason: "answer" },
   ],
 ])(
-  // Its key says what it does: Stop (the user, 2026-11-06).
   "a %s card's Stop stops its work and takes it off; What Atlas did brings it back",
   async (_kind, card, task) => {
     const engine = new FakeEngine();
@@ -254,8 +246,6 @@ it.each([
     await searchTo(user, "What Atlas did");
     const dismissed = within(await shownCard("Dismissed"));
     const row = within(dismissed.getByRole("listitem", { name: card.title }));
-    // Its work is stopped, so nothing comes back to show: Atlas looks at its Open item again,
-    // and says so (live 2026-11-03 it went from Dismissed to nowhere, silently).
     await user.click(row.getByRole("button", { name: "Bring back" }));
     expect(
       await screen.findByText(
@@ -285,7 +275,6 @@ it("a result's Dismiss takes the approval card its work prepared, and What Atlas
   const row = within(dismissed.getByRole("listitem", { name: "Pricing follow-up" }));
   await user.click(row.getByRole("button", { name: "Bring back" }));
 
-  // Nothing else was dismissed: the list goes.
   await waitFor(() => expect(screen.queryByRole("region", { name: "Dismissed" })).toBeNull());
   expect(engine.requests.find((request) => request.method === "trail.bring_back")?.params).toEqual({
     card: "atlas",
@@ -293,7 +282,6 @@ it("a result's Dismiss takes the approval card its work prepared, and What Atlas
   });
   await railTo(user, "Home");
   expect(await shownCard("Pricing follow-up")).toBeVisible();
-  // Its work stopped with the Dismiss, so the draft holds nothing up: it waits on Needs you.
   await railTo(user, /^Needs you/);
   expect(await openCard(user, PRICING_DRAFT.summary)).toBeVisible();
 });
@@ -374,8 +362,6 @@ it("in a chat, a card set aside stays in its place, says when it's back and can 
 
   await opened.user.click(card.getByRole("button", { name: "Not now" }));
 
-  // The toast says when it is back, and so does the card, with its one key: live 2026-10-20 a
-  // set-aside card left the rep looking for a way to approve (live-test-fixes 16).
   expect(await undoSetAside()).toBeVisible();
   expect(card.queryByRole("button", { name: "Send" })).toBeNull();
   expect(card.getByText(BACK)).toBeVisible();
@@ -385,8 +371,6 @@ it("in a chat, a card set aside stays in its place, says when it's back and can 
   expect(card.queryByText(BACK)).toBeNull();
 });
 
-// A mistaken Not now came back only through the Set aside list (the user, 2026-11-17): the toast
-// that says when a card is back has Undo, which brings it back at once.
 it("an approval card's set-aside toast has Undo, which brings the card back at once", async () => {
   const engine = new FakeEngine();
   engine.waiting(structuredClone(DRAFT));
@@ -460,7 +444,6 @@ it("a question card's set-aside toast has Undo, which brings the same question b
   await user.click(await undoSetAside());
 
   expect(await shownCard(asked)).toBeVisible();
-  // The question it set aside, named as its Not now named it.
   expect(
     engine.requests.filter((request) => request.method === "execution.attention").at(-1)?.params,
   ).toEqual({ ...notNow?.params, action: "back_now" });

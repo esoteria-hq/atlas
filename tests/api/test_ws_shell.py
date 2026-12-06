@@ -1,7 +1,4 @@
-"""Chat runs commands on the rep's cloud computer for files and data: `Shell` answers the
-command's exit code and output, cut to size, or, once it has run longer than its block, its
-shell_id while it carries on in the background, which `AwaitShell` waits on, reads and stops;
-Stop kills the session's commands there too."""
+"""Chat runs commands on the user's cloud computer for files and data."""
 
 import hashlib
 import json
@@ -20,8 +17,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -202,8 +198,6 @@ def test_a_background_command_answers_its_id_and_first_output_and_can_be_read_ag
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Sweep prompts C03, L19 (2026-10-21): a web server Atlas started for the browser died with
-    # the command that started it, so the page never opened.
     import atlas.tools.shell as tools
 
     monkeypatch.setattr(tools, "_FIRST_WORDS", 0)
@@ -278,7 +272,6 @@ def test_lost_background_reply_keeps_its_receipt_identity_and_requires_reconcili
     assert result["uncertain"] is True
     assert identity in result["error"]
     assert "told when it ends" in result["error"]
-    # Whether or not it started, its saved receipt is followed for its run to be told.
     assert followed == [(task["id"],)]
     assert task["wait_reason"] == "reconciliation"
     assert rpc.call("task.continue", {"task_id": task["id"]}) == {"accepted": False}
@@ -287,8 +280,7 @@ def test_lost_background_reply_keeps_its_receipt_identity_and_requires_reconcili
 def test_a_routine_runs_its_commands_with_the_users_cli_logins(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # Every command of every task uses the CLI logins (gh, glab, npm) the user set up on the
-    # cloud computer (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
+    # The user's CLI logins (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
     fake_cloud_computer.command("gh pr list", exit_code=0, output="")
     fake_openai.reply(ToolCall("Shell", {"command": "gh pr list"}, call_id="routine-command"))
     fake_openai.reply("No pull requests.")

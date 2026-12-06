@@ -1,13 +1,11 @@
-"""Work that needs the rep is claimed once across Devices and acknowledged durably; a finished run
-never notifies."""
+"""Work that needs the user is claimed once across Devices and acknowledged durably; a finished
+run never notifies."""
 
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 
 def stalls(fake_openai: FakeOpenAI) -> None:
-    """The next run repeats one search until it pauses, stuck (Hermes's limits: refused after the
-    5th unchanged result, paused on the 7th call)."""
     for n in range(7):
         fake_openai.reply(
             ToolCall("SearchPastChats", {"query": "unfindable-acme"}, call_id=f"search-{n}")

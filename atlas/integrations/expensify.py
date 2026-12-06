@@ -1,13 +1,7 @@
-"""Expensify, through its own MCP server, signing in as the rep (`finance_mcp`), reads only:
-Atlas's catalogue of Expensify's one tool, Search, the allow-list
-(`.scratch/finance-connections/catalogue.md`, Expensify). Expensify's MCP can't change anything,
-and Atlas's catalogue holds no change.
-
-Search takes the rep's question in plain words and answers what Expensify found (expenses,
-reports, reimbursements, receipts, trips). Its protocol name and arguments aren't published:
-Atlas calls it `search` with `{query}`. Nothing Expensify offers says who signed in, so the
-profile has one Expensify connection, "Your account", and signing in again replaces its tokens.
-Ticket 14's live test checks the tool's name and arguments and looks for who signed in.
+"""Expensify, through its own MCP server, signing in as the user (`finance_mcp`), reads only:
+Atlas's catalogue of Expensify's one tool, Search. Its protocol name and arguments aren't
+published: Atlas calls it `search` with `{query}`. Nothing Expensify offers says who signed in, so
+the profile has one Expensify connection.
 """
 
 import httpx
@@ -46,7 +40,6 @@ CATALOGUE = Catalogue(
 
 
 async def _who(expensify: FinanceMcp, http: httpx.AsyncClient, access_token: str) -> Account:
-    """The profile's one Expensify account: Expensify says nothing of who signed in."""
     return Account("", "Your account", member="expensify")
 
 

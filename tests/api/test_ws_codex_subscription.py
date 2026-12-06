@@ -1,7 +1,4 @@
-"""Settings › Model's "Use my ChatGPT subscription": choosing it checks that the user's own Codex is
-installed and signed in with ChatGPT, asking Codex who it is signed in as with no turn, and says
-plainly what is missing when it isn't; the chats then run on Codex; choosing one subscription
-leaves the other, and saving a key or stopping switches them back
+"""Settings › Model's "Use my ChatGPT subscription"
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
 import base64
@@ -38,8 +35,6 @@ def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def fake_codex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeCodex]:
-    """The user's own Codex installed on the engine's PATH, played by the fake app-server, and
-    Claude Code beside it; config.yaml chooses no model, so only Settings can."""
     folder = tmp_path / "bin"
     folder.mkdir()
     for name in ("codex", "claude"):
@@ -100,7 +95,6 @@ def test_choosing_it_with_codex_signed_in_with_chatgpt_runs_the_chats_on_it(
         "note": None,
     }
     [check] = fake_codex.started
-    # The check asks who Codex is signed in as and starts no thread, so no turn is spent.
     assert check.thread is None and check.prompt == "" and check.closed
     assert rpc.call("model_key.get", {})["use"] == "chatgpt-subscription"
 
@@ -113,9 +107,6 @@ def test_choosing_it_with_codex_signed_in_with_chatgpt_runs_the_chats_on_it(
 def test_choosing_it_ends_the_wait_for_a_key_at_once(
     monkeypatch: pytest.MonkeyPatch, fake_codex: FakeCodex
 ) -> None:
-    # A first launch's "Use it" on a Self-hosted Atlas with no AI yet: the line saying a key is
-    # needed goes as the plan is chosen, and the chat held for a key goes on on Codex, with no
-    # wait for the model's next try (ESO-619).
     with keyless_engine(monkeypatch) as rpc:
         session = rpc.call("session.create")["session_id"]
         rpc.submit(session, "Who is Dana?")

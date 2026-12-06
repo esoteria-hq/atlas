@@ -1,9 +1,4 @@
-"""Reading the rep's money from chat: `ListFinanceActions` lists the actions of the finance apps the
-rep connected, with their arguments, and `RunFinanceRead` runs one of Brex's reads at once on every
-Brex account (or the one named), each answer naming its account, its amounts as money with a
-display string, cut to size; an account that fails is named under problems while the others
-answer; anything off Atlas's catalogue, a change, or arguments that don't fit are refused before
-Brex hears of it; a provider the profile switched off is refused; an expired token is refreshed."""
+"""Reading the user's money from chat."""
 
 from datetime import timedelta
 from typing import Any
@@ -56,7 +51,6 @@ def test_finance_actions_lists_brexs_actions_with_their_arguments(
         "limit",
     }
     assert actions["expense_get"]["arguments"]["required"] == ["expense_id"]
-    # Chat may propose a change on a Finance card, so its changes are listed too.
     assert actions["memo_set"]["does"] == "change"
     assert result["message"].endswith("propose a change with ProposeFinanceChange.")
     assert fake_brex.tool_calls[1:] == []

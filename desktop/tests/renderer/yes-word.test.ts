@@ -1,5 +1,5 @@
-// A yes word under way, gone through or not, as Home's results and a card from an engine older
-// than `outcome` say it, with the engine's tables of the words that break the rule (`YES_FORMS`).
+// A yes word under way, gone through or not, as Home's results and a card from an older engine say
+// it.
 import { describe, expect, it } from "vitest";
 import { notThrough, underWay, wentThrough } from "../../src/shared/yes-word";
 

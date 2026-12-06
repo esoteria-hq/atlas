@@ -1,11 +1,4 @@
-"""Work held while an account it reads needs connecting again, with no card of its own: the
-connection's own stuck card tells the user once (`api.stuck_connections`). Event work fenced only
-because the provider stopped accepting the sign-in waits instead of stopping (`hold`); a routine's
-run that can't go on until the user reconnects an account waits for it (`wait_for`), whether it
-found so before it started (its event's account) or part way (an account its tools reached). Held
-work is ready again once the user connects the account (the connection keeps its id, so the work's
-admission still holds), told so when it had started; it stops once the account is removed
-(`resume`)."""
+"""Work held while an account it reads needs connecting again, with no card of its own."""
 
 import json
 import sqlite3
@@ -19,20 +12,15 @@ HELD: Final = waits.LOST_ACCESS
 
 
 def hold(database: sqlite3.Connection, task_id: str, now: float) -> bool:
-    """Hold unfinished event work, with no helpers still going, whose observed connection needs
-    reconnecting; False when that isn't why it can't go on, so the caller stops it."""
+    """False when a connection needing reconnecting isn't why the work can't go on."""
 
     with transaction(database):
         return task_states.hold_for_access(database, task_id, HELD, now=now)
 
 
 def wait_for(database: sqlite3.Connection, task_id: str, connector: str) -> bool:
-    """Make the routine's run doing `task_id` wait for the user to reconnect `connector`: the
-    accounts of it needing reconnecting that the run reads (its event's account, its
-    observation's, those its tools reached), or every such account when it read none of them.
-    The run's own end then waits (`waiting`). False, recording nothing, when the work isn't a
-    routine's run (a brief's is not) or no account of `connector` needs reconnecting: the caller
-    makes its card stuck as before."""
+    """False, recording nothing, when the work isn't a routine's run or no account of `connector`
+    needs reconnecting."""
     root = _root(database, task_id)
     card_id = execution_cards.owning_card(database, task_id, discussions=False)
     card = execution_cards.find(database, card_id) if card_id else None
@@ -53,7 +41,6 @@ def wait_for(database: sqlite3.Connection, task_id: str, connector: str) -> bool
 
 
 def waiting(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the run doing `task_id` waits for the user to reconnect an account."""
     return (
         database.execute("SELECT 1 FROM reconnect_waits WHERE task_id=?", (task_id,)).fetchone()
         is not None
@@ -61,13 +48,12 @@ def waiting(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def forget(database: sqlite3.Connection, task_id: str) -> None:
-    """The work goes on again some other way (the user's Continue): it waits for no account."""
     database.execute("DELETE FROM reconnect_waits WHERE task_id=?", (task_id,))
 
 
 def resume(database: sqlite3.Connection, now: float) -> None:
-    """Held work whose accounts are all connected again is ready to go on, a run that had started
-    told so in the user's words; held work one of whose accounts was removed stops."""
+    """Held work whose accounts are all connected again is ready to go on; held work one of whose
+    accounts was removed stops."""
     from atlas.store import tasks
 
     observed = database.execute(
@@ -125,8 +111,6 @@ def _root(database: sqlite3.Connection, task_id: str) -> str:
 
 
 def _read(database: sqlite3.Connection, root: str, card: execution_cards.Card) -> set[str]:
-    """The accounts the run reads: its routine's event account, the observation that started it
-    and those its tool calls, its helpers' included, reached."""
     trigger: dict[str, object] = json.loads(card.definition_json or "{}").get("trigger") or {}
     watched = trigger.get("connection_id")
     reached = database.execute(

@@ -9,9 +9,7 @@ import { ListTile } from "./ListTile";
 import { ReadTile } from "./ReadTile";
 import { Shelf } from "./Shelf";
 
-/** Opens a piece as Make's gallery does: Make, on that piece. A file Make's gallery leaves out (a
- * CSV, a markdown or text file) opens as the file opens today (S-27 (3)): its document in the
- * reader when Atlas wrote one for it, else the chat it was published in. */
+/** Opens a piece as Make's gallery does; a file Make leaves out opens its document or its chat. */
 export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">[] = []) {
   const navigator = useNavigator();
   return (piece: Pick<Piece, "id" | "versions">) => {
@@ -46,7 +44,6 @@ export function MadeShelf({
 }: {
   made: readonly Piece[];
   now: number;
-  /** The documents read, so a file Make leaves out opens as the file does. */
   documents?: readonly DocSummary[];
 }) {
   const open = useOpenPiece(documents);
@@ -64,7 +61,6 @@ export function ReadsShelf({
 }: {
   reads: readonly DocSummary[];
   now: number;
-  /** Documents whose work ended a moment ago: they open into their place. */
   arrived: ReadonlySet<string>;
 }) {
   const navigator = useNavigator();

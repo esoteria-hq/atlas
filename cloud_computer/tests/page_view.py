@@ -29,15 +29,12 @@ def line_of(snapshot: str, role: str | None, name: str | None = None, *, identit
 
 
 def ref(snapshot: str, role: str | None, name: str | None = None, *, identity: str = "") -> int:
-    """The reference the model would click for `role "name"`: the element's own, the number
-    its line starts with."""
     match = _LINE.match(line_of(snapshot, role, name, identity=identity))
     assert match
     return int(match["ref"])
 
 
 def refs(snapshot: str) -> list[int]:
-    """Every reference the view shows, wrappers' included, in order."""
     return [
         int(number)
         for line in snapshot.splitlines()

@@ -9,7 +9,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 def test_words_written_beside_a_widget_stay_private_and_only_sent_words_show(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A chat talks only through SendToUser: findings go in a text message before the widget.
     fake_openai.reply(
         "Private: no segment in the brief.",
         ToolCall("SendToUser", {"content": "I found the product story, but no target segment."}),

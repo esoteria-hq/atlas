@@ -1,7 +1,4 @@
-"""A card adding people to an Instantly campaign already sending adds exactly whom it shows: a
-campaign changed after the card was made, or one that can't be read again, gets nobody, while
-someone else joining doesn't stop it; and Instantly failing on its side while adding ends
-unknown."""
+"""A card adding people to an Instantly campaign already sending adds exactly whom it shows."""
 
 from collections.abc import Callable
 

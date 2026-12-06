@@ -1,11 +1,7 @@
 """The engine's test files run as one pytest process per core, side by side, each given only its
-part of the files, so each imports and collects only what it runs (an xdist worker collected every
-file of its shard, a cost that grew with the workers). Files are dealt by their recorded times
-(tests/durations.json): the slowest first, each to the part with the least time so far, which is
-how `--shard` deals a shard's files too. Each line a part prints is streamed as it comes, after
-its part's number; the run fails when any part failed.
+part of the files, dealt by their recorded times (tests/durations.json).
 
-    uv run python scripts/shard_parts.py [--shard=i/n | tests/<file>...] [pytest options]
+uv run python scripts/shard_parts.py [--shard=i/n | tests/<file>...] [pytest options]
 """
 
 from __future__ import annotations
@@ -37,8 +33,7 @@ def record(seconds: dict[str, float]) -> None:
     # Only CI's Linux shards record times, so the test run on Windows never needs fcntl.
     import fcntl
 
-    # Locked on the folder, as the file is replaced: a shard's processes each add their own files'
-    # times as they end, one at a time.
+    # Locked on the folder, as the file is replaced: each process adds its times in turn.
     folder = os.open(DURATIONS.parent, os.O_RDONLY)
     try:
         fcntl.flock(folder, fcntl.LOCK_EX)
@@ -126,8 +121,7 @@ def plan(
         index, _, count = shard.partition("/")
         files = deal(files, known, int(count))[int(index) - 1]
     dealt = deal(files, known, max(1, min(cores, len(files))))
-    # In path order, as `pytest tests/` walks them: a folder pytest's arguments left and came back
-    # to loses its conftest's fixtures for the files after (`rpc` not found in tests/api).
+    # In path order, as `pytest tests/` walks them: pytest loses a revisited folder's fixtures.
     return [sorted(part) for part in dealt if part], options
 
 

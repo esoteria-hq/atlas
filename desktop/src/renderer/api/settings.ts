@@ -1,16 +1,12 @@
-// The rep's settings, as the Settings page shows them (old Atlas apps/desktop/src/renderer/views/
-// atlas/SettingsTabs.tsx, SettingsAccount.tsx, lib/api's devices): the one alert with a switch,
-// and the computers and phones signed in to the rep's Atlas, this one marked. A view model shaped
-// like what the page shows; what each setting saves into is the engine's. An Atlas that keeps no
-// settings (null) offers no control that would only fail: no switch, rename, export, forget or
-// sign out; one that keeps some offers only those it backs.
+// The user's settings and devices, as the Settings page shows them (ported from old Atlas
+// apps/desktop/src/renderer/views/atlas/SettingsTabs.tsx).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { BriefSettings } from "../../contract/generated";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
 
 export interface SettingsRead {
-  /** What needs the rep, each morning: the built-in Morning brief routine's own switch; null where
+  /** What needs the user, each morning: the built-in Morning brief routine's own switch; null where
    * this Atlas has no morning brief. */
   morningBrief: boolean | null;
   morningTime?: string;
@@ -23,7 +19,7 @@ export interface SettingsRead {
   exports: boolean;
 }
 
-/** A browser, computer or phone signed in to the rep's Atlas. */
+/** A browser, computer or phone signed in to the user's Atlas. */
 export interface Device {
   /** The computer's id on the device line where it has one, else its sign-in's. */
   id: string;
@@ -36,7 +32,7 @@ export interface Device {
   lastSeen: string;
   /** The computer this window runs on. */
   here: boolean;
-  /** Its sign-in to the rep's Account (the gateway's Device), which Sign out ends; null for a
+  /** Its sign-in to the user's Account (the gateway's Device), which Sign out ends; null for a
    * computer still on the key it was set up with, or where no gateway lists sign-ins. */
   signedInAs?: string | null;
   /** Whether it is a computer on the device line, which signing it out also forgets. */
@@ -63,11 +59,11 @@ export const SETTINGS_KEY = ["settings"] as const;
 export const DEVICES_KEY = ["devices"] as const;
 export const TIME_ZONE_KEY = ["time-zone"] as const;
 
-/** The rep's time zone as Account shows it: its name and the computer it came from. */
+/** The user's time zone as Account shows it: its name and the computer it came from. */
 export interface AccountTimeZone {
   /** Its IANA name: "Asia/Kolkata". */
   name: string;
-  /** The computer it came from, in the rep's words: "this Mac", "ThinkPad"; null if gone. */
+  /** The computer it came from, in the user's words: "this Mac", "ThinkPad"; null if gone. */
   from: string | null;
 }
 
@@ -92,8 +88,8 @@ export function useTimeZone() {
 export const timeZoneQuery = (sources: Pick<AtlasSources, "timeZone">) =>
   queryOptions({ queryKey: TIME_ZONE_KEY, queryFn: () => sources.timeZone(), ...kept });
 
-/** The rep's time zone's name, which the engine's mornings follow; none until it is read (or
- * where the engine has none), when this computer's clock stands in. */
+/** The user's time zone's name, which the engine's mornings follow; none until it is read (or where
+ * the engine has none), when this computer's clock stands in. */
 export function useRepZone(): string | undefined {
   return useTimeZone().data?.name;
 }

@@ -1,8 +1,4 @@
-// A person's and a company's Rolodex page (rolodex.page; .scratch/rolodex-wiki/spec.md, The app):
-// the markdown Atlas wrote with its [[links]] opening the linked page in place and its source links
-// opening the source note; the top block's facts around it; Fix asking Atlas on the page
-// (page.ask on the Rolodex page); History with Undo, and its refusal said; a page opened by a
-// handle from a meeting's people; and the page read again on rolodex.changed.
+// A person's and a company's Rolodex page (rolodex.page).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApprovalCard, PageDeal } from "../../src/contract/generated";
@@ -77,7 +73,6 @@ function engineWithPages(): FakeEngine {
   return engine;
 }
 
-/** Opens Priya's page from the Rolodex, as the user does. */
 async function openPriya(engine: FakeEngine, options: { served?: Served } = {}) {
   const page = await openMainWindow({ engine, ...options });
   await railTo(page.user, "Rolodex");
@@ -104,7 +99,6 @@ it("renders the page's markdown with its facts, and a [[link]] opens the linked 
   await user.click(screen.getByRole("button", { name: /^On this page/ }));
   const facts = screen.getByRole("region", { name: "On this page" });
   expect(facts).toHaveTextContent("priya@northwind.com");
-  // R52: what they are is the head's to say, once.
   expect(facts).not.toHaveTextContent("Who they are");
   expect(facts).not.toHaveTextContent("Last in touch");
   expect(facts).toHaveTextContent("Left out of every draft: they asked not to be written to.");
@@ -112,16 +106,13 @@ it("renders the page's markdown with its facts, and a [[link]] opens the linked 
   expect(screen.getByRole("region", { name: "Who owes what" })).toHaveTextContent(
     "You: send pricing, due Oct 12",
   );
-  // R52: Northwind is the company the head already names, so Tied to leaves it out.
   expect(screen.getByRole("region", { name: "Tied to" })).toHaveTextContent(
     /^Tied toRaj Mehta, Dana Kim$/,
   );
-  // A link with words of its own says them.
   expect(screen.getByRole("link", { name: "their CEO" })).toBeVisible();
 
   await user.click(screen.getByRole("link", { name: "Raj Mehta" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Raj Mehta" })).toBeVisible();
-  // And back through Raj's own link.
   await user.click(await screen.findByRole("link", { name: "Priya Shah" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Priya Shah" })).toBeVisible();
 });
@@ -152,7 +143,6 @@ it("opens a source link's note beside the page", async () => {
   expect(engine.requests.find((r) => r.method === "rolodex.source")?.params).toEqual({
     path: "raw/2026/10/gm-18c2.md",
   });
-  // Where the engine keeps the note is its own (live 2026-11-03 the drawer led with it).
   expect(within(note).queryByText(/raw\//)).toBeNull();
 });
 
@@ -160,12 +150,10 @@ it("a company's page shows its deals, and its company link opens from a person",
   const engine = engineWithPages();
   const { user } = await openPriya(engine);
 
-  // The company under her name in the head (Tied to names it too).
   const [inHead] = screen.getAllByRole("button", { name: "Northwind" });
   if (!inHead) throw new Error("no company under her name");
   await user.click(inHead);
   expect(await screen.findByRole("heading", { level: 1, name: "Northwind" })).toBeVisible();
-  // A company's page names its sections as the company's, and its facts' bar sums up its deal.
   expect(await screen.findByRole("region", { name: "The company" })).toBeVisible();
   const bar = screen.getByRole("button", { name: /^On this page/ });
   expect(bar).toHaveAttribute("aria-expanded", "false");
@@ -174,9 +162,7 @@ it("a company's page shows its deals, and its company link opens from a person",
   const deal = await screen.findByRole("region", { name: "Deal" });
   expect(deal).toHaveTextContent("Northwind pilot");
   expect(deal).toHaveTextContent("Negotiating (your CRM: Contract sent) · $48,000 · closes Oct 30");
-  // A narrow column wraps the line, never before a dot: each dot holds to the words before it.
   expect(deal.textContent).toContain("Contract sent)\u00a0· $48,000\u00a0· closes Oct 30");
-  // R52: what it is is the head's to say, once.
   expect(screen.getByRole("region", { name: "On this page" })).not.toHaveTextContent(
     "Who they are",
   );
@@ -230,7 +216,6 @@ const FUNDRAISE = pageOf(
   },
 );
 
-/** The sample pages, with Northwind's deal written up on a page of its own and a topic. */
 function engineWithDealAndTopic(): FakeEngine {
   const engine = engineWithPages();
   engine.rolodexPages.add(
@@ -253,7 +238,6 @@ it("a deal on its company's page opens the deal's page: its company, stage, amou
   await user.click(inHead);
   await screen.findByRole("heading", { level: 1, name: "Northwind" });
   await user.click(screen.getByRole("button", { name: /^On this page/ }));
-  // The deal's page is linked from its name in Deals, not again under Tied to.
   expect(screen.queryByRole("region", { name: "Tied to" })).toBeNull();
 
   await user.click(
@@ -264,7 +248,6 @@ it("a deal on its company's page opens the deal's page: its company, stage, amou
 
   expect(await screen.findByRole("heading", { level: 1, name: "Northwind pilot" })).toBeVisible();
   expect(engine.rolodexPages.opened.at(-1)).toBe(PILOT_PATH);
-  // The head names its company and what kind of page it is.
   expect(screen.getByRole("button", { name: "Northwind" })).toBeVisible();
   expect(screen.getByText("Deal", { exact: true })).toBeVisible();
   expect(await screen.findByRole("region", { name: "The deal" })).toBeVisible();
@@ -279,7 +262,6 @@ it("a deal on its company's page opens the deal's page: its company, stage, amou
   expect(deal).toHaveTextContent("Amount$48,000");
   expect(deal).toHaveTextContent("ClosesOct 30");
   expect(deal).toHaveTextContent("PeoplePriya Shah · VP Sales · priya@northwind.com");
-  // Its company and its people are said once, in the deal, not again under Tied to.
   expect(screen.queryByRole("region", { name: "Tied to" })).toBeNull();
 
   await user.click(within(deal).getByRole("button", { name: "Northwind" }));
@@ -351,11 +333,9 @@ it("a company's Contact says how to reach it and who works there, and Tied to ho
   await user.click(bar);
   const contact = screen.getByRole("region", { name: "Contact" });
   expect(contact).toHaveTextContent("Websitenorthwind.example");
-  // The domain the website already says is not said again.
   expect(contact).toHaveTextContent("Email atnorthwind-logistics.example");
   expect(contact).toHaveTextContent("PeoplePriya Shah · VP Sales · priya@northwind.comOla Berg");
   expect(contact).toHaveTextContent("Page updated");
-  // Her company's people are Contact's; Tied to keeps the pages tied to it otherwise.
   expect(screen.getByRole("region", { name: "Tied to" })).toHaveTextContent(/^Tied toRaj Mehta$/);
   await user.click(within(contact).getByRole("button", { name: "Priya Shah" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Priya Shah" })).toBeVisible();
@@ -428,7 +408,6 @@ it("lists the page's History, and Undo asks the engine to undo that change", asy
   await user.click(within(history).getByRole("button", { name: "Undo: Priya is VP Sales now" }));
   await waitFor(() => expect(engine.rolodexPages.undone).toEqual(["c2"]));
 
-  // A change a later one touched is refused, and the drawer says why.
   await user.click(
     await within(history).findByRole("button", { name: "Undo: Read the kickoff thread" }),
   );
@@ -470,8 +449,6 @@ it("the page's line prints no cue, its key still named Fix: the box at the foot 
 });
 
 it("ESO-177: a step lapsed after weeks of quiet is never pushed: the line offers a check-in", async () => {
-  // Seen 2026-11-17: a vendor last in touch 8 April still had "Next: name times for a scoping
-  // call" with Do it on their page. NOW is 9 Oct; the engine says both steps have lapsed.
   const engine = engineWithPages();
   engine.rolodexPages.add(
     pageOf(
@@ -515,7 +492,6 @@ it("Fix sends the user's words to Atlas on the Rolodex page", async () => {
   engine.pageAsks.reply = "Changed: Priya is now Chief Revenue Officer.";
   const { user } = await openPriya(engine, { served: { meetings: "engine" } });
 
-  // The head has no Fix key of its own (REDESIGN-R5 15.20): the line is the way in.
   expect(screen.queryByRole("button", { name: "Fix" })).toBeNull();
   await user.click(screen.getByRole("button", { name: /Fix Priya's page/ }));
   const box = screen.getByRole("textbox", {
@@ -614,7 +590,6 @@ it("⌘K finds a deal's page and a topic's by name, each saying what it is, and 
 });
 
 it("shows their page alone, never a card, however many drafts to them wait", async () => {
-  // The user, 2026-11-07: a person's page is their page; a draft to them waits on Needs you.
   const engine = engineWithPages();
   const email = (id: string, subject: string, place?: "chat"): ApprovalCard => ({
     ...QUOTE_CARD,

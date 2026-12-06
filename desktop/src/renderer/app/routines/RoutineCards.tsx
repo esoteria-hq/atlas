@@ -1,8 +1,5 @@
-// A routine of the user's as a row on Routines (the approved design, 2026-12-06): its switch, its
-// name (which opens its runs), its area, when it runs and runs next, what its last run did, what
-// its drafts put in play this month, a stuck one's reason with its one fix, Run now and its ⋯.
-// What it does in the user's words is said to a screen reader, never the instruction Atlas keeps
-// for its runs.
+// A routine of the user's as a row on Routines. What it does in the user's words is said to a
+// screen reader, never the instruction Atlas keeps for its runs.
 import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useConnectors } from "../../api/connectors";
@@ -23,8 +20,6 @@ import { cap } from "../../lib/words";
 import { howOften, runNowLabel } from "./routine-words";
 import { AreaTag, Tag } from "./RoutineRows";
 
-/** One routine as a row. `last` is its last run in words (`lastRunWords`), null when it hasn't
- * run; `next` when it runs next, null when it runs on no clock. */
 export function RoutineRow({
   r,
   last,
@@ -42,7 +37,6 @@ export function RoutineRow({
   fresh?: boolean;
   onOpen: () => void;
   onSet: (on: boolean) => void;
-  /** Carries out a stuck routine's fix, with the user's answer when it asked a question. */
   onFix: (answer?: string) => void;
   onRun: () => void;
   menu: ReactNode;
@@ -57,7 +51,6 @@ export function RoutineRow({
   ]
     .filter(Boolean)
     .join(" · ");
-  // What its last run did; off, why it reads nothing; stuck, its Stuck line says where it stands.
   const lastLine = !r.on
     ? (ended?.line ?? "Off: reads nothing until you switch it on")
     : stuck
@@ -116,15 +109,12 @@ export function RoutineRow({
   );
 }
 
-/** Each figure as its book's dot then the figure, one per book and currency, in money's weight. */
 export function Figures({ worth }: { worth: readonly Worth[] }) {
   return (
     <span>
       {worth.map((w, i) => (
         <Fragment key={`${w.book} ${w.other?.currency ?? "USD"} ${i}`}>
-          {/* Read as a list, as money is on every page (R90): "a and b", "a, b, and c". */}
           {i > 0 && (worth.length === 2 ? " and " : i === worth.length - 1 ? ", and " : ", ")}
-          {/* What makes it up names itself on hover. */}
           <span
             title={w.basis || undefined}
             className="inline-flex items-center gap-1 font-bold text-ink tabular-nums"
@@ -187,7 +177,6 @@ function StuckLine({
   return <StuckRow reason={stuck.reason} fix={fix} onPress={onFix && (() => onFix())} />;
 }
 
-/** "Stuck: {reason}" with its fix's button, when there is one, and what the fix shows below. */
 function StuckRow({
   reason,
   fix,
@@ -214,8 +203,6 @@ function StuckRow({
   );
 }
 
-/** A routine stuck on a sign-in: Take over gives the user the cloud computer on the card's own
- * Screen, made only then, and their Hand back tries the routine again, as a stuck card's does. */
 function TakeOverLine({ reason, onFix }: { reason: string; onFix?: () => void }) {
   const engine = useEngine();
   const [screen, setScreen] = useState<Screen | null>(null);
@@ -228,7 +215,6 @@ function TakeOverLine({ reason, onFix }: { reason: string; onFix?: () => void })
   return <StuckRow reason={reason} fix="Take over" onPress={onFix && takeOver} />;
 }
 
-/** The card's Screen once the user took over: Take over again after each Hand back. */
 function TakenOver({
   reason,
   screen,
@@ -245,7 +231,6 @@ function TakenOver({
     screen.start();
     return () => screen.stop();
   }, [screen]);
-  // Each Hand back that went through tries the routine again, once.
   const holding = useRef(false);
   useEffect(() => {
     if (holder === "user") holding.current = true;

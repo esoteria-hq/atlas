@@ -3,7 +3,6 @@ import AppKit
 import ApplicationServices
 
 struct BrowserControls {
-    /// Requests are serialized by the helper; both consumers share the first-exposure wait.
     private static var exposed: Set<pid_t> = []
     private(set) var urls: [String] = []
     private(set) var hosts: [String] = []

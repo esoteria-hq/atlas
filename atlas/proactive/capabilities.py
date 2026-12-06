@@ -1,12 +1,5 @@
-"""Which apps tell Atlas of a change, as the developer chose them: Gmail, Google Calendar and
-Drive, Outlook, OneDrive and SharePoint, Teams, Slack, Linear and GitHub, and the products each app
-and the Mac's apps cover. Other built-in apps tell Atlas nothing; Atlas reads them on its rounds,
-while it works, or at the time a routine sets. A round never goes over the user's money apps
-(`gone_over`), and neither the round nor the work it started reads them unless the user made that
-work theirs (`tools.unasked_money`). Custom MCP has no automatic round products or monitoring;
-selected tools remain available within each task's existing scope. Connectivity alone never means
-notices are set up (source health says so). Also the products a round goes over and keeps a last
-look for, and the product a Wake-up's fresh read of each source read."""
+"""Which apps tell Atlas of a change, as the developer chose them, and the products a round goes
+over and keeps a last look for."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -105,9 +98,7 @@ def products(provider: str) -> tuple[str, ...]:
     return _INSTANT[provider][1] if provider in _INSTANT else ()
 
 
-# The apps that tell Atlas of each change (`connections.instant_sources`): their news reaches it
-# as notices through the Decision model, so a round never goes over them again
-# (.scratch/proactivity/spec.md).
+# The apps that tell Atlas of each change: their news reaches it as notices, so a round skips them.
 TELLS_OF_CHANGES = frozenset({"google", "microsoft", "slack", "linear", "github"})
 
 
@@ -126,7 +117,6 @@ def looked_over(provider: str) -> tuple[str, ...]:
     return products(provider) or (PROVIDER_NAMES.get(provider, provider),)
 
 
-# The product a Wake-up's fresh read of each source reads, where it is one product's.
 _READ_PRODUCT = {
     "device.file": "Files",
     "device.imessage": "iMessage",

@@ -1,5 +1,5 @@
-// What Atlas watches (REDESIGN-R5 12): the products of the connected apps Atlas reads, from source
-// health (`source.list`) rather than sign-in alone. Routines lists them as What routines can read.
+// What Atlas watches: the products of the connected apps Atlas reads, from source health
+// (`source.list`) rather than sign-in alone.
 import { useQuery } from "@tanstack/react-query";
 import type { SourceHealth, SourceListResult } from "../../../contract/generated";
 import { type Connector, useConnectors } from "../../api/connectors";
@@ -8,10 +8,6 @@ import { kept } from "../../api/page-copy";
 import { useOutOfDate } from "../../components/out-of-date";
 import { cap } from "../../lib/words";
 
-/** Whether Atlas watches this product of a connected app: not switched off or paused, and one of
- * the products its app tells Atlas of changes in, or, for an app that tells of none, the app
- * itself, which Atlas reads on its rounds. A product only read while Atlas works (Google
- * Contacts) isn't watched. */
 function watched(source: SourceHealth, sources: SourceListResult): boolean {
   if (source.state === "unavailable" || source.state === "paused") return false;
   const declared =
@@ -21,8 +17,6 @@ function watched(source: SourceHealth, sources: SourceListResult): boolean {
 
 type Named = Pick<Connector, "id" | "name"> & { connector?: string | null };
 
-/** An app's name: its connection's tile, else its connector's; else, for one product (a Mac's
- * iMessage), that product. */
 function appName(source: SourceHealth, products: number, connectors: readonly Named[]): string {
   const connection = connectors.find((c) => c.id === source.connection_id);
   const tile =
@@ -33,8 +27,6 @@ function appName(source: SourceHealth, products: number, connectors: readonly Na
   return products === 1 ? source.product : cap(source.provider);
 }
 
-/** Each product by name, or its app's name where the product is the app: "Gmail", "Calendar",
- * "HubSpot", "iMessage". */
 function byName(sources: readonly SourceHealth[], connectors: readonly Named[]): string[] {
   const apps = new Map<string, SourceHealth[]>();
   for (const source of sources) {
@@ -51,8 +43,6 @@ function byName(sources: readonly SourceHealth[], connectors: readonly Named[]):
   return [...new Set(names)];
 }
 
-/** What Atlas reads now, what it can't reach, and whether watching is paused: never that nothing
- * is watched while an app is connected. */
 export interface WatchedApps {
   reading: string[];
   unreachable: string[];
@@ -74,8 +64,6 @@ export function watchedApps(sources: SourceListResult, connectors: readonly Name
   };
 }
 
-/** What Atlas watches, read again every 15 s, and whether those reads keep failing; null until
- * source health is read. */
 export function useWatchedApps(): (WatchedApps & { outOfDate: boolean }) | null {
   const engine = useEngine();
   const connectors = useConnectors().data?.connectors ?? [];

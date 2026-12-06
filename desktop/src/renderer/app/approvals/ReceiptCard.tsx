@@ -1,10 +1,4 @@
-// The receipt card under a chat's reply once a purchase (`finance.buy`, Ramp or Link) or a paid
-// Sales quote settled `sent`: "Receipt" with the purchase card's
-// worth tag and the time, a thumbnail (the confirmation page's picture when there is one), the
-// item, "Paid {amount} · {card or method} · Order {ref}" from what the engine knows, and Open
-// receipt to the order page when the engine has one. Nothing to approve. A purchase that failed or
-// can't be confirmed has none: its settled line says what happened. Outside a chat the receipt is
-// on What Atlas did (`trail/TrailReceipt.tsx`).
+// The receipt card under a chat's reply once a purchase or a paid Sales quote settled `sent`.
 import type { ApprovalCard } from "../../../contract/generated";
 import { worthOf } from "../../api/worth";
 import { CardFoot, CardFrame, CardHead, CardHeading, CardSub } from "../../components/card-frame";
@@ -15,7 +9,6 @@ import { useCardPicture } from "./BrowserCard";
 import { settledOutcome } from "./CardActionState";
 import { bookOf, CategoryTag } from "./CategoryTag";
 
-/** What a receipt card says: the item, its sub's parts and where Open receipt goes. */
 interface Receipt {
   item: string;
   said: string[];
@@ -26,7 +19,6 @@ export function ReceiptCard({ card }: { card: ApprovalCard }) {
   const receipt = receiptOf(card);
   const picture = usePicture(card, !!card.purchase?.receipt);
   if (!receipt) return null;
-  // The purchase card's own tag, as its top line shows it in the chat.
   const money = { financial: card.financial, worth: worthOf(card), category: card.category };
   return (
     <CardFrame label="Receipt" book={bookOf(money)}>
@@ -57,7 +49,6 @@ export function ReceiptCard({ card }: { card: ApprovalCard }) {
       </div>
       {receipt.page && (
         <CardFoot>
-          {/* Main opens it in the user's browser (windows.ts), never in this window. */}
           <a
             href={receipt.page}
             target="_blank"
@@ -72,9 +63,6 @@ export function ReceiptCard({ card }: { card: ApprovalCard }) {
   );
 }
 
-/** A settled card's receipt: a paid purchase's, or a paid quote's once its work is done and it
- * charged something; null for anything else. Only what the engine said: a missing order or page
- * is left out. */
 function receiptOf(card: ApprovalCard): Receipt | null {
   if (card.status !== "sent" || !settledOutcome(card)) return null;
   const { purchase, quote } = card;
@@ -92,8 +80,6 @@ function receiptOf(card: ApprovalCard): Receipt | null {
   return null;
 }
 
-/** The confirmation page's picture of a paid purchase, for the thumbnail; null until it comes, and
- * for a purchase with none. */
 function usePicture(card: ApprovalCard, paid: boolean): string | null {
   return useCardPicture(card.id, paid);
 }

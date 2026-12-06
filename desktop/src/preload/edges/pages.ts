@@ -1,6 +1,5 @@
-// window.atlas.pages and .canvases: web pages and Canvases Atlas made, served sealed for a frame.
-// Main answers in main/sealed-pages.ts (`answerPages`) and main/canvas-pdf.ts
-// (`answerCanvases`).
+// window.atlas.pages and .canvases: pages and Canvases Atlas made, served sealed for a frame. Main
+// answers in main/sealed-pages.ts and main/canvas-pdf.ts.
 import type { ShownCanvas } from "../bridge";
 import { edge, invoke } from "../edge";
 

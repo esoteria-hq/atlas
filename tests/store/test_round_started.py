@@ -1,8 +1,5 @@
 """Whether work is the hourly Round's (`round_started.by_the_round`), kept on the work as it is
-admitted: the Round's run and the work it started stay the Round's however long they run, and
-work carrying on its card is too; the user's answer, their press on an item's check and an item
-their chat opened make the work and the item theirs
-(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
+admitted (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -52,8 +49,6 @@ def opened_by(
 def admitted(
     database: sqlite3.Connection, found: observations.Observation, kind: str | None
 ) -> tasks.Task:
-    """The Wake-up `found` starts, its card of `kind`, as `events.enqueue` admits it; with no
-    `kind`, a Comeback: a turn of Atlas's own in a chat, with no card."""
     receipt = observations.receive(database, found, NOW)
     wake_up = asked(
         database,
@@ -110,7 +105,7 @@ def test_the_rounds_wake_up_and_its_next_checks_stay_the_rounds_however_long_the
     wake_up, item_id = started_by_the_round(database)
 
     later = wake_up
-    for _ in range(40):  # Forty days of daily follow-up, each check setting the next.
+    for _ in range(40):
         later = check_fires(database, item_id, later)
 
     assert round_started.by_the_round(database, wake_up)

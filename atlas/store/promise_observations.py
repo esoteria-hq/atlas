@@ -1,13 +1,5 @@
 """Current ready meeting evidence, and the promises on the Rolodex's pages, awaiting direct
-proactive investigation (.scratch/rolodex-wiki/spec.md, Features that read the Rolodex).
-
-A promise is one item of a person page's `owes`, named `<page path>#<what>`. It is open while it
-is on the page; its version is a digest of the item, so a changed item (a new due date, a new
-source) is observed again. Only a promise the user is in touch about is followed: its page's last
-touch, or its due date, within `RECENT_DAYS`, since the first fill reads years back. A promise
-Atlas observed that leaves its page is observed once more as closed (`closed:<its last
-version>`), unless the outcome that tracked it already settled it. Code reads the promise and its
-source note, never the email or meeting behind it: proactive Atlas fetches that itself."""
+proactive investigation."""
 
 import datetime
 import hashlib
@@ -23,12 +15,8 @@ from atlas.store.rolodex_page_index import IndexedPage
 
 SOURCE = "atlas.commitment"
 _CLOSED = "closed:"
-# Marks a promise followed again after it left its page and came back: `<version>~again<n>`.
 _AGAIN = "~again"
-# The most promises observed in one pass.
 _MOST = 20
-# How recent a promise's last touch or due date is for Atlas to follow it (the old Rolodex's first
-# read opened promises from this far back too).
 RECENT_DAYS = 30
 _PURPOSE = (
     "Read the promise's source note, then the email, meeting or message it names, live, before"
@@ -46,8 +34,6 @@ _CLOSED_PURPOSE = (
 
 @dataclass(frozen=True)
 class Owed:
-    """One promise on a person's page, as the page says it now."""
-
     resource: str
     page: str
     person: str
@@ -140,7 +126,6 @@ def pending_promises(database: sqlite3.Connection, now: float) -> list[observati
             continue
         version = each.version
         if latest.get(each.resource) == _CLOSED + version:
-            # Back on its page after it left: followed again, as a version of its own.
             version = f"{version}{_AGAIN}{_count(database, each.resource)}"
         if not _observed(database, each.resource, version):
             found.append(_observation(each.resource, version, now, _open_context(each)))
@@ -177,8 +162,8 @@ def current_context(observation: observations.Observation) -> dict[str, object] 
 def settle(
     database: sqlite3.Connection, resource: str, status: str, evidence: str, now: float
 ) -> None:
-    """The outcome tracking a promise resolved, in the caller's transaction: its leaving the page
-    (when the next reading takes it off) counts as observed, so it starts no new investigation."""
+    """The outcome tracking a promise resolved, so its leaving the page starts no new
+    investigation. Must run in the caller's transaction."""
     on_page = owed(resource)
     version = on_page.version if on_page else _latest_versions(database).get(resource)
     version = None if version is None else _open_version(version)
@@ -272,7 +257,6 @@ def _observation(
 
 
 def _open_version(version: str) -> str:
-    """The page's version a promise was observed at, past any `~again` mark."""
     return version.split(_AGAIN, 1)[0]
 
 
@@ -285,7 +269,6 @@ def _count(database: sqlite3.Connection, resource: str) -> int:
 
 
 def _day(value: object) -> datetime.date | None:
-    """A date the page holds; None for anything else ("next week")."""
     if isinstance(value, datetime.date):
         return value
     try:
@@ -306,8 +289,6 @@ def _observed(database: sqlite3.Connection, resource: str, version: str) -> bool
 
 
 def _latest_versions(database: sqlite3.Connection) -> dict[str, str]:
-    """Each promise on a page observed before, by its latest observed version (promises the
-    Rolodex kept before its pages were named otherwise and are not followed)."""
     latest: dict[str, str] = {}
     for resource, version in database.execute(
         "SELECT resource,version FROM proactive_observations WHERE source=? "

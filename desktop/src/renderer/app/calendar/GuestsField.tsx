@@ -1,8 +1,4 @@
-// Find a time's Who field (ESO-175): the guests picked so far, and the field that adds one. Typed
-// words search the Rolodex (rolodex.pages, as ⌘K does); until it answers, the chips are the
-// calendar's people whose name, a word of it or address the words start. A chip adds that person
-// by their address; Enter, Tab or a comma adds the best match, waiting for the Rolodex when nothing
-// matched yet, else the words as typed. A whole address goes as typed; part of one finds its person.
+// Find a time's Who field: the guests picked so far, and the field that adds one.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Person } from "../../api/people";
@@ -12,21 +8,16 @@ import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 
-/** People the field suggests at once. */
 const SUGGESTED = 5;
-/** The Rolodex's matches asked for: more than shown, as some are guests already. */
 const SEARCHED = SUGGESTED * 2;
 
-/** Someone the field adds: their address, and their name when Atlas knows it. */
 export interface Guest {
   email: string;
   name: string | null;
 }
 
-/** A whole address (someone@somewhere.tld): it goes as typed, never as a match for part of one. */
 const isAddress = (words: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(words.trim());
 
-/** Whether `typed` (lower case) starts their name, a word of it, or their address. */
 const typedMatches = (p: Guest, typed: string) => {
   const name = (p.name ?? "").toLowerCase();
   return (
@@ -36,7 +27,6 @@ const typedMatches = (p: Guest, typed: string) => {
   );
 };
 
-/** The people among a Find's pages, by their first address; someone with none can't be invited. */
 const guestsOf = (pages: readonly RolodexPageEntry[]): Guest[] =>
   pages
     .filter((page) => page.kind === "person" && page.emails[0])
@@ -49,10 +39,8 @@ export function GuestsField({
   onAdd,
   onRemove,
 }: {
-  /** The calendar's people: the chips while nothing is typed. */
   people: readonly Person[];
   guests: readonly string[];
-  /** A guest's full name, when Atlas knows it. */
   nameOf: (guest: string) => string | null;
   onAdd: (guest: Guest) => void;
   onRemove: (guest: string) => void;
@@ -75,8 +63,6 @@ export function GuestsField({
     onAdd(guest);
     setTyped("");
   };
-  // The words pressed on: their best match not yet a guest; nothing when they name only guests;
-  // else the words as typed. The field clears only if nothing new was typed while it waited.
   const enter = async (words: string) => {
     let found: readonly Guest[] = isAddress(words) ? [] : matched;
     if (!found.length && !isAddress(words)) {
@@ -124,7 +110,6 @@ export function GuestsField({
           className="h-8 min-w-[220px] flex-1 bg-transparent text-row leading-[1.55] text-ink outline-none placeholder:text-ink-3 focus:shadow-[inset_0_-1.5px_0_var(--color-ink)]"
         />
       </div>
-      {/* Past three guests, the calendar's people stop showing; what typed words find still shows. */}
       {suggestions.length > 0 && (asked || guests.length < 4) && (
         <div className="flex flex-wrap items-center gap-1.5 text-faint text-ink-3">
           {suggestions.map((p) => (

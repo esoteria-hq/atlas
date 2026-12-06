@@ -1,8 +1,5 @@
-"""The scope check a call passes under its task (`within_scope`), on an in-memory database: the
-gate (`request_scope.check`) lets the call go while its task owns its run, with a guard that stops
-it once the user's directions change; its refusal is the call's; and it never decides whether the
-call waits on a card. The only check that answers True, for a card Atlas made for sales work
-(`stacked_sales_action`), is no tool, so dispatch never asks it."""
+"""The scope check a call passes under its task (`within_scope`): it stops the call once the
+user's directions change."""
 
 import asyncio
 import sqlite3
@@ -25,7 +22,6 @@ def database(database_in_memory: sqlite3.Connection) -> sqlite3.Connection:
 
 
 def _context(database: sqlite3.Connection, answer: str | bool | None) -> ToolContext:
-    """A call in the user's chat turn whose scope gate answers `answer`."""
     session = uuid.uuid4().hex
     sessions.create_session(database, session, source="chat", model="gpt-6-luna", now=NOW)
     message = sessions.add_message(database, session, sessions.Message("user", "Go"), now=NOW)

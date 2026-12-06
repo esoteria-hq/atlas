@@ -1,10 +1,5 @@
-// Suggested for you on Routines (the approved design, 2026-12-06): each routine Atlas suggests is a
-// row saying what Atlas found, the people it names, its area and when it would run, with Add
-// routine, Change it first and Not now in place; no card opens and none is lit. Return on a row
-// opens it as Change it first does, which saves nothing until the user says Create; a row with no
-// words to change puts the keyboard on Add routine instead. "Add it" and "Not
-// now" said act on the suggestion the user is in (the one row when there is one), after the
-// 5-second Undo every spoken change waits out, shown in the row's keys' place.
+// Suggested for you on Routines: each routine Atlas suggests as a row, with Add routine, Change it
+// first and Not now in place.
 import { type FocusEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { type RoutineSuggestion, useRoutinesZone } from "../../api/routines";
 import { Icon } from "../../components/icon";
@@ -21,11 +16,9 @@ import { SuggestionStakes } from "./SuggestionStakes";
 const CLOCK_MS = 30_000;
 
 export interface SuggestionMoves {
-  /** The suggestion a press is on its way for. */
   busy: string | null;
   add: (s: RoutineSuggestion) => void;
   dismiss: (s: RoutineSuggestion) => void;
-  /** Opens New routine on its words and schedule, to change before it is added. */
   change: (s: RoutineSuggestion) => void;
 }
 
@@ -36,8 +29,6 @@ export function Suggested({
   list: readonly RoutineSuggestion[];
   moves: SuggestionMoves;
 }) {
-  // The row focus is in, kept while the window itself loses focus (to Compose, say), so what is
-  // said there still means this row.
   const [inRow, setInRow] = useState<string | null>(null);
   if (list.length === 0) return null;
   const spoken = list.length === 1 ? list[0]?.id : inRow;
@@ -76,7 +67,6 @@ function SuggestionRow({
 }: {
   s: RoutineSuggestion;
   moves: SuggestionMoves;
-  /** "Add it" and "Not now" said mean this one. */
   speaks: boolean;
   onFocus: () => void;
   onBlur: (event: FocusEvent<HTMLElement>) => void;

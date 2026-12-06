@@ -1,5 +1,5 @@
 """Waiting on the engine's background loops in a test for whole passes of a loop rather than real
-time (`Passes`), and the count of a card's notifications. The waits themselves: `tests/waits.py`."""
+time (`Passes`), and the count of a card's notifications."""
 
 from contextlib import closing
 from typing import Any

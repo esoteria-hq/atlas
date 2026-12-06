@@ -1,7 +1,5 @@
-"""The user's answer on a sign-in card carries the work on only while the work still waits on that
-card, also when the answer finishes after the cloud computer's fill: a Stop pressed meanwhile holds,
-and a later card the work asked meanwhile keeps its own answer (formal/sign_ins,
-AnswersOnlyItsCard and StopStaysStopped)."""
+"""The user's answer on a sign-in card carries the work on only while the work still waits on
+that card, also when the answer finishes after the cloud computer's fill."""
 
 import base64
 import json
@@ -57,8 +55,6 @@ def vault_and_computer(
 
 @pytest.fixture
 def fill_held(fake_cloud_computer: FakeCloudComputer) -> Iterator[Hold]:
-    """The cloud computer's private fill, held until the test releases it (and at the latest at
-    HANG_GUARD, so a test of the old behaviour fails instead of hanging)."""
     hold = fake_cloud_computer.private_fill_hold = Hold()
     safety = threading.Timer(HANG_GUARD, hold.release)
     safety.start()
@@ -68,7 +64,6 @@ def fill_held(fake_cloud_computer: FakeCloudComputer) -> Iterator[Hold]:
 
 
 def _signing_in(body: Json) -> bool:
-    """A request of a login card's own sign-in work, the one background run that shows a form."""
     return any(tool.get("name") == "RequestUserForm" for tool in body.get("tools", []))
 
 
@@ -86,8 +81,6 @@ def _outputs(request: Json) -> dict[str, Json]:
 
 
 def _login_card_form(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
-    """A routine's run that left a login card for the Acme sign-in, the user's Continue on it, and
-    the card's own sign-in work waiting on its Secure Form: the card's id and the form."""
     routine = rpc.call(
         "routine.save",
         {
@@ -136,7 +129,6 @@ def test_a_stop_while_a_login_cards_form_fills_holds_once_the_fill_answers(
 
 
 def _chat_form(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
-    """A chat where Atlas opened the sign-in page and asked for the login: its session and form."""
     script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": SIGN_IN}, call_id="open"))
     fake_openai.reply(ToolCall("RequestUserForm", LOGIN_FORM, call_id="form"))
     session = rpc.call("session.create")["session_id"]
@@ -146,7 +138,6 @@ def _chat_form(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
 
 
 def _receipt_for(fake_openai: FakeOpenAI) -> str:
-    """The form whose receipt the run was told last, as the user's answer."""
     for item in reversed(conversation(fake_openai.requests[-1])):
         if item.get("role") == "user" and str(item["content"]).startswith('{"secure_form"'):
             return json.JSONDecoder().raw_decode(str(item["content"]))[0]["secure_form"]

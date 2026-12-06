@@ -14,7 +14,6 @@ NEW_YORK = ZoneInfo("America/New_York")
 
 
 def _began(database: sqlite3.Connection, at: datetime) -> None:
-    """An hourly reading that began `at` and completed."""
     now = at.timestamp()
     create_session(database, f"s-{now}", source="job", model="m", now=now)
     message_id = add_message(database, f"s-{now}", Message("user", "read"), now=now)
@@ -36,8 +35,7 @@ def _began(database: sqlite3.Connection, at: datetime) -> None:
 def test_one_days_reading_when_the_clocks_skip_the_reading_time(
     database: sqlite3.Connection,
 ) -> None:
-    """02:30 doesn't happen in New York on 2026-03-08: it comes as 03:30, as RFC 5545 reads a time
-    the clocks skip, so the day's reading is the 04:00 one, and no other."""
+    """02:30 doesn't happen in New York on 2026-03-08: RFC 5545 reads it as 03:30."""
     config.save_rep_timezone("America/New_York")
     save_connection(
         database, provider="attio", address="maya@northwind.io", name="", scopes=(), now=1

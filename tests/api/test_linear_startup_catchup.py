@@ -1,4 +1,4 @@
-"""Organization-wide Linear notices and startup catch-up reach the rep's own issues."""
+"""Organization-wide Linear notices and startup catch-up reach the user's own issues."""
 
 from collections.abc import Callable
 from typing import Any, cast

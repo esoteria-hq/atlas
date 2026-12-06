@@ -69,7 +69,6 @@ def test_a_saved_set_reruns_each_run_and_records_the_experiment(
     assert {said["langfuse.experiment.name"] for said in experiment} == {"release-42"}
     assert {said["langfuse.experiment.dataset.id"] for said in experiment} == {"dataset-renewals"}
     assert {said["langfuse.environment"] for said in experiment} == {"rerun"}
-    # Saved, each run is marked, so the start a Rerun reads stays as long as its work.
     with closing(connect()) as database:
         assert all(
             run_marks.marks_of(database, run.id).get(run_marks.TEST_SET) == 1

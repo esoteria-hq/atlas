@@ -30,7 +30,6 @@ export interface AreaView {
   needs: Need[];
   /** What Atlas is stopped on here (Now, not held). */
   stopped: Need[];
-  /** What is here ready for the user's yes. */
   ready: Need[];
   /** This area's acts on the Trail's first page, newest first. */
   acts: TrailRecord[];

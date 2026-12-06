@@ -60,7 +60,6 @@ def a_card_with_a_draft(at: datetime, *, item: str | None = None) -> tuple[str, 
                 task_id="",
                 now=now,
             ).id
-        # A Wake-up's own tools, so the work runs on if the user's word wakes it.
         database.execute("UPDATE tasks SET toolset='proactive' WHERE id=?", (task.id,))
         database.execute(
             "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"

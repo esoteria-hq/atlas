@@ -585,6 +585,5 @@ def _occurrences(event: Event) -> list[Occurrence]:
 
 
 def _named(written: str) -> tuple[str, str]:
-    """A name and an address as a test wrote them ("Name <address>", or just the address)."""
     name, address = parseaddr(written)
     return name, address or written

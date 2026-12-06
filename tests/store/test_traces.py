@@ -105,8 +105,6 @@ def test_a_tool_that_failed_outright_is_not_also_flagged_in_its_result(
 def test_every_failed_tool_call_is_logged_with_its_tool_run_and_kind_never_its_words(
     running: runs.Running, caplog: pytest.LogCaptureFixture, output: str, ok: bool, kind: str
 ) -> None:
-    # Live 2026-11-20: 104 of 227 runs had a failed tool step and the engine log named none,
-    # since only a tool that raised was logged.
     with caplog.at_level("WARNING", logger="atlas.store.traces"):
         traces.tool_called(
             running.database,
@@ -147,7 +145,6 @@ def test_a_tool_call_that_worked_logs_nothing(
 def test_a_failed_call_whose_run_cant_be_read_is_still_logged_and_never_raises(
     running: runs.Running, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Writing a Trace never fails a call, nor does naming its failure in the log.
     gone = connect()
     gone.close()
     with caplog.at_level("WARNING", logger="atlas.store.traces"):

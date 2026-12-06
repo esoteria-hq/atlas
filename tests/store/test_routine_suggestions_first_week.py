@@ -71,8 +71,6 @@ def test_no_client_quiet_a_month_suggests_no_check_ins(database: sqlite3.Connect
 def test_a_profile_with_only_mail_and_a_calendar_gets_suggestions_in_its_first_week(
     database: sqlite3.Connection,
 ) -> None:
-    """Days in, no one is labelled and no deal is known: the people who wrote and wait on the
-    user, and the meetings ahead, are enough."""
     keep(
         person("Noor Haddad", "noor@lumen.example", last_touch="2026-10-05", waiting_on_user=True),
         person("Theo Brandt", "theo@harbor.example", last_touch="2026-10-07", waiting_on_user=True),

@@ -1,15 +1,7 @@
 """A watch that ends is its Open item: news about it (mail, a message, a calendar or CRM change)
 wakes Atlas on the item by itself, and its Next check is its timer, so no routine repeats it.
-Beside the item, a routine on a repeating schedule or an app's events repeats it when its saved
-fields make it a watch: it waits on an app's news (an event, or a watched mailbox), it ends (an
-end date, or a "Finished when:" line), or its schedule looks more than once a day, and it is
-about that item: it names it by id, or its words name the item. A report (set times, once a day
-or less, never ending) is saved beside the item whatever it is about, the item's own deal
-included, and so is a watch of something else. That holds whichever of the two a run saves
-first: `UpdateRoutine` refuses the watch once the run holds the item, and `UpdateOpenItems`
-refuses opening the item while a watch of it the same run saved is on. GitHub's events, a
-watched page, feed or Hacker News item and a one-off reach no item by themselves, so a routine
-for them stays (docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md)."""
+
+See docs/adr/2026-11-15-a-due-next-check-starts-a-wake-up.md."""
 
 import json
 import re
@@ -23,7 +15,6 @@ from atlas.store import open_item_routines, open_items, routines, tasks
 from atlas.tools.registry import JsonObject, ToolContext
 
 _ONLY_A_ROUTINE_SEES = frozenset({"page", "feed", "hacker_news", "web"})
-# Words in an item's text that say when, never what: they name no item.
 _TIMES = frozenset(
     {
         *("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"),
@@ -80,8 +71,6 @@ def names(title: str, routine: str) -> bool:
 
 
 def _more_than_once_a_day(cron: str) -> bool:
-    """Whether the cron's day holds more than one run; False for one no cron can be, which the
-    save itself then refuses."""
     try:
         minutes, hours = croniter.expand(cron)[0][:2]
     except ValueError:

@@ -1,7 +1,5 @@
 """Bind review cards to the task and exact user directions that prepared them, and say which
-cards a task's end waits on. A direction the user gives the task after a card adds to those and
-decides nothing about the card, which stays theirs to press until Stop, dismissal or a newer draft
-replaces it (docs/adr/2026-11-11-a-new-message-keeps-a-waiting-card.md)."""
+cards a task's end waits on (docs/adr/2026-11-11-a-new-message-keeps-a-waiting-card.md)."""
 
 import json
 import sqlite3
@@ -31,9 +29,6 @@ _IN_PLAY = APPROVALS.group("in_play")
 
 
 def answers_in_chat(task: tasks.Task) -> bool:
-    """Whether `task` is a turn of the user's chat or Compose, whose reply they read as it ends:
-    not a routine's, a brief's, a round's, a wake-up's or a Subagent's work, which nobody reads
-    as it ends and which carries on from what the user decided."""
     return task.parent_id is None and task.trigger in _CHAT_TURNS and task.toolset in _CHAT_TURNS
 
 
@@ -56,9 +51,8 @@ def task_for(database: sqlite3.Connection, card_id: str) -> tasks.Task | None:
 
 
 def check(database: sqlite3.Connection, card_id: str, *, now: float | None = None) -> None:
-    """Reject stopped or superseded work, or work whose directions were taken back (a Rerun
-    replaying others), including between provider retries. Directions the user gave after the card
-    don't reject it (`directed_since`)."""
+    """Rejects stopped or superseded work, or work whose directions were taken back, including
+    between provider retries; directions given after the card don't reject it."""
     action_permissions.check_card(database, card_id)
     campaign_cards.check(database, card_id, now=now)
     review_sources.check(database, card_id)
@@ -85,9 +79,6 @@ def check(database: sqlite3.Connection, card_id: str, *, now: float | None = Non
 
 
 def directed_since(database: sqlite3.Connection, card_id: str) -> bool:
-    """Whether the user gave the card's task a direction after the card was made. The card stays
-    theirs to decide (`check`); a newer draft of the same effect may replace it
-    (`approvals.new_emails.replaces`)."""
     row = database.execute(
         "SELECT task_id,authority FROM action_reviews WHERE card_id=?", (card_id,)
     ).fetchone()
@@ -101,7 +92,6 @@ def directed_since(database: sqlite3.Connection, card_id: str) -> bool:
 def waiting(
     database: sqlite3.Connection, task_id: str, *, kinds: Collection[CardKind] | None = None
 ) -> bool:
-    """Whether a card the task proposed (of `kinds`, when given) still waits or is being sent."""
     if kinds is None:
         return bool(database.execute(f"SELECT {proposed_by('?')}", (task_id,)).fetchone()[0])
     return (
@@ -116,9 +106,8 @@ def waiting(
 
 
 def locks_turn(database: sqlite3.Connection, task_id: str, *, kinds: Collection[CardKind]) -> bool:
-    """Whether an unsettled card holds its turn's other actions. An allowed Auto Review control
-    that its run retries holds no lock while it waits for that run to end; sending actions and
-    payments still do."""
+    """An allowed Auto Review control its run retries holds no lock while it waits for that run;
+    sending actions and payments still do."""
     return (
         database.execute(
             "SELECT 1 FROM action_reviews r JOIN approvals a ON a.id=r.card_id WHERE r.task_id=? "
@@ -135,11 +124,6 @@ def locks_turn(database: sqlite3.Connection, task_id: str, *, kinds: Collection[
 
 
 def carries_on_waiting(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether a card whose decision carries the task's work on still waits: one whose kind
-    `KindFacts.carries_on`,
-    or the Auto Review card of a call that runs only in Atlas's run
-    (`auto_review_blocks.RETRIED_IN_ITS_RUN`, or one marked `IN_RUN`), whose Allow has the run
-    make that call again."""
     if waiting(database, task_id, kinds=kinds_where(lambda each: each.carries_on)):
         return True
     in_run = auto_review_blocks.RETRIED_IN_ITS_RUN
@@ -155,12 +139,7 @@ def carries_on_waiting(database: sqlite3.Connection, task_id: str) -> bool:
     )
 
 
-# What a card tool takes only to word its card or say how it arrives, not as part of the effect
-# it reviews; a stale
-# `review_first`, retired (.scratch/approvals-auto-review/issues/08), from a chat that offered it.
 CARD_WORDING = frozenset({"heading", "quiet", "review_first"})
-# What a call Auto Review checks takes only to ask, after a block, for the user's approval (the
-# retry: `request_approval` and the reviewer's `block_reason`), not as part of its effect.
 RETRY_WORDING = frozenset({"request_approval", "block_reason"})
 
 
@@ -226,10 +205,8 @@ def outcomes(database: sqlite3.Connection, task_id: str) -> list[dict[str, objec
 
 
 def settle(database: sqlite3.Connection, card_id: str, *, now: float) -> None:
-    """Resolve the durable wait once every card settles; uncertainty requires reconciliation, the
-    user's answer to "did it go through?", which notifies, and so puts a chat turn that ended
-    back to waiting on it while it is still its chat's current turn. A card Atlas is still
-    checking on (`checked_tries.checking`) has not settled: nobody is asked about it yet."""
+    """Resolves the durable wait once every card settles; an uncertain one asks the user, and a
+    card Atlas is still checking on hasn't settled."""
     campaign_operations.settle_card(database, card_id, now=now)
     task = task_for(database, card_id)
     card = database.execute(
@@ -238,9 +215,6 @@ def settle(database: sqlite3.Connection, card_id: str, *, now: float) -> None:
     checked = checked_tries.checking(database, [card_id])
     if task and card and card[1] == "unknown" and card_id not in checked:
         current = tasks.current(database, task.session_id)
-        # Only the chat's current turn goes back to waiting on the user's word: an older one, once
-        # answered, would run again after the newer turn. Its card says it's unsure, and the
-        # chat's next turn hears so with the user's next message (`approvals.take_outcomes`).
         asks = task.status != "completed" or (current is not None and current.id == task.id)
         with transaction(database):
             database.execute(
@@ -294,8 +268,7 @@ def resolve(
     *,
     by: Literal["rep", "atlas"] = "rep",
 ) -> None:
-    """Record the verified outcome (the rep's, or what Atlas saw when it looked) for a reviewed
-    uncertain action without re-executing it."""
+    """Records the verified outcome of an uncertain action without re-executing it."""
     with transaction(database):
         database.execute(
             "UPDATE approvals SET status=?,problem=NULL,outcome=? WHERE status='unknown' "

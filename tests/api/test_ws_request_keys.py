@@ -1,7 +1,5 @@
-"""A request that changes something runs once under its request key: sent again (a second press,
-a Try again after no answer came, a reconnect) it is answered as it first was and nothing runs
-twice, even after a restart; request.status says whether it landed; a key a restart cut off is
-never run again (docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
+"""A request that changes something runs once under its request key
+(docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
 
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -49,7 +47,6 @@ def _fingerprint(params: Json) -> str:
 
 
 def _routines(rpc: Rpc) -> list[str]:
-    """The user's own routines, by name: the briefs Atlas keeps as routines left out."""
     listed = rpc.call("routine.list")["routines"]
     return [routine["name"] for routine in listed if not routine["name"].endswith("brief")]
 
@@ -57,7 +54,6 @@ def _routines(rpc: Rpc) -> list[str]:
 def test_a_new_routine_saved_again_under_its_key_is_saved_once(rpc: Rpc) -> None:
     first = rpc.call("routine.save", {**ROUTINE, "request_key": "k-1"})
 
-    # No answer came in time, so the user pressed Save again: the same intent, the same key.
     again = rpc.call("routine.save", {**ROUTINE, "request_key": "k-1"})
 
     assert again == first
@@ -119,7 +115,6 @@ def test_after_a_restart_a_request_sent_again_under_its_key_does_not_run_again(
             rpc.call("routine.save", {**ROUTINE, "request_key": "k-1"})
         routines = _routines(rpc)
 
-    # The first answer isn't stored (it can hold the user's words): the repeat is told it was.
     assert landed == {"outcome": "done"}
     assert (again.value.code, again.value.message) == (RpcErrorCode.ALREADY_ANSWERED, RESTARTED)
     assert routines == ["Friday deals"]
@@ -129,8 +124,6 @@ def test_after_a_restart_a_request_sent_again_under_its_key_does_not_run_again(
 def test_after_a_restart_a_vault_entry_sent_again_and_again_under_its_key_is_saved_once(
     fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # The verifier's c6: saved, the engine restarted before its answer came, then Save pressed
-    # twice more. The desktop keeps the key, so each press is answered the same.
     office: Json = {"kind": "contact", "details": {"label": "Office", "name": "Sam Roe"}}
     with _engine(fake_openai, clock) as rpc:
         rpc.call("vault.save", {**office, "request_key": "k-1"})
@@ -157,7 +150,6 @@ def test_a_request_refused_before_a_restart_is_not_answered_as_done(
     with _engine(fake_openai, clock) as rpc, pytest.raises(RpcError) as again:
         rpc.call("routine.run", gone)
 
-    # Refused, nothing changed: a refusal the desktop lets its key go for, never "already done".
     assert (again.value.code, again.value.message) == (RpcErrorCode.INVALID_PARAMS, REFUSED_BEFORE)
 
 
@@ -187,7 +179,6 @@ def test_forget_everything_sent_again_after_its_answer_was_lost_gets_that_answer
 
 
 def test_a_request_a_restart_cut_off_is_unknown_and_never_runs_again(rpc: Rpc) -> None:
-    # The engine accepted the request, then stopped before it could answer.
     with closing(connect()) as database:
         answered_requests.accept(database, "k-1", "routine.save", _fingerprint(ROUTINE), now=0)
 
@@ -249,8 +240,6 @@ def test_a_pasted_key_and_forgotten_words_never_reach_the_store(
 
 
 class _Unsendable(BaseModel):
-    """A result the wire can't carry: a value with no JSON form."""
-
     value: object
 
 
@@ -266,8 +255,6 @@ def test_a_request_that_ran_but_whose_answer_could_not_be_sent_never_runs_again(
     monkeypatch.setitem(ws.HANDLERS, "routine.save", saved_unsendably)
     rpc.send("routine.save", {**ROUTINE, "request_key": "k-1"})
 
-    # It saved, then broke: the engine can't say how it ended, so the window keeps its key and
-    # pressing Save again never runs it again.
     landed = rpc.call("request.status", {"request_key": "k-1"})
     with pytest.raises(RpcError) as again:
         rpc.call("routine.save", {**ROUTINE, "request_key": "k-1"})
@@ -279,7 +266,6 @@ def test_a_request_that_ran_but_whose_answer_could_not_be_sent_never_runs_again(
 
 @contextmanager
 def _engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
-    """One run of the engine on the test's ATLAS_HOME, with one client socket."""
     with (
         rep_client(create_app(openai=fake_openai.client(), clock=clock)) as client,
         client.websocket_connect("/ws") as socket,

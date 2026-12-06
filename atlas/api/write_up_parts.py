@@ -1,22 +1,4 @@
-"""A finished meeting write-up read into parts with one model call, the transcript outranking the
-write-up: its summary, decisions, risks (raised in the meeting, with the words, or Atlas's own
-reading) and the promises made in the meeting (the user's, theirs, or no one's for sure), each
-promise with the words it was said in, any condition or hedge, when it is due, who can do it and
-what Atlas needs first; and the moments worth finding in the transcript. It writes no suggestions:
-written once, without the user and before any promise is done, they outlived their facts; the
-meeting's page asks `page.suggest` when it is viewed (.scratch/personal-suggestions/spec.md,
-decision 5). What it writes is shown to the user, so it is said to them
-("you"), and a figure the machine transcript garbled is given as heard and called unclear, never
-made into a clean number (issue 41 of .scratch/verification-2026-11-03). The answer is data: a
-decision, promise or moment whose words aren't in the transcript is taken out (a decision or
-promise listed as such), and a risk whose words aren't there is Atlas's reading, never shown as
-said. A transcript too long to send
-whole is said to be cut short. The parts are kept with the write-up for the meeting's page; code
-puts nothing on a Rolodex page, whose nightly reading files the meeting's promises onto the
-people's pages from the transcript itself. A reading that fails is kept as failed and the page
-shows the write-up's words until it is read again, a little later each time (`_TRY_AGAIN_AFTER`),
-so one busy model never leaves a meeting without its promises. The call is recorded in `usage`
-as task `rolodex`."""
+"""A finished meeting write-up read into parts with one model call."""
 
 import asyncio
 import logging
@@ -38,19 +20,13 @@ from atlas.strict_json import choice, items, one_line, parsed, quote_in, strict_
 
 logger = logging.getLogger(__name__)
 
-# Room for the answer: a meeting's worth of parts as JSON.
 _ANSWER_TOKENS = 4_000
-# The most of a transcript sent; quotes are checked against all of it.
 _TRANSCRIPT_CHARS = 120_000
 _MOST = 20
 _MOMENTS = 2
-# A moment is said word for word to ask it, so it stays short.
 _MOMENT_CHARS = 100
-# How long after each failed reading the next try waits, in seconds; after the last, none.
 _TRY_AGAIN_AFTER = (60, 300, 1800, 7200)
 
-# Where the transcript was cut short, the message says so (`_cut_short`), not these words: they
-# stay the same for every reading, which is how the call is known.
 INSTRUCTIONS = """\
 You read one meeting into parts for its page. You get the meeting's title and date, a write-up \
 Atlas wrote from the transcript, and the transcript itself, one turn a line as \
@@ -257,7 +233,6 @@ def checked(unread: Unread, answer: dict[str, Any]) -> WriteUpParts:
 
 
 def _moments(answer: object, said: str) -> list[str]:
-    """The moments whose words the transcript holds, as the user would ask for them."""
     moments: list[str] = []
     for item in items(answer):
         ask = one_line(item.get("ask"))
@@ -310,8 +285,6 @@ def _message(meeting: dict[str, Any], unread: Unread) -> str:
 
 
 def _cut_short(turns: str, whole: int) -> str:
-    """Where a transcript too long to send whole stops: the time of the line it stops in, and
-    how much of it came."""
     last = turns.rsplit("\n", 1)[-1]
     at = f"the line at {last[1:6]}" if last.startswith("[") else "its last line"
     return (

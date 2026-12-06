@@ -1,13 +1,6 @@
 """Write each card's outcome in the card outcome examples (tests/api/card_outcome_examples.json)
-as the engine decides it now (`store.card_outcomes`, `api.outcome_views`).
-
-The desktop's fake engine works out a card's outcome itself, and its tests check it gives every
-example's outcome (`desktop/tests/renderer/card-outcome-examples.test.ts`), so the fake can't drift
-from the engine; `tests/scripts/test_card_outcome_examples.py` fails when the file is stale. Each
-example is a card as the wire carries it, cut to the fields its outcome reads, and what the engine
-kept of it besides (`kept`: an email's save to Drafts and its mailbox, why Atlas withdrew it, how
-far a website card the user chose to send themselves got).
-Run `uv run python scripts/card_outcome_examples.py` after changing how an outcome is decided."""
+as the engine decides it now (`store.card_outcomes`, `api.outcome_views`). Run
+`uv run python scripts/card_outcome_examples.py` after changing how an outcome is decided."""
 
 import json
 from pathlib import Path
@@ -75,7 +68,6 @@ def _ending(ending: dict[str, Any] | None) -> Ending | None:
 
 
 def _view(card: dict[str, Any]) -> ApprovalCard:
-    """The example's card as a view, its parts the outcome doesn't read left out."""
     fields = {key: value for key, value in card.items() if key != "outcome"}
     email = fields.pop("email", None)
     slack = fields.pop("slack", None)

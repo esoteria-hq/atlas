@@ -1,7 +1,5 @@
-"""What runs in the user's next days, as Routines' Coming up and its summary line show it: each on
-routine's scheduled runs, each morning brief, and each pre-meeting brief when the brief loop writes
-it (`brief_delivery.pre_brief_at`), the meetings read from the selected calendar as the loop reads
-them. A routine an app's event starts is left out: it has no time to put under a day."""
+"""What runs in the user's next days, as Routines' Coming up and its summary line show it. A
+routine an app's event starts is left out: it has no time to put under a day."""
 
 from __future__ import annotations
 

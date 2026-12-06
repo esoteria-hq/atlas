@@ -1,7 +1,4 @@
-// What a Memory page asks about (old Atlas apps/desktop/src/renderer/views/atlas/MemoryScreen.tsx
-// `memoryAsk` on the file details): every section and how many lines it holds, what
-// Atlas learned this week, and the suggested questions those make sense of; and where a question
-// typed in a box that keeps lines goes: the page's asks where Atlas answers them, else a chat.
+// What a Memory page asks about, and where a question typed in a box that keeps lines goes.
 import { type MemoryFiles, useMemoryFiles } from "../../api/memory";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
@@ -23,7 +20,6 @@ export function countsOf(files: MemoryFiles | undefined): Record<MemorySection, 
   };
 }
 
-/** The memory files, read, with each section's count, this week's lines and the page's ask. */
 export function useMemoryAsk(section: MemorySection) {
   const read = useMemoryFiles();
   const now = new Date(useNow(60_000));
@@ -37,9 +33,8 @@ export function useMemoryAsk(section: MemorySection) {
   return { read, now, counts, week, spec };
 }
 
-/** Asks a question typed where a line is kept: about Memory on the page while Atlas answers the
- * page's asks, else in a chat of its own, which opens. True once it is on its way; false keeps
- * the words in the box (Atlas can't be reached). */
+/** Asks a question typed where a line is kept, on the page or else in a chat of its own; true
+ * once it is on its way, false keeps the words in the box. */
 export function useMemoryQuestion(asking: { available: boolean; ask: (question: string) => void }) {
   const { chat } = useChatStores();
   const navigator = useNavigator();

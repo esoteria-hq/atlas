@@ -1,6 +1,4 @@
-// A version's notes are read at the edge: what the feed or the build carries is either notes the
-// app can show, or nothing, never an error. The release check reads them by the same rules and
-// says what is wrong.
+// A version's notes are read at the edge.
 import { describe, expect, it } from "vitest";
 import {
   checkReleaseNotes,
@@ -47,7 +45,6 @@ describe("readReleaseNotes", () => {
   });
 
   it("reads no further than the lines it keeps", () => {
-    // A sixth line is counted, never read: one the app would refuse doesn't lose the five.
     const read = readReleaseNotes({
       new: [...Array.from({ length: 5 }, (_, n) => ({ name: `New ${n}`, sentence: "Does." })), 7],
       fixed: [],

@@ -1,8 +1,4 @@
-// The fake engine's secrets for the cloud computer's commands, as atlas/api/secret_requests.py and
-// atlas/api/cloud_secret_handlers.py carry them out, the requests kept as asked cards
-// (`fake-asked-cards.ts`): a run asks for one (`ask`, published as `secret_request.card`); Submit saves the value (kept in `saved`, the only place a value goes)
-// and carries the chat on, Dismiss declines it, each settling it once; Settings lists the names,
-// saves and deletes them.
+// The fake engine's secrets for the cloud computer's commands, the requests kept as asked cards.
 import {
   RPC_ERROR_CODES,
   type SavedSecret,

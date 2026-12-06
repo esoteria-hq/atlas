@@ -1,6 +1,4 @@
-// Nothing hover-only (FIX-SPEC-VISUAL V-R3, V-R8): on every board tile, what its raised caption says
-// is also in its accessible description, focus raises it as hover does, and the tile holds a visual
-// (`data-tile-visual`) at rest.
+// Nothing hover-only: every board tile's raised caption is in its description, and focus raises it.
 import { fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { type BoardReads, boardShelves, BoardView } from "../../src/renderer/app/work/board";
@@ -60,7 +58,6 @@ describe("every board tile at rest", () => {
           arrived={new Set()}
         />,
       );
-      // At rest means every read has answered: a tile waiting on one holds only its title (M-21).
       await waitFor(() => expect(container.querySelector("[data-tile-waiting]")).toBeNull());
       // A table's rows are rows, not tiles: Sales' Deals has its own test.
       const tiles = [...container.querySelectorAll<HTMLElement>("[data-shelf] li")].filter(

@@ -1,7 +1,4 @@
-"""A login typed into the Secure Form, through the chat socket with the scripted model: saved to the
-Vault unless the user picks Use once, the receipt the run gets saying which, and neither value
-reaching a model message, event, history, log line or file under ATLAS_HOME; the Vault's own
-sealed row aside (docs/specs/2026-10-29-cloud-computer.md, The Vault and The Secure Form)."""
+"""A login typed into the Secure Form, through the chat socket with the scripted model."""
 
 import base64
 import json
@@ -53,7 +50,6 @@ def vault_and_computer(
 
 
 def _asked(fake_openai: FakeOpenAI, rpc: Rpc, form: Json = LOGIN_FORM) -> tuple[str, Json]:
-    """A chat where Atlas opened the sign-in page and asked for `form`: its session and the card."""
     fake_openai.reply(ToolCall("OpenUrl", {"url": SIGN_IN}, call_id="open"))
     fake_openai.reply(ToolCall("RequestUserForm", form, call_id="form"))
     session = rpc.call("session.create")["session_id"]
@@ -63,8 +59,6 @@ def _asked(fake_openai: FakeOpenAI, rpc: Rpc, form: Json = LOGIN_FORM) -> tuple[
 
 
 def _submitted(rpc: Rpc, fake_openai: FakeOpenAI, form: Json, **choice: str) -> tuple[Json, Json]:
-    """The user typed the login and pressed Submit (with `choice`): the settled form, and the
-    receipt the run was told."""
     fake_openai.reply("Signed in to Acme.")
     values = {"username": USERNAME, "password": PASSWORD}
     settled = rpc.call("secure_form.submit", {"form_id": form["id"], "values": values, **choice})
@@ -137,8 +131,6 @@ def test_use_once_fills_the_page_saves_nothing_and_the_receipt_says_so(
 
 
 def _saved_before(rpc: Rpc) -> str:
-    """A login the user saved in Settings for the form's site and username, with another
-    password: its id."""
     return rpc.call(
         "vault.save_login",
         {
@@ -183,7 +175,6 @@ def test_a_different_password_leaves_the_saved_one_until_the_sign_in_is_said_to_
 
     _submitted(rpc, fake_openai, asked)
 
-    # A mistyped password never costs the user the one that works.
     assert saved_password(old) == "an-old-one-1"
     [answer] = run(
         fake_openai,

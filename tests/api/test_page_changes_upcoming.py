@@ -1,6 +1,4 @@
-"""pages.changed for Coming up (`upcoming`, routine.upcoming): a meeting the calendar's look keeps
-and a routine saved each name it, and the read it is named for lists the calendar again rather
-than reusing a listing from before the meeting moved."""
+"""pages.changed for Coming up (`upcoming`, routine.upcoming)."""
 
 from datetime import timedelta
 

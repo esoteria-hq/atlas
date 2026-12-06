@@ -1,9 +1,6 @@
 """A coding job's commands never see the user's GitHub or git credentials, so its coding agent
 can't push past the server's push rules
-(`docs/adr/2026-11-07-a-coding-jobs-pushes-go-through-the-server-and-its-pull-request-needs-no-card.md`):
-no kept gh login, no git credential helper or store, no `.netrc`, no login stores, and none of the
-user's secrets but its coding agent's own. It still keeps its coding agents' own folders (their
-installs, OpenCode's sessions, Codex's sign-in) from one job to the next."""
+(`docs/adr/2026-11-07-a-coding-jobs-pushes-go-through-the-server-and-its-pull-request-needs-no-card.md`)."""
 
 import asyncio
 import os
@@ -26,7 +23,6 @@ STORED = "ghp_stored0123456789credential"
 PASSED = "ghp_passed0123456789secret"
 KEY = "sk-own-agent-key-0123456789"
 SEEN = "~/coding-jobs/seen.txt"
-# What a command reports of the user's GitHub and git credentials it can find.
 LOOK = (
     "{ gh auth token; git config --global --get-all credential.helper;"
     ' cat "${XDG_CONFIG_HOME:-$HOME/.config}/git/credentials";'
@@ -35,8 +31,6 @@ LOOK = (
 
 
 class _Looking:
-    """A coding agent whose process writes what it finds of the user's credentials and ends."""
-
     agent: ClassVar[str] = "looking"
     name: ClassVar[str] = "Looking"
     key: ClassVar[str] = "OWN_KEY"
@@ -91,8 +85,6 @@ def _repository(home: Path) -> None:
 
 
 def _signed_in(work: LocalTerminal) -> str:
-    """The user's gh login and a stored git credential, kept with their command-line logins by an
-    ordinary command of the task; what such a command finds of them."""
     keep = (
         'mkdir -p "$GH_CONFIG_DIR" && printf'
         ' "github.com:\\n    oauth_token: %s\\n    user: dana\\n"'
@@ -108,7 +100,6 @@ def test_a_coding_jobs_command_sees_none_of_the_users_github_logins(tmp_path: Pa
     work = LocalTerminal(tmp_path / "work")
     _repository(work.workspaces.home())
     ordinary = _signed_in(work)
-    # An ordinary command of the task finds them all, so finding none below means something.
     assert GH_LOGIN in ordinary and STORED in ordinary and "store" in ordinary
 
     async def job() -> str:
@@ -138,7 +129,6 @@ def test_a_coding_jobs_command_sees_none_of_the_users_github_logins(tmp_path: Pa
     for credential in (GH_LOGIN, STORED, PASSED):
         assert credential not in seen
     assert "store" not in seen
-    # Its own key still reaches it.
     assert f"key={KEY}" in seen
 
 

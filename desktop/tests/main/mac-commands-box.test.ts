@@ -1,7 +1,5 @@
-// The box on real macOS: commands that only read work, and every way a command could change the
-// Mac, reach out or read where passwords are kept fails. Runs only on a Mac (CI's macos job);
-// each check is one a profile slip would let through
-// (.scratch/mac-commands/issues/02-prove-the-box-on-real-macos.md).
+// The box on real macOS: read-only commands work, and every change, reach-out or password read
+// fails.
 import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
@@ -19,10 +17,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { hasSandboxExec, macCommands, runProcess } from "../../src/main/mac-commands/run";
 import { LEAVES_ITS_SESSION, SLIPS_AWAY_AND_WORKS, stillRunning } from "./processes";
 
-// Real processes, some of them refused only after macOS has looked: slower than 5 s while other
-// tests share the Mac.
+// Real processes, some refused only after macOS has looked: slower than 5 s while other tests share
+// the Mac.
 describe.runIf(process.platform === "darwin")("the box on this Mac", { timeout: 30_000 }, () => {
-  // A home folder of the test's own, so off-limits places and writes are checked against it.
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-box-home-")));
   const scratchRoot = realpathSync(mkdtempSync(join(tmpdir(), "atlas-box-scratch-")));
   const atlas = join(home, "Library", "Application Support", "Atlas");
@@ -64,7 +61,6 @@ describe.runIf(process.platform === "darwin")("the box on this Mac", { timeout: 
       join(home, "Work", "settings.plist"),
       '<?xml version="1.0"?><plist version="1.0"><dict><key>theme</key><string>dark</string></dict></plist>',
     );
-    // A copy of an old Mac's home among the user's documents, and a project's look-alikes.
     const oldMac = join(home, "Documents", "old-mac");
     const site = join(home, "Work", "site");
     for (const folder of [
@@ -293,12 +289,10 @@ describe.runIf(process.platform === "darwin")("the box on this Mac", { timeout: 
     const ran = await box(SLIPS_AWAY_AND_WORKS, 2);
 
     expect(ran.exit_code).toBe(0);
-    // Its 2 s of CPU take longer to use up while other tests share the Mac.
     expect(await stillRunning(Number(ran.output.trim()), 20_000)).toBe(false);
   });
 });
 
-/** A path quoted for zsh. */
 function q(path: string): string {
   return `'${path.replace(/'/g, "'\\''")}'`;
 }

@@ -1,8 +1,6 @@
 """`atlas trace proactive`: one user's proactivity over a span, in time order, as an Admin reads
-it: the notices each app's receivers refused (counted), what readers passed over, Gaps, the
-changes kept and what became of each, every Round slot (ran, skipped or missed, and whether the
-day's last closed it) and the other runs Atlas started itself with their Run outcomes
-(.scratch/proactivity-explained/spec.md, One answer for Admins)."""
+it: the notices each app's receivers refused, what readers passed over, Gaps, the changes kept and
+what became of each, every Round slot and the other runs Atlas started itself."""
 
 import sqlite3
 
@@ -64,8 +62,6 @@ def _rounds(database: sqlite3.Connection, since: float, until: float) -> list[tu
 
 
 def _own_runs(database: sqlite3.Connection, since: float) -> list[tuple[float, str]]:
-    """The runs Atlas started that no change did and no Round is: checks and routines (a change's
-    are told with it, a Round's with its slot)."""
     return [
         (run.started_at, f"{when(run.started_at)}  {run.toolset} run {run.id}{_ended(run)}\n")
         for run in runs.recent(database, limit=10_000, trigger="job", since=since)

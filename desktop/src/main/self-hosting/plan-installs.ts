@@ -1,12 +1,7 @@
-// Installing the user's own Claude Code or Codex when their plan needs it and it isn't on this
-// computer, each its vendor's own build at the version Atlas pins, checked against its SHA-256
-// before anything of it runs, with no Terminal, npm or Homebrew: what each vendor's own installer
-// does (https://claude.ai/install.sh, https://chatgpt.com/codex/install.sh), without fetching
-// their script. Claude Code: its build from Anthropic's release bucket, then its own `claude
-// install <version>`, which puts it in ~/.local/bin as the script would. Codex: its build from its
-// GitHub release, put at ~/.local/bin/codex, where its script puts it. On a PC both are `.exe`s in
-// the same folder, which neither puts on the PATH. The engine finds both there
-// (atlas/harness/claude_subscription.py, codex_subscription.py, INSTALL_PLACES).
+// Installing the user's own Claude Code or Codex when their plan needs it: each vendor's own build
+// at
+// the version Atlas pins, checked against its SHA-256 before anything runs, put where the vendor's
+// installer puts it (https://claude.ai/install.sh, https://chatgpt.com/codex/install.sh).
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, copyFile, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
@@ -16,18 +11,15 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { PlanName } from "../../shared/self-hosting";
 
-/** A vendor's build of one program for one computer. */
 export interface Build {
   readonly url: string;
   readonly sha256: string;
 }
 
-/** The pinned version of each plan's program and its build for each computer Atlas runs on,
- * keyed `<platform>-<arch>` as Node names them. Claude Code 2.1.332 is the one the Claude
- * subscription was proven on (2026-11-29, ESO-612); its sums are its release's manifest's
- * (downloads.claude.ai/claude-code-releases/2.1.332/manifest.json). Codex 0.172.0 is the version
- * the engine's switches were proven on (`codex_program.KNOWN_GOOD`); its sums are its GitHub
- * release's own digests. */
+/** The pinned version of each plan's program and its build for each computer, keyed
+ * `<platform>-<arch>` as Node names them; Claude Code's sums are its release manifest's
+ * (downloads.claude.ai/claude-code-releases/2.1.332/manifest.json), Codex's its GitHub release's.
+ * */
 export const PINS: Readonly<
   Record<PlanName, { version: string; builds: Readonly<Record<string, Build>> }>
 > = {
@@ -112,7 +104,6 @@ export function programFile(command: string, computer: string): string {
 }
 
 export interface InstallPorts {
-  /** The user's home folder. */
   readonly home: string;
   /** `<platform>-<arch>`, as Node names them. */
   readonly computer: string;

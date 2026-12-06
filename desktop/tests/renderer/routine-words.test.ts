@@ -1,7 +1,4 @@
-// A routine's schedule and runs in words (old Atlas tests/routines_paper.test.tsx,
-// routines_run_now.test.tsx and routines_custom_first.test.tsx, the pure half): when a run happened
-// and when the next one is, a row's last run, the rows of a routine's runs,
-// and the sentence Edit starts from.
+// A routine's schedule and runs in words (ported from old Atlas tests/routines_paper.test.tsx).
 import { describe, expect, it } from "vitest";
 import type { Routine, Run } from "../../src/renderer/api/routines";
 import {
@@ -80,11 +77,9 @@ describe("each routine's runs", () => {
     expect(lastRunWords(replies, now)).toBe(
       "last run today 10:31 am · Read 6 new emails; none needed a draft",
     );
-    // The run's own words keep their capitals: a name stays a name.
     expect(
       lastRunWords(routine({ runs: [run({ heading: "Nina leads sales at Fabrikam now." })] }), now),
     ).toBe("last run today 7:02 am · Nina leads sales at Fabrikam now");
-    // A quiet check says nothing new; a heading the run gave its card is its outcome.
     expect(
       lastRunWords(routine({ runs: [run({ quiet: true, said: "Only newsletters." })] }), now),
     ).toBe("last run today 7:02 am · nothing new");
@@ -100,7 +95,6 @@ describe("each routine's runs", () => {
     expect(
       lastRunWords(routine({ runs: [run({ status: "skipped", skipped: "budget" })] }), now),
     ).toBe("last run today 7:02 am · skipped");
-    // A routine whose work keeps no runs of its own says nothing it doesn't know.
     expect(lastRunWords(routine({ hasRuns: false, runs: [run({})] }), now)).toBeNull();
     expect(lastRunWords(routine({}), now)).toBeNull();
   });
@@ -215,7 +209,7 @@ describe("each routine's runs", () => {
 });
 
 describe("when a routine runs next, in words", () => {
-  const now = new Date(2026, 8, 28, 9, 0); // Monday Sep 28, 9 am
+  const now = new Date(2026, 8, 28, 9, 0);
   it("today, tomorrow, a weekday this week, a date further out", () => {
     expect(nextWhen(new Date(2026, 8, 28, 22, 55).toISOString(), now)).toBe("today 10:55 pm");
     expect(nextWhen(new Date(2026, 8, 29, 6, 0).toISOString(), now)).toBe("tomorrow 6:00 am");
@@ -233,8 +227,6 @@ describe("a routine in a sentence", () => {
         does: "Lays out your week, meeting by meeting.",
       }),
     ).toBe("Every Monday at 7 am, lays out your week, meeting by meeting.");
-    // A routine with no description yet starts from when it runs; Atlas reads the rest from the
-    // routine it keeps.
     expect(sentenceOf({ cadence: "every Monday at 7 am", does: "" })).toBe("Every Monday at 7 am");
   });
 

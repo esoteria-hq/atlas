@@ -1,7 +1,4 @@
-// A view beside the chat (FIX-SPEC-R6 S29): the same live frame its card had, moved into the pane
-// edge to edge, like a Canvas. A past view (an older one of its kind) opened here is shown as it
-// was, refused everything that acts, with one line under it and the newest a press away. When a
-// newer view of the same kind arrives, it takes this one's place.
+// A view beside the chat: the same live frame its card had, moved into the pane edge to edge.
 import { useEffect, useRef } from "react";
 import { useAskedCards } from "../../api/asked-cards";
 import { Button } from "../../components/ui/button";
@@ -20,7 +17,6 @@ export function ViewPane({ sessionId, item }: { sessionId: string | null; item: 
   const newest = card ? newestOfKind(cards, card) : null;
   const past = !!card && !!newest && newest.id !== card.id;
   const state = useViewState(keeper, item.id);
-  // The newest of its kind when the pane took it: a newer one arriving takes its place.
   const newestThen = useRef(newest?.id ?? null);
   useEffect(() => {
     const was = newestThen.current;
@@ -31,7 +27,6 @@ export function ViewPane({ sessionId, item }: { sessionId: string | null; item: 
   if (!keeper || !card?.page) return null;
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-paper-2">
-      {/* In (S31): the pane's body is one Tab stop; Return puts focus in the view. */}
       <div
         role="group"
         tabIndex={0}

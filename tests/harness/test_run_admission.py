@@ -53,8 +53,6 @@ async def test_a_run_the_full_queue_turns_away_keeps_none_of_its_pictures(
 async def test_a_second_message_queued_for_a_free_place_leaves_the_first_queued_too(
     fake_openai: FakeOpenAI,
 ) -> None:
-    """Outside Forget everything, a chat's messages queued behind work at its limit each wait
-    their turn, as they always have: a later one stops none."""
     paths.config_file().write_text("execution:\n  active_tasks: 1\n  queued_tasks: 5\n")
     with closing(connect()) as connection:
         agent = Agent(

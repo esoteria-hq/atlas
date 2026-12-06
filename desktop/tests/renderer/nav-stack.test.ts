@@ -1,5 +1,4 @@
-// Back and forward: Back returns to where the rep came from with what that screen was showing,
-// the way a browser's does. Ported from old Atlas tests/nav_history.test.ts and swipe_nav.test.ts.
+// Back and forward.
 import { describe, expect, it } from "vitest";
 import {
   back,

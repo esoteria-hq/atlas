@@ -205,7 +205,6 @@ def test_expired_webhook_evidence_can_be_repaired_on_the_same_card(
         assert time.monotonic() < deadline
         time.sleep(0.02)
     assert "expired" in str(repair)
-    # What only the rep can give is asked in their own words.
     assert repair["questions"][0]["options"] == []
     fake_openai.reply(
         ToolCall(
@@ -286,14 +285,10 @@ def test_expired_card_resume_requires_repair_before_independent_admission_mainte
         assert send(browser, clock, setup["route"], setup["secret"], "test").status_code == 202
         assert rpc.call("routine.set", {"routine_id": routine["id"], "enabled": True})["accepted"]
         make_atlas_goal(routine["id"], "PublishResultCard")
-        # Its item waits for news: a Next check coming due in the two days below would start a
-        # Wake-up of its own, beside the card this test resumes.
         make_open_item_check(routine["id"], check_at=None)
         assert send(browser, clock, setup["route"], setup["secret"], "live").status_code == 202
         card = waiting_card(rpc)
         task = card["id"]
-        # The user sets the stuck card aside, so it is back and still theirs to continue days
-        # later, once the day it came in has ended and the webhook's evidence has expired.
         assert rpc.call("execution.attention", {"task_id": task, "action": "not_now"})["accepted"]
     clock.now += timedelta(days=2)
     with rep_client(application(False)) as browser, browser.websocket_connect("/ws") as socket:
@@ -362,7 +357,6 @@ def test_a_timestamp_of_digits_beyond_ascii_is_refused_as_a_bad_signature(
             return await raw.post(
                 "/events/custom/" + route,
                 content=b"{}",
-                # "²" (latin-1 0xB2) is a digit to str.isdigit, but no number int() reads.
                 headers=[(b"x-atlas-event-time", b"\xb2"), (b"x-atlas-event-signature", b"v1=0")],
             )
 
@@ -419,7 +413,6 @@ def test_a_rotated_secret_verifies_with_a_reused_test_delivery_and_runs_reused_i
     assert not send(browser, clock, route, rotated, "test").json()["duplicate"]
     assert rpc.call("webhook.history", {"route": route})["verified"]
     assert rpc.call("routine.set", {"routine_id": routine, "enabled": True})["accepted"]
-    # Runs of one routine start at least 5 minutes apart.
     clock.now += timedelta(minutes=5)
     fake_openai.reply("The reused PO event id was reviewed quietly.")
     assert not send(browser, clock, route, rotated, "live").json()["duplicate"]

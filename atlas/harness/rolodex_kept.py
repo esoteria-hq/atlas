@@ -1,8 +1,4 @@
-"""How the Rolodex is kept, as every run that reads it is told: by the hourly reading, from the
-user's sources, the last of them the documents on the user's computer, named as
-`files_computer` calls it (a Mac, or off a Mac the computer or PC whose files the engine's own
-Device reads, or the user's computers while both answer); and the user's contacts, which are its
-people unless the user names that computer."""
+"""How the Rolodex is kept, as every run that reads it is told."""
 
 from atlas import files_computer
 from atlas.harness.prompt_sentences import THE_USERS_CONTACTS

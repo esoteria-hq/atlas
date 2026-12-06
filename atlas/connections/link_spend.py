@@ -1,12 +1,5 @@
-"""Link's spend requests, as the rep (`.scratch/finance-connections/catalogue.md`, Link, buy calls):
-one made for a purchase, which Link sends to the rep's phone to Allow or Deny; its status as Link
-has it; the one-time card Link hands over once the rep allowed it; and cancelling it.
-
-The one-time card goes straight from Link's answer into a `OneTimeCard`, held in memory only
-(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md): its
-number and security code are never returned as data, logged or put in an error, whatever Link
-answered.
-"""
+"""Link's spend requests, as the user, whose one-time card is held in memory only
+(docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md)."""
 
 from dataclasses import dataclass
 from typing import Any, cast
@@ -20,15 +13,12 @@ from atlas.integrations.finance_api import Request
 
 type Json = dict[str, Any]
 
-# Link's statuses of a spend request while it waits for the rep.
 WAITING = frozenset({"created", "pending_approval", "requires_action"})
 _CREATE = "POST /spend_requests"
 
 
 @dataclass(frozen=True)
 class SpendRequest:
-    """A spend request as Link has it now: its id, status and Link's words about it."""
-
     id: str
     status: str
     details: str = ""
@@ -36,16 +26,13 @@ class SpendRequest:
 
 @dataclass(frozen=True)
 class Handed:
-    """The one-time card Link handed over, and until when it works (Link's words)."""
-
     card: OneTimeCard
     valid_until: str
 
 
 async def create(reach: Line, asked: Json, *, once: str) -> SpendRequest:
-    """Make the spend request `asked` (Link's own fields), keyed `once` (the purchase card's id),
-    so a request sent again makes none. Raises ProviderError in Link's words, httpx errors when
-    Link doesn't answer."""
+    """Keyed `once`, so a request sent again makes none. Raises ProviderError in Link's words,
+    httpx errors when Link doesn't answer."""
     body = {**asked, "idempotency_key": once}
     await reach.keep_within(link.LIMITS, _CREATE)
     answer = await _send(reach, Request("POST", "/spend_requests", body, _CREATE))
@@ -53,21 +40,20 @@ async def create(reach: Line, asked: Json, *, once: str) -> SpendRequest:
 
 
 async def status(reach: Line, spend_request_id: str) -> SpendRequest:
-    """The spend request as Link has it now. Raises ProviderError, httpx errors."""
+    """Raises ProviderError, httpx errors."""
     path = f"/spend_requests/{quote(spend_request_id, safe='')}"
     return _spend_request(await _send(reach, Request("GET", path, {}, "GET /spend_requests")))
 
 
 async def cancel(reach: Line, spend_request_id: str) -> None:
-    """Cancel the spend request, so a late Allow pays nothing. Raises ProviderError, httpx
-    errors."""
+    """A late Allow then pays nothing. Raises ProviderError, httpx errors."""
     path = f"/spend_requests/{quote(spend_request_id, safe='')}/cancel"
     await _send(reach, Request("POST", path, {}, "POST /spend_requests/cancel"))
 
 
 async def one_time_card(reach: Line, spend_request_id: str) -> Handed:
-    """The one-time card of a spend request the rep allowed, in memory only. Raises ProviderError
-    (never holding the card's details), httpx errors."""
+    """Held in memory only. Raises ProviderError (never holding the card's details), httpx
+    errors."""
     path = f"/spend_requests/{quote(spend_request_id, safe='')}"
     asked = Request("GET", path, {"include": "card"}, "GET /spend_requests")
     answer = await _send(reach, asked)

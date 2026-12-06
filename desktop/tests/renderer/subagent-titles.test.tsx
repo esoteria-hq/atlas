@@ -44,7 +44,6 @@ it("names each Subagent of a task by its title", async () => {
     origin: { kind: "routine", id: "pipeline" },
     title: "Pipeline review",
     communication: "Looking into Acme.",
-    // Made today: Home's Today's output lists only today's work.
     scheduled_at: Math.floor(Date.now() / 1000),
     task,
     files: [],
@@ -53,7 +52,6 @@ it("names each Subagent of a task by its title", async () => {
     category: "answer",
   });
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });
-  // On Home its row opens in place, the row growing into its body (FIX-SPEC F9).
   const card = within(await shownCard("Pipeline review"));
   await user.click(card.getByText("Task details"));
   const subagents = await screen.findByRole("list", { name: "Subagents" });

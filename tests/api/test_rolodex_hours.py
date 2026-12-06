@@ -1,8 +1,4 @@
-"""When the hour's and the day's readings are due: mail the look after the hour keeps is read that
-hour; the day's reading reads Slack from the last day's reading, not from a later hourly one;
-a CRM that needs reconnecting gets no day's reading; an account whose envelopes can't be read
-holds up no hourly reading; and once the first fill can't pay for a reading, the hourly reading
-reads the people it left."""
+"""When the hour's and the day's readings are due."""
 
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -85,7 +81,6 @@ def test_mail_the_look_after_the_hour_keeps_is_read_that_hour(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An email at 10:50, after the last look before the hour, is read at 11:00, not 12:00."""
     passes = envelope_passes(monkeypatch)
     config.save_rep_timezone("UTC")
     connect_google(rpc, browser, fake_google, "dana@example.com")
@@ -114,7 +109,6 @@ def test_the_days_reading_reads_slack_from_the_last_days_reading_not_a_later_hou
     fake_openai.reply("Read today's Slack.")
     clock.now = at(21)
     wait_until(lambda: ended("nightly") == ["completed"])
-    # A note left at 22:05 starts the 23:00 hourly reading, which reads no Slack.
     clock.now = at(22, 5)
     leave_a_note(at(22, 5))
     fake_openai.reply("Applied the note.")
@@ -227,7 +221,6 @@ def test_once_the_first_fill_cant_pay_the_hourly_reading_reads_the_people_it_lef
     connect_google(rpc, browser, fake_google, "dana@example.com")
     wait_until(lambda: len(ended("first_fill")) == 1 and not any(g for *_, g in to_read()))
 
-    # The first fill's whole limit is spent: this hour's reading carries it on.
     with closing(connect()) as database:
         database.execute(
             "UPDATE tasks SET spent_usd = ? WHERE id IN (SELECT task_id FROM rolodex_readings)",

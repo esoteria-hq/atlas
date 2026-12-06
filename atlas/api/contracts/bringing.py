@@ -1,9 +1,4 @@
-"""Settings › What Atlas brings you: the user's one place for what Atlas brings them unasked
-(.scratch/proactivity-lessons/spec.md, The page). Their level, when Atlas may write to them first
-and how often, their standing checks, their Preferences (read here, changed on What Atlas knows),
-what Atlas noticed from what they did with its cards with each line's record, and this week:
-the Cards log's number and each change to what Atlas noticed, with Undo. Every change answers the
-whole page as it now reads."""
+"""Settings › What Atlas brings you: the user's one place for what Atlas brings them unasked"""
 
 from typing import Literal
 

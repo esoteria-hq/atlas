@@ -50,7 +50,6 @@ describe("a chat's newest card the user never aimed at", () => {
     expect(decides(engine)).toEqual([]);
   });
 
-  // Run 2026-11-16-13-31-03-20: the card said "Hold ⌥ Space and say “Send”", then refused it.
   it("invites no “Send” it would refuse, until the user aims at it", async () => {
     const { user, card } = await chatWith([ruled(OLDER, ASKS), ruled(EMAIL, ASKS)]);
     const hint = () => card.closest("[data-card]")?.querySelector("[data-card-say]");

@@ -1,7 +1,4 @@
-"""Ramp's changes on Finance cards: a memo on a transaction and a reimbursement submitted, each
-proposed showing the record as Ramp reads it now and made once on Approve after reading it again;
-a reimbursement submitted meanwhile stops its card. An ask off Atlas's Ramp list (a bill, a fund,
-the Agent Card's numbers) or one to move money is refused before Ramp hears of it
+"""Ramp's changes on Finance cards
 (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md)."""
 
 from typing import Any
@@ -49,7 +46,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_ramp: FakeRamp) -> None:
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> list[Json]:
-    """A chat run in which the model proposes one Ramp change; the run's events."""
     fake_openai.reply(
         ToolCall(
             "ProposeFinanceChange",
@@ -63,7 +59,6 @@ def propose(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> 
 
 
 def asked(fake_ramp: FakeRamp, since: int) -> list[tuple[str, Json]]:
-    """Each tool Ramp was asked for from call `since` on, less the rationale every call carries."""
     return [
         (tool, {k: v for k, v in arguments.items() if k != "rationale"})
         for tool, arguments, _ in fake_ramp.tool_calls[since:]

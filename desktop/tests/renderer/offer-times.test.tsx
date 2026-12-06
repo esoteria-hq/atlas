@@ -1,7 +1,5 @@
 // Find a time's "Offer these times" and a meeting's "Send the link" ask the engine to draft the
-// email (calendar.offer, calendar.send_link), which answers with the card already on Approvals:
-// the toast's promise holds, and no chat is started for it. Find a time's tests walk the whole
-// picker, so they get longer than the default to finish on a busy machine.
+// email.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -72,7 +70,6 @@ it("offers two picked times: the engine drafts the email, and it waits on Approv
     connection_id: "rep",
   });
   expect(engine.requests.filter((r) => r.method === "calendar.create")).toHaveLength(0);
-  // The rep stays on the calendar, Find a time closed; the card is already on Approvals.
   expect(screen.getByRole("heading", { level: 1, name: /October 2026/ })).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Find a time" })).toBeNull();
   await railTo(user, /^Needs you/);

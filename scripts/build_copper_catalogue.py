@@ -1,14 +1,5 @@
 """Builds atlas/integrations/catalogues/copper.json from Copper's published descriptions of its
-Developer API v1: its OpenAPI description, which covers 27 of its paths and reads only, and the
-Postman collection its developer site offers, which has the rest (fetching a record, creating,
-changing, converting, relating and deleting one). Each method the apps' shared pair offers
-(`atlas.integrations.api_apps`) is taken from the OpenAPI description where it has it, else from
-the collection, its body's fields from the record's schema in the OpenAPI description where there
-is one (less what Copper sets itself, and `custom_fields`, which a change must never echo back:
-old Atlas found it wipes the record's links), else from the collection's example.
-
-Left out: files (an upload goes to another host), webhooks (they send Copper's records to any
-address) and the collection's second examples of a search or an upsert.
+Developer API v1: its OpenAPI description, and the Postman collection its developer site offers.
 
 Run by hand when Copper's API changes (`uv run python scripts/build_copper_catalogue.py`), and
 commit the result: Atlas never fetches it at runtime.
@@ -35,8 +26,7 @@ OPENAPI = "https://developer.copper.com/v1/openapi.json"
 COLLECTION = "https://developer.copper.com/download/copper_postman_collection.json"
 OUT = CATALOGUES / "copper.json"
 
-# The collection's requests the OpenAPI description lacks, by their name there: the id Atlas gives
-# each, and its path under the API's base, checked against the collection's.
+# The collection's requests the OpenAPI description lacks: the id Atlas gives each, and its path.
 FROM_COLLECTION: dict[str, tuple[str, str]] = {
     "Fetch Account Details": ("getAccount", "/account"),
     "Fetch a Lead by ID": ("getLead", "/leads/{id}"),
@@ -119,7 +109,7 @@ RECORDS: dict[str, str] = {
     "updateTask": "Task",
     "createActivity": "Activity",
 }
-# The fields of a record Copper sets itself, and `custom_fields`, never sent back.
+# The fields of a record Copper sets itself, and `custom_fields`, whose echo wipes a record's links.
 NOT_SENT = frozenset(
     {
         *("id", "date_created", "date_modified", "date_last_contacted", "interaction_count"),
@@ -135,7 +125,7 @@ PATH_PARAMETERS: dict[str, str] = {
     "entity_id": "The record's id.",
     "file_id": "The file's id.",
 }
-# Words a rep would use for what a method does, which Copper's don't say.
+# Words a user would use for what a method does, which Copper's don't say.
 HINTS: dict[str, str] = {
     "searchOpportunities": "deals pipeline stage close date won lost",
     "getOpportunity": "deal",
@@ -173,8 +163,6 @@ def main() -> None:
 
 
 def _from_openapi(path: str, method: str, operation: Json) -> Json:
-    """A method of the OpenAPI description: every one of them only reads, its searches among
-    them (POSTs with a body)."""
     parameters: Json = {}
     for given in operation.get("parameters", []):
         if given.get("in") not in ("path", "query"):
@@ -197,9 +185,6 @@ def _from_openapi(path: str, method: str, operation: Json) -> Json:
 
 
 def _from_collection(request: Json, method_id: str, path: str, schemas: Json) -> Json:
-    """A method of the collection, its path checked against the collection's: path parameters
-    named as `path` names them, query parameters and body fields as the collection's request
-    has them (a record's body from its schema, where it has one)."""
     asked = cast(Json, request["request"])
     url = asked["url"]
     given = re.sub(r"\{\{base_url\}\}", "", str(url["raw"]).split("?")[0]).rstrip("/")
@@ -255,7 +240,6 @@ def _entry(
 
 
 def _example_body(asked: Json) -> Json:
-    """The fields of the collection's example body, each typed by its example value."""
     raw = str(cast(Json, asked.get("body") or {}).get("raw", "")).strip()
     if not raw:
         return {}
@@ -276,7 +260,6 @@ def _requests(items: list[Json]) -> list[Json]:
 
 
 def _shape(path: str) -> str:
-    """The path with each parameter's name left out: /leads/{id} is /leads/{{example_lead_id}}."""
     return re.sub(r"\{\{?[^}]+\}\}?", "{}", path)
 
 
@@ -285,7 +268,6 @@ def _field(kind: str, about: str) -> str:
 
 
 def _about(summary: str, description: str) -> str:
-    """The summary, then the description's first paragraph that isn't a table or a heading."""
     return about_text(summary, description, skip=("|", "#", "*"), limit=_ABOUT)
 
 

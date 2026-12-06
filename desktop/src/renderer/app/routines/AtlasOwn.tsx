@@ -1,10 +1,4 @@
-// Atlas's own on Routines (the approved design, 2026-12-06): the briefs built into Atlas, each with
-// its switch, when it runs, what it did last and Latest, which opens its runs. The morning brief's
-// switch and time are its settings' (MorningBrief.tsx); the others switch as any routine does, and
-// the meeting briefs' Change when and Change what set their settings (BriefChanges.tsx). One
-// waiting on a tool offers Connect where Latest would be. "Turn off the <name>", said, stops one
-// that is on after its Undo, which counts down in the rows' place, and "Turn on the <name>" starts
-// one that is off the same way.
+// Atlas's own briefs on Routines: each with its switch, when it runs, what it did last and Latest.
 import { useId } from "react";
 import type { Routine } from "../../api/routines";
 import { Icon, type IconName } from "../../components/icon";
@@ -23,7 +17,6 @@ import {
 import { POST_MEETING, PRE_MEETING, PostMeetingWhat, PreMeetingWhen } from "./BriefChanges";
 import { PAGE_WORDS, howOften, waitsOn } from "./routine-words";
 
-/** Each brief's mark, by its id: the engine sends none. */
 const MARKS: Readonly<Record<string, IconName>> = {
   [MORNING_BRIEF]: "sun",
   [PRE_MEETING]: "cal",
@@ -38,11 +31,9 @@ export function AtlasOwn({
   onConnect,
 }: {
   rows: readonly Routine[];
-  /** A routine's last run in words, or null. */
   lastOf: (r: Routine) => string | null;
   onSet: (r: Routine, on: boolean) => void;
   onLatest: (r: Routine) => void;
-  /** Connectors, on the shelf of the tool a routine waits on. */
   onConnect: (r: Routine) => void;
 }) {
   const heading = useId();

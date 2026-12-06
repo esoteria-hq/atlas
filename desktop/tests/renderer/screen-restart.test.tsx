@@ -1,5 +1,5 @@
 // A stuck card's own Screen is stopped as the card goes and started again if React shows the card
-// again (strict mode mounts it twice): after `start`, opening the pane shows the Screen again.
+// again.
 import { expect, it } from "vitest";
 import type { EngineClient } from "../../src/renderer/api";
 import { createScreen } from "../../src/renderer/store/screen";

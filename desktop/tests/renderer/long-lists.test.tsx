@@ -1,8 +1,4 @@
-// Long lists draw only what is in view (`components/long-list.tsx`): Needs you, What Atlas did and
-// Documents holding hundreds of rows draw a screenful and a few spare, the rest as the page
-// scrolls to them, and still reach every row by key, by a notice and by scrolling. Laid out as a
-// 600px page of 60px parts (`fake-layout.ts`); a list of 60 or fewer draws every row, as the
-// other tests of these pages show.
+// Long lists draw only what is in view (`components/long-list.tsx`).
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, NotificationTarget } from "../../src/contract/generated";
@@ -14,12 +10,9 @@ import { wireRecord } from "./fake-trail-engine";
 import { eventually } from "./eventually";
 import { openMainWindow, railTo, searchTo } from "./open-main-window";
 
-/** A screenful (600 / 60) and the spare either side, with room for a heading or two. */
 const SCREENFUL_AND_SPARE = 40;
 
 const summary = (n: number) => `Email to buyer${n}@acme.com: Follow-up ${n}`;
-/** A shut card's line, by name: its printed heading, then its state (the FE pass's R120, R136;
- * merge B1, test pair P5). */
 const lineOf = (n: number) => `${summary(n)}, needs your yes`;
 
 const followUp = (n: number): ApprovalCard => ({
@@ -64,14 +57,12 @@ describe("Needs you with 200 cards", () => {
   it("draws a screenful and spare, and the rest as the page scrolls to them", async () => {
     await openNeeds();
 
-    // The first is open and the next are lines; the end of the list isn't drawn.
     expect(await screen.findByRole("region", { name: summary(0) })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: lineOf(1) })).toBeInTheDocument();
     expect(drawnRows()).toBeGreaterThan(5);
     expect(drawnRows()).toBeLessThan(SCREENFUL_AND_SPARE);
     expect(screen.queryByRole("button", { name: lineOf(150) })).not.toBeInTheDocument();
 
-    // The group's heading and the open card are the first two parts; card n the n+2nd.
     await scrollPageTo(151 * 60);
 
     expect(await screen.findByRole("button", { name: lineOf(150) })).toBeInTheDocument();
@@ -90,7 +81,6 @@ describe("Needs you with 200 cards", () => {
     await screen.findByRole("button", { name: lineOf(150) });
     await scrollPageTo(0);
 
-    // An empty Cc the user opened stays open: the card wasn't drawn anew.
     expect(within(card()).getByRole("combobox", { name: "Cc" })).toBeInTheDocument();
   });
 
@@ -123,12 +113,9 @@ describe("Needs you with 200 cards", () => {
     await user.keyboard("{End}");
     await eventually(() => expect(line(199)).toHaveFocus());
 
-    // Scrolled far from it, the line with focus is still there, focused.
     await scrollPageTo(0);
     expect(line(199)).toHaveFocus();
 
-    // P5 (merge B1): in the FE pass the open card is one of the list's stops (REDESIGN-R5 3.3), the
-    // first, so Home lands on it, not on the first shut line.
     await user.keyboard("{Home}");
     await eventually(() => {
       const open = screen.getByRole("region", { name: summary(0) });
@@ -148,7 +135,6 @@ describe("Needs you with 200 cards", () => {
 
     const card = await screen.findByRole("region", { name: summary(170) });
     await eventually(() => expect(card).toContainElement(document.activeElement as HTMLElement));
-    // One card open at a time: the first is a line again.
     expect(screen.queryByRole("region", { name: summary(0) })).not.toBeInTheDocument();
   });
 });
@@ -157,8 +143,6 @@ describe("What Atlas did with 150 records", () => {
   const sent = (n: number) => new RegExp(`^Sent update ${n}(?!\\d)`);
   const list = () => screen.getByRole("region", { name: /^What Atlas did: / });
 
-  /** What Atlas did, read back to its first record a page (50) at a time with Show earlier, which
-   * ends the list: the list is long from the second page, so End brings Show earlier into view. */
   async function openTrail() {
     fakeLayout();
     const engine = new FakeEngine();
@@ -178,12 +162,10 @@ describe("What Atlas did with 150 records", () => {
     await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
     await within(list()).findByRole("button", { name: sent(49) });
     await page.user.click(screen.getByRole("button", { name: "Show earlier" }));
-    // A hundred: long now, so Show earlier is drawn once End brings the list's end into view.
     await eventually(() => expect(drawnRows()).toBeGreaterThan(0));
     act(() => list().querySelector<HTMLElement>("[data-roving]")?.focus());
     await page.user.keyboard("{End}");
     await page.user.click(await screen.findByRole("button", { name: "Show earlier" }));
-    // All 150 read: nothing more to show.
     await eventually(() =>
       expect(screen.queryByRole("button", { name: /^(Show earlier|Reading)/ })).toBeNull(),
     );
@@ -204,7 +186,6 @@ describe("What Atlas did with 150 records", () => {
     const deep = await within(list()).findByRole("button", { name: sent(140) });
     expect(within(list()).queryByRole("button", { name: sent(0) })).not.toBeInTheDocument();
     expect(drawnRows()).toBeLessThan(SCREENFUL_AND_SPARE);
-    // One list across its days: the record says where it stands among all 150.
     const item = deep.closest('[role="listitem"]');
     expect(item).toHaveAttribute("aria-posinset", "141");
     expect(item).toHaveAttribute("aria-setsize", "150");
@@ -233,7 +214,6 @@ describe("What Atlas did with 150 records", () => {
 
 describe("What Atlas did growing long under the reader", () => {
   const sent = (n: number) => new RegExp(`^Sent update ${n}(?!\\d)`);
-  /** The day's sheet of a short list, its records one under another. */
   const SHEET = '[role="region"][aria-label^="What Atlas did:"] ol > li > ul';
 
   it("keeps the record the user reads in place as Show earlier makes the list long", async () => {
@@ -255,7 +235,6 @@ describe("What Atlas did growing long under the reader", () => {
     const { user } = await openMainWindow({ engine });
     await searchTo(user, "What Atlas did");
     await screen.findByRole("button", { name: sent(49) });
-    // Reading record 30, its top 20px above the top of the view.
     await scrollPageTo(30 * 60 + 20);
     expect(screen.getByRole("button", { name: sent(30) }).getBoundingClientRect().top).toBe(-20);
 
@@ -270,14 +249,9 @@ describe("What Atlas did growing long under the reader", () => {
   it("keeps the record the user reads in place as Show earlier slots records in above it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 15, 23));
-    // A screen tall enough to show the list's end, with Show earlier, under the record read.
     fakeLayout({ fitted: true, screen: 900 });
     const engine = new FakeEngine();
     const at = Date.now() / 1000;
-    // One day: what Atlas did leads its sheet, then what it wrote. The third page is more of what
-    // it did that day, which slots in above the record read, and more of what it wrote, which
-    // goes on below it: the list's end stays more than a screen below the record, so the page,
-    // as a browser's would, can still scroll to keep it where it was once Show earlier goes.
     const kindOf = (n: number) => (n < 10 || (n >= 100 && n < 130) ? "did" : "made");
     engine.trail.records = Array.from({ length: 150 }, (_, n) =>
       wireRecord({
@@ -294,8 +268,6 @@ describe("What Atlas did growing long under the reader", () => {
     await screen.findByRole("button", { name: /^Account plan 49\.md/ });
     await user.click(screen.getByRole("button", { name: "Show earlier" }));
     await eventually(() => expect(drawnRows()).toBeGreaterThan(0));
-    // Reading "Account plan 85.md", its top 20px above the view: the day's heading, its ten
-    // records, "Written for you" and 75 lines come before it.
     await scrollPageTo(87 * 60 + 20);
     const reading = () => screen.getByRole("button", { name: /^Account plan 85\.md/ });
     expect(reading().getBoundingClientRect().top).toBe(-20);
@@ -312,7 +284,6 @@ describe("What Atlas did growing long under the reader", () => {
 describe("Documents with 200 documents", () => {
   const NOW = new Date(2026, 9, 16, 9);
   const title = (n: number) => `Deal desk summary ${n}`;
-  // P5 (merge B1): a row is named by its printed heading, then `, unread` while unread (R136).
   const named = (n: number) => new RegExp(`${title(n)}(, unread)?$`);
 
   async function openDocuments() {
@@ -346,7 +317,6 @@ describe("Documents with 200 documents", () => {
 
     const deep = await screen.findByRole("button", { name: named(180) });
     expect(screen.queryByRole("button", { name: named(0) })).not.toBeInTheDocument();
-    // One list across its day headings: the row says where it stands among all 200.
     const item = deep.closest('[role="listitem"]');
     expect(item).toHaveAttribute("aria-posinset", "181");
     expect(item).toHaveAttribute("aria-setsize", "200");
@@ -356,9 +326,6 @@ describe("Documents with 200 documents", () => {
     const { user } = await openDocuments();
     act(() => screen.getByRole("button", { name: named(0) }).focus());
 
-    // P5 (merge B1): the FE pass's list ends on its folded "How long documents stay" row, one of
-    // the stops the arrows walk (REDESIGN-R5 15), so End lands there and one ArrowUp on the last
-    // document.
     await user.keyboard("{End}");
     await eventually(() =>
       expect(screen.getByRole("button", { name: "How long documents stay" })).toHaveFocus(),

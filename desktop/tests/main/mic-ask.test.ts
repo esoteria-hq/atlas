@@ -1,6 +1,5 @@
-// The one microphone prompt: onboarding's Allow and a meeting about to record asking at the same
-// moment show macOS's prompt once (live 2026-11-06 two showed, and only the first answer counted;
-// Cap's permissions.rs shares one pending request the same way).
+// The one microphone prompt.
+// Two asks at the same moment showed macOS's prompt twice, and only the first answer counted.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const asked = vi.hoisted(() => ({
@@ -48,7 +47,6 @@ describe("the microphone prompt", () => {
     const second = askMicrophone();
 
     expect(asked.prompts).toBe(2);
-    // Answered, so no ask is left up for the next test to join.
     asked.answer?.(false);
     await second;
   });

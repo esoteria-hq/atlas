@@ -1,5 +1,5 @@
 """Protected Slack bindings select a workspace and conversations independently of payload content:
-the rep's DMs and the channels they're in, as the route broker listed them when they connected.
+the user's DMs and the channels they're in, as the route broker listed them when they connected.
 
 The gateway's one app-wide route serves every workspace, so a Profile keeps one binding per route
 and Slack account, named by its key `<route>-<connection id>`.
@@ -15,7 +15,7 @@ from atlas.integrations.tokens import read_private, write_private
 from atlas.source_event_route import ROUTE
 
 _KEY = re.compile(ROUTE.pattern + r"-[0-9a-f]{32}")
-# The most conversations one binding lists (the rep's DMs and the channels they're in).
+# The most conversations one binding lists (the user's DMs and the channels they're in).
 MOST_CHANNELS = 2000
 
 
@@ -27,7 +27,7 @@ class Binding:
     revision: int
     secret: str
     # The user's own Slack member id: Slack's `authorizations` naming it admit an event in a
-    # conversation the list doesn't hold yet. Empty in bindings saved before it was kept.
+    # conversation the list doesn't hold yet.
     user_id: str = ""
 
 

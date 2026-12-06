@@ -1,15 +1,6 @@
 """`CodingAgent` action `sign_in`: the user's Codex signs in on the cloud computer once, by the
-device sign-in its command line offers (`codex login --device-auth`, ticket 01), which needs no
-browser on the machine. The cloud computer starts it as a command of the asking task (installing
-Codex first on its first use), and the run follows it as a background command
-(`store.background_commands`): this call waits for the address to open and the one-time code,
-which the run shows the user in the chat; the user opens it on any device and enters the code
-there, and the command's end wakes the run, which launches the job again. The sign-in is kept on
-the cloud computer with the user's command-line logins, for every later Codex job; the engine never
-sees it. The address and the code are all the model sees: the code is single-use, for the user to
-type on OpenAI's own page, and expires in 15 minutes.
-
-Claude Code has no sign-in there (only the user's Claude API key, through `RequestSecret`)."""
+device sign-in its command line offers (`codex login --device-auth`), which needs no browser on the
+machine."""
 
 import hashlib
 import json
@@ -33,14 +24,10 @@ from atlas.tools.on_the_mac import wait_a_while
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# What the run follows the sign-in as: its command, as the run is told of it when it ends.
 COMMAND = "codex login --device-auth"
-# How long the cloud computer gives the sign-in (its code lasts 15 minutes, after Codex's first
-# install), and past that how long its receipt is still read.
+# Codex's device code lasts 15 minutes, after its first install.
 _SIGN_IN_SECONDS = 30 * 60
 _READ_ALLOWANCE = 300
-# How long this call waits for the address and code (Codex's first install comes first), and how
-# often it reads the command's receipt meanwhile.
 WAITS_S = 150.0
 LOOK_AGAIN_S = 1.0
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -74,7 +61,6 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
             lambda computer, asker: computer.coding_jobs.sign_in(agent, identity, asker),
         )
     except NoAnswer as error:
-        # It may have started: followed all the same, and read by its id, never started twice.
         _followed(identity, context, now)
         return tool_error(
             f"{error} Read the sign-in with AwaitShell and shell_id {identity}; don't start it"
@@ -96,7 +82,6 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
 
 
 def _followed(identity: str, context: ToolContext, now: float) -> None:
-    """Follow the sign-in as a background command of the task, so its end wakes the run."""
     assert context.task is not None
     background_commands.started(
         context.database,
@@ -112,8 +97,6 @@ def _followed(identity: str, context: ToolContext, now: float) -> None:
 async def _until_shown(
     identity: str, status: Mapping[str, object], context: ToolContext
 ) -> Mapping[str, object]:
-    """The sign-in's receipt once it shows the address and code, has ended, or this call's wait
-    runs out (Codex still installing), each look a while later on the providers' clock."""
     for _ in range(round(WAITS_S / LOOK_AGAIN_S)):
         if status.get("status") != "running" or _shown(str(status.get("output") or "")) is not None:
             break
@@ -165,7 +148,6 @@ def _said(identity: str, status: Mapping[str, object]) -> JsonObject:
 
 
 def _shown(output: str) -> tuple[str, str] | None:
-    """The address to open and the one-time code, once the sign-in's output shows both."""
     plain = _ANSI.sub("", output)
     address, code = _ADDRESS.search(plain), _CODE.search(plain)
     return (address.group(0), code.group(0)) if address and code else None

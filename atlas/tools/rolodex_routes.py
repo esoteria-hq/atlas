@@ -47,8 +47,6 @@ def _tie(page_path: str, other: str) -> str | None:
     page = pages.read(page_path)
     if page is None:
         return None
-    # The other page's path as a whole link, `[[people/sam]]` or `people/sam.md` or a top block's
-    # `company: companies/northwind`, never the start of another's (`people/sam-lee`).
     named = re.compile(rf"(?<![\w-]){re.escape(other.removesuffix('.md'))}(?:\.md)?(?![\w-])")
     for line in page.text.splitlines():
         if named.search(line):

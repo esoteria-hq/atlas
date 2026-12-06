@@ -81,7 +81,6 @@ def test_hours_past_midnight_hold_through_it() -> None:
 
 
 def _asks(make: Callable[[sqlite3.Connection], tasks.Task], now: float) -> str:
-    """Work `make` starts, waiting on the user's answer from `now`, its card told so."""
     with closing(connect()) as database:
         work = make(database)
         tasks.finish(database, work, "waiting", now=now, wait_reason="answer")
@@ -91,7 +90,6 @@ def _asks(make: Callable[[sqlite3.Connection], tasks.Task], now: float) -> str:
 
 
 def test_a_routines_stuck_card_waits_for_the_users_hours() -> None:
-    # The morning brief runs at 06:00; failing, its stuck card must not ring before 9.
     from_nine()
     with closing(connect()) as database:
         run = run_of(database, saved_routine(database)).id
@@ -117,7 +115,6 @@ def test_a_check_carrying_on_the_users_task_waits_for_their_hours() -> None:
 
 
 def test_a_card_atlas_posts_by_itself_in_a_chat_waits_for_the_users_hours() -> None:
-    # A mailbox renewal quote, posted a week before the mailboxes end.
     from_nine()
     with closing(connect()) as database:
         chat = card_work(database, card=False)
@@ -151,8 +148,6 @@ def test_the_users_own_request_on_a_card_still_notifies_outside_their_hours() ->
 
 
 def test_the_users_ask_in_a_card_atlas_brought_still_notifies_outside_their_hours() -> None:
-    # At 21:00 the user opens the discussion of a card from Atlas's own work, asks "send it to
-    # Dana" and leaves: the discussion's work waits on them, and that is their own request.
     from_nine()
     with closing(connect()) as database:
         card = card_work(database, card=True)
@@ -165,7 +160,6 @@ def test_the_users_ask_in_a_card_atlas_brought_still_notifies_outside_their_hour
 
 
 def test_the_users_ask_in_a_card_atlas_brought_is_not_counted_against_their_number() -> None:
-    # "Stop pinging me" took the number to 0: the user's own ask still notifies, at once.
     config.save_writing_first(WritingFirst(notifications_a_day=0))
     with closing(connect()) as database:
         card = card_work(database, card=True)
@@ -180,7 +174,6 @@ def test_the_users_ask_in_a_card_atlas_brought_is_not_counted_against_their_numb
 def _asked_in_its_discussion(
     database: sqlite3.Connection, card: tasks.Task, now: float
 ) -> tasks.Task:
-    """The user's ask in the discussion of `card`, recorded as the engine records one."""
     discussion = uuid.uuid4().hex
     sessions.create_session(database, discussion, source="chat", model="m", now=1)
     message = sessions.add_message(
@@ -205,8 +198,6 @@ def _asked_in_its_discussion(
 
 
 def test_notices_made_before_the_hours_existed_wait_as_new_ones_would() -> None:
-    # Undelivered when the engine upgrades: a card of Atlas's own work, a card the user asked
-    # for, and the user's ask in the discussion of a card Atlas brought.
     with closing(connect()) as database:
         own, theirs, discussed = (card_work(database, card=True) for _ in range(3))
         database.execute(
@@ -237,7 +228,6 @@ def test_notices_made_before_the_hours_existed_wait_as_new_ones_would() -> None:
 def test_hours_hand_edited_to_start_and_end_together_hold_nothing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    # A bad saved value must not keep every notice from the user: it counts as any hour.
     config.save_rep_timezone("UTC")
     config.save_line(
         "writing_first", '{"hours": {"start": "09:00", "end": "09:00"}, "notifications_a_day": 2}'
@@ -252,8 +242,6 @@ def test_hours_hand_edited_to_start_and_end_together_hold_nothing(
 def test_nothing_is_held_before_the_users_time_zone_is_known(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The engine's own clock (UTC on the server) is someone else's day: hold nothing until the
-    # user's zone is saved, as the Rounds wait for it.
     monkeypatch.setenv("TZ", "UTC")
     pytime.tzset()
     config.save_writing_first(WritingFirst(hours=Hours(start=time(9), end=time(20))))
@@ -270,7 +258,6 @@ def test_the_users_number_of_notifications_a_day_replaces_the_default() -> None:
     with closing(connect()) as database:
         assert not notifications.may_ring(database, cards[0], NOW)
     assert bringing.notifications_a_day() == 2
-    # The developer's block is as it was.
     assert config.proactivity_settings().daily_notifications == 10
 
 

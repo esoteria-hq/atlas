@@ -1,17 +1,11 @@
-"""Readable names for the ids a write's call names, from what the same work read before it: each
-object an earlier step's answer holds whose id is one of them, by its own name (a Linear issue's
-identifier, a page's title, a team's or a sequence's name). A card keeps them with its exact call,
-so its lines say what the rep can read and the call stays as it runs; an id nothing read names
-stays as it is."""
+"""Readable names for the ids a write's call names, from what the same work read before it."""
 
 import json
 import sqlite3
 from typing import Any, cast
 
-# Where an object says who it is, and what it is called, best first.
 _ID_KEYS = ("id", "uuid")
 NAME_KEYS = ("identifier", "title", "name", "displayName", "display_name", "subject", "label")
-# Most of the answers read, newest first.
 _MOST_STEPS = 200
 
 
@@ -73,7 +67,6 @@ def _collect(value: object, ids: set[str], names: dict[str, str]) -> None:
 
 
 def _parsed(value: object) -> object:
-    """An answer as data: words that hold JSON are read as it."""
     if isinstance(value, str) and value[:1] in {"{", "["}:
         try:
             return json.loads(value)

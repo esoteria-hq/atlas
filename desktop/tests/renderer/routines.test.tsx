@@ -1,7 +1,4 @@
-// Routines through the main window, in the approved design (2026-12-06): a summary line, a box to
-// say a routine with its templates, the user's routines as rows, ideas from the templates, and in
-// the side column Atlas's own, Coming up and what routines can read. Suggested for you is
-// routines-suggested.test.tsx's.
+// Routines through the main window; Suggested for you is routines-suggested.test.tsx's.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { phrasesSaid } from "../../src/renderer/store/say";
@@ -52,7 +49,6 @@ describe("Routines", () => {
         "Nothing of yours yet. Atlas's own three are on, and it found 1 routine worth adding.",
       ),
     ).toBeInTheDocument();
-    // The section stays, saying what a routine is and where one starts.
     expect(within(yours()).getByText(/^A routine is something Atlas does for you/)).toBeVisible();
   });
 
@@ -63,7 +59,6 @@ describe("Routines", () => {
     expect(within(row).getByText("Every Monday at 7 am · next Mon 7:00 am")).toBeVisible();
     expect(within(row).getByText("Last run Mon 7:02 am · Wrote the market page")).toBeVisible();
     expect(within(row).getByText("Sales")).toBeVisible();
-    // What it does in the user's words is said to a screen reader with its when and last run.
     expect(market).toHaveAccessibleDescription(
       /Reads the six market sources and writes the market page\..*next Mon 7:00 am.*Last run Mon 7:02 am/,
     );
@@ -71,7 +66,6 @@ describe("Routines", () => {
     expect(within(cold).getByText("Every Friday at 4 pm · off")).toBeVisible();
     expect(within(cold).getByText("Off: reads nothing until you switch it on")).toBeVisible();
     expect(within(cold).getByRole("button", { name: "Deals gone cold" })).toHaveClass("text-ink-3");
-    // An off routine has no Run now; the switch and the menu are the row's own keys.
     expect(within(cold).queryByRole("button", { name: "Run Deals gone cold now" })).toBeNull();
     expect(within(cold).getByRole("switch", { name: "Deals gone cold" })).toBeInTheDocument();
     expect(
@@ -110,7 +104,6 @@ describe("Routines", () => {
     const row = rowOf("Pipeline review");
     expect(within(row).getByText("Stuck")).toBeVisible();
     expect(within(row).getByText("Every Monday at 9 am")).toBeVisible();
-    // The Stuck line says where it stands: never "ran" beside "stuck".
     expect(row).not.toHaveTextContent(/Last run Mon|next Mon/);
     expect(within(row).getByText("Stuck: HubSpot refused Atlas's sign-in.")).toBeVisible();
     expect(await within(row).findByRole("button", { name: "Reconnect HubSpot" })).toBeVisible();
@@ -228,13 +221,11 @@ describe("Routines", () => {
     expect(
       within(brief).getByText("Last run today 7:02 am · 3 waiting for your yes"),
     ).toBeVisible();
-    // One switched off says so.
     const follow = within(own).getByText("Quiet-thread follow-up").closest("li");
     if (!follow) throw new Error("no follow-up row");
     expect(within(follow).getByText("Off")).toBeVisible();
     await user.click(within(own).getByRole("switch", { name: "Quiet-thread follow-up" }));
     await waitFor(() => expect(routines.calls).toEqual(["draft follow"]));
-    // One whose work keeps no runs has no Latest; one waiting on a tool offers Connect instead.
     expect(within(own).queryByRole("button", { name: "Latest: Commitment tracker" })).toBeNull();
     await user.click(
       within(own).getByRole("button", { name: "Connect a calendar for the pre-meeting brief" }),
@@ -364,14 +355,13 @@ describe("Routines", () => {
   it("the + key lists every template Atlas has; one picked opens New routine on it under its own name", async () => {
     const routines = new FakeRoutines([MARKET, ...BUILT_INS], [], TEMPLATES);
     routines.read = () => ({
-      name: "Weekday meeting briefs", // Atlas's name; its suggestion goes by the template's
+      name: "Weekday meeting briefs",
       description: "Today’s meetings",
       task: "Brief me on today’s meetings",
       trigger: { kind: "schedule", cron: "0 8 * * 1-5" },
       scheduleSaid: "Every weekday at 8 am",
     });
     const { user } = await openRoutines(routines);
-    // The box holds the app map's "templates" anchor (answer-place-links.test.tsx).
     expect(sayBox().closest("[data-ui-anchor]")).toHaveAttribute("data-ui-anchor", "templates");
     await user.click(screen.getByRole("button", { name: "Start from a template" }));
     const menu = await screen.findByRole("menu", { name: "Start from a template" });
@@ -380,7 +370,7 @@ describe("Routines", () => {
     const sheet = await screen.findByRole("dialog", { name: "New routine" });
     const name = await within(sheet).findByRole("textbox", { name: "Routine name" });
     expect(name).toHaveValue("Meeting prep");
-    await user.type(name, " for clients"); // still the user's to change
+    await user.type(name, " for clients");
     expect(within(sheet).getByText("Every weekday at 8 am")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Create routine" }));
     await waitFor(() =>
@@ -410,7 +400,6 @@ describe("Routines", () => {
       new FakeRoutines([replies, ...BUILT_INS], [prep], TEMPLATES),
     );
     const ideas = await screen.findByRole("region", { name: "Ideas that fit your apps" });
-    // Pipeline recap and Deals gone quiet need a CRM, which isn't connected.
     expect(
       within(ideas)
         .getAllByRole("listitem")

@@ -49,7 +49,6 @@ def participants(
     }
     found = {address: values for address, values in found.items() if address not in rep}
     for address, values in found.items():
-        # Who someone is comes from their page; the nightly reading makes pages, never a check.
         page = page_for_address(address)
         if page is None:
             continue

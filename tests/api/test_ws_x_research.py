@@ -22,8 +22,6 @@ KEY = "private-official-x-test-key"
 
 
 def _recent_search(request: httpx.Request, now: datetime) -> httpx.Response:
-    """X's recent search as docs.x.com documents it: max_results 10-100, start_time in
-    YYYY-MM-DDTHH:mm:ssZ and within the last 7 days, a page as full as max_results asks."""
     size = int(request.url.params["max_results"])
     if not 10 <= size <= 100:
         return httpx.Response(400, json={"title": "Invalid Request"})
@@ -301,8 +299,7 @@ def test_xquik_search_window_is_sent_as_utc_days(fake_openai: FakeOpenAI) -> Non
         requests.append(request)
         if request.url.path == "/api/v1/account":
             return httpx.Response(200, json={"plan": "starter", "creditInfo": {"balance": "100"}})
-        # Xquik bounds a search by UTC days, each bound optional: sinceTime inclusive,
-        # untilTime exclusive (docs.xquik.com, search tweets).
+        # Xquik bounds a search by UTC days: sinceTime inclusive, untilTime exclusive.
         for name in ("sinceTime", "untilTime"):
             day = request.url.params.get(name)
             if day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):

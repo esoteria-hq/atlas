@@ -1,16 +1,4 @@
-// What Atlas did (old Atlas apps/desktop/src/renderer/views/atlas/TrailScreen.tsx; old Atlas
-// ADR-1991), redesigned as the statement behind Home's month line, to show this
-// information to the user in a better manner. It answers a user's three questions in order: what
-// did Atlas do in my name (the Atlas line counts the week's and on whose say-so), what is it worth
-// (the month's three doors, each a filter), and where is the thing it made (Find). Newest first by
-// day; Find asks the engine for its words once the rep pauses, so it reaches the whole Trail, and
-// Enter opens the one match; Show earlier reads further back. A row the rep hasn't seen is raised
-// for the visit, and seen once they leave. A file opens beside the list, the list narrowing to a
-// column; on a narrow window the file sits above it. A picture opens large over the page instead
-// (PictureViewer.tsx). Under Everything, the cards the rep dismissed
-// follow, each with Bring back (DismissedCards.tsx). Beside the heading, what Atlas is watching
-// (Watching.tsx); the sidebar's What Atlas did and ⌥⌘I open this page (issue 76: one door). A
-// money door shows only with money in it.
+// What Atlas did: the statement behind Home's month line, newest first by day, with Find.
 import { benefitsBehind, financialTally, moneyBasis, useFinancial } from "../../api/financial";
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,22 +42,18 @@ import {
 import { after } from "../../lib/timers";
 import { FinancialLine } from "../approvals";
 
-/** How long Find waits after typing before it says how many records match. */
 const SAY_MATCHES_MS = 400;
-/** How long Find waits after typing before it asks the engine for its words. */
 const FIND_MS = 300;
 
 export function TrailPage() {
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
-  // The tab picked here, else the one a navigation named (opening or closing a file keeps it).
   const named = nav.view?.kind ?? nav.tab ?? undefined;
   const tab: TrailTab = isTrailTab(named) ? named : "all";
   const openFile = fileOnTrail(nav.id);
   useTrailCrumbs(openFile);
   const sources = useSources();
   const opened = useFile(openFile);
-  // A picture opens large over the page; any other file beside the list, once Atlas knows which.
   const picture = opened.data?.kind === "image" ? opened.data : null;
   const fileBeside = openFile !== null && !opened.isPending && !picture ? openFile : null;
   const offline = useStore(useReach().$reach) === "offline";
@@ -77,18 +61,14 @@ export function TrailPage() {
   const { trail, records, said } = useTrailRead(find, offline);
   const previous = useTally();
   const financial = useFinancial();
-  // The doors say what Home's line says: realized this month once anything was, else in play.
   const basis = financial ? moneyBasis(financial) : null;
   const tally = financial ? financialTally(basis?.figures ?? [], previous?.answers ?? 0) : previous;
-  // A Grow or Save door, pressed, lists the benefits that make up its figure, in place of rows.
   const behind =
     financial && (tab === "grow" || tab === "save")
       ? basis
         ? benefitsBehind(financial, basis, tab)
         : []
       : null;
-  // A record asked for from elsewhere (the What Atlas did pane, a Result's Open the record on
-  // Home) is shown lit and brought into view.
   const asked = !openFile && nav.id ? nav.id : null;
   const shown = records.filter((record) => inTab(record, tab) && matches(record, find));
   useSeenOnLeaving(shown);
@@ -101,8 +81,6 @@ export function TrailPage() {
   const receiptRef = useRef<HTMLDivElement>(null);
   useAskedInView(receiptOf ? null : asked, records);
   useEffect(() => {
-    // R121 (d): the opened receipt is brought into view, smoothly, by the shared least move; on a
-    // narrow window it stands above the list in the row's place, so the panel takes its place.
     if (receiptRef.current) bringIntoView(receiptRef.current, { smooth: true });
   }, [receiptOf?.id]);
   useEffect(() => {
@@ -117,7 +95,6 @@ export function TrailPage() {
       icon="layers"
       measure="read"
       className="@container"
-      // A read that failed with nothing to show says so once, in the body (R29): no line above.
       line={
         trail.isError && !trail.data ? undefined : (
           <LineAsk text={said.line} spec={trailAsk(records.map((record) => record.text))} />
@@ -146,7 +123,7 @@ export function TrailPage() {
           {behind ? null : trail.data ? (
             <TrailList
               records={shown}
-              // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+              // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
               now={new Date()}
               offline={offline}
               openRun={openRun}
@@ -203,7 +180,6 @@ export function TrailPage() {
   );
 }
 
-/** The bar's crumbs: What Atlas did, and the file open on it. */
 function useTrailCrumbs(openFile: string | null) {
   const openFileName = useFile(openFile).data?.name;
   useScreenMeta({
@@ -213,7 +189,6 @@ function useTrailCrumbs(openFile: string | null) {
   });
 }
 
-/** The Trail as read for what Find has (settled), its records, and what the page says of them. */
 function useTrailRead(find: string, offline: boolean) {
   const trail = useTrail(useSettled(find, FIND_MS));
   const pages = trail.data?.pages;
@@ -228,8 +203,6 @@ function useTrailRead(find: string, offline: boolean) {
   return { trail, records, said };
 }
 
-/** A record asked for from elsewhere (the What Atlas did pane, a Result on Home), brought into view
- * once it shows. */
 function useAskedInView(asked: string | null, records: TrailRecord[]) {
   const shown = records.find((record) => record.id === asked);
   const row = shown ? rowId(shown) : null;
@@ -238,7 +211,6 @@ function useAskedInView(asked: string | null, records: TrailRecord[]) {
   }, [row]);
 }
 
-/** The Trail before its first read: loading, or why it couldn't be read with Try again. */
 function NotRead({
   failed,
   cantRead,
@@ -271,16 +243,11 @@ function NotRead({
   );
 }
 
-/** A record that reached someone, carries a door or was done for the user opens its receipt,
- * never nothing; one whose link is the thing itself (a document, a file) opens that instead. */
 const hasReceipt = (record: TrailRecord) =>
   (!!record.out || !!record.worth || !!record.wentWithoutCard || !!record.doneForYou) &&
   record.link?.to !== "document" &&
   record.link?.to !== "file";
 
-/** Opening a record: an inbox read's result in its row; what Atlas did in the rep's name, its
- * receipt beside the list; a file beside the list, on the same tab; focus going back to its row
- * when either closes; anything else where it leads. */
 function useOpening(tab: TrailTab, records: readonly TrailRecord[]) {
   const navigator = useNavigator();
   const links = useLinks();
@@ -312,7 +279,6 @@ function useOpening(tab: TrailTab, records: readonly TrailRecord[]) {
   return { open, openRun, closeRun: () => setOpenRun(null), closeFile, receipt, closeReceipt };
 }
 
-/** Over a list Atlas could only partly read: what is missing, and Try again. */
 function PartlyRead({
   said,
   offline,
@@ -335,7 +301,6 @@ function PartlyRead({
   );
 }
 
-/** A file open beside the list: kept in view while the list scrolls; above it on a narrow window. */
 function Beside({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div
@@ -349,8 +314,6 @@ function Beside({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-/** The month's three doors, each a filter (pressed again, back to everything), and Find beside
- * them: Enter opens the one match. The doors show once the engine totals the month. */
 function TrailBar({
   tab,
   tally,
@@ -386,12 +349,7 @@ function TrailBar({
       className={tally ? "w-[240px] max-[640px]:w-full" : "w-[420px] max-w-full"}
     />
   );
-  // One line: the month's money as two figures, each the key to what makes it up, the answers as
-  // a plain key, and Find at the right end (REDESIGN-R5 12). Pressed again, a figure shows
-  // everything.
   return (
-    // R90: when the money and Find do not fit one row, Find keeps its place at the right and the
-    // money wraps under itself; one line of money sits on Find's middle as before.
     <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5 min-[641px]:flex-nowrap">
       {tally && (
         <div
@@ -399,7 +357,6 @@ function TrailBar({
           aria-label="This month's doors"
           className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta text-ink-3 tabular-nums"
         >
-          {/* A money door with nothing in it says nothing a user needs (issue 76). */}
           {(["grow", "save"] as const).map(
             (book) =>
               hasMoney(tally, book) && (
@@ -424,8 +381,6 @@ function TrailBar({
   );
 }
 
-/** What makes up a pressed Grow or Save door: each benefit, as a card's figure reads, its amounts
- * adding up to the door's. */
 function Behind({ book, benefits }: { book: "grow" | "save"; benefits: FinancialView[] }) {
   const word = book === "grow" ? "Grow" : "Save";
   return (
@@ -439,8 +394,6 @@ function Behind({ book, benefits }: { book: "grow" | "save"; benefits: Financial
   );
 }
 
-/** One door of the month: its mark, word and figure as text, pressed while the list shows only
- * it (its breakdown, for a money door). */
 function Door({
   on,
   onPress,
@@ -466,7 +419,6 @@ function Door({
   );
 }
 
-/** Why a tab lists nothing, and the way back to everything. */
 function Nothing({
   tab,
   finding,
@@ -497,12 +449,10 @@ function Earlier({ trail, offline }: { trail: ReturnType<typeof useTrail>; offli
   );
 }
 
-/** While a door is pressed, reads back to the start of the month, so the door lists everything
- * its figure counts. */
 function useWholeMonth(trail: ReturnType<typeof useTrail>, door: boolean) {
   const pages = trail.data?.pages;
   const oldest = pages?.at(-1)?.records.at(-1)?.at;
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const more =
@@ -513,15 +463,12 @@ function useWholeMonth(trail: ReturnType<typeof useTrail>, door: boolean) {
   }, [more, fetchNextPage]);
 }
 
-/** `value` once it has stayed the same for `ms`. */
 function useSettled(value: string, ms: number): string {
   const [settled, setSettled] = useState(value);
   useEffect(() => after(ms, () => setSettled(value)), [value, ms]);
   return settled;
 }
 
-/** Tells the engine, when the rep leaves the page, which unseen records it showed: they are raised
- * for the whole visit (however often the Trail is read again meanwhile) and plain on the next. */
 function useSeenOnLeaving(shown: readonly TrailRecord[]) {
   const sources = useSources();
   const queries = useQueryClient();
@@ -532,7 +479,6 @@ function useSeenOnLeaving(shown: readonly TrailRecord[]) {
   useEffect(() => {
     const ids = seen.current;
     return () => {
-      // One the engine didn't take is still unseen when the Trail is read next.
       if (!ids.size) return;
       sources
         .markTrailRead([...ids])
@@ -542,7 +488,6 @@ function useSeenOnLeaving(shown: readonly TrailRecord[]) {
   }, [sources, queries]);
 }
 
-/** What Find says once the rep pauses: how many records match. */
 function useMatchesSaid(find: string, count: number): string {
   const [said, setSaid] = useState("");
   useEffect(() => {
@@ -554,17 +499,11 @@ function useMatchesSaid(find: string, count: number): string {
   return find.trim() ? said : "";
 }
 
-/** A receipt or a file beside the list: one layer Escape closes from anywhere (Rule B), and on
- * opening the keyboard moves into it, the next Tab its first key (Rule C.4; Radix's focus scope,
- * not trapped).
- * Closing puts focus back on its row (`useOpening`), never on whatever had it when it opened, so a
- * receipt swapped for another by a click leaves focus where the click put it. */
 function Panel({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   return (
     <OpenLayer onClose={onClose}>
       <FocusScope
         asChild
-        // Into the panel itself, so the next Tab is its first key (a receipt may have only one).
         onMountAutoFocus={(event) => {
           event.preventDefault();
           if (event.currentTarget instanceof HTMLElement)

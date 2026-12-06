@@ -1,13 +1,10 @@
-// Needs you's group heads (R59) and taste set T1 "d" (R60): what each group's head and the
-// page's line say, and the fold row.
+// Needs you's group heads, the page's line and the fold row.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { openMainWindow, railTo } from "./open-main-window";
 
-// R59: the group heads say "Atlas is stopped" once, in ink behind the pause mark; Today's
-// "ready for your yes" is the line's to say, so the head reads "Today · 1" and is named in full.
 describe("the group heads (R59)", () => {
   it("Now in ink with the pause mark; Today's why is read, not drawn; taste c unchanged", async () => {
     const engine = new FakeEngine();
@@ -36,8 +33,6 @@ describe("the group heads (R59)", () => {
     expect(today.querySelector("svg")).toBeNull();
   });
 
-  // A walk of the redesign (run 2026-11-13-06-16-14-20) saw rows under a pinned head sliced
-  // right at its words, as if they showed through: the head's ground was its line alone.
   it("a pinned head grounds its words with paper above and below them", async () => {
     const engine = new FakeEngine();
     atlasWork(
@@ -92,8 +87,6 @@ describe("the group heads (R59)", () => {
   });
 });
 
-// R60: taste set T1 "d": the line is the head alone; the Now group as in "a"; one fold row with
-// the money figure alone at its right end. With nothing in Now it is "a".
 describe("taste set T1 d (R60)", () => {
   const withD = async (run: () => Promise<void>) => {
     vi.stubEnv("DEV", true);

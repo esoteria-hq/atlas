@@ -1,6 +1,4 @@
-"""The Rolodex's hourly reading (.scratch/atlas-memory/spec.md, The Rolodex): a reading takes a
-batch at a time, and what is left over, notes or people, is read the next hour, within the day's
-spending limit, after which readings stop until the next day."""
+"""The Rolodex's hourly reading."""
 
 from contextlib import closing
 
@@ -62,7 +60,6 @@ def test_someone_left_beyond_a_full_batch_is_read_the_next_hour(
     clock: MovableClock,
 ) -> None:
     mail_read(rpc, browser, fake_google)
-    # All sent after 10:00, so the 10:00 hour has nothing new and 11:00's is the first reading.
     for n in range(31):
         fake_google.mailbox("dana@example.com").add(
             Mail(

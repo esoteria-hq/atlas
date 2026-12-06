@@ -1,10 +1,4 @@
-// What the memory files change (old Atlas apps/desktop/src/renderer/views/atlas/MemoryScreen.tsx
-// `MemoryDetails`; old Atlas ADR-1835): a line removed from About you, Context or
-// Preferences stays where it was, struck, with Undo; a line added to a section; Facts' lines
-// corrected and removed (Undo in the toast), Your voice's taken off or said the user's way, and How
-// you sell's answers saved; a line Atlas heard from someone else kept or dismissed. Each says what
-// happened, to a screen reader or in a toast as old Atlas
-// did, and a refusal says why in old Atlas's words for that change.
+// What the memory files change, each change said to a screen reader or in a toast.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -25,15 +19,12 @@ import { useOffline } from "../../store/reach";
 import { lineSaid } from "./memory-words";
 import { OFF } from "./memory-parts";
 
-/** A line removed on this visit: its file, its words (stored and shown), where it stood, and what
- * puts it back. */
 export interface Gone extends ShownLine {
   file: MemoryFile;
   at: number;
   undo: string;
 }
 
-/** What a refused change says, by why it was refused. */
 type Refused = (refusal: MemoryRefusal | null) => string;
 
 const REWRITING = "Your company file is being rewritten. Try again in a moment.";
@@ -72,7 +63,6 @@ const addRefused =
             ? REWRITING
             : "Atlas couldn't keep that just now. What you typed is still here.";
 
-/** Facts or your voice, which Atlas also writes: a line there changed since it was read. */
 const lockRefused =
   (what: string): Refused =>
   (r) =>
@@ -98,7 +88,6 @@ const sellRefused: Refused = (r) =>
       ? "Keep the answer on one line. Your words are still here."
       : "Atlas couldn't save that just now. Your words are still here.";
 
-/** What each change on its way is called, so its own key rests until it lands. */
 export const busyKey = {
   archive: (undo: string) => `archive:${undo}`,
   remove: (file: MemoryFile, text: string) => `remove:${file}:${text}`,
@@ -121,13 +110,10 @@ const heardRefused: Refused = (r) =>
           ? "That file already has a line like it. Correct that one instead."
           : "Atlas couldn't do that just now. Try again in a moment.";
 
-/** One change at a time, read again after; true once it landed (else the toast says why). `busy`
- * names the change on its way. */
 function useChange() {
   const queries = useQueryClient();
   const offline = useOffline();
   const [busy, setBusy] = useState<string | null>(null);
-  // Each change's words for the page's hidden status line, said once and then gone.
   const [said, setSaid] = usePassingStatus();
   const reread = () => queries.invalidateQueries({ queryKey: MEMORY_KEY });
   const change = async (
@@ -153,8 +139,6 @@ function useChange() {
   return { busy, said, setSaid, reread, change };
 }
 
-/** Changes with their Undo in the toast: a line of Facts or Your voice taken off, or a line
- * of Your voice said the user's way. */
 function useUndoable({ change, setSaid, reread }: ReturnType<typeof useChange>) {
   const sources = useSources();
   const withUndo = (
@@ -228,7 +212,6 @@ export function useFileChanges() {
               : "Atlas couldn't restore that just now. The fact is still archived.",
       ),
     ...useUndoable(base),
-    /** Removes a line, which stays where it stood (`at`), struck, with Undo. */
     remove: (file: MemoryFile, { text, shown }: ShownLine, at: number) =>
       change(
         busyKey.remove(file, text),
@@ -258,7 +241,6 @@ export function useFileChanges() {
         },
         undoRefused(g.file),
       ),
-    /** Adds a line to a section, said in `done`; true once Atlas has it. */
     add: (file: AddableFile, text: string, done: string) =>
       change(
         busyKey.add(file),
@@ -269,7 +251,6 @@ export function useFileChanges() {
         file === "business" ? lockRefused("your facts") : addRefused(file),
         `${OFF} What you typed stays here.`,
       ),
-    /** A line of Facts put right, kept through every rewrite. True once Atlas has it. */
     correct: (from: string, to: string) =>
       change(
         busyKey.fix("business", from),
@@ -285,7 +266,6 @@ export function useFileChanges() {
       ),
     saveSelling: (key: string, value: string) =>
       change(busyKey.sell(key), () => sources.saveSelling(key, value.trim()), sellRefused),
-    /** Keeps a line Atlas heard: it enters its file, still said to be the sender's. */
     keepHeard: (key: string, shown: string) =>
       change(
         busyKey.heard(key),
@@ -296,7 +276,6 @@ export function useFileChanges() {
         },
         heardRefused,
       ),
-    /** Takes a line Atlas heard off the list; memory stays as it was. */
     dismissHeard: (key: string, shown: string) =>
       change(
         busyKey.heard(key),

@@ -1,16 +1,10 @@
-// A text file's words, laid out for reading in a preview: a CSV or TSV in the sheet grid, code
-// and plain text as numbered lines that keep their own breaks, and a markdown document (or the
-// words of an Office file, a deck's under a heading per slide) on a page of its own with its
-// headings' sizes. Words the engine cut short say so. Code in a language Shiki knows is
-// coloured once Shiki loads; until then, and for any other language, the lines are plain.
+// A text file's words, laid out for reading in a preview.
 import { useEffect, useState } from "react";
 
 import { Markdown } from "../../components/markdown";
 import type { Coloured } from "./code-colours";
 import { SheetGrid } from "./SheetGrid";
 
-/** The most rows, columns and lines a preview lays out (`artifact.sheets` cuts a workbook the
- * same); the rest is in the download. */
 const MOST_ROWS = 2000;
 const MOST_COLUMNS = 100;
 const MOST_LINES = 5000;
@@ -19,9 +13,7 @@ export const isTable = (name: string) => /\.(csv|tsv)$/i.test(name);
 
 export const isDeck = (name: string) => /\.(pptx?|odp)$/i.test(name);
 
-/** A deck's words as the engine reads them (each slide opens `<!-- Slide number: N -->`, its
- * title a `#` heading, its notes under `### Notes:`) as a document: a heading for each slide, its
- * title under it, its speaker notes, and none of its pictures' file names. */
+/** A deck's words as the engine reads them (`<!-- Slide number: N -->` per slide) as a document. */
 export function slideWords(text: string): string {
   return text
     .replace(/^<!-- Slide number: (\d+) -->$/gm, "## Slide $1")
@@ -30,7 +22,6 @@ export function slideWords(text: string): string {
     .replace(/^!\[[^\]]*\]\([^)]*\)$/gm, "");
 }
 
-/** `name`'s words laid out by its kind, saying so when the engine cut them short (`truncated`). */
 export function FileWordsView({
   name,
   document,
@@ -38,7 +29,6 @@ export function FileWordsView({
   truncated,
 }: {
   name: string;
-  /** Markdown, or an Office file's words: a page, not numbered lines. */
   document: boolean;
   text: string;
   truncated: boolean;
@@ -68,8 +58,6 @@ export function DocumentPage({ text }: { text: string }) {
   );
 }
 
-/** A CSV or TSV in the sheet grid, as one sheet named for its file, cut as the engine cuts a
- * workbook's sheet. Words the engine cut short (`truncated`) mid-row leave that row out. */
 export function TableView({
   name,
   text,
@@ -90,7 +78,6 @@ export function TableView({
   return <SheetGrid sheets={[sheet]} />;
 }
 
-/** The Shiki language for a file's extension, of those `code-colours.ts` loads. */
 const LANGUAGES: Record<string, string> = {
   py: "python",
   js: "javascript",
@@ -159,7 +146,6 @@ function ColouredLine({ runs }: { runs: Coloured[] }) {
 
 const loadColours = () => import("./code-colours");
 
-/** `text`'s lines coloured in `language`, or null while Shiki loads or with no language. */
 function useColours(language: string | undefined, text: string): Coloured[][] | null {
   const [coloured, setColoured] = useState<{ text: string; lines: Coloured[][] } | null>(null);
   // eslint-disable-next-line effect-reads/no-restricted-syntax -- colours the text with Shiki, loaded only when a file needs it: work, not a read
@@ -172,7 +158,6 @@ function useColours(language: string | undefined, text: string): Coloured[][] | 
         (lines) => {
           if (current) setColoured({ text, lines });
         },
-        // Colours never block reading: if Shiki fails, the lines stay plain.
         () => undefined,
       );
     return () => {

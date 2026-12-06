@@ -1,11 +1,6 @@
-// Settings (old Atlas apps/desktop/src/renderer/views/atlas/SettingsScreen.tsx, SettingsFrame.tsx):
-// the list of sections on the left (Account, Auto-review, What Atlas brings you, Voice and keys,
-// Billing, Invite, Model, Vault, Privacy, This Mac on a Mac, Where Atlas runs, then Updates behind
-// a line) and one
-// section at a time beside it in one column, its own title level with Settings', then its groups.
-// Every section is a link
-// (`settings` with its `tab`); a link with no tab, or one the window doesn't show, opens the first.
-// Only a setting something reads is a control here; a row that only states a fact isn't shown.
+// Settings: the list of sections on the left and one section at a time beside it.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsScreen.tsx and
+// SettingsFrame.tsx.
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useSelfHosted } from "../../api/self-hosted";
@@ -30,7 +25,6 @@ import { UpdatesTab } from "./UpdatesTab";
 import { VaultTab } from "./VaultTab";
 import { WhereAtlasRunsTab } from "./WhereAtlasRunsTab";
 
-/** Each section's page. */
 const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
   account: () => <AccountTab />,
   reach: () => <ReachTab />,
@@ -58,22 +52,16 @@ export function SettingsPage() {
   const selfHosted = useSelfHosted();
   const here = sectionOf(nav.tab, selfHosted);
   const label = TABS.find(([key]) => key === here)?.[1] ?? "";
-  // A section a link named is a level down; Settings opened from the rail is the rail's page, and so
-  // is its first section (Account, where "You" opens it): no crumb back to the page already open.
   const levelDown = nav.tab === here && here !== TABS[0]?.[0];
   useScreenMeta({
     crumbs: levelDown ? [["Settings", ["settings"]], [label]] : [["Settings"]],
   });
   const body = useRef<HTMLDivElement>(null);
-  // The tab column is a list the arrows walk (REDESIGN-R5 3.3).
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
     onFocus: walkFocus,
   } = useRovingList<HTMLElement>({ fromRest: true });
-  // The keyboard's place in the column is the section that shows (Rule C.4): a section shown by
-  // anything but the column's own keys (Escape up the crumb, Back) takes the place from the one
-  // the keyboard was on.
   useEffect(() => {
     const at = document.activeElement;
     if (!(at instanceof HTMLElement) || at.dataset.tab === undefined || at.dataset.tab === here)
@@ -82,8 +70,6 @@ export function SettingsPage() {
       ?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(here)}"]`)
       ?.focus({ preventScroll: true });
   }, [here]);
-  // A new section opens at its top; one that opened a field to edit (Edit rule's rule, focused as
-  // it showed) brings that field into view instead, which a long list would leave below.
   useEffect(() => {
     const focused = document.activeElement;
     if (focused && focused !== body.current && body.current?.contains(focused))
@@ -103,8 +89,6 @@ export function SettingsPage() {
           <nav
             ref={walkRef}
             onKeyDown={(event) => {
-              // Rule C.4: Return or ArrowRight on a section moves into its pane, on its first
-              // control; the arrows move through the sections and the pane follows them.
               if (event.key === "ArrowRight" || event.key === "Enter") {
                 const tab =
                   event.target instanceof HTMLElement ? event.target.dataset.tab : undefined;
@@ -143,8 +127,6 @@ export function SettingsPage() {
           ref={body}
           key={here}
           className="min-w-0"
-          // R142 (G6): Escape on a control in the pane returns focus to the pane's section in the
-          // list, never to nothing (a menu or dialog open over it takes its own Escape first).
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.defaultPrevented || event.repeat) return;
             if (event.nativeEvent.isComposing) return;
@@ -163,10 +145,8 @@ export function SettingsPage() {
   );
 }
 
-/** The keys that walk the section list. */
 const STEPS = new Set(["ArrowDown", "ArrowUp", "Home", "End"]);
 
-/** A section pane's first control, for Return or ArrowRight on its name. */
 function firstControl(pane: HTMLElement | null): HTMLElement | null {
   return (
     pane?.querySelector<HTMLElement>(
@@ -175,8 +155,6 @@ function firstControl(pane: HTMLElement | null): HTMLElement | null {
   );
 }
 
-/** One section's page, one column at most 640 px wide: its own title first, level with the page's
- * Settings, and no intro sentence under it (REDESIGN-R5 14); then its groups. */
 export function SettingsFrame({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
   const label = TABS.find(([key]) => key === tab)?.[1] ?? "";
   const heading = useId();
@@ -205,7 +183,6 @@ function TabKey({
   tab: string;
   icon: Parameters<typeof Icon>[0]["name"];
   here: boolean;
-  /** Set apart from the sections above it by a line (Updates). */
   apart: boolean;
   onClick: () => void;
   children: string;

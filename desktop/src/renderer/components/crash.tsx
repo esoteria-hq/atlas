@@ -1,6 +1,5 @@
-// A page that throws must not blank the whole window (old Atlas
-// apps/desktop/src/renderer/components/CrashBoundary.tsx): the page's place shows a calm card
-// with the one move that fixes it, and the crash stays in the console.
+// A page that throws shows a calm card in its place, never a blank window (ported from old Atlas
+// apps/desktop/src/renderer/components/CrashBoundary.tsx).
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "./ui/button";
 

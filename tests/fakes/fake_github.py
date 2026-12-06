@@ -103,7 +103,6 @@ class FakeGitHub(httpx.AsyncBaseTransport):
         return token
 
     def _device(self, path: str, form: dict[str, str]) -> httpx.Response | None:
-        """GitHub's device flow, for Esoteria's OAuth app; None for any other request."""
         if path == "/login/device/code":
             self.device_requests.append(form)
             return httpx.Response(
@@ -197,7 +196,6 @@ class FakeGitHub(httpx.AsyncBaseTransport):
         )
 
     def _grow(self, tree: list[dict[str, Any]]) -> str:
-        """Keep `tree` (path, mode, sha) as the latest tree; its sha."""
         self.entries = [
             {**entry, "content": base64.b64encode(self.blobs[entry["sha"]]).decode()}
             for entry in tree

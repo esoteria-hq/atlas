@@ -1,6 +1,4 @@
-"""A chat keeps what the user tells it where it belongs (.scratch/atlas-harness-v2/issues/20): the
-model is told where each thing goes, a word about a colleague changes their Rolodex page and not
-memory, and a lasting change to the morning brief is the user's own version of its skill
+"""A chat keeps what the user tells it where it belongs
 (docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md)."""
 
 from pathlib import Path
@@ -86,5 +84,4 @@ def _section(instructions: str, heading: str) -> str:
 
 
 def _brief_points(rpc: Rpc) -> list[Json]:
-    """What "What Atlas knows" lists about the user's briefs."""
     return [p for p in rpc.call("memory.overview")["points"] if p["group"] == "briefs"]

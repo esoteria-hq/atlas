@@ -13,8 +13,6 @@ pytestmark = pytest.mark.anyio
 
 
 class _Api:
-    """A provider API answering every request with the next of `pages`, the last again after."""
-
     def __init__(self, pages: list[dict[str, Any]]) -> None:
         self.pages, self.asked = pages, 0
 

@@ -1,15 +1,6 @@
-// Which app a window's page is on (`APP_SITES`), or whether it is a mail app's (`MAIL_APPS`,
-// `MAIL_SITES`), and whether it is of an account the user didn't connect there
-// (docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md). A mail page (`MAIL_PAGES`) or a
-// mail app goes only when its title or address names an account the user connected on that app
-// (on Google or Microsoft, for a mail app; in Apple Mail and Outlook for Mac, only in a mailbox
-// window's title) and no other address, so a mailbox the user never connected never leaves the
-// Mac. Any other page of an app goes unless its address names a workspace or account the user
-// didn't connect there (`PAGE_SIGNS`, `ACCOUNT_PARAMS`): an address in its title never counts, a
-// page with no sign goes, and so does a page of an app the user connected nothing of (decision B).
-// The accounts are the engine's `connection.list`, read again on each reconnect and each
-// `connections.changed`; until it has answered, and after a read that failed, none is known
-// (`UNREAD`): a mail page goes then as no other, and any other page only when it names no account.
+// Which app a window's page is on, or whether it is a mail app's, and whether it is of an account
+// the user didn't connect there (docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md), so a
+// mailbox the user never connected never leaves the Mac.
 import {
   APP_SITES,
   type ConnectionListParams,
@@ -19,7 +10,6 @@ import {
 import type { ConnectionState } from "../../shared/engine-client";
 import { hostOf } from "./never-read";
 
-/** An app Atlas can connect, by its provider id. */
 type App = keyof typeof APP_SITES;
 
 /** What names the user's accounts on each app they connected, lowercase, by provider id: each
@@ -32,7 +22,6 @@ export type ConnectedAccounts = ReadonlyMap<App, ReadonlySet<string>>;
  * workspace or account at all, any of which may be one the user never connected. */
 export const UNREAD: ConnectedAccounts = new Map();
 
-/** The engine as the accounts are read from it: Compose's connection from main. */
 export interface AccountsLine {
   readonly state: ConnectionState;
   onState(listener: (state: ConnectionState) => void): () => void;
@@ -43,7 +32,6 @@ export interface AccountsLine {
 /** An email address as a window's title or page address shows one, in any script. */
 const ADDRESS = /[\p{L}\p{N}._%+'’-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu;
 
-/** A window as the watcher read it, as far as accounts go. */
 interface WindowRead {
   app?: string;
   bundleId?: string;
@@ -52,7 +40,7 @@ interface WindowRead {
 }
 
 /** The Mac mail apps that may show a Google or Microsoft account's mailbox and have no page
- * address (ESO-567, ESO-572): each by the name the Mac gives it and its bundle id. */
+ * address: each by the name the Mac gives it and its bundle id. */
 const MAIL_APPS: readonly (readonly [name: string, bundleId: string])[] = [
   ["Mail", "com.apple.mail"],
   ["Microsoft Outlook", "com.microsoft.Outlook"],
@@ -66,20 +54,13 @@ const MAIL_APPS: readonly (readonly [name: string, bundleId: string])[] = [
   ["Canary Mail", "io.canarymail.mac"],
   ["Thunderbird", "org.mozilla.thunderbird"],
 ];
-/** The same apps by bundle id, lowercase. */
 const MAIL_BUNDLE_IDS: ReadonlySet<string> = new Set(MAIL_APPS.map(([, id]) => id.toLowerCase()));
-/** The same apps by name, for a read whose bundle id the helper didn't know. */
 const MAIL_APP_NAMES: ReadonlySet<string> = new Set(MAIL_APPS.map(([name]) => name.toLowerCase()));
 /** Mail sites off `APP_SITES`: Superhuman's and HEY's are no app Atlas connects. */
 const MAIL_SITES: readonly string[] = ["mail.superhuman.com", "app.hey.com"];
-/** The apps whose accounts a mail app shows. */
 const MAIL_ACCOUNT_APPS: readonly App[] = ["google", "microsoft"];
-/** How Apple Mail and Outlook for Mac title a mailbox window, by bundle id and, for a read whose
- * bundle id the helper didn't know, by name: the mailbox, the app's separator and the account,
- * Apple Mail's counts after it, a mailbox's name holding no colon so no "Re:" or "Fwd:" passes.
- * Only such a title names the account: a window showing one message is titled by its subject,
- * which can name any address, though a subject of the very same shape still reads as a mailbox
- * (ESO-571). */
+// How Apple Mail and Outlook for Mac title a mailbox window (the mailbox, the app's separator, the
+// account, Apple Mail's counts); a window showing one message is titled by its subject instead.
 const APPLE_MAILBOX = /^[^@:–—]+ [–—] [^\s@]+@[^\s@]+(?: \([^()@]*\))?$/u;
 const OUTLOOK_MAILBOX = /^[^@:•]+ • [^\s@]+@[^\s@]+$/u;
 const MAILBOX_TITLES: ReadonlyMap<string, RegExp> = new Map([
@@ -97,12 +78,10 @@ const MAIL_PAGES: Partial<Record<App, (host: string, path: string) => boolean>> 
   microsoft: (host, path) => host.startsWith("outlook.") && !/^\/calendar(?:\/|$)/i.test(path),
 };
 
-/** The workspace or account an app's page address names (ESO-566): a Slack workspace by its team
- * id or an Enterprise Grid org by its id after the path's first part (app.slack.com/client/T0ACME/…,
- * /huddle/…, /docs/…, /client/E0ACME/…) or by its own address (acme.slack.com), a HubSpot account
- * by its portal id (app.hubspot.com/contacts/4512345/…, or `SIGN_PARAMS`'s `portalId=`), and a
- * Linear workspace by its key (its address, linear.app/acme/…; ESO-568). A GitHub page's owner is
- * whose repository it is, not whose account, so GitHub has no sign. */
+/** The workspace or account an app's page address names: a Slack workspace by its team or Grid
+ * org id (app.slack.com/client/T0ACME/…) or its own address (acme.slack.com), a HubSpot account by
+ * its portal id, a Linear workspace by its key. A GitHub page's owner is whose repository it is,
+ * not whose account, so GitHub has no sign. */
 const PAGE_SIGNS: Partial<Record<App, (host: string, path: string) => string | undefined>> = {
   slack: (host, path) =>
     host === "app.slack.com"
@@ -155,8 +134,6 @@ export function isUnconnectedAccount(read: WindowRead, connected: ConnectedAccou
   return shown.length === 0 || unread || shown.some((address) => !own.has(address));
 }
 
-/** The workspaces and accounts `url`'s address names on `app` (`PAGE_SIGNS`, `SIGN_PARAMS`,
- * `ACCOUNT_PARAMS`), lowercase. */
 function signsOf(app: App, host: string, url: URL): string[] {
   const sign = PAGE_SIGNS[app]?.(host, url.pathname);
   const signParam = SIGN_PARAMS[app];
@@ -239,7 +216,6 @@ function isApp(provider: string): provider is App {
 
 const APPS: readonly App[] = Object.keys(APP_SITES).filter(isApp);
 
-/** Google and Microsoft for a mail app's window, none for any other window off an app's site. */
 function mailAppsOf({ app, bundleId }: WindowRead, host: string | null): readonly App[] {
   const mail = bundleId
     ? MAIL_BUNDLE_IDS.has(bundleId.toLowerCase())
@@ -247,15 +223,12 @@ function mailAppsOf({ app, bundleId }: WindowRead, host: string | null): readonl
   return mail || (host !== null && isOn(host, MAIL_SITES)) ? MAIL_ACCOUNT_APPS : [];
 }
 
-/** What of this window may name its account: Apple Mail's or Outlook for Mac's title only when it
- * is a mailbox's, any other window's title and address. */
 function namingWords({ app, bundleId, title = "", url = "" }: WindowRead): string {
   const mailbox = MAILBOX_TITLES.get((bundleId || app || "").toLowerCase());
   if (mailbox) return mailbox.test(title) ? title : "";
   return `${title} ${decoded(url)}`;
 }
 
-/** Whether `host` is one of `sites` or a subdomain of one. */
 function isOn(host: string, sites: readonly string[]): boolean {
   return sites.some((site) => host === site || host.endsWith(`.${site}`));
 }

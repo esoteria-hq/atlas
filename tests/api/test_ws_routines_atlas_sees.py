@@ -1,7 +1,4 @@
-"""What Atlas sees of the user's routines: the chat's <automation_status> lists the routines the
-user has, as the Routines page does, never the routine behind an Open item's check, which is
-Atlas's own; and UpdateRoutine says that getting a routine gives its next run and its latest runs
-with what each found, which is how Atlas answers whether a routine ran and what it found."""
+"""What Atlas sees of the user's routines."""
 
 import time
 from contextlib import closing

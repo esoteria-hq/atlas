@@ -1,5 +1,4 @@
-// jsdom setup for renderer view tests: DOM matchers, a clean page and storage per test, no GPU,
-// and the Screen's drawing stood in for (`fake-screen-view.ts`).
+// jsdom setup for renderer view tests: DOM matchers, a clean page and storage per test, no GPU.
 import "@testing-library/jest-dom/vitest";
 import { webcrypto } from "node:crypto";
 Object.defineProperty(crypto, "subtle", { value: webcrypto.subtle, configurable: true });
@@ -26,21 +25,15 @@ globalThis.ResizeObserver ??= class {
 Element.prototype.scrollIntoView ??= () => undefined;
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.releasePointerCapture ??= () => undefined;
-// With no layout nothing is at any point; the capsule asks where a still pointer is (P-R206).
+// jsdom has no layout, so nothing is at any point; the capsule asks where a still pointer is.
 Document.prototype.elementFromPoint ??= () => null;
 
-// A `findBy…`, `waitFor` or `eventually` waits three seconds, not one: the window reads much of
-// what it shows again every second, and on a machine running several suites that read can land
-// after a one-second wait gave up; a wait that passes returns as soon as it does.
 configure({ asyncUtilTimeout: 3_000 });
 
-// The pages the window loads lazily are loaded with it here, so no test waits on a page's import,
-// and the window is gone over once so no test runs its code cold (`warm-up.tsx`).
 beforeAll(loadPages, 60_000);
 beforeAll(async () => {
   await warmUp();
   clearPage();
-  // A file's first test finds the page as it was: no window.atlas until it opens a window.
   Reflect.deleteProperty(window, "atlas");
 }, 60_000);
 

@@ -1,14 +1,11 @@
-// Settings → Account's Atlas mailboxes: each mailbox Atlas bought for the rep, how it stands and
-// when it ends (moved on once the rep renews them), the soonest first ("sam@reachacme.com ·
-// Getting ready", "Ends November 9, 2026"); one past its end unrenewed is ending, then ended.
-// Hidden while the rep has none, or where this Atlas keeps none; a read that fails says so.
+// Settings → Account's Atlas mailboxes: each one Atlas bought for the user, how it stands and when
+// it ends.
 import type { AtlasMailboxState } from "../../../contract/generated";
 import { useAtlasMailboxes } from "../../api/atlas-mailboxes";
 import { fullDateOf } from "../../lib/time";
 import { Button } from "../../components/ui/button";
 import { CARD, Group } from "./settings-parts";
 
-/** How each mailbox stands, in the rep's words. */
 const STATE_WORDS: Readonly<Record<AtlasMailboxState, string>> = {
   ordered: "Getting ready",
   ready: "Ready to send",

@@ -1,7 +1,5 @@
-// A document open (old Atlas apps/desktop/src/renderer/views/atlas/DocumentsReader.tsx; old Atlas
-// ADR-1858, ADR-1904, ADR-2008): its sections in its writer's words and order, an index beside
-// them (the section in view in full ink, none when it all fits on one screen), Earlier and Later
-// among documents of its kind, and a write-up's brief.
+// A document open: its sections in its writer's words and order, an index beside them, and
+// Earlier and Later among documents of its kind.
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type {
   DocFile,
@@ -26,7 +24,6 @@ import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
 import { useSources } from "../../api/sources";
 import { docIcon, headingOf, topLine } from "./documents-words";
 
-/** A brief's sections, each with its one mark. */
 const GLYPH: Record<string, IconName> = {
   lead: "target",
   first_move: "flag",
@@ -45,11 +42,9 @@ export function DocumentReader({
   onOpenMeeting,
 }: {
   open: OpenDocument;
-  /** Earlier or Later among documents of its kind, in place of this one. */
   onStep: (id: string) => void;
   onOpenDocument: (id: string) => void;
   onOpenFile: (file: DocFile) => void;
-  /** Its meeting's page, or its entry on the Calendar for a brief that was no meeting. */
   onOpenMeeting: (meetingId: string, notAMeeting: boolean) => void;
 }) {
   const titleId = useId();
@@ -64,7 +59,6 @@ export function DocumentReader({
       block: "start",
     });
   return (
-    // A reading page (R135): focus rests on what scrolls it, and the arrows scroll the text.
     <article aria-labelledby={titleId} data-reading="">
       <div className="mb-5 flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-faint text-ink-3">
@@ -120,7 +114,6 @@ export function DocumentReader({
             sections.length >= 4 ? "grid-cols-[max-content_minmax(0,1fr)]" : "grid-cols-1",
           )}
         >
-          {/* A short document needs no contents: four sections or more get the list. */}
           <nav
             aria-label="Sections"
             className={cn(
@@ -154,15 +147,11 @@ export function DocumentReader({
           </div>
         </div>
       )}
-      {/* Last, folded: what Atlas read for it (live 2026-10-22 the list sat over the brief). */}
       {!!doc.sources?.records.length && <Sources records={doc.sources.records} />}
     </article>
   );
 }
 
-/** What Atlas read for a brief or document, folded under its arrow until the user opens it, each
- * record with Open it where it opens, or why not. Last on every brief: morning, before a meeting
- * and after one. */
 export function Sources({
   records,
   label = "What Atlas read",
@@ -270,7 +259,6 @@ export function SectionWords({
   onOpenFile: (file: DocFile) => void;
 }) {
   const glyph = GLYPH[section.key];
-  // A section without a label (an engine brief is one section of its own Markdown) draws none.
   const label = section.label ? <h3 className="label m-0">{section.label}</h3> : null;
   return (
     <section
@@ -310,8 +298,6 @@ export function SectionWords({
   );
 }
 
-/** A section's files, each a row: a picture opens large over the page, with ‹ › to the section's
- * other pictures; any other file where `onOpenFile` takes it. */
 function SectionFiles({
   files,
   onOpenFile,
@@ -353,8 +339,6 @@ function SectionFiles({
   );
 }
 
-/** The section in view, for the index's full-ink row: none while the whole document fits on one
- * screen, since one lit row would read as "only this part is showing". */
 function useSectionInView(
   body: RefObject<HTMLDivElement | null>,
   sections: readonly ReaderSection[],
@@ -390,8 +374,6 @@ function useSectionInView(
   return fits ? null : inView;
 }
 
-/** A document that is a file Atlas made: its keys (Download, and Open the chat for a chat's) and its
- * preview, as the side pane draws them. A routine's report opens its routine instead, above. */
 function DocumentFile({
   id,
   fromRoutine,

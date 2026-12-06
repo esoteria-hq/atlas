@@ -38,11 +38,8 @@ class HostedPreset(BaseModel):
     # On until an admin switches it off (`hosted_mcp: disabled:`), as Granola is
     # (docs/adr/2026-11-09-granola-starts-on.md); any other waits for `hosted_mcp: enabled:`.
     starts_on: bool = False
-    # The tools listing the meetings the user has notes of in this app, first choice first,
-    # which a write-up of a meeting Atlas didn't record is started from (`api.meeting_notes`);
-    # none for other apps. Granola's are both its names: `search_meetings`, which another
-    # client's live check found in place of `list_meetings` on 2026-11-05, and `list_meetings`, as
-    # Granola's own MCP page still names it (docs/adr/2026-11-09-granola-starts-on.md).
+    # The tools listing the meetings the user has notes of in this app, first choice first;
+    # Granola's are both its names (docs/adr/2026-11-09-granola-starts-on.md).
     meeting_notes: tuple[NotesListing, ...] = ()
 
     @property

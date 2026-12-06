@@ -1,5 +1,5 @@
-"""Canvases as the side pane shows them (.scratch/files-and-documents/issues/16), with the values
-of their live sources and the pictures they hold (.scratch/live-pages/issues/01 and 03)."""
+"""Canvases as the side pane shows them, with the values of their live sources and the pictures
+they hold."""
 
 from typing import Literal
 

@@ -1,7 +1,5 @@
-// ⌘K (old Atlas apps/desktop/src/renderer/paper/shell/Palette.tsx): one box over the page to go to
-// any page, find a session by its title or by words said in it, or ask Atlas what was typed, in a
-// new session. Up and Down move the highlight, which follows its row as results arrive; Enter in
-// the field picks; Escape closes. However it closes, the session search is cleared.
+// ⌘K: one box over the page to go to any page, find a session, or ask Atlas in a new one.
+// Ported from old Atlas apps/desktop/src/renderer/paper/shell/Palette.tsx.
 import { useStore } from "@nanostores/react";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { Icon } from "../../components/icon";
@@ -24,7 +22,6 @@ export function Palette({
 }: {
   open: boolean;
   onClose: () => void;
-  /** The rail beside the page: the box centres over the page, never across the rail. */
   railWidth: number;
 }) {
   return (
@@ -137,16 +134,10 @@ function PaletteBox({ onClose, railWidth }: { onClose: () => void; railWidth: nu
   );
 }
 
-/** The ranked rows for what was typed, then the sessions holding the words as the engine's search
- * found them. */
 function useHits(typed: string): PaletteRow[] {
   const rows = usePaletteRows(typed);
-  // Make's pieces are searched by name and what was asked already (app/make/palette.ts).
   const made = useMadeRows(typed);
   const found = useStore(useChatStores().sessions.$sessions).found;
-  // What waits for the rep's yes leads the empty box (round 8 sweep: four waited and ⌘K never said).
-  // It stands in for the page's own row rather than beside it: one row per key, so one id, and the
-  // highlight's row is the only one a listbox says is selected.
   const waiting = useNeedingCount();
   const counted: PaletteRow[] =
     !typed.trim() && waiting > 0

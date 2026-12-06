@@ -1,6 +1,5 @@
-"""Forget and Forget everything cover LESSONS.md (.scratch/proactivity-lessons/spec.md, LESSONS.md):
-the file, its change log and its copies lose the forgotten words, and Forget everything empties
-them."""
+"""Forget and Forget everything cover LESSONS.md: the file, its change log and its copies lose the
+forgotten words."""
 
 from datetime import UTC, date, datetime
 

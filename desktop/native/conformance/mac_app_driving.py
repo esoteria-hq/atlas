@@ -78,7 +78,6 @@ class Report:
 
 
 def brief(value: Any) -> Any:
-    """The reply as printed: long strings cut short, long lists counted."""
     if isinstance(value, dict):
         return {key: brief(item) for key, item in cast(dict[str, Any], value).items()}
     if isinstance(value, list):
@@ -90,7 +89,6 @@ def brief(value: Any) -> Any:
 
 
 def is_app(value: Any) -> bool:
-    """An app as app-list and app-resolve give it."""
     if not isinstance(value, dict):
         return False
     fields = cast(dict[str, Any], value)
@@ -103,7 +101,6 @@ def is_app(value: Any) -> bool:
 
 
 def jpeg_size(data: bytes) -> tuple[int, int] | None:
-    """Width and height from a JPEG's start-of-frame marker."""
     index = 2
     while index + 9 < len(data) and data[index] == 0xFF:
         marker = data[index + 1]
@@ -265,7 +262,6 @@ class fixture:
 
 
 def find(state: dict[str, Any], role: str, **fields: Any) -> Element:
-    """The first element of `role` whose fields match; empty when there's none."""
     for element in state.get("elements", []):
         if element.get("role") == role and all(element.get(k) == v for k, v in fields.items()):
             return element

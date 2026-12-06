@@ -1,8 +1,4 @@
-// Coming up on Routines (the approved design, 2026-12-06): what Atlas says runs in the next seven
-// days (`routine.upcoming`), by the user's day: their routines, each morning brief and each
-// pre-meeting brief by its meeting, each day and time on the clock of the user's time zone, which
-// Atlas's days are, not this computer's. A calendar Atlas couldn't read is said in a quiet line, so
-// a week without briefs is never shown as a week with no meetings.
+// Coming up on Routines: what Atlas says runs in the user's next seven days, by their day.
 import { useId } from "react";
 import type { Upcoming } from "../../api/routines";
 import { clockIn, dayKeyIn } from "../../lib/time";
@@ -11,8 +7,6 @@ import { PAGE_WORDS, dayHeading, runsCounted } from "./routine-words";
 const CALENDAR_UNREAD = "Atlas couldn't read your calendar, so no meeting briefs are listed.";
 const UNREAD = "Atlas couldn't read what's coming up.";
 
-/** The runs to come, a line each, under their day; nothing when none comes and nothing needs
- * saying. */
 export function ComingUp({
   upcoming,
   failed,
@@ -25,7 +19,6 @@ export function ComingUp({
   const heading = useId();
   const zone = upcoming?.timezone;
   const today = dayKeyIn(now, zone);
-  // A run whose time has passed since Atlas listed it has gone.
   const days = (upcoming?.days ?? [])
     .map((day) => ({ ...day, runs: day.runs.filter((run) => new Date(run.at) >= now) }))
     .filter((day) => day.runs.length > 0);

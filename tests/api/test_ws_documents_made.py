@@ -1,7 +1,4 @@
-"""Native creation returns real downloadable files without cloud execution: a PDF, a web page for
-the preview, Word and slide files that can be edited; a written document says it was checked, its
-checks and Office preview are kept, a Stop discards one in progress, and a worker that fails
-publishes nothing."""
+"""Native creation returns real downloadable files without cloud execution."""
 
 import asyncio
 import base64
@@ -16,8 +13,7 @@ from tests.api.tool_runs import run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -64,8 +60,6 @@ def test_dashboard_web_page_is_kept_for_the_preview_beside_the_chat(
 def test_a_written_document_says_it_was_checked_so_atlas_does_not_check_it_again(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Told only "Saved ... for download.", Atlas ran CheckDocument on each file it had just
-    # written, drawing and looking at its pages again (issues/49-document-check-twice.md).
     word = run_tool(
         fake_openai,
         rpc,

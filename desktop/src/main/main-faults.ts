@@ -1,8 +1,5 @@
-// Faults nothing in main caught: a throw in a timer or socket callback, a promise nobody waits on.
-// Each goes to the desktop's log with its stack (and so, as an error line, to Compose's error
-// beats), and Atlas keeps running. Without a listener, Electron shows an error dialog the user can
-// do nothing with, and the log never hears of it. Keeping on is no worse than Electron's own
-// default, which also keeps running after its dialog; what failed is in the log to fix.
+// Faults nothing in main caught go to the desktop's log, and Atlas keeps running: without a
+// listener Electron shows an error dialog the user can do nothing with.
 import { inspect } from "node:util";
 
 interface FaultSource {

@@ -42,13 +42,11 @@ import { TaskDetails } from "./TaskDetails";
 import { STOP_BRINGING, useCardAttention } from "./use-card-attention";
 import { useCardRequest } from "./use-card-request";
 
-/** `bare`: the card's body alone, no frame, top line or heading, for a row that opens in place
- * and already says those (Home's Today's output). */
+/** `bare`: the card's body alone, no frame, top line or heading (Home's Today's output). */
 export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?: boolean }) {
   useEffect(() => displayExecution(work.id), [work.id]);
   const attention = useCardAttention(work);
   const [asking, setAsking] = useState(false);
-  // The question just sent, shown until the card's next read carries its follow-up.
   const [sent, setSent] = useState<{ text: string; taskId: string } | null>(null);
   const followups = work.followups ?? [];
   if (sent && followups.some((task) => task.id === sent.taskId)) setSent(null);
@@ -58,7 +56,6 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
   const tag = <WorkCategoryTag work={work} />;
   const body = (
     <>
-      {/* Where its figure comes from, first under its Details (R131). */}
       <FigureSource of={workMoney(work)} />
       {words && <Markdown text={withoutMedia(words)} />}
       {work.your_move && <CardYourMove>{work.your_move}</CardYourMove>}
@@ -85,9 +82,6 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
           }}
         />
       )}
-      {/* Three word keys, then More (R4, R86): Stop bringing these, on Atlas's own work, waits
-          behind More, first on the right; Not now and Dismiss, its Open item's tracking while there
-          is one, and Ask Atlas, the result's own next step, rightmost and alone in black. */}
       <CardFoot>
         <CardMore
           items={
@@ -102,7 +96,6 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
         <Button size="sm" variant="decline" disabled={attention.busy} onClick={attention.dismiss}>
           Dismiss
         </Button>
-        {/* Its Open item's tracking as it stands: none once the item closed. */}
         {work.tracking === "active" && (
           <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.pause}>
             Pause
@@ -141,9 +134,6 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
   );
 }
 
-/** The files the work's words link, else every file it made, each a file card: a picture opens
- * large where the card is, with ‹ › to the card's other pictures; any other file on What Atlas
- * did. */
 function WorkFiles({ work }: { work: ExecutionCard }) {
   const nav = useNavigator();
   const sources = useSources();
@@ -177,9 +167,6 @@ function WorkFiles({ work }: { work: ExecutionCard }) {
   );
 }
 
-/** What the result rests on and what the rep told Atlas for it, folded away behind the same
- * open marker as Task details: live 2026-10-20 an unmarked "Why" over the card's Answer line read
- * as a heading with nothing under it. */
 function Why({ work }: { work: ExecutionCard }) {
   const evidence = work.evidence ?? [];
   const answers = work.answers ?? [];
@@ -206,13 +193,8 @@ function Why({ work }: { work: ExecutionCard }) {
   );
 }
 
-/** A question's follow-up still going: Atlas is answering it. */
 const ANSWERING = new Set(["ready", "running"]);
 
-/** What the user asked Atlas about this result, and its answers; `sent`, a question just asked
- * that the card's next read will carry, shows as the user's meanwhile. The list carries only the
- * newest exchange; the earlier messages show once read, and until then a line says they're
- * coming. */
 function Discussion({ work, sent }: { work: ExecutionCard; sent: string | null }) {
   const discussion = useDiscussion(work);
   const stored = discussion.messages.filter(
@@ -249,7 +231,6 @@ function Discussion({ work, sent }: { work: ExecutionCard; sent: string | null }
   );
 }
 
-/** Asking Atlas about the result: a separate follow-up of its own (`execution.ask`). */
 function AskAbout({
   work,
   onAsked,

@@ -1,8 +1,4 @@
-"""Forget everything over /ws leaves nothing of what an outside email's Wake-up did: the user
-never sees that session, yet its messages, steps, notes and frozen prompt held the heard line,
-the Rolodex note's words and a copy of USER.md. A brief Atlas wrote is kept, but its frozen
-prompt no longer holds the memory it was written with (.scratch/atlas-memory/spec.md, Remove and
-Forget; issue 16)."""
+"""Forget everything over /ws leaves nothing of what an outside email's Wake-up did."""
 
 import time
 from contextlib import closing
@@ -26,8 +22,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.google_data import Mail
 from tests.waits import HANG_GUARD
 
-# What the user told Atlas, what Dana's email said about the user and what Acme Legal's said
-# about Sam.
 ABOUT_THE_USER = "Lives in Pune since Sep 2026"
 PROMOTED = "Promoted to VP of Sales."
 CONGRATS = "Congrats on being promoted to VP of Sales!"
@@ -47,7 +41,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _a_brief(rpc: Rpc, model: FakeOpenAI) -> str:
-    """A morning brief the user asked for, written while USER.md held the line."""
     config.save_rep_timezone("Asia/Kolkata")
     model.reply("# Morning brief\nCall Priya first.")
     rpc.call("brief.generate", {"kind": "morning"})
@@ -63,8 +56,6 @@ def _a_brief(rpc: Rpc, model: FakeOpenAI) -> str:
 def _wake_up_hears_and_notes(
     rpc: Rpc, browser: TestClient, google: FakeGoogle, model: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """An outside email wakes Atlas; its run saves a heard line about the user and leaves a
-    Rolodex note about Sam."""
     google.mailbox("rep@acme.com").add(
         Mail(
             "promotion",
@@ -104,7 +95,6 @@ def test_forget_everything_leaves_no_word_a_wake_up_saw_or_saved_in_any_table(
             words: rows_holding(database, words)
             for words in (ABOUT_THE_USER, PROMOTED, CONGRATS, SAM)
         }
-    # The Wake-up's session held all four, the brief's frozen prompt the user's line.
     assert all(before.values()), before
 
     rpc.call("rep.forget")
@@ -115,7 +105,6 @@ def test_forget_everything_leaves_no_word_a_wake_up_saw_or_saved_in_any_table(
             for words in (ABOUT_THE_USER, PROMOTED, CONGRATS, SAM)
         }
     assert after == {ABOUT_THE_USER: {}, PROMOTED: {}, CONGRATS: {}, SAM: {}}
-    # The brief is kept.
     body = rpc.call("document.get", {"id": brief})["document"]["body"]
     assert body == "# Morning brief\nCall Priya first."
 

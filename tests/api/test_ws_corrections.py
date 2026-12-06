@@ -15,8 +15,7 @@ from tests.api.test_ws_compression import SUMMARY, long_session
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, task_note
 from tests.fakes.side_calls import is_compression_call
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -31,7 +30,6 @@ def _history(rpc: Rpc, session_id: str) -> list[Json]:
 
 
 def _said(item: Json) -> tuple[str, str]:
-    """An input item as (who, what): a message's role and text, or a call or its output."""
     match item:
         case {"type": "message", "role": str() as role, "content": str() as content}:
             return role, content
@@ -58,7 +56,6 @@ def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
     events = rpc.events_until_complete()
 
     correction = answer["message_id"]
-    # The call going finished first: nothing was cut short.
     assert answer == {"status": "steered", "message_id": correction}
     assert [(event["type"], event["payload"]) for event in events] == [
         ("message.delta", {"text": "in March."}),
@@ -72,7 +69,6 @@ def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
                 "error": None,
                 "reason": None,
                 "held": False,
-                # Both calls ran in full: the one the correction waited for, then its answer.
                 "usage": {key: value * 2 for key, value in FAKE_USAGE.items()},
                 "acted": False,
                 "checked_in": False,
@@ -112,7 +108,7 @@ def test_a_reply_that_fails_after_a_correction_is_not_shown_as_stopped(
     session_id = rpc.call("session.create")["session_id"]
     rpc.call("prompt.submit", {"session_id": session_id, "text": "How are my deals?"})
     hold.wait_reached()
-    rpc.event()  # the first words
+    rpc.event()
 
     correct_while_held(rpc, session_id, "Globex first", hold, handed)
     events = rpc.events_until_complete()
@@ -166,7 +162,6 @@ def test_a_correction_after_a_tool_ran_follows_its_result_as_a_plain_user_messag
 def test_a_correction_cuts_short_a_model_call_stuck_without_a_word_then_the_run_answers_it(
     fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A step stuck on an unresponsive model ends for a new message.
     monkeypatch.setattr(control, "STUCK_SECONDS", 0.3)
     stuck = Hold()
     fake_openai.reply("Acme renews ", stuck, "in March.")
@@ -176,7 +171,6 @@ def test_a_correction_cuts_short_a_model_call_stuck_without_a_word_then_the_run_
     stuck.wait_reached()
     assert rpc.event()["payload"] == {"text": "Acme renews "}
 
-    # Never released: the call stays stuck, and the message cuts it short.
     answer = rpc.call("prompt.submit", {"session_id": session_id, "text": "Globex first"})
     events = rpc.events_until_complete()
     stuck.release()
@@ -202,7 +196,6 @@ def test_a_correction_cuts_short_a_model_call_stuck_without_a_word_then_the_run_
 
 
 def _compressing(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Hold]:
-    """A long session whose next run is held compressing it before its model call."""
     session_id = long_session(fake_openai, rpc)
     summarizing = Hold()
     fake_openai.reply(summarizing, SUMMARY, when=is_compression_call)
@@ -219,7 +212,6 @@ def test_a_correction_during_a_compression_waits_for_it_then_goes_to_the_model(
     fake_openai.reply("Globex is stalled; Initech closes Friday.")
 
     sent = rpc.send("prompt.submit", {"session_id": session_id, "text": "And Initech too"})
-    # The socket keeps answering while the correction waits.
     assert rpc.call("ping") == {}
     summarizing.release()
     answer = rpc.answer(sent)
@@ -382,15 +374,13 @@ def test_another_computer_sees_the_correction_live_in_its_snapshot_and_in_replay
 
 
 def _corrected_session(fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed) -> tuple[str, int]:
-    """A session whose first reply took a correction mid-reply; returns it and the first
-    message's id."""
     hold = Hold()
     fake_openai.reply("Acme renews ", hold, "in March.")
     fake_openai.reply("Globex stalled in legal.")
     session_id = rpc.call("session.create")["session_id"]
     asked = rpc.call("prompt.submit", {"session_id": session_id, "text": "How are my deals?"})
     hold.wait_reached()
-    rpc.event()  # the first words
+    rpc.event()
     correct_while_held(rpc, session_id, "Globex first", hold, handed)
     rpc.events_until_complete()
     return session_id, asked["message_id"]

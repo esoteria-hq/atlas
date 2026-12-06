@@ -1,6 +1,4 @@
-// Coming up on Routines and the summary line's "next is": what Atlas says runs in the user's next
-// seven days (`routine.upcoming`), by day, Atlas's own included and each pre-meeting brief named by
-// its meeting; and a calendar Atlas couldn't read said quietly rather than a week with no briefs.
+// Coming up on Routines and the summary line's "next is".
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Upcoming } from "../../src/renderer/api/routines";
@@ -15,8 +13,6 @@ afterEach(() => vi.useRealTimers());
 
 const run = (key: string, name: string, at: string) => ({ key, name, at });
 
-/** Friday 9:30 am: Saturday's brief before the Acme renewal, Monday's market read and morning
- * brief, and Tuesday's brief before the team sync. */
 const WEEK: Upcoming = {
   days: [
     { date: "2026-10-10", runs: [run("pre acme", "Brief: Acme renewal", at(10, 14, 30))] },

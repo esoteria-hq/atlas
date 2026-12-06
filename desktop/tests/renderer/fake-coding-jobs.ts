@@ -1,10 +1,4 @@
-// The fake engine's coding jobs, as atlas/api/coding_job_cards.py carries them out: every chat's
-// jobs, oldest first (`FakeAskedCards` keeps them and sends each change as `coding_job.card`). A
-// run's CodingAgent launch starts a job (`launch`), and the job moves on (`move`: working, or how it
-// ended, with its branch, change counts, pull request and files). Stop on the card stops a job still
-// under way (every Stop kept in `stopped`), or is refused with the engine's words (`stopRefusal`);
-// a job that ended answers as it stands. Its Open reads its work (`coding_job.work`): what the job
-// said and did so far (`said`), its summary and commits, and why its steps can't be read, if so.
+// The fake engine's coding jobs, as atlas/api/coding_job_cards.py carries them out.
 import {
   type CodingJobCard,
   type CodingJobEntry,

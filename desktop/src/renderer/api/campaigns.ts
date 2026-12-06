@@ -1,5 +1,4 @@
-// The user's campaigns as Sales lists them (FIX-SPEC-R6 S7): `campaign.list {}`, kept by the page
-// copy and read again when the window comes back to the front.
+// The user's campaigns as Sales lists them, kept by the page copy.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { CampaignView } from "../../contract/generated";
 import { useEngine } from "./engine-context";
@@ -25,6 +24,6 @@ export function useCampaigns() {
 export const finished = (campaign: Pick<CampaignView, "status">) =>
   /done|stopped|cancel|complete/.test(campaign.status);
 
-/** Under way (R163): started and not finished. A campaign still a draft has not started. */
+/** Under way: started and not finished; a campaign still a draft has not started. */
 export const underWay = (campaign: Pick<CampaignView, "status">) =>
   !finished(campaign) && campaign.status !== "draft";

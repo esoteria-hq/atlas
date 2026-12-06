@@ -1,7 +1,4 @@
-// N4 (FIX-SPEC-R5 R10): on a window under 840 px tall, Home's Stopping Atlas is
-// rows only, each one line, opening in place by a click, by Return or by saying "Show me", which
-// the section's label line prints; from 840 px the first one is its card and "Show me" is not
-// registered.
+// On a window under 840 px tall, Home's Stopping Atlas is rows only, each one line.
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useShortWindow } from "../../src/renderer/lib/use-window-height";
@@ -18,7 +15,6 @@ const EMAIL = (() => {
   return email;
 })();
 
-/** A window `height` px tall, as `matchMedia` answers for it; `change` re-answers its listeners. */
 function windowOf(height: number) {
   const listeners = new Set<() => void>();
   const state = { height };
@@ -40,7 +36,6 @@ function windowOf(height: number) {
   };
 }
 
-/** Cards that failed with nothing gone, three unless told: each stops Atlas, so Home shows them. */
 function stuckCards(engine: FakeEngine, count = 3) {
   for (let i = 0; i < count; i++) {
     const card = {
@@ -82,11 +77,9 @@ describe("Home's Stopping Atlas on a short window", () => {
     const rows = await within(held).findAllByRole("button", { name: /^Email to sam/ });
     expect(rows).toHaveLength(3);
     expect(held.querySelector("[data-card]")).toBeNull();
-    // One line: its title, the rest in its description, and it wears the pause mark.
     expect(rows[0]).toHaveAccessibleDescription(/^Atlas is stopped on this/);
     expect(rows[0]?.querySelector('[data-icon="pause"]')).not.toBeNull();
     expect(rows[0]?.querySelectorAll(".text-meta.leading-\\[18px\\]")).toHaveLength(0);
-    // The label line prints the one thing to say; nothing is lit, and no door line (R41).
     expect(held).toHaveTextContent(/and say\s*“Show me”/);
     expect(document.querySelectorAll(".dotlight")).toHaveLength(0);
     expect(
@@ -96,13 +89,10 @@ describe("Home's Stopping Atlas on a short window", () => {
     await user.click(rows[1] as HTMLElement);
     const open = await within(held).findByRole("region", { name: /^Email to sam1@globex.com/ });
     expect(open.closest("[data-card]")).not.toBeNull();
-    // It opened in its place, between the first row and the third.
     const order = [...held.querySelectorAll("[data-need-row], [data-need]")].map(
       (e) => e.getAttribute("data-need-row") ?? `open:${e.getAttribute("data-need")}`,
     );
     expect(order).toEqual(["card:card-0", "open:card:card-1", "card:card-2"]);
-    // Something is open: "Show me" is no longer offered. A card whose yes failed takes no spoken
-    // verb, so it is lit as an arrival's card is: the ordinary lit card, never open and unlit (W4).
     expect(held).not.toHaveTextContent("Show me");
     await waitFor(() => expect(open.closest(".dotlight")).not.toBeNull());
     expect($arrived.get()).toBe("card-1");
@@ -135,9 +125,6 @@ describe("Home's Stopping Atlas on a short window", () => {
   });
 });
 
-// R73: a resize opens, shuts, remounts and animates nothing on Home. The window's height on
-// arrival decides once whether the list starts shut; at any height it draws three at most, the open
-// card among them (ESO-655).
 describe("a resize after arrival", () => {
   it("leaves a list that arrived short shut, with Show me still offered", async () => {
     const window = windowOf(720);
@@ -198,7 +185,6 @@ describe("a resize after arrival", () => {
   it("keeps the words typed in an open card's field", async () => {
     const window = windowOf(900);
     const engine = new FakeEngine();
-    // A draft its own work is paused on: it stops Atlas, so Home shows it open, its fields inputs.
     atlasWork(
       engine,
       "parked",
@@ -229,7 +215,6 @@ describe("a resize after arrival", () => {
   });
 });
 
-// R74: Home prints the keycaps once at every size, from one invitation computed in HomeScreen.
 describe("Home's one invitation", () => {
   const invitation = () =>
     document.querySelector("[data-home-invitation]")?.getAttribute("data-home-invitation");
@@ -247,7 +232,6 @@ describe("Home's one invitation", () => {
     await within(held).findAllByRole("button", { name: /^Email to sam/ });
     expect(invitation()).toBe("show-me");
     const hint = within(held).getByText("and say").closest("p");
-    // No container gate: the hint is drawn whatever the column's width.
     expect(hint?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
     expect(keycapPairs()).toBe(1);
   });
@@ -272,11 +256,8 @@ describe("Home's one invitation", () => {
   });
 });
 
-// R75 (found live): a row opened in place holds the light (R46); opening a Stopping row of Atlas's
-// own work by "Show me" takes it, so the light is one, on the opened card.
 describe("the light after opening a Stopping row", () => {
   it("leaves a row opened in place for the opened work card", async () => {
-    // Nothing left lit or moved by an earlier test's window.
     act(() => {
       $target.set(null);
       $inView.set(null);
@@ -299,15 +280,12 @@ describe("the light after opening a Stopping row", () => {
     const { user } = await openMainWindow({ engine });
     const held = await screen.findByRole("region", { name: "Stopping Atlas" });
     const row = await within(held).findByRole("button", { name: /Slack stopped letting Atlas in/ });
-    // A Finding opened in place holds the light (R46).
     act(() => pickRow("finding:wingtip"));
     expect(onRow()).toBe(true);
-    // The row opens by the same path "Show me" takes (openThis).
     await user.click(row);
     await within(held).findByRole("region", { name: "Slack stopped letting Atlas in" });
     expect(onRow()).toBe(false);
     expect($target.get()).toBe("lost-slack");
-    // One light, on the opened card.
     await waitFor(() => expect(document.querySelectorAll(".dotlight")).toHaveLength(1));
     expect(
       within(held)

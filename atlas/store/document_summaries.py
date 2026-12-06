@@ -1,6 +1,4 @@
-"""The one line Atlas wrote on what a file says when it saved it (WriteDocument, WriteDoc,
-PublishFile's `summary`), kept beside the file for its Documents card
-(.scratch/home-today-output/issues/04). A file saved without one keeps none."""
+"""The one line Atlas wrote on what a file says when it saved it, kept beside the file."""
 
 import sqlite3
 

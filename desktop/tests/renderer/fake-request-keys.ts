@@ -1,12 +1,9 @@
-// The fake engine's request keys (atlas/api/request_keys.py): each request sent under a key is
-// carried out once, the same key sent again answers as it first did, and request.status says
-// whether one landed. The key is taken off the request before the fake's handlers see it. As an
-// engine from before request keys (`takesKeys` false), it refuses a request carrying one and has
-// no request.status. After a restart (`restarted`) it knows how each key ended but not its answer:
-// one done is refused ALREADY_ANSWERED, one cut off midway OUTCOME_UNKNOWN, as the engine does.
-// session.create makes the chat its key names, so its key stays on it and nothing is kept for it
-// (`NAMED_BY_THEIR_KEY` in request_keys.py). Forget everything cut off, or broken, runs again
-// under its key (`RUN_AGAIN_WHEN_UNKNOWN`).
+// The fake engine's request keys (atlas/api/request_keys.py): each request under a key is carried
+// out once.
+// The same key again answers as it first did, and the key is taken off before the fake's handlers
+// see
+// it. After `restarted`, a key that was done is refused ALREADY_ANSWERED and one cut off midway
+// OUTCOME_UNKNOWN; Forget everything cut off runs again under its key (`RUN_AGAIN_WHEN_UNKNOWN`).
 import {
   RPC_ERROR_CODES,
   RUN_AGAIN_WHEN_UNKNOWN,
@@ -26,15 +23,12 @@ const RUNS_AGAIN: ReadonlySet<RpcMethod> = new Set(RUN_AGAIN_WHEN_UNKNOWN);
 
 export class FakeRequestKeys {
   private readonly first = new Map<string, First>();
-  /** Keys accepted and not yet answered. */
   private readonly going = new Set<string>();
-  /** How each key accepted before the last restart ended; its answer is gone. */
   private readonly before = new Map<string, Outcome>();
   /** Each request key the desktop sent, in order, a repeat included. */
   readonly sent: { method: string; key: string }[] = [];
   /** False: the engine is one from before request keys. */
   takesKeys = true;
-  /** The chat each key named, as the engine derives it: the same after a restart. */
   private readonly chats = new Map<string, string>();
 
   /** The chat `session.create` makes under `key`: the one it named before, else `made()`. */

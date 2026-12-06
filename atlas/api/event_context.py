@@ -100,7 +100,6 @@ def _name_paused_outcomes(using: Using, task: tasks.Task) -> None:
 
 async def _refresh(agent: Agent, using: Using, task: tasks.Task, devices: Devices | None) -> bool:
     review_sources.snapshot(using.database, task.id)
-    # The change that started the work; changes that joined a routine's run later are only listed.
     row = using.database.execute(
         "SELECT source,connection_id,resource,version,occurred_at,context_json,origin_kind "
         "FROM proactive_observations o WHERE task_id=? ORDER BY EXISTS(SELECT 1 FROM "
@@ -121,8 +120,6 @@ async def _refresh(agent: Agent, using: Using, task: tasks.Task, devices: Device
         tasks.finish(using.database, task, "ready", now=using.clock().timestamp())
         return False
     if not current:
-        # A newer version of the item is its own work, or what admitted it no longer holds: this
-        # one gave nothing up the user saw.
         why = (
             source_authority.refused(using.database, observation)
             if family.current is source_authority.admitted
@@ -201,11 +198,6 @@ type _Check = Callable[[sqlite3.Connection, observations.Observation], bool]
 
 @dataclass(frozen=True)
 class _Family:
-    """How one kind of source is rechecked before execution (`current`, what admitted it) and then
-    read again (`reader`, through the fresh-read policy). A signed webhook, whose evidence can't be
-    read again, checks that evidence instead (`check`); a family with neither has nothing to
-    reread."""
-
     reader: fresh_reads.Reader | None = None
     current: _Check = source_authority.admitted
     check: Callable[[Agent, Using, tasks.Task, observations.Observation], bool] | None = None
@@ -255,10 +247,7 @@ _BY_SOURCE: dict[str, _Family] = {
     "device.ready": _Family(current=device_bootstrap.current),
     "atlas.meeting": _PROMISE,
     "atlas.commitment": _PROMISE,
-    # A round's Wake-up reads what the round named itself; it needs only its item still followed.
     "atlas.round": _Family(current=round_wake_ups.followed),
-    # A Next check's Wake-up reads its item's sources itself; it needs only that Next check still
-    # standing on a followed item.
     "atlas.check": _Family(current=next_checks.current),
     "connection.ready": _Family(_CONNECTION),
     "connection.discovery": _Family(_CONNECTION),

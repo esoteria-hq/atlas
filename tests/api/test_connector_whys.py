@@ -1,6 +1,4 @@
-"""Why a connector is worth connecting, on its tile: an app the user has not connected whose
-signed-in site they had in front on their Mac (Glances) on enough different days lately carries
-that, counted by code, beside its fixed line (connector.list's `why`)."""
+"""Why a connector is worth connecting, on its tile."""
 
 import datetime
 from contextlib import closing
@@ -16,7 +14,6 @@ DAY = 86_400.0
 
 
 def had_open(clock: MovableClock, url: str, *days_ago: int, per_day: int = 1) -> None:
-    """Glances of `url` in front on the Mac, `per_day` of them on each of `days_ago`."""
     now = clock.now.timestamp()
     with closing(connect()) as database:
         glances.keep(
@@ -54,7 +51,6 @@ def test_an_app_open_on_too_few_days_has_no_why(rpc: Rpc, clock: MovableClock) -
 def test_an_app_open_on_enough_days_says_on_how_many(rpc: Rpc, clock: MovableClock) -> None:
     had_open(clock, "https://app.mercury.com/dashboard", 1, 4, 9, per_day=2)
     had_open(clock, "https://app.mercury.com/transactions?page=2", 9, 12, 20)
-    # Older than the month counted.
     had_open(clock, "https://app.mercury.com/dashboard", 40, 50)
 
     assert why(rpc, "mercury") == "Open on 5 days in the past month."
