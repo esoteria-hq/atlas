@@ -13,9 +13,8 @@ from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from atlas import config
-from atlas.api import calendar
-from atlas.api.brief_delivery import FIRST_AHEAD, morning_slot, pre_brief_at
-from atlas.api.contracts.meetings import CalendarListParams
+from atlas.api import calendar_ahead
+from atlas.api.brief_delivery import morning_slot, pre_brief_at
 from atlas.api.contracts.routines import (
     RoutineUpcomingParams,
     RoutineUpcomingResult,
@@ -23,7 +22,6 @@ from atlas.api.contracts.routines import (
     UpcomingMeeting,
     UpcomingRun,
 )
-from atlas.connections.reach import Using
 from atlas.proactive.schedules import clock_zone, next_run
 from atlas.store import routine_stuck, routines
 
@@ -33,6 +31,11 @@ if TYPE_CHECKING:
 # The most runs of one routine a day lists: a routine that runs more often is named in the day's
 # `more_of`, so one every few minutes neither buries the day nor takes seconds to list.
 RUNS_A_DAY = 4
+# How long Coming up reuses a listing of the calendar: the page reads it at each visit, each time
+# Atlas says what it shows changed, and as the pointer comes to Routines in the rail.
+CALENDAR_LISTED_FOR_SECONDS = 300.0
+# How long a read waits on that listing before it says the calendar unread, as suggestions wait.
+CALENDAR_WITHIN_SECONDS = 5.0
 
 
 async def upcoming(
@@ -45,7 +48,7 @@ async def upcoming(
     today = now.astimezone(zone).date()
     end = datetime.combine(today + timedelta(days=params.days), time(), zone)
     scheduled, more_of = _scheduled(database, now.timestamp(), end.timestamp(), zone)
-    briefs = await _pre_briefs(Using(database, connection.accounts.providers, clock), now, end)
+    briefs = await _pre_briefs(connection, now, end)
     found = [*scheduled, *_mornings(database, now, end), *(briefs or [])]
     return RoutineUpcomingResult(
         timezone=zone.key, days=_by_day(found, more_of, zone), calendar_unread=briefs is None
@@ -97,20 +100,21 @@ def _mornings(database: sqlite3.Connection, now: datetime, end: datetime) -> Ite
         day += timedelta(days=1)
 
 
-async def _pre_briefs(using: Using, now: datetime, end: datetime) -> list[UpcomingRun] | None:
-    """Each meeting's brief that comes before `end`: read up to a day past it, as a meeting just
-    after it may have its brief the day before. One whose time has come but isn't written yet is
-    being written now. None when the selected calendar couldn't be read."""
-    database = using.database
+async def _pre_briefs(
+    connection: RpcConnection, now: datetime, end: datetime
+) -> list[UpcomingRun] | None:
+    """Each meeting's brief that comes before `end`, from the calendar's listing of the days ahead
+    (`calendar_ahead`), which reaches past it, as a meeting just after it may have its brief the
+    day before. One whose time has come but isn't written yet is being written now. None when the
+    selected calendar couldn't be read, or wasn't by `CALENDAR_WITHIN_SECONDS`."""
+    database = connection.database
     routine = routines.find(database, "brief:pre")
     if routine is None or not routine.enabled or routine.deleted:
         return []
-    listed = await calendar.listing(
-        using,
-        CalendarListParams(start=now, end=end + timedelta(seconds=FIRST_AHEAD)),
-        include_retained=False,
+    listed = await calendar_ahead.ahead(
+        connection, fresh_for=CALENDAR_LISTED_FOR_SECONDS, within=CALENDAR_WITHIN_SECONDS
     )
-    if listed.calendar_problem:
+    if listed is None or listed.calendar_problem:
         return None
     lead = config.brief_pre_lead()
     found: list[UpcomingRun] = []

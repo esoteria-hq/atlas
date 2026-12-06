@@ -1,8 +1,8 @@
 """The selected calendar's coming days, listed for the reads that show what lies ahead: Routines'
-suggestions, whose calendar checks read the meetings a listing keeps. One listing of a calendar
-goes at a time, and every read that wants it waits on that one; a read waits only as long as it
-can spare and leaves the listing going, which keeps what it found when it ends, so a later read
-reuses it. The brief loop lists only two days ahead."""
+suggestions, whose calendar checks read the meetings a listing keeps, and Coming up's pre-meeting
+briefs. One listing of a calendar goes at a time, and every read that wants it waits on that
+one; a read waits only as long as it can spare and leaves the listing going, which keeps what it
+found when it ends, so a later read reuses it. The brief loop lists only two days ahead."""
 
 from __future__ import annotations
 
@@ -14,10 +14,13 @@ from typing import TYPE_CHECKING
 from atlas.api import calendar
 from atlas.api.contracts.meetings import CalendarListParams, CalendarListResult
 from atlas.connections.reach import Using
-from atlas.store.routine_suggestions_calendar import MEETINGS_AHEAD_DAYS
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
+
+# The days a listing covers: Coming up's fourteen at most, a day past them for a meeting whose
+# brief comes the day before, and a day more so a listing an hour old still covers them all.
+DAYS = 16
 
 
 @dataclass(frozen=True)
@@ -36,9 +39,9 @@ _going: dict[str, asyncio.Task[_Listed]] = {}
 async def ahead(
     connection: RpcConnection, *, fresh_for: float, within: float
 ) -> CalendarListResult | None:
-    """The selected calendar's next `MEETINGS_AHEAD_DAYS` days, as a listing that ended less than
-    `fresh_for` seconds ago answered, else as the listing going now, or one begun now, answers
-    within `within` seconds. None when it hasn't answered by then: it goes on, and the next read
+    """The selected calendar's next `DAYS` days, as a listing that ended less than `fresh_for`
+    seconds ago answered, else as the listing going now, or one begun now, answers within
+    `within` seconds. None when it hasn't answered by then: it goes on, and the next read
     finds what it kept. With no calendar selected, a listing that reaches no provider."""
     using = Using(connection.database, connection.accounts.providers, connection.accounts.clock)
     reach = calendar.selected(using, None)
@@ -62,7 +65,7 @@ async def ahead(
 
 def _days(using: Using) -> CalendarListParams:
     now = using.clock()
-    return CalendarListParams(start=now, end=now + timedelta(days=MEETINGS_AHEAD_DAYS))
+    return CalendarListParams(start=now, end=now + timedelta(days=DAYS))
 
 
 async def _list(using: Using, key: str) -> _Listed:

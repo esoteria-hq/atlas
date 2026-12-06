@@ -212,7 +212,7 @@ def test_the_day_before_rule_briefs_a_first_outside_meeting_a_day_ahead_and_the_
 
 
 def test_a_calendar_atlas_cant_read_is_said_and_its_briefs_are_not_guessed(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
     rpc.call("brief.configure", {"morning": False})
     calendar(
@@ -224,6 +224,7 @@ def test_a_calendar_atlas_cant_read_is_said_and_its_briefs_are_not_guessed(
     assert rpc.call("routine.upcoming", {"days": 7})["calendar_unread"] is False
 
     fake_google.revoke_sign_in(USER)
+    clock.now += timedelta(seconds=routine_upcoming.CALENDAR_LISTED_FOR_SECONDS)
     unread = rpc.call("routine.upcoming", {"days": 7})
     rpc.call("brief.configure", {"pre": False})
     briefs_off = rpc.call("routine.upcoming", {"days": 7})
@@ -235,7 +236,7 @@ def test_a_calendar_atlas_cant_read_is_said_and_its_briefs_are_not_guessed(
 def test_a_slow_calendar_is_said_unread_at_the_cap_and_its_one_listing_is_reused(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(routine_upcoming, "CALENDAR_WITHIN_SECONDS", 0.2, raising=False)
+    monkeypatch.setattr(routine_upcoming, "CALENDAR_WITHIN_SECONDS", 0.2)
     rpc.call("brief.configure", {"morning": False})
     calendar(
         rpc,
@@ -246,11 +247,13 @@ def test_a_slow_calendar_is_said_unread_at_the_cap_and_its_one_listing_is_reused
     listed = len(fake_google.calendar_reads(USER))
     slow = Hold()
     fake_google.calendar_list_hold = slow
-    threading.Timer(3.0, slow.release).start()
+    unheld = threading.Timer(3.0, slow.release)
+    unheld.start()
 
     began = time.monotonic()
     waited = rpc.call("routine.upcoming", {"days": 7})
     took = time.monotonic() - began
+    unheld.cancel()
     slow.release()
     until(lambda: not rpc.call("routine.upcoming", {"days": 7})["calendar_unread"])
     again = rpc.call("routine.upcoming", {"days": 7})

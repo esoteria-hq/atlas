@@ -40,8 +40,8 @@ WEEK_LISTED_WITHIN_SECONDS = 5.0
 
 
 async def _list_the_week(connection: RpcConnection) -> None:
-    """Lists the selected calendar's next `MEETINGS_AHEAD_DAYS` days into the meetings Atlas
-    keeps, which the calendar checks read, once an hour however the listing went. A calendar slow
+    """Lists the selected calendar's coming days (`calendar_ahead`) into the meetings Atlas keeps,
+    which the calendar checks read, once an hour however the listing went. A calendar slow
     to answer holds a read at most `WEEK_LISTED_WITHIN_SECONDS`, and its listing ends for the
     next."""
     await calendar_ahead.ahead(
