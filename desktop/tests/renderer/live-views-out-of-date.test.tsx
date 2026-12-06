@@ -4,6 +4,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RpcMethod } from "../../src/contract/generated";
+import { NO_STARTERS } from "../../src/renderer/api/starters";
 import { eventually } from "./eventually";
 import type { Handler } from "./fake-approval-cards-engine";
 import { FakeEngine } from "./fake-engine";
@@ -105,6 +106,26 @@ it("the rail's chats say they may be out of date once their marks' reads keep fa
   expect(within(rail).getByRole("button", { name: /^Acme/ })).toBeInTheDocument();
   back();
   await pass(4_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
+it("a new chat's starters say they may be out of date once their reads keep failing", async () => {
+  const engine = new FakeEngine();
+  engine.starters = { ...structuredClone(NO_STARTERS), preparing: true };
+  const { user } = await openMainWindow({ engine });
+  await user.click(await screen.findByRole("button", { name: "Start a new chat" }));
+  const invite = await screen.findByRole("region", { name: "What should we work on?" });
+  await eventually(() => expect(engine.calls).toContain("starters.today"));
+  const back = failing(engine, "starters.today");
+  await pass(25_000);
+  expect(within(invite).queryByRole("status", { name: "Out of date" })).not.toBeInTheDocument();
+  await pass(10_000);
+  await eventually(() =>
+    expect(within(invite).getByRole("status", { name: "Out of date" })).toBeInTheDocument(),
+  );
+  expect(within(invite).getByText("Or try")).toBeInTheDocument();
+  back();
+  await pass(1_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());
 });
 

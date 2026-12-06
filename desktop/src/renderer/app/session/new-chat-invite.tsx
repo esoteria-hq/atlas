@@ -20,6 +20,7 @@ import {
 import { usePlaceReports } from "../../api/suggestion-reports";
 import { Icon, type IconName } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
+import { OutOfDateNote } from "../../components/out-of-date";
 import { Keycap } from "../../components/ui/keycap";
 import { useComposeKey } from "../../lib/compose-key";
 import { clockOf } from "../../lib/time";
@@ -135,7 +136,7 @@ export function NewChatInvite() {
     .map((need) => ({ title: needWords(need).title }));
   // With the model off, what it wrote gives way to the lines by rule, as Home's door line does
   // (R31).
-  const starters = useStarters();
+  const { starters, outOfDate } = useStarters();
   const modelOff = useModelOff();
   const shown = modelOff ? NO_STARTERS : starters;
   const { fromDay, toTry } = chatStarters(shown, {
@@ -226,6 +227,7 @@ export function NewChatInvite() {
           ))}
         </ul>
       </div>
+      {outOfDate && <OutOfDateNote />}
     </section>
   );
 }
