@@ -93,6 +93,29 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(drawn).toHaveLength(0);
     expect(ticketsAsked(engine)).toEqual([]);
   });
+
+  it("the user closing Atlas's browser's window ends the hand-over as a closed Screen does", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await browsing(engine, "atlas_chrome");
+    await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
+    await user.click(screen.getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(within(sidePane()).getByText(OPEN, { exact: false })).toBeVisible());
+
+    engine.screenHeld.delete(run.sessionId);
+
+    await waitFor(
+      () =>
+        expect(engine.screenControl.at(-1)).toMatchObject({
+          asked: "hand_back",
+          session: run.sessionId,
+        }),
+      { timeout: 8_000 },
+    );
+    expect(engine.requests.find((r) => r.method === "screen.hand_back")?.params).toMatchObject({
+      ending: "closed",
+    });
+    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
+  }, 15_000);
 });
 
 describe("the Screen with the cloud computer", () => {
