@@ -2,6 +2,8 @@
 routine's scheduled runs, each morning brief, and each pre-meeting brief by its meeting, at the time
 the brief loop would write it, grouped by the user's day."""
 
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -10,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas import config
+from atlas.api import routine_upcoming
 from tests.api.google_accounts import connect_google
 from tests.api.loop_passes import brief_passes
 from tests.api.rpc import Rpc, RpcError
@@ -20,6 +23,8 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_calendar import Event
+from tests.fakes.holds import Hold
+from tests.waits import until
 
 type Json = dict[str, Any]
 
@@ -225,6 +230,34 @@ def test_a_calendar_atlas_cant_read_is_said_and_its_briefs_are_not_guessed(
 
     assert (unread["calendar_unread"], runs(unread)) == (True, [])
     assert briefs_off["calendar_unread"] is False, "with pre-meeting briefs off it isn't read"
+
+
+def test_a_slow_calendar_is_said_unread_at_the_cap_and_its_one_listing_is_reused(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routine_upcoming, "CALENDAR_WITHIN_SECONDS", 0.2, raising=False)
+    rpc.call("brief.configure", {"morning": False})
+    calendar(
+        rpc,
+        browser,
+        fake_google,
+        meeting("Acme intro", datetime(2026, 10, 12, 10, 0, tzinfo=UTC), "priya@acme.com"),
+    )
+    listed = len(fake_google.calendar_reads(USER))
+    slow = Hold()
+    fake_google.calendar_list_hold = slow
+    threading.Timer(3.0, slow.release).start()
+
+    began = time.monotonic()
+    waited = rpc.call("routine.upcoming", {"days": 7})
+    took = time.monotonic() - began
+    slow.release()
+    until(lambda: not rpc.call("routine.upcoming", {"days": 7})["calendar_unread"])
+    again = rpc.call("routine.upcoming", {"days": 7})
+
+    assert (waited["calendar_unread"], runs(waited), took < 2) == (True, [], True)
+    assert runs(again) == [("2026-10-11", at(11, 10), "Pre-meeting brief", "Acme intro")]
+    assert len(fake_google.calendar_reads(USER)) - listed == 1, "one listing, reused"
 
 
 @pytest.mark.parametrize("days", [0, 15])
