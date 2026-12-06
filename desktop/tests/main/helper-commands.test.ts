@@ -180,6 +180,24 @@ describe("the helper's commands", () => {
     child.reply({ ok: false, error: "unknown_command" });
   });
 
+  it("asks the helper whether a screen reader runs, no on any refusal", async () => {
+    const { helper: commands, child } = helper();
+    const on = commands.screenReader();
+    child.reply({ ok: true, on: true });
+    await expect(on).resolves.toBe(true);
+    const off = commands.screenReader();
+    child.reply({ ok: true, on: false });
+    await expect(off).resolves.toBe(false);
+    const unknown = commands.screenReader();
+    child.reply({ ok: false, error: "unknown_command" });
+    await expect(unknown).resolves.toBe(false);
+    expect(child.requests).toEqual([
+      { cmd: "screen-reader" },
+      { cmd: "screen-reader" },
+      { cmd: "screen-reader" },
+    ]);
+  });
+
   it("places a key's time on main's clock by the shortest of three clock round trips", async () => {
     const child = new FakeHelperChild();
     const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });

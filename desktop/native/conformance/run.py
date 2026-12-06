@@ -269,6 +269,18 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
         ("windows",),
     ),
     (
+        "screen-reader reports on or off",
+        '{"cmd": "screen-reader"}',
+        lambda r: r.get("ok") is True and isinstance(r.get("on"), bool),
+        ("windows",),
+    ),
+    (
+        "screen-reader is not built on a Mac",
+        '{"cmd": "screen-reader"}',
+        lambda r: r == {"ok": False, "error": "unknown_command"},
+        MAC,
+    ),
+    (
         "secure-input reports on or off",
         '{"cmd": "secure-input"}',
         lambda r: r.get("ok") is True and isinstance(r.get("enabled"), bool),
