@@ -1,6 +1,7 @@
 """check_changes fails a change to a prompt's words that leaves the prompt's sources file
 (`atlas/harness/*_prompt_sources.md`, which names its modules on its `Prompt modules:` line)
-untouched, and lets through one that records it, and a change to a prompt module's code alone."""
+untouched, and lets through one that records it, a change to a prompt module's code alone, and
+one to its docstrings or comments."""
 
 from pathlib import Path
 
