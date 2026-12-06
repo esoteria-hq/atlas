@@ -423,6 +423,40 @@ describe("a meeting's page", () => {
     expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
   });
 
+  it("a meeting on screen that can't be read again stays, with Try again as one line", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    let reads = 0;
+    let reachable = true;
+    const meeting = async (id: string) => {
+      reads += 1;
+      if (!reachable) throw new Error("Atlas can't be reached");
+      return (await meetings.sources.meeting?.(id)) ?? null;
+    };
+    const { user } = await openAcme(meetings, { meeting, createMeeting: async () => null });
+    reachable = false;
+    await railTo(user, "Calendar");
+    await toAcme(user);
+    const failed = (await screen.findByText(/Atlas couldn.t refresh this meeting/)).closest("p");
+    if (!failed) throw new Error("The failure has no line of its own");
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+    const before = reads;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(reads).toBe(before);
+
+    reachable = true;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText(/Atlas couldn.t refresh/)).toBeNull());
+    expect(reads).toBe(before + 1);
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+  });
+
   it("says the holes in the recording, and folds what the check took out", async () => {
     const meetings = acmeWith({
       endedBy: "schedule",
