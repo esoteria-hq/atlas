@@ -4,10 +4,10 @@
 // into an administrator's window, which drops them silently; `paste` sends Ctrl+V. Either refuses
 // with `elevated_window` there, so the text stays on the clipboard.
 //
-// An edit or rich edit control in focus takes the text at its selection in one message, as
-// `app-type` writes into an edit control: Windows 11 Notepad's rich edit turns a fast run of Unicode
-// key events after a space into one character repeated ("The sssss"). Other fields get key events.
-using System.Diagnostics;
+// A rich edit control in focus (Notepad's included) takes the text at its selection in one
+// message: Windows 11 Notepad's rich edit turns a fast run of Unicode key events after a space into
+// one character repeated ("The sssss"). Every other field, a classic edit included, gets key events,
+// which keep the app's own rules: a numbers-only box takes only the digits.
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
@@ -15,7 +15,9 @@ internal static class Typing
 {
     // Typing more Unicode events than this is slow enough to feel broken: paste instead.
     private const int MaxTypedChars = 4_000;
-    private const uint ReplyMs = 500;
+    private const int ReplyMs = 500;
+    // A send that never gives up; 0xFFFFFFFF answered at once, timed out, on Windows 11.
+    private const uint NoGivingUpMs = int.MaxValue;
 
     public static JsonObject Insert(string text)
     {
@@ -27,7 +29,7 @@ internal static class Typing
             case "none": return Failure("no_focused_field");
             case "not_editable": return Failure("not_insertable");
         }
-        var inserted = FocusedTextControl() is { } control ? ReplaceSelection(control, text) : TypeUnicode(text);
+        var inserted = FocusedRichEdit() is { } control ? ReplaceSelection(control, text) : TypeUnicode(text);
         return inserted ? new JsonObject { ["ok"] = true } : Failure("not_confirmed");
     }
 
@@ -45,41 +47,33 @@ internal static class Typing
         Win32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32.INPUT>());
     }
 
-    /// The foreground thread's focused control when it is one that takes EM_REPLACESEL: "Edit",
-    /// "RichEdit20W", "RICHEDIT50W", Notepad's "RichEditD2DPT", and Windows Forms'
-    /// "WindowsForms10.EDIT.app.0.1" and "WindowsForms10.RichEdit20W.app.0.1".
-    private static IntPtr? FocusedTextControl()
+    /// The foreground thread's focused control when it is a rich edit: "RichEdit20W", "RICHEDIT50W",
+    /// Notepad's "RichEditD2DPT" and Windows Forms' "WindowsForms10.RichEdit20W.app.0.1". Not a
+    /// classic edit: EM_REPLACESEL there skips its numbers-only style and the app's own key filter.
+    private static IntPtr? FocusedRichEdit()
     {
         var thread = Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out _);
         var info = new AppWin32.GUITHREADINFO { cbSize = Marshal.SizeOf<AppWin32.GUITHREADINFO>() };
         if (thread == 0 || !AppWin32.GetGUIThreadInfo(thread, ref info) || info.hwndFocus == IntPtr.Zero) return null;
         var kind = AppWin32.ClassOf(info.hwndFocus);
-        var named = kind.Equals("Edit", StringComparison.OrdinalIgnoreCase)
-            || kind.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase)
-            || kind.StartsWith("WindowsForms10.EDIT.", StringComparison.OrdinalIgnoreCase)
+        var rich = kind.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase)
             || kind.StartsWith("WindowsForms10.RichEdit", StringComparison.OrdinalIgnoreCase);
-        return named ? info.hwndFocus : null;
+        return rich ? info.hwndFocus : null;
     }
 
-    /// Replaces the selection, undoably, and confirms the caret moved to just past the text. Sent
-    /// once even when the control is slow to answer: a second try could insert the text twice.
+    /// Replaces the selection in one undoable step. A send that times out drops the message when the
+    /// app hadn't taken it up yet (busy) and inserts it anyway when it had (slow over the change), and
+    /// neither its answer nor the caret can tell which. So this send never gives up, on a thread of
+    /// its own: still waiting after ReplyMs, the text goes in once the app gets to it, as key events
+    /// do in a busy app, and the answer is ok, since any other makes the app paste it a second time.
+    /// False only when Windows refused the message.
     private static bool ReplaceSelection(IntPtr control, string text)
     {
-        if (Selection(control) is not { } before) return false;
-        AppWin32.SendTextTimeout(control, AppWin32.EM_REPLACESEL, 1, text, AppWin32.SMTO_ABORTIFHUNG, ReplyMs, out _);
-        var caret = before.Start + text.Length;
-        var waited = Stopwatch.StartNew();
-        while (true)
-        {
-            if (Selection(control) == (caret, caret)) return true;
-            if (waited.ElapsedMilliseconds >= ReplyMs) return false;
-            Thread.Sleep(10);
-        }
+        var sent = new TaskCompletionSource<bool>();
+        new Thread(() => sent.SetResult(AppWin32.SendTextTimeout(control, AppWin32.EM_REPLACESEL, 1, text,
+            AppWin32.SMTO_NORMAL, NoGivingUpMs, out _) != IntPtr.Zero)) { IsBackground = true }.Start();
+        return !sent.Task.Wait(ReplyMs) || sent.Task.Result;
     }
-
-    private static (int Start, int End)? Selection(IntPtr control) =>
-        AppWin32.SelectionTimeout(control, AppWin32.EM_GETSEL, out var start, out var end,
-            AppWin32.SMTO_ABORTIFHUNG, ReplyMs, out _) == IntPtr.Zero ? null : (start, end);
 
     /// False the moment Windows takes fewer events than it was handed.
     private static bool TypeUnicode(string text)
