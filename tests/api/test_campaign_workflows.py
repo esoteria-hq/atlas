@@ -172,7 +172,7 @@ def test_campaign_progress_reuses_retained_email_and_research_but_does_not_inven
     assert priya["requirements"]["qualification"]["status"] == "pending"
     assert anna["requirements"]["email"]["status"] == "completed"
     assert anna["requirements"]["verification"]["status"] == "pending"
-    assert "https://acme.com" in priya["requirements"]["research"]["source"]
+    assert priya["requirements"]["research"]["source"].rsplit("; ", 1)[-1] == "https://acme.com"
 
 
 def test_one_connector_result_retains_research_email_and_verification_independently(
