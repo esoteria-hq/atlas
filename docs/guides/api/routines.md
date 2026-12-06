@@ -96,7 +96,19 @@ they owe; the calendar Atlas read; connections; the pages the user's routines wa
 items) returns its sentence, no
 equivalent routine exists and it wasn't dismissed in the last 30 days. Each template belongs to
 one work area, sent as `area`, which an area page's `Atlas noticed` shows it under; given an
-`area`, the read returns only that area's. Marketing's Weekly competitor brief holds while a
+`area`, the read returns only that area's. Before it checks, the read lists the selected
+calendar's next seven days into the meetings Atlas keeps (`calendar.listing`), which the brief
+loop lists only two days ahead: at most once an hour per calendar connection, waiting at most 5 s
+(measured 2026-12-06: about 9 ms of the engine's own work for 25 meetings, besides the provider's
+round trip), and a listing that failed or ran out of time isn't tried again within the hour.
+Sales' Replies I owe counts people the user works with and people no one labelled yet (no
+relationship, or `unsure`) who wrote last and have waited one to fourteen days, never colleagues,
+pitches, vendors, personal contacts or people left out. Sales' Customer check-ins holds while a
+client was last in touch 30 days ago or more. Operations' Week ahead holds while the next seven
+days hold three or more meetings with someone outside the user's company; Brief before every
+external meeting holds while pre-meeting briefs are off and one such meeting is ahead. Each names
+the people it found (its `subjects`, three at most, for their faces), the count, and the largest
+open deal behind them (`figure`). Marketing's Weekly competitor brief holds while a
 company the user labelled a competitor in the Rolodex has a site (its `domains` or `website`) that
 no page a routine of the user's watches is on. Operations'
 Overdue tasks holds while 3 or more open Open items are past their `deadline` and the user hasn't
