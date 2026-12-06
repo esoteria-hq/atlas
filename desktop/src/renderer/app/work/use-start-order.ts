@@ -15,8 +15,8 @@ export function useStartOrder(
   const togglePin = usePinStart(area.id);
   const documents = useDocuments().data?.documents ?? [];
   // What counts as new is judged once per visit, so a start never changes under the user.
-  const [now] = useState(() => Date.now());
-  const isNew = (id: string) => isNewStart(starts, id, now);
+  const [visitStartedAt] = useState(() => Date.now());
+  const isNew = (id: string) => isNewStart(starts, id, visitStartedAt);
   const ordered = orderStarters(starters, {
     pinned: starts.pinned,
     isNew,
