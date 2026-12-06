@@ -369,8 +369,13 @@ export function onBoardCount(shelves: BoardShelves): number {
   return boardCount(shelves) - OFF_BOARD.reduce((sum, key) => sum + shelves[key].length, 0);
 }
 
-/** Whether the board holds any tile (A-R23). */
-export const boardHolds = (reads: BoardReads): boolean => boardCount(boardShelves(reads)) > 0;
+/** Whether the board holds any tile (A-R23). An app offered but not connected is an invitation, not
+ * the user's work: day one offers it in `Start something` instead. */
+export function boardHolds(reads: BoardReads): boolean {
+  const shelves = boardShelves(reads);
+  const offered = [...shelves.channels, ...shelves.moneyApps].filter((app) => app.status === "off");
+  return boardCount(shelves) - offered.length > 0;
+}
 
 /** What each area's board is drawn from. */
 export interface BoardProps {

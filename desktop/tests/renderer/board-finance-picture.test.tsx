@@ -143,7 +143,7 @@ it("never reads them on Finance with no money app connected", async () => {
   none.connectorEntries.push(STRIPE);
   none.money.picture = PICTURE;
   await open(none, "Finance");
-  await within(main()).findByRole("region", { name: /^Money apps/ });
+  await within(main()).findByRole("button", { name: "Stripe" });
   expect(reads(none)).toBe(0);
   expect(within(main()).queryByRole("button", { name: /^Cash,/ })).toBeNull();
 });

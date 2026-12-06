@@ -142,13 +142,6 @@ function AreaPage({ area }: { area: Area }) {
   // the figures are said once, as tiles.
   const shelves = boardShelves(boardReads);
   const moneyOnBoard = shelves.money.length > 0;
-  // ESO-170: an app the page already invites the user to connect, among the area's apps, is not
-  // offered again at the end of `Start something`.
-  const invitedOnBoard = new Set(
-    [...shelves.moneyApps, ...shelves.channels]
-      .filter((app) => app.status === "off")
-      .map((app) => app.connector ?? app.id),
-  );
 
   const acts = view.acts.slice(0, MOST_DONE);
   const moves = nextFor(area, suggestionsRead.data ?? [], view.starters);
@@ -182,6 +175,15 @@ function AreaPage({ area }: { area: Area }) {
     !boardHolds &&
     acts.length === 0;
   useDayOneFocus(field, dayOne && !disabled);
+  // ESO-170: an app the right column already invites the user to connect is not offered again at
+  // the end of `Start something`. Day one draws no right column, so there `Start something` offers it.
+  const invitedOnBoard = new Set(
+    dayOne
+      ? []
+      : [...shelves.moneyApps, ...shelves.channels]
+          .filter((app) => app.status === "off")
+          .map((app) => app.connector ?? app.id),
+  );
 
   /** Into the box: an unfinished starter waits for the rest of its sentence; one that acts puts
    * its whole sentence there (S-6). Focus goes to the box, the caret at the end; then, when the
