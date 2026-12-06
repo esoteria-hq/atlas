@@ -2,8 +2,9 @@
 
 Usage: python desktop/native/conformance/run.py <path-to-atlas-helper>
 
-`insert-text` with real text is never run, and `paste` runs only in CI (`CI` set): both would
-type into whatever app is in front of whoever runs this. Key events need a person at the
+`insert-text` with real text and `paste` run only in CI (`CI` set): both would type into
+whatever app is in front of whoever runs this, so `insert-text` types into a Notepad it brings to
+the front (`windows_insert.py`) and never on a Mac. Key events need a person at the
 keyboard, so `keys` is checked only for arming (granted or a named denial) and its arguments.
 `capture` runs everywhere and is checked for its reply's shape; with a browser in front it may
 send ⌘C (Ctrl+C on Windows) there and put the pasteboard back. `window-text` reads the front
@@ -11,7 +12,7 @@ window and is checked for its reply's shape; `watch-focus` is only turned on and
 events need a person switching apps. `activate` is asked only its refusals, as a real one would
 take the front from whoever runs this. The app-* commands drive an app
 this builds, in the background, and launch and quit Calculator on a Mac (`mac_app_driving.py`),
-Notepad on Windows (`windows_app_driving.py`).
+Notepad and Calculator on Windows (`windows_app_driving.py`, `windows_app_launch.py`).
 """
 
 import base64
@@ -267,6 +268,18 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
         '{"cmd": "announce", "text": "Atlas conformance check"}',
         lambda r: r == {"ok": False, "error": "unknown_command"},
         ("windows",),
+    ),
+    (
+        "screen-reader reports on or off",
+        '{"cmd": "screen-reader"}',
+        lambda r: r.get("ok") is True and isinstance(r.get("on"), bool),
+        ("windows",),
+    ),
+    (
+        "screen-reader is not built on a Mac",
+        '{"cmd": "screen-reader"}',
+        lambda r: r == {"ok": False, "error": "unknown_command"},
+        MAC,
     ),
     (
         "secure-input reports on or off",

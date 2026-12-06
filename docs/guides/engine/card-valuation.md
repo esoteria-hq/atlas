@@ -3,8 +3,7 @@
 The prepared-card financial engine: its requests, its runs on the `financial` surface, their first message, figures and money totals. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
 The canonical prepared-card financial engine supersedes the legacy Worth sections for card
-classification, eligible amounts, Home and routine financial totals. See
-`.scratch/card-value-engine/spec.md`. Atomic authored-card triggers enqueue `store.financial`
+classification, eligible amounts, Home and routine financial totals. Atomic authored-card triggers enqueue `store.financial`
 requests; empty shells, attention and financial annotations do not. `api.financial` runs the
 ordinary durable Agent on the isolated `financial` surface/toolset. The research is the work of
 the card it values: on a card of the hourly round's work it is the round's work too

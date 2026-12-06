@@ -24,7 +24,12 @@ it.each(["Home", "Approvals", "Unfocused Home"])(
       answer({
         question_id: "q",
         questions: [
-          { question: "Which price list?", options: ["2026"], answer_kind: "choice" as const },
+          {
+            question: "Which price list?",
+            options: ["2026"],
+            answer_kind: "choice" as const,
+            presentation: "question",
+          },
         ],
       });
     atlasWork(engine, "older-result", {

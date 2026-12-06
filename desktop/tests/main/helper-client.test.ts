@@ -142,6 +142,9 @@ describe("the helper client", () => {
   it("a helper that stops answering is killed so later replies can't land on the wrong request", async () => {
     const { client, current } = startClient();
     const hung = current();
+    const clock = client.request({ cmd: "clock" });
+    hung.reply({ ok: true, now_ns: 1 });
+    await clock;
 
     const insert = client.request({ cmd: "insert-text", text: "Hi" });
     vi.advanceTimersByTime(5_000);
@@ -150,8 +153,55 @@ describe("the helper client", () => {
     expect(hung.killed).toBe(true);
   });
 
+  it("waits past 26 s for a helper's first start on a PC that has never run it, which took 3.8-26 s", async () => {
+    const { client, current } = startClient();
+    const starting = current();
+    const clock = client.request({ cmd: "clock" });
+    const apps = client.request({ cmd: "app-list" });
+
+    vi.advanceTimersByTime(27_000);
+    expect(starting.killed).toBe(false);
+    starting.reply({ ok: true, now_ns: 1 });
+    starting.reply({ ok: true, apps: [] });
+
+    await expect(clock).resolves.toEqual({ ok: true, now_ns: 1 });
+    await expect(apps).resolves.toEqual({ ok: true, apps: [] });
+  });
+
+  it("gives up on a helper that says nothing for a minute after it starts", async () => {
+    const { client, current } = startClient();
+    const starting = current();
+    const clock = client.request({ cmd: "clock" });
+
+    vi.advanceTimersByTime(60_000);
+
+    await expect(clock).resolves.toEqual({ ok: false, error: "helper_timeout" });
+    expect(starting.killed).toBe(true);
+  });
+
+  it("gives a helper that comes back after dying the same minute for its own first start", async () => {
+    const { client, children, current } = startClient();
+    const clock = client.request({ cmd: "clock" });
+    current().reply({ ok: true, now_ns: 1 });
+    await clock;
+    current().exit(1);
+    vi.advanceTimersByTime(1_000);
+    expect(children).toHaveLength(2);
+    const starting = current();
+
+    const apps = client.request({ cmd: "app-list" });
+    vi.advanceTimersByTime(20_000);
+    expect(starting.killed).toBe(false);
+    starting.reply({ ok: true, apps: [] });
+
+    await expect(apps).resolves.toEqual({ ok: true, apps: [] });
+  });
+
   it("waits out the helper's 10 s for an app it opens, which an ARM PC's first launch can take 6 s of", async () => {
     const { client, current } = startClient();
+    const clock = client.request({ cmd: "clock" });
+    current().reply({ ok: true, now_ns: 1 });
+    await clock;
     const opening = client.request({ cmd: "app-resolve", name: "Notepad", launch: true });
 
     vi.advanceTimersByTime(11_000);

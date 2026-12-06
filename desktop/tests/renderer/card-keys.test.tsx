@@ -43,6 +43,8 @@ const HELD: ApprovalCard = {
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
+  place: "approvals",
+  category: "answer",
 };
 
 const ALLOW_ONLY: ApprovalCard = { ...HELD, yes_word: "Allow", always_allow: false };

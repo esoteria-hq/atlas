@@ -19,6 +19,8 @@ function meetingWithPausedTask() {
       attendees: ["buyer@example.com"],
       join_url: "https://meet.google.com/abc-defg-hij",
       transcript_state: "ready",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   engine.seed("meeting-chat", [["rep", "Research this buyer"]], "Meeting research");

@@ -314,7 +314,8 @@ const QUERY_READS = [
     "A failed read isn't asked again on a timer: leave retry and refetchInterval out, and show " +
     "the failure with Try again (ReadFailed, components/page.tsx). A read that follows something " +
     "changing (a running task) or retries on purpose adds its file to READS_AGAIN in " +
-    "lint/config.mjs, saying why.",
+    "lint/config.mjs, saying why, and its view says when it may be out of date (useOutOfDate " +
+    "and OutOfDateNote, components/out-of-date.tsx).",
 }));
 /** The files whose reads are asked again on purpose, and why. */
 const READS_AGAIN = {
@@ -322,7 +323,7 @@ const READS_AGAIN = {
     "asks a read Atlas never answered (a dropped connection) again three times, 1, 2 and 4 s apart",
   "src/renderer/api/files.ts": "asks for a file's PDF again while the engine still draws its pages",
   "src/renderer/api/meeting.ts":
-    "follows an open meeting as its recording lands and the calendar changes, failed reads too",
+    "follows an open meeting while what was recorded lands, until a read fails",
   "src/renderer/api/coding-jobs.ts": "follows a coding job's steps while it is under way",
   "src/renderer/api/chat-extras.ts": "follows the chats' marks, which change as Atlas works",
   "src/renderer/api/documents.ts": "follows the documents while Atlas writes briefs",

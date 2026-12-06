@@ -1,6 +1,7 @@
 // Routine runs and Atlas's own work through the whole main window.
 import { screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
+import type { AskedQuestion } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openCard, openMainWindow, railTo, shownCard, actOf } from "./open-main-window";
 import { setPressUndoMs } from "../../src/renderer/store/voice";
@@ -151,11 +152,13 @@ it("collects every answer and addresses the selected execution and question vers
           question: `Which region for ${task_id}?`,
           options: ["India", "Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
         {
           question: "Which segment?",
           options: ["Enterprise", "Startup"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -240,7 +243,7 @@ const readinessQuestion = (engine: FakeEngine) => {
           question: "Reconnect Maya’s account",
           options: ["I've fixed the access", "Stop this execution"],
           answer_kind: "choice" as const,
-        },
+        } as AskedQuestion,
       ],
     });
   const replies: unknown[] = [];
@@ -554,7 +557,7 @@ it("answers a helper's question on its own card without exposing private work", 
                 question: "The proposal is prepared. Which term should it use?",
                 options: ["One year", "Three years"],
                 answer_kind: "choice" as const,
-              },
+              } as AskedQuestion,
             ]
           : [],
     });

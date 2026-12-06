@@ -2,7 +2,7 @@
 
 The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from `desktop/AGENTS.md`.
 
-- The Rolodex (`app/rolodex/`; `.scratch/rolodex-wiki/spec.md`, The app;
+- The Rolodex (`app/rolodex/`;
   `docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`): the pages Atlas keeps,
   one per person and company, and one per deal with a story and per topic several people share
   (`docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md`), as rows under their tabs

@@ -235,7 +235,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
       await until(() => ended.length === 1);
-      await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Also on mobile",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       expect(ended[0]).toMatchObject({ not_pushed: null, pushed_users_commits: 1 });

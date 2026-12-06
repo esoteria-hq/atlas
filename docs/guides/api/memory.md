@@ -39,7 +39,7 @@ The memory page's reads and changes: `memory.overview`, `memory.files`, Recently
   `text`, which names it in every change, and as `shown`, said to the user (`to_shown`;
   `memory.addressing.as_you`; `docs/adr/2026-11-03-memory-is-stored-about-the-user-and-shown-as-you.md`); What Atlas did's memory
   records show it the same way. Your voice's lines are shown as written.
-  `memory.files.archived` is the complete current archive across both files, newest moved first,
+  `memory.files`'s `archived` is the complete current archive across both files, newest moved first,
   with each line's original page file, source, time, `moved_at` and version-fenced `undo`. It is
   null when unreadable, never an assumed empty list. The desktop's Archived memory section uses
   it for Restore and Forget; Recently learned offers Forget even when `file` is null.

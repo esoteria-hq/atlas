@@ -41,9 +41,12 @@ from atlas.tools.status_line import on_your
 from atlas.tools.toolsets import USERS_APPS
 from atlas.tools.untrusted import FROM_OTHERS
 
-# The computer has this long to answer; its Helper gives each command 5 s at most, and a wait's
-# own pause comes on top.
-_ANSWER_S = 15
+# The computer has this long to answer, a little past the desktop's own longest wait on its
+# Helper: a minute for a command sent before the Helper first answers, as its first start on a new
+# Windows PC took 3.8-26 s; 5 s (12 s to open an app) once it has (desktop/src/main/helper/
+# client.ts). The desktop answers every command within that, so this only ends a call when the
+# desktop itself is stuck. A wait's own pause comes on top.
+_ANSWER_S = 65
 _CANVAS = (1280, 800)
 # What the look at a window is told it sees, before the question.
 _WINDOW_PICTURE = (

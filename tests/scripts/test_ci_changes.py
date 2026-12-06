@@ -171,8 +171,9 @@ def test_the_verify_atlas_skill_is_code_its_tests_cover() -> None:
     }
 
 
-def test_the_installer_runs_app_and_engine_checks_without_model_checking() -> None:
-    assert jobs_for(["scripts/install.sh"]) == EVERY_TEST_JOB
+@pytest.mark.parametrize("path", ["scripts/install.sh", "scripts/install-unix/chrome.sh"])
+def test_the_installer_runs_app_and_engine_checks_without_model_checking(path: str) -> None:
+    assert jobs_for([path]) == EVERY_TEST_JOB
 
 
 def test_a_bundled_skills_instructions_are_what_atlas_ships() -> None:
@@ -356,6 +357,9 @@ def test_a_merge_candidate_runs_the_mac_commands_check_only_for_a_change_to_them
         ".github/actions/desktop-packages/action.yml",
         ".github/workflows/ci.yml",
         ".gitattributes",
+        "scripts/package-desktop.mjs",
+        "scripts/install.sh",
+        "scripts/install-unix/main.sh",
     ],
 )
 def test_a_merge_candidate_runs_the_desktops_tests_on_windows_for_a_file_they_read(

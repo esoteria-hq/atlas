@@ -227,7 +227,7 @@ export class FakeEngine extends FakeStacklessEngine {
   readonly stillDrawing = this.cloud.stillDrawing;
   readonly publishedSheets = this.cloud.publishedSheets;
   /** What the health line's reads say (fake-health.ts): nothing wrong until a test sets it. */
-  modelProblem: RpcMethods["model.health"]["result"] = { problem: null, since: null };
+  modelProblem: RpcMethods["model.health"]["result"] = { problem: null, since: null, fix: "ours" };
   browserProblem: RpcMethods["browser.health"]["result"] = { why: null, fix: null, command: null };
   /** The Rolodex and its pages (first fill, Within reach, History): empty until a test fills them. */
   readonly rolodex = new FakeRolodex();

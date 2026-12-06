@@ -45,12 +45,11 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   client they were issued to. Apollo refusing or not answering then refuses `connection.start`
   (`CantStart`: internal error, in plain words). Who signed in is read through Apollo's MCP
   profile tool, and its account key is the Apollo team and user. Every app of the apps table
-  (`atlas.apps`, `.scratch/more-apps/spec.md`) that signs in through its MCP server (Attio, Close,
+  (`atlas.apps`) that signs in through its MCP server (Attio, Close,
   folk, Streak, Day.ai, Affinity, ActiveCampaign, Hunter, Prospeo, RocketReach, Anymail Finder,
   Findymail, Lusha, LeadMagic, Dropcontact, Bouncer, TheirStack, Store Leads, Explorium, n8n, and
   the vendor MCP spec's Calendly, Dropbox, Gamma, Canva, Miro, Atlassian, Asana, monday.com,
-  ClickUp, Todoist and Airtable, with Intercom and Fireflies switched off;
-  `.scratch/vendor-mcp-apps/spec.md`) signs in the same way with no code of its own (`atlas.integrations.mcp_apps`): its
+  ClickUp, Todoist and Airtable, with Intercom and Fireflies switched off) signs in the same way with no code of its own (`atlas.integrations.mcp_apps`): its
   entry's MCP
   address and scopes (Close's `mcp.write_destructive`, the only level with its updates; folk's
   and LeadMagic's `offline_access`, without which their servers give no refresh token), the
@@ -136,7 +135,7 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   in comes from `GET /me`, keyed by Tomba's user id.
   A finance provider reached
   through its MCP server (Ramp, Brex, Mercury, Expensify, Navan; `atlas.integrations.finance_mcp.FinanceMcp`,
-  one `_finance_mcp` entry in the providers list) signs in the same way, asking for the scopes its
+  one `sign_in_definitions.finance_mcp` entry in the providers list) signs in the same way, asking for the scopes its
   catalogue's actions need (Mercury's `read` alone), and who signed in is the provider's own: Brex's
   `me` read, keyed by the user's id; Mercury's organization (`getOrganization`, keyed by its id,
   named by its legal name, no address); Expensify, which says nothing of who signed in, is the
@@ -285,24 +284,22 @@ meeting Atlas didn't record (`api.meeting_notes`, `brief_delivery._Notes`).
   `tests/connections/test_reach.py` check that the engine's lists agree, given its client in
   `tests/fakes/key_file.py`. An app of the apps table that signs in through its MCP server is its
   entry there and its id in the wire's `Provider` and the desktop's two records (one signing in as
-  Esoteria's client, Asana's, also its names in the key file, `tests/fakes/key_file.py` and
-  `infra/server/README.md`): its provider, its connector, its display name and its reach clients
+  Esoteria's client, Asana's, also its names in the key file and `tests/fakes/key_file.py`): its provider, its connector, its display name and its reach clients
   are made from the entry, and the table check names all 29 apps of the more-apps spec
   (`202610120100_connections_take_more_apps.sql`) and the 13 of the vendor MCP spec
   (`202610151300_connections_take_vendor_mcp_apps.sql`);
   `tests/test_apps.py` checks each entry against the wire, the names and the table. An app that
   signs in through its own API is the same, with its catalogue (`atlas/integrations/catalogues/`)
-  and, for one signing in through Esoteria's app, its client's names in `tests/fakes/key_file.py`
-  and `infra/server/README.md`. A key provider
+  and, for one signing in through Esoteria's app, its client's names in `tests/fakes/key_file.py`. A key provider
   is an entry in the providers' key list
-  (`_KEY_DEFINITIONS`: its app, which only names it, and its key test), the wire's
-  `KeyProvider`, `PROVIDER_NAMES`, the table's check, its clients, and Settings' `KEY_PROVIDERS`;
+  (`KEY_DEFINITIONS`: its app, which only names it, and its key test), the wire's
+  `KeyProvider`, `PROVIDER_NAMES`, the table's check and its clients;
   `Providers.names()` (`connection.list`'s `providers`) lists sign-ins only. An app of the apps
   table connected with a key, to its API (Nutshell, Icypeas, FullEnrich, ZeroBounce, Coresignal,
   Smartlead: with its catalogue) or as the bearer on its MCP server (SignalHire), is its entry and
   its id in the wire's
   `KeyProvider`:
-  its key entry (`_key_definition`, testing the key through `atlas.integrations.api_keys`),
+  its key entry (`key_definition`, testing the key through `atlas.integrations.api_keys`),
   provider, connector, display name and reach clients are made from the entry, and
   `Providers.token` hands each call its key. Tests pass `tests/fakes/fake_instantly.py`'s
   Instantly, `tests/fakes/fake_clay.py`'s Clay, `tests/fakes/fake_rest_vendor.py`'s key apps
@@ -425,14 +422,13 @@ for a GitHub connection are all that GitHub's MCP server is reached for, through
 tools (`atlas/github_sheet.py`); the GitHub tile says what Atlas reads and changes there. Projects are gone: no method, routine
 or task carries one (`docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md`); their
 `projects` and `routine_projects` rows stay in the database, unread, until the move into the home
-folder (`.scratch/home-folder/issues/10-old-folders-move-into-the-home-folder-once.md`). Published output
+folder. Published output
 reads use Server storage without waking EC2.
 
 ## The user's own app
 
 On an Atlas with no client of Esoteria's for a native connector (a Self-hosted Atlas), the user
-connects it through an OAuth app they register with the vendor themselves
-(`.scratch/own-app-connections/spec.md`): an own app. Its connector's tile carries `own_app` when
+connects it through an OAuth app they register with the vendor themselves: an own app. Its connector's tile carries `own_app` when
 its entry has `OwnAppSteps` and the key file holds no client for it (`Providers.own_app_steps`):
 the vendor's page, the steps, the return address to register, the scopes Atlas asks for where the
 vendor wants them by name (`scopes_asked`), and the saved app's client ID, never its secret.

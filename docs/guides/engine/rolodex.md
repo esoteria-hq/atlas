@@ -2,8 +2,8 @@
 
 The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolodex_pages.write` and its refusals, overviews, History and undo, the index, the user's own addresses, readings, uploads, forgetting, envelopes and Touches, carry-over, Worth and the month's worth, the Trail's reads, side calls and CRM changes kept on pages; and the two retired reading flows. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
-- The Rolodex (`.scratch/rolodex-wiki/spec.md`,
-  `docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`) is a git repo of
+- The Rolodex
+  (`docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`) is a git repo of
   markdown files at `paths.rolodex_dir()` (`$ATLAS_HOME/rolodex/`): `RULES.md` (first written from
   `store/rolodex_rules.md`, `rolodex_pages.first_rules`), `index.md`, `log.md`,
   `people/<slug>.md`, `companies/<slug>.md`, `groups/<slug>.md` (a Group page: a team or a
@@ -277,7 +277,7 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   are made afresh), and marks log.md so (`carried_over`). Those tables (`OLD_TABLES`) stay in
   the database, unread otherwise, until a later migration drops them; Forget everything empties
   them (`forget_old_tables`) after carrying them over, so whom they left out stays Left out.
-  Legacy deal stakes (compatibility evidence, not canonical financial value) use `store.worth` (.scratch/brand-v5/spec.md, Worth),
+  Legacy deal stakes (compatibility evidence, not canonical financial value) use `store.worth`,
   read from the deals on the Rolodex's company pages (`rolodex_people.deals`/`deals_of`), never the
   old tables: `book_of` (Save for a deal whose name or CRM stage says renewal, expansion, upsell
   and the like, or one whose company page has a won deal; Grow otherwise), `worth_of_people`
@@ -330,8 +330,8 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
 ## Reliable newest-first reading (2026-10-19, retired)
 
 Retired 2026-10-23 with the move to Rolodex pages: the old Rolodex's mail, calendar and CRM
-reading and the LLM wiki's document reading that `.scratch/reading-improvements/spec.md` and
-`docs/adr/2026-10-19-reading-uses-one-newest-first-flow.md` describe are gone. A Rolodex reading
+reading and the LLM wiki's document reading that
+`docs/adr/2026-10-19-reading-uses-one-newest-first-flow.md` describes are gone. A Rolodex reading
 is a run of Atlas's own that reads newest first with its own tools (`api.rolodex_reading`).
 `atlas.reading_settings` now holds only `RolodexSettings`.
 
