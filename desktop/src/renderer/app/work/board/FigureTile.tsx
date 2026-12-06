@@ -70,8 +70,9 @@ export function picturesOf(read: PictureRead | null): Figure[] {
     if (apps.length === 0) return [];
     if (amounts.length === 0)
       return [{ id: `picture:${key}`, picture: key, seen: { state: "none", apps, readAt } }];
-    return amounts.map((amount) => ({
-      id: `picture:${key}:${amount.currency}`,
+    return amounts.map((amount, index) => ({
+      // The first keeps the placeholder's id, so a tile holding focus keeps it as its read lands.
+      id: index === 0 ? `picture:${key}` : `picture:${key}:${amount.currency}`,
       picture: key,
       seen: {
         state: "amount",
@@ -88,8 +89,8 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
   let amount: string;
   let said: string;
   let label: ReactNode;
-  let foot: string;
-  let tone: string;
+  let foot: string | null = null;
+  let tone = "";
   if ("book" in figure) {
     amount = preciseMoney(figure.cents, figure.currency);
     said = BOOK[figure.book].word;
@@ -104,48 +105,46 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
   } else {
     const { seen } = figure;
     said = PICTURE[figure.picture];
-    if (seen.state === "reading") return <PictureReading id={figure.id} label={said} />;
     label = said;
-    amount = seen.state === "amount" ? minorMoney(seen.minor, seen.currency) : PICTURE.none;
-    foot = PICTURE.read(clockOf(new Date(seen.readAt * 1000)), seen.apps);
-    tone = seen.state === "amount" ? "text-ink" : "text-ink-3";
+    if (seen.state === "reading") amount = PICTURE.reading;
+    else {
+      amount = seen.state === "amount" ? minorMoney(seen.minor, seen.currency) : PICTURE.none;
+      foot = PICTURE.read(clockOf(new Date(seen.readAt * 1000)), seen.apps);
+      tone = seen.state === "amount" ? "text-ink" : "text-ink-3";
+    }
   }
+  // A picture's placeholder and the figure it becomes are one tile, so focus on it stays.
   return (
     <BoardTile
       tile="figure"
       face
       id={figure.id}
       label={`${said}, ${amount}`}
-      description={foot}
+      {...(foot ? { description: foot } : {})}
       {...(onOpen ? { onOpen } : {})}
     >
-      <span className="flex size-full flex-col p-4">
+      <span aria-busy={foot === null || undefined} className="flex size-full flex-col p-4">
         <span className="flex-none text-meta text-ink-3">{label}</span>
-        {/* One display step larger (V-R8); the figure's own text box is the drawn thing. */}
-        <span className="mt-auto truncate">
-          <span
-            data-figure=""
-            data-tile-visual=""
-            className={cn("text-hero font-medium tabular-nums", tone)}
-          >
-            {amount}
-          </span>
-        </span>
-        <span className="mt-1 flex-none truncate text-faint text-ink-3">{foot}</span>
-      </span>
-    </BoardTile>
-  );
-}
-
-/** A picture's figure while the apps are read: its label, and quiet bars where the figure and its
- * foot go. */
-function PictureReading({ id, label }: { id: string; label: string }) {
-  return (
-    <BoardTile tile="figure" face id={id} label={`${label}, ${PICTURE.reading}`}>
-      <span aria-busy="true" className="flex size-full flex-col p-4">
-        <span className="flex-none text-meta text-ink-3">{label}</span>
-        <span data-figure-reading="" className="mt-auto block h-7 w-28 rounded-md bg-paper-3" />
-        <span className="mt-2 block h-2.5 w-20 flex-none rounded-full bg-paper-3" />
+        {foot === null ? (
+          <>
+            <span data-figure-reading="" className="mt-auto block h-7 w-28 rounded-md bg-paper-3" />
+            <span className="mt-2 block h-2.5 w-20 flex-none rounded-full bg-paper-3" />
+          </>
+        ) : (
+          <>
+            {/* One display step larger (V-R8); the figure's own text box is the drawn thing. */}
+            <span className="mt-auto truncate">
+              <span
+                data-figure=""
+                data-tile-visual=""
+                className={cn("text-hero font-medium tabular-nums", tone)}
+              >
+                {amount}
+              </span>
+            </span>
+            <span className="mt-1 flex-none truncate text-faint text-ink-3">{foot}</span>
+          </>
+        )}
       </span>
     </BoardTile>
   );
