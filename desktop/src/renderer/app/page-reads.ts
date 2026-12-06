@@ -35,7 +35,12 @@ import { peopleQuery } from "../api/people";
 import { memoryFilesQuery, memoryOverviewQuery } from "../api/memory";
 import { repQuery } from "../api/rep";
 import { rolodexListQuery } from "../api/rolodex-pages";
-import { routineSuggestionsQuery, routinesQuery } from "../api/routines";
+import {
+  routineSuggestionsQuery,
+  routineTemplatesQuery,
+  routinesQuery,
+  upcomingQuery,
+} from "../api/routines";
 import { devicesQuery, settingsQuery, timeZoneQuery } from "../api/settings";
 import { type AtlasSources, useSources } from "../api/sources";
 import { trailQuery } from "../api/trail";
@@ -131,10 +136,14 @@ export function pageReads(
     rolodex: [pagesAhead(rolodexListQuery(sources, "all"))],
     calendar: [monthAhead(sources, today)],
     approvals: [cards],
-    // The morning brief's switch and time stand on its row (routines/MorningBrief.tsx).
+    // The morning brief's switch and time stand on its row (routines/MorningBrief.tsx); the say
+    // box, its chips and Ideas are the templates; Coming up reads the calendar through the
+    // engine's listing, reused for five minutes.
     routines: [
       ahead(routinesQuery(sources)),
       ahead(routineSuggestionsQuery(sources)),
+      ahead(routineTemplatesQuery(sources)),
+      ahead(upcomingQuery(sources)),
       ahead(settingsQuery(sources)),
       connectors,
     ],
