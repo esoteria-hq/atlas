@@ -50,9 +50,8 @@ export function useWorking(chats: readonly string[]): {
 const count = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 
-/** A task's done-of-total and current step, read defensively: the engine does not send
- * them yet (V66, V29); a field it sends with another shape is left out. Null when it says
- * nothing. */
+/** A task's done-of-total and current step, read defensively: the task contract carries no
+ * `progress`, and a field sent with another shape is left out. Null when it says nothing. */
 export function progressOf(task: object): RunProgress | null {
   const shape: unknown = Reflect.get(task, "progress");
   const said = typeof shape === "object" && shape !== null ? shape : {};

@@ -1,6 +1,7 @@
 // Needs you's Set aside list: the cards the user put off with Not now,
 // approval cards and Atlas's own, newest first, each its heading, when it comes back and Bring it
-// back now, so a user who changes their mind has a way to it. A refusal says why on its row, which stays. None set aside: nothing drawn.
+// back now, so a user who changes their mind has a way to it. A refusal says why on its row,
+// which stays. None set aside: nothing drawn.
 import { answerOf } from "../../api";
 import { useStore } from "@nanostores/react";
 import {
