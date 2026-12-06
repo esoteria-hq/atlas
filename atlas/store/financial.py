@@ -176,9 +176,9 @@ def submit(database: sqlite3.Connection, session: str, assessment: Assessment, n
             assessment = _out_of_date(assessment, stale)
         outcome, identity = financial_evidence.identity(database, key, session, assessment)
         prior = database.execute(
-            "SELECT book,currency,revision,closed,assessment FROM financial_outcomes WHERE id=?",
-            (outcome,),
+            "SELECT book,currency,revision FROM financial_outcomes WHERE id=?", (outcome,)
         ).fetchone()
+        kept = financial_accounting.kept_goal(database, outcome)
         basis = request(database, key)
         versions: dict[str, int] = json.loads(basis["basis_versions"]) if basis else {}
         if prior and versions.get(outcome) != prior[2]:
@@ -217,8 +217,8 @@ def submit(database: sqlite3.Connection, session: str, assessment: Assessment, n
         )
         if eligible:
             financial_accounting.recognize(database, outcome, assessment, now, session)
-        assessment, closed = financial_accounting.goal(
-            database, outcome, assessment, amount, (bool(prior[3]), prior[4]) if prior else None
+        assessment, closed = financial_accounting.with_goal(
+            database, outcome, assessment, amount, kept
         )
         encoded = assessment.model_dump_json()
         database.execute(

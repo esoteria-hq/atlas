@@ -145,11 +145,10 @@ def _clear(
         database.execute("DELETE FROM financial_outcomes WHERE id=?", (outcome,))
         return
     research = Assessment.model_validate_json(prior[0])
-    closed, kept = database.execute(
-        "SELECT closed,assessment FROM financial_outcomes WHERE id=?", (outcome,)
-    ).fetchone()
-    restored = financial_accounting.goal(
-        database, outcome, research, research.amount, (bool(closed), kept)
+    kept = financial_accounting.kept_goal(database, outcome)
+    settled_by_research = kept if kept and kept.status != "achieved" else None
+    restored = financial_accounting.with_goal(
+        database, outcome, research, research.amount, settled_by_research
     )
     _publish(database, outcome, restored.finding, now, closed=restored.closed)
     _back_to_its_research(database, key, outcome)
@@ -256,13 +255,12 @@ def _publish(
     """`closed`: the goal's closed flag when it changes with `finding`, None to keep it."""
     amount = finding.amount
     aggregate = amount.aggregate() if amount else None
-    credited = database.execute(
-        "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?", (outcome,)
-    ).fetchone()[0]
-    if aggregate is not None and aggregate < credited:
-        raise ValueError(
-            "The correction is below recognized value; reconcile an evidenced adjustment first."
-        )
+    financial_accounting.realized_within(
+        database,
+        outcome,
+        aggregate,
+        "The correction is below recognized value; reconcile an evidenced adjustment first.",
+    )
     encoded = finding.model_dump_json()
     database.execute(
         "UPDATE financial_outcomes SET assessment=?,amount_cents=?,aggregate_cents=?,book=?,"

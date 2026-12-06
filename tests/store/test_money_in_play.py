@@ -213,6 +213,35 @@ def test_clearing_the_users_figure_keeps_a_goal_research_settled_out_of_play() -
         assert _money(database) == ([], 0)
 
 
+def test_clearing_the_users_figure_that_money_received_paid_puts_the_rest_back_in_play() -> None:
+    paid = "order-7 received 600 USD."
+    received = finding(
+        events=[
+            {
+                "event_id": "paid-7",
+                "allocation": "fee",
+                "amount_cents": 60_000,
+                "effective_at": NOW,
+                "stage": "received",
+                "evidence": [{"source": "receipt", "quote": paid}],
+            }
+        ]
+    )
+    rest = ([{"book": "grow", "currency": "USD", "amount_cents": 15_000}], 15_000)
+    with closing(connect()) as database:
+        key = prepare(database)
+        apply(database, key, received, evidence=paid)
+        assert financial_corrections.say(database, key, 60_000, "USD", "grow", NOW)
+        apply(database, key, received, evidence=paid)
+        assert _money(database) == ([], 0)
+
+        assert financial_corrections.say(database, key, None, None, None, NOW)
+
+        assert _money(database) == rest
+        apply(database, key, received, evidence=paid)
+        assert _money(database) == rest
+
+
 def test_undoing_the_users_figure_on_its_deal_keeps_a_goal_research_settled_out_of_play() -> None:
     write_pilot()
     with closing(connect()) as database:

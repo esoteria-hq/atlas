@@ -155,40 +155,66 @@ def _monetary_passage(event: Realization) -> None:
         )
 
 
-class Goal(NamedTuple):
-    """A finding as its benefit keeps it, and whether the benefit's goal is closed."""
+class KeptGoal(NamedTuple):
+    """A benefit's goal as it stands: whether it is closed, and the status its finding keeps."""
+
+    closed: bool
+    status: str
+
+
+def kept_goal(database: sqlite3.Connection, outcome: str) -> KeptGoal | None:
+    """None for a benefit not yet kept."""
+    found = database.execute(
+        "SELECT closed,assessment FROM financial_outcomes WHERE id=?", (outcome,)
+    ).fetchone()
+    if found is None:
+        return None
+    return KeptGoal(bool(found[0]), Assessment.model_validate_json(found[1]).goal_status)
+
+
+class FindingWithGoal(NamedTuple):
+    """A finding with its goal worked out, and whether that goal is closed."""
 
     finding: Assessment
     closed: bool
 
 
-def goal(
+def with_goal(
     database: sqlite3.Connection,
     outcome: str,
     finding: Assessment,
     amount: AmountInputs | None,
-    before: tuple[bool, str] | None,
-) -> Goal:
-    """`finding` as benefit `outcome` takes it, `before` its closed flag and kept finding (None
-    for a new benefit): a closed goal stays closed, as it was settled, unless the finding shows it
-    reopened, and money realized in full achieves an open one. Raises when `amount` is below the
-    money realized."""
-    closed, kept = before or (False, None)
-    held = closed and finding.reopen_evidence is None
+    kept: KeptGoal | None,
+) -> FindingWithGoal:
+    """`finding` as benefit `outcome` takes it: a closed goal stays closed, as it was settled,
+    unless the finding shows it reopened, and money realized in full achieves an open one. Raises
+    when `amount` is below the money realized."""
+    held = kept is not None and kept.closed and finding.reopen_evidence is None
     if held and kept and finding.goal_status == "active":
-        finding = finding.model_copy(
-            update={"goal_status": Assessment.model_validate_json(kept).goal_status}
-        )
+        finding = finding.model_copy(update={"goal_status": kept.status})
     aggregate = amount.aggregate() if amount else None
-    credited = database.execute(
+    credited = realized_within(
+        database,
+        outcome,
+        aggregate,
+        "A lower benefit needs an evidenced adjustment to recognized money.",
+    )
+    if aggregate and credited >= aggregate and finding.goal_status == "active":
+        finding = finding.model_copy(update={"goal_status": "achieved"})
+    return FindingWithGoal(finding, held or finding.goal_status != "active")
+
+
+def realized_within(
+    database: sqlite3.Connection, outcome: str, aggregate: int | None, refusal: str
+) -> int:
+    """The money realized on benefit `outcome`; raises `refusal` when `aggregate` is below it."""
+    credited: int = database.execute(
         "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?",
         (outcome,),
     ).fetchone()[0]
     if aggregate is not None and aggregate < credited:
-        raise ValueError("A lower benefit needs an evidenced adjustment to recognized money.")
-    if aggregate and credited >= aggregate and finding.goal_status == "active":
-        finding = finding.model_copy(update={"goal_status": "achieved"})
-    return Goal(finding, held or finding.goal_status != "active")
+        raise ValueError(refusal)
+    return credited
 
 
 class InPlay(NamedTuple):
