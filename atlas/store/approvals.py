@@ -3,6 +3,7 @@ failed or unknown (a sent Sales quote's outcome later becomes its receipt). Each
 compare-and-swap, so a card is acted on at most once."""
 
 import json
+import logging
 import sqlite3
 import uuid
 from collections.abc import Collection, Mapping, Sequence
@@ -15,6 +16,8 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import APPROVALS, CardStatus
 from atlas.tool_names import current_arguments, current_name
 from atlas.work_areas import WorkArea
+
+logger = logging.getLogger(__name__)
 
 type JsonObject = dict[str, Any]
 # How the rep decided a card: a click, a word through Compose, or their typed "send it" while its
@@ -135,9 +138,13 @@ def create_card(
     """A pending card; `picture` (a JPEG, base64) is a browser.send card's, read apart from it
     with `card_picture`. `card_id` is its id when the caller needed one before making it (a
     purchase's spend request is keyed by it); a new one otherwise."""
+    # Here, not at the top: the rules read the Rolodex and card recipients, which import this.
+    from atlas.store import work_area_rules
+
     card_id = card_id or uuid.uuid4().hex
     running = runs.current.get()
     run_id = running.id if running and running.session_id == session_id else None
+    # One write: no reader sees the card before its area is decided.
     with transaction(database):
         database.execute(
             "INSERT INTO approvals (id, session_id, tool_call_id, connection_id, account, kind,"
@@ -160,12 +167,15 @@ def create_card(
             database.execute(
                 "UPDATE approvals SET proposed_run_id = ? WHERE id = ?", (run_id, card_id)
             )
-    card = find_card(database, card_id)
-    assert card is not None
-    # Here, not at the top: the rules read the Rolodex and card recipients, which import this.
-    from atlas.store import work_area_rules
-
-    return replace(card, area=work_area_rules.card_made(database, card))
+        card = find_card(database, card_id)
+        assert card is not None
+        try:
+            with transaction(database):
+                area = work_area_rules.card_made(database, card)
+        except Exception:
+            logger.exception("Card %s is made with no work area: its rules failed", card_id)
+            area = None
+    return replace(card, area=area)
 
 
 def set_heading(database: sqlite3.Connection, card_id: str, heading: str) -> None:
