@@ -1,5 +1,4 @@
 // `watch-focus` on Windows: focus.app, focus.window and focus.title events as the user moves between apps, windows and tabs.
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
@@ -94,15 +93,7 @@ internal static class FocusWatch
             return;
         }
         if (eventType != EVENT_SYSTEM_FOREGROUND || changed == window) return;
-        Win32.GetWindowThreadProcessId(changed, out var owner);
-        Process app;
-        try
-        {
-            app = Process.GetProcessById((int)owner);
-            if (app.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
-                app = Front.HostedApp(changed, app.Id) ?? app;
-        }
-        catch (ArgumentException) { return; } // gone already
+        if (Front.AppOf(changed) is not { } app) return;
         Follow(changed);
         if (app.Id == pid)
         {

@@ -600,7 +600,7 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   back without its page's text for the same reason.
 - `watch-focus`: WinEvent hooks out of context on a thread with its own message loop:
   `EVENT_SYSTEM_FOREGROUND` for `focus.app` and `focus.window` (a Store app unwrapped from
-  ApplicationFrameHost), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
+  ApplicationFrameHost; a frame holding no app comes to the front unannounced), and `EVENT_OBJECT_NAMECHANGE` on the foreground window itself for
   `focus.title`, hooked only in the process that owns that window and moved with it.
 
 ## Error codes (all commands)

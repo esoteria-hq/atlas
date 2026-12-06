@@ -10,19 +10,24 @@ using System.Windows.Automation;
 
 internal static class Front
 {
-    /// The foreground window and its app; no app when it is an ApplicationFrameHost frame holding
-    /// none (a minimized Store app's frame, which `app-list` leaves out too).
     public static (IntPtr Window, Process? App) Foreground()
     {
         var window = Win32.GetForegroundWindow();
-        if (window == IntPtr.Zero) return (window, null);
+        return (window, window == IntPtr.Zero ? null : AppOf(window));
+    }
+
+    /// The window's app, a Store app's rather than its ApplicationFrameHost frame's; none when the
+    /// process is gone, or for a frame holding no app (a minimized Store app's, which can stay in
+    /// front and which `app-list` leaves out too).
+    public static Process? AppOf(IntPtr window)
+    {
         Win32.GetWindowThreadProcessId(window, out var pid);
-        Process? app;
+        Process app;
         try { app = Process.GetProcessById((int)pid); }
-        catch { return (window, null); }
-        if (app.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
-            app = HostedApp(window, app.Id);
-        return (window, app);
+        catch { return null; }
+        return app.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase)
+            ? HostedApp(window, app.Id)
+            : app;
     }
 
     /// The name the user knows it by: a Store app's Start menu name ("Notepad"), else the product
