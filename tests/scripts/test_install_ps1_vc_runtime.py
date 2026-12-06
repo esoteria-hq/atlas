@@ -1,6 +1,6 @@
 """scripts/install.ps1 puts Microsoft's Visual C++ runtime files beside the install's Python from
-Microsoft's own download, checked as Microsoft's own files by their signature, name and version,
-and fails with exit 7 and its reason when it can't; on a test PC of stand-ins
+Microsoft's own download, checked as Microsoft's own x64 files by their signature, name, version
+and processor, and fails with exit 7 and its reason when it can't; on a test PC of stand-ins
 (install_ps1_harness.py). Windows only (the windows-engine workflow)."""
 
 import functools
@@ -171,8 +171,19 @@ def signer_root(path: Path) -> str:
 MICROSOFT_DLL = Path(sys.base_prefix) / "vcruntime140.dll"
 # Microsoft's runtime as this test PC has it installed, at the floor or newer.
 SYSTEM32 = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32"
+# Where 64-bit Windows keeps its 32-bit system files, x86's build of the runtime among them.
+SYSWOW64 = SYSTEM32.parent / "SysWOW64"
+X86, X64 = 0x014C, 0x8664
 # Microsoft's runtime files, as Windows reports them when a catalog on the PC lists their hashes.
 CATALOGED_RUNTIME = "msvcp140*.dll"
+
+
+def machine(path: Path) -> int:
+    """The processor `path` is built for: its PE header's Machine field."""
+    data = path.read_bytes()
+    (header,) = struct.unpack_from("<I", data, 0x3C)
+    (kind,) = struct.unpack_from("<H", data, header + 4)
+    return kind
 
 
 def catalog_signed_third_party_driver() -> tuple[Path, str, str]:
@@ -376,5 +387,28 @@ def test_a_python_home_with_only_msvcp140_gets_msvcp140_1_from_microsoft(pc: Com
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert sorted(p.name for p in home.iterdir()) == sorted(["python.exe", *RUNTIME_FILES])
     for name in RUNTIME_FILES:
+        assert file_version(home / name) >= RUNTIME_FLOOR, name
+        assert signer_root(home / name).startswith("CN=Microsoft Root Certificate Authority"), name
+
+
+def test_microsofts_runtime_built_for_x86_is_replaced_with_x64s_from_microsoft(
+    pc: Computer,
+) -> None:
+    """Microsoft's real download, so this test needs the internet. Windows's own x86
+    msvcp140.dll is Microsoft's, by its name and at the floor, but x64 Python can't load it."""
+    x86 = SYSWOW64 / "msvcp140.dll"
+    assert machine(x86) == X86
+    assert file_version(x86) >= RUNTIME_FLOOR
+    home = python_home(
+        pc,
+        ("msvcp140.dll", x86.read_bytes()),
+        ("msvcp140_1.dll", (SYSTEM32 / "msvcp140_1.dll").read_bytes()),
+    )
+
+    installed = pc.install("-From", str(pc.source))
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    for name in RUNTIME_FILES:
+        assert machine(home / name) == X64, name
         assert file_version(home / name) >= RUNTIME_FLOOR, name
         assert signer_root(home / name).startswith("CN=Microsoft Root Certificate Authority"), name
