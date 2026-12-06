@@ -1,13 +1,14 @@
 // Each view that follows live work keeps what it last read while its reads fail, and says it may
 // be out of date once they keep failing (components/out-of-date.tsx); the next good read takes the
 // note away.
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { RpcMethod } from "../../src/contract/generated";
 import { eventually } from "./eventually";
 import type { Handler } from "./fake-approval-cards-engine";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
+import { openFromRail, sessionLog } from "./open-session";
 
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const note = () => screen.queryByRole("status", { name: "Out of date" });
@@ -55,5 +56,45 @@ it("Routines' watching line says it may be out of date once its reads keep faili
   expect(screen.getByText(/^Watching Google: Gmail/)).toBeInTheDocument();
   back();
   await pass(16_000);
+  await eventually(() => expect(note()).not.toBeInTheDocument());
+});
+
+it("a chat says it may be out of date once its job's reads keep failing", async () => {
+  const engine = new FakeEngine();
+  engine.seed(
+    "acme",
+    [
+      ["rep", "Build a list of 40 sustainability heads"],
+      ["atlas", "Working on it: research first."],
+    ],
+    "Acme",
+  );
+  engine.tasks.set("job", {
+    steps: [],
+    id: "job",
+    session_id: "acme",
+    instruction: "Build a list of sustainability heads",
+    parent_id: null,
+    status: "running",
+    wait_reason: null,
+    result: "",
+    stop_requested: false,
+    iterations: 1,
+    spent_usd: 0,
+    reserved_usd: 0,
+    created_at: 1,
+    updated_at: 2,
+  });
+  await openMainWindow({ engine });
+  await openFromRail("Acme");
+  await eventually(() => expect(engine.calls).toContain("task.list"));
+  const back = failing(engine, "task.list");
+  await pass(20_000);
+  expect(note()).not.toBeInTheDocument();
+  await pass(15_000);
+  await eventually(() => expect(note()).toBeInTheDocument());
+  expect(within(sessionLog()).getByText("Working on it: research first.")).toBeInTheDocument();
+  back();
+  await pass(2_000);
   await eventually(() => expect(note()).not.toBeInTheDocument());
 });
