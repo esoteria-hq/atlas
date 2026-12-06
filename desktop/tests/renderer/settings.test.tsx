@@ -169,7 +169,7 @@ describe("Settings", () => {
         files: {
           saveToDownloads: async (name: string) => {
             saved.push(name);
-            return true;
+            return `/Users/you/Downloads/${name}`;
           },
         },
       },

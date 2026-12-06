@@ -176,7 +176,7 @@ const THE_BROWSERS_OWN: Pick<AtlasBridge, "links" | "files" | "pages" | "canvase
       link.download = name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      return true;
+      return name;
     },
   },
   pages: {

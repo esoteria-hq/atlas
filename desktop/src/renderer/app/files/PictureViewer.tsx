@@ -180,7 +180,7 @@ function ViewerHead({
     if (!bytes) return;
     const done = await (picture.original ? picture.original() : Promise.resolve(bytes))
       .then((saved) => window.atlas.files.saveToDownloads(picture.name, saved))
-      .catch(() => false);
+      .catch(() => null);
     toast(done ? "Saved to Downloads." : "Atlas couldn't save it to Downloads.");
   };
   return (
