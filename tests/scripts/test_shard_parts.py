@@ -158,6 +158,29 @@ def test_a_merge_group_worker_fails_when_an_assigned_file_has_no_results(
     run.stdout.fnmatch_lines(["*No test results for assigned file: test_missing.py*"])
 
 
+def test_a_previous_pytest_session_cannot_supply_a_files_results(
+    pytester: pytest.Pytester,
+) -> None:
+    pytester.makepyfile(test_only="def test_ran(): pass")
+    first = pytester.runpytest_inprocess(
+        "-p", "tests.conftest", "--verify-test-files", "test_only.py", "-q"
+    )
+    first.assert_outcomes(passed=1)
+    assert first.ret == pytest.ExitCode.OK
+
+    pytester.makepyfile(
+        test_only='"No test ran from this file on the second run."',
+        test_neighbor="def test_ran(): pass",
+    )
+    second = pytester.runpytest_inprocess(
+        "-p", "tests.conftest", "--verify-test-files", "test_only.py", "test_neighbor.py", "-q"
+    )
+
+    second.assert_outcomes(passed=1)
+    assert second.ret == pytest.ExitCode.TESTS_FAILED
+    second.stdout.fnmatch_lines(["*No test results for assigned file: test_only.py*"])
+
+
 def test_parts_copy_the_same_migrated_database(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

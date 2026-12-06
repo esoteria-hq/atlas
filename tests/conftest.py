@@ -40,6 +40,8 @@ def pytest_configure(config: pytest.Config) -> None:
         raise pytest.UsageError(f"--shard takes i/n with 1 <= i <= n, not {shard!r}")
     if int(count) > 1:
         config.stash[_SHARD_FILES] = shard_files(Path(__file__).parent, int(index) - 1, int(count))
+    if config.getoption("record_durations") or config.getoption("verify_test_files"):
+        config.pluginmanager.register(_FileResults())
     if not _hands_out_tests(config):
         for plugin in SUITE_PLUGINS:
             config.pluginmanager.import_plugin(plugin)
@@ -87,28 +89,31 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         items[:] = [item for item in items if item.path in files]
 
 
-# Each test file's seconds in this run; with xdist, the controlling process hears every report.
-_seconds: dict[str, float] = {}
+class _FileResults:
+    """Record file results for its own pytest session, including reports forwarded by xdist."""
 
+    def __init__(self) -> None:
+        self.seconds: dict[str, float] = {}
 
-def pytest_runtest_logreport(report: pytest.TestReport) -> None:
-    name = report.nodeid.partition("::")[0]
-    _seconds[name] = _seconds.get(name, 0.0) + report.duration
+    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        name = report.nodeid.partition("::")[0]
+        self.seconds[name] = self.seconds.get(name, 0.0) + report.duration
 
-
-def pytest_sessionfinish(session: pytest.Session) -> None:
-    config = session.config
-    if config.getoption("record_durations") and not hasattr(config, "workerinput"):
-        record(_seconds)
-    if not config.getoption("verify_test_files") or session.exitstatus not in (
-        pytest.ExitCode.OK,
-        pytest.ExitCode.NO_TESTS_COLLECTED,
-    ):
-        return
-    assigned = {Path(arg).resolve().relative_to(config.rootpath).as_posix() for arg in config.args}
-    if missing := sorted(assigned.difference(_seconds)):
-        for path in missing:
-            print(f"No test results for assigned file: {path}")
-        session.exitstatus = pytest.ExitCode.TESTS_FAILED
-    else:
-        print(f"Recorded test results for all {len(assigned)} assigned files")
+    def pytest_sessionfinish(self, session: pytest.Session) -> None:
+        config = session.config
+        if config.getoption("record_durations") and not hasattr(config, "workerinput"):
+            record(self.seconds)
+        if not config.getoption("verify_test_files") or session.exitstatus not in (
+            pytest.ExitCode.OK,
+            pytest.ExitCode.NO_TESTS_COLLECTED,
+        ):
+            return
+        assigned = {
+            Path(arg).resolve().relative_to(config.rootpath).as_posix() for arg in config.args
+        }
+        if missing := sorted(assigned.difference(self.seconds)):
+            for path in missing:
+                print(f"No test results for assigned file: {path}")
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        else:
+            print(f"Recorded test results for all {len(assigned)} assigned files")
