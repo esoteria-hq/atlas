@@ -1,45 +1,21 @@
-"""What each page's first reads send stays within a budget on a busy user's profile
-(`heavy_profile.py`), as T3 Code's transfer budget test holds its cold open: a read that grows past
-its budget fails here, before a desktop waits on it. The desktop reads these ahead of every page
-(`desktop/src/renderer/app/page-reads.ts`), one after another while the window is idle.
+"""The first reads for Home, approvals, routines and connectors stay within their budgets.
 
-A budget is a ceiling, not an expected value: it was set at what the read sent on that profile
-with about a quarter more for ordinary growth. Raise one only for something the page draws when it
-opens; anything else waits for the user to open it."""
+The desktop reads these ahead of each page while the window is idle. Raise a budget only for
+something the page draws when it opens. The other first-read budget tests use the same rule.
+"""
 
-import json
-import time
-from collections.abc import Iterator
-from contextlib import closing
 from typing import Any
 
-import pytest
-
-from atlas.store.db import connect
 from tests.api import heavy_profile as seed
-from tests.api.rpc import Rpc
+from tests.api.first_read_budget import KB, sent
+from tests.api.first_read_budget import database as database
+from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
-
-type Json = dict[str, Any]
-
-KB = 1_000
-MB = 1_000_000
-
-
-def sent(answer: Json | list[Json]) -> int:
-    """The answer's size in bytes as the engine encodes it on the socket."""
-    return len(json.dumps(answer, separators=(",", ":"), ensure_ascii=False).encode())
 
 
 def said(card: Json) -> list[tuple[str, str]]:
     """Who said what in a listed card's discussion, as the card draws it."""
     return [(m["role"], m["text"]) for m in card["discussion"] if m["text"]]
-
-
-@pytest.fixture
-def database(rpc: Rpc) -> Iterator[Any]:
-    with closing(connect()) as database:
-        yield database
 
 
 def test_home_and_approvals_cards_stay_within_budget(
@@ -79,35 +55,6 @@ def test_waiting_cards_stay_within_budget(rpc: Rpc, database: Any, clock: Movabl
     assert len(answer["cards"]) == 100
 
 
-def test_a_year_of_documents_stays_within_budget(
-    rpc: Rpc, database: Any, clock: MovableClock
-) -> None:
-    seed.documents_year(database, now=clock().timestamp())
-
-    answer = rpc.call("document.list")
-
-    assert sent(answer) < 70 * KB
-    # A week of briefs and a month of the chats' documents, of the year's 2,000.
-    assert len(answer["documents"]) <= 130
-
-
-def test_a_year_of_what_atlas_did_stays_within_budget(rpc: Rpc, database: Any) -> None:
-    # The Trail reads the wall clock, not the engine's (trail_handlers.list_trail).
-    now = time.time()
-    seed.decided_year(database, now=now - 3_600, per_day=4)
-    seed.results_today(database, now=now - 60, count=40)
-
-    first = rpc.call("trail.list", {})
-    results = rpc.call("trail.list", {"before": None, "unseen_results": True})
-
-    assert sent(first) < 155 * KB
-    assert len(first["records"]) == 50 and first["next"] is not None
-    assert sent(results) < 125 * KB
-    assert (len(results["records"]), results["next"]) == (40, None)
-    assert sent(rpc.call("financial.summary", {})) < 1 * KB
-    assert sent(rpc.call("worth.tally", {})) < 1 * KB
-
-
 def test_a_years_routines_stay_within_budget(rpc: Rpc, database: Any, clock: MovableClock) -> None:
     seed.routines_year(database, now=clock().timestamp(), count=12)
 
@@ -123,34 +70,6 @@ def test_a_years_routines_stay_within_budget(rpc: Rpc, database: Any, clock: Mov
     # A desktop that doesn't ask, as 0.1.4 doesn't, still reads each run's result.
     whole = rpc.call("routine.list")["routines"][0]
     assert whole["runs"][0]["result"] == whole["run_words"][whole["runs"][0]["id"]]["text"] != ""
-
-
-def test_a_full_rolodex_stays_within_budget(rpc: Rpc) -> None:
-    seed.rolodex(people=2_000, companies=300)
-
-    # What the Rolodex opens on: Everyone's first rows, every tab's count and Within reach's four.
-    answer = rpc.call("rolodex.pages", {"tab": "all", "limit": 50, "reach": 4})
-
-    assert sent(answer) < 29 * KB
-    assert len(answer["pages"]) == 50
-    assert answer["more"] is True
-
-
-def test_a_long_chats_newest_page_stays_within_budget(
-    rpc: Rpc, database: Any, clock: MovableClock
-) -> None:
-    now = clock().timestamp()
-    chat = seed.long_chat(database, now=now, turns=300)
-    streamed = seed.long_streamed_chat(database, now=now, turns=300)
-
-    page = rpc.call("session.history", {"session_id": chat, "turns": 100, "before": None})
-    old = rpc.call("session.history", {"session_id": streamed, "turns": 100, "before": None})
-
-    assert sent(page) < 405 * KB
-    assert len(page["messages"]) == 200 and page["older"] is not None
-    # A chat from before SendToUser sends each step with its arguments.
-    assert sent(old) < 1_200 * KB
-    assert len(old["messages"]) == 200
 
 
 def test_the_connectors_list_stays_within_budget(rpc: Rpc) -> None:

@@ -1,7 +1,7 @@
 """A busy user's year with Atlas, recorded the way the engine records it, for the first-read
-budgets (`test_first_read_budgets.py`): result cards the user discussed at length, waiting cards,
-a year of decided cards and of documents, routines that ran all year, a full Rolodex and long
-chats. Every helper writes through one connection in one transaction, so a year seeds in seconds.
+budget tests: result cards the user discussed at length, waiting cards, a year of decided cards
+and of documents, routines that ran all year, a full Rolodex and long chats. Every helper writes
+through one connection in one transaction, so a year seeds in seconds.
 
 The words are a salesperson's, at the lengths Atlas writes them live (a result of a paragraph or
 two, a reply of a few, a step's output of a few KB)."""
