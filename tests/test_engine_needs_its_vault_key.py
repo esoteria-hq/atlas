@@ -172,6 +172,24 @@ def test_on_a_mac_the_refusal_names_the_keychain_and_atlas_starts_again_by_itsel
     )
 
 
+def test_serve_refuses_a_vault_key_that_isnt_one_and_leaves_its_words_for_the_app(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", "not-a-key")
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    said = _refused_here(capsys, "serve", "--port", "0")
+
+    assert said.strip().splitlines() == [
+        "The Vault key isn't valid. This engine's ATLAS_VAULT_KEY isn't a 32-byte key in URL-safe"
+        " base64 (44 characters, as the installer makes one), so no sign-in or Vault item could be"
+        " sealed or opened with it. Put the profile's own key in"
+        f" {isolated_home / 'keys.env'}, on the line ATLAS_VAULT_KEY=<the profile's key>. Then"
+        " start Atlas again: run systemctl --user restart atlas, or run the installer again."
+    ]
+    assert (isolated_home / "engine-cant-start.txt").read_text() == said
+
+
 def test_worker_refuses_a_profile_with_a_sealed_sign_in_and_no_vault_key(
     monkeypatch: pytest.MonkeyPatch, isolated_home: Path
 ) -> None:
