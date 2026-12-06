@@ -378,12 +378,9 @@ describe("Connectors: adding apps", () => {
       sources: { ...routines.sources, ...new FakeConnectors([GOOGLE, HUBSPOT], SHELVES).sources },
     });
     await railTo(user, "Routines");
-    // Atlas's own routines are rows at the foot; one waiting on a tool opens where its Connect is.
-    await user.click(await screen.findByRole("button", { name: /^Deal watch/ }));
+    // One of Atlas's own waiting on a tool offers Connect in place of Latest.
     await user.click(
-      within(screen.getByRole("dialog", { name: "Built-in routines" })).getByRole("button", {
-        name: "Connect",
-      }),
+      await screen.findByRole("button", { name: "Connect a CRM for the deal watch" }),
     );
     expect(
       await screen.findByRole("heading", { level: 1, name: "Connectors" }),

@@ -5,7 +5,7 @@
 // and ideas from the templates; the side column, which wraps under on a narrow window, holds
 // Atlas's own briefs, what comes up in the next seven days and what routines can read. One list the
 // arrows walk runs through both columns. A routine said in words opens New routine on them.
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import {
@@ -16,8 +16,7 @@ import {
   useRoutineSuggestions,
 } from "../../api/routines";
 import { useSettings } from "../../api/settings";
-import { figure, type Worth } from "../../api/worth";
-import { BookMark } from "../../components/book-mark";
+import type { Worth } from "../../api/worth";
 import { Icon } from "../../components/icon";
 import { Page, ReadFailed, Section, Skeleton } from "../../components/page";
 import { type Sayable, SayingBars, useSaid } from "../../components/say";
@@ -33,7 +32,7 @@ import { AtlasOwn } from "./AtlasOwn";
 import { ComingUp, projectedRuns } from "./ComingUp";
 import { MORNING_BRIEF, MorningBriefGroup } from "./MorningBrief";
 import { NewRoutine } from "./NewRoutine";
-import { RoutineRow } from "./RoutineCards";
+import { Figures, RoutineRow } from "./RoutineCards";
 import { ConfirmDelete, RoutineMenu, Tag } from "./RoutineRows";
 import { RoutineRuns } from "./RoutineSheets";
 import { Ideas, SayBox, ideasFrom } from "./RoutineStarts";
@@ -441,28 +440,6 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
         />
       )}
     </>
-  );
-}
-
-/** Each figure as its book's dot then the figure, one per book and currency, in money's weight. */
-function Figures({ worth }: { worth: readonly Worth[] }) {
-  return (
-    <span>
-      {worth.map((w, i) => (
-        <Fragment key={`${w.book} ${w.other?.currency ?? "USD"} ${i}`}>
-          {/* Read as a list, as money is on every page (R90): "a and b", "a, b, and c". */}
-          {i > 0 && (worth.length === 2 ? " and " : i === worth.length - 1 ? ", and " : ", ")}
-          {/* What makes it up names itself on hover. */}
-          <span
-            title={w.basis || undefined}
-            className="inline-flex items-center gap-1 font-bold text-ink tabular-nums"
-          >
-            <BookMark book={w.book} />
-            {figure(w)}
-          </span>
-        </Fragment>
-      ))}
-    </span>
   );
 }
 

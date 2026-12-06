@@ -93,7 +93,7 @@ export function SayBox({
           value={text}
           maxLength={6000}
           onChange={(event) => setText(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-row text-ink outline-none placeholder:text-ink-4"
+          className="min-w-0 flex-1 bg-transparent text-row text-ink outline-none placeholder:text-ink-3"
         />
         <Button type="submit" variant="primary" size="icon-lg" aria-label={PAGE_WORDS.send}>
           <Icon name="up" />

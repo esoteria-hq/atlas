@@ -1,9 +1,9 @@
 // A routine of the user's as a row on Routines (the approved design, 2026-12-06): its switch, its
-// name (which opens its runs), its area, when it runs and runs next, what its last run did, a stuck
-// one's reason with its one fix, Run now and its ⋯. What it does in the user's words is said to a
+// name (which opens its runs), its area, when it runs and runs next, what its last run did, what
+// its drafts put in play this month, a stuck one's reason with its one fix, Run now and its ⋯. What it does in the user's words is said to a
 // screen reader, never the instruction Atlas keeps for its runs.
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { createScreen, type Screen } from "../../store/screen";
@@ -11,6 +11,8 @@ import { createSidePane } from "../../store/side-pane";
 import { ScreenPane } from "../screen";
 import "../screen/screen.css";
 import { ENDED_WORDS, type Routine } from "../../api/routines";
+import { figure, type Worth } from "../../api/worth";
+import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
 import { Switch } from "../../components/ui/switch";
 import { Button } from "../../components/ui/button";
@@ -95,6 +97,11 @@ export function RoutineRow({
           ) : (
             lastLine && <span className="text-body text-ink-2">{lastLine}</span>
           )}
+          {r.on && r.worth?.length ? (
+            <span className="text-meta text-ink-2">
+              Put <Figures worth={r.worth} /> in play this month
+            </span>
+          ) : null}
         </span>
         {stuck && <StuckLine stuck={stuck} onFix={onFix} />}
       </div>
@@ -105,6 +112,28 @@ export function RoutineRow({
       )}
       {menu}
     </li>
+  );
+}
+
+/** Each figure as its book's dot then the figure, one per book and currency, in money's weight. */
+export function Figures({ worth }: { worth: readonly Worth[] }) {
+  return (
+    <span>
+      {worth.map((w, i) => (
+        <Fragment key={`${w.book} ${w.other?.currency ?? "USD"} ${i}`}>
+          {/* Read as a list, as money is on every page (R90): "a and b", "a, b, and c". */}
+          {i > 0 && (worth.length === 2 ? " and " : i === worth.length - 1 ? ", and " : ", ")}
+          {/* What makes it up names itself on hover. */}
+          <span
+            title={w.basis || undefined}
+            className="inline-flex items-center gap-1 font-bold text-ink tabular-nums"
+          >
+            <BookMark book={w.book} />
+            {figure(w)}
+          </span>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 

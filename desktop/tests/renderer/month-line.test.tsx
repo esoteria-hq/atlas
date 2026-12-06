@@ -237,11 +237,13 @@ describe("routines' worth", () => {
           node?.tagName === "P" &&
           // R49: each figure with its book's dot, one per book and currency; R90: three or more read as a list.
           node.textContent ===
-            "This month routines put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play.",
+            "4 of your routines running · this month they put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play",
       ),
     ).toBeInTheDocument();
-    // R49: each routine is a row with its figures at the right end.
-    const row = (name: string) => screen.getByRole("button", { name }).closest("li") as HTMLElement;
+    // Each routine is a row saying what it put in play this month.
+    const yours = screen.getByRole("region", { name: "Your routines" });
+    const row = (name: string) =>
+      within(yours).getByRole("button", { name }).closest("li") as HTMLElement;
     const pilot = row("Pilot follow-ups");
     expect(pilot).toHaveTextContent("$40,000");
     // The figure names its deal on hover.

@@ -255,7 +255,7 @@ describe("a phrase said on Routines", () => {
     const routines = new FakeRoutines([MARKET, { ...BRIEF, on: false }, { ...REPLIES, on: false }]);
     const { say } = await openRoutines(routines);
     const own = await screen.findByRole("region", { name: "Atlas's own" });
-    for (const row of within(own).getAllByRole("button")) expect(row).toHaveTextContent(/Off$/);
+    for (const row of within(own).getAllByRole("listitem")) expect(row).toHaveTextContent(/Off/);
     expect((await say("Turn on the inbox replies")).kind).toBe("acted");
   });
 
