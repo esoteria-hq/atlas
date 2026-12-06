@@ -134,6 +134,21 @@ export interface RoutineSuggestion {
   subjects?: readonly RoutineSuggestionSubject[];
   /** What is at stake: the largest open deal behind the evidence; none when no deal is. */
   figure?: FinancialFigure | null;
+  /** The instruction its Add saves, which Change it first opens with; none for one that switches
+   * a built-in back on, whose words aren't the user's to change. */
+  instruction?: string | null;
+  /** Its five-field cron, in the user's time zone. */
+  schedule?: string | null;
+  /** When it would first run, added now (ISO). */
+  next?: string | null;
+}
+
+/** A suggestion as the user changed it first in New routine: what Add saves in its place. */
+export interface SuggestionChanges {
+  name: string;
+  instruction: string;
+  description: string;
+  trigger: RoutineTrigger;
 }
 
 /** A routine said in a sentence, as Atlas read it: its name and what it does, when it runs (and
@@ -168,6 +183,8 @@ export interface RoutineToSave {
   endsAt?: number | null;
   /** When it runs, in the row's words. */
   cadence: string;
+  /** The suggestion it was changed from: saving adds that suggestion in these words. */
+  suggestion?: string;
 }
 
 /** What Run it now did: started, one already going, the routine is off, Atlas has too much

@@ -210,9 +210,22 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         turnsOn: s.turns_on ?? null,
         subjects: s.subjects ?? [],
         figure: s.figure ?? null,
+        instruction: s.instruction ?? null,
+        schedule: s.schedule ?? null,
+        next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
       })),
-    addSuggestion: async (id) => {
-      await inWords(engine.once("routine.suggestion_add", { suggestion_id: id }));
+    addSuggestion: async (id, changed) => {
+      await inWords(
+        engine.once("routine.suggestion_add", {
+          suggestion_id: id,
+          ...(changed && {
+            name: changed.name,
+            instruction: changed.instruction,
+            description: changed.description || null,
+            trigger: changed.trigger,
+          }),
+        }),
+      );
     },
     dismissSuggestion: async (id) => {
       if (

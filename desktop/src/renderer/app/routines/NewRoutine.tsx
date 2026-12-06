@@ -6,6 +6,7 @@ import { useState } from "react";
 import { clearSetupDraft, type SetupSeed, useSetupDraft } from "../../store/routine-setup-drafts";
 import {
   type Routine,
+  type RoutineSuggestion,
   type RoutineToSave,
   endsSaid,
   filtersSaid,
@@ -23,7 +24,7 @@ import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { LIST, Named, ROW } from "./RoutineRows";
 import { type RoutineTemplate, TEMPLATES } from "./routine-templates";
-import { cadenceOf } from "./routine-words";
+import { cadenceOf, suggestionReading, suggestionSentence } from "./routine-words";
 import { useRoutineReading } from "./use-routine-reading";
 import { Facts } from "../person";
 
@@ -33,8 +34,11 @@ type RoutineFormProps = {
   /** The routine Edit changes; none for a new one. */
   edit?: Routine;
   start?: Start;
-  /** The words a new routine opens with: a template picked on the page, or a suggestion's. */
+  /** The words a new routine opens with: a template picked on the page. */
   seed?: SetupSeed;
+  /** The suggestion to change before it is added: its words, schedule and name, read as Atlas
+   * suggested them; saving adds it as changed. */
+  suggestion?: RoutineSuggestion;
   /** The save; null once Atlas has it, else the words it answered with. */
   onSave: (routine: RoutineToSave) => Promise<string | null>;
   onClose: () => void;
@@ -52,7 +56,7 @@ export function NewRoutine(props: RoutineFormProps) {
       </Drawer>
     );
   // A new form for each Profile and routine, so each starts from its own kept setup.
-  const form = `${profile.data}:${props.edit?.id ?? "new"}`;
+  const form = `${profile.data}:${props.edit?.id ?? props.suggestion?.id ?? "new"}`;
   return <RoutineForm key={form} {...props} profile={profile.data} />;
 }
 
@@ -70,13 +74,14 @@ function RoutineForm({
   edit,
   start = "say",
   seed,
+  suggestion,
   onSave,
   onClose,
   profile,
 }: RoutineFormProps & { profile: string }) {
   const offline = useOffline();
   const [tab, setTab] = useState<Start>(edit ? "say" : start);
-  const sheet = useRoutineSheet(edit, onSave, onClose, profile, seed);
+  const sheet = useRoutineSheet(edit, onSave, onClose, profile, seed, suggestion);
   return (
     <Drawer
       title={edit ? "Edit routine" : "New routine"}
@@ -142,14 +147,23 @@ function useRoutineSheet(
   onClose: () => void,
   profile: string,
   seed?: SetupSeed,
+  suggestion?: RoutineSuggestion,
 ) {
   const offline = useOffline();
-  const { text, setText, name, setName } = useSetupDraft(edit, profile, seed);
+  const [known] = useState(() => {
+    const reading = suggestion && suggestionReading(suggestion);
+    return suggestion && reading ? { sentence: suggestionSentence(suggestion), reading } : null;
+  });
+  const { text, setText, name, setName } = useSetupDraft(
+    edit,
+    profile,
+    known && suggestion ? { sentence: known.sentence, name: suggestion.name } : seed,
+  );
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const typed = text.trim();
   // An edit is read as the change to the saved routine, against the instruction Atlas keeps.
-  const read = useRoutineReading(typed, edit?.id);
+  const read = useRoutineReading(typed, edit?.id, known);
   const reading = read.reading;
   const shownName = name ?? reading?.name ?? "";
   const ready =
@@ -169,10 +183,11 @@ function useRoutineSheet(
     /** What Atlas answered when it didn't save. */
     refusal,
     ready: ready && !offline,
-    /** New words: Atlas reads them afresh, and names them again. */
+    /** New words: Atlas reads them afresh, and names them again; a suggestion changed first
+     * keeps its name, the user's to change. */
     say: (words: string) => {
       setText(words);
-      setName(null);
+      if (!known) setName(null);
       setRefusal(null);
     },
     /** A template keeps its own name (the user's to change), the one Atlas's matching
@@ -186,7 +201,9 @@ function useRoutineSheet(
       if (!ready || offline || !reading || !reading.scheduleSaid) return;
       setBusy(true);
       setRefusal(null);
-      const saved = await attempt(onSave(toSave(edit, shownName, reading)));
+      const saved = await attempt(
+        onSave({ ...toSave(edit, shownName, reading), suggestion: suggestion?.id }),
+      );
       if (saved.ok && saved.value) setRefusal(saved.value);
       else if (saved.ok) {
         clearSetupDraft(profile, edit?.id ?? null);

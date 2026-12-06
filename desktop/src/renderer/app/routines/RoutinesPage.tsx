@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import {
   type Routine,
+  type RoutineSuggestion,
   ROUTINES_KEY,
   type RoutinesRead,
   useRoutines,
@@ -43,7 +44,6 @@ import {
   lastRunWords,
   nextWhen,
   runRows,
-  suggestionSentence,
   summarySaid,
   waitsOnShelf,
 } from "./routine-words";
@@ -59,8 +59,14 @@ import {
 
 const CLOCK_MS = 30_000;
 
-/** What the New routine drawer opens on: a routine to edit, its Templates tab, or words. */
-type Composer = { edit?: Routine; start?: "say" | "templates"; seed?: SetupSeed };
+/** What the New routine drawer opens on: a routine to edit, its Templates tab, words, or a
+ * suggestion to change before it is added. */
+type Composer = {
+  edit?: Routine;
+  start?: "say" | "templates";
+  seed?: SetupSeed;
+  suggestion?: RoutineSuggestion;
+};
 /** What is open over the page (Delete's question opens over a routine's runs, and Keep it goes
  * back to them). */
 type Open = { what: "new"; composer: Composer } | { what: "runs"; id: string } | null;
@@ -136,7 +142,7 @@ export function RoutinesPage() {
                 list={suggested}
                 moves={{
                   ...offers,
-                  change: (s) => pick({ sentence: suggestionSentence(s), name: s.name }),
+                  change: (suggestion) => page.compose({ suggestion }),
                 }}
               />
               <Section
@@ -424,6 +430,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
           edit={open.composer.edit}
           start={open.composer.start}
           seed={open.composer.seed}
+          suggestion={open.composer.suggestion}
           onSave={page.save}
           onClose={close}
         />

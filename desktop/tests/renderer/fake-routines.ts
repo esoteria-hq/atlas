@@ -92,16 +92,20 @@ export class FakeRoutines {
         return null;
       },
       routineSuggestions: async () => this.suggestions,
-      addSuggestion: async (id) => {
-        note(`add ${id}`);
+      addSuggestion: async (id, changed) => {
+        const cron = changed?.trigger.kind === "schedule" ? changed.trigger.cron : "";
+        note(
+          changed ? `add ${id} as ${changed.name}: ${cron}, ${changed.instruction}` : `add ${id}`,
+        );
         const offer = this.suggestions.find((s) => s.id === id);
         this.suggestions = this.suggestions.filter((s) => s.id !== id);
         if (!offer) return;
         this.routines = [
           {
             id: `own-${id}`,
-            name: offer.name,
-            does: offer.what,
+            name: changed?.name ?? offer.name,
+            area: offer.area ?? null,
+            does: changed?.description ?? offer.what,
             cadence: offer.cadence,
             builtIn: false,
             on: true,

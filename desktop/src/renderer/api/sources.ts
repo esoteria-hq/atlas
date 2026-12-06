@@ -66,6 +66,7 @@ import type {
   RoutineReading,
   RoutinesRead,
   RoutineSuggestion,
+  SuggestionChanges,
   RoutineToSave,
   RunAnswer,
 } from "./routines";
@@ -233,8 +234,9 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   saveRoutine(routine: RoutineToSave): Promise<string | null>;
   /** The routines Atlas suggests; none from an Atlas that suggests none. */
   routineSuggestions(): Promise<RoutineSuggestion[]>;
-  /** Makes a suggestion a routine of the rep's own. */
-  addSuggestion(id: string): Promise<void>;
+  /** Makes a suggestion a routine of the rep's own, as it was suggested or as the user changed it
+   * first; a refusal is a RoutineRefusal in Atlas's words. */
+  addSuggestion(id: string, changed?: SuggestionChanges): Promise<void>;
   /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
   dismissSuggestion(id: string): Promise<void>;
   restoreSuggestion(id: string): Promise<void>;

@@ -13,6 +13,7 @@ import {
   MARKET,
   NOW,
   PIPELINE,
+  at,
   openRoutines,
   rowOf,
   suggestionOf,
@@ -61,6 +62,23 @@ const QUARTER: RoutineSuggestion = {
   cadence: "every Monday at 9 am",
   evidence: "You asked about the quarter's deals four times this month.",
   subjects: [{ name: "Dana Whitfield", page: "people/dana-whitfield.md" }],
+  instruction: "List the deals due to close this quarter.",
+  schedule: "0 9 * * 1",
+  next: at(12, 9),
+};
+
+/** A suggestion as the engine sends it: the instruction its Add saves, its cron and its first
+ * run. */
+const WEEK_AHEAD: RoutineSuggestion = {
+  id: "week-ahead",
+  area: "operations",
+  name: "Week ahead",
+  what: "lays out your coming week each Sunday",
+  cadence: "every Sunday at 6 pm",
+  evidence: "You have 6 meetings with people outside your company in the next 7 days.",
+  instruction: "Lay out my coming week day by day.\nThe plan comes to me as this routine's result.",
+  schedule: "0 18 * * 0",
+  next: at(11, 18),
 };
 
 it("Atlas's suggestions are rows saying what it found, who, its area and when it would run", async () => {
@@ -72,7 +90,9 @@ it("Atlas's suggestions are rows saying what it found, who, its area and when it
   ).toBeVisible();
   expect(within(quarter).getByText("Sales")).toBeVisible();
   expect(within(quarter).getByText("Dana Whitfield")).toBeVisible();
-  expect(within(quarter).getByText("Would run every Monday at 9 am")).toBeVisible();
+  expect(
+    within(quarter).getByText("Would run every Monday at 9 am · first Mon 9:00 am"),
+  ).toBeVisible();
   for (const key of ["Add routine", "Change it first", "Not now"])
     expect(within(quarter).getByRole("button", { name: key })).toBeEnabled();
   // No card opens and nothing on the page wears the light.
@@ -117,23 +137,71 @@ it("Add routine adds a suggestion at once, and Not now sets one aside with Undo"
   ]);
 });
 
-it("Change it first opens New routine on the suggestion's words, under its name", async () => {
-  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE]);
+it("Change it first opens New routine on the suggestion's instruction, when it runs and its name, read as Atlas suggested it", async () => {
+  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE, WEEK_AHEAD]);
   const { user } = await openRoutines(routines);
   await user.click(
-    within(await screen.findByRole("article", { name: "Friday pipeline recap" })).getByRole(
-      "button",
-      { name: "Change it first" },
-    ),
+    within(await screen.findByRole("article", { name: "Week ahead" })).getByRole("button", {
+      name: "Change it first",
+    }),
   );
   const sheet = await screen.findByRole("dialog", { name: "New routine" });
   expect(
     within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" }),
-  ).toHaveValue("Every Friday at 5 pm, recap the week's pipeline changes");
-  expect(await within(sheet).findByRole("textbox", { name: "Routine name" })).toHaveValue(
-    "Friday pipeline recap",
+  ).toHaveValue(
+    "Every Sunday at 6 pm, lay out my coming week day by day. The plan comes to me as this routine's result.",
   );
+  expect(within(sheet).getByRole("textbox", { name: "Routine name" })).toHaveValue("Week ahead");
+  expect(within(sheet).getByText("Every Sunday at 6 pm")).toBeVisible();
+  // Atlas already knows what it suggested: nothing is read until the words change.
+  expect(within(sheet).getByRole("button", { name: "Create routine" })).toBeEnabled();
+  expect(routines.readings).toEqual([]);
   expect(routines.calls).toEqual([]);
+});
+
+it("a suggestion changed first is added with the new words and schedule, keeps its area and leaves the list", async () => {
+  const routines = new FakeRoutines([MARKET, ...BUILT_INS], [PIPELINE, WEEK_AHEAD]);
+  const { user } = await openRoutines(routines);
+  await user.click(
+    within(await screen.findByRole("article", { name: "Week ahead" })).getByRole("button", {
+      name: "Change it first",
+    }),
+  );
+  const sheet = await screen.findByRole("dialog", { name: "New routine" });
+  const words = within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" });
+  await user.clear(words);
+  await user.type(words, "Every Friday at 4, lay out my coming week");
+  await waitFor(() => expect(within(sheet).getByText("Every Friday at 4 pm")).toBeVisible(), {
+    timeout: 3_000,
+  });
+  await user.click(within(sheet).getByRole("button", { name: "Create routine" }));
+
+  await waitFor(() =>
+    expect(routines.calls).toEqual([
+      "add week-ahead as Week ahead: 0 16 * * 5, lay out my coming week",
+    ]),
+  );
+  expect(screen.queryByRole("dialog", { name: "New routine" })).toBeNull();
+  await waitFor(() => expect(within(rowOf("Week ahead")).getByText("Operations")).toBeVisible());
+  expect(screen.queryByRole("article", { name: "Week ahead" })).toBeNull();
+});
+
+it("one that switches on Atlas's own brief says when from its settings, and has nothing to change first", async () => {
+  const brief: RoutineSuggestion = {
+    id: "brief-before-meetings",
+    name: "Brief before every external meeting",
+    what: "turns pre-meeting briefs back on",
+    cadence: "15 minutes before meetings with someone outside your company",
+    evidence: "Pre-meeting briefs are off.",
+    turnsOn: "brief:pre",
+  };
+  await openRoutines(new FakeRoutines([MARKET, ...BUILT_INS], [brief]));
+  const row = await screen.findByRole("article", { name: brief.name });
+  expect(
+    within(row).getByText("Would run 15 minutes before meetings with someone outside your company"),
+  ).toBeVisible();
+  expect(within(row).getByRole("button", { name: "Add routine" })).toBeEnabled();
+  expect(within(row).queryByRole("button", { name: "Change it first" })).toBeNull();
 });
 
 it("“Add it” said to the suggestion the user is in adds it after its Undo, in the row", async () => {

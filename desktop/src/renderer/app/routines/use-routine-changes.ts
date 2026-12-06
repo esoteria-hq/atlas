@@ -18,7 +18,7 @@ import {
   SUGGESTIONS_KEY,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
-import { useSources } from "../../api/sources";
+import { type AtlasSources, useSources } from "../../api/sources";
 import { toast, toastWithUndo } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
@@ -193,7 +193,9 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
       return "Atlas hasn't answered yet, so nothing was saved. Try again when it's back.";
     let refusal: string | null;
     try {
-      refusal = await sources.saveRoutine(routine);
+      refusal = routine.suggestion
+        ? await addChanged(sources, routine.suggestion, routine)
+        : await sources.saveRoutine(routine);
     } catch {
       return "Atlas couldn't save that routine just now. Try again.";
     }
@@ -205,6 +207,26 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
     await reread();
     return null;
   };
+}
+
+/** A suggestion added as the user changed it first; null once Atlas has it, else its refusal. */
+async function addChanged(
+  sources: AtlasSources,
+  id: string,
+  routine: RoutineToSave,
+): Promise<string | null> {
+  try {
+    await sources.addSuggestion(id, {
+      name: routine.name,
+      instruction: routine.task,
+      description: routine.description,
+      trigger: routine.trigger,
+    });
+    return null;
+  } catch (refused) {
+    if (refused instanceof RoutineRefusal) return refused.message;
+    throw refused;
+  }
 }
 
 /** A suggestion's Add and Dismiss, one press at a time; Dismiss has Undo. An added routine of the

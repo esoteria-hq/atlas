@@ -6,6 +6,8 @@
 import type { RoutineTrigger } from "../../../contract/generated";
 import {
   type Routine,
+  type RoutineReading,
+  type RoutineSuggestion,
   type Run,
   type SkipReason,
   endsSaid,
@@ -327,12 +329,27 @@ export const runNowLabel = (name: string) => `Run ${name} now`;
 export const allOf = (n: number) => `All ${n}`;
 
 /** A suggestion as the sentence the composer opens with when the user changes it first: when it
- * runs, then what it does. */
-export const suggestionSentence = (s: { cadence: string; what: string }) =>
-  `${cap(s.cadence)}, ${s.what}`;
+ * runs, then the instruction its Add saves, on one line. */
+export const suggestionSentence = (s: Pick<RoutineSuggestion, "cadence" | "instruction">) =>
+  `${cap(s.cadence)}, ${lower((s.instruction ?? "").split(/\s+/).join(" ").trim())}`;
 
-/** When a suggestion would run, before it is added: "Would run every weekday at 3 am". */
-export const wouldRun = (cadence: string) => `Would run ${lower(cadence)}`;
+/** A suggestion as Atlas already reads it, so New routine opened on its words needs no reading
+ * until they change; null for one with no words of its own. */
+export function suggestionReading(s: RoutineSuggestion): RoutineReading | null {
+  if (!s.instruction || !s.schedule) return null;
+  return {
+    name: s.name,
+    description: `${cap(s.what)}.`,
+    trigger: { kind: "schedule", cron: s.schedule },
+    scheduleSaid: cap(s.cadence),
+    task: s.instruction,
+  };
+}
+
+/** When a suggestion would run, before it is added, and when first: "Would run every Sunday at 6
+ * pm · first tomorrow 6:00 pm". */
+export const wouldRun = (s: Pick<RoutineSuggestion, "cadence" | "next">, now: Date) =>
+  `Would run ${lower(s.cadence)}${s.next ? ` · first ${nextWhen(s.next, now)}` : ""}`;
 
 const COUNTS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 /** A small count in words, a larger one in figures. */

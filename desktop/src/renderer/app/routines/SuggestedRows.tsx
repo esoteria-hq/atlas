@@ -10,17 +10,20 @@ import { Section } from "../../components/page";
 import { SayingBars, useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW } from "../../components/use-roving-list";
+import { useNow } from "../../lib/use-now";
 import { areaById } from "../work";
 import { AreaTag } from "./RoutineRows";
 import { PAGE_WORDS, wouldRun } from "./routine-words";
 import { SuggestionStakes } from "./SuggestionStakes";
+
+const CLOCK_MS = 30_000;
 
 export interface SuggestionMoves {
   /** The suggestion a press is on its way for. */
   busy: string | null;
   add: (s: RoutineSuggestion) => void;
   dismiss: (s: RoutineSuggestion) => void;
-  /** Opens New routine on its words, to change before it is added. */
+  /** Opens New routine on its words and schedule, to change before it is added. */
   change: (s: RoutineSuggestion) => void;
 }
 
@@ -87,6 +90,7 @@ function SuggestionRow({
       : [],
   );
   const area = s.area ? areaById(s.area) : null;
+  const now = new Date(useNow(CLOCK_MS));
   return (
     <li
       data-suggestion={s.id}
@@ -112,7 +116,7 @@ function SuggestionRow({
           <p className="m-0 text-body text-ink-2">{s.evidence}</p>
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
             <SuggestionStakes suggestion={s} />
-            <span className="text-meta text-ink-3">{wouldRun(s.cadence)}</span>
+            <span className="text-meta text-ink-3">{wouldRun(s, now)}</span>
           </div>
           {waiting.length > 0 ? (
             <SayingBars waiting={waiting} />
@@ -129,9 +133,11 @@ function SuggestionRow({
                 <Icon name="plus" size="s" />
                 {PAGE_WORDS.add}
               </Button>
-              <Button type="button" variant="soft" size="sm" onClick={() => moves.change(s)}>
-                {PAGE_WORDS.change}
-              </Button>
+              {s.instruction && (
+                <Button type="button" variant="soft" size="sm" onClick={() => moves.change(s)}>
+                  {PAGE_WORDS.change}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
