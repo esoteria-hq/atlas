@@ -140,7 +140,7 @@ def test_the_users_own_gmail_reply_withdraws_the_reply_card_and_the_card_says_wh
     mailbox.add(
         Mail(
             "pricing-thread",
-            sender="Rep <rep@acme.com>",
+            sender="Rep <rep@acme.com>",  # allow-word: rep - the account Atlas watches
             subject="Re: Pricing",
             text="Hi Dana, pricing attached.",
             received=int(clock().timestamp() * 1000) + 60_000,
