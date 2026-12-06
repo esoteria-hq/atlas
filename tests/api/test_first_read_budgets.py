@@ -218,3 +218,15 @@ def test_a_week_of_routines_running_all_day_stays_within_budget(rpc: Rpc) -> Non
     # 58 KB: each routine's first four runs a day, of the 288 it has.
     assert sent(answer) < 58 * KB
     assert all(len(day["runs"]) == 12 * 4 for day in answer["days"])
+
+
+def test_the_templates_on_a_full_rolodex_stay_within_budget(rpc: Rpc) -> None:
+    seed.rolodex(people=2_000, companies=300)
+
+    answer = rpc.call("routine.templates")
+
+    # 13 KB: each template's whole instruction, and the two Atlas suggests on such a Rolodex with
+    # theirs.
+    assert sent(answer) < 13 * KB
+    assert len(answer["templates"]) == 10
+    assert len([t for t in answer["templates"] if t["suggestion"]]) == 2
