@@ -418,10 +418,9 @@ def views(
 def summary(
     database: sqlite3.Connection, month: Month, area: WorkArea | None = None
 ) -> dict[str, Any]:
-    """The month's money; with `area`, only the benefits of that work area's cards
-    (`outcomes_in`)."""
+    """The month's money; with `area`, only the benefits placed in it (`placed`)."""
     counted = financial_accounting.in_play(database)
-    among = None if area is None else outcomes_in(database, area)
+    among = None if area is None else {o for o, held in placed(database).items() if held == area}
     if among is not None:
         counted = {outcome: money for outcome, money in counted.items() if outcome in among}
     potential, realized = financial_accounting.figures(
@@ -451,21 +450,21 @@ _BENEFIT_SESSIONS = (
 )
 
 
-def outcomes_in(database: sqlite3.Connection, area: WorkArea) -> set[str]:
-    """The benefits that are `area`'s: those whose cards are in it, by a card's own area or else
-    its chat's. A benefit behind cards of two areas is the first's in `WorkArea`'s order, so it
-    counts in one area only."""
+def placed(database: sqlite3.Connection) -> dict[str, WorkArea]:
+    """The area of each benefit placed in one: that of its cards, by a card's own area or else its
+    chat's. A benefit behind cards of two areas is the first's in `WorkArea`'s order, so it counts
+    in one area only."""
     rows = [
         (outcome, own, session) for outcome, own, session in database.execute(_BENEFIT_SESSIONS)
     ]
     areas = chat_areas.areas(database, (session for _, _, session in rows if session))
-    placed: dict[str, WorkArea] = {}
+    found: dict[str, WorkArea] = {}
     for outcome, own, session in rows:
-        found = own or areas.get(session)
-        held = placed.get(outcome)
-        if found and (held is None or _ORDER.index(found) < _ORDER.index(held)):
-            placed[outcome] = found
-    return {outcome for outcome, held in placed.items() if held == area}
+        area = own or areas.get(session)
+        held = found.get(outcome)
+        if area and (held is None or _ORDER.index(area) < _ORDER.index(held)):
+            found[outcome] = area
+    return found
 
 
 _ORDER: tuple[WorkArea, ...] = get_args(WorkArea.__value__)
