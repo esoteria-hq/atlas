@@ -1766,7 +1766,7 @@ export interface CanListResult {
   starts: CanStart[];
 }
 
-// atlas.api.contracts.canvases: Canvases as the side pane shows them (.scratch/files-and-documents/issues/16), with the values
+// atlas.api.contracts.canvases: Canvases as the side pane shows them, with the values of their live sources and the pictures
 
 export type CanvasSourceKind = "connector" | "routine";
 
