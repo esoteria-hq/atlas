@@ -176,10 +176,12 @@ export async function startDeviceLine({
           now: () => Date.now(),
         })
       : undefined;
+  const jobsSaved = process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined;
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,
     ...projects,
+    ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
   });
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
@@ -194,7 +196,7 @@ export async function startDeviceLine({
     home,
     anywhere,
     helper,
-    process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined,
+    jobsSaved,
   );
   const route = startMacRoute({
     read: () => device.macRoute,

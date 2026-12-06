@@ -610,6 +610,14 @@ DEVICE_METHODS = by_name(
         " with no sign-in in them.",
     ),
     MethodContract(
+        "coding.artifact",
+        FilesReadParams,
+        FilesReadResult,
+        "Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files"
+        " (Linux) saved in its repository's atlas-artifacts/, as files.read sends a file; anything"
+        " else, a link the job made included, is refused as not found.",
+    ),
+    MethodContract(
         "apps.list",
         AppsListParams,
         AppsListResult,

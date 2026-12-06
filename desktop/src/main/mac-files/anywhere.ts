@@ -78,7 +78,7 @@ export interface AnywherePorts {
 }
 
 /** A files.read answer carries at most this many bytes. */
-const CHUNK_BYTES = 1024 * 1024;
+export const CHUNK_BYTES = 1024 * 1024;
 /** Spotlight's paths looked at, at most, for one search, and walked paths kept. */
 const MOST_LOOKED = 5_000;
 /** Spotlight's paths looked at in one go, newest first, until enough are found. */

@@ -3246,6 +3246,7 @@ export type DeviceMethod =
   | "coding.remove"
   | "coding.projects"
   | "coding.pull_request"
+  | "coding.artifact"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -9430,6 +9431,8 @@ export interface DeviceMethods {
   "apps.type": { params: AppsTypeParams; result: AppActed };
   /** Pause up to three seconds before the next ask. */
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
+  /** Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files (Linux) saved in its repository's atlas-artifacts/, as files.read sends a file; anything else, a link the job made included, is refused as not found. */
+  "coding.artifact": { params: FilesReadParams; result: FilesReadResult };
   /** Write a coding job's full transcript to a file in its folder on the Mac. */
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
   /** List the Project folders in the user's home folder on the Mac: each git project's name, path, current branch and the GitHub repository its origin names, found by a bounded walk that reads git's files as text and never runs git. */
