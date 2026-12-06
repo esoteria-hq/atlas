@@ -14,7 +14,7 @@ import { atlasHome } from "../atlas-home";
 import { CLIENT_FILE, readConnection } from "../connection";
 import { type Environment, loginEnvironment, withFullPath } from "../login-environment";
 import { shellOf } from "../mac-commands/shell";
-import { readCompatibility } from "../update-runtime";
+import { installedStamp, readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
 import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
 import { offerEsoteriaApps, readEsoteriaApps } from "./esoteria-apps";
@@ -90,7 +90,7 @@ export function answerSelfHosting(): SelfHosting {
     environment,
     apps: readEsoteriaApps(esoteriaAppsFile()),
     ...(app.isPackaged
-      ? { releaseVersion: app.getVersion() }
+      ? { releaseCommit: installedStamp()?.commit }
       : { from: process.env["ATLAS_INSTALL_FROM"] }),
     log,
   });
