@@ -147,6 +147,50 @@ it("breathes in the sheet until the picture's bytes arrive, then shows the pictu
   expect(waiting).not.toBeInTheDocument();
 });
 
+async function openHarbour(options: Parameters<typeof openMake>[1] = {}) {
+  const engine = new FakeEngine();
+  publish(engine, { name: "Harbour.png" });
+  const window = await openMake(engine, options);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await window.user.click(tiles()[0] as HTMLElement);
+  return { ...window, piece: within(opened() as HTMLElement) };
+}
+
+it("offers Show in Finder for the copy Download saved, and shows that copy", async () => {
+  const { user, computer, piece } = await openHarbour();
+  expect(piece.queryByRole("button", { name: "Show in Finder" })).toBeNull();
+  await user.click(piece.getByRole("button", { name: /^Download/ }));
+  await user.click(await piece.findByRole("button", { name: "Show in Finder" }));
+  expect(computer.downloadsShown).toEqual(["/Users/you/Downloads/Harbour.png"]);
+});
+
+it("says Show in folder off a Mac", async () => {
+  const { user, computer, piece } = await openHarbour({ platform: "linux" });
+  await user.click(piece.getByRole("button", { name: /^Download/ }));
+  await user.click(await piece.findByRole("button", { name: "Show in folder" }));
+  expect(computer.downloadsShown).toEqual(["/Users/you/Downloads/Harbour.png"]);
+  expect(piece.queryByRole("button", { name: "Show in Finder" })).toBeNull();
+});
+
+it("offers nothing to show when the copy couldn't be saved", async () => {
+  const shown: string[] = [];
+  const { user, piece } = await openHarbour({
+    bridge: {
+      files: {
+        saveToDownloads: async () => null,
+        showDownload: async (path) => {
+          shown.push(path);
+          return true;
+        },
+      },
+    },
+  });
+  await user.click(piece.getByRole("button", { name: /^Download/ }));
+  await screen.findByText("Atlas couldn't save it to Downloads.");
+  expect(piece.queryByRole("button", { name: /^Show in/ })).toBeNull();
+  expect(shown).toEqual([]);
+});
+
 it("deletes only on a second press within 4 s, and the key's words come back after", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();

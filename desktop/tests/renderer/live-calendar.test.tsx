@@ -96,7 +96,9 @@ it("reads timed speaker turns, renames a speaker and downloads the stored transc
     ended_at: new Date(2026, 9, 10, 10).toISOString(),
     turns: [{ at_sec: 12, speaker: "Speaker 1", text: "Send the quote on Friday." }],
   });
-  const save = vi.fn<(name: string, bytes: Uint8Array) => Promise<boolean>>(async () => true);
+  const save = vi.fn<(name: string, bytes: Uint8Array) => Promise<string | null>>(
+    async (name) => `/Users/you/Downloads/${name}`,
+  );
   const { user } = await openMainWindow({
     engine,
     served: { meetings: "engine" },

@@ -233,7 +233,7 @@ describe("the rep's name and Account", () => {
         files: {
           saveToDownloads: async (name: string, bytes: Uint8Array) => {
             saved.push({ name, text: new TextDecoder().decode(bytes) });
-            return true;
+            return `/Users/you/Downloads/${name}`;
           },
         },
       },

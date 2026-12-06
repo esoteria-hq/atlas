@@ -21,26 +21,27 @@ export function downloadWords(file: { kind?: string } | null | undefined): strin
   return window.atlas.canvases.savePdf ? "Download PDF" : null;
 }
 
-/** True once the copy is in Downloads. A Canvas goes as a PDF of the version it shows now, a Doc
- * as Markdown of its newest version, the user's edits in it. */
+/** Where the copy is once it is in Downloads (`files.saveToDownloads`), null when it isn't. A
+ * Canvas goes as a PDF of the version it shows now, a Doc as Markdown of its newest version, the
+ * user's edits in it. */
 export async function downloadFile(
   sources: AtlasSources,
   file: { id: string; name: string; kind?: string; driveFile?: DriveFileView | null },
-): Promise<boolean> {
+): Promise<string | null> {
   if (isCanvas(file)) return downloadCanvas(sources, file.id);
   if (file.kind === "doc") return downloadDoc(sources, file.id);
   const got = await sources.fileDownload(file.id).catch(() => null);
-  const saved =
-    got !== null &&
-    (await window.atlas.files.saveToDownloads(got.name || file.name, got.bytes).catch(() => false));
+  const saved = got
+    ? await window.atlas.files.saveToDownloads(got.name || file.name, got.bytes).catch(() => null)
+    : null;
   toast(saved && got ? savedWords(got, file.driveFile) : "Atlas couldn't save it to Downloads.");
   return saved;
 }
 
-async function downloadCanvas(sources: AtlasSources, fileId: string): Promise<boolean> {
+async function downloadCanvas(sources: AtlasSources, fileId: string): Promise<string | null> {
   const canvas = await sources.canvas(fileId).catch(() => null);
   const saved =
-    canvas !== null &&
+    canvas &&
     (await (
       window.atlas.canvases.savePdf?.({
         fileId: canvas.file_id,
@@ -49,19 +50,19 @@ async function downloadCanvas(sources: AtlasSources, fileId: string): Promise<bo
         title: canvas.title,
         sources: sourcesForFrame(canvas.sources ?? []),
         pictures: await picturesOf(sources, canvas),
-      }) ?? Promise.resolve(false)
-    ).catch(() => false));
+      }) ?? Promise.resolve(null)
+    ).catch(() => null));
   toast(saved ? "Saved to Downloads as a PDF." : "Atlas couldn't save it to Downloads.");
   return saved;
 }
 
-async function downloadDoc(sources: AtlasSources, fileId: string): Promise<boolean> {
+async function downloadDoc(sources: AtlasSources, fileId: string): Promise<string | null> {
   const doc = await sources.doc(fileId).catch(() => null);
   const saved =
-    doc !== null &&
+    doc &&
     (await window.atlas.files
       .saveToDownloads(`${doc.title}.md`, new TextEncoder().encode(doc.body))
-      .catch(() => false));
+      .catch(() => null));
   toast(saved ? "Saved to Downloads." : "Atlas couldn't save it to Downloads.");
   return saved;
 }

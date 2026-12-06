@@ -1,23 +1,27 @@
 // Download: a file saved to the rep's Downloads under its own name, never over another file.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { saveToDownloads } from "../../src/main/downloads";
+import { describe, expect, it, vi } from "vitest";
+import { saveToDownloads, showDownload } from "../../src/main/downloads";
 
 const folder = () => mkdtempSync(join(tmpdir(), "atlas-downloads-"));
 
 describe("saving to Downloads", () => {
-  it("saves under the file's own name", async () => {
+  it("saves under the file's own name and answers where", async () => {
     const downloads = folder();
-    expect(await saveToDownloads(downloads, "pipeline.pdf", new Uint8Array([1, 2]))).toBe(true);
+    expect(await saveToDownloads(downloads, "pipeline.pdf", new Uint8Array([1, 2]))).toBe(
+      join(downloads, "pipeline.pdf"),
+    );
     expect([...readFileSync(join(downloads, "pipeline.pdf"))]).toEqual([1, 2]);
   });
 
   it("numbers the name rather than write over a file already there", async () => {
     const downloads = folder();
     writeFileSync(join(downloads, "pipeline.pdf"), "the rep's own");
-    await saveToDownloads(downloads, "pipeline.pdf", new Uint8Array([3]));
+    expect(await saveToDownloads(downloads, "pipeline.pdf", new Uint8Array([3]))).toBe(
+      join(downloads, "pipeline (1).pdf"),
+    );
     expect(readFileSync(join(downloads, "pipeline.pdf"), "utf8")).toBe("the rep's own");
     expect([...readFileSync(join(downloads, "pipeline (1).pdf"))]).toEqual([3]);
   });
@@ -31,7 +35,7 @@ describe("saving to Downloads", () => {
   it("saves a name Windows can't hold under one it can", async () => {
     const downloads = folder();
     expect(await saveToDownloads(downloads, 'Q3: "plan" <v2>|a?b*.pdf', new Uint8Array([6]))).toBe(
-      true,
+      join(downloads, "Q3_ _plan_ _v2__a_b_.pdf"),
     );
     expect([...readFileSync(join(downloads, "Q3_ _plan_ _v2__a_b_.pdf"))]).toEqual([6]);
     await saveToDownloads(downloads, "tab\there.txt", new Uint8Array([8]));
@@ -46,7 +50,36 @@ describe("saving to Downloads", () => {
 
   it("says when it couldn't", async () => {
     expect(await saveToDownloads(join(folder(), "missing"), "a.txt", new Uint8Array([5]))).toBe(
-      false,
+      null,
     );
+  });
+});
+
+describe("showing a download in its folder", () => {
+  it("shows a copy saved to Downloads", async () => {
+    const downloads = folder();
+    const saved = await saveToDownloads(downloads, "pipeline.pdf", new Uint8Array([1]));
+    const show = vi.fn();
+    expect(await showDownload(downloads, saved, show)).toBe(true);
+    expect(show).toHaveBeenCalledWith(join(downloads, "pipeline.pdf"));
+  });
+
+  it("shows nothing outside Downloads, in a folder within it, or no longer there", async () => {
+    const downloads = folder();
+    const elsewhere = join(folder(), "notes.txt");
+    writeFileSync(elsewhere, "x");
+    mkdirSync(join(downloads, "inner"));
+    writeFileSync(join(downloads, "inner", "deep.txt"), "x");
+    const show = vi.fn();
+    for (const path of [
+      elsewhere,
+      join(downloads, "..", "notes.txt"),
+      join(downloads, "inner", "deep.txt"),
+      join(downloads, "inner"),
+      join(downloads, "gone.pdf"),
+      42,
+    ])
+      expect(await showDownload(downloads, path, show)).toBe(false);
+    expect(show).not.toHaveBeenCalled();
   });
 });

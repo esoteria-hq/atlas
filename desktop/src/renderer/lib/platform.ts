@@ -31,6 +31,10 @@ export const computerWord = (): ComputerWord => computerWordOf(window.atlas.plat
  * Mac, "this computer" elsewhere. */
 export const thisMacOrComputer = (): string => (onMac() ? "this Mac" : "this computer");
 
+/** The key that shows a file on this computer selected in its folder: Finder's own name on a
+ * Mac. */
+export const showInFolderWord = (): string => (onMac() ? "Show in Finder" : "Show in folder");
+
 /** What the copy calls this computer where the engine's words name it too (a file Atlas read on
  * it, `atlas/files_computer.py`): a PC on Windows, a computer on Linux, else a Mac. */
 export type DeviceWord = "Mac" | "PC" | "computer";

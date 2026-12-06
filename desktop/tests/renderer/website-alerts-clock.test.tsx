@@ -126,7 +126,7 @@ describe("a download at the website", () => {
     });
 
     expect(await webBridge().files.saveToDownloads("Atlas export.json", new Uint8Array([1]))).toBe(
-      true,
+      "Atlas export.json",
     );
     expect(clicked).toHaveBeenCalledTimes(1);
     expect(within(document.body).queryByRole("link")).toBeNull();

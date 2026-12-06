@@ -41,7 +41,9 @@ describe("a Mac file at the website", () => {
   it("is read from the rep's Mac through Atlas, previews, and downloads", async () => {
     const { user, engine } = await atTheWebsite(`Here they are.\n\nMEDIA:${NOTES}`);
     engine.macFiles[NOTES] = new TextEncoder().encode("# Acme\n\nPriya wants a pilot.");
-    const saved = vi.fn<(name: string, bytes: Uint8Array) => Promise<boolean>>(async () => true);
+    const saved = vi.fn<(name: string, bytes: Uint8Array) => Promise<string | null>>(
+      async (name) => name,
+    );
     window.atlas.files.saveToDownloads = saved;
     await openFromRail("Acme");
 

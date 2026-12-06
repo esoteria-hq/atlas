@@ -3,7 +3,7 @@
 import { screen } from "@testing-library/react";
 import type { ArtifactView, TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo } from "./open-main-window";
+import { type MainWindowOptions, openMainWindow, railTo } from "./open-main-window";
 
 let n = 0;
 
@@ -54,8 +54,8 @@ export function makeTask(
   });
 }
 
-export async function openMake(engine = new FakeEngine()) {
-  const window = await openMainWindow({ engine });
+export async function openMake(engine = new FakeEngine(), options: MainWindowOptions = {}) {
+  const window = await openMainWindow({ ...options, engine });
   await railTo(window.user, "Make");
   await screen.findByRole("heading", { level: 1, name: "Make" });
   return window;

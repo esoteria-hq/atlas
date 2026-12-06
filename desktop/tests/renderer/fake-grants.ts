@@ -48,6 +48,8 @@ export class FakeComputer {
   finishRefused = false;
   /** Every file saved to Downloads. */
   readonly downloads: { name: string; bytes: number[] }[] = [];
+  /** The saved copies main was asked to show in their folder. */
+  readonly downloadsShown: string[] = [];
   /** The web pages handed to main to serve sealed. */
   readonly sealedPages: string[] = [];
   /** The origins each MCP App page was served with, in order. */
@@ -242,6 +244,10 @@ export class FakeComputer {
       files: {
         saveToDownloads: async (name, bytes) => {
           this.downloads.push({ name, bytes: [...bytes] });
+          return `/Users/you/Downloads/${name}`;
+        },
+        showDownload: async (path) => {
+          this.downloadsShown.push(path);
           return true;
         },
       },
@@ -263,7 +269,7 @@ export class FakeComputer {
         },
         savePdf: async (canvas) => {
           this.canvasPdfs.push(canvas);
-          return true;
+          return `/Users/you/Downloads/${canvas.title}.pdf`;
         },
       },
       onboarding: {
