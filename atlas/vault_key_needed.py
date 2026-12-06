@@ -39,13 +39,20 @@ def refuse_without_vault_key() -> None:
 
 
 def _holds_sealed() -> bool:
+    """A database it can't read counts as holding nothing: one a killed write left unfinished
+    outside WAL (a hot journal, which only a connection that may write rolls back) or another
+    process locks. The engine then starts and `db.connect` recovers it, as before this check, and
+    the check itself never writes, so a refusal leaves the profile as it was."""
     if tokens.holds_sealed():
         return True
     database = paths.database()
     if not database.exists():
         return False
-    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
-        return vault.holds_sealed(connection)
+    try:
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
+            return vault.holds_sealed(connection)
+    except sqlite3.Error:
+        return False
 
 
 def _refusal() -> str:
