@@ -112,6 +112,7 @@ jobs:
           tests/scripts/test_install_ps1.py
           tests/scripts/test_install_ps1_pasted.py
           tests/test_this_computer_addresses.py
+          tests/harness/test_plan_installs.py
           tests/scripts/test_windows_service.py
           tests/test_child_processes.py
           tests/integrations/test_document_office.py
