@@ -358,8 +358,9 @@ const routinesWord = (n: number) => (n === 1 ? "routine" : "routines");
 
 /** The page's first line, before what the month put in play: how many of the user's routines run
  * and which runs next (the first of theirs Atlas lists to come, `next`; until that list is read,
- * the soonest next run of those on and not stuck, which is where Atlas's list starts); with none
- * of theirs, Atlas's own that are on and what it suggests. */
+ * or when it holds none of theirs in its days, the soonest next run of those on and not stuck,
+ * which is where Atlas's list starts); with none of theirs, Atlas's own that are on and what it
+ * suggests. */
 export function summarySaid({
   mine,
   ownOn,
@@ -384,8 +385,7 @@ export function summarySaid({
   const soonest = on
     .filter((r) => r.next && !r.stuck)
     .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? ""))[0];
-  const first =
-    next === undefined ? (soonest?.next ? { name: soonest.name, at: soonest.next } : null) : next;
+  const first = next ?? (soonest?.next ? { name: soonest.name, at: soonest.next } : null);
   const running = on.length ? `${on.length} of your routines running` : "None of your routines on";
   return first ? `${running} · next is ${first.name}, ${nextWhen(first.at, now)}` : running;
 }
