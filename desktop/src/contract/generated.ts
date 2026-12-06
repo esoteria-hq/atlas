@@ -9939,6 +9939,123 @@ export interface RolodexUndoResult {
   change: RolodexChange;
 }
 
+// atlas.api.contracts.routine_suggestions: The routines Atlas suggests from what it found in the
+// user's work, and the templates the composer and the Routines page start one from, over the engine
+// socket.
+
+export interface RoutineSuggestionsParams {
+  /** Only this work area's suggestions; every area's when null. */
+  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
+/** A Rolodex page a suggestion's evidence names: a person or a company. */
+export interface RoutineSuggestionSubject {
+  name: string;
+  /** Its path in the Rolodex: `people/<slug>.md` or `companies/<slug>.md`. */
+  page: string;
+}
+
+/** A routine Atlas suggests from its fixed catalogue, while its evidence holds. */
+export interface RoutineSuggestionView {
+  id: string;
+  /** The work area whose page offers it; the routine its Add saves runs in that area. */
+  area: "make" | "sales" | "marketing" | "finance" | "operations";
+  name: string;
+  /** What it does and when it runs, in the user's words. */
+  what: string;
+  cadence: string;
+  /** What Atlas found in the user's work that earned it, in one sentence. */
+  evidence: string;
+  /** The built-in routine Add switches on instead of saving a new one ("brief:pre"). */
+  turns_on?: string | null;
+  /**
+   * The people or companies the evidence names, most relevant first, three at most; empty when it
+   * names none (a pipeline read, a money app).
+   */
+  subjects?: RoutineSuggestionSubject[];
+  /**
+   * What is at stake: the largest open deal with an amount behind the evidence, in its book and
+   * currency; null when no deal is behind it (a colleague's one-on-one) or none has an amount.
+   */
+  figure?: FinancialFigure | null;
+  /**
+   * The instruction its Add saves, which Change it first opens the composer with; its five-field
+   * cron, run in the user's time zone; and its first run if added now (Unix seconds). All null for
+   * one that `turns_on` a built-in: brief settings hold that one's timing, and its personal skill
+   * its workflow.
+   */
+  instruction?: string | null;
+  schedule?: string | null;
+  next_at?: number | null;
+}
+
+export interface RoutineSuggestionsResult {
+  suggestions: RoutineSuggestionView[];
+}
+
+export type RoutineTemplatesParams = Record<string, never>;
+
+/** A routine to start from, as the composer's Templates and the page's Ideas list it. */
+export interface RoutineTemplateView {
+  id: string;
+  name: string;
+  /** When it runs and what you get, in under three lines. */
+  description: string;
+  /**
+   * The sentence the composer opens with, when it runs said in front, and its five-field cron, run
+   * in the user's time zone.
+   */
+  instruction: string;
+  schedule: string;
+  /**
+   * The apps its runs read or change: an app by its id, or email, calendar or crm for any app that
+   * holds those.
+   */
+  needs: string[];
+  /** Every app it needs is connected, as `routine.save` checks a routine's. */
+  fits: boolean;
+  /**
+   * The apps it uses in the user's words ("Calendar, Gmail"), each need by the connected app
+   * serving it, else by what it is ("CRM"); null when it needs no app.
+   */
+  uses?: string | null;
+  /**
+   * Atlas's suggestion of the same work (of the same id, or Deals gone cold for Deals gone quiet),
+   * while its evidence holds.
+   */
+  suggestion?: RoutineSuggestionView | null;
+  /**
+   * Atlas's own routine that does this work, by its id ("brief:pre" for Meeting prep): while it is
+   * on, the page leaves it out of its ideas.
+   */
+  done_by?: string | null;
+}
+
+export interface RoutineTemplatesResult {
+  templates: RoutineTemplateView[];
+}
+
+export interface RoutineSuggestionParams {
+  request_key?: string | null;
+  suggestion_id: string;
+}
+
+/**
+ * A suggestion's Add, with the composer's draft when the user changed it first.
+ *
+ * Each field left out is kept as the suggestion has it; its description only while its
+ * instruction and trigger are. Refused for a suggestion that `turns_on` a built-in when any is
+ * given.
+ */
+export interface RoutineSuggestionAddParams {
+  request_key?: string | null;
+  suggestion_id: string;
+  name?: string | null;
+  instruction?: string | null;
+  description?: string | null;
+  trigger?: RoutineTrigger | null;
+}
+
 // atlas.api.contracts.routines: Durable routines and their actual task outcomes over the engine
 // socket.
 
@@ -10434,119 +10551,6 @@ export interface EventIngestParams {
   routine_id: string;
   event_id: string;
   payload?: { [key: string]: JsonValue };
-}
-
-export interface RoutineSuggestionsParams {
-  /** Only this work area's suggestions; every area's when null. */
-  area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
-}
-
-/** A Rolodex page a suggestion's evidence names: a person or a company. */
-export interface RoutineSuggestionSubject {
-  name: string;
-  /** Its path in the Rolodex: `people/<slug>.md` or `companies/<slug>.md`. */
-  page: string;
-}
-
-/** A routine Atlas suggests from its fixed catalogue, while its evidence holds. */
-export interface RoutineSuggestionView {
-  id: string;
-  /** The work area whose page offers it; the routine its Add saves runs in that area. */
-  area: "make" | "sales" | "marketing" | "finance" | "operations";
-  name: string;
-  /** What it does and when it runs, in the user's words. */
-  what: string;
-  cadence: string;
-  /** What Atlas found in the user's work that earned it, in one sentence. */
-  evidence: string;
-  /** The built-in routine Add switches on instead of saving a new one ("brief:pre"). */
-  turns_on?: string | null;
-  /**
-   * The people or companies the evidence names, most relevant first, three at most; empty when it
-   * names none (a pipeline read, a money app).
-   */
-  subjects?: RoutineSuggestionSubject[];
-  /**
-   * What is at stake: the largest open deal with an amount behind the evidence, in its book and
-   * currency; null when no deal is behind it (a colleague's one-on-one) or none has an amount.
-   */
-  figure?: FinancialFigure | null;
-  /**
-   * The instruction its Add saves, which Change it first opens the composer with; its five-field
-   * cron, run in the user's time zone; and its first run if added now (Unix seconds). All null for
-   * one that `turns_on` a built-in: brief settings hold that one's timing, and its personal skill
-   * its workflow.
-   */
-  instruction?: string | null;
-  schedule?: string | null;
-  next_at?: number | null;
-}
-
-export interface RoutineSuggestionsResult {
-  suggestions: RoutineSuggestionView[];
-}
-
-export type RoutineTemplatesParams = Record<string, never>;
-
-/** A routine to start from, as the composer's Templates and the page's Ideas list it. */
-export interface RoutineTemplateView {
-  id: string;
-  name: string;
-  /** When it runs and what you get, in under three lines. */
-  description: string;
-  /**
-   * The sentence the composer opens with, when it runs said in front, and its five-field cron, run
-   * in the user's time zone.
-   */
-  instruction: string;
-  schedule: string;
-  /**
-   * The apps its runs read or change: an app by its id, or email, calendar or crm for any app that
-   * holds those.
-   */
-  needs: string[];
-  /** Every app it needs is connected, as `routine.save` checks a routine's. */
-  fits: boolean;
-  /**
-   * The apps it uses in the user's words ("Calendar, Gmail"), each need by the connected app
-   * serving it, else by what it is ("CRM"); null when it needs no app.
-   */
-  uses?: string | null;
-  /**
-   * Atlas's suggestion of the same work (of the same id, or Deals gone cold for Deals gone quiet),
-   * while its evidence holds.
-   */
-  suggestion?: RoutineSuggestionView | null;
-  /**
-   * Atlas's own routine that does this work, by its id ("brief:pre" for Meeting prep): while it is
-   * on, the page leaves it out of its ideas.
-   */
-  done_by?: string | null;
-}
-
-export interface RoutineTemplatesResult {
-  templates: RoutineTemplateView[];
-}
-
-export interface RoutineSuggestionParams {
-  request_key?: string | null;
-  suggestion_id: string;
-}
-
-/**
- * A suggestion's Add, with the composer's draft when the user changed it first.
- *
- * Each field left out is kept as the suggestion has it; its description only while its
- * instruction and trigger are. Refused for a suggestion that `turns_on` a built-in when any is
- * given.
- */
-export interface RoutineSuggestionAddParams {
-  request_key?: string | null;
-  suggestion_id: string;
-  name?: string | null;
-  instruction?: string | null;
-  description?: string | null;
-  trigger?: RoutineTrigger | null;
 }
 
 export interface RoutineUpcomingParams {

@@ -30,7 +30,6 @@ import importlib
 import inspect
 import pkgutil
 import re
-import textwrap
 import types
 from dataclasses import dataclass
 from datetime import datetime
@@ -38,6 +37,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, TypeAliasType, Union, get_args, get_origin
 from uuid import UUID
 
+from contract_text import PRINT_WIDTH, doc, literal, module_doc, ts_list
 from pydantic import AwareDatetime, BaseModel, SecretStr
 from pydantic_core import PydanticUndefined
 
@@ -150,8 +150,6 @@ _GUARDED: tuple[type[BaseModel], ...] = (
     InviteView,
 )
 _GUARD_OF: dict[Any, str] = {str: "isText", int: "isNumber", float: "isNumber", bool: "isFlag"}
-# desktop/bunfig.toml's [fmt]: generated.ts is checked by `bun fmt` like any other file.
-_PRINT_WIDTH = 100
 _PRIMITIVES: dict[Any, str] = {
     str: "string",
     # A password the user types into Settings › Vault, or reveals there: plain text on the wire.
@@ -180,7 +178,7 @@ def render() -> str:
             constants[constant.name] = module.__name__
         declarations = [declare(value, desktop_sends=value in desktop_sends) for value in exports]
         if declarations:
-            sections.append(_module_doc(module))
+            sections.append(module_doc(module))
             sections.extend(declarations)
     sections.append(_json_rpc())
     sections.append(guards.declarations())
@@ -192,25 +190,25 @@ def _json_rpc() -> str:
         line
         for name, method in sorted(METHODS.items())
         for line in [
-            *_doc(method.doc, "  "),
+            *doc(method.doc, "  "),
             *_method(_key(name), method.params.__name__, method.result.__name__),
         ]
     ]
     events = [
         line
         for name, event in sorted(EVENTS.items())
-        for line in [*_doc(event.doc, "  "), f"  {_key(name)}: {event.payload.__name__};"]
+        for line in [*doc(event.doc, "  "), f"  {_key(name)}: {event.payload.__name__};"]
     ]
     profile_events = [
         line
         for name, event in sorted(PROFILE_EVENTS.items())
-        for line in [*_doc(event.doc, "  "), f"  {_key(name)}: {event.payload.__name__};"]
+        for line in [*doc(event.doc, "  "), f"  {_key(name)}: {event.payload.__name__};"]
     ]
     device_methods = [
         line
         for name, method in sorted(DEVICE_METHODS.items())
         for line in [
-            *_doc(method.doc, "  "),
+            *doc(method.doc, "  "),
             *_method(_key(name), method.params.__name__, method.result.__name__),
         ]
     ]
@@ -231,7 +229,7 @@ def _json_rpc() -> str:
             "export interface DeviceMethods {",
             *device_methods,
             "}\n",
-            *_doc(DeviceAsk.__doc__),
+            *doc(DeviceAsk.__doc__),
             _DEVICE_ASK,
             "export const RPC_ERROR_CODES = {",
             *codes,
@@ -240,17 +238,17 @@ def _json_rpc() -> str:
             " so the desktop keeps the key of one that broke"
             " (atlas.api.contracts.request_keys). */",
             "export const RUN_AGAIN_WHEN_UNKNOWN: readonly RpcMethod[] = ["
-            f"{', '.join(_literal(method) for method in sorted(RUN_AGAIN_WHEN_UNKNOWN))}];\n",
+            f"{', '.join(literal(method) for method in sorted(RUN_AGAIN_WHEN_UNKNOWN))}];\n",
             "/** A socket offers the rep's token as this prefix plus the token (atlas.bearer). */",
-            f"export const BEARER_SUBPROTOCOL = {_literal(BEARER_SUBPROTOCOL)};\n",
+            f"export const BEARER_SUBPROTOCOL = {literal(BEARER_SUBPROTOCOL)};\n",
             "/** Password managers whose windows Compose never photographs"
             " (atlas.compose.blocklist): apps by name prefix, hosts with their subdomains. */",
             "export const CAPTURE_BLOCKLIST = {",
             "  apps: [",
-            *(f"    {_literal(app)}," for app in BLOCKED_APPS),
+            *(f"    {literal(app)}," for app in BLOCKED_APPS),
             "  ],",
             "  hosts: [",
-            *(f"    {_literal(host)}," for host in BLOCKED_HOSTS),
+            *(f"    {literal(host)}," for host in BLOCKED_HOSTS),
             "  ],",
             "} as const;\n",
             "/** The hosts where the user signs in to each app Atlas can connect, by provider id"
@@ -261,12 +259,12 @@ def _json_rpc() -> str:
             "/** How you sell's fields in the order the page asks them, each with the label its"
             " USER.md entry starts with (atlas.memory.sections). */",
             "export const SELLING_LABELS = {",
-            *(f"  {key}: {_literal(label)}," for key, label in SELLING_LABELS.items()),
+            *(f"  {key}: {literal(label)}," for key, label in SELLING_LABELS.items()),
             "} as const;\n",
             "/** What each wait a task can wait on means for the rep (atlas.store.waits). */",
             _alias("WaitMeaning", _ts(WaitMeaning.__value__)),
             "export const WAIT_MEANINGS: Readonly<Record<string, WaitMeaning>> = {",
-            *(f"  {_key(wait)}: {_literal(meant)}," for wait, meant in WAIT_MEANINGS.items()),
+            *(f"  {_key(wait)}: {literal(meant)}," for wait, meant in WAIT_MEANINGS.items()),
             "};\n",
             *_card_constants(),
             "/** What a chat message may carry (atlas.store.message_files): at most `perMessage`"
@@ -291,58 +289,58 @@ def _engine_values() -> list[str]:
     """The values the desktop reads that live outside the contracts, each where the engine keeps
     it."""
     return [
-        *_doc(
+        *doc(
             "The words that let loose speech run a say phrase that sends something"
             " (atlas.harness.app_act_reading): a send word or `goAhead`, with no word taking it"
             " back."
         ),
         "export const SEND_WORDS = {",
-        _list("send", sorted(app_act_reading.SEND_WORDS), "  "),
-        _list("takenBack", sorted(app_act_reading.TAKEN_BACK), "  "),
-        f"  goAhead: {_literal(app_act_reading.GO_AHEAD)},",
+        ts_list("send", sorted(app_act_reading.SEND_WORDS), "  "),
+        ts_list("takenBack", sorted(app_act_reading.TAKEN_BACK), "  "),
+        f"  goAhead: {literal(app_act_reading.GO_AHEAD)},",
         "} as const;\n",
-        *_doc(
+        *doc(
             "The cloud computer's home folder (atlas.home_paths): its own folders, its machine"
             " path as a whole path segment, an old task's own folder written in full, and an old"
             " task's file from its folder on (atlas.store.published_files), as regular expressions'"
             " sources."
         ),
         "export const HOME_FOLDER = {",
-        _list("ownFolders", sorted(OWN_FOLDERS), "  "),
-        f"  onTheMachine: {_literal(ON_THE_MACHINE.pattern)},",
-        f"  oldTaskFolder: {_literal(OLD_TASK_FOLDER.pattern)},",
-        f"  fullPath: {_literal(published_files.FULL_PATH.pattern)},",
+        ts_list("ownFolders", sorted(OWN_FOLDERS), "  "),
+        f"  onTheMachine: {literal(ON_THE_MACHINE.pattern)},",
+        f"  oldTaskFolder: {literal(OLD_TASK_FOLDER.pattern)},",
+        f"  fullPath: {literal(published_files.FULL_PATH.pattern)},",
         "} as const;\n",
-        *_doc(
+        *doc(
             "The endings a file's title drops whole, a Doc's and a Canvas's"
             " (atlas.store.published_files)."
         ),
-        _list(
+        ts_list(
             "export const WHOLE_ENDINGS",
             [published_files.DOC, published_files.CANVAS],
             "",
             " = ",
             " as const;\n",
         ),
-        *_doc(
+        *doc(
             "The pictures one image request takes as references (atlas.integrations.openai_images):"
             " their types, how many, and the most bytes each."
         ),
         "export const REFERENCE_PICTURES = {",
-        _list("types", list(openai_images.REFERENCE_TYPES), "  "),
+        ts_list("types", list(openai_images.REFERENCE_TYPES), "  "),
         f"  most: {openai_images.MOST_REFERENCES},",
         f"  mostBytes: {openai_images.MOST_REFERENCE_BYTES},",
         "} as const;\n",
-        *_doc(
+        *doc(
             "The most bytes of one CSV or LinkedIn file the Rolodex keeps"
             " (atlas.store.rolodex_uploads)."
         ),
         f"export const ROLODEX_FILE_MOST_BYTES = {rolodex_uploads.MOST_BYTES};\n",
-        *_doc(
+        *doc(
             "The most bytes of a text's file Atlas reads from the Mac (atlas.tools.imessage_files)."
         ),
         f"export const TEXT_FILE_MOST_BYTES = {imessage_files.MOST_BYTES};\n",
-        *_doc(
+        *doc(
             "A coding job's limits wherever it runs (atlas.coding_agent_kinds): the longest one run"
             " works, in seconds, and the jobs one coding agent runs at once on one machine."
         ),
@@ -350,21 +348,12 @@ def _engine_values() -> list[str]:
         f"  longestSeconds: {LONGEST_JOB},",
         f"  mostRunning: {MOST_RUNNING},",
         "} as const;\n",
-        *_doc(
+        *doc(
             "A send to more people than this keeps its card whatever the user's level"
             " (atlas.tools.action_decision.floor)."
         ),
         f"export const MANY_PEOPLE = {MANY_PEOPLE};\n",
     ]
-
-
-def _list(key: str, items: list[str], indent: str, between: str = ": ", end: str = ",") -> str:
-    """A list of strings on one line as Prettier lays it out, else one item a line."""
-    one_line = f"{indent}{key}{between}[{', '.join(_literal(item) for item in items)}]{end}"
-    if len(one_line) <= _PRINT_WIDTH:
-        return one_line
-    lines = [f"{indent}{key}{between}[", *(f"{indent}  {_literal(item)}," for item in items)]
-    return "\n".join([*lines, f"{indent}]{end}"])
 
 
 def _screen_constants() -> list[str]:
@@ -375,18 +364,18 @@ def _screen_constants() -> list[str]:
         " (atlas.tools.subagent_types). */",
         "export const SCREEN_STEPS = {",
         "  shows: [",
-        *(f"    {_literal(tool)}," for tool in sorted(shows_screen())),
+        *(f"    {literal(tool)}," for tool in sorted(shows_screen())),
         "  ],",
-        f"  takeOver: {_literal(BROWSER_ASK_USER)},",
+        f"  takeOver: {literal(BROWSER_ASK_USER)},",
         # A short list, on one line as Prettier lays it out.
-        f"  helpers: [{', '.join(_literal(helper) for helper in sorted(ON_THE_CLOUD_COMPUTER))}],",
+        f"  helpers: [{', '.join(literal(helper) for helper in sorted(ON_THE_CLOUD_COMPUTER))}],",
         "} as const;\n",
         "/** What a computer.update's state says instead of its stage while the cloud computer"
         " is ready: another session holds its browser, or the user took over"
         " (atlas.computer_lifecycle). */",
         "export const COMPUTER_ACTIVITIES: readonly Exclude<ComputerState, ComputerLifecycle>[]"
         " = [",
-        *(f"  {_literal(activity)}," for activity in get_args(ComputerActivity.__value__)),
+        *(f"  {literal(activity)}," for activity in get_args(ComputerActivity.__value__)),
         "];\n",
     ]
 
@@ -395,7 +384,7 @@ def _card_constants() -> list[str]:
     return [
         "/** The approval cards holding one action Atlas wants to take (atlas.card_kinds). */",
         "export const HELD_ACTIONS: readonly ApprovalKind[] = [",
-        *(f"  {_literal(kind)}," for kind in sorted(in_family("held_action"))),
+        *(f"  {literal(kind)}," for kind in sorted(in_family("held_action"))),
         "];\n",
         "/** How a chat card holds the turn (atlas.card_kinds). */",
         _alias("CardFamily", _ts(Family.__value__), _members(Family.__value__)),
@@ -420,23 +409,23 @@ def _card_constants() -> list[str]:
         " through. */",
         "export const YES_FORMS = {",
         "  underWay: {",
-        *(f"    {_key(word)}: {_literal(said)}," for word, said in UNDER_WAY.items()),
+        *(f"    {_key(word)}: {literal(said)}," for word, said in UNDER_WAY.items()),
         "  },",
         "  went: {",
-        *(f"    {_key(word)}: {_literal(said)}," for word, said in WENT.items()),
+        *(f"    {_key(word)}: {literal(said)}," for word, said in WENT.items()),
         "  },",
         "} as const;\n",
         "/** What the engine says when it refuses a decision on an approval card"
         " (atlas.approvals.approval_authority, atlas.approvals.approvals,"
         " atlas.api.card_decisions, atlas.api.draft_mode, atlas.api.expired_cards). */",
         "export const CARD_REFUSALS = {",
-        f"  needsAClick: {_literal(NEEDS_A_CLICK)},",
-        f"  changed: {_literal(CHANGED)},",
-        f"  alreadyApproved: {_literal(ALREADY_APPROVED)},",
-        f"  alreadyDismissed: {_literal(ALREADY_DISMISSED)},",
-        f"  anotherDecision: {_literal(ANOTHER_DECISION)},",
-        f"  noRuleToAllow: {_literal(NO_RULE_TO_ALLOW)},",
-        f"  notOffered: {_literal(NOT_OFFERED)},",
+        f"  needsAClick: {literal(NEEDS_A_CLICK)},",
+        f"  changed: {literal(CHANGED)},",
+        f"  alreadyApproved: {literal(ALREADY_APPROVED)},",
+        f"  alreadyDismissed: {literal(ALREADY_DISMISSED)},",
+        f"  anotherDecision: {literal(ANOTHER_DECISION)},",
+        f"  noRuleToAllow: {literal(NO_RULE_TO_ALLOW)},",
+        f"  notOffered: {literal(NOT_OFFERED)},",
         "} as const;\n",
     ]
 
@@ -447,9 +436,9 @@ def _message_file_kinds() -> list[str]:
         for kind in message_files.KINDS
         for line in [
             "    {",
-            f"      word: {_literal(kind.word)},",
+            f"      word: {literal(kind.word)},",
             "      endings: {",
-            *(f"        {_key(end)}: {_literal(kept)}," for end, kept in kind.endings.items()),
+            *(f"        {_key(end)}: {literal(kept)}," for end, kept in kind.endings.items()),
             "      },",
             f"      mostBytes: {kind.most_bytes},",
             "    },",
@@ -518,23 +507,23 @@ def declare(value: Any, *, desktop_sends: bool = False) -> str:
     by it. Any other field with a default is optional."""
     if isinstance(value, _Constant):
         return "\n".join(
-            [*_doc(value.doc), f"export const {value.name} = {_literal(value.value)};\n"]
+            [*doc(value.doc), f"export const {value.name} = {literal(value.value)};\n"]
         )
     if isinstance(value, TypeAliasType):
         return _alias(value.__name__, _ts(value.__value__), _members(value.__value__))
     model: type[BaseModel] = value
     if not model.model_fields:
         return "\n".join(
-            [*_doc(model.__doc__), f"export type {model.__name__} = Record<string, never>;\n"]
+            [*doc(model.__doc__), f"export type {model.__name__} = Record<string, never>;\n"]
         )
-    lines = [*_doc(model.__doc__), f"export interface {model.__name__} {{"]
+    lines = [*doc(model.__doc__), f"export interface {model.__name__} {{"]
     for name, field in model.model_fields.items():
         words = _words(field.annotation)
         defaulted = field.default is not PydanticUndefined or field.default_factory is not None
         written = bool(words) and not desktop_sends and field.exclude_if is None
         optional = defaulted and len(words) != 1 and not written
         wire_name = field.serialization_alias or field.alias or name
-        lines.extend(_doc(field.description, "  "))
+        lines.extend(doc(field.description, "  "))
         lines.extend(_field(_key(wire_name) + ("?" if optional else ""), field.annotation))
     lines.append("}")
     return "\n".join(lines) + "\n"
@@ -582,7 +571,7 @@ def _reached(*roots: Any) -> set[type[BaseModel]]:
 def _field(name: str, annotation: Any) -> list[str]:
     ts = _ts(annotation)
     line = f"  {name}: {ts};"
-    if len(line) <= _PRINT_WIDTH:
+    if len(line) <= PRINT_WIDTH:
         return [line]
     if ts.startswith("(") and ts.endswith(")[]"):
         return [f"  {name}: (", *(f"    | {member}" for member in ts[1:-3].split(" | ")), "  )[];"]
@@ -593,9 +582,9 @@ def _alias(name: str, ts: str, members: list[str] | None = None) -> str:
     """An alias as Prettier lays it out: one line, else its type on the next line, else a union's
     members a line each."""
     line = f"export type {name} = {ts};"
-    if len(line) <= _PRINT_WIDTH:
+    if len(line) <= PRINT_WIDTH:
         return line + "\n"
-    if len(ts) + 3 <= _PRINT_WIDTH:
+    if len(ts) + 3 <= PRINT_WIDTH:
         return f"export type {name} =\n  {ts};\n"
     if not members:
         raise ValueError(f"gen_contracts can't lay out the alias {name}; shorten it")
@@ -609,7 +598,7 @@ def _members(annotation: Any) -> list[str] | None:
     if isinstance(annotation, TypeAliasType) and not _in_contracts(annotation):
         return _members(annotation.__value__)
     if origin is Literal:
-        return [_literal(arg) for arg in args]
+        return [literal(arg) for arg in args]
     if origin in (Union, types.UnionType):
         return list(dict.fromkeys(_wrap(_ts(arg)) for arg in args))
     return None
@@ -628,7 +617,7 @@ def _ts(annotation: Any) -> str:
         return annotation.__name__
     origin, args = get_origin(annotation), get_args(annotation)
     if origin is Literal:
-        return " | ".join(_literal(arg) for arg in args)
+        return " | ".join(literal(arg) for arg in args)
     if origin in (Union, types.UnionType):
         # dict.fromkeys drops repeats in order: int and float are both `number`.
         return " | ".join(dict.fromkeys(_ts(arg) for arg in args))
@@ -650,14 +639,14 @@ def _kind_facts() -> list[str]:
     lines: list[str] = []
     for kind in KINDS:
         each = facts(kind)
-        providers = ", ".join(_literal(provider) for provider in each.account_providers)
+        providers = ", ".join(literal(provider) for provider in each.account_providers)
         lines += [
-            f"  {_literal(kind)}: {{",
-            f"    family: {_literal(each.family)},",
-            f"    messagesSomeone: {_literal(each.messages_someone)},",
-            f"    staysWithTheUser: {_literal(each.stays_with_the_user)},",
-            f"    launchesCampaign: {_literal(each.launches_campaign)},",
-            f"    publishes: {_literal(each.publishes)},",
+            f"  {literal(kind)}: {{",
+            f"    family: {literal(each.family)},",
+            f"    messagesSomeone: {literal(each.messages_someone)},",
+            f"    staysWithTheUser: {literal(each.stays_with_the_user)},",
+            f"    launchesCampaign: {literal(each.launches_campaign)},",
+            f"    publishes: {literal(each.publishes)},",
             f"    accountProviders: [{providers}],",
             "  },",
         ]
@@ -665,24 +654,14 @@ def _kind_facts() -> list[str]:
 
 
 def _app_sites_entry(app: str, hosts: tuple[str, ...]) -> list[str]:
-    one_line = f"  {_key(app)}: [{', '.join(_literal(host) for host in hosts)}],"
+    one_line = f"  {_key(app)}: [{', '.join(literal(host) for host in hosts)}],"
     if len(one_line) <= 100:
         return [one_line]
-    return [f"  {_key(app)}: [", *(f"    {_literal(host)}," for host in hosts), "  ],"]
+    return [f"  {_key(app)}: [", *(f"    {literal(host)}," for host in hosts), "  ],"]
 
 
 def _key(name: str) -> str:
-    return name if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name) else _literal(name)
-
-
-def _literal(value: Any) -> str:
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, str):
-        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    if isinstance(value, int):
-        return str(value)
-    raise TypeError(f"gen_contracts can't render the literal {value!r}")
+    return name if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name) else literal(name)
 
 
 def _wrap(ts: str) -> str:
@@ -691,39 +670,9 @@ def _wrap(ts: str) -> str:
 
 def _method(key: str, params: str, result: str) -> list[str]:
     line = f"  {key}: {{ params: {params}; result: {result} }};"
-    if len(line) <= _PRINT_WIDTH:
+    if len(line) <= PRINT_WIDTH:
         return [line]
     return [f"  {key}: {{", f"    params: {params};", f"    result: {result};", "  };"]
-
-
-def _doc(docstring: str | None, indent: str = "") -> list[str]:
-    """The whole docstring as TSDoc: on one line when it fits, else a block, each line wrapped to
-    the print width."""
-    if not docstring:
-        return []
-    text = inspect.cleandoc(docstring).replace("*/", "*\\/")
-    one_line = f"{indent}/** {text} */"
-    if "\n" not in text and len(one_line) <= _PRINT_WIDTH:
-        return [one_line]
-    lines = _wrapped(text, _PRINT_WIDTH - len(indent) - 3)
-    return [f"{indent}/**", *(f"{indent} * {line}".rstrip() for line in lines), f"{indent} */"]
-
-
-def _module_doc(module: types.ModuleType) -> str:
-    """The module's name and its whole docstring as `//` lines, each paragraph refilled."""
-    text = f"{module.__name__}: {inspect.cleandoc(module.__doc__ or '')}"
-    paragraphs = "\n".join(" ".join(paragraph.split()) for paragraph in text.split("\n\n"))
-    return "".join(f"// {line}\n" for line in _wrapped(paragraphs, _PRINT_WIDTH - 3))
-
-
-def _wrapped(text: str, width: int) -> list[str]:
-    return [
-        wrapped
-        for line in text.splitlines()
-        for wrapped in (
-            textwrap.wrap(line, width, break_long_words=False, break_on_hyphens=False) or [""]
-        )
-    ]
 
 
 class Guards:
@@ -743,7 +692,7 @@ class Guards:
             for name in sorted(self._checks, key=str.lower)
         ]
         line = f'import {{ {", ".join(names)} }} from "./guards";'
-        if len(line) <= _PRINT_WIDTH:
+        if len(line) <= PRINT_WIDTH:
             return line + "\n"
         return "\n".join(["import {", *(f"  {name}," for name in names), '} from "./guards";\n'])
 
@@ -762,7 +711,7 @@ class Guards:
         if _is_contract_alias(annotation) and get_origin(annotation.__value__) is Literal:
             name = annotation.__name__
             if name not in self._written:
-                members = ", ".join(_literal(arg) for arg in get_args(annotation.__value__))
+                members = ", ".join(literal(arg) for arg in get_args(annotation.__value__))
                 self._written[name] = _guard_line(
                     f"export const is{name}: Guard<{name}> = {self._check('oneOf')}({members});"
                 )
@@ -804,7 +753,7 @@ def _is_contract_alias(annotation: Any) -> bool:
 
 
 def _guard_line(line: str) -> str:
-    if len(line) > _PRINT_WIDTH:
+    if len(line) > PRINT_WIDTH:
         raise ValueError(f"gen_contracts can't lay out the guard line {line.strip()}; shorten it")
     return line + ("\n" if line.startswith("export") else "")
 
