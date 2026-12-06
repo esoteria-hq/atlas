@@ -10,6 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -64,6 +65,7 @@ export function MakingTile({
     sessionId: made.session,
     running: (listed) => !made.failed && !jobWaitsOnUser(listed),
   });
+  const outOfDate = useOutOfDate([tasks]);
   const all = tasks.data?.tasks ?? [];
   const asks = made.failed ? null : jobWaitsOnUser(all);
   const ended = !!made.failed || (all.length > 0 && !jobWorks(all) && !asks);
@@ -99,7 +101,7 @@ export function MakingTile({
             <span className="flex flex-wrap gap-1.5">{openChat}</span>
           </span>
         </TileCell>
-        <span className="h-5" />
+        {outOfDate ? <OutOfDateNote /> : <span className="h-5" />}
       </li>
     );
   }
@@ -146,9 +148,13 @@ export function MakingTile({
           </span>
         </span>
       </TileCell>
-      <div className="h-5 min-w-0 overflow-hidden">
-        <StatusLine line={null} note={null} />
-      </div>
+      {outOfDate ? (
+        <OutOfDateNote />
+      ) : (
+        <div className="h-5 min-w-0 overflow-hidden">
+          <StatusLine line={null} note={null} />
+        </div>
+      )}
     </li>
   );
 }
