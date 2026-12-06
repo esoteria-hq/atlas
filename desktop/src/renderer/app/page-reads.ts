@@ -24,10 +24,12 @@ import { executionCardsQuery } from "../api/executions";
 import { campaignsQuery } from "../api/campaigns";
 import { allPublishedQuery } from "../api/published-files";
 import { skillsQuery } from "../api/skills";
-import { financialQuery } from "../api/financial";
+import { areaFinancialQuery, financialQuery, type WorkArea } from "../api/financial";
 import { firstDiscoveryQuery } from "../api/first-discovery";
 import { homeResultsQuery } from "../api/home-results";
 import { mailAccountQuery } from "../api/mail";
+import { openItemsQuery } from "../api/open-items";
+import { prospectListsQuery } from "../api/prospect-lists";
 import { meetingsQuery } from "../api/meetings";
 import { peopleQuery } from "../api/people";
 import { memoryFilesQuery, memoryOverviewQuery } from "../api/memory";
@@ -44,6 +46,7 @@ import type { SessionList } from "../store/sessions";
 import { loadPageAhead, oneAtATimeWhenIdle } from "./lazy-page";
 import { pageView } from "./window-pages";
 import type { Section } from "./shell/nav";
+import { AREAS, startsQuery } from "./work";
 
 /** One read asked ahead; settles once it is answered, refused, or already held. */
 type Ahead = (queries: QueryClient) => Promise<void>;
@@ -103,23 +106,27 @@ export function pageReads(
   const documents = ahead(documentsQuery(sources));
   const trail = pagesAhead(trailQuery(sources));
   const money = [ahead(financialQuery(sources)), ahead(tallyQuery(sources))];
-  // An area page reads what needs the user, the Trail, the money, the suggestions and the skills
-  // (FIX-SPEC-R6 S5, S6); Sales its campaigns too.
-  const area = [
+  // The Work page reads what needs the user, the Trail, the suggestions, the skills and every
+  // area's starts (FIX-SPEC-R6 S5, S6); an area page the money too, and its own money. Finance's
+  // money picture is never read ahead: the money apps are read only as Finance opens
+  // (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
+  const work = [
     cards,
     connectors,
     trail,
-    ...money,
     ahead(routineSuggestionsQuery(sources)),
     ahead(skillsQuery(engine)),
+    ...AREAS.map((one) => ahead(startsQuery(sources, one.id))),
   ];
+  const area = (id: WorkArea) => [...work, ...money, ahead(areaFinancialQuery(sources, id))];
   return {
     // Make's gallery, read ahead so ⌘K's Made group has pieces before Make is opened (S18).
     make: [ahead(allPublishedQuery(engine))],
-    sales: [...area, ahead(campaignsQuery(engine))],
-    marketing: [...area, documents],
-    finance: area,
-    operations: area,
+    // Sales its campaigns and the lists Atlas fills, Operations Atlas's open items.
+    sales: [...area("sales"), ahead(campaignsQuery(engine)), ahead(prospectListsQuery(engine))],
+    marketing: [...area("marketing"), documents],
+    finance: area("finance"),
+    operations: [...area("operations"), ahead(openItemsQuery(engine))],
     // Everyone's first rows; the people the Calendar names come with its meetings.
     rolodex: [pagesAhead(rolodexListQuery(sources, "all"))],
     calendar: [monthAhead(sources, today)],
@@ -172,8 +179,7 @@ export function pageReads(
     // One of many, opened by its id; the newest chats' pages come with readChatsAhead.
     meeting: [],
     session: [],
-    // More only links to the other pages.
-    work: [],
+    work,
     // Shown before or in place of the window's pages, each reading as it opens.
     onboarding: [],
     grants: [],

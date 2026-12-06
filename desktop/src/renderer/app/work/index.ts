@@ -21,7 +21,7 @@ export {
   stoppedIn,
 } from "./area-of";
 export { areaMoney } from "./area-money";
-export { useEveryAreaStarts } from "./area-starts";
+export { startsQuery, useEveryAreaStarts } from "./area-starts";
 export { useArea, useAreaNeeds, useAreas } from "./use-area";
 export { useStartStarter } from "./start";
 export { needsApp } from "./work-words";

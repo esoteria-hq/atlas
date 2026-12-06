@@ -75,7 +75,7 @@ export function isNewStart(starts: AreaStarts, id: string, now: number): boolean
   return added !== undefined && !starts.lastUsedAt.has(id) && now - added < NEW_FOR_MS;
 }
 
-const startsQuery = (sources: Pick<AtlasSources, "starts">, area: AreaId) =>
+export const startsQuery = (sources: Pick<AtlasSources, "starts">, area: AreaId) =>
   queryOptions({
     queryKey: [...AREA_STARTS_KEY, area],
     queryFn: () => sources.starts(area),

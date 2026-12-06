@@ -45,13 +45,15 @@ export type WorkArea = NonNullable<FinancialSummaryParams["area"]>;
 export function useAreaFinancial(area: WorkArea) {
   const sources = useSources();
   useFinancial();
-  return useQuery({
+  return useQuery({ ...areaFinancialQuery(sources, area), enabled: !!sources.financial }).data;
+}
+
+export const areaFinancialQuery = (sources: Pick<AtlasSources, "financial">, area: WorkArea) =>
+  queryOptions({
     queryKey: [...FINANCIAL_KEY, area],
     queryFn: () => sources.financial?.(area) ?? null,
-    enabled: !!sources.financial,
     ...followed("money", 30_000),
-  }).data;
-}
+  });
 
 export const financialQuery = (sources: Pick<AtlasSources, "financial">) =>
   queryOptions({
