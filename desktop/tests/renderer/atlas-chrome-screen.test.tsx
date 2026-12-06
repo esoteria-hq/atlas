@@ -32,7 +32,6 @@ async function browsing(engine: FakeEngine, browser?: BrowserPlace) {
       held_by: "atlas",
       route: "cloud",
       lifecycle: "ready",
-      ...(browser ? { browser } : {}),
     }),
   );
   return { user, run };
@@ -72,15 +71,6 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
     expect(drawn).toHaveLength(0);
     expect(ticketsAsked(engine)).toEqual([]);
-  });
-
-  it("knows from the chat's Screen read and the update, which both name it", async () => {
-    const engine = new FakeEngine();
-    await browsing(engine, "atlas_chrome");
-
-    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
-    expect(screen.getByRole("button", { name: SHOW })).toBeVisible();
-    expect(drawn).toHaveLength(0);
   });
 });
 

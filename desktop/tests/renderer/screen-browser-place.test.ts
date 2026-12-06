@@ -16,12 +16,16 @@ const READ: ScreenStateResult = {
 async function following(read: Partial<ScreenStateResult> = {}) {
   let told: (event: { session_id: string; payload: ComputerUpdatePayload }) => void = () =>
     undefined;
+  let connection: (state: string) => void = () => undefined;
   const engine = {
     on: (name: string, handler: typeof told) => {
       if (name === "computer.update") told = handler;
       return () => undefined;
     },
-    onState: () => () => undefined,
+    onState: (handler: typeof connection) => {
+      connection = handler;
+      return () => undefined;
+    },
     request: async (method: string) =>
       method === "screen.state" ? { ...READ, ...read } : { endings: [], computer: null },
   } as unknown as EngineClient;
@@ -41,8 +45,11 @@ async function following(read: Partial<ScreenStateResult> = {}) {
         ...payload,
       },
     });
-  return { screen, update, browser: () => screen.$screen.get().browser };
+  const reconnected = () => connection("open");
+  return { screen, update, reconnected, browser: () => screen.$screen.get().browser };
 }
+
+type Following = Awaited<ReturnType<typeof following>>;
 
 it("is the cloud computer until the engine says otherwise, as an engine from before it never does", async () => {
   const { screen, update, browser } = await following();
@@ -68,7 +75,25 @@ it("takes Atlas's Chrome from a computer.update, and the cloud computer from one
   screen.stop();
 });
 
-it("takes the cloud computer from a Screen read that names no browser, after Atlas's Chrome", async () => {
+it.each([
+  ["the app reconnects", ({ reconnected }: Following) => reconnected()],
+  ["another chat opens", ({ screen }: Following) => screen.follow("another chat")],
+])(
+  "takes the cloud computer from the chat's Screen read that names no browser when %s, after Atlas's Chrome",
+  async (_, read) => {
+    const followed = await following();
+    followed.update({ browser: "atlas_chrome" });
+
+    read(followed);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(followed.browser()).toBe("cloud_computer");
+    followed.screen.stop();
+  },
+);
+
+it("takes the cloud computer from a sign-in's Screen read that names no browser, after Atlas's Chrome", async () => {
   const { screen, update, browser } = await following();
   update({ browser: "atlas_chrome" });
 
