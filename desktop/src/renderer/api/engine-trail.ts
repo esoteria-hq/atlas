@@ -19,12 +19,6 @@ function linkOf(link: WireRecord["link"]): Link | undefined {
   return link.id ? { to: link.to, id: link.id } : undefined;
 }
 
-/** An area the engine put on a record, kept as sent; none where it sent none. */
-function areaOf(wire: WireRecord): { area?: string } {
-  const area: unknown = Reflect.get(wire, "area");
-  return typeof area === "string" ? { area } : {};
-}
-
 function byOf(by: TrailBy): NonNullable<TrailRecord["by"]> {
   return { kind: by.kind, ...(by.name ? { name: by.name } : {}) };
 }
@@ -65,7 +59,7 @@ export function recordOf(wire: WireRecord): TrailRecord {
     ...(wire.covers && wire.covers > 1 ? { covers: wire.covers } : {}),
     ...(wire.yes_word ? { yes: wire.yes_word } : {}),
     ...(wire.undo ? { undo: wire.undo } : {}),
-    ...areaOf(wire),
+    ...(wire.area ? { area: wire.area } : {}),
   };
 }
 

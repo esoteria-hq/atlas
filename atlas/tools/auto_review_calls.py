@@ -34,8 +34,6 @@ from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
 type JsonObject = dict[str, Any]
 
-AUTO_REVIEW_CARD = "auto_review.action"
-
 REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
 
 APP_TOOL = "app_tool"

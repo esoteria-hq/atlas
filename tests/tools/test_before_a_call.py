@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.memory.store import MemoryStore
 from atlas.store import approvals, auto_review_blocks, permission_levels, sessions, tasks
 from atlas.store.approvals import find_card
@@ -32,7 +33,6 @@ from atlas.tools.action_decision.decision import (
 )
 from atlas.tools.action_decision.floor import COMMAND_REFUSED
 from atlas.tools.action_decision.run_rules import ROUND, ROUND_SUBAGENT
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
 from atlas.tools.mac_app_permission import USES_AN_APP
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER
 from atlas.tools.registry import JsonObject, ToolContext, ToolOutcome, tool_error

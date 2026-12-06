@@ -9,9 +9,9 @@ from dataclasses import dataclass
 
 from atlas.store.lifecycles import TASKS
 from atlas.store.search import match_expression
-from atlas.store.sessions import Role, Source, ToolCall, model_task_context, preview
+from atlas.store.sessions import Role, Source, ToolCall, model_task_context, preview, shown
 
-_SHOWN = "((m.active = 1 OR m.compacted = 1) AND m.summary = 0)"
+_SHOWN = shown("m")
 _MESSAGE = "m.id, m.role, m.content, m.created_at, m.tool_calls, m.tool_name"
 
 _COLUMNS = {"content": 1.0, "tool_name": 1.0, "tool_calls": 1.0, "title": 0.2}
