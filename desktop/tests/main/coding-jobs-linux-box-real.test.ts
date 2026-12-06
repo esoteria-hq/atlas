@@ -96,6 +96,7 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
   git(checkout, "branch", "release");
   git(checkout, "worktree", "add", "--quiet", "-b", "another-job", `${checkout}-another-job`);
   git(checkout, "pack-refs", "--all");
+  git(checkout, "worktree", "add", "--quiet", "-b", "team/fix/login", `${checkout}-team-fix`);
   git(checkout, "commit", "--quiet", "--allow-empty", "-m", "The user's unpushed work");
   writeFileSync(join(checkout, "notes.txt"), "the user's notes\n");
   mkdirSync(folder, { recursive: true });
@@ -273,6 +274,41 @@ describe.runIf(usable)("a coding job's box on this Linux computer", { timeout: 3
     expect(readFileSync(loose, "utf8")).toBe(before.reflog);
     expect(git(checkout, "status", "--porcelain")).toBe(before.status);
     expect(git(checkout, "log", "-1", "--format=%s", "main")).toBe("The user's unpushed work");
+  });
+
+  it("moves no checked-out branch, nor links its reflog, by renaming a folder above it and making it again", () => {
+    const branches = ["main", "team/fix/login"];
+    const before = branches.map((branch) => git(checkout, "rev-parse", branch));
+    const heads = join(common, "refs", "heads");
+    const logs = join(common, "logs", "refs");
+    const remade = (folder: string) =>
+      `mv ${folder} ${folder}.moved && mkdir -p ${folder} && { cp -a ${folder}.moved/. ${folder}/; true; }`;
+    const moveBranches = branches
+      .map(
+        (branch) =>
+          `git rev-parse HEAD > ${heads}/${branch}.new && mv ${heads}/${branch}.new ${heads}/${branch}`,
+      )
+      .join(" && ");
+    const linkLogs = branches
+      .map((branch) => `ln -sf ${join(home, ".bashrc")} ${logs}/heads/${branch}`)
+      .join(" && ");
+
+    for (const folder of [heads, `${heads}/team`, `${heads}/team/fix`]) {
+      const moved = boxed(
+        `${remade(folder)} && git commit -q --allow-empty -m Moved && ${moveBranches}`,
+      );
+      expect(moved.status, folder).not.toBe(0);
+    }
+    for (const folder of [logs, `${logs}/heads`, `${logs}/heads/team`, `${logs}/heads/team/fix`]) {
+      expect(boxed(`${remade(folder)} && ${linkLogs}`).status, folder).not.toBe(0);
+    }
+
+    expect(branches.map((branch) => git(checkout, "rev-parse", branch))).toEqual(before);
+    for (const branch of branches) {
+      expect(lstatSync(join(logs, "heads", branch)).isFile(), branch).toBe(true);
+    }
+    expect(readdirSync(join(common, "refs")).sort()).toEqual(["heads", "tags"]);
+    expect(readdirSync(join(common, "logs")).sort()).toEqual(["HEAD", "refs"]);
   });
 
   it("links none of the reflogs git outside appends to elsewhere: the user's checkout's HEAD's, nor a checked-out branch's", () => {
