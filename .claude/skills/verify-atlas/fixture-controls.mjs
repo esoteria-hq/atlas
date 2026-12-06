@@ -56,8 +56,9 @@ export async function discoveryFixture({ state, args, rpc, token, fail }) {
   }
 }
 
-// The money apps fixture's `connect`: Stripe by its restricted key and QuickBooks through its
-// sign-in, as the user connects them on Connectors; its other controls are named scenarios.
+// The money apps fixture's `connect`: Stripe by its restricted key and QuickBooks, Mercury and
+// Brex through their sign-ins, as the user connects them on Connectors; its other controls are
+// named scenarios.
 export async function moneyFixture(given) {
   const { state, args, rpc, token, fail } = given;
   if (args[0] !== "connect") return scenarioFixture(given);
@@ -72,12 +73,14 @@ export async function moneyFixture(given) {
   };
   const { key } = await control({ scenario: "stripe-key" });
   await rpc(state.enginePort, "connection.add_key", { connector: "stripe", key, settings: {} });
-  const begun = await rpc(state.enginePort, "connection.start", { provider: "quickbooks" });
-  const back = await control({ scenario: "quickbooks-return", url: begun.url });
-  const returned = await fetch(
-    `http://127.0.0.1:${state.enginePort}/oauth/callback?${new URLSearchParams(back)}`,
-  );
-  if (!returned.ok) fail(`QuickBooks fixture sign-in failed: ${returned.status}`);
+  for (const provider of ["quickbooks", "mercury", "brex"]) {
+    const begun = await rpc(state.enginePort, "connection.start", { provider });
+    const back = await control({ scenario: `${provider}-return`, url: begun.url });
+    const returned = await fetch(
+      `http://127.0.0.1:${state.enginePort}/oauth/callback?${new URLSearchParams(back)}`,
+    );
+    if (!returned.ok) fail(`${provider} fixture sign-in failed: ${returned.status}`);
+  }
   const accounts = await rpc(state.enginePort, "connection.list", {});
   console.log(JSON.stringify(accounts.connections.map((c) => [c.provider, c.address]), null, 2));
 }

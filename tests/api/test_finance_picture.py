@@ -13,9 +13,12 @@ from fastapi.testclient import TestClient
 
 import atlas
 from atlas.integrations.finance_api import FinanceApi
-from tests.api.finance_chat import switch_finance
+from tests.api.finance_chat import connect, connect_brex, switch_finance
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
+from tests.fakes.fake_brex import BrexUser, FakeBrex
+from tests.fakes.fake_finance_mcp import FinanceUser
+from tests.fakes.fake_mercury import FakeMercury
 from tests.fakes.fake_quickbooks import Company, FakeQuickBooks, IntuitUser
 from tests.fakes.fake_stripe import FakeStripe, StripeAccount
 from tests.fakes.fake_xero import FakeXero, Organisation, XeroUser
@@ -29,6 +32,41 @@ MAYA = IntuitUser("intuit-maya", "maya@example.com", "Maya", "Patel")
 # 2026-09-30 and 2026-11-01, either side of the clock's 2026-10-09.
 LAST_MONTH = 1_790_726_400
 NEXT_MONTH = 1_793_491_200
+MAYA_AT_MERCURY = FinanceUser("mu-maya", "maya@example.com", "Maya", "Patel", "org-eso", "Esoteria")
+MAYA_AT_BREX = BrexUser("bu-maya", "maya@example.com", "Maya", "Patel")
+
+
+def mercury_account(id: str, available: float) -> Json:
+    """An account as Mercury's `GET /accounts` writes it: balances in whole dollars."""
+    return {
+        "id": id,
+        "name": f"Mercury Checking {id}",
+        "kind": "checking",
+        "type": "mercury",
+        "status": "active",
+        "availableBalance": available,
+        "currentBalance": available + 100,
+    }
+
+
+def brex_account(id: str, available: int, currency: str | None) -> Json:
+    """A cash account as Brex's `GET /v2/accounts/cash` writes it: minor units with a currency."""
+    return {
+        "id": id,
+        "name": f"Brex Business {id}",
+        "status": "ACTIVE",
+        "primary": id == "cash-1",
+        "available_balance": {"amount": available, "currency": currency},
+        "current_balance": {"amount": available + 500, "currency": currency},
+    }
+
+
+def connect_banks(
+    rpc: Rpc, browser: TestClient, fake_mercury: FakeMercury, fake_brex: FakeBrex
+) -> None:
+    switch_finance(stripe=True, quickbooks=True, mercury=True, brex=True)
+    connect(rpc, browser, fake_mercury, MAYA_AT_MERCURY)
+    connect_brex(rpc, browser, fake_brex, MAYA_AT_BREX)
 
 
 def stripe_invoice(id: str, currency: str, remaining: int, due: int, status: str = "open") -> Json:
@@ -129,6 +167,89 @@ def test_the_picture_reads_each_app_and_keeps_each_currency_apart(
     assert picture["failed"] == []
     [report] = [r for r in fake_quickbooks.reads if r.path.endswith("/ProfitAndLoss")]
     assert (report.query["start_date"], report.query["end_date"]) == ("2026-10-01", "2026-10-09")
+
+
+def test_bank_balances_from_mercury_and_brex_join_cash_in_each_currency_naming_each_app(
+    rpc: Rpc, browser: TestClient, fake_mercury: FakeMercury, fake_brex: FakeBrex
+) -> None:
+    connect_banks(rpc, browser, fake_mercury, fake_brex)
+    fake_mercury.answer(
+        "getAccounts",
+        {"accounts": [mercury_account("m-1", 25000.5), mercury_account("m-2", 1000)]},
+    )
+    fake_brex.answer(
+        "list_business_accounts",
+        {
+            "items": [brex_account("cash-1", 1200000, "USD"), brex_account("cash-2", 50000, "EUR")],
+            "next_cursor": None,
+        },
+    )
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["cash"]["amounts"] == [
+        {
+            "currency": "USD",
+            "amount_minor": 731250 + 2500050 + 100000 + 1200000,
+            "apps": ["Stripe", "Mercury", "Brex"],
+        },
+        {"currency": "EUR", "amount_minor": 90000 + 50000, "apps": ["Stripe", "Brex"]},
+    ]
+    assert picture["cash"]["apps"] == ["Stripe", "Mercury", "Brex"]
+    assert picture["failed"] == []
+
+
+def test_a_bank_answer_the_picture_cant_read_leaves_that_banks_cash_out_and_names_it(
+    rpc: Rpc, browser: TestClient, fake_mercury: FakeMercury, fake_brex: FakeBrex
+) -> None:
+    connect_banks(rpc, browser, fake_mercury, fake_brex)
+    fake_mercury.answer("getAccounts", {"accounts": [mercury_account("m-1", 25000.5)]})
+    fake_brex.answer(
+        "list_business_accounts",
+        {
+            "items": [brex_account("cash-1", 1200000, "USD"), brex_account("cash-2", 700, None)],
+            "next_cursor": None,
+        },
+    )
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["failed"] == ["Brex"], "an amount whose currency Brex didn't say"
+    assert amounts(picture["cash"]) == {"USD": 731250 + 2500050, "EUR": 90000}
+    assert picture["cash"]["apps"] == ["Stripe", "Mercury"]
+
+
+def test_brex_refusing_a_user_who_isnt_an_admin_leaves_stripes_and_mercurys_cash(
+    rpc: Rpc, browser: TestClient, fake_mercury: FakeMercury, fake_brex: FakeBrex
+) -> None:
+    connect_banks(rpc, browser, fake_mercury, fake_brex)
+    fake_mercury.answer("getAccounts", {"accounts": [mercury_account("m-1", 25000.5)]})
+    fake_brex.fail("list_business_accounts", "Only an account admin can see business accounts.")
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["failed"] == ["Brex"]
+    assert picture["cash"]["amounts"] == [
+        {"currency": "USD", "amount_minor": 731250 + 2500050, "apps": ["Stripe", "Mercury"]},
+        {"currency": "EUR", "amount_minor": 90000, "apps": ["Stripe"]},
+    ]
+    assert picture["cash"]["apps"] == ["Stripe", "Mercury"]
+
+
+def test_brex_accounts_on_more_than_one_page_leave_brexs_cash_out_as_half_an_answer(
+    rpc: Rpc, browser: TestClient, fake_mercury: FakeMercury, fake_brex: FakeBrex
+) -> None:
+    connect_banks(rpc, browser, fake_mercury, fake_brex)
+    fake_mercury.answer("getAccounts", {"accounts": [mercury_account("m-1", 25000.5)]})
+    fake_brex.answer(
+        "list_business_accounts",
+        {"items": [brex_account("cash-1", 1200000, "USD")], "next_cursor": "page-2"},
+    )
+
+    picture = rpc.call("finance.picture")
+
+    assert picture["failed"] == ["Brex"], "accounts_list takes no cursor, so page two is unread"
+    assert amounts(picture["cash"]) == {"USD": 731250 + 2500050, "EUR": 90000}
 
 
 def test_with_books_connected_what_is_owed_and_overdue_is_the_books_alone(
