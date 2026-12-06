@@ -76,7 +76,7 @@ describe("a Mac file at the website", () => {
 describe("a Linux coding job's picture at the website", () => {
   const SHOT = "~/Atlas/coding-jobs/job-7f9fb8faf90b80982ef1f490/repo/atlas-artifacts/login.png";
 
-  async function launchedOnLinux(engine: FakeEngine) {
+  async function launchedOnLinux(engine: FakeEngine, answer = "Done.") {
     const page = await openMainWindow({
       engine,
       platform: "web",
@@ -98,8 +98,8 @@ describe("a Linux coding job's picture at the website", () => {
         started_at: 1_791_550_000,
         artifacts: [{ name: "login.png", kind: "image", bytes: 12, path: SHOT }],
       });
-      run.send("Done.", { codingJobs: ["job-1"] });
-      run.complete("Done.");
+      run.send(answer, { codingJobs: ["job-1"] });
+      run.complete(answer);
     });
     return screen.findByRole("region", { name: "Fix the login page" });
   }
@@ -126,6 +126,18 @@ describe("a Linux coding job's picture at the website", () => {
       expect(tile).toHaveTextContent("Your computer isn't reachable right now");
     });
     expect(card).not.toHaveTextContent("Mac");
+  });
+
+  it("names no Mac in the answer that shows it when the computer can't be reached", async () => {
+    await launchedOnLinux(new FakeEngine(), `Here's the login page.\n\nMEDIA:${SHOT}`);
+
+    await waitFor(() => {
+      const tiles = within(sessionLog()).getAllByRole("group", { name: "login.png" });
+      expect(tiles).toHaveLength(2);
+      for (const tile of tiles)
+        expect(tile).toHaveTextContent("Your computer isn't reachable right now");
+    });
+    expect(sessionLog()).not.toHaveTextContent("Mac");
   });
 });
 
