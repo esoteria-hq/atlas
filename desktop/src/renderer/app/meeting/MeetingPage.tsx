@@ -10,7 +10,7 @@ import { usePeople } from "../../api/people";
 
 import { TryAgain } from "./TryAgain";
 import { useSources } from "../../api/sources";
-import { AtlasLine, Page, SectionLabel, type Stat } from "../../components/page";
+import { AtlasLine, Page, ReadFailed, SectionLabel, type Stat } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
@@ -95,15 +95,15 @@ export function MeetingPage() {
       />
     );
   }
-  if (read.isError && !view) {
-    const text = "Atlas can't reach your calendar right now, so it can't show this meeting.";
+  if (read.isError) {
     return (
-      <Page
-        title="Meeting"
-        icon="cal"
-        measure="read"
-        line={<AtlasLine text={text} acts={[back]} />}
-      />
+      <Page title="Meeting" icon="cal" measure="read">
+        <ReadFailed
+          what="this meeting"
+          busy={read.isFetching}
+          onRetry={() => void read.refetch()}
+        />
+      </Page>
     );
   }
   if (!view) {
@@ -129,7 +129,6 @@ export function MeetingPage() {
       key={id}
       view={view}
       opened={isTab(named) ? named : null}
-      unreadable={read.isError}
       onChanged={() => void read.refetch()}
     />
   );
@@ -193,13 +192,10 @@ function useMeetingMoves(
 function Meeting({
   view,
   opened,
-  unreadable,
   onChanged,
 }: {
   view: MeetingView;
   opened: MeetingTab | null;
-  /** The last read of it failed; it is read again on its own. */
-  unreadable: boolean;
   onChanged: () => void;
 }) {
   const now = useNow(CLOCK_MS);
@@ -309,7 +305,6 @@ function Meeting({
                 row={d}
                 who={who}
                 invite={!docs.some((x) => x.key === "brief")}
-                unreadable={unreadable}
                 onChanged={onChanged}
                 onVerdict={moves.onVerdict}
               />
@@ -535,7 +530,6 @@ function Document({
   row,
   who,
   invite,
-  unreadable,
   onChanged,
   onVerdict,
 }: {
@@ -543,7 +537,6 @@ function Document({
   row: DocRow;
   who: readonly Who[];
   invite: boolean;
-  unreadable: boolean;
   onChanged: () => void;
   onVerdict: (verdict: "up" | "down" | null) => void;
 }) {
@@ -569,9 +562,7 @@ function Document({
         <p
           className={row.state === "drafting" || record?.writing ? "working m-0" : "m-0 text-ink-3"}
         >
-          {row.key === "writeUp"
-            ? writeUpSaid(row, record, unreadable)
-            : transcriptSaid(row, record, unreadable)}
+          {row.key === "writeUp" ? writeUpSaid(row, record) : transcriptSaid(row, record)}
         </p>
       ) : (
         <TranscriptTab record={record} onChanged={onChanged} />
