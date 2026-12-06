@@ -55,12 +55,16 @@ export function FinanceBoard({ reads, shelves, arrived, offline }: BoardProps) {
 function ReadAgain({ picture, offline }: { picture: PictureRead | null; offline: boolean }) {
   const readAgain = useReadPictureAgain();
   if (picture?.state !== "read") return null;
+  // Waiting, not disabled: a disabled key drops the focus it holds.
+  const waits = picture.again || offline;
   return (
     <button
       type="button"
-      disabled={picture.again || offline}
-      onClick={readAgain}
-      className="text-meta text-ink-3 transition-colors hover:text-ink disabled:hover:text-ink-3"
+      aria-disabled={waits || undefined}
+      onClick={() => {
+        if (!waits) readAgain();
+      }}
+      className="text-meta text-ink-3 transition-colors hover:text-ink aria-disabled:hover:text-ink-3"
     >
       {picture.again ? PICTURE.readingAgain : PICTURE.again}
     </button>

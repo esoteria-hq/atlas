@@ -170,7 +170,10 @@ describe("the money picture (finance.picture)", () => {
   it("keeps the figures while the user's refresh reads them again", () => {
     board({ state: "read", picture: PICTURE, again: true });
     expect(tiles()[0]).toHaveAccessibleName("Cash, $73,125");
-    expect(screen.getByRole("button", { name: "Reading…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reading…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 });
 
