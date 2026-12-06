@@ -1,11 +1,7 @@
-// Bringing a Self-hosted Atlas up to this app's version after the app updated itself
-// (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md). As main
-// starts, it asks the engine the installer set up for its version; one older than the app is
-// updated by running the app's own installer again, as a person reruns the one-line install, once
-// nothing on this computer is working (Dictate, Compose, a recording, Device work). The rerun keeps
-// the profile, its keys and Atlas's Chrome; the engine's runs yield to the restart as they do to a
-// deploy. A failed run keeps its exit code for the window and leaves the next launch to try again;
-// a finished one is remembered for this app's version.
+// Bringing a Self-hosted Atlas up to this app's version after the app updated itself, by running
+// the
+// app's installer again once nothing on this computer is working
+// (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, posix, win32 } from "node:path";
 import { isDesktopVersion } from "../../shared/client-version";
@@ -25,7 +21,6 @@ const MOST_SILENT_PAUSES = 24;
 const MOST_BUSY_PAUSES = 120;
 
 export interface EngineUpdatePorts {
-  /** This app's version. */
   readonly appVersion: string;
   /** Whether this computer's Atlas is one the installer set up and the app connects to
    * (`installedHere`). */
@@ -47,7 +42,6 @@ export interface EngineUpdatePorts {
 
 export interface EngineUpdater {
   state(): EngineUpdate;
-  /** Each change of `state()`; returns the unsubscribe. */
   onChange(listener: (state: EngineUpdate) => void): () => void;
   /** Looks whether the engine is older than the app (asking again for a while when it doesn't
    * answer yet) and updates it if so; resolves with how it ended. */
@@ -67,8 +61,6 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
   };
   const to = ports.appVersion;
 
-  /** Remembers the update finished for this version; a profile it can't write to only means the
-   * next launch asks the engine again. */
   const keep = () => {
     try {
       ports.updatedFor.write(to);
@@ -77,7 +69,6 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
     }
   };
 
-  /** The engine's version, asked again for a while when it doesn't answer yet. */
   const engineVersion = async (): Promise<string | null> => {
     for (let pauses = 0; ; pauses += 1) {
       const version = await ports.engineVersion();
@@ -86,7 +77,6 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
     }
   };
 
-  /** Runs the installer once nothing is working; always ends none or failed. */
   const update = async (): Promise<EngineUpdate> => {
     for (let pauses = 0; ports.busy(); pauses += 1) {
       if (pauses === MOST_BUSY_PAUSES) {

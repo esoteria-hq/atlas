@@ -66,7 +66,6 @@ def restore_disk(key: str) -> None:
     file = Path("/tmp/conformance-restore-plan.json")
     file.write_text(json.dumps(plan))
     assert (DATA / "tasks").is_symlink(), "Exercise the existing bounded storage layout"
-    # A command may leave a link in the CLI logins; it never stops a restore, nor is followed.
     planted = DATA / "cli-logins" / "planted-link"
     planted.unlink(missing_ok=True)
     planted.symlink_to("/etc/shadow")

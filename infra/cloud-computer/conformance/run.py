@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Proves a provisioned cloud computer keeps each user to its lane, from outside, as root.
 
-    run.py --key <the key the rep's profile sends>
+    run.py --key <the key the user's profile sends>
 
-The service answers only that key; the terminal user reads downloads but not Chrome's profile,
-can't reach Chrome's remote-control port. Public internet has destination enforcement on
-both direct and proxy routes; private networks and metadata remain unreachable.
-nothing of the engine's (its keys, the rep's tokens) is on the machine. Standard library only:
-it runs with the machine's own Python.
+Standard library only: it runs with the machine's own Python.
 """
 
 import argparse
@@ -65,8 +61,7 @@ def ask(
     *,
     expect: int | None = None,
 ) -> tuple[int, dict[str, object]]:
-    """The service's status and body. Given `expect`, another status fails with the path, the
-    status and the body, so CI's log says why the service refused (a picture shows its size)."""
+    """The service's status and body; given `expect`, another status fails with path and body."""
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(
         f"{SERVICE}{path}", data=data, method="POST" if data else "GET"
@@ -172,7 +167,6 @@ def the_terminal_reads_downloads_but_not_chromes_profile(key: str) -> None:
 
 @check
 def a_browser_script_runs_through_its_allow_list_on_node_24(key: str) -> None:
-    """browser_run_code's worker, installed by provision.sh, drives the page and nothing else."""
     try:
         visit = {"url": "https://example.com/", **ASKER}
         page = ask("/browser/navigate", visit, key, expect=200)[1]
@@ -205,8 +199,6 @@ def the_terminal_cannot_reach_chromes_remote_control_port(key: str) -> None:
 
 @check
 def a_server_the_terminal_runs_answers_the_browser(key: str) -> None:
-    # Sweep prompts C03 and L19 (2026-10-21): a web app Atlas built and served from the terminal
-    # was refused to Chrome, though the terminal opening loopback connections is what's barred.
     served = (
         "import http.server, threading, time\n"
         "class Answer(http.server.BaseHTTPRequestHandler):\n"
@@ -380,8 +372,7 @@ def chrome_draws_on_the_screen(key: str) -> None:
 
 
 def open_screen(key: str, ticket: str) -> bytes:
-    """The first message the Screen's WebSocket sends, opened by hand (standard library only).
-    ConnectionError when the socket is refused."""
+    """The first message the Screen's WebSocket sends; ConnectionError when it is refused."""
     with socket.create_connection(("127.0.0.1", 8790), timeout=10) as conn:
         request = (
             f"GET /screen?ticket={ticket} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n"
@@ -469,8 +460,6 @@ def managed_work_survives_service_restart_and_quiesce_stops_it(key: str) -> None
 
 @check
 def a_whole_page_screenshot_reaches_the_end_of_a_long_page(key: str) -> None:
-    # Sweep prompt D02 (2026-10-21): with only the Screen to capture, Atlas spent 30 minutes on
-    # Playwright and an online screenshot site to get five full-page screenshots.
     identity = f"whole-page-{time.time_ns()}"
     owner = {"session_id": identity, "task_id": identity, "trigger": "chat", "epoch": 1}
     ask("/tasks/claim", owner, key, expect=200)
@@ -513,7 +502,6 @@ def a_capture_pauses_for_human_control_and_resumes_under_fresh_authority(key: st
     recorded = {k: v for k, v in recording.items() if k != "seconds"}
     paused = ask("/computer/record/status", recorded, key, expect=200)[1]
     assert paused["status"] == "paused", paused
-    # Human login outlives execution authority. Hand back alone must not resume capture.
     ask("/browser/release", owner, key, expect=200)
     ask("/screen/hand-back", {"task_id": identity}, key, expect=200)
     retained = {**owner, "recording_id": identity}
@@ -672,7 +660,6 @@ def the_dock_opens_sandboxed_apps_only_while_the_rep_holds_the_computer(key: str
         subprocess.run(["xdotool", "windowminimize", chrome], env=env, check=True, timeout=5)
         assert press_dock(root, "chrome") == "ok"
         assert wait_for_front_window(env) == chrome
-        # Hand back closes what the rep opened, so the screen verifies clean.
         ask("/screen/hand-back", {"task_id": identity}, key, expect=200)
         deadline = time.monotonic() + 20
         while running_terminals() > before and time.monotonic() < deadline:
@@ -813,9 +800,7 @@ def wait_for_service(key: str) -> None:
 
 
 def ready(key: str) -> None:
-    """The service up and its storage set as the engine sets it on meeting the machine: the
-    stand-in's 512 MiB disk (in-docker.sh) under the default 1 GiB reserve refuses every file and
-    command, so a script that runs alone (`in-docker.sh --only`) starts here too."""
+    """The service up and its storage set as the engine sets it on meeting the machine."""
     wait_for_service(key)
     storage = {"project_bytes": 536870912, "free_bytes": 4 * 1024**2}
     ask("/storage/configure", storage, key, expect=200)

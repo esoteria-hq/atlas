@@ -1,8 +1,7 @@
-"""A userComputerUse Subagent drives one app on the user's own computer over the device line, with
-the instructions for the user's computer, only from a chat and only while a computer with
+"""A userComputerUse Subagent drives one app on the user's own computer over the device line,
+with the instructions for the user's computer, only from a chat and only while a computer with
 Apps switched on is connected; with Apps switched off there, the computer refuses
-(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). The user
-always allows Notes here: asking first is `test_mac_app_permission.py`'s."""
+(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md)."""
 
 import json
 import time
@@ -129,14 +128,15 @@ def test_a_chat_starts_usercomputeruse_and_its_app_actions_reach_the_users_compu
         _start("In Notes, open the Acme call note and read its heading."), when=_parent
     )
     fake_openai.reply("Opening it in Notes.", when=_parent)
-    fake_openai.reply(ToolCall("ListMacApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
     fake_openai.reply(
-        ToolCall("LookAtMacApp", {"pid": 412, "question": "What's open?"}, call_id="look"),
+        ToolCall("LookAtComputerApp", {"pid": 412, "question": "What's open?"}, call_id="look"),
         when=_child,
     )
-    fake_openai.reply(ToolCall("ReadMacAppState", {"pid": 412}, call_id="state"), when=_child)
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="state"), when=_child)
     fake_openai.reply(
-        ToolCall("ClickInMacApp", {"pid": 412, "x": 300, "y": 120}, call_id="click"), when=_child
+        ToolCall("ClickInComputerApp", {"pid": 412, "x": 300, "y": 120}, call_id="click"),
+        when=_child,
     )
     fake_openai.reply("Status: done\nThe heading is Acme call.", when=_child)
     fake_openai.fallback_reply("The Acme note is open in Notes.", when=is_vision_call)
@@ -167,7 +167,7 @@ def test_a_chat_starts_usercomputeruse_and_its_app_actions_reach_the_users_compu
     assert prompt_sent(told).startswith("You are Atlas running as the userComputerUse Subagent.")
     for section in (
         "## The user's computer",
-        "Your Mac app tools drive apps on the user's own computer, a Mac or a Windows PC",
+        "Your app tools drive apps on the user's own computer, a Mac or a Windows PC",
         "Valid coordinates are x=0..1279 and y=0..799.",
         "## Confirmation policy",
         "**Always confirm right before the action** for: deleting data",
@@ -179,10 +179,50 @@ def test_a_chat_starts_usercomputeruse_and_its_app_actions_reach_the_users_compu
     assert outside_words(prompt_sent(told)) == []
     assert "`Status: done`, `Status: partial` or `Status: blocked`" in prompt_sent(told)
     names = {tool["name"] for tool in told["tools"]}
-    assert {"ListMacApps", "ReadMacAppState", "ClickInMacApp", "TypeInMacApp"} <= names
+    assert {
+        "ListComputerApps",
+        "ReadComputerAppState",
+        "ClickInComputerApp",
+        "TypeInComputerApp",
+    } <= names
     assert not names & {"WebSearch", "ClickElement", "Shell", "MacReadNotes"}
     parent = next(body for body in fake_openai.requests if _parent(body))
-    assert not {tool["name"] for tool in parent["tools"]} & {"ListMacApps", "ClickInMacApp"}
+    assert not {tool["name"] for tool in parent["tools"]} & {
+        "ListComputerApps",
+        "ClickInComputerApp",
+    }
+
+
+def test_an_app_on_a_pc_answers_naming_the_computer_never_a_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(_start("In Notes, read the Acme call note's heading."), when=_parent)
+    fake_openai.reply("Opening it in Notes.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(
+        ToolCall("LookAtComputerApp", {"pid": 412, "question": "What's open?"}, call_id="look"),
+        when=_child,
+    )
+    fake_openai.reply("Status: done\nThe heading is Acme call.", when=_child)
+    fake_openai.fallback_reply("The Acme note is open in Notes.", when=is_vision_call)
+    fake_openai.fallback_reply("The heading is Acme call.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(
+        client, "mac_apps", device_id="pc-1", name="Rowan's PC", platform="windows"
+    ) as pc:
+        rpc.submit(session, "Read my Acme call note's heading in Notes")
+        _lists_notes(pc)
+        pc.answer(
+            pc.next_ask(),
+            {"image": PICTURE, "width": 1280, "height": 800, "window": WINDOW, "scale": 1.4},
+        )
+        _settled(rpc)
+
+    for call_id in ("list", "look"):
+        said = _output(fake_openai, call_id)
+        assert (said["computer"], said["machineId"]) == ("Rowan's PC", "pc-1"), said
+        assert "mac" not in said, said
 
 
 def test_with_apps_switched_off_there_the_computer_refuses_and_the_subagent_reports_it(
@@ -190,7 +230,7 @@ def test_with_apps_switched_off_there_the_computer_refuses_and_the_subagent_repo
 ) -> None:
     fake_openai.reply(_start("In Notes, read the Acme call note's heading."), when=_parent)
     fake_openai.reply("Opening it in Notes.", when=_parent)
-    fake_openai.reply(ToolCall("ListMacApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
     fake_openai.reply("Status: blocked\nApps is switched off on the user's Mac.", when=_child)
     fake_openai.fallback_reply("Apps is switched off on your Mac.", when=_parent)
     session = rpc.call("session.create")["session_id"]
@@ -213,7 +253,7 @@ def test_a_missing_permission_is_named_in_what_the_subagent_reads(
     fake_openai.reply(_start("In Notes, click the Acme call note."), when=_parent)
     fake_openai.reply("Opening it in Notes.", when=_parent)
     fake_openai.reply(ToolCall("mac_app_list", {}, call_id="list"), when=_child)
-    fake_openai.reply(ToolCall("ReadMacAppState", {"pid": 412}, call_id="state"), when=_child)
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="state"), when=_child)
     fake_openai.reply("Status: blocked\nAccessibility is off.", when=_child)
     fake_openai.fallback_reply("Turn on Accessibility for Atlas.", when=_parent)
     session = rpc.call("session.create")["session_id"]
@@ -309,12 +349,12 @@ def test_a_click_on_send_by_the_tools_old_names_keeps_its_card_too(
         mac.answer(mac.next_ask(), STATE)
         _settled(rpc)
 
-    # The old names run as ReadMacAppState and ClickInMacApp, and the floor holds the send,
-    # unreviewed, though the reviewer, unscripted, would allow it.
+    # The old names run as ReadComputerAppState and ClickInComputerApp, and the floor holds the
+    # send, unreviewed, though the reviewer, unscripted, would allow it.
     assert "approval_id" in _output(fake_openai, "send")
     [card] = _cards(rpc, 1)
     assert (card["kind"], card["session_id"]) == ("auto_review.action", session)
-    assert "ClickInMacApp" not in {proposed(body)["tool"] for body in reviewed(fake_openai)}
+    assert "ClickInComputerApp" not in {proposed(body)["tool"] for body in reviewed(fake_openai)}
     with closing(connect()) as database:
         kept = auto_review_blocks.of_card(database, card["id"])
     assert kept is not None and (kept.verdict["decision"], kept.review_id) == (FLOOR_HELD, "")
@@ -362,10 +402,10 @@ def test_a_key_that_deletes_for_good_or_a_click_on_send_keeps_its_card_whatever_
         None,
     )
     assert not {proposed(body)["tool"] for body in reviewed(fake_openai)} & {
-        "ClickInMacApp",
-        "PressKeyInMacApp",
-        "DragInMacApp",
-        "SetMacAppValue",
+        "ClickInComputerApp",
+        "PressKeyInComputerApp",
+        "DragInComputerApp",
+        "SetComputerAppValue",
     }
     with closing(connect()) as database:
         kept = auto_review_blocks.of_card(database, card["id"])
@@ -382,12 +422,12 @@ def test_an_app_input_is_reviewed_and_allow_once_reaches_no_other(
     fake_openai.reply(_start("In Notes, open the Acme call note."), when=_parent)
     fake_openai.reply("On it.", when=_parent)
     fake_openai.reply(ToolCall("mac_app_list", {}, call_id="list"), when=_child)
-    fake_openai.reply(ToolCall("ReadMacAppState", {"pid": 412}, call_id="state"), when=_child)
-    fake_openai.reply(ToolCall("ClickInMacApp", click, call_id="click"), when=_child)
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="state"), when=_child)
+    fake_openai.reply(ToolCall("ClickInComputerApp", click, call_id="click"), when=_child)
     fake_openai.reply("Status: blocked\nThe click waits on its card.", when=_child)
-    fake_openai.reply(ToolCall("ClickInMacApp", click, call_id="again"), when=_child)
+    fake_openai.reply(ToolCall("ClickInComputerApp", click, call_id="again"), when=_child)
     key = {"pid": 412, "key": "return"}
-    fake_openai.reply(ToolCall("PressKeyInMacApp", key, call_id="key"), when=_child)
+    fake_openai.reply(ToolCall("PressKeyInComputerApp", key, call_id="key"), when=_child)
     fake_openai.reply("Status: done\nThe note is open.", when=_child)
     fake_openai.fallback_reply("The Acme note is open.", when=_parent)
     session = rpc.call("session.create")["session_id"]
@@ -408,11 +448,10 @@ def test_an_app_input_is_reviewed_and_allow_once_reaches_no_other(
         _settled(rpc)
 
     assert (clicked["method"], pressed["method"]) == ("apps.click", "apps.key")
-    # The click was reviewed once, its allowed retry not again; the key, another input, was.
     assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
         "Task",
-        "ClickInMacApp",
-        "PressKeyInMacApp",
+        "ClickInComputerApp",
+        "PressKeyInComputerApp",
     ]
 
 
@@ -422,10 +461,10 @@ def test_an_apps_later_steps_go_to_the_computer_that_answered_its_first(
     hold = Hold()
     fake_openai.reply(_start("In Notes, click the Acme call note."), when=_parent)
     fake_openai.reply("On it.", when=_parent)
-    fake_openai.reply(ToolCall("ListMacApps", {}, call_id="list"), when=_child)
-    fake_openai.reply(ToolCall("ReadMacAppState", {"pid": 412}, call_id="state"), when=_child)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="state"), when=_child)
     click = {"pid": 412, "x": 300, "y": 120}
-    fake_openai.reply(hold, ToolCall("ClickInMacApp", click, call_id="click"), when=_child)
+    fake_openai.reply(hold, ToolCall("ClickInComputerApp", click, call_id="click"), when=_child)
     fake_openai.reply("Status: done\nClicked it.", when=_child)
     fake_openai.fallback_reply("Clicked it.", when=_parent)
     session = rpc.call("session.create")["session_id"]
@@ -440,7 +479,6 @@ def test_an_apps_later_steps_go_to_the_computer_that_answered_its_first(
         home.answer(home.next_ask(), {"apps": [{**NOTES, "hidden": False}]})
         home.answer(home.next_ask(), STATE)
         hold.wait_reached()
-        # The user turns to the other Mac before the click: the click still goes to the first.
         work.active()
         work.zoned("UTC")
         hold.release()

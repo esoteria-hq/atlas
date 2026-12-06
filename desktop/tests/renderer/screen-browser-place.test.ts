@@ -1,6 +1,4 @@
-// Where Atlas browses (`browser`): the cloud computer, or Atlas's own Chrome on the user's computer
-// with a self-hosted Atlas. The Screen keeps it from each `computer.update` and `screen.state`;
-// an engine from before it says nothing, which is the cloud computer.
+// Where Atlas browses (`browser`).
 import { expect, it } from "vitest";
 import type { ComputerUpdatePayload, ScreenStateResult } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/renderer/api";
@@ -15,29 +13,43 @@ const READ: ScreenStateResult = {
   ask: null,
 };
 
-/** A Screen following "chat" whose `screen.state` answers `read`; `update` pushes a
- * `computer.update` to it. */
 async function following(read: Partial<ScreenStateResult> = {}) {
   let told: (event: { session_id: string; payload: ComputerUpdatePayload }) => void = () =>
     undefined;
+  let connection: (state: string) => void = () => undefined;
   const engine = {
     on: (name: string, handler: typeof told) => {
       if (name === "computer.update") told = handler;
       return () => undefined;
     },
-    onState: () => () => undefined,
+    onState: (handler: typeof connection) => {
+      connection = handler;
+      return () => undefined;
+    },
     request: async (method: string) =>
       method === "screen.state" ? { ...READ, ...read } : { endings: [], computer: null },
   } as unknown as EngineClient;
   const screen = createScreen(engine, createSidePane());
   screen.follow("chat");
-  // The reads `follow` sends answer first.
   await Promise.resolve();
   await Promise.resolve();
   const update = (payload: Partial<ComputerUpdatePayload>) =>
-    told({ session_id: "chat", payload: { state: "ready", text: "", ...payload } });
-  return { screen, update, browser: () => screen.$screen.get().browser };
+    told({
+      session_id: "chat",
+      payload: {
+        state: "ready",
+        text: "",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
+        ...payload,
+      },
+    });
+  const reconnected = () => connection("open");
+  return { screen, update, reconnected, browser: () => screen.$screen.get().browser };
 }
+
+type Following = Awaited<ReturnType<typeof following>>;
 
 it("is the cloud computer until the engine says otherwise, as an engine from before it never does", async () => {
   const { screen, update, browser } = await following();
@@ -49,16 +61,46 @@ it("is the cloud computer until the engine says otherwise, as an engine from bef
   screen.stop();
 });
 
-it("takes Atlas's Chrome from a computer.update and keeps it through one that doesn't say", async () => {
+it("takes Atlas's Chrome from a computer.update, and the cloud computer from one that names none", async () => {
   const { screen, update, browser } = await following();
 
   update({ browser: "atlas_chrome" });
   expect(browser()).toBe("atlas_chrome");
 
-  update({ state: "rep_has_control", text: "", held_by: "user" });
+  update({ state: "rep_has_control", text: "", held_by: "user", browser: "atlas_chrome" });
   expect(browser()).toBe("atlas_chrome");
 
-  update({ browser: "cloud_computer" });
+  update({ state: "ready", text: "Using the cloud computer" });
+  expect(browser()).toBe("cloud_computer");
+  screen.stop();
+});
+
+it.each([
+  ["the app reconnects", ({ reconnected }: Following) => reconnected()],
+  ["another chat opens", ({ screen }: Following) => screen.follow("another chat")],
+])(
+  "takes the cloud computer from the chat's Screen read that names no browser when %s, after Atlas's Chrome",
+  async (_, read) => {
+    const followed = await following();
+    followed.update({ browser: "atlas_chrome" });
+
+    read(followed);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(followed.browser()).toBe("cloud_computer");
+    followed.screen.stop();
+  },
+);
+
+it("takes the cloud computer from a sign-in's Screen read that names no browser, after Atlas's Chrome", async () => {
+  const { screen, update, browser } = await following();
+  update({ browser: "atlas_chrome" });
+
+  screen.signIn("helper-chat", "helper-task");
+  await Promise.resolve();
+  await Promise.resolve();
+
   expect(browser()).toBe("cloud_computer");
   screen.stop();
 });
@@ -93,7 +135,6 @@ it("reads it for a computer the Screen turns to unheard, though the user takes o
   } as unknown as EngineClient;
   const screen = createScreen(engine, createSidePane());
 
-  // A meeting's task waiting on a sign-in: the main window's Screen never followed its chat.
   screen.signIn("meeting-chat", "meeting-task");
   void screen.takeOver(true);
   await Promise.resolve();

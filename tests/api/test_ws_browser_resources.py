@@ -105,9 +105,6 @@ def test_resource_outcome_loss_requires_inspection_without_another_fetch(
 
 
 def _fetched_in_the_background(fake_openai: FakeOpenAI, rpc: Rpc, asked: str) -> Json:
-    """The chat hands the requested export to a computerUse Subagent it doesn't wait for, which
-    fetches it once: that Subagent's task once it stops running."""
-
     def chat(body: Json) -> bool:
         return not in_computer_use(body) and not is_side_call(body)
 
@@ -133,7 +130,6 @@ def _fetched_in_the_background(fake_openai: FakeOpenAI, rpc: Rpc, asked: str) ->
 def test_resource_discovery_exposes_only_observed_ref_and_bounded_size(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Only the computerUse Subagent drives the browser, so it is the one that discovers this.
     browse(
         fake_openai,
         rpc,

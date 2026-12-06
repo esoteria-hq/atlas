@@ -1,6 +1,4 @@
-// What a view is told (FIX-SPEC-R6 S27): every style variable the spec names, read from the
-// window's own tokens; the whole host context; and never a book colour, Atlas's working colour,
-// vermilion or the brand face. And no view ever reaches the capsule (moved from FIX-SPEC-PILL P23).
+// What a view is told.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,7 +9,6 @@ import { STYLE_VARIABLE_KEYS, viewTheme } from "../../src/renderer/app/views/vie
 const renderer = join(__dirname, "../../src/renderer");
 const css = readFileSync(join(renderer, "app/main-window.css"), "utf8");
 
-/** The window's tokens as main-window.css defines them, with var() read through. */
 const tokens = new Map<string, string>();
 for (const [, name = "", value = ""] of css.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm))
   if (!tokens.has(name)) tokens.set(name, value.replace(/\s+/g, " ").trim());
@@ -20,8 +17,7 @@ const read = (name: string, depth = 0): string =>
     depth > 4 ? "" : read(inner, depth + 1),
   );
 
-// The spec's list, copied from SEP-1865 (interactive-connectors-2026-11-10/
-// spec-sources/apps-draft.mdx, McpUiStyleVariableKey, as kept on 2026-11-10).
+// Copied from SEP-1865's McpUiStyleVariableKey, as kept on 2026-11-10.
 const SPEC_NAMES =
   `--color-background-primary --color-background-secondary --color-background-tertiary
 --color-background-inverse --color-background-ghost --color-background-info --color-background-danger
@@ -51,8 +47,6 @@ describe("what a view is told to wear", () => {
     for (const name of SPEC_NAMES) expect(theme[name as keyof typeof theme], name).toBeTruthy();
     expect(theme["--color-background-primary"]).toBe(read("--color-paper-2"));
     expect(theme["--color-text-primary"]).toBe(read("--color-ink"));
-    // Danger is the warning colour; warning is a caution, the second ink with no hue (Fable
-    // 2026-11-13).
     expect(theme["--color-text-danger"]).toBe(read("--color-warn"));
     expect(theme["--color-background-danger"]).toBe(read("--color-warn-soft"));
     for (const part of ["text", "border", "ring"] as const)
@@ -67,7 +61,6 @@ describe("what a view is told to wear", () => {
       hostContext("inline", { width: 600, height: 300 }, viewTheme(read)),
     );
     for (const banned of BANNED_TOKENS) expect(sent).not.toContain(banned);
-    // Their own values too. Done's two are aliases of ink and paper (var()), which a view may wear.
     const values = [...tokens.entries()]
       .filter(
         ([name, value]) =>
@@ -162,7 +155,6 @@ describe("no other app's view reaches the pill", () => {
       const text = readFileSync(file, "utf8");
       expect(text, file).not.toMatch(/from\s+"[^"]*\/views\/[^"]*"/);
       expect(text, file).not.toMatch(/mcp-app-host|McpAppCard/);
-      // No frame and no picture from the web is ever drawn in the capsule.
       expect(text, file).not.toMatch(/<iframe/);
       expect(text, file).not.toMatch(/src=\{?["'`]https?:/);
     }

@@ -15,7 +15,6 @@ from atlas.store.site_buttons import number_of, site_amount, site_cancels, site_
 
 type Category = Literal["grow", "save", "answer"]
 
-# What money research is told when its finding on a payment breaks the rule, as its prompt says it.
 RULE = (
     "A payment is never Grow: paying adds no money. It is Save only when paying avoids a loss the"
     " evidence states (a late fee, a paid service lapsing, an early-payment discount), with that"
@@ -46,9 +45,8 @@ def tag(category: Category, *, figure: bool) -> Category:
 
 
 def refusal(kind: CardKind, payload: dict[str, Any], finding: Assessment) -> str | None:
-    """Why money research's `finding` can't stand on a card of `kind` showing `payload`, for the
-    research to answer again; None when it can: every card but a payment, and on a payment an
-    Answer, or a Save whose amount isn't what the payment pays."""
+    """Why money research's `finding` can't stand on a card of `kind` showing `payload`; None when
+    it can."""
     if not pays(kind, payload) or finding.category == "answer":
         return None
     if finding.category == "grow" or finding.amount is None:
@@ -59,7 +57,6 @@ def refusal(kind: CardKind, payload: dict[str, Any], finding: Assessment) -> str
 
 
 def _paid(kind: CardKind, payload: dict[str, Any]) -> Decimal | None:
-    """The amount a payment pays, in its currency's whole units; None where its card names none."""
     match kind:
         case "finance.buy":
             amount = payload.get("amount")

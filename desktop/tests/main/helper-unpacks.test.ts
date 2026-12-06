@@ -1,7 +1,6 @@
-// The packaged Windows helper unpacks itself at its first start (AtlasHelper.csproj). It unpacks
-// into the app's own folder, which an update or uninstall replaces, never .NET's default
-// %TEMP%\.net, where each build's copy stayed after the app was gone (the clean-PC run). Only the
-// helper is told where: every other program main starts runs with main's environment as it was.
+// The packaged Windows helper unpacks itself at its first start (AtlasHelper.csproj).
+// Into the app's own folder, never .NET's default %TEMP%\.net, where each build's copy outlived the
+// app.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const spawned = vi.hoisted(() => [] as { env?: NodeJS.ProcessEnv }[]);

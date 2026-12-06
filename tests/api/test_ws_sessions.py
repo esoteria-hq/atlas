@@ -17,8 +17,7 @@ from tests.api.rpc import Rpc, RpcError
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Reasoning, conversation, prompt_sent
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -56,6 +55,8 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "preview": "How is Acme doing?",
                 "last_activity_at": datetime(2026, 10, 10, 9, 30, tzinfo=UTC).timestamp(),
                 "last_reply_at": datetime(2026, 10, 10, 9, 30, tzinfo=UTC).timestamp(),
+                "area": None,
+                "starter": None,
             },
             {
                 "id": globex,
@@ -63,6 +64,8 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "preview": "And Globex?",
                 "last_activity_at": datetime(2026, 10, 9, 16, 0, tzinfo=UTC).timestamp(),
                 "last_reply_at": datetime(2026, 10, 9, 16, 0, tzinfo=UTC).timestamp(),
+                "area": None,
+                "starter": None,
             },
         ]
     }
@@ -105,8 +108,6 @@ def test_compose_job_and_event_sessions_are_never_listed(fake_openai: FakeOpenAI
 
 
 def test_a_step_still_calling_a_tool_is_not_a_reply(rpc: Rpc) -> None:
-    # Live 2026-10-22 a chat read as new while Atlas was still working in it: its steps moved the
-    # chat on, though nothing finished was there to read.
     with closing(connect()) as db:
         _store_session(db, "acme", source="chat", now=OCT_9_3PM)
         add_message(db, "acme", Message("assistant", "Acme renews in March."), now=OCT_9_3PM + 60)
@@ -125,9 +126,7 @@ def test_a_step_still_calling_a_tool_is_not_a_reply(rpc: Rpc) -> None:
 
 
 def test_a_message_atlas_sent_is_a_reply_though_its_turn_ends_without_words(rpc: Rpc) -> None:
-    # Live 2026-11-06: Atlas talks through SendToUser and ended its turn on no words of its own, so
-    # its chat listed no reply and never read as new
-    # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+    # Atlas talks through SendToUser (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
     with closing(connect()) as db:
         _store_session(db, "japan", source="chat", now=OCT_9_3PM)
         send = ToolCall("call-1", "SendToUser", '{"content": "Your Japan dashboard is up."}')
@@ -305,7 +304,6 @@ def test_after_a_restart_a_resumed_session_continues_with_its_saved_prompt_byte_
 
 @contextmanager
 def _engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
-    """One run of the engine on the test's ATLAS_HOME, with one client socket."""
     with (
         rep_client(create_app(openai=fake_openai.client(), clock=clock)) as client,
         client.websocket_connect("/ws") as socket,

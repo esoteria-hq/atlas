@@ -1,7 +1,7 @@
-// The search over an area's full list of starters (FIX-SPEC-R6 S6, Builder B's part): R24's one
-// search field above `AllStarters`, typing filters by title and by the sentence it starts with.
-// And the `New` mark a new starter ends in, where `Start` sits at rest (starter-new.ts). Builder A
-// passes the field as `AllStarters`' `search` and the shown starters as its list.
+// The search over an area's full list of starters: one search field above `AllStarters`, typing
+// filters by title and by the sentence it starts with. And the `New` mark a new starter ends in,
+// where `Start` sits at rest (area-starts.ts). `AllStarters` takes the field as its `search` and
+// the shown starters as its list.
 import { type ReactNode, useState } from "react";
 import { SearchField } from "../../components/ui/search-field";
 
@@ -9,7 +9,6 @@ export const NEW_WORD = "New";
 const FIND = "Find";
 const FIND_LABEL = "Find in what Atlas does";
 
-/** What a starter is found by. */
 export interface Findable {
   id: string;
   title: string;
@@ -45,7 +44,6 @@ export function StarterSearch({
   );
 }
 
-/** The field and the starters it leaves showing, for `AllStarters`. */
 export function useStarterSearch<T extends Findable>(
   starters: readonly T[],
 ): { search: ReactNode; shown: T[] } {
@@ -56,7 +54,6 @@ export function useStarterSearch<T extends Findable>(
   };
 }
 
-/** The word a new starter ends in where `Start` sits at rest: 12 px, the third ink. */
 export function NewMark() {
   return (
     <span data-new-mark="" className="flex-none text-faint text-ink-3">

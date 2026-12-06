@@ -1,24 +1,10 @@
 """Builds atlas/integrations/catalogues/smartlead.json from Smartlead's API documentation
-(`https://api.smartlead.ai/llms-full.txt` and each method's page under
-`https://api.smartlead.ai/api-reference/`, read 2026-10-12), which publishes no OpenAPI
-description: each method is written from its page, under the API's base
-(`https://server.smartlead.ai/api/v1`), its leads, Master Inbox, lead lists and mailboxes below and
-its campaigns and their numbers in `smartlead_campaign_methods.py`. Every call carries the rep's key
-as the `api_key` query parameter, which Atlas adds itself (`ApiRoute.auth`), so no method names it.
+(`https://api.smartlead.ai/llms-full.txt`), which publishes no OpenAPI description: each method is
+written from its page. Every call carries the user's key as the `api_key` query parameter, which
+Atlas adds itself.
 
-A campaign's status is one method on Smartlead's side (`POST /campaigns/{id}/status`); here it is
-three, each sending its own status (`sends`), so starting or resuming one waits on a launch card
-while pausing or stopping one runs at once, and nothing the model passes can turn one into
-another. Archiving a campaign is not one of them.
-
-Left out: Smartlead's other hosts (SmartDelivery's placement tests, which send seed mail;
-SmartProspect's contact reveals, which spend credits; Smart Senders' domain and mailbox orders;
-SmartServers), webhooks (they send Smartlead's events to another address), its agency clients and
-their API keys and logins, pushing a lead list into a campaign (its people can be a whole list or
-every lead, which a launch card can't count), a bulk message history read whose path holds a
-token, and one-off emails outside a campaign. Each method's `private_api_key` and `client_id`
-arguments are left out too. What Atlas never does (deletes, adding mailboxes, warm-up switches)
-stays in, for the apps table's sheet to name and refuse.
+A campaign's status is one method on Smartlead's side; here it is three, each sending its own
+status, so nothing the model passes can turn one into another.
 
 Run by hand when Smartlead's API changes (`uv run python scripts/build_smartlead_catalogue.py`),
 and commit the result: Atlas never fetches anything at runtime.
@@ -57,7 +43,6 @@ _LEAD_MAP = {"email_lead_map_id": "integer: the lead's campaign_lead_map_id in t
 
 
 def _inbox(method_id: str, path: str, about: str, *, history: bool = True, hints: str = "") -> Json:
-    """A Master Inbox list: a page of conversations, read with a POST."""
     query = _HISTORY if history else None
     return method(method_id, "POST", path, about, query=query, body=_INBOX, reads=True, hints=hints)
 

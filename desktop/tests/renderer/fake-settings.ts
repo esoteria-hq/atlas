@@ -1,6 +1,5 @@
-// Fakes behind Settings: the rep's settings, name and devices, their export and Forget everything,
-// and Sign out, as the engine would answer them; and the update state main gives the bridge, which
-// a test changes as main would push it. Every change is recorded and kept.
+// Fakes behind Settings, as the engine would answer them, and main's update state; every change is
+// kept.
 import type { UpdateState } from "../../src/preload/bridge";
 import type { Device, SettingsRead } from "../../src/renderer/api/settings";
 import type { AtlasSources } from "../../src/renderer/api/sources";

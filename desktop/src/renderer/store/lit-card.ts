@@ -1,7 +1,5 @@
-// The lit card, from one place: of the waiting cards on screen (store/voice.ts `$actable`), the one
-// the rep aimed at, else the newest, which is the card a spoken verb lands on (app/shell/heard.ts).
-// Every card asks whether it is the one, so exactly one wears the dot light and shows the words to
-// say on any screen, a chat with several waiting cards included.
+// The lit card, from one place: of the waiting cards on screen, the one the user aimed at, else the
+// newest.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { use } from "react";
@@ -22,11 +20,8 @@ export function useTakesSpokenYes(cardId: string, rule: SpokenRule): boolean {
   return takesSpokenYes(litBy(cardId, useStore($target), useStore($arrived)), rule);
 }
 
-/** Whether anything on screen is lit now: a waiting card, a card lit by arrival, or a row opened in
- * place holding the light. While it is, a page's own invitation is not drawn: the lit thing's words
- * are the one invitation (R122, W10). */
+/** Whether anything on screen is lit now; while it is, a page's own invitation is not drawn. */
 export function useSomethingLit(): boolean {
-  // Outside the main window (no approvals to light) only an arrival or a row can be lit.
   const approvals = use(ApprovalsContext);
   const drafts = useStore(approvals?.$approvals ?? NONE);
   const shown = useStore($actable);

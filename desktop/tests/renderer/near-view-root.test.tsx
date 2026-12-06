@@ -1,7 +1,4 @@
-// A tile that reads ahead of view asks the page's own scroller, not the window (steward N-7, row
-// A-NEAR): the shell's `main` scrolls, so an observer of the window sees every tile as near or none.
-// Each tile keeps its own margin. And a guard: an observer under app/ with a margin and no root
-// fails, but for the files allowed with a reason.
+// A tile that reads ahead of view asks the page's own scroller, not the window.
 import { globSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import type { ReactNode } from "react";
@@ -101,20 +98,16 @@ describe("a tile's near-view observer", () => {
   });
 });
 
-/** Files whose observer has a margin and rightly asks the window or is not measured yet. */
 const ALLOWED: Record<string, string> = {
   "documents/DocumentReader.tsx": "its negative margin means the window itself",
 };
 
 const APP = join(__dirname, "..", "..", "src", "renderer", "app");
-/** The shared hooks a page's observer may move into (`lib/use-near-view.ts`), guarded the same. */
 const LIB = join(__dirname, "..", "..", "src", "renderer", "lib");
 
-/** Every `new IntersectionObserver(...)` call in `code` that names a rootMargin and no root. */
 function marginsWithNoRoot(code: string): string[] {
   const found: string[] = [];
   for (const match of code.matchAll(/new IntersectionObserver\(/g)) {
-    // The call's arguments: up to the parenthesis that closes it.
     let depth = 0;
     let end = match.index;
     for (let i = match.index + match[0].length - 1; i < code.length; i += 1) {
@@ -131,7 +124,7 @@ function marginsWithNoRoot(code: string): string[] {
   return found;
 }
 
-describe("a start key reads ahead of nothing (DESIGN-ROUND-START-TILES 2.1, C4)", () => {
+describe("a start key reads ahead of nothing", () => {
   it("asks no observer, even for a start that made a picture: it draws no peek", () => {
     draw(
       <main>
@@ -159,12 +152,11 @@ describe("a start key reads ahead of nothing (DESIGN-ROUND-START-TILES 2.1, C4)"
   });
 });
 
-describe("a chat's view card asks its own nearest scroller (FIX-SPEC-VISUAL M-25)", () => {
+describe("a chat's view card asks its own nearest scroller", () => {
   const card = { id: "v1", server: "Linear" } as unknown as McpAppCard;
   const page = {} as McpAppPage;
   const keeper = { has: () => false } as unknown as ViewKeeper;
   const view = () => <NearView card={card} page={page} keeper={keeper} onOpenBeside={() => {}} />;
-  /** The holder in a section in `main`, each scrolling or not. */
   const mount = (main: boolean, section: boolean) =>
     draw(
       <main style={{ overflowY: main ? "auto" : "visible" }}>

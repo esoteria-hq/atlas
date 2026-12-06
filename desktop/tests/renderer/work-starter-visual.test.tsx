@@ -1,8 +1,7 @@
-// The start key (DESIGN-ROUND-START-TILES 2.1, 7.1, 7.2, 7.5; FIX-SPEC-VISUAL V-R3, V-R5, M-13;
-// RULINGS-AREAS S-36, S-43): a 144 px chalk key, its glyph at 22 px with its subject or its app's
-// 24 px seat beside it, its title and sentence at its foot; no peek of what it made (C4), only when;
-// its sentence at rest, never waiting on hover or focus, and in its accessible description; the pin
-// key on focus as on hover.
+// The start key: a row of the right column's list, its glyph at 22 px in a chalk seat, its title
+// and sentence, its subject or its app's 24 px seat at its right end; no peek of what it made, only
+// when; its sentence at rest, never waiting on hover or focus, and in its accessible description;
+// the pin key on focus as on hover.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -68,25 +67,22 @@ afterEach(() => {
 });
 
 describe("a start key", () => {
-  it("is a 144 px chalk key with no resting shadow, its glyph at 22 px in ink, its words at the foot (7.5)", () => {
+  it("is a 52 px row, flat at rest, its glyph at 22 px in ink in a 34 px chalk seat, then its words (the Work redesign)", () => {
     const button = tile(starter());
-    // C5, restated: was at least 120 px (`min-h-[120px]`) on the resting card's shadow; now 144 px
-    // fixed, chalk, nothing at rest.
-    expect(button).toHaveClass("h-36", "bg-paper");
-    expect(button).not.toHaveClass("min-h-[120px]");
-    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)|min-h-/);
+    // Was a 144 px chalk key in Make's grid; now a row of the right column's list, flat at rest.
+    expect(button).toHaveClass("min-h-13", "items-center");
+    expect(button).not.toHaveClass("h-36");
+    expect(button).not.toHaveClass("bg-paper");
+    expect(button.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
     const mark = button.querySelector("[data-kind-mark]");
     expect(mark).toHaveAttribute("data-kind-mark", "people");
     expect(mark).toHaveAttribute("aria-hidden", "true");
     expect(mark).toHaveClass("text-ink");
-    // C5, restated: was 28 px (`size-7`, width 28); now the set's `l`, 22 px.
     expect(mark?.querySelector("svg")).toHaveAttribute("width", "22");
-    // The top row is 24 px; the title and its sentence sit together at the key's foot.
-    expect(mark?.closest("[data-key-top]")).toHaveClass("h-6");
+    expect(mark?.closest("[data-key-mark]")).toHaveClass("size-[34px]", "bg-paper");
     const words = button.querySelector("[data-key-words]");
-    expect(words).toHaveClass("mt-auto");
+    expect(words).toHaveClass("flex-1");
     expect(words?.querySelector("[data-start-line]")).not.toBeNull();
-    expect(button.querySelector(".h-\\[56px\\]")).toBeNull();
     expect(button).toHaveAccessibleDescription("“Find me …”");
   });
 
@@ -117,10 +113,8 @@ describe("a start key", () => {
     const line = button.querySelector("[data-start-line]");
     for (const el of [title, line])
       expect(el?.className).not.toMatch(/line-clamp|truncate|text-ellipsis|overflow-ellipsis/);
-    // 8.3 H3: the title breaks balanced, the sentence with no lone last word.
     expect(title).toHaveClass("[text-wrap:balance]");
     expect(line).toHaveClass("text-pretty");
-    // With no layout to ask, every candidate fits and the longest shows.
     expect(line).toHaveAttribute("data-line-form", "whole");
     expect(line?.textContent).toBe(
       "“Anything from buyers in my inbox today that I need to jump on?”",
@@ -130,16 +124,12 @@ describe("a start key", () => {
   it("raises on hover and keyboard focus, and when held keeps its hairline and loses its lift (7.2)", () => {
     const button = tile(starter());
     expect(button).not.toHaveClass("raise");
-    // 8.3 H9: the key's light follows the keyboard, as the app's rings do (lib/keyboard-focus.ts).
     document.documentElement.dataset.keyboard = "";
     fireEvent.focus(button);
     expect(button).toHaveClass("raise", "active:shadow-(--shadow-edge)");
-    // White comes from the raise: chalk is off while raised.
-    expect(button).not.toHaveClass("bg-paper");
     expect(button.className).toMatch(/duration-\(--dur-tap\)/);
     expect(button.className).toMatch(/ease-\(--ease-paper\)/);
     expect(button).toHaveClass("motion-reduce:transition-none");
-    // Increase Contrast: the 1 px ink-3 edge the raise and the card take.
     expect(button.className).toMatch(/contrast-more:not-focus-visible:outline-ink-3/);
   });
 
@@ -161,7 +151,6 @@ describe("a start key", () => {
     fireEvent.focus(button);
     expect(line()).toBe(atRest);
     expect(screen.getByRole("button", { name: "Pin" })).toBeVisible();
-    // 8.3 H2: above the raised key (`.raise` is z-index 1), so it can be seen and pressed.
     expect(screen.getByRole("button", { name: "Pin" })).toHaveClass("z-[2]");
     fireEvent.blur(button);
     fireEvent.pointerEnter(button.closest("li") as HTMLElement);
@@ -174,9 +163,7 @@ describe("a start key", () => {
     const glyph = button.querySelector("[data-kind-mark]");
     const app = button.querySelector("[data-start-app]");
     expect(glyph).not.toBeNull();
-    // C5, restated: the app's seat was 28 px (`size-7`); now 24 px, radius 6.
     expect(app).toHaveClass("[&>span]:size-6", "[&>span]:rounded-[6px]");
-    // 8.3 H1: the seat is white with the face's hair-2 ring, so it shows on chalk.
     expect(app).toHaveClass(
       "[&>span]:bg-paper-2",
       "[&>span]:shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
@@ -189,7 +176,6 @@ describe("a start key", () => {
 
   it("draws no peek of what it last made: its glyph leads and the line says when (2.1; C4)", () => {
     const at = Date.UTC(2026, 10, 12, 15);
-    // C5, restated: was a 56 px peek (`h-[56px]`, `data-peek`) in the glyph's place; now none.
     const lines = ["Acme: 12 heads of ops", "Globex: 4", "Initech: 9", "Umbrella: 2"];
     const button = tile(starter(), { kind: "lines", lines, at });
     expect(button.querySelector("[data-peek]")).toBeNull();
@@ -198,7 +184,6 @@ describe("a start key", () => {
     const line = button.querySelector("[data-start-line]");
     expect(line?.textContent).toMatch(/^last made /);
     expect(line).toHaveAttribute("data-line-form", "made");
-    // The sentence is still said to a screen reader.
     expect(button).toHaveAccessibleDescription(/“Find me …”/);
   });
 
@@ -213,9 +198,6 @@ describe("a start key", () => {
     const marks = button.querySelectorAll("[data-app-monogram], [data-app-logo]");
     expect(marks).toHaveLength(1);
     expect(marks[0]?.closest("[data-start-app]")).toHaveClass("[&>span]:size-6");
-    // Restated: was `last made …`, which made a start that can't run look ready; a press opens
-    // HubSpot's connect steps, so its line says what it waits on. When it last made something is
-    // still said to a screen reader.
     expect(button.querySelector("[data-start-line]")?.textContent).toBe("Needs HubSpot");
     expect(button).toHaveAccessibleDescription(/last made /);
   });
@@ -255,14 +237,7 @@ describe("no type under 11 px in the areas or Make (M-12)", () => {
 });
 
 describe("what a start last made (V-R5)", () => {
-  const record = (session: string, starterId = "prospecting") => ({
-    id: session,
-    area: "sales" as const,
-    starterId,
-    words: "Find me CFOs",
-    session,
-    at: 1,
-  });
+  const record = (session: string, starter = "prospecting") => ({ id: session, starter });
   const doc = (session: string, at: string, line = "First line") => ({
     title: "A doc",
     line,
@@ -278,7 +253,7 @@ describe("what a start last made (V-R5)", () => {
     created_at: created,
   });
 
-  it("reads only the chats this starter opened here", () => {
+  it("reads only the chats started with this starter", () => {
     const started = [record("s1"), record("s2", "cold-outreach")];
     expect(lastMadeOf("prospecting", started, [doc("s2", "2026-11-12T10:00:00Z")], [])).toBeNull();
     expect(lastMadeOf("prospecting", started, [doc("s1", "2026-11-12T10:00:00Z")], [])).toEqual({
@@ -309,7 +284,7 @@ describe("what a start last made (V-R5)", () => {
     ).toBe("lines");
   });
 
-  it("is nothing with no start made here", () => {
+  it("is nothing with no chat started with it", () => {
     expect(lastMadeOf("prospecting", [], [doc("s1", "2026-11-12T10:00:00Z")], [])).toBeNull();
   });
 });
@@ -391,7 +366,6 @@ describe("a start's true subject (V-R5's table)", () => {
     );
     const faces = button.querySelectorAll("[data-face]");
     expect([...faces].map((face) => face.textContent)).toEqual(["PS", "DL"]);
-    // C5, restated: was 28 px (`size-7`) on chalk; now 24 px on white, as they sit on chalk.
     expect(faces[0]).toHaveClass("size-6", "bg-paper-2");
     expect(faces[0]).not.toHaveClass("size-7");
     expect(faces[0]).toHaveAttribute("data-tile-visual");
@@ -408,7 +382,6 @@ describe("a start's true subject (V-R5's table)", () => {
     );
     const time = button.querySelector("[data-subject-time]");
     expect(time).toHaveTextContent("11:00 am");
-    // Restated (2.1): was the title's 17 px medium ink; now `text-meta` ink-2.
     expect(time).toHaveClass("text-meta", "text-ink-2", "tabular-nums");
     expect(time).not.toHaveClass("text-title");
     expect(time).toHaveAttribute("data-tile-visual");
@@ -427,7 +400,7 @@ describe("a start's true subject (V-R5's table)", () => {
   });
 });
 
-describe("a start's line names its subject (ESO-168)", () => {
+describe("a start's line names its subject", () => {
   const inbox = starter({
     id: "sales-inbox",
     title: "Who to answer first",
@@ -568,8 +541,6 @@ describe("a start's line names its subject (ESO-168)", () => {
 
 describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
   it("W-1, removed (2.1): All shows the gallery's own order, every start wearing its own glyph", () => {
-    // Restated: W-1 dealt All one kind at a time so a row never showed one glyph; each start now
-    // has its own, so All keeps the gallery's order (pinned, new, used, table).
     expect(Object.keys(starterOrder)).not.toContain("dealtByKind");
     const sales = areaById("sales");
     if (!sales) throw new Error("table");
@@ -589,7 +560,6 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
           isNew={() => false}
           loading={false}
           waits={false}
-          columns={4}
           onPin={() => undefined}
           onStart={() => undefined}
           onChoose={() => undefined}
@@ -598,7 +568,6 @@ describe("the walk's fixes (W-1 removed, W-2, W-3)", () => {
     );
     const keys = screen.getAllByRole("button", { name: /^[ABC]$/ });
     expect(keys.map((key) => key.getAttribute("aria-label"))).toEqual(["A", "B", "C"]);
-    // Its own glyph, else its kind's (2.2).
     expect(
       keys.map((key) => key.querySelector("[data-kind-mark]")?.getAttribute("data-kind-mark")),
     ).toEqual(["target", "people", "flag"]);

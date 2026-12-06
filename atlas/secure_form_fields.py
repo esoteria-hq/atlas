@@ -88,9 +88,6 @@ class FormField(BaseModel):
 
     @model_validator(mode="after")
     def _shown_hidden_is_secret(self) -> Self:
-        """A field shown hidden is handled as a secret, as a masked field is: a
-        plain value asked hidden is `other_secret`, so it never goes into a search box or
-        stays readable on the page. A username is always shown."""
         if self.kind == "username":
             self.secret = False
         elif self.kind in SECRET_KINDS:

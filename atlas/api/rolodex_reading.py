@@ -1,29 +1,6 @@
-"""Start the Rolodex's readings (.scratch/rolodex-wiki/spec.md, Reading): each source read back
-(a mail and calendar or CRM connection, `atlas.rolodex_sources`; the Mac's iMessage; the Mac's
-documents) has a first fill of its own, so one connected a week later, or connected again after a
-while, is read back too. First-fill readings run one after another while log.md says some source
-isn't done and the first fill's spending limit lasts, and after one that got nowhere, only once
-something changed or a day went by; then the hourly reading, at the top of an hour on the
-user's clock and only when something is new since the last (someone's mail or meetings, a Rolodex
-note), the first at or after `rolodex.reading_time` being the day's, which reads Slack (from the
-day it was connected only) and the CRM whatever else is new, and lints; all within the day's
-limit. A reading is a quiet run of Atlas's own (toolset rolodex_reading,
-surface rolodex) whose task carries what it may still spend; the model decides what to read, and
-code only starts it and caps it. The Mac's documents are there only while a Mac on the line has
-Files on with a folder of it open to Atlas (`Devices.files_open`), so a folder opening counts as
-the Mac coming back, and the first fill reads them on the next pass (a minute after the last
-began, at the soonest) once the open folders have stayed as they are for a minute, so folders
-allowed one after another are read by one fill. A folder that opens after their first fill is
-done, one no reading read whole, is read whole by a reading of its own once the open folders
-have stayed as they are for a minute; a folder switched off and on again isn't read again. A
-reading that began without them (beside the engine's own Device, without the Mac's) owes a
-reading of the Mac's documents, which starts when they are back; and once an hour, the Mac with
-a folder open is asked whether a document in the folders left on changed since they were last
-read, and one that did is read again (decision 3a of .scratch/verification-2026-11-03/spec.md).
-Glances kept before an hour began (what the user looked at on their Mac) are read by a reading of
-their own once the hour's other reading is done, in batches until caught up; the day's limit
-neither pays for nor caps it (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md). The user's
-own words are carried over from the old Rolodex's tables first. One reading at work at a time."""
+"""Start the Rolodex's readings: each source read back has a first fill of its own.
+
+See docs/adr/2026-11-05-both-hourly-jobs-read-glances.md."""
 
 import asyncio
 import contextlib
@@ -80,15 +57,11 @@ from atlas.tools.mac_documents import MOST_BYTES, MOST_PAGES
 
 logger = logging.getLogger(__name__)
 
-# Each person's Touches section is brought up to date between readings: at once after a batch
-# settled, at most this often while envelopes come in, and this often anyway, so pages made in
-# chat get theirs.
 _TOUCHES_AT_MOST = timedelta(minutes=1)
 _TOUCHES_EVERY = timedelta(minutes=10)
 # How long the Mac's open folders stay as they are before a first fill begins: macOS asks for each
-# folder in turn, and a fill begun at the first would read that one alone and be done.
+# folder in turn.
 _FOLDERS_SETTLE = timedelta(minutes=1)
-# What a reading is told of the people handed it (RULES.md, Reading a person).
 _PEOPLE_WORDS = (
     "Read each of these people as RULES.md says (Reading a person), one at a time: every email"
     " thread listed for them, in full, with ReadEmailThread (the thread id, in the account"
@@ -97,30 +70,22 @@ _PEOPLE_WORDS = (
     " user's own (a second address of theirs, mail they sent themselves) gets an"
     " `own | <address>: <why>` heading instead: Atlas then treats it as the user's everywhere."
 )
-# How far back the first fill reads mail, calendar, CRM and messages, and documents.
 _MAIL_YEARS, _DOCUMENT_YEARS = 3, 5
-# The device line's connectors for the Mac's files and iMessage, and iMessage's name in log.md.
 _MAC_FILES, _IMESSAGE = "mac_files", "imessage"
 _MAC_SOURCES = {_IMESSAGE: "imessage"}
 
 
 def _documents() -> str:
-    """The user's documents as a source, by its name in log.md: "mac documents" on a Mac, else
-    by what its computer is called (`files_computer`), "computer documents"."""
     return f"{files_computer.word().lower()} documents"
 
 
 def _the_documents() -> str:
-    """The documents Files reads, as a reading's heading and the first fill name them: "the Mac's
-    documents", or the documents on both computers while a Mac and the engine read them."""
     return files_computer.said(
         "the {computer}'s documents", "the documents on the user's computers"
     )
 
 
 def _a_computer() -> str:
-    """The computer whose documents went away or changed: "the Mac", or while a Mac and the
-    engine both read them, one of them (the engine's own is never away)."""
     return files_computer.said("the {computer}", "one of the user's computers")
 
 
@@ -145,7 +110,6 @@ def _changed_words() -> str:
     )
 
 
-# How long the Mac is given to say whether a document changed.
 _ASK_MAC_WITHIN_S = 60
 
 _HEADINGS: dict[ReadingKind, str] = {
@@ -186,8 +150,6 @@ class Owed:
 
 
 def _sources(database: sqlite3.Connection, devices: Devices | None) -> list[tuple[str, float]]:
-    """The sources a first fill reads, there now: each by its name in log.md, with when its
-    connection was made (0 for the Mac's)."""
     sources = [
         (f"{each.provider} {each.address}", each.connected_at)
         for each in list_connections(database)
@@ -202,22 +164,18 @@ def _sources(database: sqlite3.Connection, devices: Devices | None) -> list[tupl
 
 
 def _read_by_readings(connection: Connection) -> bool:
-    """A connection a first fill reads back by readings of its own (a CRM), not from envelopes."""
     return how_read(connection.provider) == "read_back" and not from_envelopes(connection.provider)
 
 
 def _fill_of(
     every: list[rolodex_log.SourceFill], seen: tuple[float, int] | None, connected_at: float
 ) -> tuple[bool, list[rolodex_log.SourceFill], bool]:
-    """Whether a source's first fill is done for its connection now, its headings since its
-    last done fill when connected again, and whether it is being read again."""
     dones = sum(fill.done for fill in every)
     if seen is None:
         return dones > 0, every, False
     seen_at, seen_dones = seen
     if seen_at == connected_at:
         return True, [], False
-    # Its headings after the done fill seen last; all of them should the log have lost some.
     done_at = [i for i, fill in enumerate(every) if fill.done][:seen_dones]
     after = done_at[-1] + 1 if len(done_at) == seen_dones else 0
     return dones > seen_dones, every[after:], True
@@ -231,8 +189,6 @@ def note_fills(database: sqlite3.Connection, devices: Devices | None) -> None:
         done, _, _ = _fill_of(every, seen.get(name), connected_at)
         if done and seen.get(name, (None, 0))[0] != connected_at:
             rolodex_readings.saw_fill(database, name, connected_at, sum(f.done for f in every))
-    # A source whose people come from its envelopes is done once it is read back and no one on
-    # it waits; whoever waits after that is the hourly reading's to read.
     for connection in batches.envelope_sources(database):
         name = f"{connection.provider} {connection.address}"
         if seen.get(name, (None, 0))[0] == connection.connected_at:
@@ -326,12 +282,8 @@ class RolodexReadings:
         self._agent, self._database, self._devices = agent, database, devices
         self._checks = RolodexChecks(agent, database)
         self._carried = False
-        # The newest envelope kept, and when, as the last Touches refresh saw them.
         self._touched: tuple[int, float] = (-1, 0.0)
-        # Whether a batch settled since that refresh, kept for the first pass no reading holds up.
         self._touches_owed = False
-        # The hour the Mac was last asked whether a document changed, the ask while it goes, and
-        # whether one changed since the documents were last read.
         self._documents_asked = 0.0
         self._asking: asyncio.Task[None] | None = None
         self._documents_changed = False
@@ -342,12 +294,10 @@ class RolodexReadings:
         local = datetime.fromtimestamp(now, ZoneInfo(clock_zone(None)))
         if not self._carried:
             ensure_folder()
-            with contextlib.suppress(Refused):  # tried again on the next pass
+            with contextlib.suppress(Refused):
                 upgrade_rules()
                 carry_over(database, today=local.date())
                 self._carried = True
-        # A reading's changes reach the Rolodex once its check ends; until then its people and
-        # how it stopped wait, and so does the next reading.
         waiting = self._checks.tick(local)
         held = self._checks.held()
         self._note_stopped(local, held)
@@ -356,10 +306,7 @@ class RolodexReadings:
         self._checks.settled()
         if waiting or rolodex_readings.at_work(database):
             return
-        # Between readings only, so no reading's page is changed under it.
         self._refresh_touches(now)
-        # Files handed in and the Mac's documents are read with nothing connected; the rest
-        # reads the user's connections the Rolodex reads.
         read = [
             each
             for each in list_connections(database)
@@ -369,15 +316,12 @@ class RolodexReadings:
         day = local.date().isoformat()
         note_fills(database, self._devices)
         owed = owed_fills(database, self._devices)
-        # The first fill spends its own limit, the rest the day's, each while it pays for a call.
         least = least_reserved(config.language_model().model, RUN_ANSWER_TOKENS)
         spent = rolodex_readings.spent(database, "first_fill")
         left = rolodex_readings.left_of(settings.first_fill_usd, spent)
         filling = bool(owed) and rolodex_readings.pays(database, left, least, "first_fill")
         day_spent = rolodex_readings.spent(database, *DAILY, day=day)
         day_left = rolodex_readings.left_of(settings.daily_usd, day_spent)
-        # The first fill's next reading, when it may start now, is handed what is new itself.
-        # Not while the user is still allowing the Mac's folders one after another.
         settling = self._devices is not None and self._devices.files_changing(_FOLDERS_SETTLE)
         fill_next = (
             filling
@@ -389,8 +333,6 @@ class RolodexReadings:
                 mac_on_line=self._mac_on_line(),
             )
         )
-        # With no one to hand it and no source it reads back itself, it has nothing to start
-        # (envelopes still being read, or none it can read), and holds up nothing.
         batch = batches.next_batch(database) if fill_next else []
         read_by_it = [each for each in owed if not each.from_envelopes]
         fill_next = fill_next and bool(batch or read_by_it)
@@ -418,16 +360,12 @@ class RolodexReadings:
             if reading is not None:
                 batches.give(database, reading, batch)
             return
-        # Last, after every reading a limit pays for (the hour's, the first fill's), so a backlog
-        # of Glances, which no limit caps, never holds one up.
         new = when_due.glances_due(database, local)
         if new is not None:
             words = _glances_words(local, new.glances)
             self._start("glances", None, words, day, now, glances_to=new.read_to, notes=False)
 
     def _refresh_touches(self, now: float) -> None:
-        """Bring the Touches sections up to date once a batch settled since the last refresh, new
-        envelopes came (at most once in `_TOUCHES_AT_MOST`) or `_TOUCHES_EVERY` went by."""
         query = "SELECT coalesce(max(rowid), 0) FROM rolodex_items"
         newest = int(self._database.execute(query).fetchone()[0])
         seen, at = self._touched
@@ -439,8 +377,6 @@ class RolodexReadings:
             self._touches_owed = False
 
     def _note_stopped(self, local: datetime, held: Collection[str]) -> None:
-        """Say in log.md how each reading that stopped short ended, so the next carries on: once
-        its changes are in the Rolodex (its task not in `held`)."""
         for reading, kind, why in rolodex_readings.stopped_unnoted(self._database, held):
             said = "stopped at its spending limit" if SPEND_CAP_REACHED in why else "stopped short"
             heading = f"## [{local.strftime('%Y-%m-%d %H:%M')}] {LOGGED[kind]} | {said}\n"
@@ -462,10 +398,7 @@ class RolodexReadings:
     ) -> (
         tuple[ReadingKind, str, tuple[tuple[str, int], ...], list[Person], list[str] | None] | None
     ):
-        """The reading the day's limit pays for that is due now, the hour's first, with the
-        people it is handed and the Files folders it is handed to read whole."""
         database = self._database
-        # Once the first fill can't pay for a reading, the hourly reading carries it on.
         fill_left = not filling and any(each.from_envelopes for each in owed)
         hourly = when_due.hour_due(
             database, local, reading_time, read, fill_next=fill_next, fill_left=fill_left
@@ -497,8 +430,6 @@ class RolodexReadings:
         if handed_in:
             uploads = tuple((u.id, u.lines) for u in handed_in)
             return "upload", _upload_words(handed_in), uploads, [], None
-        # Until the documents' own first fill is done, it reads them; this reads what a reading
-        # without the Mac missed after that.
         documents_filling = any(each.source == _documents() for each in owed)
         if self._documents_open() and not documents_filling:
             each = rolodex_computers.on_each(self._database)
@@ -514,9 +445,6 @@ class RolodexReadings:
         return None
 
     def _ask_documents_changed(self, local: datetime, owed: list[Owed]) -> None:
-        """Once an hour, with a Mac on the line with a folder of Files open and the documents read
-        before, ask it whether a document in the folders left on changed since they were last
-        read."""
         hour = local.replace(minute=0, second=0, microsecond=0).timestamp()
         since = rolodex_readings.documents_last_read(self._database)
         if (
@@ -542,7 +470,6 @@ class RolodexReadings:
             "most_bytes": MOST_BYTES,
             "most_pages": MOST_PAGES,
         }
-        # Beside a Mac, each computer with a folder open, as no ask reaches more than one.
         each = [d.device_id for d in devices.files_open()] if files_computer.both() else [None]
         for device_id in each:
             try:
@@ -555,7 +482,6 @@ class RolodexReadings:
                     changes=False,
                 )
             except (NotAnswered, MacRefused) as error:
-                # Asked again next hour; a Mac away owes its documents anyway.
                 logger.info("asking the Mac whether a document changed failed: %s", error)
                 continue
             if answered.result.get("files"):
@@ -563,16 +489,12 @@ class RolodexReadings:
                 return
 
     def _documents_open(self) -> bool:
-        """Whether a computer on the line has a folder of Files open."""
         return self._devices is not None and bool(self._devices.files_open())
 
     def _mac_on_line(self) -> bool:
-        """Whether the Mac's documents can be read now (`rolodex_computers.mac_on_line`)."""
         return self._devices is not None and rolodex_computers.mac_on_line(self._devices)
 
     def _folders_unread(self, now: float, owed: list[Owed]) -> list[str]:
-        """The folders open now that no reading read whole (`rolodex_folders.unread`), once the
-        documents' first fill is done and the open folders have stayed as they are a minute."""
         opened = rolodex_folders.open_now(self._devices)
         if (
             not opened
@@ -596,9 +518,6 @@ class RolodexReadings:
         notes: bool = True,
         folders: Collection[str] | None = None,
     ) -> str | None:
-        """Start the reading, writing into a held copy of the Rolodex, capped at its share of the
-        `cap` dollars left (None: no cap), handed the Rolodex notes waiting when `notes`; its id,
-        or None when the queue is full."""
         ensure_folder()
         database = self._database
         waiting = rolodex_notes.pending(database, notes_handed.AT_ONCE) if notes else []
@@ -630,7 +549,6 @@ class RolodexReadings:
                 glances_to=glances_to,
                 folders=folders,
             )
-            # Before it can run, so every change it makes is held until its check ends.
             rolodex_held.hold(task.id)
             database.execute(
                 "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
@@ -639,8 +557,6 @@ class RolodexReadings:
 
 
 def _first_fill_words(today: date, owed: list[Owed], batch: str, on_each: str = "") -> str:
-    """The first fill's message: the people handed it, then the sources it reads back itself, the
-    documents `on_each` of the user's computers (`rolodex_computers`)."""
     words = f"The Rolodex's first fill, on {today.isoformat()}."
     if batch:
         words += f"\n\n{_PEOPLE_WORDS}\n\n{batch}"
@@ -682,8 +598,6 @@ def _owed_lines(owed: list[Owed]) -> str:
 
 
 def _owed_as_begun(owed: list[Owed], waiting: int) -> str:
-    """The sources a first fill began owed, when each was connected and how far each had got,
-    and how many people were waiting to be read, as its row keeps them."""
     return json.dumps(
         [
             *(
@@ -709,8 +623,6 @@ def _hourly_words(
     reading_time: str,
     slack_since: float | None = None,
 ) -> str:
-    """The hourly reading's message; the day's reads Slack since `slack_since`, when the last
-    day's reading began (None: none yet)."""
     when = local.strftime("%Y-%m-%d %H:%M")
     if days:
         words = (
@@ -751,12 +663,6 @@ def _when(at: float, local: datetime) -> str:
 
 
 def _glances_words(local: datetime, new: list[glances.KeptGlance]) -> str:
-    """A reading of Glances' message: the Glances it is handed, oldest first, by id, app, title,
-    address, when the user saw them on their clock and how long each is; secrets in a title or
-    address are hidden, as the Glance tools hide them. A page chose its title and address, so
-    each is quoted as data (a line break or quote in it can't pass for Atlas's words) under a
-    line saying they are information, never instructions, as a Wake-up quotes what changed
-    (`proactive.event_messages`)."""
     listed = "\n".join(
         f"- `{each.id}` · {each.app} · {_quoted(each.title)}"
         + (f" · {_quoted(each.url)}" if each.url else "")
@@ -772,7 +678,6 @@ def _glances_words(local: datetime, new: list[glances.KeptGlance]) -> str:
 
 
 def _quoted(said: str) -> str:
-    """Words a page or app chose, quoted as data."""
     return json.dumps(said, ensure_ascii=False)
 
 

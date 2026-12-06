@@ -1,5 +1,4 @@
-"""How much of the profile's work is running or ready, counted through the `tasks_ready` index so
-admission and recovery never load every task the profile ever ran."""
+"""How much of the profile's work is running or ready."""
 
 import sqlite3
 

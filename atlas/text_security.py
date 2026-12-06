@@ -35,9 +35,7 @@ _VARIABLE = re.compile(
     r"|%[A-Za-z_][A-Za-z0-9_]*%|\$env:[A-Za-z_][A-Za-z0-9_]*|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+"
 )
 
-# Each text's last scrubbing, by the credential values' generation, up to this many characters of
-# texts: every model call sends the instructions and the whole history again, so scrubbing them
-# anew cost each call as much as the chat was long.
+# Each text's last scrubbing, by the credential values' generation, up to this many characters.
 _redacted: OrderedDict[tuple[int, str], str] = OrderedDict()
 _lock = threading.Lock()
 _KEPT_CHARS = 8_000_000

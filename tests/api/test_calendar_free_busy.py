@@ -1,5 +1,6 @@
-"""Find a time reads busy times: the rep's own and each guest's on the selected calendar account,
-with a guest Atlas can't see as null and a read it couldn't finish flagged, never an error."""
+"""Find a time reads busy times: the user's own and each guest's on the selected calendar
+account, with a guest Atlas can't see as null and a read it couldn't finish flagged, never an
+error."""
 
 from datetime import UTC, datetime
 from typing import Any

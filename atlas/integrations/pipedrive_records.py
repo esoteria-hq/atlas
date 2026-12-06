@@ -1,10 +1,6 @@
 """Pipedrive's records as every CRM's are read (`crm_types`): the objects Atlas reads in Pipedrive,
-in order, and each record in the shared shapes (old Atlas's crm/pipedrive-import.ts mapping). An
-organization's domain is the web address it carries, when it carries one. A meeting or call
-counts as held only when Pipedrive marks it done; a call has no direction there, so it is the
-rep's. A won deal proves its people clients and an open one prospects, as Pipedrive's persons say
-neither. A person its search found, or listed as one of an organization its search found, is
-read as a listed one is, its organization's name its company."""
+in order, and each record in the shared shapes. Ported from old Atlas's crm/pipedrive-import.ts
+mapping. A call has no direction in Pipedrive, so it is the user's."""
 
 from dataclasses import replace
 from typing import Any, Literal, cast
@@ -36,11 +32,8 @@ OBJECTS: tuple[CrmObject, ...] = (
 )
 # The object whose records are each kind (the persons and organizations on a deal).
 BY_KIND = {"person": "persons", "company": "organizations"}
-# The objects whose records are the rep's own (by `owner_id`): their organizations, persons and
-# deals, and their own activities (a teammate's meeting or call wasn't the rep's). Notes are read
-# whoever wrote them and kept when on someone the rep's records name: Pipedrive's notes filter by
-# one person or deal a request, and its feed of notes changed since a time by none, so asking
-# them only on the records read in would be a request for each of those every run.
+# The objects whose records are the user's own (by `owner_id`); notes are read whoever wrote them,
+# as Pipedrive's notes filter by one person or deal a request.
 OWNED = frozenset({"organizations", "persons", "deals", "activities"})
 
 # The activity types read: Pipedrive's tasks, deadlines, emails to send and the like are plans,
@@ -223,7 +216,6 @@ def _note(found: _Found, rep_owns: bool, changed: float) -> CrmActivity | None:
 
 
 def _plain(value: str) -> str:
-    """Pipedrive's rich text as plain words, one line each."""
     text = html_to_text(value) if value else ""
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 

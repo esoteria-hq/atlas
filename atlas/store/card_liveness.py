@@ -13,45 +13,21 @@ from atlas.store import card_moments, working_day
 if TYPE_CHECKING:
     from atlas.store.execution_cards import Card
 
-# A card's standing as stored, with no clock read:
-# - to_come: kept, not yet in front of the user: its work is at it, or it waits for its delivery
-#   time or the Coordinator.
-# - out_of_view: kept, taken out of view with its work after it came in front of the user
-#   (`execution_cards.hide`: a stuck card whose work stopped, a sign-in done): over for the user,
-#   and it stays so.
-# - shown: in front of the user, on Home or Needs you, unless it faded (`faded`).
-# - set_aside: Not now until its morning, when it is shown again (`execution_attention.wake`).
-# - dismissed: by the user's Dismiss, or withdrawn by Atlas (`card_dismissals.withdrawn_reason`).
 type Stored = Literal["to_come", "out_of_view", "shown", "set_aside", "dismissed"]
 
-# A card's standing for the user, its clock read: a stored standing, or `faded`, a Finding the user
-# never touched past its end (`faded`), which What Atlas did keeps. A card set aside or dismissed
-# stands so whatever the clock says: one set aside starts its day again when it comes back.
 type Standing = Literal["not_shown", "live", "set_aside", "faded", "dismissed"]
 
 type Group = Literal["shown", "outstanding", "kept"]
 
 GROUPS: dict[Group, tuple[Stored, ...]] = {
-    # In front of the user, before the clock is read: Home and Needs you (`execution_cards.
-    # list_cards`) and an Open item's live cards (`execution_cards.live_cards`), whose readers
-    # drop what `faded`, and the cards whose End time is checked (`card_expiry.expire_due`: a card
-    # waiting on the user never fades).
     "shown": ("shown",),
-    # Shown, set aside to come back, or still to come: what an Open item that closes takes with it
-    # (`open_item_cards.leave_with`), so no card comes, or comes back, for a closed item. One out
-    # of view with its work stays as it is.
     "outstanding": ("shown", "set_aside", "to_come"),
-    # Not dismissed: what holds an Open item's one card (`execution_cards.item_card`, which then
-    # drops what faded), and what a card's money check still follows (the `financial_followed`
-    # view, a migration's, spells this group out itself).
     "kept": ("to_come", "out_of_view", "shown", "set_aside"),
 }
 
 # `execution_cards c` and its `execution_attention a`, which every query reading `STANDING` joins.
 JOIN = "LEFT JOIN execution_attention a ON a.task_id=c.task_id"
 
-# Whether a card not shown ever came in front of the user tells one still to come from one taken
-# out of view.
 STANDING = (
     "(CASE WHEN COALESCE(a.declined,0)=1 THEN 'dismissed' "
     "WHEN a.until_at IS NOT NULL THEN 'set_aside' "
@@ -94,10 +70,9 @@ def faded(
     now: float,
     day: working_day.WorkingDay,
 ) -> bool:
-    """A Finding the user never touched (no word with Atlas about it, nothing of its work needing
-    them: `needs_you`, as the caller reads it) whose work completed, once the working `day` it came
-    in front of them in has ended, or its own moment (`card_moments`) came first: it is off Home,
-    kept in What Atlas did."""
+    """A Finding the user never touched (`needs_you`, as the caller reads it) whose work
+    completed, once the working `day` it came in front of them in has ended, or its own moment
+    (`card_moments`) came first."""
     came = card.shown_at if card.shown_at is not None else card.scheduled_at
     ends = day.end_after(came)
     moment = card_moments.until(database, card.task_id)

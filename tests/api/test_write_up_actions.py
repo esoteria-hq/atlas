@@ -1,6 +1,4 @@
-"""Acting on a meeting's write-up: Tell Atlas files one of the rep's promises as a task (or says
-Atlas is busy), a thumbs up or down with a note is kept for the next write-up, and Rewrite writes
-it again from the transcript with Undo back to the earlier one."""
+"""Acting on a meeting's write-up."""
 
 import time
 from collections.abc import Callable
@@ -110,8 +108,6 @@ def written_up(
     fake_openai: FakeOpenAI,
     transcriber: FakeMeetingTranscriber,
 ) -> tuple[str, str, Json]:
-    """A held call with Priya, recorded, written up and read into parts: its meeting id, its
-    recording id and the meeting as its page reads it."""
     meeting_id, recording_id = recorded_meeting(rpc, browser, fake_google, transcriber)
     transcriber.turns = TURNS
     fake_openai.reply("## Outcome\nThe first write-up.")
@@ -121,7 +117,6 @@ def written_up(
 
 
 def wait_for(rpc: Rpc, meeting_id: str, landed: Callable[[Json], bool]) -> Json:
-    """The meeting as its page reads it once `landed(read)` holds."""
     end = time.monotonic() + HANG_GUARD
     read: Json = {}
     while time.monotonic() < end:
@@ -147,7 +142,6 @@ def test_a_verdict_and_its_note_are_kept_and_the_next_write_up_reads_them(
     rpc.call("write_up.rate", {"recording_id": recording_id, "verdict": "up"})
     read = rpc.call("meeting.get", {"meeting_id": meeting_id})
     assert read["recording"]["write_up"]["verdict"] == "up"
-    # Pressing it again takes it back.
     rpc.call("write_up.rate", {"recording_id": recording_id, "verdict": None})
     read = rpc.call("meeting.get", {"meeting_id": meeting_id})
     assert read["recording"]["write_up"]["verdict"] is None
@@ -162,7 +156,6 @@ def test_a_verdict_and_its_note_are_kept_and_the_next_write_up_reads_them(
         == "down"
     )
 
-    # The next write-up Atlas writes is told what the rep said about this one.
     fake_openai.reply("## Outcome\nPricing first this time.")
     fake_openai.reply(PARTS, when=is_write_up_parts_call)
     started = rpc.call("write_up.rewrite", {"recording_id": recording_id})
@@ -227,7 +220,6 @@ def test_a_rewrite_keeps_the_earlier_write_up_and_undo_puts_it_back(
     assert rewritten["meeting"]["write_up_id"] == started["document_id"]
     assert rewritten["recording"]["write_up"]["summary"] == "Priya agreed to a three-year term."
     assert rewritten["recording"]["write_up"]["rewritten"] is True
-    # The rewrite read the transcript as it stands, with the rep's corrected names.
     assert "Priya" in str(conversation(fake_openai.requests[-1]))
 
     rpc.call("write_up.undo_rewrite", {"recording_id": recording_id})
@@ -274,8 +266,6 @@ def test_telling_atlas_files_the_promise_as_a_task_with_the_reps_answer(
     assert told["status"] == "filed"
     rpc.events_until_complete(session_id=told["session_id"])
 
-    # A chat of its own the rep can open, with the ask as the rep's message: the promise they
-    # picked and their own answer, nothing Atlas read out of the meeting.
     chats = rpc.call("session.list")["sessions"]
     assert told["session_id"] in [c["id"] for c in chats]
     history = rpc.call("session.history", {"session_id": told["session_id"]})["messages"]
@@ -284,13 +274,10 @@ def test_telling_atlas_files_the_promise_as_a_task_with_the_reps_answer(
         "Handle this promise from Acme renewal for me: Share the pilot results deck."
         ' You asked: "Which deck?" My answer: The June one'
     )
-    # The model reads the meeting's reading too, apart from the rep's words.
     asked = str(conversation(fake_openai.requests[-1]))
     assert said in asked
     assert "share the pilot deck" in asked.split("My answer: The June one", 1)[1]
 
-    # The turn ended asking the user in words, with nothing sent or made: the promise waits on
-    # them, never Done.
     promises = wait_for(
         rpc,
         meeting_id,
@@ -298,7 +285,6 @@ def test_telling_atlas_files_the_promise_as_a_task_with_the_reps_answer(
     )["recording"]["write_up"]["promises"]
     assert [p["filed"] for p in promises] == [None, "waiting", None]
 
-    # Only the rep's own promises are Atlas's to do.
     with pytest.raises(RpcError) as theirs:
         rpc.call("write_up.tell", {"recording_id": recording_id, "index": 2, "answer": "Go ahead."})
     assert theirs.value.code == -32602
@@ -399,7 +385,6 @@ def test_a_promise_asked_of_atlas_is_the_users_pick_and_answer_only() -> None:
         "Handle this promise from Acme renewal for me: Send the order form."
         ' You asked: "Which pricing tier?" My answer: Enterprise'
     )
-    # Nothing to answer: the pick alone, "Go ahead." being what the page sends for none.
     firm = replace(PROMISE, needs=None, condition=None)
     assert asked(firm, "Acme renewal", "Go ahead.") == (
         "Handle this promise from Acme renewal for me: Send the order form."
@@ -423,7 +408,6 @@ def test_the_meetings_reading_of_a_promise_is_labelled_as_atlass_not_the_users()
         "priya@acme.com",
     ):
         assert detail in block
-    # What the user said is the ask; none of the reading's details are put in their mouth.
     for detail in ("next week", "if legal signs off", "Priya"):
         assert detail not in asked(PROMISE, "Acme renewal", "Enterprise")
 
@@ -456,7 +440,6 @@ def test_atlas_is_busy_when_its_task_queue_is_full(
         "write_up.tell", {"recording_id": recording_id, "index": 1, "answer": "The June one"}
     )
     assert busy == {"status": "busy", "session_id": None, "task_id": None}
-    # Asked again while Atlas is on it, the same promise isn't filed twice.
     again = rpc.call(
         "write_up.tell", {"recording_id": recording_id, "index": 0, "answer": "Go ahead."}
     )

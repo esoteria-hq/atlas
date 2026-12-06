@@ -24,8 +24,6 @@ def test_only_the_first_start_decides_a_profile_predates_discovery(
     database: sqlite3.Connection,
 ) -> None:
     discovery.initialize(database, 100.0, preexisting=False)
-    # A later start finds mail that connected after discovery began but never enrolled (the
-    # engine restarted first): it is still a new profile.
     discovery.initialize(database, 200.0, preexisting=True)
 
     state = discovery.state(database)
@@ -52,7 +50,6 @@ def test_a_mailbox_added_later_reads_its_own_recent_month(database: sqlite3.Conn
     }
     assert windows[first.id] == (-20 * DAY, 10 * DAY)
     assert windows[later.id] == (-6 * DAY, 24 * DAY)
-    # The first-value clock still belongs to the first mailbox.
     assert discovery.state(database).started_at == 10 * DAY
 
 

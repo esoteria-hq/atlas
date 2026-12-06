@@ -89,8 +89,6 @@ def test_leaving_out_someone_known_or_new_holds_at_once() -> None:
 
 
 def test_left_out_holds_however_their_number_or_address_is_written() -> None:
-    # Audit 2026-11-16 (issue 12): a number Left out as one way of writing it wasn't found
-    # written another, so a text could reach someone who asked to stop.
     config.save_rep_timezone("America/Los_Angeles")
     leave_out("+1 (415) 555-0199", by="them", why="STOP", source="imessage")
     leave_out("415-555-0177", by="them", why="STOP", source="raw/2026/10/s.md")
@@ -271,8 +269,6 @@ def _version(path: str) -> str | None:
 
 
 def test_a_new_amount_is_said_on_the_deals_people_and_its_index_lines_in_one_change() -> None:
-    # Live 2026-11-07 (L case 2) while the Acme pilot was the user's $30,000, Acme's page said it
-    # but Priya's page and the index still said 40,000.
     on_the_pilot = "next_step: send terms, people: [people/priya-shah],"
     write(
         [
@@ -299,8 +295,6 @@ def test_a_new_amount_is_said_on_the_deals_people_and_its_index_lines_in_one_cha
 
     assert update_deal("companies/northwind.md#Pilot", why="HubSpot deal 4 changed", amount=42000)
 
-    # Her page's words and the index's lines for her and Northwind say the new amount; a quote,
-    # and another deal's figure on the index, stay as they were.
     assert _text("people/priya-shah.md").endswith(SAID_ON_PRIYA.format("42,000"))
     assert _text(rolodex_pages.INDEX) == INDEX_SAYS.format("42,000 USD", "42,000 USD")
     (change, *_) = history()
@@ -309,7 +303,6 @@ def test_a_new_amount_is_said_on_the_deals_people_and_its_index_lines_in_one_cha
         "people/priya-shah.md",
         rolodex_pages.INDEX,
     }
-    # Undo puts every one of them back.
     rolodex_history.undo(change.id, by="user", why="Undo, from History")
     assert {path: _text(path) for path in before} == before
 
@@ -336,8 +329,6 @@ def _words(path: str) -> str:
 
 
 def test_a_new_amount_leaves_another_deals_equal_figure_as_it_was() -> None:
-    # Audit 2026-11-16 (issue 09): the renewal's new amount rewrote the 2025 contract's $40,000 on
-    # Northwind's page and Priya's.
     write(
         [
             Change("companies/northwind.md", TWO_DEALS, _version("companies/northwind.md")),
@@ -354,7 +345,6 @@ def test_a_new_amount_leaves_another_deals_equal_figure_as_it_was() -> None:
 
     assert update_deal("companies/northwind.md#2026 renewal", why="CRM", amount=45000)
 
-    # The words can't tell which $40,000 is the renewal's, so none of them is rewritten.
     renewal = deal_by_key("companies/northwind.md#2026 renewal")
     contract = deal_by_key("companies/northwind.md#2025 contract")
     assert (renewal and renewal.amount, contract and contract.amount) == (45000.0, 40000.0)
@@ -362,8 +352,6 @@ def test_a_new_amount_leaves_another_deals_equal_figure_as_it_was() -> None:
 
 
 def test_the_users_figure_reaches_a_deal_whose_page_lacks_its_uncertainties_line() -> None:
-    # Audit 2026-11-16 (issue 09): the whole update was refused, so the user's figure from a card
-    # never reached the deal.
     old = NORTHWIND.replace("Uncertainties: none.\n", "The pilot is for $30,000.\n")
     write(
         [Change("companies/northwind.md", old, _version("companies/northwind.md"))],
@@ -376,12 +364,10 @@ def test_the_users_figure_reaches_a_deal_whose_page_lacks_its_uncertainties_line
 
     deal = deal_by_key("companies/northwind.md#Pilot")
     assert deal is not None and deal.amount == 25000.0
-    # Its words wait for the reading that gives the page its Uncertainties line.
     assert _words("companies/northwind.md").endswith("The pilot is for $30,000.\n")
 
 
 def test_a_new_amount_reaches_a_deal_that_lists_one_person_twice() -> None:
-    # Audit 2026-11-16 (issue 09): "a change names each file once".
     twice = "next_step: send terms, people: [people/priya-shah, people/priya-shah],"
     write(
         [
@@ -432,8 +418,6 @@ def _top(path: str) -> str:
 
 
 def test_a_code_rewrite_keeps_every_field_it_does_not_change_as_written() -> None:
-    # Fix brief 2026-11-16 (item 2): a rewrite read the top block with yaml.safe_load, so
-    # `title: 007` came back 7, `+14155550199` lost its plus and `next_step: 1:30` read 90.
     write(
         [Change("people/james-bond.md", BOND), Change("companies/contoso.md", CONTOSO)],
         by="atlas",

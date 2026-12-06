@@ -1,5 +1,4 @@
-"""What a Comeback's first Task note says of the Open item that came due: the item itself (its
-text, next step, who it waits on and when it is done, each it has) right after why it is due
+"""What a Comeback's first Task note says of the Open item that came due
 (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import json
@@ -29,8 +28,6 @@ def test_the_note_names_the_item_right_after_why_it_is_due() -> None:
 
 
 def test_an_item_with_no_sources_points_the_comeback_at_what_the_chat_used() -> None:
-    # Live re-drive 2026-11-16 (P3 BERG-cb1): "Its sources: none recorded", and the Comeback read
-    # nothing and said "Nothing new to say here, so I'm staying quiet."
     with closing(connect()) as database:
         chat, item = chats_item(database)
         turn = came_back(database, chat, item.id, DUE + 60)
@@ -46,7 +43,6 @@ def test_an_item_with_no_sources_points_the_comeback_at_what_the_chat_used() -> 
 def _read(
     database: sqlite3.Connection, turn: tasks.Task, tool: str, arguments: dict[str, str], ok: bool
 ) -> None:
-    """A call of the chat turn `turn` and its result, as its run stores them."""
     call = sessions.ToolCall(f"call-{tool}-{len(str(arguments))}", tool, json.dumps(arguments))
     result = {"text": "…"} if ok else {"error": "No such page."}
     for message in (
@@ -57,8 +53,6 @@ def _read(
 
 
 def test_an_item_with_no_sources_names_what_the_chat_read() -> None:
-    # Live run 2026-11-17-00-03-14-6030 (Turku, F6): told only "re-read what this chat used",
-    # the Comeback read one of the two hotel pages the chat had read.
     with closing(connect()) as database:
         chat, item = chats_item(database)
         _read(database, chat, "SearchRolodex", {"words": "Turku"}, ok=True)
@@ -136,7 +130,6 @@ def test_the_note_leaves_out_what_the_item_lacks() -> None:
 
 
 def _finished(database: sqlite3.Connection, turn: tasks.Task, now: float) -> None:
-    """The Comeback `turn` ended at `now`, and its item's check came due again."""
     assert tasks.finish(database, turn, "completed", now=now)
     item = open_items.get(database, comebacks.item_of(database, turn.id) or "")
     assert item is not None
@@ -147,8 +140,6 @@ def _finished(database: sqlite3.Connection, turn: tasks.Task, now: float) -> Non
 
 
 def test_a_silent_comeback_is_not_counted_as_writing_here() -> None:
-    """The one reminder is used up only by writing: rC V2-r3 counted a silent Comeback as one,
-    and the next skipped the reminder it never got."""
     with closing(connect()) as database:
         chat, item = chats_item(database)
         silent = came_back(database, chat, item.id, DUE + 60)
@@ -182,7 +173,6 @@ def test_a_comeback_that_spoke_counts_with_its_words() -> None:
 
 
 def _due_by(database: sqlite3.Connection, item_id: str, deadline: float) -> None:
-    """The item records `deadline`."""
     item = open_items.get(database, item_id)
     assert item is not None
     open_items.change(
@@ -197,8 +187,6 @@ def _due_by(database: sqlite3.Connection, item_id: str, deadline: float) -> None
 
 
 def test_a_deadline_within_the_hour_is_told_to_say_so_once_now() -> None:
-    # Live run 2026-11-17-01-59-13-1892 (Tartu, F12): reminded 63 minutes before the hold ended,
-    # it stayed silent 20 minutes before, "I already told them the deadline once".
     with closing(connect()) as database:
         chat, item = chats_item(database)
         _due_by(database, item.id, DUE + 60 + 20 * 60)
@@ -220,7 +208,6 @@ def test_a_deadline_is_not_told_further_out_or_once_said_within_its_hour() -> No
         far = comeback_news.take(database, early.id, now=DUE + 60, zone=ZoneInfo("UTC"))
         sends(database, early, "The hold lapses at noon.", DUE + 120)
         _finished(database, early, DUE + 180)
-        # A Comeback inside the last hour that wrote has said it.
         within = came_back(database, chat, item.id, DUE + 2 * 3600 + 600)
         sends(database, within, "One hour left on the hold.", DUE + 2 * 3600 + 630)
         _finished(database, within, DUE + 2 * 3600 + 660)

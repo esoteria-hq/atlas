@@ -1,11 +1,5 @@
-"""The Rolodex folder's History and undo: its commits newest first, the ask a change belongs to,
-and a new commit putting back what one change (with every other change of its ask) did, refused
-when a file changed after it outside that ask; a deal page's History holding the changes to its
-deal's entry on its company page, where its stage, amount and close date live
-(`rolodex_deal_pages`); what code alone keeps on a page never holds an undo up (`rolodex_undo`).
-An undo of a page the user's word deleted lifts the mark that delete left, and no other
-(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md). Each refusal says why to the model,
-and to the user, who meets it in History (.scratch/rolodex-wiki/spec.md, The folder)."""
+"""The Rolodex folder's History and undo. An undo lifts only the mark its own delete left
+(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md)."""
 
 import re
 import subprocess
@@ -41,9 +35,7 @@ from atlas.store.rolodex_pages import (
 )
 from atlas.store.rolodex_top_block import is_page_path, split_page, top_fields
 
-# An undo of a change History doesn't hold, said to the user.
 _NO_SUCH_CHANGE = "That change isn't one Atlas can undo."
-# The files that are no page, as the user knows them.
 _FILES_SAID = {
     RULES: "Your Rolodex's rules",
     INDEX: "Your Rolodex's index",
@@ -52,10 +44,8 @@ _FILES_SAID = {
 
 
 def history(path: str | None = None, limit: int = 50) -> list[Commit]:
-    """The folder's commits, newest first, but those History leaves out (`write(in_history=)`);
-    with `path`, only those that changed it, and for a deal page the changes to its deal's entry on
-    its company page too, where its stage, amount and close date live: a change written there
-    leaves the deal page's file as it was, and its record says so."""
+    """The folder's commits newest first, but those History leaves out; with `path`, only those that
+    changed it, and for a deal page also those that changed its deal's entry on its company page."""
     if path is not None:
         allowed(path)
     if not made():
@@ -67,8 +57,6 @@ def history(path: str | None = None, limit: int = 50) -> list[Commit]:
 
 
 def _deal_on_page(folder: Path, path: str) -> tuple[str, str] | None:
-    """The company page whose deals entry a deal page reads its figures from, and the deal's name
-    in it; None for a page of any other kind, or one whose top block doesn't say."""
     text = text_in(folder, path)
     fields = _fields(text) if text is not None else None
     if fields is None or fields.get("kind") != "deal":
@@ -80,9 +68,6 @@ def _deal_on_page(folder: Path, path: str) -> tuple[str, str] | None:
 
 
 def _deal_changes(folder: Path, path: str, company: str, deal: str, limit: int) -> list[Commit]:
-    """The commits that changed the deal page at `path` or its deal's entry on `company`, newest
-    first: a change that wrote only the company page is kept when the entry it left says other
-    figures for the deal than the one before it, as its page draws them."""
     commits = _commits(folder, [path, company], None)
     changed = iter(_changed(folder, commits, company, deal))
     kept: list[Commit] = []
@@ -98,12 +83,6 @@ def _deal_changes(folder: Path, path: str, company: str, deal: str, limit: int) 
 
 
 def _changed(folder: Path, commits: Sequence[Commit], company: str, deal: str) -> list[bool]:
-    """Whether each commit that changed the company page changed the deal's figures, as its own
-    page draws them. Every version is read in one `git cat-file --batch` stream, so the walk costs
-    one process however many commits it passes, not a `git show` each (a busy company page's
-    History waited the engine's socket on the second); and a version whose deals block is written
-    exactly as the one before it is no change without parsing either, so only the versions whose
-    block differs are read as YAML."""
     of_company = [commit for commit in commits if company in commit.paths]
     if not of_company:
         return []
@@ -113,7 +92,6 @@ def _changed(folder: Path, commits: Sequence[Commit], company: str, deal: str) -
         "--batch",
         given="".join(f"{commit.id}^:{company}\n" for commit in of_company).encode(),
     )
-    # Each commit's page as it was before it, with the page as it stands now after the newest.
     versions = [text_in(folder, company), *_blobs(found, len(of_company))]
     blocks = [_deals_block(text) for text in versions]
     read: dict[int, tuple[object, ...] | None] = {}
@@ -133,10 +111,6 @@ def _changed(folder: Path, commits: Sequence[Commit], company: str, deal: str) -
 
 
 def _deals_block(text: str | None) -> str | None:
-    """A company page's deals block as written, from its `deals:` line to the next line that starts
-    another top-level key: a line that is not empty, not indented and not one of the list's own
-    dashes, which the page writer puts at the margin too; None when the page or a block written
-    that way isn't there, which reading the entry settles the slow way."""
     if text is None:
         return None
     raw, _ = split_page(text)
@@ -153,8 +127,6 @@ def _deals_block(text: str | None) -> str | None:
 
 
 def _blobs(found: bytes, count: int) -> list[str | None]:
-    """A `git cat-file --batch` stream's `count` blobs, each as its text; None for a name git
-    holds no file for (a company page a commit's parent didn't have)."""
     texts: list[str | None] = []
     at = 0
     for _ in range(count):
@@ -171,9 +143,6 @@ def _blobs(found: bytes, count: int) -> list[str | None]:
 
 
 def _figures(fields: Mapping[str, Any] | None, deal: str) -> tuple[object, ...] | None:
-    """The figures a deal's own page draws from its entry: its stage, the CRM's word beside it,
-    its amount and currency, and its close date, each as the page renders it; None when the entry
-    isn't there. A field the page doesn't draw (`next_step`, `source`, its people) is no figure."""
     entry = deal_pages.entry_named(fields, deal)
     if entry is None:
         return None
@@ -188,8 +157,6 @@ def _figures(fields: Mapping[str, Any] | None, deal: str) -> tuple[object, ...] 
 
 
 def _fields(text: str | None) -> dict[str, Any] | None:
-    """A page's top block as written, whatever today's check makes of it; None when it holds no
-    fields."""
     if text is None:
         return None
     try:
@@ -200,8 +167,6 @@ def _fields(text: str | None) -> dict[str, Any] | None:
 
 
 def _commits(folder: Path, path: str | Sequence[str] | None, limit: int | None) -> list[Commit]:
-    """The folder's commits that changed `path`, or any of `paths`, newest first, but those
-    History leaves out; with no `limit`, every one."""
     args = [
         "log",
         "--invert-grep",
@@ -217,8 +182,6 @@ def _commits(folder: Path, path: str | Sequence[str] | None, limit: int | None) 
     try:
         found = git(folder, *args)
     except subprocess.CalledProcessError:
-        # A forget swapped its rewritten repo in while git read this one (issue 05); the swap
-        # is one step, so reading again reads the new repo whole.
         found = git(folder, *args)
     commits: list[Commit] = []
     for record in found.split("\x1e")[1:]:
@@ -232,15 +195,11 @@ def _commits(folder: Path, path: str | Sequence[str] | None, limit: int | None) 
 
 
 def undo(commit_id: str, *, by: str, why: str, users_word: str | None = None) -> Commit:
-    """Put every file `commit_id` changed back as it was before it, as a new commit; with every
-    other commit of the same ask (`write(ask=)`), so a change the user asked for that wrote its
-    pages one at a time is undone whole.
+    """Put every file `commit_id` and the rest of its ask changed back as it was, as a new commit.
 
-    Refused when any of those files changed after it outside that ask: the undo would lose the
-    later change. What code alone keeps on a page (`rolodex_undo`) is no such change: the page
-    keeps the Touches it has now, and gets the overview it had before until code writes the next.
-    A page those commits deleted on the user's word comes back with the mark that left lifted
-    (`rolodex_forgotten.left_by`); a mark anything else left refuses it as any write.
+    Refused when any of those files changed after it outside that ask; what code alone keeps on a
+    page (`rolodex_undo`) is no such change. A page deleted on the user's word comes back with that
+    mark lifted; a mark anything else left refuses it as any write.
     """
     folder = ensure_folder()
     if not re.fullmatch(r"[0-9a-f]{7,40}", commit_id):
@@ -298,7 +257,6 @@ def undo(commit_id: str, *, by: str, why: str, users_word: str | None = None) ->
 
 
 def _said(path: str, *texts: str | None) -> str:
-    """The file at `path` as the user knows it: a page by its name, any other by what it is."""
     for text in texts:
         if top := rolodex_forgotten.top_of(path, text):
             return top.name
@@ -306,8 +264,8 @@ def _said(path: str, *texts: str | None) -> str:
 
 
 def ask_of(commit_id: str) -> str | None:
-    """The user's ask a change in History belongs to (`write(ask=)`: the task of their chat or
-    Compose run); None for a change no ask made, or no such change."""
+    """The user's ask (its task) a change in History belongs to; None when no ask made it, or no
+    such change."""
     if not made() or not re.fullmatch(r"[0-9a-f]{7,40}", commit_id):
         return None
     try:
@@ -323,8 +281,6 @@ def _ask_of(folder: Path, commit_id: str) -> str:
 
 
 def _same_ask(folder: Path, commit_id: str) -> list[str]:
-    """`commit_id` and every other commit of its ask, oldest first; only itself when it names
-    none."""
     ask = _ask_of(folder, commit_id)
     if not ask:
         return [commit_id]

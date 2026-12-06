@@ -166,7 +166,6 @@ def test_oauth_business_refusal_repairs_later_calls_without_replaying(
 
 
 def reconnect(rpc: Rpc, saved: Json) -> None:
-    """The user's Reconnect on Connectors for `saved`, choosing find_contact again."""
     started = rpc.call(
         "mcp.start",
         {
@@ -207,9 +206,6 @@ def test_changed_access_invalidates_an_already_prepared_custom_review(
         )
 
 
-# The card reviews the tool and its arguments, not the sign-in: a Reconnect makes a new sign-in,
-# and a yes the user gives on the card after it is a yes to the same tool, so it runs. A sign-in
-# that changes while the call runs is still fenced (`custom_mcp._guard`, `live.token`).
 def test_a_yes_after_a_reconnect_that_keeps_the_tool_runs_it_once(
     custom_rpc: Rpc, server: Server, fake_openai: FakeOpenAI
 ) -> None:

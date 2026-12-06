@@ -1,7 +1,5 @@
-// What the rail's update card keeps on this computer: the version the user put off with Later and
-// the day they did, so the card stays away for the rest of that day across restarts, and the
-// version whose first launch has shown its "You're on Atlas" card, so it shows once. The one owner
-// of its key (stored-values.json); the window's update store (store/update.ts) reads and writes it.
+// What the rail's update card keeps on this computer: Later for today, and the version whose first
+// launch's card has shown.
 import { isRecord, readJson } from "../../shared/narrow";
 import { keep, readKept } from "./kept";
 

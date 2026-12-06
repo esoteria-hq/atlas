@@ -43,13 +43,10 @@ from atlas.tools.registry import SUBAGENT_TYPES, SubagentType, capability_names
 
 @dataclass(frozen=True)
 class _Run:
-    """How the engine starts one kind of run: `Agent.run`'s arguments at its call site."""
-
     trigger: Trigger
     toolset: str
     surface: Surface | None = None
     subagent_type: str | None = None
-    # The context tier the call site passes, where it passes one: a sample of it.
     instructions: str | None = None
 
 
@@ -137,9 +134,6 @@ def dump(kind: str, user: SampleUser, *, now: datetime) -> Dump:
 
 @contextmanager
 def _throwaway_home(user: SampleUser) -> Generator[None]:
-    """ATLAS_HOME a new folder with `user`'s config.yaml (and cloud computer key), the search
-    key set or not, and a Vault key of its own to seal a sample model key with, each put back as
-    it was after."""
     kept = {name: os.environ.get(name) for name in ("ATLAS_HOME", SEARCH_KEY, "ATLAS_VAULT_KEY")}
     with tempfile.TemporaryDirectory(prefix="atlas-prompt-") as home:
         os.environ["ATLAS_HOME"] = home
@@ -167,8 +161,6 @@ def _throwaway_home(user: SampleUser) -> Generator[None]:
 
 
 def _set_up(database: sqlite3.Connection, user: SampleUser, now: datetime) -> None:
-    """The user's connections, hosted MCP servers, Mac and own model, stored as connecting and
-    saving them stores them."""
     if user.own_model is not None:
         server = _SERVER if PROVIDERS[user.own_model].base_url is None else None
         model = PROVIDERS[user.own_model].default_model
@@ -231,8 +223,6 @@ def _frozen(
 
 
 def _instructions(database: sqlite3.Connection, run: _Run, now: datetime) -> str | None:
-    """The run's context tier: a sample routine's block for a routine's run or an Open item's
-    check, as the scheduler passes it, else the call site's own (`_Run.instructions`)."""
     if run.subagent_type not in ("routineRun", "openItemCheck"):
         return run.instructions
     routine = routines.save(
@@ -253,8 +243,6 @@ def _instructions(database: sqlite3.Connection, run: _Run, now: datetime) -> str
 def _subagent(
     database: sqlite3.Connection, run: _Run, user: SampleUser, now: datetime
 ) -> tuple[str, list[JsonObject]]:
-    """A Subagent the user's chat starts: the chat frozen and its task begun, then the child frozen
-    and narrowed to its type's tools, as `Delegations` and `Agent.run` do."""
     parent_session = uuid.uuid4().hex
     _, chat_tools = _frozen(database, RUNS["chat"], user, now, None, parent_session)
     message = sessions.add_message(
@@ -451,7 +439,6 @@ def run_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> No
 
 
 def _model(named: str | None, run: _Run, parser: argparse.ArgumentParser) -> str:
-    """`named`, else the model the run's Subagent type runs on, else the profile's."""
     default = config.language_model().model
     model = named or config.subagent_models().get(run.subagent_type or "", default)
     llm = cast(dict[str, dict[str, object]], yaml.safe_load(paths.models_file().read_text()))

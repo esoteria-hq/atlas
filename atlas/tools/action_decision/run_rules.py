@@ -1,25 +1,16 @@
-"""Who a card is for, by the run that proposed it, as every step of the action decision reads it. A
-Round's work brings no card, its Subagents' included (`brings_no_card`): what needs the user's
-approval is left to a Wake-up the Round starts for its Open item (`ROUND`; a Round's Subagent
-reports it, `ROUND_SUBAGENT`). A Subagent drafts and Atlas sends (`drafts_only`): its card never
-waits for the user as its own, and its exact draft goes back to it to report (`withheld`), all but a
-computerUse Subagent's website send, which it sends as its parent would (`sends_its_own`)."""
+"""Who a card is for, by the run that proposed it, as every step of the action decision reads it."""
 
 import json
 
 from atlas.store.approvals import Card
 from atlas.store.run_kind import Run
 
-# What a Round's call or card that needs the user's approval is told: the work goes to a Wake-up
-# the Round starts for the Open item, in the words the Round's own prompt uses for it.
 ROUND = (
     "Nothing was done: this needs the user's approval, and a round brings no card. Note what's "
     "needed on its Open item and start a Wake-up for it with StartWakeUp; the Wake-up asks the "
     "user."
 )
 
-# What a Round's Subagent is told of the same: it keeps no Open items, so it reports what's
-# needed, and the Round notes it on the item.
 ROUND_SUBAGENT = (
     "Nothing was done: this needs the user's approval, and a round brings no card. Bring back "
     "what's needed and why in your report; the round notes it on its Open item and starts a "

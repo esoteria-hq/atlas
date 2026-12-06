@@ -1,6 +1,5 @@
-"""Instantly's leads through a connection: everyone in a campaign (`POST /leads/list`, a page of
-100 at a time), and which of some leads are people the rep left out, the one check every adding
-and launching makes before anything reaches them."""
+"""Instantly's leads through a connection: everyone in a campaign, and which of some leads are
+people the user left out."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -14,12 +13,11 @@ from atlas.store.prospects import is_left_out
 
 type Json = dict[str, Any]
 
-# The most leads Instantly lists a page.
 _PER_PAGE = 100
 
 
 async def campaign_leads(reach: Reach, campaign_id: str) -> list[Json]:
-    """Every lead in the campaign, in Instantly's order. Raises ProviderError, httpx errors."""
+    """In Instantly's order. Raises ProviderError, httpx errors."""
     found: list[Json] = []
     cursor: str | None = None
     seen: set[str] = set()
@@ -51,8 +49,8 @@ async def campaign_leads(reach: Reach, campaign_id: str) -> list[Json]:
 def without_left_out(
     database: sqlite3.Connection, leads: Sequence[Json]
 ) -> tuple[list[Json], list[str]]:
-    """`leads` without anyone the rep left out (by email, or name at the same company), and
-    those left out, each by their email (else their name)."""
+    """Left out by email, or name at the same company; those left out come back by email, else
+    name."""
     left_out = left_out_people(database)
     keeping: list[Json] = []
     dropped: list[str] = []

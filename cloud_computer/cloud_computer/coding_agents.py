@@ -1,7 +1,4 @@
-"""Whose coding job a request is about: Atlas's coding agent's (`coding_jobs.py`) or one of the
-user's own coding agents' (`own_agent_jobs.py`: Claude Code, Codex), by the agent a start names and
-then by the job's id, so the coding routes serve them all the same way; and the device sign-in of
-the user's Codex (`codex.sign_in_command`), a command of the asking task."""
+"""Whose coding job a request is about: Atlas's coding agent's or one of the user's own agents'."""
 
 import asyncio
 from dataclasses import dataclass
@@ -28,17 +25,14 @@ from cloud_computer.own_agents import Install
 from cloud_computer.terminal import Terminal
 from cloud_computer.workspaces import Workspaces
 
-# How long the device sign-in waits for the user: its code is valid 15 minutes, and the first use
-# installs Codex before it.
+# Codex's device code lasts 15 minutes, and its first use installs Codex before it.
 SIGN_IN_SECONDS = 30 * 60
 
 
 @dataclass(frozen=True)
 class CodingSetup:
-    """What the coding jobs run: Atlas's coding agent (`agent`), whose server is checked on after
-    `quiet` seconds with no news from it, and the user's Claude Code and Codex installed as
-    `claude_code` and `codex` say (else from the release's lockfile), each of their jobs looked
-    at every `poll` seconds."""
+    """What the coding jobs run: Atlas's agent's server is checked after `quiet` seconds of
+    silence, and each job is looked at every `poll` seconds."""
 
     agent: Path = BINARY
     poll: float = 2.0
@@ -47,7 +41,6 @@ class CodingSetup:
     codex: Install | None = None
 
     def agents(self, terminal: Terminal, workspaces: Workspaces, data_dir: Path) -> "CodingAgents":
-        """Every coding agent's jobs behind one door."""
         own = (
             ClaudeCode(self.claude_code) if self.claude_code else ClaudeCode(),
             codex.Codex(self.codex) if self.codex else codex.Codex(),
@@ -85,8 +78,7 @@ class CodingAgents:
         return await self._of(request).dump(request)
 
     async def file(self, request: CodingJobFile) -> Artifact:
-        """The job's Work branch bundle or one of its artifacts, its owner checked: every coding
-        agent's receipt keeps them the same way."""
+        """The job's Work branch bundle or one of its artifacts, its owner checked."""
         return await asyncio.to_thread(self._of(request).output, request)
 
     async def reply(self, request: CodingJobReply) -> CodingJob:
@@ -96,9 +88,7 @@ class CodingAgents:
         return await self._of(request).cancel(request)
 
     async def sign_in(self, request: CodingSignIn) -> ManagedCommand:
-        """Start the device sign-in of the user's Codex as the asking task's command, one of a
-        coding job's (`coding_job`): it runs Codex from the folder its jobs can change, so it sees
-        none of the user's other logins either."""
+        """Start the device sign-in of the user's Codex as the asking task's command."""
         program = self._own[request.agent].program
         assert isinstance(program, codex.Codex)
         return await self._terminal.start_long(

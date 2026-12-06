@@ -1,7 +1,5 @@
-"""A profile's kept changes, in every shape the release before left them, upgrade to the one stage
-each was in: pending, waiting, held, started, or dropped; a change that started work and was then
-stamped as dropped (a cancel that reached it, which no longer can) started work
-(.scratch/state-machines/issues/16-wake-ups-and-waits.md)."""
+"""A profile's kept changes, in every shape the release before left them, upgrade to the one
+stage each was in."""
 
 import shutil
 import sqlite3
@@ -14,7 +12,6 @@ from atlas.store.db import MIGRATIONS, migrate, open_database
 
 UPGRADE = "202611101600_wake_ups_have_one_stage.sql"
 
-# Each shape as (admitted, task, closed_reason, waiting_reason, held_owners), and its stage.
 SHAPES = {
     "kept": ((0, None, None, None, None), "pending"),
     "queue-full": ((0, None, None, "the task queue is full", None), "waiting"),

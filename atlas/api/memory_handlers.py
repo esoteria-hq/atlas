@@ -1,15 +1,4 @@
-"""What Atlas knows over /ws (ws.HANDLERS takes them from MEMORY_ANSWERS): memory.overview and
-memory.files, read from USER.md (About you, Context), MEMORY.md (Facts, How you sell, Preferences),
-the voice file, the memory log and the daily files (Recently learned, and Heard, not yet kept:
-what work someone else's message started saved, until the user keeps or dismisses it). A file
-that can't be read
-is named, never shown empty; each line's source and time come from the memory log's newest record
-that wrote it (followed back through the moves that carried it into today's layout), and a line
-the log never saw has neither (never a guess). Facts' "Rewritten" is the memory upkeep's last
-check and the next, its job's last run and next run. The user's brief notes and switches follow,
-from the profile's database (`memory_briefs`). Every line is sent as stored and as shown to the
-user, said to them (`addressing.as_you`); Your voice's lines are its own words, shown as
-they are."""
+"""What Atlas knows over /ws: memory.overview and memory.files."""
 
 from __future__ import annotations
 
@@ -56,26 +45,21 @@ from atlas.store import memory_upkeep as upkeep_records
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# What the overview calls each part it couldn't read.
 _USER_PARTS = ["About you", "Context"]
 _MEMORY_PARTS = ["Facts", "How you sell", "Preferences"]
 _VOICE_PART = "Your voice"
-# The overview's kind and group of a line, by the page's file it shows in.
 _KINDS: dict[PageFile, tuple[MemoryPointKind, str]] = {
     "about": ("about", "you"),
     "context": ("context", "you"),
     "preferences": ("preference", "you"),
     "business": ("business", "remembered"),
 }
-# The most Recently learned and dropped lines the page is sent.
 _LEARNED = 50
 _DROPPED = 20
 
 
 @dataclass
 class _Memory:
-    """Everything the page reads, once; None where a file can't be read."""
-
     user: list[Line] | None
     memory: list[Line] | None
     voice: list[str] | None
@@ -84,13 +68,10 @@ class _Memory:
     origins: Origins
 
     def written(self, target: Target, text: str) -> tuple[MemorySource | None, float | None]:
-        """Where the line came from and when, from the newest change that wrote it (an Undo's
-        put it back, so the change before it says)."""
         change = log.writer_of(self.changes or [], target, text)
         return (None, None) if change is None else (self.origins.of(change).source, change.at)
 
     def shown(self, file: PageFile) -> list[Line]:
-        """The lines the page shows in `file`, in file order."""
         held = (self.user or []) if file in ("about", "context") else (self.memory or [])
         return [line for line in held if page_file(line) == file]
 
@@ -164,7 +145,6 @@ async def overview(connection: RpcConnection, _: MemoryOverviewParams) -> Memory
 
 
 def _selling(memory: _Memory) -> dict[str, Line]:
-    """How you sell's answers by SELLING_LABELS key, in the page's order."""
     answers = {selling_key(line.text): line for line in memory.shown("selling")}
     return {key: answers[key] for key in SELLING_LABELS if key in answers}
 
@@ -242,8 +222,6 @@ async def files(connection: RpcConnection, _: MemoryFilesParams) -> MemoryFilesR
 
 
 def _archived(memory: _Memory) -> list[ArchivedLine] | None:
-    """The complete archive across USER.md and MEMORY.md, newest moved first, not the truncated
-    history of dropped Facts. An unreadable archive stays unavailable."""
     held = archive.read()
     if held is None:
         return None
@@ -265,10 +243,6 @@ def _archived(memory: _Memory) -> list[ArchivedLine] | None:
 
 
 def _dropped(changes: list[MemoryChange], held: list[str]) -> list[DroppedLine]:
-    """MEMORY.md's lines replaced, removed or moved to Archived memory, newest first, unless they
-    are back in any of its sections (`held`, its lines' words now): corrected or forgotten by the
-    user, updated or removed by Atlas, or moved to make room (with the undo that brings it back,
-    while Archived memory holds it)."""
     archived = {each.line.text: each for each in archive.held() if each.target == "memory"}
     dropped: list[DroppedLine] = []
     for change in reversed(changes):
@@ -310,12 +284,9 @@ def _dropped_line(
 
 
 def _learned(memory: _Memory) -> list[LearnedLine]:
-    """What Atlas learned lately, newest first, from the daily files (each with the user's words),
-    then what the memory log saw written before them; each with the file it still lives in."""
     changes = memory.changes or []
     by_learning = {change.learning: change for change in changes if change.learning is not None}
     learned: list[LearnedLine] = []
-    # What is in memory or once was: never a line still heard, not yet kept, or dismissed.
     for learning in daily.recent(_LEARNED, statuses=("you_said", "kept", "handed_to_rolodex")):
         change = by_learning.get(learning.id)
         origin = (
@@ -353,8 +324,6 @@ def _learned(memory: _Memory) -> list[LearnedLine]:
 
 
 def _heard() -> list[HeardLine]:
-    """Heard, not yet kept, newest first: each with the file Keep puts it in, the message it was
-    heard in and who wrote it."""
     return [
         HeardLine(
             key=learning.id,
@@ -380,8 +349,6 @@ _HEARD_IN: dict[str, HeardIn] = {
 
 
 def _file_of_learning(memory: _Memory, learning: str) -> LearnedFile | None:
-    """The page's file the line pointing to `learning` lives in now; None when no line does (it
-    was rewritten or taken off since) or it is a How you sell answer."""
     for line in [*(memory.user or []), *(memory.memory or [])]:
         evidence = parse_evidence(line.evidence)
         if evidence is not None and evidence.learning == learning:
@@ -390,7 +357,6 @@ def _file_of_learning(memory: _Memory, learning: str) -> LearnedFile | None:
 
 
 def _file_of(memory: _Memory, change: MemoryChange) -> LearnedFile | None:
-    """The page's file `change`'s line lives in now (a How you sell answer is no line's file)."""
     target, text = log.reads_now(memory.changes or [], change)
     held = memory.user if target == "user" else memory.memory
     line = next((line for line in held or [] if line.text == text), None)

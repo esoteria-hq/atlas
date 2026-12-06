@@ -182,7 +182,6 @@ async def recording_register(
     database = connection.database
     on_calendar: list[str] = []
     if params.meeting_id is None and meetings.recording(database, str(params.recording_id)) is None:
-        # The menu bar's Record names no meeting: the calendar, read now, says which it was made in.
         on_calendar = await calendar.during(using(connection), params.started_at, params.ended_at)
     try:
         record = meetings.register(database, params.model_dump(mode="json"), on_calendar)

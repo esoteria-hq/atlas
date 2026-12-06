@@ -29,8 +29,6 @@ def _port() -> int:
 
 
 def _healthy(process: subprocess.Popen[str], port: int) -> bool:
-    # Long enough that only a hang fails it: an engine starting on CI's two CPUs beside the
-    # test workers took over 20 seconds (2026-10-30). One refused exits, so it ends sooner.
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         if process.poll() is not None:
@@ -50,11 +48,6 @@ def _healthy(process: subprocess.Popen[str], port: int) -> bool:
 
 
 def _profile(home: Path, migrated_database: Path, skill_admissions: Path) -> None:
-    """The profile `atlas migrate` and `atlas token set` leave at `home` (its database migrated,
-    `dev` its token's hash), made in this process: each command started the whole engine, four
-    seconds apiece (`tests/test_cli.py` tests them). It keeps the bundled skills' scan results the
-    suite's engines keep, as a profile that ran before does: scanning them again took a starting
-    engine ten seconds."""
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setenv("ATLAS_HOME", str(home))
         paths.database().parent.mkdir(parents=True, exist_ok=True)

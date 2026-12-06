@@ -1,10 +1,5 @@
-// What Atlas can reach (old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts `Conn`,
-// ConnectorsModel.ts `CONNECT_GROUPS`, ConnectorsPanelsDrops.tsx, lib/linkedin-file.ts): every tool
-// it can connect, by kind, each with one status, what Atlas reads there and may draft, how it
-// connects (a sign-in in the rep's browser, or a key the rep pastes that Atlas checks live, with
-// what it asks once the key is good), and once connected, as whom, when it last read and the rep's
-// answers; and what Atlas made of a file the rep handed it.
-// Which tools exist is the engine's to say. A view model shaped like what the Connectors page shows.
+// What Atlas can reach: every tool it can connect, as the Connectors page shows it (ported from old
+// Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts).
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type {
   FeedListResult,
@@ -18,17 +13,16 @@ import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
 
-/** On: reading. Need: it stopped and needs the rep. Off: not connected. Unavailable: this Atlas
+/** On: reading. Need: it stopped and needs the user. Off: not connected. Unavailable: this Atlas
  * hasn't switched it on. */
 export type ConnectorStatus = "on" | "need" | "off" | "unavailable";
 
-/** One thing the rep pastes from a connector to connect it ("Private app token"). */
 interface FieldWords {
   id: string;
   label: string;
   /** Where to find it, beside its label: "pat-…". */
   placeholder?: string | null;
-  /** What it holds before the rep types (Clay's credits per company, "1"). */
+  /** What it holds before the user types (Clay's credits per company, "1"). */
   value?: string | null;
   /** What it is for or how to make it, said under it (how to build Clay's research function). */
   help?: string | null;
@@ -50,15 +44,15 @@ export interface ConnectorAsk {
   choices: { value: string; label: string }[];
 }
 
-/** An answer Atlas guessed for one of the questions, and why, in the rep's words. */
+/** An answer Atlas guessed for one of the questions, and why, in the user's words. */
 export interface AskGuess {
   value: string;
   because: string;
 }
 
-/** What Atlas made of a pasted key: refused in the connector's own words, or connected (the
- * connection's id, as whom it reads, Atlas's guesses at the questions it asks next, and what the
- * rep should know of what they gave with the key, such as a Clay function Clay couldn't find). */
+/**
+ * What Atlas made of a pasted key: refused in the connector's own words, or connected, with as whom
+ * it reads, Atlas's guesses at the questions it asks next, and what the user should know. */
 export type KeyAnswer =
   | { refused: string }
   | {
@@ -69,7 +63,7 @@ export type KeyAnswer =
       setup?: MessagingSetupView | null;
     };
 
-/** Keys the rep pastes, which Atlas checks before keeping. */
+/** Keys the user pastes, which Atlas checks before keeping. */
 export interface PastedKeys {
   fields: KeyField[];
   /** Where to find the key, said under its fields. */
@@ -88,42 +82,40 @@ export interface KeyInstead {
   shown: "beside" | "folded";
 }
 
-/** How a connector connects: a sign-in in the rep's browser (or, for one that takes either, a key
- * pasted instead), or keys Atlas checks before keeping (with, for one Atlas could sign in to only
- * through the user's own app, that app to set up instead). */
+/** How a connector connects: a sign-in in the user's browser (or a key pasted instead), or keys
+ * Atlas checks before keeping (or the user's own app to set up instead). */
 export type HowItConnects =
   | {
       kind: "signIn";
-      /** Who the rep signs in with: "Google", "Slack". */
+      /** Who the user signs in with: "Google", "Slack". */
       provider: string;
       /** What the sign-in lets Atlas read, and what it can never do, in the sign-in's own words. */
       reads?: string | null;
       never?: string | null;
-      /** What to know before the sign-in page opens: Slack's note that a company may make the rep
-       * ask their admin first, after which they connect again. */
+      /** What to know before the sign-in page opens: Slack's note that a company may make the user
+       * ask their admin first. */
       beforehand?: string | null;
-      /** What to do on the provider's page, said while the rep signs in there: Google's warning
-       * that it hasn't verified Atlas yet. */
+      /** What to do on the provider's page, said while the user signs in there. */
       hint?: string | null;
-      /** What it asks before the sign-in, kept as the connection's answers: an app at the rep's
-       * own address (n8n) asks that address. */
+      /**
+       * What it asks before the sign-in, kept as the connection's answers (an app at the user's own
+       * address asks that address). */
       fields?: KeyField[];
-      /** The key the rep may paste instead of signing in; absent where only the sign-in works. */
+      /** The key the user may paste instead of signing in; absent where only the sign-in works. */
       orKey?: KeyInstead | null;
-      /** Only an admin may sign in (Stripe's app): the rep can send their admin a link to sign
-       * in with instead (`inviteAdmin`). */
+      /**
+       * Only an admin may sign in: the user can send their admin a link to sign in with instead.
+       */
       adminInvite?: boolean;
-      /** This Atlas connects through an app the user registers with the provider themselves (a
-       * Self-hosted Atlas): its client saved before the first Connect (`saveOwnApp`), or, where
-       * the provider's sign-in can't come back to this Atlas, its token pasted
-       * (`connectOwnApp`). */
+      /** This Atlas connects through an app the user registers with the provider themselves: its
+       * client saved before the first Connect, or its token pasted. */
       ownApp?: OwnApp | null;
     }
   | ({
       kind: "key";
-      /** The user's own app to sign in through instead, folded under the key: on an Atlas that
-       * can sign in to the connector only through one, before it is saved (a Self-hosted
-       * Atlas's Linear). */
+      /**
+       * The user's own app to sign in through instead, folded under the key, before it is saved.
+       */
       ownApp?: OwnApp | null;
     } & PastedKeys);
 
@@ -180,7 +172,7 @@ export interface OwnTokenApp {
 }
 
 export interface Connector {
-  /** The connector's own id, or for one of the rep's connections to it, that connection's. */
+  /** The connector's own id, or for one of the user's connections to it, that connection's. */
   id: string;
   /** Which connector a connection's tile is for ("google"); absent where the id says it. */
   connector?: string | null;
@@ -202,35 +194,33 @@ export interface Connector {
   purpose?: string | null;
   /** What Atlas reads there, as a phrase: "Gmail, Calendar, Drive", "the channels you pick". */
   reads: string;
-  /** What Atlas may draft through it, each draft waiting for the rep's yes; none for one it only
+  /** What Atlas may draft through it, each draft waiting for the user's yes; none for one it only
    * reads. */
   mayDraft?: string | null;
   status: ConnectorStatus;
   /** How it connects; null when there is nothing to press here (found on this computer). */
   connect: HowItConnects | null;
-  /** Needs the rep: what stopped ("stopped accepting Atlas's sign-in on Sep 22"). Unavailable: why
-   * it can't be connected here. On: what the rep should know of it, said on its tile ("Clay can't
-   * find that research function"). */
+  /** Needs the user: what stopped. Unavailable: why it can't be connected here. On: what the user
+   * should know of it, said on its tile. */
   note?: string | null;
   /** Who it reads as, once connected: an address, a workspace. */
   account?: string | null;
-  /** Who connected it through the rep's admin link, as the app says them: "finance@acme.com". */
+  /** Who connected it through the user's admin link, as the app says them: "finance@acme.com". */
   connectedBy?: string | null;
-  /** Needs the rep: why it stopped, in the engine's words ("Google no longer accepts Atlas's
-   * sign-in."). */
+  /** Needs the user: why it stopped, in the engine's words. */
   problem?: string | null;
-  /** The Slack workspace a connection is in, "Acme, acme.slack.com", and the rep as it knows
+  /** The Slack workspace a connection is in, "Acme, acme.slack.com", and the user as it knows
    * them, "Priya · priya@acme.com". */
   workspace?: string | null;
   member?: string | null;
-  /** The products the rep allowed on this connection's sign-in ("Gmail", "Calendar"), for a
-   * provider whose sign-in page has products to tick; absent for one that has none. */
+  /** The products the user allowed on this connection's sign-in ("Gmail", "Calendar"); absent for
+   * a provider with none to tick. */
   products?: string[] | null;
   /** The last sign-in to this connector that didn't connect, until the next one starts: why, in
    * the provider's words, and the link to pass to the company's IT admin when they must approve
    * Atlas first (Microsoft's admin consent). */
   signInProblem?: SignInProblem | null;
-  /** The rep's answers to what it asks once connected, by question id. */
+  /** The user's answers to what it asks once connected, by question id. */
   answers?: Record<string, string> | null;
   /** When it last read (ISO), for one Atlas reads on a schedule. */
   readAt?: string | null;
@@ -260,7 +250,7 @@ export interface SignInProblem {
   adminLink: string | null;
 }
 
-/** A link the rep sends their admin, who opens it to sign in for them: it works once, until
+/** A link the user sends their admin, who opens it to sign in for them: it works once, until
  * `expiresAt` (milliseconds). */
 export interface AdminLink {
   url: string;
@@ -338,7 +328,7 @@ export const connectorsQuery = (sources: Pick<AtlasSources, "connectors">) =>
     ...followed("connections"),
   });
 
-/** A connector whose sign-in stopped, waiting on the rep to reconnect it. */
+/** A connector whose sign-in stopped, waiting on the user to reconnect it. */
 export const needsYou = (c: Connector) => c.status === "need";
 
 /** The files Atlas takes, read again once it has read one. */

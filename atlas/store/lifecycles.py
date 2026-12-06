@@ -1,8 +1,5 @@
-"""Every declared lifecycle (`lifecycle.Lifecycle`), the one place its states, its moves and the
-groups of states its readers use are written down. A new state, move or group is added here, and a
-state column with a CHECK in the schema is declared here or in a sibling by topic
-(`campaign_lifecycles`, `chat_lifecycles`, `money_lifecycles`, `proactive_lifecycles`) and listed
-in `DECLARED` (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md)."""
+"""Every declared lifecycle, the one place its states, its moves and the groups of states its
+readers use are written down (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md)."""
 
 from typing import Any, Literal, Never
 
@@ -12,7 +9,13 @@ from atlas.store.campaign_lifecycles import (
     CAMPAIGN_OPERATIONS,
     CAMPAIGNS,
 )
-from atlas.store.chat_lifecycles import COMPACTION_ATTEMPTS, DEMONSTRATIONS, SECRET_REQUESTS
+from atlas.store.chat_lifecycles import (
+    CARD_WORK_AREAS,
+    COMPACTION_ATTEMPTS,
+    DEMONSTRATIONS,
+    SECRET_REQUESTS,
+    WORK_AREAS,
+)
 from atlas.store.lifecycle import Lifecycle
 from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.proactive_lifecycles import FAILED_YESES, WAKE_UPS
@@ -34,7 +37,7 @@ type TaskStatusGroup = Literal[
 ]
 
 # A task begins running (`tasks.begin`), or already completed when Atlas wrote it without a run
-# (`tasks.posted`, `tasks.written`). Each move is here because a writer makes it:
+# (`tasks.posted`, `tasks.written`).
 TASKS = Lifecycle[TaskStatus, TaskStatusGroup](
     table="tasks",
     column="status",
@@ -65,28 +68,17 @@ TASKS = Lifecycle[TaskStatus, TaskStatusGroup](
     groups={
         "finished": ("completed", "failed", "stopped"),
         "unfinished": ("ready", "running", "waiting"),
-        # Queued or running: neither waiting nor finished.
         "going": ("ready", "running"),
-        # Ended without its result: it failed or was stopped.
         "not_done": ("failed", "stopped"),
-        # Ended by its own run, as a stop never is.
         "ran_to_an_end": ("completed", "failed"),
-        # Neither going nor completed: what Continue or Try again carries on (`continue_task`).
         "stalled": ("waiting", "stopped", "failed"),
-        # A Subagent's change its parent hears of: it finished, or it waits.
         "not_going": ("completed", "failed", "stopped", "waiting"),
-        # Going, waiting or completed: neither failed nor stopped.
         "not_given_up": ("ready", "running", "waiting", "completed"),
-        # Unfinished and held by no run.
         "queued_or_waiting": ("ready", "waiting"),
-        # A Wake-up that had its look: waiting on what it found, or done.
         "waiting_or_completed": ("waiting", "completed"),
-        # A brief's run that couldn't write it: failed, or left waiting.
         "failed_or_waiting": ("failed", "waiting"),
     },
     starts=("running", "completed"),
-    # Only a run owes a move. Work set aside waits on the user or the outside world
-    # (`waits.SET_ASIDE`), and a paused routine's ready run on its Resume (`routines.blocked`).
     rests=("ready", "waiting", "completed", "failed", "stopped"),
     literals=("atlas.api.contracts.tasks.TaskState", "atlas.store.lifecycles.TaskStatus"),
 )
@@ -107,10 +99,9 @@ type CardGroup = Literal[
     "send_ended",
 ]
 
-# An approval card is made waiting (`approvals.create_card`). Each move is here because a writer
-# makes it; all but `approvals.dismiss`, `undismiss`, `finish`, `settle_unknown` and
-# `purchases.settle_waiting` still write their own fenced `WHERE`. The `approval_versions`
-# trigger (a migration) spells the `settled` group out itself.
+# An approval card is made waiting (`approvals.create_card`). All but `approvals.dismiss`,
+# `undismiss`, `finish`, `settle_unknown` and `purchases.settle_waiting` still write their own
+# fenced `WHERE`.
 APPROVALS = Lifecycle[CardStatus, CardGroup](
     table="approvals",
     column="status",
@@ -136,31 +127,19 @@ APPROVALS = Lifecycle[CardStatus, CardGroup](
         "unknown": ("sent", "failed"),
     },
     groups={
-        # Decided or ended: the model hears of it with the session's next user message.
         "settled": ("dismissed", "sent", "failed", "unknown"),
-        # Still in play for the work that proposed it: waiting for the user's yes, or on its way.
         "in_play": ("pending", "sending"),
-        # On its way, or not known whether it went.
         "sending_or_unknown": ("sending", "unknown"),
-        # Waiting, on its way, or not known whether it went: no known ending yet.
         "unresolved": ("pending", "sending", "unknown"),
-        # On its way, sent, or not known whether it went: a send that may have reached people.
         "may_have_gone": ("sending", "sent", "unknown"),
         "sent_or_failed": ("sent", "failed"),
-        # Ended with a known outcome: sent, failed, or set aside.
         "known_ending": ("sent", "failed", "dismissed"),
-        # Known not to have gone: set aside, or failed.
         "not_sent": ("dismissed", "failed"),
-        # Waiting for the user's yes, or failed and waiting on Try again.
         "pending_or_failed": ("pending", "failed"),
         "in_play_or_dismissed": ("pending", "sending", "dismissed"),
-        # Its yes ran: sent, failed, or not known whether it went.
         "send_ended": ("sent", "failed", "unknown"),
     },
     starts=("pending",),
-    # Only a send owes a move. A waiting card expires only in a chat nobody waits in
-    # (`chat_approvals.expire`); an unknown one Atlas can't look up waits on the user's word
-    # (`checked_sends.lookable`, `action_reviews.resolve`).
     rests=("pending", "dismissed", "sent", "failed", "unknown"),
     literals=(
         "atlas.api.contracts.approvals.ApprovalStatus",
@@ -188,7 +167,6 @@ OPEN_ITEMS = Lifecycle[OpenItemStatus, OpenItemGroup](
     },
     groups={"closed": ("fulfilled", "dropped", "not_applicable")},
     starts=("open",),
-    # An open item whose tracking is paused or stopped is checked by nothing.
     rests=("open", "fulfilled", "dropped", "not_applicable"),
     literals=("atlas.store.lifecycles.OpenItemStatus",),
 )
@@ -209,7 +187,6 @@ OPEN_ITEM_MONITORING = Lifecycle[OpenItemMonitoring, OpenItemMonitoringGroup](
     },
     groups={"inactive": ("paused", "stopped")},
     starts=("active", "paused", "stopped"),
-    # A setting, not work: each may last.
     rests=("active", "paused", "stopped"),
     literals=(
         "atlas.api.contracts.executions.OpenItemTracking",
@@ -226,7 +203,6 @@ CONNECT_CARDS = Lifecycle[ConnectCardState, str](
     moves={"waiting": ("connected", "not_now"), "connected": (), "not_now": ()},
     groups={},
     starts=("waiting",),
-    # A waiting card waits on the user's connect or Not now (`connect_cards`).
     rests=("waiting", "connected", "not_now"),
     literals=(
         "atlas.api.contracts.connect_cards.ConnectCardState",
@@ -237,8 +213,6 @@ CONNECT_CARDS = Lifecycle[ConnectCardState, str](
 type SecureFormState = Literal["waiting", "filled", "declined", "on_screen", "ended"]
 
 # A Secure Form is asked waiting (`secure_forms.ask`), and settles once (`secure_forms.settle`).
-# The wire's `SecureFormState` adds `uncertain`, a view of a waiting form whose submission began
-# (`api.secure_forms`), never stored, so it isn't named here.
 SECURE_FORMS = Lifecycle[SecureFormState, str](
     table="secure_forms",
     column="state",
@@ -251,7 +225,6 @@ SECURE_FORMS = Lifecycle[SecureFormState, str](
     },
     groups={},
     starts=("waiting",),
-    # A waiting form waits on the user, or on the work it was asked for (`secure_forms`).
     rests=("waiting", "filled", "declined", "on_screen", "ended"),
     literals=("atlas.store.lifecycles.SecureFormState",),
 )
@@ -352,11 +325,9 @@ ALLOWANCES = Lifecycle[AllowanceStatus, AllowanceGroup](
     column="status",
     moves={"reserved": ("billed", "uncertain"), "uncertain": ("billed",), "billed": ()},
     groups={
-        # Still counted against a spending cap at the amount it holds.
         "unsettled": ("reserved", "uncertain"),
     },
     starts=("reserved",),
-    # An uncertain hold may never hear what it cost.
     rests=("billed", "uncertain"),
     literals=("atlas.store.lifecycles.AllowanceStatus",),
 )
@@ -368,7 +339,7 @@ type RoutineGroup = Literal["live", "over", "held", "not_held", "stopped_or_expi
 # The goal of a routine Atlas made (`routine_automation.save`; a routine the user made has none),
 # changed beside the other stores a routine's state lives in by `routine_states`. An Open item's
 # check follows its item (`open_items_control`), and the item's own changes can move it from any
-# state to any other the item has. Each move is here because a writer makes it:
+# state to any other the item has.
 ROUTINE_AUTOMATION = Lifecycle[RoutineState, RoutineGroup](
     table="routine_automation",
     column="state",
@@ -380,9 +351,9 @@ ROUTINE_AUTOMATION = Lifecycle[RoutineState, RoutineGroup](
         # (`routine_recovery.expire`, a check's `_rearm`).
         "active": ("active", "paused", "stopped", "completed", "expired"),
         # Resumed, or found past its end as it resumes (`routine_states.resume`); its item's
-        # Resume (`reactivate`); paused again; stopped; its item closed.
+        # Resume (`routine_states.follow`); paused again; stopped; its item closed.
         "paused": ("active", "paused", "stopped", "completed", "expired"),
-        # The user's new goal (`routine_edits`) or Resume of its item (`reactivate`); its item
+        # The user's new goal (`routine_edits`) or Resume of its item (`follow`); its item
         # paused while no Stop fences it (`hold`); stopped again; its item closed; ended by its
         # end date after the stop that fenced its runs (`routine_recovery.expire`).
         "stopped": ("active", "paused", "stopped", "completed", "expired"),
@@ -394,21 +365,15 @@ ROUTINE_AUTOMATION = Lifecycle[RoutineState, RoutineGroup](
         "expired": ("active", "paused", "stopped", "completed"),
     },
     groups={
-        # Neither stopped nor ended: a Stop or an item's close still has something to end.
         "live": ("active", "paused"),
-        # Switching it on can't run it again until the user gives it a new goal or end date.
         "over": ("stopped", "completed", "expired"),
-        # Fenced from Atlas carrying it on by itself: only the user brings it back.
         "held": ("paused", "stopped", "expired"),
-        # What Atlas may carry on by itself: a check that ran rearms (`_rearm`).
         "not_held": ("active", "completed"),
-        # Resume leaves these as they are.
         "stopped_or_expired": ("stopped", "expired"),
     },
     # A routine's goal is saved active; an Open item's check as its item stands
     # (`open_items_control`).
     starts=("active", "paused", "stopped", "completed"),
-    # A goal, not a run: a routine may go on, or stay paused or over, for good.
     rests=("active", "paused", "stopped", "completed", "expired"),
     literals=(
         "atlas.api.contracts.routines.RoutineLifecycle",
@@ -418,9 +383,7 @@ ROUTINE_AUTOMATION = Lifecycle[RoutineState, RoutineGroup](
 
 type RoutineFence = Literal["paused", "stopped"]
 
-# The fence the user's Pause or Stop puts on a routine's runs, Atlas's routines and the user's
-# alike (for the user's own it is the only record besides `routines.enabled`): its ready runs wait
-# while paused (`routines.blocked`), and Continue and Try again are refused. No row is no fence:
+# The fence the user's Pause or Stop puts on a routine's runs. No row is no fence:
 # `routine_states` alone adds a row (`fence`) and takes it away (Resume, Switch on, a new goal).
 ROUTINE_CONTROLS = Lifecycle[RoutineFence, str](
     table="routine_controls",
@@ -434,7 +397,6 @@ ROUTINE_CONTROLS = Lifecycle[RoutineFence, str](
     },
     groups={},
     starts=("paused", "stopped"),
-    # Only the user lifts a fence, by taking its row away.
     rests=("paused", "stopped"),
     literals=("atlas.store.lifecycles.RoutineFence",),
 )
@@ -457,7 +419,6 @@ CONNECTIONS = Lifecycle[ConnectionState, Never](
     groups={},
     # A Rerun's throwaway copy puts back each connection as it was (`rerun_state.restore`).
     starts=("connected", "needs_reconnect"),
-    # Needs reconnect waits on the user to connect it again.
     rests=("connected", "needs_reconnect"),
     literals=(
         "atlas.api.contracts.connections.ConnectionState",
@@ -491,9 +452,7 @@ RESEARCH_RUNS = Lifecycle[ResearchRunStatus, ResearchRunGroup](
         "not_run": (),
     },
     groups={
-        # A start refused or lost: no run after it starts.
         "stops_the_rest": ("refused", "unknown"),
-        # Its companies were never researched.
         "never_ran": ("refused", "not_run"),
     },
     starts=("waiting",),
@@ -521,11 +480,9 @@ COORDINATOR_REPORTS = Lifecycle[CoordinatorReportStatus, CoordinatorReportGroup]
         "answered": ("stuck", "failed", "answered"),
     },
     groups={
-        # What blocks its routine waits on the user: stuck, or failed again.
         "blocked": ("stuck", "failed"),
     },
     starts=("done", "stuck", "failed"),
-    # Stuck and failed wait on the user's answer.
     rests=("done", "stuck", "failed", "answered"),
     literals=("atlas.store.lifecycles.CoordinatorReportStatus",),
 )
@@ -590,7 +547,6 @@ TASK_STEPS = Lifecycle[TaskStepStatus, Never](
     },
     groups={},
     starts=("started", "completed"),
-    # Nobody may ever learn whether an uncertain step's call went.
     rests=("completed", "uncertain"),
     literals=("atlas.store.lifecycles.TaskStepStatus",),
 )
@@ -630,7 +586,6 @@ ATLAS_MAILBOX_ORDERS = Lifecycle[MailboxOrderState, MailboxOrderGroup](
         "failed": (),
     },
     groups={
-        # Still in flight: nobody knows yet whether it was placed.
         "in_flight": ("asking", "unknown"),
     },
     starts=("asking", "unknown"),
@@ -657,7 +612,6 @@ ATLAS_MAILBOXES = Lifecycle[MailboxState, MailboxGroup](
         "ended": (),
     },
     groups={
-        # Still the user's to send from: bought, getting ready or ready.
         "live": ("ordered", "ready"),
     },
     starts=("ordered",),
@@ -687,15 +641,12 @@ SAVED_LOGIN_ROWS = Lifecycle[SavedLoginRowState, Never](
     },
     groups={},
     starts=("asking", "filling"),
-    # An ask waits on the user's Allow, or on the work it was asked for.
     rests=("asking", "filled", "failed", "declined", "ended"),
     literals=("atlas.store.lifecycles.SavedLoginRowState",),
 )
 
 type SentMessageStatus = Literal["streaming", "redirected", "steered"]
 
-# How a message the user sent under the desktop's own id landed, as prompt.submit answered: a run
-# started on it (streaming), or the run going took it as a correction (redirected, steered).
 # Recorded once with the message and never moved (`sent_messages.record`); its row is
 # (session_id, client_message_id).
 SENT_MESSAGES = Lifecycle[SentMessageStatus, Never](
@@ -725,7 +676,6 @@ WRITE_UP_PARTS = Lifecycle[WriteUpPartsState, Never](
     },
     groups={},
     starts=("ready", "failed"),
-    # A reading that keeps failing stops being tried (`api.write_up_parts`).
     rests=("ready", "failed"),
     literals=("atlas.store.lifecycles.WriteUpPartsState",),
 )
@@ -763,6 +713,8 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     FINANCIAL_CARDS,
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
+    WORK_AREAS,
+    CARD_WORK_AREAS,
     WAKE_UPS,
     FAILED_YESES,
 )

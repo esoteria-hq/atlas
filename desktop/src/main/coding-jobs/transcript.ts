@@ -1,10 +1,6 @@
-// A coding job's messages and steps for its view (the card's Open, `coding.transcript`), in the shape
-// and with the cut the cloud computer's `/coding/transcript` answers
-// (cloud_computer/cloud_computer/coding_receipts.py `entries`): each message's words and the tools the
-// coding agent ran, each by what it acted on (`target`, its repository's paths from there), the
-// newest kept. Atlas's coding agent's are OpenCode 2's messages, read here as
-// the cloud computer's driver reads them (opencode.py `said`); the user's own coding agents' are
-// read from their events by their program (`programs.ts`).
+// A coding job's messages and steps for its view (`coding.transcript`), in the shape and with the
+// cut
+// the cloud computer answers (cloud_computer/cloud_computer/coding_receipts.py `entries`).
 import type { CodingToolStep, CodingTranscriptEntry } from "../../contract/generated";
 import { isRecord } from "../../shared/narrow";
 
@@ -29,10 +25,6 @@ export function step(tool: string, status: string, title: string): CodingToolSte
   return { tool, status, title: title.slice(0, MOST_TITLE) };
 }
 
-/** A step's inputs that say what it acted on, the most telling first: its command, its file, its
- * search, the page it read, the skill it used, then what it was for (a helper's errand).
- * OpenCode's, Claude Code's and Codex's names alike, as the cloud computer's
- * (coding_receipts.py `target`). */
 const TARGETS = [
   "command",
   "file_path",

@@ -1,7 +1,5 @@
 """`atlas cloud-computer challenges`: an admin's reading of the profile's cloud computer's
-challenge counts by day, site, kind and route, newest day first, with how many Atlas attempted,
-passed and handed over, so whether the Mac route clears blocks the Cloud route meets, and how
-often Atlas gets past a captcha itself, rest on data. Run for a profile as
+challenge counts by day, site, kind and route, newest day first. Run for a profile as
 `profilectl challenges <name>`."""
 
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError

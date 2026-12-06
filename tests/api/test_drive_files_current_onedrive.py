@@ -1,8 +1,4 @@
-"""Preview and Download show a OneDrive file as it is now: a workbook's sheet grid and its bytes
-with the rep's own edits, a Word document's or deck's pages as Graph converts the current file to
-a PDF; an unreachable OneDrive gives the version Atlas made marked stale, a deleted file that
-version marked removed, which the file card then says
-(.scratch/drive-files/issues/07-current-onedrive-version-in-preview-and-download.md)."""
+"""Preview and Download show a OneDrive file as it is now."""
 
 import base64
 import io
@@ -19,7 +15,6 @@ from tests.fakes.documents import docx_with, pptx_with, xlsx_with
 from tests.fakes.fake_microsoft import FakeMicrosoft, OneDriveFile
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 REP = "rep@contoso.com"
@@ -29,7 +24,6 @@ PIPELINE: dict[str, Any] = {
     "sheets": [{"name": "Deals", "rows": [["Account", "Amount"], ["Acme", 120]]}],
 }
 AS_ATLAS_MADE = [["Account", "Amount"], ["Acme", "120"]]
-# What the rep made of the workbook in Excel on the web.
 EDITED: dict[str, list[list[object]]] = {
     "Deals": [["Account", "Amount"], ["Acme", 150], ["Globex", 75]]
 }
@@ -45,7 +39,6 @@ def test_a_workbook_the_rep_changed_in_onedrive_shows_in_the_preview_and_the_dow
 ) -> None:
     connect_microsoft(rpc, browser, fake_microsoft, REP)
     file_id = make(fake_openai, rpc, PIPELINE)
-    # One workbook: its zip's times differ from a second one made a moment later.
     edited = xlsx_with(EDITED)
     placed(fake_microsoft).content = edited
 

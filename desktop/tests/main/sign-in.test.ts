@@ -1,8 +1,4 @@
-// Main asks the server's health check with this computer's token: 401 or 403 is signed out, and so
-// is 429, the gateway turning away an address that kept sending a wrong token; 402 is a Plan that
-// stops Atlas, and says why. And it opens only a
-// provider's sign-in page in the rep's browser: one of its known hosts, or for an app at the rep's
-// own address (n8n), the one public host the engine named for that sign-in.
+// Main asks the server's health check with this computer's token.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { version } from "../../package.json";
 import { CLIENT_VERSION_HEADER } from "../../src/contract/generated";
@@ -192,7 +188,6 @@ describe("which pages Atlas opens in the rep's browser", () => {
 describe("the sign-in page of an app at the rep's own address", () => {
   const PAGE = "https://acme.app.n8n.cloud/mcp-oauth/authorize?client_id=x&state=y";
   const N8N = { provider: "n8n", host: "acme.app.n8n.cloud" } as const;
-  /** What each name answers when main looks it up. */
   const DNS: Record<string, string[]> = {
     "acme.app.n8n.cloud": ["34.149.71.12"],
     "acme.activehosted.com": ["52.6.140.9", "2600:1f18:4a3:6900::12"],
@@ -215,21 +210,17 @@ describe("the sign-in page of an app at the rep's own address", () => {
   });
 
   it.each([
-    // Another host than the one named, or a page named for an app with known hosts.
     ["https://evil.com/mcp-oauth/authorize", N8N],
     ["https://acme.app.n8n.cloud.evil.com/mcp-oauth/authorize", N8N],
     ["https://evil.com/oauth/authorize", { provider: "hunter", host: "evil.com" }],
-    // Not https, a name and password in it, or a host on this computer or a private network.
     ["http://acme.app.n8n.cloud/mcp-oauth/authorize", N8N],
     ["https://priya@acme.app.n8n.cloud/mcp-oauth/authorize", N8N],
     ["https://localhost/mcp-oauth/authorize", { provider: "n8n", host: "localhost" }],
     ["https://n8n/mcp-oauth/authorize", { provider: "n8n", host: "n8n" }],
     ["https://10.20.0.5/mcp-oauth/authorize", { provider: "n8n", host: "10.20.0.5" }],
     ["https://[fd00::5]/mcp-oauth/authorize", { provider: "n8n", host: "[fd00::5]" }],
-    // A name pointing inside a private network, beside a public address or not, or nowhere.
     ["https://n8n.inside.acme.com/a", { provider: "n8n", host: "n8n.inside.acme.com" }],
     ["https://n8n.sneaky.example/a", { provider: "n8n", host: "n8n.sneaky.example" }],
-    // Documentation space, and an IPv6 form carrying an IPv4 address, named or written out.
     ["https://n8n.docs.example/a", { provider: "n8n", host: "n8n.docs.example" }],
     ["https://n8n.carried.example/a", { provider: "n8n", host: "n8n.carried.example" }],
     ["https://[3fff::1]/a", { provider: "n8n", host: "[3fff::1]" }],
@@ -266,7 +257,6 @@ it("an open engine connection supersedes an older sign-in refusal still in fligh
   expect(state.verdict).toBe("signed-in");
 });
 
-/** Compose's socket, as much of it as main's sign-in state follows. */
 function composeSocket() {
   const listeners: ((state: ConnectionState) => void)[] = [];
   const socket = {

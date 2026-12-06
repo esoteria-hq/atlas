@@ -1,17 +1,7 @@
-"""Following the rep's Link purchases and paying for the ones they allow: the `link.purchases` job's
-run, every look while a purchase card (`finance.buy`) waits.
+"""Following the user's Link purchases and paying for the ones they allow: the `link.purchases`
+job's run, every look while a purchase card (`finance.buy`) waits.
 
-Each waiting card's spend request is asked of Link: still waiting, its status line follows Link's
-word; denied, expired (Link's 30 minutes, or Atlas's own clock a minute past them, which cancels
-it at Link), cancelled or failed in Link, the card settles saying nothing was charged. Allowed, the
-card is claimed for paying (pending to sending, one compare-and-swap, so it is paid at most once),
-the one-time card is fetched from Link into memory only, and the cloud computer fills the checkout
-the card recorded and clicks its pay button (`checkouts.pay`); the card settles with what the site
-said: confirmed (with the page's words and picture), declined in the site's words, unknown, or
-take over, saying until when Link's one-time card works. Only Link's purchases are followed: a
-Ramp purchase is paid by its Approve (`ramp_purchases`). A card still `sending` when a
-run starts was left by a run cut off, or a restart: it may have been paid, so it ends unknown and
-is never paid again
+The one-time card is fetched from Link into memory only
 (docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md).
 """
 
@@ -36,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 type Published = Callable[[Card], None]
 
-# Link gives the rep 30 minutes to answer; Atlas stops waiting a minute after.
+# Link gives the user 30 minutes to answer; Atlas stops waiting a minute after.
 WAIT_FOR_THE_REP = timedelta(minutes=31)
 _ENDED = {
     "denied": f"You denied it in Link. {NOTHING_CHARGED}",
@@ -47,7 +37,7 @@ _ENDED = {
 
 async def follow(using: Using, published: Published) -> dict[str, int]:
     """One run: settle the purchases a cut-off run left paying, then follow each waiting one in
-    Link, paying those the rep allowed; `published` hears every card that changed. Its counts."""
+    Link; `published` hears every card that changed. Returns its counts."""
     database = using.database
     counts = {"waiting": 0, "paid": 0, "ended": 0, "left_unknown": 0}
     for card in purchases.purchases(database, "sending"):
@@ -64,15 +54,13 @@ async def follow(using: Using, published: Published) -> dict[str, int]:
 
 
 async def cancel(card: Card, using: Using) -> None:
-    """The rep cancelled the purchase card: cancel its spend request at Link, so a late Allow
-    pays nothing. Never raises."""
+    """Cancel the card's spend request at Link, so a late Allow pays nothing. Never raises."""
     reach = reach_by_id(using, card.connection_id) if card.connection_id else None
     if reach is not None:
         await _cancel(reach, card)
 
 
 async def _follow(card: Card, using: Using, published: Published) -> str:
-    """Ask Link about one waiting card and move it as Link says; which count it adds to."""
     database = using.database
     payload = card.payload
     try:
@@ -133,8 +121,6 @@ async def _follow(card: Card, using: Using, published: Published) -> str:
 
 
 async def _pay(card: Card, reach: Reach, using: Using, published: Published) -> str:
-    """Fill the checkout with the one-time card Link hands over and click pay, once
-    (`checkouts.pay`); then settle the card with what the site said."""
     computer = using.cloud_computer
     if computer is None:
         await _cancel(reach, card)

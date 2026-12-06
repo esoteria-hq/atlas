@@ -1,30 +1,22 @@
-// Take over from a Mac: the user's ⌘ shortcuts reach the cloud computer's Linux Chrome as Ctrl,
-// and ⌘V types the Mac's clipboard text into it key by key (its screen takes no clipboard from a
-// viewer: infra/cloud-computer's Xvnc runs with -AcceptCutText=0), with the modifiers the user
-// holds let go first and only up to `PASTE_LIMIT` characters. The pasted text is never logged.
+// Take over from a Mac: ⌘ shortcuts reach the cloud computer as Ctrl, and ⌘V types the clipboard.
 
+// The cloud computer's Xvnc takes no clipboard from a viewer (-AcceptCutText=0), so ⌘V types it.
 export interface MacKeysOptions {
   /** noVNC's `RFB.sendKey`: no `down` sends a press and a release. */
   sendKey(keysym: number, code: string | null, down?: boolean): void;
-  /** The Mac's clipboard text, through `window.atlas.clipboard`. */
   readClipboard(): Promise<string>;
-  /** Whether the user holds control now; nothing is sent while Atlas does. */
   takingInput(): boolean;
-  /** Each paste typed: `typed` of the clipboard's `whole` characters, fewer past `PASTE_LIMIT`. */
   onPasted?(typed: number, whole: number): void;
 }
 
-/** The most characters one ⌘V types. Each is a key press and release the cloud computer's Chrome
- * takes one at a time, so a whole document would keep the page typing for minutes with no way
- * to stop it; this many covers any password, code, address or short message in a few seconds. */
+// The cloud computer's Chrome takes each character as its own key press, so a long paste types for
+// minutes.
 export const PASTE_LIMIT = 2_000;
 
 const XK_CONTROL_L = 0xffe3;
 const XK_RETURN = 0xff0d;
 const XK_TAB = 0xff09;
-/** The keys noVNC sends for each modifier a paste may be pressed with, both sides: on a Mac it
- * sends Option as Mode_switch (left) and ISO_Level3_Shift (right). Typing with one still down on
- * the cloud computer turns letters into capitals or other symbols. */
+/** noVNC sends a Mac's Option as Mode_switch (left) and ISO_Level3_Shift (right). */
 const MODIFIER_KEYS: readonly (readonly [
   held: "shiftKey" | "altKey" | "ctrlKey",
   keys: readonly (readonly [keysym: number, code: string])[],
@@ -54,8 +46,7 @@ const MODIFIER_KEYS: readonly (readonly [
 // Keys macOS keeps for itself, whatever has focus: quit, hide, minimise, switch app or window.
 const MAC_OWN = new Set(["KeyQ", "KeyH", "KeyM", "Tab", "Backquote"]);
 
-/** Listens on `target` ahead of noVNC's keyboard (capture phase, so noVNC never sees ⌘ or a ⌘
- * shortcut); returns the stop. */
+/** Listens ahead of noVNC's keyboard (capture phase), so noVNC never sees ⌘; returns the stop. */
 export function macKeysToCloud(target: HTMLElement, options: MacKeysOptions): () => void {
   const onKey = (event: KeyboardEvent) => {
     if (!options.takingInput()) return;
@@ -76,7 +67,6 @@ export function macKeysToCloud(target: HTMLElement, options: MacKeysOptions): ()
         .readClipboard()
         .then((text) => {
           if (!options.takingInput()) return;
-          // Only let go: pressing them again could leave one stuck down once the user lets go.
           for (const [keysym, code] of held) options.sendKey(keysym, code, false);
           const { typed, whole } = typeText(text, options.sendKey);
           options.onPasted?.(typed, whole);
@@ -96,16 +86,13 @@ export function macKeysToCloud(target: HTMLElement, options: MacKeysOptions): ()
   };
 }
 
-/** The key's own character by its place on the keyboard (KeyC is c on any layout), else the
- * character it typed; null for a key with no character (arrows, Delete), left to noVNC. */
 function shortcutKeysym(event: KeyboardEvent): number | null {
   const place = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(event.code);
   const character = place ? (place[1] ?? place[2] ?? "").toLowerCase() : event.key;
   return [...character].length === 1 ? characterKeysym(character) : null;
 }
 
-/** Types `text` up to `PASTE_LIMIT` characters, composed first: a Mac often copies "é" as e and a
- * separate accent (a Finder name always does), which would arrive as two keys. */
+/** A Mac often copies "é" as e and a separate accent (a Finder name always does). */
 function typeText(
   text: string,
   sendKey: MacKeysOptions["sendKey"],

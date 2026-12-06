@@ -1,6 +1,5 @@
-// Routing the cloud computer's browsing through this Mac, wired to Electron: the switch the
-// window reads and flips through `window.atlas.mac` (on a Mac alone), stored with this Device, and
-// the traffic line on Node's own WebSocket, resolver and TCP sockets in main.
+// Routing the cloud computer's browsing through this Mac, wired to Electron and Node's own
+// WebSocket, resolver and TCP sockets.
 import { lookup } from "node:dns/promises";
 import { connect } from "node:net";
 import { answer } from "../answer";
@@ -38,7 +37,6 @@ export function startMacRoute(stored: StoredSwitch): MacRoute | null {
   return route;
 }
 
-/** A real binary WebSocket behind the traffic line's port. */
 function trafficSocket(url: string, protocols: string[], events: TrafficEvents): TrafficSocket {
   const socket = new WebSocket(url, protocols);
   socket.binaryType = "arraybuffer";

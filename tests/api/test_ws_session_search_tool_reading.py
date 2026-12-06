@@ -1,7 +1,4 @@
-"""Atlas reads one earlier session with `ReadTranscript`: by its id, tool calls and results
-included; a long one as its first twenty and last ten messages, each capped; one that doesn't exist
-is an error; with a message id it scrolls around that message, one to twenty messages either side,
-or says why it can't; and a search in the old shape with a session id still reads that session."""
+"""Atlas reads one earlier session with `ReadTranscript`."""
 
 import json
 

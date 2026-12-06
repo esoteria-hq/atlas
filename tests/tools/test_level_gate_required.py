@@ -26,7 +26,7 @@ def database() -> Iterator[sqlite3.Connection]:
 async def test_a_call_with_no_level_check_installed_is_refused(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(levels, "_gate", None)  # as if permission_gate never loaded
+    monkeypatch.setattr(levels, "_gate", None)
     context = ToolContext(
         "chat", MemoryStore(), database, clock=lambda: datetime(2026, 11, 5, tzinfo=UTC)
     )

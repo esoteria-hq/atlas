@@ -1,6 +1,5 @@
-"""Where Windows keeps the account's Desktop, Documents and Downloads, as its known-folder API says:
-the same place the account's User Shell Folders record, so a folder OneDrive or the user moved is
-followed."""
+"""Where Windows keeps the account's Desktop, Documents and Downloads, as its known-folder API
+says."""
 
 import os
 import sys
@@ -10,7 +9,6 @@ import pytest
 
 from atlas.devices import local_folders, windows_folders
 
-# Each folder's value in the account's User Shell Folders.
 _RECORDED = {
     "desktop": "Desktop",
     "documents": "Personal",

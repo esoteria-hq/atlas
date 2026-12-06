@@ -1,7 +1,4 @@
-"""Getting emails for a prospect list from chat: `FindApolloEmails` proposes a `credits.spend`
-card with Apollo's estimate and the rep's balance and spends nothing; Approve runs Apollo's bulk
-match ten at a time without the model, writes the emails onto the rows and records the credits
-spent; Edit changes how many; Dismiss spends nothing; a cut-off run ends unknown."""
+"""Getting emails for a prospect list from chat."""
 
 import json
 from contextlib import closing
@@ -53,7 +50,6 @@ def head(n: int, *, email: bool = True) -> ApolloPerson:
 def found_list(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo, people: int
 ) -> Json:
-    """Rowan connects Apollo and finds `people` heads of sustainability into the list LIST."""
     connect_apollo(rpc, browser, fake_apollo, ROWAN)
     fake_apollo.add_people(*(head(n, email=n % 4 != 0) for n in range(1, people + 1)))
     found, _ = run_tool(
@@ -66,7 +62,6 @@ def found_list(
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[str, list[Json]]:
-    """A chat run in which the model calls FindApolloEmails once; the session and its events."""
     rpc.settle_review_turns()
     fake_openai.reply(ToolCall("FindApolloEmails", arguments, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
@@ -361,7 +356,6 @@ def test_the_outcome_reaches_the_session_that_proposed_it_with_its_next_message(
 
     rpc.submit(session_id, "Did it work?")
 
-    # A chat card that spends: its outcome wakes Atlas (`api/chat_wakes.py`).
     decided = woken_told(fake_openai.requests)
     assert f"Get emails from Apollo for “{LIST}”" in decided
     assert "approved after the user's edits (count now 10), and confirmed done" in decided
@@ -495,7 +489,6 @@ def test_an_email_goes_only_on_the_row_whose_apollo_person_it_is(
             session_id=None,
             now=1.0,
         )
-    # Apollo answers a match for someone else, and none for Jonas.
     someone = {"id": "ap-9", "email": "someone@else.de", "email_status": "verified"}
     fake_apollo.answer("apollo_people_bulk_match", {"matches": [someone], "credits_consumed": 1})
     _, events = propose(fake_openai, rpc, {"list": LIST})
@@ -511,8 +504,7 @@ def test_an_email_goes_only_on_the_row_whose_apollo_person_it_is(
 def test_a_chat_task_leaves_the_cost_card_waiting_and_spends_only_on_approve(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_apollo: FakeApollo
 ) -> None:
-    """The rep's request carries out most actions at once, but never a spend of their credits
-    (docs/adr/2026-10-11-spending-credits-and-launching-a-campaign-still-wait-for-the-rep.md)."""
+    """docs/adr/2026-10-11-spending-credits-and-launching-a-campaign-still-wait-for-the-rep.md"""
     found_list(fake_openai, rpc, browser, fake_apollo, 5)
     fake_apollo.credits = 70
 

@@ -1,6 +1,4 @@
-"""A card's send the provider rate limits: the card says so while Atlas waits to try again,
-"{connector} is rate limiting, retrying in {n} s", and ends saying nothing was sent once
-Atlas gives up (`docs/specs/2026-10-30-details-on-draft-cards.md`)."""
+"""A card's send the provider rate limits."""
 
 import json
 from typing import Any
@@ -43,7 +41,6 @@ def test_the_card_says_gmail_is_rate_limiting_while_atlas_waits_to_try_again(
 
     decide(rpc, card, "approve")
     waits.hold.wait_reached()
-    # Told before the wait began; read while it lasts.
     updates = [e["payload"]["card"] for e in rpc.received() if e["type"] == "approval.update"]
     retry_at = clock.now.timestamp() + 4
     waits.hold.release()

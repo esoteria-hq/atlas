@@ -1,5 +1,5 @@
-"""Every app Connectors › Add an app offers reads as a plain name with one short line under it, and
-its guide says the same (V38: `docs/handoff/fe-pass-2026-11/ROWAN-HANDOFF.md` on PR #304)."""
+"""Every app Connectors › Add an app offers reads as a plain name with one short line under it,
+and its guide says the same."""
 
 import re
 from collections import Counter
@@ -10,11 +10,8 @@ import pytest
 from atlas.hosted_mcp_catalog import HostedPreset, presets
 
 SKILLS = Path(__file__).resolve().parents[2] / "skills"
-# A tile's line fits two lines at the card's size.
 LINE_LIMIT = 90
-# An id as a vendor's config names a server, such as `infobip-message` or `subtext-eu1`.
 _SERVER_ID = re.compile(r"\b[a-z0-9]+(?:-[a-z0-9]+)+\b")
-# A sentence's end inside the line, before its last word.
 _INNER_STOP = re.compile(r"[.!?]\s+[A-Z]")
 
 

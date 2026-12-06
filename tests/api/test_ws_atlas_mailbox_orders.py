@@ -1,10 +1,5 @@
 """Buying Atlas mailboxes holds up when things go wrong, at the engine's socket with the fake
-Instantly and the movable clock: a fault after the order is placed never charges it twice; an
-order whose answer was lost is found, or proven absent over several looks, before it is ever
-asked again, and a retry refused because its domains are sold looks again for the order rather
-than failing; an order found later is charged at its quote's price check (Instantly lists no
-price for it); and a quote paid just before the engine stopped, with no order yet, is ordered once
-at the next start."""
+Instantly and the movable clock."""
 
 import time
 from collections.abc import Callable
@@ -47,9 +42,6 @@ from tests.waits import HANG_GUARD
 
 @pytest.fixture(autouse=True)
 def switched_on(monkeypatch: pytest.MonkeyPatch, fake_instantly: FakeInstantly) -> None:
-    """The server holds Esoteria's Blitz key and a price list with mailboxes at $10 a month and
-    their domains at $15 a year, and a work email at 20¢; the Profile has its Atlas-supplied
-    workspace, where Instantly has pre-warmed domains for sale."""
     monkeypatch.setenv(KEY_NAME, BLITZ_KEY)
     price_list("0.2", mailboxes=True)
     give_workspace(fake_instantly)
@@ -57,7 +49,6 @@ def switched_on(monkeypatch: pytest.MonkeyPatch, fake_instantly: FakeInstantly) 
         fake_instantly.orders.pre_warmed(domain, prefixes)
 
 
-# A quote buying 6 mailboxes for a month with room besides for 1,000 work emails: $305 at most.
 WITH_ROOM = {**MAILBOXES, "lines": [{"step": "work_emails", "most": 1000}]}
 
 
@@ -66,7 +57,6 @@ def test_a_fault_after_the_order_is_placed_never_charges_it_twice(
 ) -> None:
     rpc.call("rep.rename", {"name": "Dana Whitfield"})
     session_id, card = propose(fake_openai, rpc, WITH_ROOM, "Get me 6 mailboxes")
-    # Naming the first mailbox for the rep breaks, once the order is placed.
     fake_instantly.breaks("PATCH", "/api/v2/accounts/sam@reachacme.com")
 
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
@@ -86,14 +76,11 @@ def test_a_retry_refused_because_its_domains_are_sold_looks_again_for_the_order_
     fake_openai: FakeOpenAI, rpc: Rpc, fake_instantly: FakeInstantly, clock: MovableClock
 ) -> None:
     session_id, card = propose(fake_openai, rpc, MAILBOXES, "Get me 6 mailboxes")
-    # The order goes through but its answer is lost, and Instantly's list of orders is four
-    # reads behind it.
     fake_instantly.cut_off("POST", ORDERS)
     fake_instantly.orders.lagging(4)
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
     fake_instantly.recover("POST", ORDERS)
 
-    # Three looks lack it, so it is asked again: refused, its domains being sold (to the rep).
     looked(fake_instantly, clock, 3)
     held = rpc.call("balance.read")["held_micro_usd"]
     looked(fake_instantly, clock, 2)
@@ -114,8 +101,6 @@ def test_an_order_found_after_its_answer_was_lost_is_charged_at_its_quotes_price
     fake_openai: FakeOpenAI, rpc: Rpc, fake_instantly: FakeInstantly, clock: MovableClock
 ) -> None:
     session_id, card = propose(fake_openai, rpc, MAILBOXES, "Get me 6 mailboxes")
-    # Instantly's price moves after the check, and the order's answer, its price with it, is lost:
-    # its list of orders gives no price, so the check of that exact order stands.
     fake_instantly.orders.prices(account_month=8, domain_year=15)
     fake_instantly.cut_off("POST", ORDERS)
 
@@ -146,7 +131,6 @@ def test_a_quote_paid_as_the_engine_stopped_is_ordered_once_at_the_next_start(
 
     with engine() as client, client.websocket_connect("/ws") as socket:
         _, proposed = propose(fake_openai, Rpc(socket), MAILBOXES, "Get me 6 mailboxes")
-    # The rep's Pay set the money aside, and the engine stopped before it ordered anything.
     with closing(connect()) as database:
         waiting = cards.find_card(database, proposed["id"])
         assert waiting is not None
@@ -157,7 +141,6 @@ def test_a_quote_paid_as_the_engine_stopped_is_ordered_once_at_the_next_start(
     fake_instantly.requests.clear()
 
     with engine() as client, client.websocket_connect("/ws") as socket:
-        # Looked for at once, and ordered once two more looks a minute apart lack it.
         read_orders(fake_instantly, 1)
         looked(fake_instantly, clock, 2)
         until(lambda: len(Rpc(socket).call("atlas_mailbox.list")["mailboxes"]) == 6)
@@ -175,7 +158,6 @@ def test_a_quote_paid_as_the_engine_stopped_is_ordered_once_at_the_next_start(
 
 
 def until(condition: Callable[[], bool]) -> None:
-    """Wait until `condition` holds, as the engine works on its own."""
     deadline = time.monotonic() + HANG_GUARD
     while not condition():
         assert time.monotonic() < deadline, "it never came about"
@@ -189,7 +171,6 @@ def test_a_supplier_slow_to_answer_a_mailbox_look_never_holds_up_another_tasks_r
     fake_instantly.cut_off("POST", ORDERS)
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
     fake_instantly.recover("POST", ORDERS)
-    # The next look for the lost order waits on Instantly, which doesn't answer.
     slow = Hold()
     fake_instantly.hold("GET", ORDERS, slow)
     clock.now += timedelta(seconds=61)
@@ -207,21 +188,16 @@ def test_a_supplier_slow_to_answer_a_mailbox_look_never_holds_up_another_tasks_r
 
 
 def finished(rpc: Rpc, session_id: str) -> bool:
-    """Whether the chat's task has carried on to its end."""
     listed = rpc.call("task.list", {"session_id": session_id})["tasks"]
     return any(task["status"] == "completed" for task in listed)
 
 
-# How often an order asked as often as it may be, and still not listed, is looked for.
 SLOWLY = timedelta(minutes=15, seconds=1)
 
 
 def lost_and_asked_twice(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_instantly: FakeInstantly, clock: MovableClock, lag: int
 ) -> Json:
-    """The order goes through but its answer is lost and Instantly's list of orders lags `lag`
-    reads behind it: three looks lack it, it is asked again (refused, its domains sold to the rep)
-    and three more looks lack it. The Quote card."""
     session_id, card = propose(fake_openai, rpc, MAILBOXES, "Get me 6 mailboxes")
     fake_instantly.cut_off("POST", ORDERS)
     fake_instantly.orders.lagging(lag)

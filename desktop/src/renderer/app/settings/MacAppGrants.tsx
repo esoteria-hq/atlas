@@ -1,9 +1,4 @@
-// Settings › Auto-review › Apps on your Mac: the apps the user pressed Always allow for on an app
-// permission card ("Let Atlas use Numbers on your Mac?"), which Atlas uses without asking, each
-// with Remove, after which Atlas asks again the next time a request uses it
-// (`api/mac-app-grants.ts`). Auto Review still checks each change Atlas makes in them. The engine
-// names whose apps they are: a Mac's, a PC's where a Windows app is the user's, or the computer's
-// where both are; with neither (Linux) there are none, and no group.
+// Settings › Auto-review › Apps on your Mac: the apps the user always allows, each with Remove.
 import { useState } from "react";
 import { useMacAppGrants, useRemoveMacAppGrant } from "../../api/mac-app-grants";
 import { toast } from "../../components/toast";

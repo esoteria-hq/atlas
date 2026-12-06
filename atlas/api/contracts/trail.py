@@ -12,6 +12,7 @@ from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.worth import Worth
 from atlas.store.card_dismissals import DismissReason
+from atlas.work_areas import WorkArea
 
 # What a record is: something Atlas made (a brief, a file), did (a card that went, an answer, a
 # run) or learned (a memory, a Rolodex fact).
@@ -24,15 +25,14 @@ type TrailLinkTo = Literal[
     "document", "file", "session", "meeting", "memory", "routines", "person", "card", "settings"
 ]
 
-# Whose say-so it went on (.scratch/approvals-auto-review/issues/07): the user's click (`yes`),
-# spoken approve or typed "send it" while its draft card showed (`typed`) on a card, the user's
-# own request (an answer, or work nothing checked), one of their routines (by `name`), Atlas alone
-# (its own reading), the hourly round that started a Wake-up (`round`, its reason as `name`), the
-# hourly tidy-up that started one to redo a card out of date (`tidy_up`, what changed as `name`),
-# or, for work that went with no card, one of the user's Auto Review rules (its sentence as `name`),
-# their Always allow on the account's action (the account as `name`), Auto Review, or the user's
-# Allow once on an Auto Review card for a call of its kind earlier in the same request
-# (`allowed_once`).
+# Whose say-so it went on: the user's click (`yes`), spoken approve or typed "send it" while its
+# draft card showed (`typed`) on a card, the user's own request (an answer, or work nothing
+# checked), one of their routines (by `name`), Atlas alone (its own reading), the hourly round that
+# started a Wake-up (`round`, its reason as `name`), the hourly tidy-up that started one to redo a
+# card out of date (`tidy_up`, what changed as `name`), or, for work that went with no card, one of
+# the user's Auto Review rules (its sentence as `name`), their Always allow on the account's action
+# (the account as `name`), Auto Review, or the user's Allow once on an Auto Review card for a call
+# of its kind earlier in the same request (`allowed_once`).
 type TrailByKind = Literal[
     "yes",
     "spoken",
@@ -88,7 +88,7 @@ class TrailRun(BaseModel):
 
 
 class TrailSent(BaseModel):
-    """What went out, exactly as the rep approved it: who to, the subject, the words (an email's
+    """What went out, exactly as the user approved it: who to, the subject, the words (an email's
     body, a message's text, a CRM change's fields), or an answer's words."""
 
     model_config = ConfigDict(extra="forbid")
@@ -106,6 +106,9 @@ class TrailOpens(BaseModel):
     app: str
 
 
+type TrailLive = Literal["writing", "paused"]
+
+
 class TrailRecord(BaseModel):
     """One record. `id` is stable across reads. `at`: Unix seconds it happened. `origin`: what
     made or did it, which picks its mark and sums Atlas's housekeeping in words
@@ -120,7 +123,7 @@ class TrailRecord(BaseModel):
     when it went out, null otherwise (a card with no deal behind it carries none). `answer`: one
     of the month line's answers, a card that went with no Grow or Save figure, counted by
     worth.tally the same way; a chat reply is no record.
-    `seen`: the rep has seen it on What Atlas did (rows older than a week count as seen).
+    `seen`: the user has seen it on What Atlas did (rows older than a week count as seen).
     `opens`: where a card that went shows in its app; null for anything else.
     `went_without_card`: work that went with no card of its own (a rule, Always allow, Auto
     Review, an Allow once earlier in the request, or the user's request let it go) and reached
@@ -140,7 +143,7 @@ class TrailRecord(BaseModel):
     detail: str | None
     origin: str | None
     # A brief being written now, or waiting partway.
-    live: Literal["writing", "paused"] | None
+    live: TrailLive | None
     link: TrailLink | None
     out: bool
     by: TrailBy | None
@@ -160,6 +163,8 @@ class TrailRecord(BaseModel):
     yes_word: str | None = None
     # Its Undo (trail.undo); null for a record with none.
     undo: TrailUndo | None = None
+    # The work area of the chat it was done or made in; null for none.
+    area: WorkArea | None = None
 
 
 class TrailListParams(BaseModel):
@@ -184,7 +189,7 @@ class TrailCounts(BaseModel):
 
 
 class TrailToday(BaseModel):
-    """What Atlas did and made today, in the rep's day."""
+    """What Atlas did and made today, in the user's day."""
 
     model_config = ConfigDict(extra="forbid")
     did: int
@@ -217,7 +222,7 @@ class TrailListResult(BaseModel):
 
 
 class TrailReadParams(Keyed):
-    """The rows the rep has now seen, by id."""
+    """The rows the user has now seen, by id."""
 
     model_config = ConfigDict(extra="forbid")
     ids: list[str] = Field(min_length=1, max_length=500)
@@ -277,7 +282,7 @@ class DismissedCard(BaseModel):
     # The card's heading as it read when dismissed.
     heading: str
     dismissed_at: float
-    # Why Atlas withdrew this Atlas card itself, in Atlas's words; null when the rep dismissed it.
+    # Why Atlas withdrew this Atlas card itself, in Atlas's words; null when the user dismissed it.
     withdrawn_reason: str | None = None
 
 
@@ -313,7 +318,7 @@ class TrailUndoResult(BaseModel):
 
 class TrailBringBackParams(Keyed):
     """Bring a dismissed card back: an Atlas card returns to Home with the approval cards its
-    Dismiss took along; an approval card waits for the rep's yes again (refused, saying why, when
+    Dismiss took along; an approval card waits for the user's yes again (refused, saying why, when
     its work was stopped or changed since, or what it held was let go: a website's page, a Link
     purchase)."""
 
@@ -346,10 +351,13 @@ class TrailDismissReasonResult(BaseModel):
     accepted: bool
 
 
+type TrailBroughtBack = Literal["card", "check"]
+
+
 class TrailBringBackResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     accepted: bool
     # What came back: the card itself, or, for a card whose work was stopped and said nothing
     # (an expired question, a stuck or asking card's Dismiss), its Open item's check running now,
     # which brings a fresh card only if Atlas still needs the user.
-    brought: Literal["card", "check"] = "card"
+    brought: TrailBroughtBack = "card"

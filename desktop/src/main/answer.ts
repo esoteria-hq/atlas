@@ -1,9 +1,5 @@
 // Main's side of the edges (preload/edge.ts): `answer(edge, { member: handler })` registers how main
-// answers a feature's calls, each handler held by tsc to its member's arguments and answer (a
-// custom part's channel by its name in the edge's third argument, with that channel's types). Call
-// it where the handlers' objects are made, in the feature's own main module; a feature main answers
-// from several modules calls it in each. A handler may take wider arguments than the member's
-// (`unknown`, to check what it trusts from a window).
+// answers a feature's calls, each handler held by tsc to its member.
 /// <reference types="vite/client" />
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 import type { AtlasBridge } from "../preload/bridge";
@@ -31,8 +27,6 @@ type Heard<F> = F extends (...args: infer A) => void
 type Given<T> = (event: IpcMainEvent) => T;
 
 type MemberHandler<P, M> = P extends Invoke ? Answered<M> : P extends Send ? Heard<M> : never;
-/** The members wired straight to main, by name: a member that is one call (`connection`) by the
- * edge's name. Events and custom parts carry nothing main answers by the member's name. */
 type MemberHandlers<N extends keyof AtlasBridge, P> = P extends Channel
   ? P extends Invoke | Send
     ? { [K in N]?: MemberHandler<P, NonNullable<AtlasBridge[N]>> }
@@ -53,17 +47,12 @@ type ChannelHandlers<C> = {
         : never;
 };
 
-/** A part tsc refused: inference fell back to every part the member could have (a custom part or
- * another, where an edge gives one), and the error is the edge's own. */
 type Refused<P> = [Extract<P, Custom<unknown>>] extends [never]
   ? false
   : [Exclude<P, Custom<unknown>>] extends [never]
     ? false
     : true;
-/** Wired straight to main: an invoke or a send. */
 type Answerable<W> = [W] extends [never] ? false : [W] extends [Invoke | Send] ? true : false;
-/** The handlers a member would have, wired as its type says, for an edge whose part tsc refused:
- * each stays typed, so the edge's is the one error. */
 type MemberAlone<N extends keyof AtlasBridge, M = NonNullable<AtlasBridge[N]>> = [M] extends [
   (...args: never[]) => unknown,
 ]
@@ -82,7 +71,6 @@ export type Handlers<E> =
     ? (Refused<P> extends true ? MemberAlone<N> : MemberHandlers<N, P>) & ChannelHandlers<C>
     : never;
 
-/** What `listener` hears: nothing, or its one value. */
 export type Told<F> = F extends () => void
   ? []
   : F extends (value: infer T) => void
@@ -100,7 +88,6 @@ export function tell<F>(
   contents.send(channel.channel, ...value);
 }
 
-/** Each channel main answers, by its place in Electron, and the caller that answered it. */
 const answered = new Map<string, string>();
 
 /** Answers the channels of `edge` that `handlers` names. A channel answered twice throws: Electron
@@ -124,8 +111,6 @@ export function answer<E extends Edge<keyof AtlasBridge, unknown, Channels>>(
   }
 }
 
-/** The edges main's bundle carries, and their files' text, whose first lines name the main module
- * that answers each (preload/edges/). */
 const CATALOG = {
   files: import.meta.glob("../preload/edges/*.ts", { eager: true }),
   sources: import.meta.glob<string>("../preload/edges/*.ts", {
@@ -135,11 +120,9 @@ const CATALOG = {
   }),
 };
 
-/** Once main has started: each call the window can make that no answer() took, but `exempt`
- * (those main answers only on a verify run, off one), fails naming its member, its edge and the
- * main module its edge's file names. It throws, so development, tests and a verify run (CI's
- * real-app smoke) stop on it, unless `log` is given: a packaged build tells its fault log, so a
- * user's Atlas doesn't stop for a call nobody may make. */
+/** Once main has started: fails on each call the window can make that no answer() took, but
+ * `exempt`, naming its member, edge and main module. It throws, unless `log` is given: a packaged
+ * build logs it, so a user's Atlas doesn't stop for a call nobody may make. */
 export function answeredAll(exempt: readonly Channel[], log?: (line: string) => void): void {
   const excused = new Set(exempt.map(placeOf));
   const owed = Object.entries(CATALOG.files).flatMap(([path, module]) =>
@@ -177,13 +160,10 @@ export function answeringModules(source: string): string[] {
   return [...new Set(header.join(" ").match(/\bmain\/[\w./-]*[\w/]/g) ?? [])];
 }
 
-/** Where Electron keeps a channel's name: its invokes, and what main hears (sends and syncs). */
 function placeOf(channel: Channel): string {
   return `${channel.kind === "invoke" ? "invoke" : "heard"} ${channel.channel}`;
 }
 
-/** The function that called answer(), and where: the third line down the stack, past this and
- * answer itself. */
 function caller(): string {
   return (
     new Error().stack?.split("\n")[3]?.trim().replace(/^at /, "") ??
@@ -191,8 +171,6 @@ function caller(): string {
   );
 }
 
-/** The channel a handler's name stands for: one of the edge's own third argument, the member that
- * is one call, or a member of its part. */
 function channelNamed(edge: Edge, name: string): Channel {
   const channel = namedChannels(edge).find((each) => each.name === name)?.channel;
   if (!channel)

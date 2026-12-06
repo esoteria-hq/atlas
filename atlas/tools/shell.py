@@ -1,12 +1,6 @@
 """`Shell` and `AwaitShell`: a command on the cloud computer (Atlas's own machine,
 `atlas.integrations.cloud_computer`), or with a `machineId` on one of the user's computers
-(`mac_commands`). On the cloud computer a command blocks the call for `block_until_ms`, then
-carries on in the background, followed until its run is told how it ended
-(`store.background_commands`); `AwaitShell` waits on it, reads it or stops it. Its long output
-comes back as its start and end, saved whole in `saved/` for `Read`.
-
-Shell stays listed with no cloud computer: without a `machineId` it then answers with what to do
-instead."""
+(`mac_commands`)."""
 
 import asyncio
 import hashlib
@@ -55,25 +49,16 @@ from atlas.tools.registry import (
 from atlas.tools.saved import kept
 from atlas.tools.tool_effects import on_users_computer
 
-# The limits on how long a call blocks: Shell's before its command goes to the background,
-# AwaitShell's on one wait.
 DEFAULT_BLOCK_MS = 30_000
 MOST_BLOCK_MS = 780_000
 MOST_AWAIT_MS = 7_140_000
-# Command output returned at once; longer output is retained for Read.
 OUTPUT_CHARS = 12_000
-# How long a command started straight into the background is given to say its first words (a
-# server's "listening on").
 _FIRST_WORDS = 3.0
-# Past its time limit, how long a background command's receipt is still read for how it ended.
 _READ_ALLOWANCE = 300
-# How often AwaitShell reads a running command's receipt.
 _LOOK_AGAIN_S = 1.0
 
 
 def _block_ms(args: JsonObject, most: int) -> int:
-    """`block_until_ms` as a whole number of milliseconds within 0..`most`; the default when
-    missing or not a number."""
     value = args.get("block_until_ms")
     if isinstance(value, bool) or not isinstance(value, int | float):
         return min(DEFAULT_BLOCK_MS, most)
@@ -81,7 +66,6 @@ def _block_ms(args: JsonObject, most: int) -> int:
 
 
 def _in_folder(command: str, args: JsonObject) -> str:
-    """`command` run in its `working_directory`, when it names one."""
     folder = text(args, "working_directory")
     return f"cd {shlex.quote(folder)} && {command}" if folder else command
 
@@ -104,7 +88,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
     block_ms = _block_ms(args, MOST_BLOCK_MS)
     ceiling = cloud_capabilities().command_seconds
     if context.task is None:
-        # Nothing follows a command once a call outside a task answers: it runs within its block.
         if block_ms == 0:
             return tool_error("A background command needs a task to belong to.")
         return await _foreground(command, min(math.ceil(block_ms / 1000), ceiling), context)
@@ -118,8 +101,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
         try:
             answer = await _start(command, ceiling, identity, watch, context)
         except NoAnswer:
-            # The start may have been heard: the same identity answers its receipt, never a
-            # second run.
             answer = await _start(command, ceiling, identity, watch, context)
         while answer.get("status") == "running":
             # real clock: the time limit the model set on a command
@@ -134,7 +115,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
                     context, lambda computer, asker: computer.command_status(identity, asker)
                 )
             except (NoAnswer, Unreachable):
-                # A lost read says nothing about the command: read its receipt again.
                 continue
         if answer.get("status") == "unknown":
             raise NoAnswer(str(answer.get("output") or "The command's outcome is unknown."))
@@ -156,7 +136,6 @@ async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolCo
 async def _start(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> JsonObject:
-    """Start the command under its identity: its receipt so far."""
     return await ask_cloud_computer(
         context,
         lambda computer, asker: computer.start_command(
@@ -196,8 +175,6 @@ async def _stopped(context: ToolContext) -> str:
 def _follow(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> None:
-    """Follow the command from now on, so its run is told when it ends or prints a line
-    matching its `watch`."""
     if context.task:
         now = context.clock().timestamp()
         background_commands.started(
@@ -219,8 +196,6 @@ async def _moved_to_background(
     block_ms: int,
     context: ToolContext,
 ) -> str:
-    """A command still running once its block ran out: followed from now on, answered with its
-    shell_id and output so far."""
     _follow(command, time_limit, identity, watch, context)
     try:
         status = await ask_cloud_computer(
@@ -246,9 +221,6 @@ async def _moved_to_background(
 async def _start_background(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> str:
-    """Start a command straight into the background (`block_until_ms` 0), as an agent's shell runs
-    a dev server: answer its shell_id and first output. One whose start went unanswered, which
-    may have started, is followed all the same."""
     try:
         await ask_cloud_computer(
             context,
@@ -386,7 +358,6 @@ _MACHINE_ID: JsonObject = {
     "description": "Registered machine identifier, from ListMachines. Omit for the cloud computer.",
 }
 
-# What Shell does anywhere, before what a command on a Mac does (`ON_THE_MAC`).
 _RUNS = (
     "Executes a given command in a shell session with optional foreground timeout.\n\n"
     "Use it for commands, scripts, installs, and creating or converting files. Read files"
@@ -401,8 +372,6 @@ _RUNS = (
     "- Run independent commands as parallel Shell calls. Chain dependent commands with"
     " `&&`.\n\n"
 )
-# Offered only while a Mac app runs Shell's commands (`files_computer.commands_on_a_mac`): no other
-# computer runs them, so elsewhere the model is never told to pass a machineId.
 _ON_A_MACHINE = (
     "Omit machineId to run on your cloud computer. To run on one of the user's computers"
     " instead, call ListMachines and pass its machineId. Machine-targeted commands use that"
@@ -452,7 +421,6 @@ _SHELL: JsonObject = {
                 " the shell startup time. Must not exceed 780000ms (13 minutes), the per-call"
                 " limit.",
             },
-            # Shell's `description`: read by Auto Review in the call's arguments, never run.
             "description": {
                 "type": "string",
                 "description": "Very short phrase naming what this command does; shown to the"
@@ -470,7 +438,6 @@ _SHELL: JsonObject = {
         "required": ["command"],
     },
 }
-# Shell where no Mac app runs its commands: the cloud computer's alone.
 _SHELL_ON_THE_CLOUD_COMPUTER: JsonObject = {
     "description": f"{_RUNS}{_ON_THE_CLOUD_COMPUTER}",
     "parameters": {
@@ -560,14 +527,10 @@ _AWAIT_SHELL: JsonObject = {
 
 
 def _on_the_users_computer(arguments: JsonObject) -> bool:
-    """Whether the command runs on one of the user's computers, read-only in its sealed box
-    behind the user's own Allow there (`on_users_computer`), which Auto Review leaves alone."""
     return on_users_computer("Shell", arguments)
 
 
 def _card(call: Call) -> ActionCard:
-    """A command's card names the computer it runs on: the user's Mac its `machineId` names, or
-    the cloud computer."""
     on_the_mac = text(call.arguments, "machineId") is not None
     return ActionCard(
         "Mac" if on_the_mac else APP,
@@ -578,14 +541,10 @@ def _card(call: Call) -> ActionCard:
 
 
 def _offered(_toolset: str) -> JsonObject:
-    """Shell's schema, with its machineId and what a command on a Mac does only while a Mac app
-    runs Shell's commands (`files_computer.commands_on_a_mac`)."""
     return _SHELL if files_computer.commands_on_a_mac() else _SHELL_ON_THE_CLOUD_COMPUTER
 
 
 def _ran_on(arguments: JsonObject) -> Words | None:
-    """A command on one of the user's computers: the Mac while a Mac app runs commands, else the
-    computer Files reads, a PC where a Windows app runs them."""
     if text(arguments, "machineId") is None:
         return None
     computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
@@ -609,8 +568,6 @@ register(
         scope_checked=True,
         review="mixed",
         may_run_on_users_computer=True,
-        # Every Shell call is reviewed; a skill's helper is one command, reviewed once as it
-        # starts.
         auto_review=AsItRuns(
             "runs a command on the cloud computer", only_looks=_on_the_users_computer
         ),

@@ -37,7 +37,6 @@ enum AppPointer {
     /// Its own event state, so modifiers the user is holding never join a posted event.
     static let source = CGEventSource(stateID: .privateState)
     private static let dragSteps = 12
-    /// One step of `amount`: a tenth of the visible area, about three lines of a scroll wheel.
     private static let stepOfVisible = 0.1
     private static let stepsPerPage = 10
     private static let scrollAreaAncestors = 12
@@ -132,8 +131,6 @@ enum AppPointer {
         return nil
     }
 
-    /// The scroll bar's value runs 0 to 1 over the hidden extent; each step is a tenth of the
-    /// visible size.
     private static func moveBar(of area: AXUIElement, direction: ScrollDirection, amount: Int)
         -> Bool
     {
@@ -149,7 +146,7 @@ enum AppPointer {
         else { return false }
         let hidden =
             direction.isVertical ? content.height - visible.height : content.width - visible.width
-        guard hidden > 0 else { return true }  // nothing to scroll: already where any scroll ends
+        guard hidden > 0 else { return true }
         let shown = direction.isVertical ? visible.height : visible.width
         let step = Double(shown) * stepOfVisible * Double(amount) / Double(hidden)
         let next = min(1, max(0, value + (direction.isForward ? step : -step)))
@@ -181,7 +178,7 @@ enum AppPointer {
         event.postToPid(pid)
     }
 
-    /// Names the window under the pointer, which the window server fills in for a real event.
+    // The window server fills in the window under the pointer only for a real event.
     private static func stamp(_ event: CGEvent, window: AppWindow) {
         event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(window.number))
         event.setIntegerValueField(

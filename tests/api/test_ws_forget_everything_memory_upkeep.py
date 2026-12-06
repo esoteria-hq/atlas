@@ -1,8 +1,4 @@
-"""Forget everything while the memory upkeep waits on its model call: when the answer comes, the
-pass keeps nothing, no memory line, daily line or Rolodex note, from the user's chat or from a
-line the Rolodex reading handed over from their own email, and the next hour's pass learns from
-what the user says after it; a Forget everything that stops short leaves the upkeep running
-(.scratch/atlas-memory/issues/23)."""
+"""Forget everything while the memory upkeep waits on its model call."""
 
 import time
 from contextlib import closing

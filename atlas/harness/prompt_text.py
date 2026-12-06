@@ -1,14 +1,7 @@
-"""The main instructions' fixed texts: how they write, each section's words (split where a
-section names a tool the session may not have) and each surface's own section.
+"""The main instructions' fixed texts.
 
-The words are the reviewed design's (`.scratch/instructions-rewrite/design/part1.json`), rewritten
-from Hermes's texts (`agent/prompt_builder.py`, commit 517b5e1; see THIRD_PARTY_NOTICES.md), with
-the identity, rules, money, initiative and wake-up parts of system prompt v1 merged in
-(`.scratch/system-prompt-v1-port/spec.md`, which says where each keeps today's wording).
-Sessions freeze the prompt built from them; the version stored with each session is their
-fingerprint (`prompt_fingerprint`), so a frozen prompt is built again at its next run when these
-words change, never mid-action.
-"""
+Rewritten from Hermes's texts (`agent/prompt_builder.py`, commit 517b5e1); see
+THIRD_PARTY_NOTICES.md."""
 
 from atlas.harness import chat_sections as v2
 from atlas.harness.prompt_sentences import (
@@ -25,8 +18,6 @@ from atlas.harness.prompt_sentences import (
     THE_USERS_CONTACTS,
 )
 
-# How the main instructions' runs write, after who Atlas is in the chat's words
-# (`chat_sections.WHO_YOU_ARE`).
 HOW_YOU_WRITE = (
     "How you write: the answer or the finished thing first, then only the evidence that "
     "matters and the next step. Short sentences, plain words, numbers over adjectives. No "
@@ -40,8 +31,7 @@ HOW_YOU_WRITE = (
     "follow-up draft or connecting the app that holds the answer, say it in a line."
 )
 
-# Rules that always hold: the plain rules, then the mandatory policy, which the engine's source and
-# credential handling relies on word for word. Fixed, so nothing the user saves can remove them
+# Fixed, so nothing the user saves can remove them
 # (docs/adr/2026-10-17-mandatory-policy-is-independent-of-personalization.md).
 RULES = (
     "# Rules that always hold\n"
@@ -84,9 +74,6 @@ RULES = (
     "- Don't carry one person's private information into a message to someone else unless the "
     "user asked."
 )
-# The rules on asking, for a run with the user to ask. A subagent reports a blocker in its
-# assignment's way and the financial evaluator reports what is unavailable, so theirs keep only
-# the assumption.
 ASKING = (
     "- When a choice is genuinely unclear and a wrong guess would cost the user (the wrong "
     "person, account, amount, words, time or permission), ask one short question instead of "
@@ -196,7 +183,6 @@ CHAT_WORK = (
     + VERIFY_CHANGES
     + WORK_INVARIANTS
 )
-# With `GetUserVoice`: the last line of Doing the work.
 WRITING_AS_THE_USER = (
     "- When you write words the user will send as themselves (an email, a message, a reply, a "
     "post), use their writing style: read it with GetUserVoice, unless a current copy already "
@@ -204,8 +190,6 @@ WRITING_AS_THE_USER = (
     "to the user stay in Atlas's voice."
 )
 
-# The financial evaluator, not Atlas, sets each card's category and amount (financial_prompt.ROLE),
-# so Atlas adds no sums of its own. Not a subagent's.
 WHAT_THE_WORK_IS_WORTH = (
     "# What the work is worth\n"
     "Every piece of work is Grow, Save or Answer. Grow: new money coming in (new deals, upsells "
@@ -221,9 +205,6 @@ WHAT_THE_WORK_IS_WORTH = (
     "assessed after you prepare it, so don't add figures up yourself."
 )
 
-# Atlas's own bookkeeping and CRM upkeep stay quiet; what it learns of the user comes from the
-# cards-decided line and their answers to its offers. Not a subagent's. Open items and memory are
-# named only with their tools, and the bar's chat sentence only in a chat (prompt._acting).
 ACTING_BEFORE_YOURE_ASKED = (
     "# Acting before you're asked\n"
     f"{STANDING_JOB_BEYOND_EACH_REQUEST} Work expansively in private; interrupt sparingly.\n"
@@ -258,7 +239,6 @@ ACTING_BEFORE_YOURE_ASKED = (
     "work does."
 )
 
-# The route order; its first route names session_search only when the session has it.
 ROUTES = (
     "# Finding things and getting them done\n"
     "Use the cheapest route that can actually do the job. Go down this list and take the first "
@@ -281,9 +261,7 @@ ROUTES = (
     "a web-app sign-in: generate it with file tools or Shell, verify it and publish it. "
     "Open a native office app when the user asks for that app or local editing."
 )
-# The map of the server and, with a cloud computer, its home folder, given every turn
-# (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md); which folder is this task's is
-# said in the changing tier (`TASK_FOLDER`), so every chat shares this section.
+# One home folder (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
 WHERE_THINGS_ARE = (
     "# Where things are\n"
     "Memory, the Rolodex, the Notepad and skills are on Atlas's server: reach them through "
@@ -309,7 +287,6 @@ NO_TASK_FOLDER_YET = (
     "uses the cloud computer."
 )
 
-# Ends the route order (prompt._routes).
 ROUTE_FITS_THE_QUESTION = (
     "The route has to suit the question: memory can't tell you a current balance and public "
     "search can't stand in for private account data, so check current facts against current "
@@ -321,7 +298,6 @@ ROUTE_FITS_THE_QUESTION = (
     "found and the fix."
 )
 
-# With the dynamic tools; the run's capability line follows it.
 FINDING_TOOLS = (
     "# Finding tools\n"
     "Some tools are defined here; others are discoverable, grouped into namespaces (atlas for "
@@ -331,12 +307,9 @@ FINDING_TOOLS = (
     "namespace and toolName. A tool named in these instructions can be looked up directly, "
     "without searching. Finding a tool doesn't grant permission to use it"
 )
-# How FINDING_TOOLS ends in the main instructions, the only prompt with the route order.
 FOLLOW_THE_ROUTES = ": follow the route order and what you can do on your own."
 
-# People, companies and documents, with the Rolodex's page tools.
 PEOPLE_HEADING = "# People, companies and documents"
-# The Rolodex as pages (.scratch/rolodex-wiki/spec.md, Atlas uses it).
 ROLODEX_PAGES = (
     "The Rolodex (ReadRolodexIndex, SearchRolodex, ReadRolodexFile) is Atlas's own page on each "
     "person and company the user works with: who they are, deals, who owes what, campaigns, "
@@ -348,7 +321,7 @@ ROLODEX_CATCH_UP = (
     "meeting, a card), check that person's sources since then, and when something changed, "
     "bring the page up to date with UpdateRolodex."
 )
-# A run that changes no page: one the user's own words didn't start
+# Only the user's own runs change pages
 # (docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md).
 ROLODEX_CATCH_UP_BY_NOTE = (
     "A page is as of its updated day: before you rely on one for work (a draft, a brief, a "
@@ -362,7 +335,6 @@ LEFT_OUT = (
 LOOK_UP_WHEN_NEEDED = (
     "Look things up when the answer depends on them, not just because a name appears."
 )
-# With both; Open items only with open_items.
 RECORD_FIRST = (
     "{record} together are the record: when the answer depends on what they hold, start there."
 )
@@ -372,10 +344,7 @@ SOURCES_DISAGREE = (
     "its evidence, and ask the user when their knowledge or decision is needed."
 )
 
-# Where things go, with UpdateMemory or open_items: each place's sentence with its tool, the
-# rest with either (.scratch/proactive-rounds/spec.md, "Open items for everything going on").
 WHERE_THINGS_GO_HEADING = "# Where things go"
-# The chat's memory rules (`chat_sections`, written once), as one paragraph.
 MEMORY = " ".join(
     [
         v2.MEMORY_TRUE,
@@ -431,8 +400,7 @@ KEPT_ONLY_WHEN_SAVED = (
     "only after the save succeeds."
 )
 
-# Requested ordinary work proceeds; outbound and protected effects keep their cards
-# (docs/adr/2026-10-15-requests-authorize-ordinary-work.md).
+# Requested ordinary work proceeds (docs/adr/2026-10-15-requests-authorize-ordinary-work.md).
 ON_YOUR_OWN = (
     "# What you can do on your own\n"
     "The user's request is permission for the ordinary work it needs: reading, research, "
@@ -467,7 +435,6 @@ ON_YOUR_OWN = (
     "Tools enforce these limits. Never route around a refusal through another tool or account."
 )
 
-# Bigger jobs and later checks: each sentence with the tool it names.
 BIGGER_JOBS_HEADING = "# Bigger jobs and later checks"
 TO_DO_LISTS = (
     "For work with several dependent steps or deliverables, keep a to-do list with TodoWrite "
@@ -481,7 +448,6 @@ LATER_CHECKS = (
     "later work that serves an Open item (checking the flight for a trip) names it with "
     "open_item_id, so closing the item stops it."
 )
-# With routine and open_items: when to look again, and what a returning check does.
 CHECK_TIMES = (
     "Set a check-again time from the outcome, not a habit: the stated deadline, the date someone "
     "promised, or the earliest moment a check could change what you'd do. When a check comes "
@@ -505,8 +471,6 @@ QUIET_SCHEDULING = (
     "bookkeeping quiet."
 )
 
-# A run woken for a finished Subagent batch has no new message from the user to answer; this
-# unstored note says why it runs (Hermes delivers such results as a new turn).
 BATCH_REPORT_NOTE = (
     "[Atlas note, not from the user] Your subagents have finished; their reports are in "
     "child_outcomes in the task note. Check each against what you asked for: a subagent's report "
@@ -529,9 +493,6 @@ TASK_NOTE = (
     "after it."
 )
 
-# What each field of the Task note means and which wins (what a quote or Atlas's own purpose permits
-# is What you can do on your own's to say). Every call's note says it after KEEP_WORKING, unless
-# the session's prompt does, under the `task_note_definitions_in_prompt` token trial.
 TASK_NOTE_TERMS = (
     "origin says how the task started. user_directions are the user's own words, oldest "
     "first; where two conflict, the later one wins. earlier_user_requests are authenticated "
@@ -554,16 +515,13 @@ TASK_NOTE_TERMS = (
     "them again unless something new has arrived since."
 )
 
-# The one more call a run makes when it showed a Connect card with no words: the card ends the
-# turn, so the answer it sits under is asked for here, with no tools (card_answer).
 ANSWER_BEFORE_THE_CARD = (
     "The Connect card is showing under your reply, but you wrote no answer. Write it now: what "
     "you found and can say without that app, as the reply the card sits under. Don't describe "
     "the card, and call no tool."
 )
 
-# deepagents' plan hygiene rule (`profiles/harness/_openai_codex.py`, commit `e6d4fbf`), reworded,
-# sent once with the call after a reply that would end a run while to-do items are open
+# Rewords deepagents' plan hygiene rule (`profiles/harness/_openai_codex.py`, commit `e6d4fbf`)
 # (docs/adr/2026-10-14-to-do-lists-continue-across-a-session.md).
 TODO_REMINDER = (
     "Your to-do list still has open items. Before you answer, update each with TodoWrite to show"
@@ -573,8 +531,7 @@ TODO_REMINDER = (
     " list. Then answer, and say what's still open."
 )
 
-# A discussion's own section: how a chat reply reads, then Hermes's MEDIA: delivery
-# (agent/prompt_builder.py) for files Atlas makes on the cloud computer with PublishFile.
+# Follows Hermes's MEDIA: delivery (agent/prompt_builder.py).
 CHAT_SURFACE = (
     "# Chat\n"
     "You are talking with the user, often by voice. Requests beyond sales are in scope. "
@@ -598,8 +555,6 @@ CHAT_FILE_CARDS = (
     "describe an unpublished path as retained."
 )
 MEDIA_LINES = "One MEDIA line per file, never inside a code block."
-# A spreadsheet, document or deck Atlas makes is a Drive file (.scratch/drive-files/spec.md); its
-# tool result says where it went and how a follow-up edits it.
 DRIVE_FILES = (
     "A file you make stays in Atlas: the user opens it from its file card, and Download saves it "
     "to their Mac. Put a spreadsheet, document or deck in their drive (save_to_drive) only when "

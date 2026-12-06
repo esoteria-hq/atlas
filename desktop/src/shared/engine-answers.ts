@@ -1,16 +1,14 @@
-// How the engine client fails and what it answers besides a result: its errors (an answer the
-// engine refused, a request never sent), a request done before whose answer is gone, and the words
-// each says to the user.
+// How the engine client fails and what it answers besides a result, and the words each says to the
+// user.
 import { RPC_ERROR_CODES } from "../contract/generated";
 
-// The window's one phrase for Atlas out of reach (R191; shared/reach.ts).
 const NOT_CONNECTED = "Atlas can't be reached.";
 
 export class EngineError extends Error {
   /** The JSON-RPC error code, or null when the connection failed before an answer came. */
   readonly code: number | null;
-  /** The answered error's `data`, when the engine sent some (V7's 4015 carries its confirm id,
-   * question and expiry there); undefined for a connection that failed before an answer came. */
+  /** The answered error's `data`, when the engine sent some; undefined for a connection that failed
+   * before an answer came. */
   readonly data: unknown;
 
   constructor(code: number | null, message: string, data?: unknown) {
@@ -21,10 +19,8 @@ export class EngineError extends Error {
   }
 }
 
-/** The engine said it hasn't received a step of an intent (a message under its id). It may
- * still: the step can be on a socket the Client gave up on that the engine still reads
- * (formal/request_keys). So `command` keeps the intent's key, and the intent sent again goes
- * under it, running once whichever arrives first. */
+/** The engine hasn't received a step of an intent, but may still (formal/request_keys): `command`
+ * keeps the intent's key, so sent again it runs once whichever arrives first. */
 export class NeverReceived extends Error {}
 
 /** A request refused before it was sent, because there was no connection to send it on: unlike an

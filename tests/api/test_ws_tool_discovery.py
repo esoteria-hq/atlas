@@ -23,8 +23,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent, task_note
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -41,7 +40,6 @@ def test_browser_recovery_tools_are_usable_without_a_discovery_round(
     for name in recovery:
         assert name in tools
         assert tools[name]["parameters"]["type"] == "object"
-    # The chat hands the browsing to computerUse, keeping only a look at the page.
     assert not {tool["name"] for tool in chat["tools"]} & set(recovery)
     assert "ReadPageElements" in {tool["name"] for tool in chat["tools"]}
 
@@ -56,7 +54,6 @@ def _engine(fake_openai: FakeOpenAI, clock: MovableClock) -> Generator[Rpc]:
 
 
 def _outputs(fake_openai: FakeOpenAI) -> list[dict[str, Any]]:
-    """What each of the run's tool calls gave the model, in order."""
     return [
         json.loads(item["output"])
         for item in conversation(fake_openai.requests[-1])

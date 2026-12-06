@@ -1,7 +1,5 @@
-"""A routine's run that can't go on until the user reconnects an account waits for it with no card
-of its own: the connection's own stuck card tells the user once, a later run of the routine joins
-the wait quietly, and the run carries on by itself once the account is connected again, or stops
-once it is removed (.scratch/routines-rework/issues/08-failing-routines-fix-themselves.md)."""
+"""A routine's run that can't go on until the user reconnects an account waits for it with no
+card of its own."""
 
 from contextlib import closing
 from typing import Any
@@ -38,7 +36,6 @@ def app_options() -> dict[str, Any]:
 
 
 def hubspot(clock: MovableClock) -> Connection:
-    """The user's HubSpot, connected and then refusing Atlas's sign-in."""
     with closing(db.connect()) as database:
         account = connect(
             database,
@@ -113,8 +110,6 @@ def test_a_timed_run_waits_for_a_reconnect_told_once_and_carries_on_by_itself(
         )
 
     until(lambda: task(rpc, task_id)["status"] == "completed")
-    # The run's own calls: reconnecting HubSpot also starts the account's first review, a Wake-up
-    # of its own that may call the model before or after this run's last call.
     calls = [request for request in fake_openai.requests if task_id in task_note(request)]
     assert "I connected HubSpot: carry on." in str(calls[-1]["input"])
     assert len(calls) == 2

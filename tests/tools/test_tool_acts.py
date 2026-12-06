@@ -1,5 +1,5 @@
-"""Which tools act for the rep (send, save, book, change, make or remember something), so a
-Compose answer after one says what happened instead of being words for Tab."""
+"""Which tools act for the user, so a Compose answer after one says what happened instead of
+being words for Tab."""
 
 from atlas.tools import registry
 from atlas.tools.acts import acts, made_or_sent
@@ -50,7 +50,6 @@ def test_a_rolodex_change_acts_but_a_heading_in_its_log_does_not() -> None:
 
 
 def test_what_keeps_a_promise_acts_and_makes_no_card_of_its_own() -> None:
-    # A card's own going says a promise was kept (`api/promise_states`); these do it themselves.
     keeping = registry.tools_where(lambda tool: tool.effects.made_or_sent)
     assert keeping
     assert all(acts(name, {}) for name in keeping)

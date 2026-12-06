@@ -1,5 +1,4 @@
-// window.atlas.onboarding: whether the first-run setup is done. Main answers in
-// main/onboarding.ts (`startOnboarding`).
+// window.atlas.onboarding: whether the first-run setup is done. Main answers in main/onboarding.ts.
 import { edge, invoke } from "../edge";
 
 declare module "../bridge" {

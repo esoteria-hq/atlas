@@ -1,9 +1,4 @@
-"""The subject part of a page's ground (.scratch/personal-suggestions/spec.md, decision 3), looked
-up by the subject's id, never parsed from the page's lines: a meeting, a person, a company or a
-document, each with what Atlas already prepared for it; and what of the user's day touches it
-(`Touch`), which the day part keeps to on a page with a subject. Everything one page's ground reads
-more than once (the calendar, the Open items, the cards waiting) is read once, into `Reads`. Pure
-reads: no model, no network."""
+"""The subject part of a page's ground, looked up by the subject's id."""
 
 import json
 import re
@@ -52,10 +47,8 @@ from atlas.store.rolodex_overview import fingerprint
 from atlas.store.rolodex_page_checks import words_of
 from atlas.store.rolodex_page_index import IndexedPage
 
-# The fewest letters a Rolodex name has to be found by in a page's lines.
 _NAME_CHARS = 4
 _ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
-# A card's fields that name the people it reaches.
 _RECIPIENTS = ("to", "cc", "bcc", "attendees")
 _KIND_WORDS = {
     "morning": "morning brief",
@@ -63,14 +56,12 @@ _KIND_WORDS = {
     "post": "write-up",
     "routine": "routine's report",
 }
-# A due day near today, by how many days away it is.
 _NEAR = {-1: "yesterday", 0: "today", 1: "tomorrow"}
 # A promise of the user's whose due was only said in words ("next week") reads as overdue once it
 # was said this many days ago and is still open: no due said in words runs longer.
 SPOKEN_DUE_OVERDUE_DAYS = 14
 # How far back a person's or company's promises are read from the recorded calls.
 PROMISES_BACK_DAYS = 60
-# What a card waiting on the user is, by its kind's family, said before where it waits.
 _WAITING: dict[Family, str] = {
     "draft": "Draft waiting",
     "held_action": "Action waiting for the user's approval",
@@ -78,7 +69,6 @@ _WAITING: dict[Family, str] = {
     "rule": "Rule change waiting for the user's answer",
     "atlas_own": "Waiting for the user",
 }
-# What a card the user set aside with Not now is, by its kind's family: it waits on no one.
 _ASIDE: dict[Family, str] = {
     "draft": "Draft",
     "held_action": "Action",
@@ -86,15 +76,12 @@ _ASIDE: dict[Family, str] = {
     "rule": "Rule change",
     "atlas_own": "Question",
 }
-# The payload fields that hold a draft's own words, by kind, each with the word it is said
-# under: what it is called first, then its body. A website form's are its fields, by label.
 _DRAFT_WORDS: Mapping[str, tuple[tuple[str, str], ...]] = {
     "email.send": (("subject", "subject"), ("body", "body")),
     "calendar.change": (("title", "title"), ("description", "description")),
     "slack.send": (("text", ""),),
     "imessage.send": (("text", ""),),
 }
-# Whose move a point of a page's overview is, as said after it.
 _MOVES = {"user": " (your move)", "them": " (their move)", "none": ""}
 
 
@@ -190,7 +177,6 @@ def chat_title(database: sqlite3.Connection, session_id: str) -> str:
 
 
 def _left_out() -> dict[str, str]:
-    """Each person Left out's name, by each of their handles."""
     return {
         handle: page.name
         for page in rolodex_pages.listed("person")
@@ -320,7 +306,6 @@ def draft_says(card: Card) -> str:
 
 
 def _calendar(database: sqlite3.Connection, own: frozenset[str]) -> list[Held]:
-    """Every meeting Atlas keeps with a start; one with no end ends as it starts."""
     found: list[Held] = []
     for identity, snapshot in database.execute("SELECT id, snapshot FROM meetings"):
         meeting = cast(dict[str, Any], json.loads(snapshot))
@@ -360,8 +345,6 @@ def _recipients(card: Card) -> list[str]:
 
 
 def _waiting_on_the_user(reads: Reads, touch: Touch) -> list[str]:
-    """What waits on the user for the subject, each said as what its card is and where it waits
-    (on Needs you, or in a chat by its title), or as set aside until when."""
     return [reads.card_line(card) for card in reads.cards if touch.reaches(card)]
 
 
@@ -419,8 +402,6 @@ def _meeting_ground(reads: Reads, meeting_id: str) -> tuple[MeetingGround, Touch
 
 
 def _briefs_of(reads: Reads, meeting_id: str) -> list[tuple[str, str, str]]:
-    """The meeting's write-up and its brief before it that Atlas finished, newest kind first:
-    each one's id, its line as prepared and its words."""
     post = write_ups.newest_written(reads.database, meeting_id)
     pre = briefs.newest_pre(reads.database, meeting_id)
     found: list[tuple[str, str, str]] = []
@@ -435,7 +416,6 @@ def _briefs_of(reads: Reads, meeting_id: str) -> list[tuple[str, str, str]]:
 
 
 def _next_with_all(reads: Reads, held: Held) -> str:
-    """The next meeting after now with every one of `held`'s people, or ""."""
     if not held.guests:
         return ""
     coming = sorted(
@@ -491,15 +471,11 @@ def _promise(reads: Reads, promise: write_ups.Promise, said_on: str, held: Held)
 
 
 def _filed_chat(reads: Reads, task_id: str | None) -> str:
-    """The title of the chat Atlas took a filed promise up in (`write_up_handlers.tell`)."""
     task = tasks.find(reads.database, task_id) if task_id else None
     return chat_title(reads.database, task.session_id) if task else "New chat"
 
 
 def _is_one_of(who: str, names: Iterable[str]) -> bool:
-    """Whether a promise's person, as the reading wrote them, is one of `names`: a first name
-    alone ("Dana") is anyone of `names` it starts; a longer one ("Dana Lee") only the whole
-    name."""
     said = who.strip().lower().split()
     return bool(said) and any(
         said == name.lower().split() or (len(said) == 1 and said[0] == name.lower().split()[0])
@@ -594,21 +570,16 @@ def _next_with(reads: Reads, touch: Touch) -> str:
 
 
 def _last_with(reads: Reads, touch: Touch) -> str:
-    """The last meeting with them that has ended, or ""."""
     held = sorted((h for h in _held_with(reads, touch) if h.end <= reads.now), key=lambda h: h.end)
     return meeting_line(held[-1], reads) if held else ""
 
 
 def _under_way_with(reads: Reads, touch: Touch) -> str:
-    """A meeting with them under way now, or ""."""
     going = [h for h in _held_with(reads, touch) if h.start <= reads.now < h.end]
     return meeting_line(going[-1], reads) if going else ""
 
 
 def _their_promises(reads: Reads, names: Sequence[str]) -> tuple[PromiseFact, ...]:
-    """The promises made to or by one of `names` (a whole name, or a first name when the promise
-    names one word) in any call recorded in the last `PROMISES_BACK_DAYS`, whether or not they
-    were on it, newest call first, each where it stands, as many as the part sends."""
     since = reads.now - timedelta(days=PROMISES_BACK_DAYS)
     recorded = write_ups.written_up(reads.database)
     calls = sorted(
@@ -678,7 +649,6 @@ def _page_of(address: str) -> IndexedPage | None:
 def _people(
     addresses: Sequence[str], pages: Sequence[IndexedPage | None]
 ) -> tuple[PersonFacts, ...]:
-    """Each address's Rolodex facts, or the address alone when no page holds it."""
     return tuple(
         _facts(page) if page else PersonFacts(name=address, kind="person")
         for address, page in list(zip(addresses, pages, strict=True))[: CAPS["people"].count]
@@ -686,8 +656,6 @@ def _people(
 
 
 def _named_in(lines: Sequence[str]) -> list[IndexedPage]:
-    """The person and company pages whose whole names the lines hold, a company's also by one of
-    its deals' names ("Brightwell renewal")."""
     words = "\n".join(lines)
     if not words.strip():
         return []
@@ -706,8 +674,6 @@ def _names_of(page: IndexedPage) -> list[str]:
 
 
 def _touch_of(pages: Sequence[IndexedPage]) -> Touch:
-    """What touches any of `pages`: a person's handles and name; a company's domains and names,
-    and its people's."""
     every = [
         *pages,
         *(
@@ -745,7 +711,6 @@ def _facts(page: IndexedPage) -> PersonFacts:
     owes = [
         f"{'you owe' if owed.get('who') == 'user' else 'they owe'}: {owed.get('what', '')}"
         + (f" (due {owed['due']})" if owed.get("due") else "")
-        # The index holds only pages whose top block passed the check, which shapes each owed.
         for owed in cast(list[dict[str, Any]], top.get("owes") or [])
     ]
     return PersonFacts(
@@ -762,8 +727,6 @@ def _facts(page: IndexedPage) -> PersonFacts:
 
 
 def _overview(page: IndexedPage) -> dict[str, str]:
-    """The page's overview in words, when it was written from the words the page has now, and
-    those words' fingerprint."""
     found = rolodex_pages.read(page.path)
     if found is None:
         return {}

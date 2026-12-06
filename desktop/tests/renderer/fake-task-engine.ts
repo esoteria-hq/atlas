@@ -1,6 +1,4 @@
-// The fake engine's durable work (fake-engine.ts holds one): the tasks it lists with their to-dos,
-// the execution cards, the routines, the Routine cards each conversation shows, the routines Atlas
-// suggests, and the methods that answer for them.
+// The fake engine's durable work: tasks, executions, routines, Routine cards and suggestions.
 import {
   RPC_ERROR_CODES,
   type ApprovalCard,
@@ -11,6 +9,7 @@ import {
   type RoutineEnd,
   type RoutineRunResult,
   type RoutineSuggestionView,
+  type RoutineTemplateView,
   type RoutineView,
   type TaskTodoItemView,
   type TaskView,
@@ -24,13 +23,11 @@ import type { FakeMeetingEngine } from "./fake-meeting-engine";
 import type { FakeSocket } from "./fake-socket";
 import { listTasks } from "./fake-task-reads";
 
-/** The engine's refusal of switching on a routine that can't run again (atlas/api/routines.py). */
 const ENDED_REFUSALS: Record<RoutineEnd, string> = {
   ended: "This routine has ended. Give it a new end date or goal before switching it on.",
   finished: "Reschedule this completed one-off routine before enabling it.",
 };
 
-/** Why switching the routine on can't make it run again, as the engine reads it. */
 function endOf(r: RoutineView): RoutineEnd | null {
   if (["stopped", "expired", "completed"].includes(r.automation?.state ?? "")) return "ended";
   return !r.built_in &&
@@ -69,6 +66,8 @@ export class FakeTaskEngine {
   /** The routines Atlas suggests, in order; a dismissed one leaves until restored. */
   suggestions: RoutineSuggestionView[] = [];
   private readonly dismissed = new Map<string, RoutineSuggestionView>();
+  /** The routines to start from, in order. */
+  templates: RoutineTemplateView[] = [];
   readonly tasks = new Map<string, TaskView>();
   readonly todoItems = new Map<string, TaskTodoItemView[]>();
 
@@ -128,9 +127,11 @@ export class FakeTaskEngine {
     | "routine.delete"
     | "routine.restore"
     | "routine.suggestions"
+    | "routine.upcoming"
     | "routine.suggestion_add"
     | "routine.suggestion_dismiss"
     | "routine.suggestion_restore"
+    | "routine.templates"
     | "task.list"
     | "task.todos"
     | "task.continue"
@@ -265,6 +266,7 @@ export class FakeTaskEngine {
       answer({ accepted: this.routines.delete(routine_id) }),
     "routine.restore": (_params, { answer }) => answer({ accepted: false }),
     "routine.suggestions": (_params, { answer }) => answer({ suggestions: this.suggestions }),
+    "routine.upcoming": (_params, { answer }) => answer({ timezone: "UTC", days: [] }),
     "routine.suggestion_add": ({ suggestion_id }, { answer, refuse }) => {
       const offer = this.suggestions.find((s) => s.id === suggestion_id);
       if (!offer) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Not suggested" });
@@ -296,6 +298,7 @@ export class FakeTaskEngine {
       this.dismissed.delete(suggestion_id);
       answer({ accepted: true });
     },
+    "routine.templates": (_params, { answer }) => answer({ templates: this.templates }),
     "task.list": ({ session_id, latest, hand_overs, task_id }, { answer }) =>
       answer({
         tasks: listTasks(this.tasks, {
@@ -337,8 +340,6 @@ export class FakeTaskEngine {
     },
   };
 
-  /** The card as the engine reads it: its reviews as they stand now, and needing the rep while
-   * any of them waits for a yes. */
   private asListed(card: ExecutionCard): ExecutionCard {
     const reviews = card.reviews?.map((review) => this.approvals.get(review.id) ?? review);
     const waiting = reviews?.some((review) => review.status === "pending");

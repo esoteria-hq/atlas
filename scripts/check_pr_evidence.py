@@ -80,8 +80,6 @@ def reasoned(pattern: re.Pattern[str], body: str) -> bool:
 
 
 class _ImgSources(HTMLParser):
-    """The `src` of each <img> in a piece of HTML; a comment's content is never a tag."""
-
     def __init__(self) -> None:
         super().__init__()
         self.sources: list[str] = []
@@ -102,7 +100,6 @@ def _sources(token: Token) -> list[str]:
 
 
 def _published(source: str) -> str | None:
-    """The picture's `<commit>/<run id>/<file>` when it is one published into this repo."""
     url = urlsplit(source)
     found = PUBLISHED.fullmatch(normpath(url.path))
     ours = url.scheme == "https" and url.netloc.lower() == "github.com"
@@ -120,7 +117,6 @@ def _shown(piece: Token) -> str:
     if piece.type in ("html_inline", "html_block"):
         return COMMENT.sub("", piece.content)
     if piece.type == "image":
-        # Its link names the run it came from.
         return f"{piece.content} {piece.attrGet('src') or ''}"
     return piece.content
 

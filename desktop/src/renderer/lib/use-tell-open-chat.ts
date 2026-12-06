@@ -1,9 +1,8 @@
-// Main hears which chat the main window has open (`mainWindow.openChat`), so an error the desktop
-// logs joins that chat's Trace (main/beats.ts `beatErrors`); off a chat, none is.
+// Main hears which chat the main window has open, so an error the desktop logs joins that chat's
+// Trace.
 import type { ReadableAtom } from "nanostores";
 import { useEffect } from "react";
 
-/** Where the window is, as far as this needs: the screen and the record it is on. */
 interface Place {
   section: string;
   id: string | null;

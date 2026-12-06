@@ -44,8 +44,6 @@ WENT = {
 
 
 def _verb_of(yes: str) -> tuple[str, list[str]]:
-    """The yes's first word, lowercase, and the rest, the rest dropped after a yes of two verbs
-    ("Pay and start")."""
     first, *after = yes.split(" ")
     return first.lower(), [] if after[:1] == ["and"] else after
 

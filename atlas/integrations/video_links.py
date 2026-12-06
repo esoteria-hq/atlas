@@ -1,8 +1,7 @@
-"""A video link the user pasted, as the watchVideo Subagent takes it
-(.scratch/files-and-documents/issues/10-video-links.md): a public YouTube link goes to Gemini as the
-link itself; a link to a video file is downloaded within the attachment limit, from public https
-hosts only, every redirect too (`public_address.PublicOnly`); any other page (Loom, Vimeo) is the
-cloud computer's to open."""
+"""A video link the user pasted, as the watchVideo Subagent takes it: a public YouTube link goes to
+Gemini as the link itself; a link to a video file is downloaded within the attachment limit, from
+public https hosts only, every redirect too (`public_address.PublicOnly`); any other page (Loom,
+Vimeo) is the cloud computer's to open."""
 
 import mimetypes
 from typing import Literal

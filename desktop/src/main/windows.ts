@@ -1,10 +1,5 @@
-// The main window (old Atlas apps/desktop/src/main/app-window.ts): where the rep left it, else
-// 1280x800 centred, the traffic lights inside the page's top bar, paper behind the first frame.
-// Started at login it stays unshown until the user opens Atlas (tray, Dock, a second launch).
-// Closing it hides it, so Dictate keeps working; the tray brings it back, and its page's timers keep
-// running while hidden. Right click offers the edit and spelling items (`context-menu.ts`). Links in
-// it open in the user's browser, never in the window (`window-guards.ts`, as for every window). A
-// page whose process dies is reloaded (`renderer-recovery.ts`).
+// The main window (old Atlas apps/desktop/src/main/app-window.ts): where the user left it, else
+// 1280x800 centred. Closing it hides it, so Dictate keeps working.
 import type { NotificationTarget } from "../contract/generated";
 import { app, autoUpdater, BrowserWindow, type WebContents } from "electron";
 import { join } from "node:path";
@@ -24,11 +19,9 @@ import { answer, tell, type Told } from "./answer";
 let mainWindow: BrowserWindow | null = null;
 let quitting = false;
 let pendingPage: MainWindowPage | null = null;
-/** The chat open in the main window, as it last said (`mainWindow.openChat`). */
 let openChatSession: string | null = null;
 /** A window that stands in for the main window: the could-not-start window (startup-window.ts). */
 export interface StandIn {
-  /** Whether it stands in now. */
   showing(): boolean;
   bringForward(): void;
 }
@@ -54,7 +47,6 @@ export function standInForMainWindow(stand: StandIn): void {
   standIn = stand;
 }
 
-/** The window's least size: the shell's narrowest layout. */
 const LEAST = { width: 840, height: 560 };
 
 /** The main window, shown once its first frame is ready unless `shown` is false (Atlas started
@@ -69,7 +61,6 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
     minHeight: LEAST.height,
     show: false,
     title: "Atlas",
-    // The lights sit centred on the 56px top bar's row, beside the rail's brand.
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     trafficLightPosition: { x: 18, y: 21 },
     // Paper, so no dark frame shows before the renderer paints.
@@ -79,8 +70,8 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      // The page claims notifications on a timer; closed means hidden, and a throttled hidden
-      // page would hold a card that needs the rep back.
+      // The page claims notifications on a timer, and closed means hidden: throttled, it would hold
+      // them.
       backgroundThrottling: false,
     },
   });
@@ -96,7 +87,6 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
     event.preventDefault();
     hide(win);
   });
-  // The rail's brand moves aside for the traffic lights, which full screen takes away.
   win.on("enter-full-screen", () => tell(win.webContents, mainWindowEdge.part.onFullScreen, true));
   win.on("leave-full-screen", () => tell(win.webContents, mainWindowEdge.part.onFullScreen, false));
   // The page's own visibility stays `visible` without background throttling: main says it.
@@ -109,7 +99,6 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
     if (mainWindow === win) mainWindow = null;
   });
   serveContextMenu(win);
-  // Keys pressed inside a view's sealed frame: Escape twice comes out, Cmd+K is the window's.
   watchViewKeys(win, { palette: () => sendMenuCommand("search") });
   recoverRenderer(win.webContents, {
     ...recoveryOnThisComputer("Atlas's window", "Atlas's window keeps closing unexpectedly."),
@@ -125,8 +114,7 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
   return win;
 }
 
-/** A full-screen window has its own Space on a Mac, and hiding it there leaves a black Space
- * behind: leave full screen first (old Atlas apps/desktop/src/main/app-window.ts). */
+// A full-screen window has its own Space on a Mac, and hiding it there leaves a black Space behind.
 function hide(win: BrowserWindow): void {
   if (!win.isFullScreen()) {
     win.hide();
@@ -138,7 +126,6 @@ function hide(win: BrowserWindow): void {
   win.setFullScreen(false);
 }
 
-/** Whether `win` is on screen: shown, and not minimised. */
 export function isShown(win: BrowserWindow): boolean {
   return win.isVisible() && !win.isMinimized();
 }
@@ -165,7 +152,6 @@ export function mainWindowPage(): WebContents | null {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
 }
 
-/** Open the task conversation or its meeting page when the user taps its generic notification. */
 export function showTaskSession(target: NotificationTarget): void {
   showMainWindow();
   const win = mainWindow;
@@ -185,7 +171,6 @@ export function sendToMainWindow<F>(channel: Event<F>, ...value: Told<F>): void 
   else send();
 }
 
-/** Keep the last page request until the main renderer is ready to consume it. */
 export function showMainPage(page: MainWindowPage): void {
   pendingPage = page;
   showMainWindow();
@@ -200,13 +185,11 @@ export function takeMainNavigation(sender: WebContents): MainWindowPage | null {
   return page;
 }
 
-/** A menu bar command, for the main window brought forward (`menu.onCommand`). */
 export function sendMenuCommand(command: MenuCommand): void {
   showMainWindow();
   if (mainWindow) tell(mainWindow.webContents, menuEdge.part.onCommand, command);
 }
 
-/** Whether an IPC message came from the main window. */
 export function fromMainWindow(sender: WebContents): boolean {
   return sender === mainWindow?.webContents;
 }
@@ -218,7 +201,6 @@ export function showLostGrants(): void {
   if (mainWindow) tell(mainWindow.webContents, grantsEdge.part.onLost);
 }
 
-/** window.atlas.mainWindow (preload/edges/main-window.ts), as the window asking is now. */
 export function answerMainWindow(): void {
   answer(mainWindowEdge, {
     isFullScreen: (event) => BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false,

@@ -1,8 +1,5 @@
 """Forget everything over /ws and a card's worth research: the research read an email and was
-handed the user's memory, and quoted both in the benefit it found and the money it recorded.
-Afterwards no table holds those words, while the kept card's worth, its "How?" and the month's
-money read as before, and researching the card again from what is left counts nothing twice
-(.scratch/atlas-memory/issues/18-forget-everything-leaves-card-worth-research.md)."""
+handed the user's memory, and quoted both in the benefit it found and the money it recorded."""
 
 import time
 from contextlib import closing
@@ -25,7 +22,6 @@ from tests.fakes.google_data import Mail
 from tests.waits import HANG_GUARD
 
 ACCOUNT = "owner@cedar.test"
-# What the email the research read said, and a line of the user's memory it was handed.
 SIGNED = "Signed off by Wren Okafor at the Cedar dock"
 RECEIPT = (
     f"Order cedar-19 pays 1000 USD; direct costs 100 USD. Delivery A earned 400 USD. {SIGNED}."
@@ -34,8 +30,6 @@ PROFILE = "Runs the Cedar account from the Leeds office"
 
 
 def _assessment(source: str, *, remembered: bool) -> dict[str, Any]:
-    """The benefit found from the email the call `source` read: 900 USD to grow, 400 of it
-    earned, and, while the memory holds `PROFILE`, shown because of it."""
     return {
         "category": "grow",
         "reason": "The accepted delivery earns part of the additional fee.",
@@ -59,8 +53,6 @@ def _assessment(source: str, *, remembered: bool) -> dict[str, Any]:
 
 
 def _research(fake_openai: FakeOpenAI, source: str, *, remembered: bool = True) -> None:
-    """The worth research finds the email, reads it as the call `source` and assesses it
-    (`_assessment`)."""
     find = ToolCall("SearchEmailThreads", {"words": "cedar-19"}, call_id=f"find-{source}")
     fake_openai.reply(find, isolated=True, when=financial_call)
     fake_openai.reply(
@@ -83,7 +75,6 @@ def _holding() -> dict[str, dict[str, int]]:
 
 
 def _money(rpc: Rpc) -> dict[str, Any]:
-    """The month's money as Home shows it: In play, Realized and each benefit's figures."""
     summary = rpc.call("financial.summary")
     figures = ("category", "currency", "amount_cents", "aggregate_cents", "remaining_cents")
     return {
@@ -131,7 +122,7 @@ def test_forget_everything_leaves_no_word_worth_research_read_and_keeps_the_card
         database.commit()
     assert all(_holding().values()), _holding()
 
-    # The memory is gone, which checks no card's money again
+    # No card's money is checked again
     # (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md).
     rpc.call("rep.forget")
 
@@ -139,7 +130,6 @@ def test_forget_everything_leaves_no_word_worth_research_read_and_keeps_the_card
     after = rpc.call("execution.get", {"task_id": task})["card"]["financial"]
     assert (after["category"], after["amount_cents"], after["currency"]) == ("grow", 90000, "USD")
     assert after["remaining_cents"] == 50000
-    # "How?" still says how it was worked out and where its figure came from, without the words.
     explained = after["assessment"]
     label = quoted.removesuffix(": " + RECEIPT)
     assert ACCOUNT in label
@@ -151,8 +141,6 @@ def test_forget_everything_leaves_no_word_worth_research_read_and_keeps_the_card
     ]
     assert _money(rpc) == money
 
-    # Researched again from the email itself once a real change re-checks it (as an admitted
-    # change to the thread would), the money it already recorded counts once.
     _research(fake_openai, "order-again", remembered=False)
     with closing(connect()) as database:
         database.execute(

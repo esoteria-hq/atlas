@@ -1,8 +1,5 @@
 """Connection review, the reads an app's change notice wakes, and Atlas's own records feed durable
-direct Atlas observations. A reader runs when its app told Atlas of a change (`source_wakes`),
-when a read has more pages, once as the engine starts, and, for a Google reader whose notices
-went quiet for a quarter hour, and mail nothing tells Atlas about, every few minutes, anyway
-(`quiet_sources`); no other app is checked on a timer."""
+direct Atlas observations."""
 
 import asyncio
 import logging
@@ -60,19 +57,16 @@ from atlas.store.db import transaction
 
 logger = logging.getLogger(__name__)
 
-# Seconds between passes of reading the apps' changes and of admitting what was read; tests shorten
-# it, so a change they make doesn't wait out a pass of each before its Wake-up.
+# Seconds between passes of reading the apps' changes and of admitting what was read.
 LOOK_EVERY = 0.5
 
-# Seconds one source step may take before it is cut off (`_isolated`); tests shorten it.
+# Seconds one source step may take before it is cut off (`_isolated`).
 STEP_WITHIN = 30.0
 _CUT_OFF = "This source took too long to answer; Atlas will retry."
-# Cut off again with no check finishing or reading on between: the step is stuck.
 _STUCK = "This source keeps taking too long to answer; Atlas will retry."
 
 
 async def _atlas_records(reach: Reach) -> None:
-    """Atlas's own campaign and purchase receipts, read from the profile, never from the app."""
     declared_lifecycle.collect(reach)
 
 
@@ -96,13 +90,8 @@ async def watch(
     side: SideModel | None = None,
     decider: Decider | None = None,
 ) -> None:
-    """Production and admission run independently; one unavailable source cannot stop delivery.
-    Admission checks an email or Slack routine's filters (`routine_filters`, with `side`) before
-    handing it a message.
-    Beside them, each connection Atlas can't use is one Stuck card (`stuck_connections`), and,
-    once as the engine starts, every connected app that tells Atlas of a change is set up and each
-    of its sources read once from where it stopped (`source_catch_up`). Each of those loops runs
-    under `loops`' supervision, saying when it finishes a pass, for as long as this runs."""
+    """Production and admission run independently; one unavailable source cannot stop delivery. Each
+    loop runs under `loops`' supervision for as long as this runs."""
     if discover_mail:
         from atlas.api.first_discovery import initialize
 
@@ -120,7 +109,7 @@ async def watch(
     try:
         if instant:
             await instant.install_all()
-        await asyncio.Event().wait()  # until the engine stops
+        await asyncio.Event().wait()
     finally:
         for running in watching:
             running.cancel()
@@ -203,7 +192,6 @@ async def _isolated(
     key: str,
     run: Callable[[], Awaitable[None]],
 ) -> bool:
-    """One bounded step; its failure is kept on `key` (backed off) and never stops the others."""
     try:
         async with asyncio.timeout(STEP_WITHIN):
             await run()
@@ -211,8 +199,6 @@ async def _isolated(
     except TimeoutError:
         held = source_positions.find(using.database, account.id, key)
         was = held.problem if held else None
-        # Once is a slow app; cut off again with no check finishing or reading on between, it is
-        # stuck, said once at ERROR: a step retried while its wake is due mustn't flood the logs.
         level = {_CUT_OFF: logging.ERROR, _STUCK: logging.DEBUG}.get(was or "", logging.WARNING)
         words = _CUT_OFF if level == logging.WARNING else _STUCK
         logger.log(
@@ -274,8 +260,6 @@ async def _admit(
 def _admit_one(
     agent: Agent, using: Using, devices: Devices | None, observation: observations.Observation
 ) -> None:
-    """Start the run a pending observation wakes, cancel it when what it was about is gone or no
-    longer allowed, or keep it waiting while the Mac it needs is offline."""
     if observation.source in device_event_context.SOURCES.values():
         if not device_event_context.current(using.database, observation):
             observations.cancel(
@@ -344,15 +328,11 @@ def _admit_one(
 
 
 def _ambient(using: Using, observation: observations.Observation) -> bool:
-    """Whether the change is ambient work's, no routine owning it: a routine's changes join its
-    own runs, so only a Wake-up's Slack event the startup catch-up already read starts none."""
     receipt = observations.receipt_id(using.database, observation)
     return receipt is not None and not event_ownership.owners(using.database, receipt)
 
 
 async def _bootstrap(using: Using, reach: Reach, discover_mail: bool = False) -> None:
-    """A connection's first review, once per account and grants: adding a removed account again
-    reads only the mail since its coverage last caught up instead of reviewing it again."""
     account, database, now = reach.connection, using.database, using.clock().timestamp()
     grants = observations.grants_of(account)
     previous = database.execute(
@@ -454,22 +434,16 @@ async def _mail(using: Using, reach: Reach) -> None:
     read_any = False
     for header in headers:
         if header.provider_id in echoes:
-            # Atlas's own send is a fact; anything else, Promotions too, is the Decision model's.
             passed.append(_passed_over_mail(reach, header, "echo"))
             continue
         if _kept(reach, header):
             continue
         # real clock: a check's time limit on one page
         if read_any and time.monotonic() > deadline:
-            # Each email read is kept as it is read and the wake stays due, so the next check
-            # reads on from here instead of starting the page over. Reading moved on, so an
-            # earlier cut-off no longer stands, as a Graph pass that keeps its place clears it.
             source_positions.read_on(database, reach.connection.id, "mail", (_CUT_OFF, _STUCK))
             return
         if not source_authority.permits(reach):
             return
-        # A failure to read fails the whole check, which retries; only an email whose record
-        # can't be kept, the same on every try, is set aside so the mail after it still comes.
         current = await mail.read_thread(reach, header.thread_id)
         read_any = True
         if not source_authority.permits(reach):
@@ -506,8 +480,6 @@ async def _mail(using: Using, reach: Reach) -> None:
 
 
 def _kept(reach: Reach, header: MailHeaders) -> bool:
-    """Whether the email is already kept as observed, by an earlier check of this page that ran
-    out of time or any read before: reading it again would change nothing."""
     key = observations.Observation(
         "mail.changed", reach.connection.id, header.provider_id, header.provider_id, 0.0, {}
     )
@@ -535,7 +507,6 @@ def _mail_observation(
                 current, account=reach.account, zone=config.rep_timezone(), now=reach.using.clock()
             ),
             "message": asdict(header),
-            # Mail the user sent themselves wakes no run counted as woken from outside.
             "from_user": header.sender is not None
             and header.sender.address.lower() == reach.account.lower(),
         },
@@ -545,7 +516,6 @@ def _mail_observation(
 def _waiting_for_accounts(
     using: Using, accounts: list[connections.Connection], eligible: list[str]
 ) -> None:
-    """Observations of an account that can't be admitted now say why, once."""
     now = using.clock().timestamp()
     for account in accounts:
         if account.id in eligible:

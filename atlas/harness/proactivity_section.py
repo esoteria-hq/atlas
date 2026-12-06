@@ -1,16 +1,8 @@
-"""The chat's Proactivity section (`chat_sections` holds the rest of its words). The user's chat
-reads it whole; a run nobody watches that reads the chat's prompt (a Wake-up, a routine's run, a
-brief, an Open item's check) reads it without what only the user's chat is told: it alone is
-come back to (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+"""The chat's Proactivity section (`chat_sections` holds the rest of its words)
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from atlas.harness.prompt_sentences import STANDING_JOB_BEYOND_EACH_REQUEST
 
-# Atlas's standing job from its main instructions ("Acting before you're asked") in four beats:
-# notice (its list of what to look for), thoughtful follow-through (the extra step when it
-# fits, not every turn), Atlas's own records kept without asking with "never promise a
-# follow-up that nothing will deliver", then the bar for what is said after the answer;
-# "you may not have the full picture" and Atlas's dismissal rules; one worked example; then the
-# preference lines as they were.
 _PROACTIVITY_TO_RECORDS = (
     "## Proactivity\n"
     f"{STANDING_JOB_BEYOND_EACH_REQUEST} Work fully in private; interrupt sparingly.\n"
@@ -87,9 +79,6 @@ _PROACTIVITY_AFTER_RECORDS = (
 )
 
 
-# What Atlas noticed from what the user did (LESSONS.md), which only the chat reads and changes,
-# with UpdateLessons; the user's own word always goes to Preferences
-# (.scratch/proactivity-lessons/spec.md, How Atlas reads the lessons).
 _LESSONS = (
     "\nWhen the user asks what you've learned about what to bring them, read them with "
     "UpdateLessons. When they say something that contradicts a lesson, save their word to "

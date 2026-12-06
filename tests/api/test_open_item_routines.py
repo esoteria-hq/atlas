@@ -1,4 +1,4 @@
-"""Closing an Open item stops the routines Atlas made for it, never the rep's own."""
+"""Closing an Open item stops the routines Atlas made for it, never the user's own."""
 
 import json
 import time
@@ -30,8 +30,6 @@ def trip(clock: MovableClock) -> dict[str, Any]:
 
 
 def flight_follow_up(clock: MovableClock, **more: object) -> dict[str, Any]:
-    """Atlas's checks of the flight (the `routine` tool's goal), from the user's chat or its own
-    runs."""
     return {
         "name": "Austin flight checks",
         "prompt": "Check the Thursday flight to Austin for delays or gate changes.\n"

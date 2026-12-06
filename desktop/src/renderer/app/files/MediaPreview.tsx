@@ -1,7 +1,4 @@
-// Retained image/video bytes, and a recording the rep sent, preview locally and are released when
-// the view closes; a picture in an answer reads its bytes the same way, and a HEIC or TIFF the
-// engine's drawing of it (`OpenFile.preparedPicture`). A picture shown here fits and, pressed,
-// opens large in the picture viewer (PictureViewer.tsx).
+// Retained image, video and audio bytes, previewed locally and released when the view closes.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { type OpenFile, PREVIEW_READ } from "../../api/files";
@@ -18,7 +15,6 @@ export function MediaPreview({ file }: { file: OpenFile }) {
   const type = file.mediaType ?? GUESSED_TYPE[file.kind] ?? "video/mp4";
   const sources = useSources();
   const { read, attach } = useLocalSource(file.id, type, file.preparedPicture);
-  // A picture fits where it is shown until the rep presses it, which opens it large.
   const [viewing, setViewing] = useState(false);
   if (read.isError) return <p role="alert">Preview unavailable. Download the original file.</p>;
   if (!read.data) return <p role="status">Opening the preview</p>;
@@ -58,14 +54,11 @@ export function MediaPreview({ file }: { file: OpenFile }) {
   );
 }
 
-/** Reads a retained file's bytes, or with `prepared` the engine's drawing of a picture the pane
- * can't draw from them (`filePicture`); `attach` puts them on the element it is given as a local
- * URL, released when that element goes. */
+/** A retained file's bytes; `attach` puts them on an element as a local URL, freed when it goes. */
 export function useLocalSource(id: string, mediaType: string, prepared = false) {
   const sources = useSources();
   const read = useQuery({
     queryKey: [prepared ? "file-picture" : "file-bytes", id],
-    // The file's own bytes carry no media type of their own: they show as `mediaType`.
     queryFn: async (): Promise<{ bytes: Uint8Array; mediaType?: string }> =>
       prepared && sources.filePicture
         ? sources.filePicture(id)

@@ -149,8 +149,6 @@ def publish_connection(args: JsonObject, context: ToolContext) -> tuple[dict[str
 
 
 def _checkout(args: JsonObject, context: ToolContext) -> tuple[dict[str, object], Reach]:
-    """The checkout the call names and the account it was cloned through. Raises ValueError,
-    KeyError or NotConnected."""
     receipt = _record(context, text(args, "checkout_id") or "")
     if context.action_connection_id not in (None, str(receipt["connection_id"])):
         raise ValueError("The checkout's selected account changed. Prepare the action again.")
@@ -166,8 +164,6 @@ async def _found_checkout(args: JsonObject, context: ToolContext) -> Found[dict[
     return Found([line], receipt)
 
 
-# The checkout a publish sends and the account it was cloned through, found once: its level
-# applies there, and it publishes there.
 CHECKOUT = Target(
     _found_checkout,
     lambda error: str(error) if isinstance(error, (ValueError, KeyError, NotConnected)) else None,
@@ -251,7 +247,6 @@ async def reconcile(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error), uncertain=True)
 
 
-# Every GitHub tool's checkout argument.
 _CHECKOUT: JsonObject = {
     "type": "string",
     "description": "Required: the checkout's id, from CloneGitHubRepository or"
@@ -312,12 +307,10 @@ register(
     effects=Effects(scope_checked=True),
     row=("Check out code", "changes"),
 )
-# The files a push changes, when GitHub's listing of the branch was cut short.
 UNLISTED = "unlisted"
 
 
 def _files(files: object) -> str | None:
-    """Each file the push changes, by path, and how."""
     if files == UNLISTED:
         return "GitHub didn't list every file, so Atlas can't say which change."
     if not isinstance(files, list):
@@ -327,8 +320,6 @@ def _files(files: object) -> str | None:
 
 
 def _publish_card(call: Call) -> ActionCard:
-    """A push to the task's own branch, opening or updating its pull request when it has a title;
-    what it changes, never the files' content."""
     pulls = bool(call.arguments.get("title"))
     return ActionCard(
         "GitHub",

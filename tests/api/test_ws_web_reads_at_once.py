@@ -1,6 +1,4 @@
-"""Pages WebFetch reads in one step through Atlas's Chrome: the step's web reads run at the same
-time (`tool_batches.TOGETHER`), the browser reads only the page in its tab in front, and a page
-takes a moment to load, yet each address comes back with its own page."""
+"""Pages WebFetch reads in one step through Atlas's Chrome."""
 
 import asyncio
 
@@ -22,9 +20,6 @@ TITLES = {
 
 
 class PagesThatLoad(FakeCloudComputer):
-    """Atlas's Chrome as it is: opening a page puts it in the tab in front at once, then loads
-    for a moment, and reading answers whatever page is in front."""
-
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         response = await super().handle_async_request(request)
         if request.url.path == "/browser/navigate":

@@ -1,6 +1,4 @@
-"""Deal pages and Topic pages over /ws as the app reads them: each on a list of its own beside
-People and Companies, a deal page read with its stage, amount and close from its company's entry
-(their one home), and a topic page with its people and companies
+"""Deal pages and Topic pages over /ws as the app reads them
 (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
 from typing import Any
@@ -114,7 +112,14 @@ def test_deals_and_topics_each_have_a_list_of_their_own(rpc: Rpc) -> None:
     )
     assert (deal["company"], deal["company_name"]) == ("companies/northwind.md", "Northwind")
     assert deal["deal"] == _deal()
-    assert deal["open_deal"] == {"amount": 30000.0, "currency": "USD"}
+    assert deal["open_deal"] == {
+        "name": "Northwind pilot",
+        "amount": 30000.0,
+        "currency": "USD",
+        "stage": "negotiating",
+        "close": "2026-12-15",
+        "last_touch": None,
+    }
     assert (deal["shown_on"], deal["tab"]) == (["deals"], None)
     assert (topic["path"], topic["kind"], topic["shown_on"]) == (
         "topics/series-a-fundraise.md",

@@ -1,12 +1,10 @@
-"""The money line and Routines' worth on a profile of many shown money findings: a finding's
-money or words changing names both pages within a look or two, and nothing changing names
-nothing, however many times their words were said before (ESO-185: looking at them every second
-on 379 findings kept a core busy)."""
+"""The money line and Routines' worth on a profile of many shown money findings."""
 
 from contextlib import closing
 
 import pytest
 
+from atlas.store import chat_areas
 from atlas.store.db import connect, transaction
 from tests.api.document_records import routine, run_of
 from tests.api.money_findings import assessment, money_findings
@@ -21,7 +19,6 @@ FINDINGS = 30
 
 @pytest.fixture
 def findings(clock: MovableClock) -> list[str]:
-    """The shown findings' benefits, two in three found by a routine's runs."""
     renewals = routine("Renewals", clock.now)
     runs = [run_of(renewals, clock.now).id for _ in range(FINDINGS)]
     with closing(connect()) as database:
@@ -29,7 +26,6 @@ def findings(clock: MovableClock) -> list[str]:
 
 
 def both_named(rpc: Rpc) -> bool:
-    """Whether pages.changed has named both money and routines since last asked, waiting."""
     named: set[str] = set()
 
     def both() -> bool:
@@ -59,6 +55,25 @@ def test_a_findings_money_changing_names_money_and_routines(rpc: Rpc, findings: 
     assert both_named(rpc)
 
 
+def test_atlas_placing_a_chat_whose_money_is_counted_names_money(
+    rpc: Rpc, findings: list[str]
+) -> None:
+    assert rpc.call("financial.summary", {"area": "sales"})["in_play"] == []
+    rpc.event()
+    settled(rpc)
+
+    with closing(connect()) as database:
+        [session] = database.execute(
+            "SELECT t.session_id FROM financial_cards f JOIN tasks t"
+            " ON f.card_key = 'execution:' || t.id WHERE f.outcome_id = ?",
+            (findings[1],),
+        ).fetchone()
+        chat_areas.place(database, session, "sales")
+
+    assert rpc.call("financial.summary", {"area": "sales"})["in_play"] != []
+    assert until(lambda: "money" in pages_told(rpc)()), "the area's money moved unannounced"
+
+
 def test_a_findings_goal_reworded_names_money_and_routines(rpc: Rpc, findings: list[str]) -> None:
     rpc.event()
     settled(rpc)
@@ -80,8 +95,6 @@ def test_a_findings_goal_reworded_names_money_and_routines(rpc: Rpc, findings: l
 def test_a_routines_worth_adds_what_its_findings_still_have_in_play(
     rpc: Rpc, findings: list[str]
 ) -> None:
-    # Two in three findings are the routine's; a third of all had half their money secured. Each
-    # book's goals are said in its benefits' order (outcome-0, outcome-12, ...).
     routine_found = [n for n in range(FINDINGS) if n % 3 != 2]
     dollars = {n: (n % 40 + 5) * 1_000 for n in routine_found}
     in_play = sum(

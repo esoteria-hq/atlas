@@ -1,8 +1,5 @@
 """A saved routine's run is under the one-run-per-deal rule for what it acts on
-(docs/adr/2026-11-15-one-run-per-open-item.md): its reply on a thread a Wake-up is working waits
-for that Wake-up, and a Wake-up for a thread the routine's run acted on waits for that run. What
-it only reads holds nothing, so a report that reads every Open item never stops Atlas's own work,
-and the user's chat still never waits (`test_one_run_per_open_item`)."""
+(docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 from typing import Any

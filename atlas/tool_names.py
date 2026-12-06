@@ -1,5 +1,5 @@
 """The one map of old tool names: each name a tool had before it took
-its present format, with the name it has now (.scratch/atlas-harness-v2/spec.md, Old tool names).
+its present format, with the name it has now.
 
 Everything that can hand the engine a tool name the code no longer uses resolves it here: a stored
 session's pinned tools, the model's call (direct or through `CallDynamicTool`), a skill's
@@ -89,7 +89,6 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "rolodex_note": "LeaveRolodexNote",
     "rolodex_note_settle": "SettleRolodexNote",
     "rolodex_upload_read": "ReadRolodexUpload",
-    # The apps' tools.
     "google_api_search": "SearchGoogleMethods",
     "google_api_call": "RunGoogleMethod",
     "microsoft_api_search": "SearchMicrosoftMethods",
@@ -339,20 +338,20 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "file_read": "ReadConnectedFile",
     "mac_documents_changed": "ListChangedComputerDocuments",
     # The userComputerUse Subagent's tools, which drive an app on the user's own computer.
-    "mac_app_list": "ListMacApps",
-    "mac_app_resolve": "FindMacApp",
-    "mac_app_permissions": "CheckMacAppPermissions",
-    "mac_app_state": "ReadMacAppState",
-    "mac_app_screenshot": "LookAtMacApp",
-    "mac_app_click": "ClickInMacApp",
-    "mac_app_drag": "DragInMacApp",
-    "mac_app_move": "HoverInMacApp",
-    "mac_app_scroll": "ScrollInMacApp",
-    "mac_app_key": "PressKeyInMacApp",
-    "mac_app_type": "TypeInMacApp",
-    "mac_app_set_value": "SetMacAppValue",
-    "mac_app_action": "PerformMacAppAction",
-    "mac_app_wait": "WaitForMacApp",
+    "mac_app_list": "ListComputerApps",
+    "mac_app_resolve": "FindComputerApp",
+    "mac_app_permissions": "CheckComputerAppPermissions",
+    "mac_app_state": "ReadComputerAppState",
+    "mac_app_screenshot": "LookAtComputerApp",
+    "mac_app_click": "ClickInComputerApp",
+    "mac_app_drag": "DragInComputerApp",
+    "mac_app_move": "HoverInComputerApp",
+    "mac_app_scroll": "ScrollInComputerApp",
+    "mac_app_key": "PressKeyInComputerApp",
+    "mac_app_type": "TypeInComputerApp",
+    "mac_app_set_value": "SetComputerAppValue",
+    "mac_app_action": "PerformComputerAppAction",
+    "mac_app_wait": "WaitForComputerApp",
     # A call of it goes by `current_tool_call` (`SPLIT_COPY`).
     "copy_to_cloud_computer": "CopyToCloudComputer",
     # The Files tools before they served a computer that is no Mac.
@@ -363,6 +362,21 @@ OLD_TOOL_NAMES: Mapping[str, str] = {
     "RunMacCommand": "RunComputerCommand",
     "CheckMacCommand": "CheckComputerCommand",
     "StopMacCommand": "StopComputerCommand",
+    # The Apps tools before they drove an app on a Windows PC too.
+    "ListMacApps": "ListComputerApps",
+    "FindMacApp": "FindComputerApp",
+    "CheckMacAppPermissions": "CheckComputerAppPermissions",
+    "ReadMacAppState": "ReadComputerAppState",
+    "LookAtMacApp": "LookAtComputerApp",
+    "ClickInMacApp": "ClickInComputerApp",
+    "DragInMacApp": "DragInComputerApp",
+    "HoverInMacApp": "HoverInComputerApp",
+    "ScrollInMacApp": "ScrollInComputerApp",
+    "PressKeyInMacApp": "PressKeyInComputerApp",
+    "TypeInMacApp": "TypeInComputerApp",
+    "SetMacAppValue": "SetComputerAppValue",
+    "PerformMacAppAction": "PerformComputerAppAction",
+    "WaitForMacApp": "WaitForComputerApp",
 }
 
 # The namespace each tool was in before it moved, which a call through CallDynamicTool may still
@@ -376,6 +390,20 @@ OLD_NAMESPACES: Mapping[str, str] = {
     "RunComputerCommand": "mac",
     "CheckComputerCommand": "mac",
     "StopComputerCommand": "mac",
+    "ListComputerApps": "mac",
+    "FindComputerApp": "mac",
+    "CheckComputerAppPermissions": "mac",
+    "ReadComputerAppState": "mac",
+    "LookAtComputerApp": "mac",
+    "ClickInComputerApp": "mac",
+    "DragInComputerApp": "mac",
+    "HoverInComputerApp": "mac",
+    "ScrollInComputerApp": "mac",
+    "PressKeyInComputerApp": "mac",
+    "TypeInComputerApp": "mac",
+    "SetComputerAppValue": "mac",
+    "PerformComputerAppAction": "mac",
+    "WaitForComputerApp": "mac",
 }
 
 # The tools that name one of the user's computers by `machineId` (from ListMachines), which they
@@ -459,10 +487,8 @@ SPLIT_SENDS: Mapping[str, str] = {
     "imessage_send": "imessage",
 }
 _SEND_NOW = "send_now"
-# The old copy onto the cloud computer, which took any file Atlas reaches, became two: a file in a
-# connected drive, email or Slack (`file_id`, `message_id`) is DownloadFile's, and any other (a
-# file the user sent, one Atlas made, one already on the cloud computer) CopyToCloudComputer's,
-# named whole by its `from`. Its name alone is CopyToCloudComputer's.
+# The old copy onto the cloud computer became two: a file in a connected drive, email or Slack is
+# DownloadFile's, any other CopyToCloudComputer's; its name alone is CopyToCloudComputer's.
 SPLIT_COPY = "copy_to_cloud_computer"
 _DOWNLOADED = ("file_id", "message_id")
 
@@ -483,7 +509,6 @@ def current_names(names: Iterable[str]) -> frozenset[str]:
 
 
 def _split_into(name: str) -> tuple[str, ...]:
-    """The tool besides `current_name` that a call of the old `name` may go to now."""
     if name in SPLIT_SENDS:
         return (DRAFT_EXTERNAL_MESSAGE,)
     return ("DownloadFile",) if name == SPLIT_COPY else ()
@@ -511,8 +536,6 @@ def current_arguments(name: str, arguments: Mapping[str, Any]) -> dict[str, Any]
 
 
 def _names_a_machine(value: object) -> bool:
-    """Whether a `machineId` names a computer, as the tools read it (`arguments.text`): text that
-    isn't blank. Anything else would take the call to the cloud computer."""
     return isinstance(value, str) and bool(value.strip())
 
 
@@ -540,9 +563,6 @@ def current_tool_call(name: str, arguments: Mapping[str, Any]) -> tuple[str, dic
 
 
 def _as_a_widget(arguments: Mapping[str, Any]) -> dict[str, Any]:
-    """An old question call's arguments as a SendToUser widget's: its one question's words and
-    options (a destructive one styled danger). Several questions, or none with options, stay as
-    they were asked, which SendToUser refuses."""
     asked = arguments.get("questions")
     listed = cast(list[object], asked) if isinstance(asked, list) else []
     question = (

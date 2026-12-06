@@ -1,11 +1,6 @@
-"""Every task the engine starts and nobody awaits has one owner: a long-lived loop runs under
-`BackgroundLoops.start`, and a one-off task under `OneOffTasks.spawn`, so Forget everything's pause
-and the engine's stop reach each one. This fails a call in `atlas/` that starts a task any other
-way (`asyncio.create_task`, `loop.create_task`, `asyncio.ensure_future`,
-`asyncio.run_coroutine_threadsafe`, a `TaskGroup`), unless `EXCEPTIONS` lists the function it is
-in, with how many tasks it starts and why it needs no owner, so a further start in it fails too;
-an import that renames one of these, which would hide each call; and an exception whose call is
-gone (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
+"""Every task the engine starts and nobody awaits has one owner (`BackgroundLoops.start`,
+`OneOffTasks.spawn`); this fails a call in `atlas/` that starts a task any other way unless
+`EXCEPTIONS` lists its function (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 from __future__ import annotations
 
@@ -17,7 +12,6 @@ ROOT = Path(__file__).resolve().parent.parent
 ENGINE = "atlas"
 STARTS = {"create_task", "ensure_future", "run_coroutine_threadsafe", "TaskGroup"}
 
-# The owners themselves.
 OWNERS = {
     "atlas/api/background_loops.py": "the loops' supervisor",
     "atlas/one_off_tasks.py": "the one-off tasks' owner",
@@ -43,8 +37,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/proactive/worker.py", "Worker._run_held"): (2, _AWAITED),
     # Each cadence's page looks, a task group the page-change Loop concern awaits.
     ("atlas/api/page_changes.py", "PageChanges.follow"): (2, _AWAITED),
-    # Awaited, shielded, by every run that needs it, so a second run joins it rather than
-    # starting it twice; Forget everything stops the runs.
+    # Awaited, shielded, by every run that needs it; Forget everything stops the runs.
     ("atlas/tools/moving_in.py", "move_in_once"): (
         1,
         "a move into the cloud computer the runs share",
@@ -62,9 +55,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "the reader of one speech stream",
     ),
-    # A keyed request's own work, awaited (shielded) by the request and any repeat of its key so
-    # it ends even when the socket that asked closes; it waits for Forget everything before it
-    # begins (`RequestsGoing.forgetting`).
+    # A keyed request's own work, awaited (shielded) by the request and any repeat of its key.
     ("atlas/api/request_keys.py", "RequestsGoing.start"): (1, "a keyed request's work"),
     # A chat's run forwarded to its clients; the session that holds it stops it.
     ("atlas/api/live_sessions.py", "LiveSession.start_run"): (1, "the run its session forwards"),
@@ -81,8 +72,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/tools/cloud_computer.py", "_let_go_if_parked"): (1, "a parked page let go after Stop"),
     # Started from a worker thread; Forget everything stops it itself (`YourVoice.aclose`).
     ("atlas/your_voice/learn.py", "YourVoice._start"): (1, "Your voice's learning"),
-    # The machine broker's socket, a root process of its own: a request's answer, awaited by its
-    # connection, and the read that hears its asker hang up, awaited beside it.
+    # The machine broker's socket: a request's answer and the read that hears its asker hang up.
     ("atlas/machines/socket.py", "serve_broker.<locals>.serve"): (1, _AWAITED),
     ("atlas/machines/socket.py", "_answered_first"): (1, _AWAITED),
 }

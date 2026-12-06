@@ -1,9 +1,7 @@
 """The cloud computer's lifecycle as the user sees it, and who holds its mouse and keyboard,
-declared once: the machine broker answers in these stages, the engine keeps the last one it heard
-and stamps it on every `computer.update` to every session it told before, and the wire contract
-names the same set
-(.scratch/state-machines/issues/14-cloud-computer-state.md); and what the engine answers a presence
-report, what it did and why (issue 19)."""
+declared once: the machine broker answers in these stages, the engine stamps the last one on every
+`computer.update`, and the wire contract names the same set; and what the engine answers a presence
+report."""
 
 from dataclasses import dataclass
 from typing import Literal, get_args

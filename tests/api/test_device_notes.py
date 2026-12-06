@@ -1,5 +1,5 @@
-"""Chat reads Apple Notes through the rep's Mac: MacReadNotes's search and read ask the Mac on the
-device line at the moment they run, and say plainly when no Mac can answer."""
+"""Chat reads Apple Notes through the user's Mac: MacReadNotes's search and read ask the Mac on
+the device line at the moment they run, and say plainly when no Mac can answer."""
 
 from typing import Any
 
@@ -10,8 +10,7 @@ from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -64,7 +63,6 @@ def test_notes_read_gives_the_model_a_whole_note_cut_to_a_fixed_size(
 def test_a_call_by_an_old_notes_tools_name_does_what_that_tool_did(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # notes_search only searched: a note's id given beside its words doesn't make it a read.
     with mac_on_the_line(client, "apple_notes") as mac:
         start_run(fake_openai, rpc, "notes_search", {"query": "Acme", "note_id": ACME_NOTE["id"]})
         ask = mac.next_ask()
@@ -135,7 +133,6 @@ def test_the_macs_refusal_reaches_the_model_with_its_code(
 ) -> None:
     with mac_on_the_line(client, "apple_notes") as mac:
         start_run(fake_openai, rpc, "MacReadNotes", {"query": "Acme"})
-        # One for a permission waits for the user instead (`test_mac_permission_waits.py`).
         mac.refuse(mac.next_ask(), "locked", "That note is locked with a password.")
         rpc.events_until_complete()
 

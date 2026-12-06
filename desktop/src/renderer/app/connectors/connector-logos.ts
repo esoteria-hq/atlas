@@ -1,13 +1,8 @@
-// Vendor logos (old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsLogos.ts; old Atlas
-// ADR-2001): each vendor's mark from the `simple-icons` set (CC0 paths, 24 x 24), inlined so the app
-// carries no runtime dependency. They are drawn in ink (brand v5), so no brand's colour is kept.
-// Slack, LinkedIn, Microsoft, Canva, Salesforce, Twilio and Dataverse come from simple-icons 11.x
-// (later releases dropped them); the rest from 16.x. A vendor is listed only where simple-icons'
-// mark is that company's, not a namesake's (its Fathom is Fathom Analytics, its Kit is kit.co, its
-// Dash a coin), and is a mark, not a word too small to read on a tile (Typeform's, Cisco's). A
-// vendor not listed wears the plug until its official mark is supplied. Paths are data:
-// regenerate, never hand-edit.
-/** A vendor's mark: its path on a 24 x 24 box. */
+// Vendor logos: each vendor's mark from the `simple-icons` set (CC0 paths, 24 x 24), inlined.
+// Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsLogos.ts. Slack, LinkedIn,
+// Microsoft, Canva, Salesforce, Twilio and Dataverse come from simple-icons 11.x; the rest from
+// 16.x.
+// Later simple-icons dropped those; a namesake's mark (its Fathom, Kit, Dash) is never listed.
 export interface Logo {
   d: string;
 }
@@ -294,9 +289,6 @@ const LOGOS = {
   },
 } as const satisfies Record<string, Logo>;
 
-/** The vendor a catalog id is a product of, where the two differ: an engine connector for one of a
- * vendor's products (`zoho_crm`), a hosted app under its service's id (`grafana-cloud-mcp`), a
- * public source under its owner's mark. */
 const VENDOR_OF: Readonly<Record<string, keyof typeof LOGOS>> = {
   whatsapp_business: "whatsapp",
   zoho_crm: "zoho",
@@ -315,8 +307,6 @@ const VENDOR_OF: Readonly<Record<string, keyof typeof LOGOS>> = {
   public_feeds: "rss",
 };
 
-/** The logo an app wears, by its catalog id (a connector's, a hosted app's service, an app on this
- * Mac); none where its vendor's mark isn't in hand. */
 export function logoOf(id: string): Logo | undefined {
   const marks: Readonly<Record<string, Logo>> = LOGOS;
   return marks[VENDOR_OF[id] ?? id];

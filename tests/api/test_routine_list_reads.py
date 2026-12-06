@@ -1,7 +1,5 @@
 """Reading the Routines page (routine.list, which the desktop reads as it connects and the page
-changes read every few seconds) works out the month's money once, however many routines it shows
-(live 2026-11-18: a test profile worked it all out again for each routine, and its engine froze
-about three minutes at a time, every time the desktop connected)."""
+changes read every few seconds) works out the month's money once, however many routines it shows."""
 
 import json
 from collections.abc import Callable
@@ -35,7 +33,6 @@ def a_routine(name: str) -> None:
 
 
 def counted(monkeypatch: pytest.MonkeyPatch, in_request: ContextVar[bool]) -> list[int]:
-    """Workings-out of the month's money in this request; the page changes keep their own."""
     calls = [0]
     real: Callable[..., Any] = routine_money.of_month
 

@@ -53,10 +53,8 @@ export function createTray(ports: TrayPorts): Tray {
   const icon = nativeImage.createFromPath(
     join(__dirname, "..", "..", "resources", mac ? "trayIcon.png" : "trayIconWin.png"),
   );
-  if (mac) icon.setTemplateImage(true);
   const tray = new Tray(icon);
-  // An icon that didn't load draws an empty item nobody can find (0.1.2 shipped without the file):
-  // the name stands in for it.
+  // An icon that didn't load draws an empty item nobody can find: the name stands in for it.
   if (icon.isEmpty()) tray.setTitle("Atlas");
   tray.setToolTip("Atlas");
   // Linux's tray (StatusNotifierItem) reports no click and can't pop a menu up: it opens the menu
@@ -125,7 +123,6 @@ export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstruc
     keys.dictate !== "fn"
       ? systemAccelerator({ chord: keys.dictate, platform: process.platform })
       : null;
-  // A key another app holds never reaches Atlas, so the menu names none for it.
   const dictateHeld = health.taken.includes("dictate");
   const composeChord = health.taken.includes("compose")
     ? null

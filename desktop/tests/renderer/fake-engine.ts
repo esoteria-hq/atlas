@@ -19,7 +19,6 @@ import {
   type RepView,
   type RoutineView,
   type TaskNotification,
-  type WorthTallyResult,
   type CanvasRefreshResult,
   type DocView,
   type CanvasView,
@@ -28,7 +27,7 @@ import {
   type StartersTodayResult,
 } from "../../src/contract/generated";
 import type { Exchange, Handler } from "./fake-approval-cards-engine";
-import { FakeStacklessEngine } from "./fake-stackless-engine";
+import { FakeWorkEngine } from "./fake-work-engine";
 import { FakeTaskEngine } from "./fake-task-engine";
 import { FakeMessageFiles } from "./fake-message-files";
 import { FakeSentMessages } from "./fake-sent-messages";
@@ -43,7 +42,8 @@ import { FakeDraftModes } from "./fake-draft-mode";
 import { FakeRolodex } from "./fake-rolodex";
 import { FakeRolodexPages } from "./fake-rolodex-pages";
 import { FakeTeaching } from "./fake-teaching";
-import { FakeSkills } from "./fake-skills";
+import { FakeOpenItems } from "./fake-open-items";
+import { salesListHandlers } from "./fake-sales-lists";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
 import { FakePagesChanged } from "./fake-pages-changed";
@@ -68,10 +68,12 @@ import { FakeSecureForms } from "./fake-secure-forms";
 import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions";
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
-import { NO_FINANCIAL, NO_STARTERS } from "./fake-home-reads";
+import { NO_STARTERS } from "./fake-home-reads";
+import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
 import { screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
+import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
 
@@ -92,23 +94,23 @@ export interface FakeEngineOptions {
   replayEvents?: number;
 }
 
-export class FakeEngine extends FakeStacklessEngine {
+export class FakeEngine extends FakeWorkEngine {
   readonly documents = new Map<string, Document>();
   morningBrief = true;
   morningTime = "06:00";
-  readonly skills = new FakeSkills();
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
+  readonly openItems = new FakeOpenItems();
   readonly calendar = new FakeMeetingEngine(this);
   readonly pageAsks = new FakePageAsks();
-  /** Changes to a waiting card in the rep's words (fake-revisions.ts). */
+  /** Changes to a waiting card in the user's words (fake-revisions.ts). */
   readonly revisions = new FakeRevisions(this);
   /** LinkedIn's connections file as the engine reads it (fake-linkedin.ts). */
   readonly linkedIn = new FakeLinkedIn();
-  /** The rep's own figures for cards (approval.value). */
+  /** The user's own figures for cards (approval.value). */
   readonly cardValues = new FakeCardValues(this);
   /** Send without a draft from now on, from an email or Slack draft card (approval.drafts_off). */
   readonly draftModes = new FakeDraftModes(this);
-  /** The rep's words over Atlas's window read as a say phrase or a verb on its lit card
+  /** The user's words over Atlas's window read as a say phrase or a verb on its lit card
    * (compose.app_act). */
   readonly reader = new FakeReader();
   /** Task notices the next notification.claim hands out, once. */
@@ -144,10 +146,10 @@ export class FakeEngine extends FakeStacklessEngine {
   /** Set to refuse every message that would start a run (a send, an edit, Ask it again) with
    * this reason, as the engine refuses one it finds invalid. */
   submitRefusal: string | null = null;
-  /** Files on the rep's Mac, by path, that `mac_file.read` reads through the engine (the
+  /** Files on the user's Mac, by path, that `mac_file.read` reads through the engine (the
    * website's), from the Mac named "Priya's MacBook"; any other path is refused as the Mac would. */
   macFiles: Record<string, Uint8Array> = {};
-  /** Each zone the website said its browser's clock is in (`rep.clock`). */
+  /** Each zone the website said its browser's clock is in (`rep.clock`). allow-word: rep */
   readonly clocks: string[] = [];
   readonly executions = this.work.executions;
   readonly routines = this.work.routines;
@@ -155,15 +157,19 @@ export class FakeEngine extends FakeStacklessEngine {
   readonly sourceSetups = new FakeSourceSetups(this);
   readonly tasks = this.work.tasks;
   readonly todoItems = this.work.todoItems;
-  /** The rep as `rep.get` answers: their name, mailbox, computers and time zone. */
+  /**
+   * The user as `rep.get` answers: their name, mailbox, computers and time zone. allow-word: rep
+   */
   rep: RepView = { name: null, mailbox: null, addresses: [], devices: [], timezone: null };
-  /** Atlas's memory of the rep, as rep.export holds it and rep.forget empties it. */
+  /**
+   * Atlas's memory of the user, as `rep.export` holds it and `rep.forget` empties it.
+   * allow-word: rep
+   */
   memory: ExportedMemory = { about_you: [], notes: [], your_voice: null };
   discovery = structuredClone(NO_DISCOVERY);
   readonly discoveriesSeen: string[] = [];
-  /** The month at a glance before any supported financial outcome. */
-  financial = structuredClone(NO_FINANCIAL);
-  tally: WorthTallyResult = { month: "2026-10", figures: [], answers: 0 };
+  /** The month at a glance and Finance's money picture. */
+  readonly money = new FakeMoneyReads();
   /** What `starters.today` answers: none written, unless a test writes them; null leaves it
    * unanswered. */
   starters: StartersTodayResult | null = structuredClone(NO_STARTERS);
@@ -179,7 +185,7 @@ export class FakeEngine extends FakeStacklessEngine {
   readonly bringing = new FakeBringing();
   /** What Atlas did, as trail.list serves it and trail.read marks it seen. */
   readonly trail = new FakeTrailEngine(() => this.cloud.publishedFiles.values());
-  /** Not now, Dismiss and Bring back on the rep's cards (fake-card-attention.ts). */
+  /** Not now, Dismiss and Bring back on the user's cards (fake-card-attention.ts). */
   readonly attention = new FakeCardAttention(this);
   /** Each stuck card's fix, and the chats' Connect cards (fake-stuck-fixes.ts). */
   readonly fixes = new FakeStuckFixes(this);
@@ -222,7 +228,7 @@ export class FakeEngine extends FakeStacklessEngine {
   readonly stillDrawing = this.cloud.stillDrawing;
   readonly publishedSheets = this.cloud.publishedSheets;
   /** What the health line's reads say (fake-health.ts): nothing wrong until a test sets it. */
-  modelProblem: RpcMethods["model.health"]["result"] = { problem: null, since: null };
+  modelProblem: RpcMethods["model.health"]["result"] = { problem: null, since: null, fix: "ours" };
   browserProblem: RpcMethods["browser.health"]["result"] = { why: null, fix: null, command: null };
   /** The Rolodex and its pages (first fill, Within reach, History): empty until a test fills them. */
   readonly rolodex = new FakeRolodex();
@@ -310,7 +316,7 @@ export class FakeEngine extends FakeStacklessEngine {
       title ?? (session.title || session.messages.find((m) => m.role === "rep")?.text) ?? "";
   }
 
-  /** The ids of the rep's messages stored in a session, oldest first. */
+  /** The ids of the user's messages stored in a session, oldest first. */
   repMessageIds(sessionId: string): number[] {
     return this.stored
       .session(sessionId)
@@ -318,7 +324,7 @@ export class FakeEngine extends FakeStacklessEngine {
       .map((message) => message.id);
   }
 
-  /** Atlas reacts to the rep's message `messageId` with `emoji` (ReactToMessage), or takes its
+  /** Atlas reacts to the user's message `messageId` with `emoji` (ReactToMessage), or takes its
    * reaction off (null): kept on the stored message and told to the clients following it. */
   react(sessionId: string, messageId: number, emoji: string | null): void {
     const message = this.stored.session(sessionId).messages.find(({ id }) => id === messageId);
@@ -349,7 +355,7 @@ export class FakeEngine extends FakeStacklessEngine {
     return run;
   }
 
-  /** The rep's message in a session, sent for them by the engine (a Connect card settled): a run
+  /** The user's message in a session, sent for them by the engine (a Connect card settled): a run
    * starts on it, as `nextRun` hands it out. */
   repReplied(sessionId: string, words: string): FakeRun {
     const run = this.runElsewhere(sessionId, words);
@@ -388,7 +394,8 @@ export class FakeEngine extends FakeStacklessEngine {
     const session = this.liveSession(sessionId);
     session.seq += 1;
     const params = { type, session_id: sessionId, seq: session.seq, payload } as SessionEvent;
-    if (params.type === "computer.update") this.cloud.computerTold.set(sessionId, params.payload);
+    if (params.type === "computer.update")
+      params.payload = this.cloud.sent(sessionId, params.payload);
     session.recent.push(params);
     while (session.recent.length > this.replayEvents)
       session.droppedThrough = session.recent.shift()?.seq ?? session.droppedThrough;
@@ -414,7 +421,6 @@ export class FakeEngine extends FakeStacklessEngine {
     this.requests.push(request);
     if (!this.answering) return;
     this.requestKeys.answer(socket, request, key, (exchange) => {
-      // The desktop could send a method the contract doesn't have.
       const handle = this.handlers[request.method] as Handler<RpcMethod> | undefined;
       if (handle) return handle(request.params, exchange);
       const message = `Unknown method '${request.method}'.`;
@@ -453,15 +459,7 @@ export class FakeEngine extends FakeStacklessEngine {
 
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
-    "mcp.update": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.refresh": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.remove": (_, { answer }) => answer({}),
-    "mcp.list": (_, { answer }) => answer({ connections: [] }),
-    "mcp.catalog": (_, { answer }) => answer({ presets: [] }),
-    "mcp.start": (_, { refuse }) => refuse({ code: -32602, message: "No MCP scripted" }),
-    "mcp.status": (_, { refuse }) => refuse({ code: -32602, message: "No setup scripted" }),
-    "mcp.connect": (_, { refuse }) => refuse({ code: -32602, message: "No setup scripted" }),
-    "mcp.cancel": (_, { answer }) => answer({}),
+    ...MCP_HANDLERS,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
@@ -478,8 +476,7 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.cardValues.handlers,
     ...this.draftModes.handlers,
     ...this.reader.handlers,
-    "campaign.list": (_, { answer }) => answer({ campaigns: [] }),
-    "campaign.get": (_, { refuse }) => refuse({ code: -32602, message: "No scripted campaign" }),
+    ...salesListHandlers,
     "brief.settings": (_, { answer }) =>
       answer({
         morning: this.morningBrief,
@@ -487,6 +484,9 @@ export class FakeEngine extends FakeStacklessEngine {
         post: true,
         morning_time: this.morningTime,
         timezone: "Asia/Kolkata",
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
       }),
     "brief.configure": ({ morning, morning_time }, { answer }) => {
       if (morning_time != null) this.morningTime = morning_time;
@@ -497,15 +497,18 @@ export class FakeEngine extends FakeStacklessEngine {
         post: true,
         morning_time: this.morningTime,
         timezone: "Asia/Kolkata",
+        pre_lead: "day_before",
+        pre_meetings: "all",
+        post_meetings: "all",
       });
     },
     "brief.generate": (params, reply) => this.calendar.tryBriefAgain(params, reply),
     ...documentHandlers(this),
     ...this.cloud.handlers,
-    ...this.skills.handlers,
+    ...this.workHandlers,
     ...this.teaching.handlers,
+    ...this.openItems.handlers,
     ...this.work.handlers,
-    // A chat question's Dismiss: the task ends, and nothing wakes Atlas.
     "task.dismiss_question": ({ task_id }, { answer }) => {
       const task = this.work.tasks.get(task_id);
       if (task) task.status = "completed";
@@ -544,16 +547,14 @@ export class FakeEngine extends FakeStacklessEngine {
         storage_month_estimated_usd: null,
         server_month_estimated_usd: null,
       }),
-    // As the engine's: a notice for the chat the focused window shows is settled unshown.
     "notification.claim": ({ viewing_session_id }, { answer }) =>
       answer({
         notifications: this.notices
           .splice(0)
           .filter((notice) => !viewing_session_id || notice.session_id !== viewing_session_id),
       }),
-    "financial.summary": (_params, { answer }) => answer(structuredClone(this.financial)),
     ...discoveryHandlers(() => this.discovery, this.discoveriesSeen),
-    "worth.tally": (_params, { answer }) => answer(structuredClone(this.tally)),
+    ...this.money.handlers,
     "notification.ack": (_params, { answer }) => answer({ accepted: true }),
     ...this.messageFiles.handlers,
     ...this.sentMessages.handlers,
@@ -578,8 +579,8 @@ export class FakeEngine extends FakeStacklessEngine {
     ...this.cardHandlers,
     ping: (_params, { answer }) => answer({}),
     ...screenHandlers(this),
-    "session.create": ({ request_key }, { socket, answer }) => {
-      const made = () => `session-${++this.sessionsOpened}`;
+    "session.create": ({ request_key, area }, { socket, answer }) => {
+      const made = () => this.stored.startedFrom(`session-${++this.sessionsOpened}`, area);
       const sessionId = this.requestKeys.chatNamed(request_key ?? null, made);
       this.liveSession(sessionId).sockets.add(socket);
       answer({ session_id: sessionId, epoch: this.epoch });
@@ -615,7 +616,6 @@ export class FakeEngine extends FakeStacklessEngine {
     "session.history": ({ session_id, turns, before }, { answer, refuse }) => {
       const stored = this.stored.get(session_id);
       if (!stored) return refuse(notFound(session_id));
-      // As the engine pages: the newest `turns` rep messages before `before`, and what follows.
       const all = stored.messages.filter((message) => before == null || message.id < before);
       const asked = all.filter((message) => message.role === "rep");
       const start = turns == null ? undefined : asked[Math.max(0, asked.length - turns)];
@@ -688,7 +688,6 @@ export class FakeEngine extends FakeStacklessEngine {
     },
   };
 
-  /** A submit: a new run, an edit's or regenerate's, or a correction to the run going. */
   private submit(
     params: RpcMethods["prompt.submit"]["params"],
     { socket, answer, refuse }: Exchange<"prompt.submit">,
@@ -697,7 +696,6 @@ export class FakeEngine extends FakeStacklessEngine {
     const session = this.sessions.get(session_id);
     if (!session) return refuse(notFound(session_id));
     if (session.run && replacing === null) {
-      // A correction: the run takes it in at once, cutting its model call short.
       if (this.correctionRefusal !== null)
         return refuse({ code: RPC_ERROR_CODES.SESSION_BUSY, message: this.correctionRefusal });
       session.sockets.add(socket);
@@ -757,7 +755,7 @@ export class FakeEngine extends FakeStacklessEngine {
     this.stored.touch(sessionId);
   }
 
-  /** A correction's id: the engine stores it as one of the rep's messages, which the fake keeps
+  /** A correction's id: the engine stores it as one of the user's messages, which the fake keeps
    * only as a part of the reply. */
   storeCorrection(sessionId: string): number {
     this.stored.touch(sessionId);
@@ -777,14 +775,12 @@ export class FakeEngine extends FakeStacklessEngine {
     for (const socket of [...this.sockets]) socket.lose();
   }
 
-  /** A run starts, as the engine starts one. */
   startRun(run: FakeRun): void {
     const waiter = this.runWaiters.shift();
     if (waiter) waiter(run);
     else this.runs.push(run);
   }
 
-  /** The engine has the session, live or stored. */
   private knows(sessionId: string): boolean {
     return this.sessions.has(sessionId) || this.stored.has(sessionId);
   }

@@ -1,11 +1,5 @@
 """What a heard save quotes (docs/adr/2026-10-30-who-may-change-memory.md): the other person's own
-words, which UpdateMemory's `words` names and code finds in what the run read of their
-message. That is a value of a source read Atlas carried into the run (the email or thread as the
-change's first look and fresh read hold it) or a tool's result. Atlas's own account of the change
-(what changed, its account and ids) is prose around those values and is never a quote; nor is a
-single token, which is an id or an address rather than words. Only words in what Atlas carried in
-are the sender's (`carried_in`): a tool's result may hold anyone's, a web page's or the user's
-own."""
+words, which UpdateMemory's `words` names and code finds in what the run read of their message."""
 
 import json
 import sqlite3
@@ -74,9 +68,6 @@ def read_in_a_mac_file(
 
 
 def _what_was_read(database: sqlite3.Connection, session_ids: Collection[str]) -> Iterator[str]:
-    """Every text the run read from outside: a tool's result whole, and each string value of the
-    JSON in a tool's result or a message Atlas carried in. A summary of earlier turns is a
-    summariser's words, never read."""
     marks = ",".join("?" * len(session_ids))
     rows = database.execute(
         "SELECT role,content,api_content FROM messages"
@@ -91,7 +82,6 @@ def _what_was_read(database: sqlite3.Connection, session_ids: Collection[str]) -
 
 
 def _values_in(text: str) -> Iterator[str]:
-    """The string values of each JSON object or array in `text`, decoded."""
     at = 0
     while (start := _next_json(text, at)) is not None:
         try:

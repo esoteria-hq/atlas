@@ -1,24 +1,17 @@
 // How the app pushes the branch a coding job on this Mac ended on and opens its pull request, with
-// the user's own sign-in, which the job's coding agent never holds (`box.ts`): from a bare copy of
-// the app's own, out of the job's box, into which only the branch is fetched (git's fetch takes
-// nothing but objects from the repository it reads: the job's, or a Project folder's own git
-// folder, `side-copy.ts`), so no hook or setting the job put in its repository runs with the
-// sign-in; its pull request opens on GitHub alone. The branch is the one the job's copy is on
-// (`ended-on.ts`: its Work branch, `atlas/<job id>`, unless it made or renamed another), whatever
-// it changes (.github/ too) and however the job rewrote it: the branch Atlas pushed last goes with
-// `--force-with-lease` on the commit it pushed, so a rewritten branch goes, and any other as a
-// plain push, which only makes it or moves it forward; so a push someone else made is never
-// overwritten. The cloud computer's jobs keep the server's narrower rules
-// (atlas/connections/coding_job_github.py)
-// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// the user's own sign-in, from a bare copy outside the job's box so no hook the job planted runs
+// with
+// it (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
+import { computerWordOf } from "../../shared/computer-word";
 
-/** A command line run in the user's own shell, its output and errors together. */
+const COMPUTER = computerWordOf(process.platform);
+
 export type Run = (
   command: string,
   cwd: string,
@@ -31,7 +24,6 @@ export interface PushTo {
   pr: { repo: string; into: string | null } | null;
 }
 
-/** The branch the job ended on as it is pushed. */
 export interface WorkBranch {
   jobId: string;
   /** Where the branch is fetched from: the job's repository on this Mac, or the git folder of the
@@ -47,7 +39,6 @@ export interface WorkBranch {
   lastPushed: string | null;
   title: string;
   draft: boolean;
-  /** Its pull request, once one was opened. */
   prUrl: string | null;
 }
 
@@ -69,8 +60,8 @@ export function collected(
       windowsHide: true,
     });
     let output = "";
-    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stdout.setEncoding("utf8").on("data", (text: string) => (output += text));
+    child.stderr.setEncoding("utf8").on("data", (text: string) => (output += text));
     child.on("error", (error) => resolve({ code: null, output: error.message }));
     child.on("close", (code) => resolve({ code, output }));
   });
@@ -105,9 +96,8 @@ export async function pushWorkBranch(
   }
 }
 
-/** The branches a job's work reaches only through a pull request, each with why: the origin's
- * default branch, as the origin itself names it (`ls-remote`, with the user's sign-in, outside the
- * box: the job may move its copy's own `origin/HEAD`), and the branch its pull request goes into. */
+// The origin's default branch as the origin names it (`ls-remote`): the job may move its copy's
+// own `origin/HEAD`.
 async function guardedOf(run: Run, copy: string, to: PushTo): Promise<Map<string, string>> {
   const guarded = new Map<string, string>();
   const named = await run(`git ls-remote --symref ${quoted(to.url)} HEAD`, copy);
@@ -173,14 +163,14 @@ async function pushFrom(
   if (signedIn.code !== 0) {
     return {
       pr_url: null,
-      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their ${COMPUTER}, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
       pushed: at,
     };
   }
   const body = join(copy, "pull-request.md");
   writeFileSync(
     body,
-    `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's Mac.\n`,
+    `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's ${COMPUTER}.\n`,
   );
   const into = pr.into ? ` --base ${quoted(pr.into)}` : "";
   const opened = await run(

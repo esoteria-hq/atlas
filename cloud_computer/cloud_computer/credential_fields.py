@@ -6,9 +6,7 @@ CONTROLS = (
     'input,textarea,select,[contenteditable]:not([contenteditable="false" i]),'
     "[role=textbox],[role=searchbox],[role=combobox],[data-secret]"
 )
-# Controls no one types in. A hidden input holds what the page itself put there (a sign-in form's
-# authenticity_token or timestamp_secret on GitHub), never the user's words; counted, every such
-# sign-in page read as filled and Hand back was refused with nothing typed (2026-10-21).
+# A hidden input holds what the page put there (GitHub's authenticity_token), not the user's words.
 NON_INPUT = (
     "button,input[type=button],input[type=submit],input[type=reset],"
     "input[type=checkbox],input[type=radio],input[type=hidden]"
@@ -36,17 +34,12 @@ function protectedField(node) {
 }
 """
 )
-# `secretField(node)`: a protected field someone types in, whose value is never shown, only
-# whether it holds anything (value="<redacted>" for a secret field
-# holding anything and no value for an empty one).
 SECRET = (
     IDENTITY
     + "function secretField(node) {\n return protectedField(node) && (!node.matches('"
     + NON_INPUT
     + "') || node.hasAttribute('data-secret'));\n}\n"
 )
-# Called on a field, `own` when a private fill typed in it: "plain" for a field that isn't secret,
-# else whether it holds anything, by its length alone.
 HOLDS = (
     "function(own) {\n" + SECRET + " if (!own && !secretField(this)) return 'plain';\n"
     " return String(this.value || '').length ? 'filled' : 'empty';\n}"

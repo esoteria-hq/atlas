@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Root's retryable post-resume check. Workload cgroups remain frozen until engine reconciliation.
+# Root's retryable post-resume check.
 set -euo pipefail
 ETC=/etc/cloud-computer
 OPT=/opt/cloud-computer
@@ -19,7 +19,6 @@ before="$(cat "$OPT/current/RELEASE")"
 "$OPT/infra/take-release.sh" --strict
 after="$(cat "$OPT/current/RELEASE")"
 if [ "$before" != "$after" ]; then
-  # Retained processes use the old release. Kill them before restarting the trusted services.
   for group in "/sys/fs/cgroup/atlas-cloud-workloads-$(cat /etc/machine-id)"/*; do
     [ -d "$group" ] || continue
     echo 1 >"$group/cgroup.kill"
@@ -28,7 +27,6 @@ if [ "$before" != "$after" ]; then
   systemctl restart cloud-computer-control cloud-computer-terminal cloud-computer
 fi
 if [ -f /var/run/reboot-required ]; then
-  # A kernel/security restart takes the ordinary startup recovery path, with saved data only.
   systemctl reboot --no-block
   exit 1
 fi

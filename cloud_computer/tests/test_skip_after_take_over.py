@@ -1,8 +1,5 @@
-"""Skip after Take over, which checks no page: a declined Hand
-back gives the task back to Atlas even while a field the user filled still holds its value. It
-is safe because every way Atlas sees or acts on a page checks the page itself as it asks: each
-read, picture and input is refused, no picture is released, and the value reaches no answer and
-no file the service keeps."""
+"""Skip after Take over, which checks no page: a declined Hand back gives the task back to Atlas
+even while a field the user filled still holds its value."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -13,7 +10,6 @@ from fastapi.testclient import TestClient
 from tests import page_view
 from tests.conftest import ASKER, apply_page_change, service_on
 
-# What `pages/typed-password.html` puts in its password field, as the user typing would.
 TYPED = "typed-by-the-user-4417"
 ASKED = {**ASKER, "task_id": "signing-in"}
 TASK = {"task_id": "signing-in"}

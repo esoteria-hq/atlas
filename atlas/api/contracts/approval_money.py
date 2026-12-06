@@ -1,4 +1,4 @@
-"""Approval cards that spend the rep's money or credits or start sending: credits spent on a
+"""Approval cards that spend the user's money or credits or start sending: credits spent on a
 prospect list, an app's paid action or launch, a campaign's send, a money app's change and a
 purchase, each with what it did."""
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 type SpendUnit = Literal["people", "companies"]
 # What an instantly.send card does: start an Atlas campaign sending, or add people to one that is.
 type CampaignSendAction = Literal["launch", "add_people"]
-# Who pays for a purchase card: the rep's Ramp Agent Card or their Link wallet.
+# Who pays for a purchase card: the user's Ramp Agent Card or their Link wallet.
 type PurchaseProvider = Literal["link", "ramp"]
 
 
@@ -35,12 +35,12 @@ class SpendOutcome(BaseModel):
     # The credits it spent, as the app reported them or as the balance dropped; null when
     # neither says.
     credits_spent: float | None
-    # The rep's balance afterwards; null when the app didn't say.
+    # The user's balance afterwards; null when the app didn't say.
     balance: float | None
 
 
 class CreditSpend(BaseModel):
-    """Spending the rep's credits in an app on a prospect list; nothing is spent before its
+    """Spending the user's credits in an app on a prospect list; nothing is spent before its
     Spend credits."""
 
     model_config = ConfigDict(extra="forbid")
@@ -59,18 +59,18 @@ class CreditSpend(BaseModel):
     # The estimate: credits_each for each one counted.
     credits_each: float
     estimated_credits: float
-    # The rep's credits left when Atlas proposed it; null when the app wouldn't say.
+    # The user's credits left when Atlas proposed it; null when the app wouldn't say.
     balance: float | None
-    # People on the list the rep left out, dropped from it before anything is spent.
+    # People on the list the user left out, dropped from it before anything is spent.
     left_out: int
-    # What the rep should know before approving, such as an estimate over the balance.
+    # What the user should know before approving, such as an estimate over the balance.
     warnings: list[str]
     # What it did, once done (or stopped); null before.
     outcome: SpendOutcome | None
 
 
 class AppActionOutcome(BaseModel):
-    """What an app action did once the rep's yes ran it, so far as Atlas can tell."""
+    """What an app action did once the user's yes ran it, so far as Atlas can tell."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -81,14 +81,14 @@ class AppActionOutcome(BaseModel):
     answer: str | None
     # The credits it spent, as the balance dropped; null when the app doesn't say its balance.
     credits_spent: float | None
-    # The rep's balance afterwards; null when the app didn't say.
+    # The user's balance afterwards; null when the app didn't say.
     balance: float | None
 
 
 class AppActionSpend(BaseModel):
-    """An app action that spends the rep's credits, exactly as its yes runs it, once.
+    """An app action that spends the user's credits, exactly as its yes runs it, once.
 
-    Nothing is spent before the rep's yes, and it can't be edited."""
+    Nothing is spent before the user's yes, and it can't be edited."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -101,9 +101,9 @@ class AppActionSpend(BaseModel):
     estimated_credits: float | None
     # The app charges only when it finds something, so the estimate is the most it spends.
     up_to: bool
-    # The rep's credits left when Atlas proposed it; null when the app wouldn't say.
+    # The user's credits left when Atlas proposed it; null when the app wouldn't say.
     balance: float | None
-    # What the rep should know before approving, such as an estimate Atlas can't make.
+    # What the user should know before approving, such as an estimate Atlas can't make.
     warnings: list[str]
     # What it did, once done (or stopped); null before.
     outcome: AppActionOutcome | None
@@ -175,8 +175,8 @@ class CampaignSend(BaseModel):
     # The Instantly workspace and the campaign's name.
     workspace: str
     campaign: str
-    # It sends from the rep's Atlas mailboxes, in the workspace Atlas keeps for them, which the rep
-    # can't reach and the card never names the supplier of.
+    # It sends from the user's Atlas mailboxes, in the workspace Atlas keeps for them, which the
+    # user can't reach and the card never names the supplier of.
     atlas_mailboxes: bool = False
     # Instantly's status for it when Atlas proposed it, in words ("draft", "paused", "active").
     status: str
@@ -184,7 +184,7 @@ class CampaignSend(BaseModel):
     people: int
     # The emails of the people added (add_people); empty on launch.
     adding: list[str]
-    # People the rep left out: kept out of those added (add_people), or in the campaign, so
+    # People the user left out: kept out of those added (add_people), or in the campaign, so
     # Launch sends nothing until they're removed from it in Instantly (launch).
     left_out: list[str]
     emails: list[SequenceEmail]
@@ -213,7 +213,7 @@ class FinanceLine(BaseModel):
 
 
 class FinanceMoney(BaseModel):
-    """An amount as Atlas shows money: in the currency's minor units, and as the rep reads it."""
+    """An amount as Atlas shows money: in the currency's minor units, and as the user reads it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -225,8 +225,9 @@ class FinanceMoney(BaseModel):
 
 
 class FinanceChange(BaseModel):
-    """A change in one of the rep's money apps, exactly as its yes makes it, once, after reading
-    the record again; nothing changes before. It has no edits: the rep asks Atlas for a new card."""
+    """A change in one of the user's money apps, exactly as its yes makes it, once, after reading
+    the record again; nothing changes before. It has no edits: the user asks Atlas for a new
+    card."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -239,7 +240,7 @@ class FinanceChange(BaseModel):
     lines: list[FinanceLine]
     # The money involved, such as the expense's amount; null when none is.
     money: FinanceMoney | None
-    # What the rep should know before approving.
+    # What the user should know before approving.
     warnings: list[str]
     # Once done, what the app says, such as "Brex made the change."; null before.
     outcome: str | None
@@ -262,8 +263,8 @@ class PurchaseReceipt(BaseModel):
 
 
 class FinancePurchase(BaseModel):
-    """Something bought on a checkout Atlas filled on its cloud computer, paid with the rep's Ramp
-    Agent Card or a card in their Link wallet. With Link the rep allows or denies it in Link,
+    """Something bought on a checkout Atlas filled on its cloud computer, paid with the user's Ramp
+    Agent Card or a card in their Link wallet. With Link the user allows or denies it in Link,
     never here: the card follows Link's answer, and Cancel (dismiss) cancels it at Link while it
     waits. Ramp asks nobody, so a Ramp purchase waits for Buy here (Dismiss buys nothing). A
     card's number never comes here, only a Link card's brand and last four digits or the Ramp
@@ -285,7 +286,7 @@ class FinancePurchase(BaseModel):
     lines: list[FinanceLine]
     # The card paying, such as "Ramp Agent Card (Software)" or "Visa ending 4242".
     card: str
-    # Pay with: every card the rep could pay with when Atlas proposed it, the Ramp Agent Card
+    # Pay with: every card the user could pay with when Atlas proposed it, the Ramp Agent Card
     # first, then Link's; another is chosen by asking Atlas again.
     pay_with: list[str]
     # Where it stands: with Link following Link ("Waiting for you in Link", "Allowed in Link:

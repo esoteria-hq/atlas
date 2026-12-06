@@ -1,9 +1,5 @@
-"""Docs: Markdown documents the user and Atlas both edit beside the chat, as
-WriteDocument, ReadDocument and ListDocuments make and read them (.scratch/live-pages/issues/04;
-docs/adr/2026-11-02-docs-are-edited-by-the-user-and-atlas-in-versions.md). A write publishes the
-Doc's new version as its card in the chat; the user edits it in the side pane. An update names the
-version Atlas read, and is refused when the user (or a routine) saved since, so Atlas never writes
-over an edit it hasn't read."""
+"""Docs: Markdown documents the user and Atlas both edit beside the chat
+(docs/adr/2026-11-02-docs-are-edited-by-the-user-and-atlas-in-versions.md)."""
 
 import hashlib
 import json
@@ -15,7 +11,6 @@ from atlas.tools.arguments import text
 from atlas.tools.document_summaries import SUMMARY
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 
-# The longest Doc body taken: a document, not a data dump.
 MOST_CHARACTERS = 200_000
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 

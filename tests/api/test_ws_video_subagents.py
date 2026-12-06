@@ -1,7 +1,5 @@
-"""The video Subagents watch a video on Gemini: the video at its path on the
-cloud computer goes with the video prompt to Gemini's generateContent, and its answer is
-the report. Without Gemini's key, the video types aren't offered and Atlas says it can't watch
-videos yet."""
+"""The video Subagents watch a video on Gemini: the video at its path on the cloud computer goes
+with the video prompt to Gemini's generateContent, and its answer is the report."""
 
 import base64
 import json
@@ -41,7 +39,6 @@ def _start(
 
 
 def _offered(body: Json) -> list[str]:
-    """The Subagent types a request's Task offers."""
     [start] = [tool for tool in body["tools"] if tool.get("name") == "Task"]
     return start["parameters"]["properties"]["subagent_type"]["enum"]
 
@@ -58,7 +55,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 @pytest.fixture
 def gemini(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
-    """A fake Gemini that answers every call with one description; the calls it got."""
     calls: list[httpx.Request] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -100,7 +96,6 @@ def test_watchvideo_sends_the_video_to_gemini_and_reports_its_answer(
     body = json.loads(call.content)
     told = body["systemInstruction"]["parts"][0]["text"]
     assert told.startswith("You are Atlas running as the watchVideo Subagent")
-    # The video specialist, word for word, with the parent agent as the one it serves.
     assert 'Your role is to serve as the parent agent\'s "eyes"' in told
     assert "### Responding to specific questions" in told
     assert "coding agent" not in told and outside_words(told) == []
@@ -110,10 +105,8 @@ def test_watchvideo_sends_the_video_to_gemini_and_reports_its_answer(
     } in (parts)
     [child] = [t for t in rpc.call("task.list")["tasks"] if t["parent_id"]]
     assert child["result"] == "A person waves at the camera."
-    # Nothing of the video Subagent's goes to the main model.
     opening = "You are Atlas running as the watchVideo Subagent"
     assert not any(prompt_sent(b).startswith(opening) for b in fake_openai.requests)
-    # The main agent is told it can't watch videos itself, and offered the types that can.
     assert "You can't watch videos." in prompt_sent(fake_openai.requests[0])
     assert {"watchVideo", "videoReview"} <= set(_offered(fake_openai.requests[0]))
 
@@ -157,8 +150,6 @@ def test_without_geminis_key_atlas_says_it_cant_watch_videos_yet(
 
     rpc.submit(rpc.call("session.create")["session_id"], "What's in work/demo.mp4?")
 
-    # Not offered, and the main agent is told Atlas has no video model; a start naming one anyway
-    # is refused in words.
     first = fake_openai.requests[0]
     assert not {"watchVideo", "videoReview"} & set(_offered(first))
     assert "Atlas has no video model yet" in prompt_sent(first)
@@ -180,7 +171,6 @@ def test_a_teach_recording_watched_keeps_no_copy_in_the_chat(
     gemini: list[httpx.Request],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A Teach recording is deleted once Atlas has learned from it; no copy outlives it here."""
     from contextlib import closing
 
     from atlas.store.db import connect

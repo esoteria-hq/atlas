@@ -1,14 +1,7 @@
 // The manager's sign-in: the account in chrome.storage.local and a cached vault in IndexedDB,
 // both kept on disk in the profile; the unlock only in chrome.storage.session, in memory.
-//
-// Set never to lock, it keeps what Bitwarden 2026.10.1 keeps for its vault timeout "Never", by the
-// same keys and in the same wrapping its BrowserLocalStorageService writes every value in: the
-// active account (global_account_activeAccountId), its vault timeout
-// (user_<id>_vaultTimeoutSettings_vaultTimeout, "never") and the user key it then keeps on disk
-// (<id>_user_auto), with which a browser started later unlocks itself.
-//
-// Like 1Password 8.12, its toolbar button opens its popup only while an account is signed in
-// (`za()` in 1Password's background sets the popup to "" when it has no account).
+// Set never to lock, it keeps what Bitwarden 2026.10.1 keeps for its vault timeout "Never".
+// Like 1Password 8.12, its toolbar button opens its popup only while an account is signed in.
 const USER = "5b1c3f0e-keeper-user";
 const ACTIVE = "global_account_activeAccountId";
 const TIMEOUT = `user_${USER}_vaultTimeoutSettings_vaultTimeout`;

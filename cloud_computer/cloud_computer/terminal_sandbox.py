@@ -1,14 +1,6 @@
 """The terminal's sandbox: the clean environment a command starts with, and the bubblewrap command
-line that shows it the home folder every task shares, starting in its task folder (or, for a
-request naming no task folder, only its task's old folders), the user's logins, and, for a native
-app, its task's display.
-
-The home folder appears at its own path (`/data/home`), so a path a command prints is the path the
-file routes and the engine know, which the engine shows the model as `~/...`. No command sees
-the saved sign-ins or the password managers' state, which the browser alone uses
-(`docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md`). A coding job's commands see
-only its coding agents' own folders of the logins (`seen_logins`), away from
-the user's other logins."""
+line that shows it the home folder, the user's logins and, for a native app, its task's display
+(docs/adr/2026-11-15-commands-never-read-the-saved-sign-ins.md)."""
 
 import os
 from dataclasses import dataclass, field
@@ -19,8 +11,7 @@ from cloud_computer import cli_logins
 from cloud_computer.files import FileRefusal
 from cloud_computer.workspaces import Workspaces
 
-# Where a native app of a task naming its task folder keeps its own settings (LibreOffice's
-# profile): the task's plumbing folder `apps`, never the home folder.
+# Where a native app keeps its own settings (LibreOffice's profile), never in the home folder.
 APP_FILES = Path("/run/apps")
 
 
@@ -119,18 +110,13 @@ class SeenLogins:
 def seen_logins(
     data: Path, seen: InHome | OldFolders, *, sandboxed: bool, coding_job: bool = False
 ) -> SeenLogins:
-    """The user's logins kept under the data folder `data` as a signed-in command `seen` there
-    sees them: all of them, its sandbox binding the kept home folders over the home folder (one
-    run unsandboxed, in development and tests, names them in the logins folder itself). A coding
-    job's command sees none of them but its coding agents' own folders, and no global git settings,
-    so nothing there lets its coding agent push."""
+    """The user's logins as a signed-in command `seen` there sees them. A coding job's command
+    sees only its coding agents' own folders and no global git settings, so nothing lets it push."""
     if coding_job:
         return _coding_job_logins(data, seen, sandboxed=sandboxed)
     logins = cli_logins.opened(data)
     folders: list[tuple[int, str]] = []
     try:
-        # Only a sandbox binding the kept home folders over the home folder moves the home folder's
-        # own into them, and gets their descriptors: one unbound leads out of it.
         bound_over = seen.folder if sandboxed and isinstance(seen, InHome) else None
         cli_logins.prepare_home(logins, bound_over)
         if bound_over is not None:
@@ -175,12 +161,8 @@ def sandbox_arguments(
     home_folders: list[tuple[int, str]] | tuple[()] = (),
     hidden: tuple[str, ...] = (),
 ) -> list[str]:
-    """Expose the task's files (`task`) and the CLI logins only;
-    the UID firewall restricts networking. `logins` is the checked folder's descriptor
-    (`cli_logins.opened`), passed to bwrap; for a task in the home folder, each of its
-    `home_folders` (`cli_logins.home_folders`, or a coding job's `cli_logins.coding_job_folders`)
-    is bound by its descriptor over the home folder's folder at that path, so any CLI's sign-in is
-    kept with the logins, after each `hidden` folder there is made an empty, throwaway one."""
+    """Expose the task's files (`task`) and the CLI logins only; the UID firewall restricts
+    networking. `logins` and each of `home_folders` are descriptors bwrap binds."""
     arguments = [
         "/usr/bin/bwrap",
         "--die-with-parent",
@@ -220,8 +202,7 @@ def sandbox_arguments(
         if Path(name).exists():
             arguments.extend(["--ro-bind", name, name])
     if logins is not None:
-        # bwrap checks the mount is the descriptor's folder, then closes it: a directory
-        # descriptor the command inherited would reach outside the sandbox through "..".
+        # bwrap checks the mount is the descriptor's folder, then closes it, so ".." leads nowhere.
         arguments.extend(["--bind-fd", str(logins), str(cli_logins.IN_SANDBOX)])
     if isinstance(task, InHome):
         for name in hidden:

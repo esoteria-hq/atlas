@@ -87,7 +87,10 @@ class MeetingRuntime {
       void this.outbox.recover().then(() => this.outbox.replay());
     }, 5000);
     void this.outbox.recover().then(() => this.outbox.replay());
-    if (process.platform === "darwin" && readDesktopState().onboarded) void ensureDiarizerModel();
+    if (process.platform === "darwin")
+      void readDesktopState().then(({ onboarded }) => {
+        if (onboarded) void ensureDiarizerModel();
+      });
     this.installIpc();
     this.installLifecycle();
   }
@@ -99,7 +102,6 @@ class MeetingRuntime {
       show: (view) => {
         if (view.kind === "meeting-offer") this.escape.arm(() => this.controller.dismiss());
         else this.escape.disarm();
-        // A meeting's views may open the capsule by themselves (D1, P13).
         this.capsule.show(view, "meeting");
       },
       rest: (view) => this.capsule.rest(view),
@@ -133,7 +135,8 @@ class MeetingRuntime {
   }
 
   private async capture(meeting: Meeting | null): Promise<MeetingTake> {
-    if (!readDesktopState().onboarded) throw new Error("Finish setting up Atlas before recording.");
+    if (!(await readDesktopState()).onboarded)
+      throw new Error("Finish setting up Atlas before recording.");
     const live: LiveMeeting = {
       recording_id: randomUUID(),
       meeting_id: meeting?.id ?? null,
@@ -145,13 +148,12 @@ class MeetingRuntime {
       binary: helperPath(),
       path: this.outbox.audio(live.recording_id),
       microphones: nativeMicrophones(
-        recordingMicrophones({ preferences: readAudioPreferences(), meeting: true }),
+        recordingMicrophones({ preferences: await readAudioPreferences(), meeting: true }),
       ),
     }).catch((error: unknown) => {
       this.outbox.release(live.recording_id);
       throw error;
     });
-    // When the rep talked to Atlas during the take, from the audio's start (live-test-fixes 21).
     const zero = Date.now();
     const asides = new TakeAsides(zero);
     const unlisten = this.capsule.onMic((open) => asides.mic(open, Date.now()));
@@ -181,9 +183,10 @@ class MeetingRuntime {
   }
 
   private async poll(): Promise<void> {
-    if (this.reading || this.quitting || !readDesktopState().onboarded) return;
+    if (this.reading || this.quitting) return;
     this.reading = true;
     try {
+      if (!(await readDesktopState()).onboarded) return;
       const server = readConnection();
       if (server?.token !== this.dialed?.token || server?.serverUrl !== this.dialed?.serverUrl) {
         this.engine.close();
@@ -197,7 +200,6 @@ class MeetingRuntime {
       );
       this.controller.tick(meetings, reading.signal, reading);
     } catch {
-      // Unknown capture ownership cannot end an active call. The time limit still applies.
       if (this.controller.state.state === "recording")
         this.controller.tick([], null, { known: false });
     } finally {

@@ -1,19 +1,5 @@
 """Archived memory: the lines moved out of USER.md and MEMORY.md to keep each within its limit,
-still true and still findable (`paths.archived_memory_file()`, one JSON object a line: the line's
-file and section, its words and evidence, where it stood among its section's lines and when it
-moved). Never in the prompt: `RecallMemory` searches it, and the memory upkeep is shown
-the lines closest to the new messages, so it updates one instead of adding it again
-(.scratch/atlas-memory/spec.md, rule 6; docs/adr/2026-10-31-a-full-memory-file-makes-room.md).
-
-Which lines leave (`making_room`): lines Atlas inferred (`how=inferred`) before the user's own
-words (a line with no evidence was theirs before Atlas kept any), the oldest evidence first, and a
-line the save itself wrote last of its kind. USER.md's Name, What to call them and Timezone and
-MEMORY.md's Preferences never leave (`SectionRule.stays`): Atlas follows a rule only while the
-prompt holds it, so a save that fits only by moving one out is refused as full. Only the memory
-writer changes the file, under its lock, and writes it before the memory file a move frees: a line
-is never in neither. A superseded archived value carries `after_write`, the hash of the active
-file that commits its retirement; startup and the next writer finish it or discard an unfinished
-retirement without losing the original fact.
+still true and still findable (docs/adr/2026-10-31-a-full-memory-file-makes-room.md).
 """
 
 import hashlib
@@ -270,8 +256,6 @@ def forget_all() -> None:
 
 
 def _leaves_first(line: Line, index: int, *, written: bool) -> tuple[int, int, date, int, int]:
-    """Inferred lines before the user's own words; then a line the save didn't write before one
-    it did; then the oldest evidence (a line with none is the oldest); then file order."""
     evidence = parse_evidence(line.evidence)
     if evidence is None:
         return (1, int(written), date.min, -1, index)
@@ -312,7 +296,6 @@ def _fields(archived: Archived) -> dict[str, Any]:
 
 
 def _parsed(raw: str) -> Archived | None:
-    """A line as written, or None for a torn one or one some other hand changed."""
     try:
         fields = cast(dict[str, Any], json.loads(raw))
         rule = RULES.get(cast(Section, fields["section"]))

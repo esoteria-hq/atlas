@@ -1,6 +1,4 @@
-// The box a question card's own answer is written in, at the start of its last row: led by the pen,
-// or, on a question that takes files, by the paperclip that attaches them (QuestionFiles'
-// AttachKey), next to the words the user would otherwise type (the user, 2026-10-23).
+// The box a question card's own answer is written in, led by the pen or the paperclip.
 import type { ReactNode, Ref } from "react";
 import { Icon } from "../../components/icon";
 
@@ -15,12 +13,10 @@ export function AnswerBox({
   onEnter,
 }: {
   ref?: Ref<HTMLInputElement>;
-  /** Its placeholder and what a screen reader calls it. */
   label: string;
   value: string;
   disabled: boolean;
   maxLength?: number;
-  /** The paperclip, in the pen's place, for a question answered with a file. */
   attach?: ReactNode;
   onChange: (words: string) => void;
   onEnter?: () => void;

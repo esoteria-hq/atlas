@@ -1,16 +1,6 @@
 """A memory line's evidence: the HTML comment at its end (`<!-- on=2026-10-30 in=chat by=you
-learning=lrn_… message=41 at=10:04:31+05:30 -->`) saying the day it was learned, where, who said
-it, the stable ids of its learning (a daily file's line) and the message it came from, and the time
-of day it was said with its offset (`at`, absent on a line kept before Atlas kept the time), which
-orders what was said the same day; `earlier` names the learnings of the values it replaced. A line
-the user kept from Heard, not yet kept is `by=heard` and names whoever said it (`from=`), so
-another person's claim stays theirs: named on one bounded line, and not at all when the name
-reads as an instruction to Atlas (`sender`), since an email's From name is the sender's to write.
-A line the memory upkeep read from what the user said, rather
-than what they said outright, is `how=inferred`: the user's own word beats it
-(`atlas.memory.upkeep`). The prompt shows the day, the place and who said it in words ("you said
-in chat, Oct 30, 2026", "heard from Dana in an email, Oct 29, 2026", "inferred from what you said
-in chat, Oct 30, 2026"), never the ids or the time.
+learning=lrn_… message=41 at=10:04:31+05:30 -->`) saying when it was learned, where, who said it,
+and the ids of its learning and message.
 """
 
 from dataclasses import dataclass, field
@@ -21,10 +11,6 @@ from urllib.parse import quote, unquote
 from atlas import files_computer
 from atlas.memory.threats import first_threat_message
 
-# Where a learning was said: the user's chat, Compose, their discussion of a card, an email, a
-# Slack message, another message someone sent (Teams, Google Chat, a text, a webhook), Atlas's own
-# work (a round, a routine's run, a change it noticed), the user's own line on What Atlas knows, a
-# file on the user's Mac, or what the user typed in a Glance (the text of a window on their Mac).
 type Where = Literal[
     "chat",
     "compose",
@@ -37,11 +23,7 @@ type Where = Literal[
     "mac_files",
     "glance",
 ]
-# The user said it; heard from someone else and not yet kept, then kept or dismissed by the user;
-# handed to the Rolodex (about another person); the user wrote it in their own mail or Slack and
-# the Rolodex reading handed it to the memory upkeep, which then took it (what it kept is a line
-# of its own, `atlas.memory.handover`). Only the user's Keep or Dismiss moves a heard learning on
-# (`atlas.memory.heard`).
+# Only the user's Keep or Dismiss moves a heard learning on (`atlas.memory.heard`).
 type Status = Literal[
     "you_said",
     "heard",
@@ -69,7 +51,6 @@ _WHERE_WORDS: dict[Where, str] = {
     "atlas_work": "in Atlas's own work",
     "what_atlas_knows": "on What Atlas knows",
     "mac_files": "in your files on this Mac",
-    "glance": "on your Mac",
 }
 _BY_WORDS = {"you": "you said", "heard": "heard"}
 
@@ -141,6 +122,8 @@ def said_words(
         who = "inferred from what you said"
     if where == "mac_files":
         return f"{who} in your files on {files_computer.said('this {computer}', 'your computers')}"
+    if where == "glance":
+        return f"{who} on your {files_computer.apps_word()}"
     return f"{who} {_WHERE_WORDS[where]}"
 
 
@@ -181,7 +164,6 @@ def parse(comment: str) -> Evidence | None:
 
 
 def _said_at(on: date, at: str | None) -> datetime | None:
-    """The time a line's evidence holds on its day, or None when it holds none it can read."""
     try:
         said = None if at is None else time.fromisoformat(at)
     except ValueError:

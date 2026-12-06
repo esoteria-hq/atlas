@@ -20,7 +20,6 @@ def test_keeping_a_channel_widens_the_saved_binding_never_an_older_copy() -> Non
 
     stale = Binding("1" * 32, "T1", ("C0DEAL", "C0LEFT"), 1, "s" * 32, "U1")
     key = save(ROUTE, stale)
-    # A list refresh saved a newer binding while the event was being read.
     current = Binding("1" * 32, "T1", ("C0DEAL",), 2, "s" * 32, "U1")
     save(ROUTE, current)
     kept = keep_channel(key, stale, "D0NEW")

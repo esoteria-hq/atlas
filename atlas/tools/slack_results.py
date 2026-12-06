@@ -1,7 +1,5 @@
-"""What the Slack tools share: which connected workspace a message link or a conversation is in,
-a message's thread, text cut to fit, and a call's answer or why not in words. Which workspaces a
-call means (`in_workspace`) and the file a Slack id or link names (`posted`) the tools take from
-`connections.slack_files` directly."""
+"""What the Slack tools share: which connected workspace a message link or a conversation is in, a
+message's thread, text cut to fit, and a call's answer or why not in words."""
 
 import asyncio
 from collections.abc import Awaitable
@@ -18,12 +16,7 @@ from atlas.integrations.slack_web import is_channel_id, message_link
 from atlas.text_security import redact
 from atlas.tools.registry import JsonObject
 
-# One message's text, and all of a result's messages, as sent to the model, in characters; the
-# rest is cut, mostly within the 40,000 bytes a result reaches the model whole
-# (`task_sources.SOURCE_BYTES`).
 MESSAGE_CHARS, RESULT_CHARS = 4_000, 32_000
-# What a read or found message the user wrote carries: the model sees which are theirs, and
-# `SubmitUserFact` hands over only those (`atlas.tools.slack_read_by_the_run`).
 BY_THE_USER = {"by_the_user": True}
 
 
@@ -53,8 +46,8 @@ def why_not(error: Exception, *refusals: type[Exception]) -> str | None:
 
 
 def in_link(reaches: list[Reach], link: str) -> tuple[Asked, list[Reach]]:
-    """The thread a message's link points at, and the connected workspace it is in. Raises
-    Refused for anything but a Slack message link in a connected workspace."""
+    """The thread a message's link points at, and the connected workspace it is in. Raises Refused
+    for anything but a Slack message link in a connected workspace."""
     found = message_link(link)
     if found is None:
         raise Refused(
@@ -70,8 +63,8 @@ def in_link(reaches: list[Reach], link: str) -> tuple[Asked, list[Reach]]:
 
 
 async def located(reaches: list[Reach], asked: Asked) -> tuple[Reach, Place]:
-    """The one workspace of `reaches` the conversation is in, and where. Raises Refused saying
-    why when it is in none, or in several."""
+    """The one workspace of `reaches` the conversation is in, and where. Raises Refused saying why
+    when it is in none, or in several."""
     looked = await asyncio.gather(*(_locate(reach, asked) for reach in reaches))
     found = [(reach, place) for reach, place in looked if isinstance(place, Place)]
     if len(found) == 1:
@@ -102,8 +95,6 @@ def nobody(person: str, reaches: list[Reach]) -> str:
 
 
 async def _locate(reach: Reach, asked: Asked) -> tuple[Reach, Place | str | None]:
-    """Where the conversation is in one workspace; None when it isn't there, or why Atlas
-    couldn't look."""
     return reach, await answer_or_why(
         slack_conversations.locate(reach, asked), Unclear, NoDm, CutShort
     )

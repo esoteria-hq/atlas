@@ -1,18 +1,5 @@
 """A coding job's folder is the job's, never Atlas's to look in or work in: any call naming a path
-into one is refused before it runs and points to the job. Atlas never works in a job's repository
-itself, looking as well as writing, and more work goes to the agent by reply. The round
-2 verify saw Atlas read a job's changes, run its tests and zip it with Shell in its folder after it
-ended; the round 3 verify saw it list, search, read and copy a Mac job's files with the Mac's file
-tools. So the rule reads every path a call takes, whatever its tool: the arguments a file tool
-names, a command and the folder it runs in, a copy's source, nested ones included. Both machines
-keep jobs in the home folder's `coding-jobs/`: the cloud computer's `~/coding-jobs/<job id>` with
-its `.tmp`, `.transcript.jsonl` and `.work.bundle` beside it, the Mac's
-`~/Atlas/coding-jobs/<job id>`. Open: a job's file handed on as it is, attached to a message
-(SendToUser) or by any argument its tool declares `hands_on` (an email, Slack or text
-attachment, an upload's file, a Task's file attachments), which is no look into the repository
-and goes through the rest of the action decision as any file does; CodingAgent itself; and, to
-the read tools alone, the transcript CodingAgent's `dump` hands over: the job's record, not its
-repository."""
+into one is refused before it runs and points to the job."""
 
 import re
 from collections.abc import Collection, Iterator
@@ -23,25 +10,19 @@ from atlas.tools.declarations import hands_on
 from atlas.tools.registry import JsonObject
 from atlas.tools.toolsets import CODING_AGENT
 
-# The tools whose paths into a job's folder are the job's own business or the user's to see.
 _OPEN = frozenset({CODING_AGENT, "SendToUser"})
-# The jobs' folder as a path segment (`~/coding-jobs`, `…/Atlas/coding-jobs/…`, `coding-jobs/x`),
-# the job named in it when there is one, and what follows in its path.
 _JOBS_FOLDER = re.compile(
     rf"(?<![\w.-])(?:(?<=/){re.escape(CODING_JOBS)}(?![\w.-])|{re.escape(CODING_JOBS)}(?=/))"
     r"(?:/(job-[0-9a-f]+)([^\s'\"`;|&<>()]*))?",
     re.IGNORECASE,
 )
-# What follows a job's id in the path of its transcript: beside its folder on the cloud computer,
-# in it on the Mac. Only the read tools read it; a command on it is refused like any other.
 _TRANSCRIPT = frozenset({".transcript.jsonl", "/transcript.jsonl"})
 _READ_TOOLS = ("Read", "SearchFiles")
 
 
 def refusal(name: str, arguments: JsonObject, offered: Collection[str]) -> str | None:
     """Why the call of `name` with `arguments` can't run: a path it names is in a coding job's
-    folder. What it says to do instead fits a run `offered` those tools: the job's own reads and
-    replies, or, for a Subagent with no CodingAgent, its report. None for any other call."""
+    folder. None for any other call."""
     if name in _OPEN:
         return None
     handed_on = hands_on(name)
@@ -69,8 +50,6 @@ def refusal(name: str, arguments: JsonObject, offered: Collection[str]) -> str |
 
 
 def _into_a_jobs_folder(arguments: JsonObject, *, transcript: bool) -> str | None:
-    """The job whose folder a path in `arguments` is in ("" for the jobs' folder itself), a job's
-    transcript only when not `transcript`; None when none is."""
     for said in _texts(arguments):
         for found in _JOBS_FOLDER.finditer(said):
             job, rest = found.group(1), found.group(2)
@@ -80,7 +59,6 @@ def _into_a_jobs_folder(arguments: JsonObject, *, transcript: bool) -> str | Non
 
 
 def _texts(value: object) -> Iterator[str]:
-    """Every text in `value`, inside its lists and objects too."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):

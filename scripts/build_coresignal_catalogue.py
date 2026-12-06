@@ -1,12 +1,6 @@
 """Builds atlas/integrations/catalogues/coresignal.json from Coresignal's published OpenAPI
-description of its data API (`https://api.coresignal.com/cdapi/v2/openapi.json`): each method under
-the API's base (`https://api.coresignal.com/cdapi/v2`), its id the name the description gives it
-before its path (`search_base_jobs`), its path and query parameters (an object Coresignal takes as
-query parameters, an enrich's `enrich_query`, spread into its fields), and its body's fields one
-level down. Every method only reads: Coresignal's API changes nothing of the rep's.
-
-Left out: the map from old job ids to new ones (`map_base_job_ids`), whose body is a bare list of
-ids, and header parameters (`x-request-source`, which says which of Coresignal's own apps asks).
+description of its data API (`https://api.coresignal.com/cdapi/v2/openapi.json`). Every method
+only reads.
 
 Run by hand when Coresignal's API changes (`uv run python scripts/build_coresignal_catalogue.py`),
 and commit the result: Atlas never fetches it at runtime.
@@ -33,8 +27,7 @@ OUT = CATALOGUES / "coresignal.json"
 # The path every method's path starts with after the server's `/cdapi`: the API's base ends there.
 VERSION = "/v2"
 LEFT_OUT = frozenset({"map_base_job_ids"})
-# Words a rep would use for what a method does, which Coresignal's don't say, by the kind of
-# record its path names.
+# Words a user would use for what a method does, which Coresignal's don't say, by record kind.
 HINTS: dict[str, str] = {
     "company": "company companies firm organization business account",
     "employee": "people person employee profile who works",
@@ -94,7 +87,6 @@ def _entry(path: str, method: str, operation: Json, schemas: Json) -> Json:
 
 
 def _parameters(operation: Json, schemas: Json) -> Json:
-    """Its path and query parameters; an object taken as query parameters spread into its own."""
     parameters: Json = {}
     for given in cast(list[Json], operation.get("parameters") or []):
         where = given.get("in")
@@ -119,7 +111,6 @@ def _parameter(where: str, schema: Json, required: bool, schemas: Json) -> Json:
 
 
 def _body(operation: Json, schemas: Json) -> Json:
-    """One level of the request body: each field's type and what it is."""
     content = cast(Json, cast(Json, operation.get("requestBody") or {}).get("content") or {})
     asked = cast(Json, content.get("application/json") or {})
     schema = resolved(cast(Json, asked.get("schema") or {}), schemas)
@@ -131,8 +122,6 @@ def _body(operation: Json, schemas: Json) -> Json:
 
 
 def _type(schema: Json, schemas: Json) -> str:
-    """A schema's JSON type; the first of an `anyOf`'s or `oneOf`'s that isn't null, else
-    string."""
     schema = resolved(schema, schemas)
     kind = schema.get("type")
     if isinstance(kind, list):

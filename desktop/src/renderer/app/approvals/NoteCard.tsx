@@ -1,6 +1,4 @@
-// A note card's body: the note others can see that Atlas would add to, where it is, the Mac that
-// adds the words, and the words themselves, which the rep may edit; the note is changed by asking
-// Atlas again.
+// A note card's body: the note others can see that Atlas would add to, and the words it adds.
 import type { NoteAddition, WordsEdits } from "../../../contract/generated";
 import { Lines, WordsEditor, QUIET, Warnings } from "./card-parts";
 
@@ -15,8 +13,6 @@ function Where({ note }: { note: NoteAddition }) {
   );
 }
 
-/** Where the words go in the note, and who else can see it: what to know before saying yes
- * when others can, or Notes won't say. */
 function Warning({ note }: { note: NoteAddition }) {
   if (note.shared === false) return <p className={QUIET}>Added at the end of the note</p>;
   return (
@@ -30,8 +26,6 @@ function Warning({ note }: { note: NoteAddition }) {
   );
 }
 
-/** The words it adds and who else may see them: the heading already names the note (the user,
- * 2026-11-06: said once, and not the Mac it goes through). */
 export function NoteShown({ note }: { note: NoteAddition }) {
   return (
     <div className="flex flex-col gap-1">
@@ -41,7 +35,7 @@ export function NoteShown({ note }: { note: NoteAddition }) {
   );
 }
 
-/** The words as the rep edits them; Approve sends them only when changed. */
+/** The words as the user edits them; Approve sends them only when changed. */
 export function NoteEditor({
   note,
   yes,

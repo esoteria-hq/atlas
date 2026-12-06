@@ -1,9 +1,4 @@
-"""Atlas mailboxes over /ws (ws.HANDLERS takes them from ATLAS_MAILBOX_ANSWERS):
-`atlas_mailbox.list`, the rep's Atlas mailboxes as Settings → Account lists them
-(`store.atlas_mailboxes`), and `approval.quote_months`, a waiting Quote card's months for its Atlas
-mailboxes, priced again by `approvals.mailbox_quotes.with_months` (a renewal quote's by
-`approvals.mailbox_renewals.with_months`) and kept on the card in place; every client then hears
-the card as approval.update."""
+"""Atlas mailboxes over /ws: `atlas_mailbox.list` and a Quote card's `approval.quote_months`."""
 
 from __future__ import annotations
 

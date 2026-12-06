@@ -1,7 +1,5 @@
-// R141 for letters (N3, checkpoint 21): Details opening in a card group's open letter brings that
-// letter into view, its keys clear of the pane's foot, never the whole group: a group taller than
-// the window keeps its top in view, which left the letter's Details and Send 82 px below the
-// window's foot at 840x560. A card's own Details still brings its Needs you row (R141 as built).
+// Details opening in a card group's open letter brings that letter into view, never the whole
+// group.
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
@@ -12,7 +10,6 @@ afterEach(() => {
   brought.watch = null;
 });
 
-/** What Details asked to bring into view, smoothly, once pressed. */
 async function broughtOnDetails(): Promise<HTMLElement[]> {
   const asked: HTMLElement[] = [];
   brought.watch = (element, smooth) => {

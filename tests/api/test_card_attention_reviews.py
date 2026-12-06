@@ -19,8 +19,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.reviewer import hold_what_reaches_people
 from tests.waits import HANG_GUARD
 
-# The test clock's 15:00 UTC on 9 October is 11:00 in New York; its next 8am is noon UTC on the
-# 10th.
 _NEXT_MORNING = datetime(2026, 10, 10, 12, 0, tzinfo=UTC).timestamp()
 
 
@@ -72,13 +70,11 @@ def test_an_approval_cards_not_now_and_dismiss_follow_the_same_rules(
     assert aside["card"]["status"] == "pending"
     assert aside["card"]["set_aside_until"] == _NEXT_MORNING
     assert rpc.call("approval.list")["cards"] == []
-    # Approvals lists it apart, under Set aside, until its morning.
     [apart] = rpc.call("approval.list", {"set_aside": True})["cards"]
     assert (apart["id"], apart["set_aside_until"]) == (draft["id"], _NEXT_MORNING)
     assert rpc.call("execution.get", {"task_id": card["id"]})["card"]["needs_you"] is False
     rpc.received()
     clock.now = datetime.fromtimestamp(_NEXT_MORNING, UTC)
-    # Woken by Home's list, it is shown again everywhere it was (approval.update).
     rpc.call("execution.list")
     updates = [e for e in rpc.received() if e["type"] == "approval.update"]
     assert [
@@ -87,7 +83,6 @@ def test_an_approval_cards_not_now_and_dismiss_follow_the_same_rules(
     [back] = rpc.call("approval.list")["cards"]
     assert back["id"] == draft["id"]
     assert back["set_aside_until"] is None
-    # Back as it was: it needs nothing new of the rep, so it tells them nothing new.
     assert _notices(rpc) == []
     fake_openai.reply("You dismissed the comment.")
     rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "dismiss"})
@@ -143,7 +138,6 @@ def test_an_approval_card_stays_dismissed_while_its_item_has_another_card(
     assert rpc.call("approval.list")["cards"] == []
 
 
-# New York's working day ends at 20:00: midnight UTC on the 10th, and on the 11th the next day.
 _DAY_END = datetime(2026, 10, 10, 0, 0, tzinfo=UTC)
 _NEXT_DAY_END = datetime(2026, 10, 11, 0, 0, tzinfo=UTC)
 
@@ -151,8 +145,6 @@ _NEXT_DAY_END = datetime(2026, 10, 11, 0, 0, tzinfo=UTC)
 def _set_aside(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, clock: MovableClock, at: datetime
 ) -> tuple[str, str]:
-    """An Atlas card whose work waits on a review card, that review set aside with Not now at
-    `at`: (card, review)."""
     hold_what_reaches_people(fake_openai)
     config.save_rep_timezone("America/New_York")
     ambient(rpc, browser)
@@ -167,7 +159,6 @@ def _set_aside(
 
 
 def _after_passes(rpc: Rpc, card: str) -> dict[str, object]:
-    """The card once the end-time tick has had its passes at the clock's time (each 50 ms)."""
     time.sleep(1)
     return rpc.call("execution.get", {"task_id": card})["card"]
 
@@ -176,7 +167,7 @@ def test_back_now_on_a_set_aside_approval_card_after_the_days_end_keeps_its_card
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     card, draft = _set_aside(rpc, browser, fake_openai, clock, clock.now)
-    clock.now = _DAY_END + timedelta(hours=1)  # 21:00 in New York, the review still aside
+    clock.now = _DAY_END + timedelta(hours=1)
 
     rpc.call("approval.decide", {"approval_id": draft, "decision": "back_now"})
     clock.now += timedelta(seconds=EVERY)
@@ -189,7 +180,7 @@ def test_back_now_on_a_set_aside_approval_card_after_the_days_end_keeps_its_card
 def test_a_card_set_aside_at_seven_lasts_the_night_and_ends_at_the_next_days_end(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    seven = datetime(2026, 10, 9, 23, 0, tzinfo=UTC)  # 19:00 in New York
+    seven = datetime(2026, 10, 9, 23, 0, tzinfo=UTC)
     card, draft = _set_aside(rpc, browser, fake_openai, clock, seven)
     clock.now = _DAY_END + timedelta(seconds=EVERY)
     assert _after_passes(rpc, card)["dismissed"] is False

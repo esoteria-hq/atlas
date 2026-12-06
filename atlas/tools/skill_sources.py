@@ -19,8 +19,6 @@ from atlas.tools.instruction_parts import register_skill_context
 from atlas.tools.registry import ToolContext
 from atlas.tools.skill_guides import connected_connectors, listed
 
-ROOTS = ("skills", ".atlas/skills", ".agents/skills")
-
 
 def authorized_roots(context: ToolContext) -> list[tuple[str, str]]:
     if not context.task:
@@ -49,8 +47,7 @@ async def refresh(context: ToolContext) -> None:
     if whole_cloud_computer(context.cloud_computer) is None:
         return
     for origin, base in signature:
-        for relative in ROOTS:
-            root = str(PurePosixPath(base) / relative)
+        for root in paths.checkout_skill_dirs(base):
             try:
                 found = await ask_whole_cloud_computer(
                     context,
@@ -83,7 +80,6 @@ async def refresh(context: ToolContext) -> None:
                 context.skill_roots.clear()
                 return
             except (CloudComputerError, ValueError, OSError):
-                # An absent recognized root is ordinary; stale cached copies never grant access.
                 continue
 
 

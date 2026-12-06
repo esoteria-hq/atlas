@@ -1,7 +1,5 @@
-"""The Lessons review's offers (.scratch/proactivity-lessons/spec.md, Offers): at most one a week,
-answered in the review's own call, put to the user on a card on Needs you that changes nothing until
-pressed. Code counts the cards it rests on; the yes makes exactly its one change through the writer
-the user's own change goes through, and the no changes nothing and is never asked again."""
+"""The Lessons review's offers: at most one a week, answered in the review's own call, put to the
+user on a card on Needs you that changes nothing until pressed."""
 
 import json
 from contextlib import closing
@@ -51,7 +49,6 @@ def app_options() -> dict[str, Any]:
 
 
 def offering(fake_openai: FakeOpenAI, kind: str, cards: list[str], **more: str | None) -> None:
-    """The review's next answer: no edit, and this offer."""
     offer = {"kind": kind, "line": more.get("line"), "what": more.get("what"), "cards": cards}
     fake_openai.reply({"edits": [], "offer": offer}, when=is_lessons_review_call)
 
@@ -61,8 +58,6 @@ def offer_cards_now(rpc: Rpc) -> list[Json]:
 
 
 def a_lesson_left_alone(clock: MovableClock) -> list[str]:
-    """A "bring less" lesson, and six CI failure drafts on six threads over two weeks, each seen
-    and left."""
     now = clock.now
     evidence = Evidence(
         (now - timedelta(days=30)).date(), (now - timedelta(days=17)).date(), 4, 0, 0, ()
@@ -73,7 +68,6 @@ def a_lesson_left_alone(clock: MovableClock) -> list[str]:
 
 
 def sent_to_dana(clock: MovableClock, count: int) -> list[str]:
-    """`count` replies to Dana drafted by Atlas's own work, one a day, each sent as written."""
     now = clock.now.timestamp()
     cards: list[str] = []
     for n in range(count):
@@ -190,9 +184,6 @@ def test_send_these_without_asking_names_the_person_and_its_yes_adds_the_allow_r
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     [rule] = rpc.call("auto_review.read")["allow_automatically"]
     assert (rule["text"], rule["source"]) == (TO_DANA, "card")
-    # The rule covers the drafts that earned it, so Atlas's next draft to Dana goes as their
-    # direct send would, through Auto Review (tests/api/proactive_cases_work_rows.py,
-    # a-draft-to-the-person-the-users-rule-covers-goes-as-a-result).
     with closing(connect()) as database:
         drafts = [approvals.find_card(database, card) for card in earned]
         assert all(d is not None and send_rules.covered(database, d) for d in drafts)

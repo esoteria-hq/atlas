@@ -1,17 +1,21 @@
 """The Windows installer's test computer (tests/scripts/test_install_ps1*.py): scripts/install.ps1
 run by Windows PowerShell 5.1 as the app runs it (-File) or as a person pastes it (iex), in a home
-of its own. uv, the engine
-(`atlas`), Atlas's Chrome's service, schtasks and Chrome are stand-ins that record how they were
-run: one small program, compiled here, that runs the Python fake named after it. Task Scheduler's
-stand-in keeps each task's definition and state as files. The engine's /health and Atlas's
-Chrome's /activity are answered by servers here, as the real ones answer them. Windows only."""
+of its own. uv, the engine (`atlas`), Atlas's Chrome's service, schtasks and Chrome are stand-ins
+that record how they were run: one small program, compiled here, that runs the Python fake named
+after it. Windows only."""
 
+import contextlib
+import ctypes
 import json
 import os
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
+import time
+import xml.etree.ElementTree as ElementTree
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -26,6 +30,7 @@ CHROME_VERSION = "158.0.8127.88"
 # install.ps1's steps, in the order it loads them.
 STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "main"]
 GIT_VERSION = "2.56.1"
+TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 
 # Runs FAKES\<its own name>.py with the same arguments, under FAKE_PYTHON, and exits with its code.
 STAND_IN = r"""
@@ -138,7 +143,10 @@ if args[:2] == ["chrome", "set-up"]:
     (home / "config.yaml").write_text("atlas_chrome: http://127.0.0.1:" + args[3] + "\\n")
 """,
     # Task Scheduler: a task is its definition (TASKS\\<name>.xml) and its state (<name>.state).
+    # A real task's program has exited once /End returns, so a stand-in server that listens while
+    # its task runs (<name>.listening, _serve_chrome) has stopped listening before this returns.
     "schtasks": """
+import time
 say("schtasks " + " ".join(args))
 tasks = Path(os.environ["TASKS"])
 tasks.mkdir(exist_ok=True)
@@ -163,6 +171,13 @@ elif verb == "/change":
 elif verb == "/delete":
     definition.unlink()
     state.unlink()
+listening = tasks / (name + ".listening")
+deadline = time.monotonic() + float(os.environ["HANG_GUARD"])
+while listening.exists() and not (state.exists() and state.read_text() == "running"):
+    if time.monotonic() > deadline:
+        print("schtasks: " + name + "'s stand-in still listens", file=sys.stderr)
+        sys.exit(1)
+    time.sleep(0.02)
 """,
     # Google Chrome where its installer puts it, or Chrome for Testing as this script unpacks it;
     # each fails to start when CHROME_FAILS names it.
@@ -181,7 +196,8 @@ print("<html><head></head><body></body></html>")
 
 class _Answers(BaseHTTPRequestHandler):
     """The engine's /health and Atlas's Chrome's /activity while its task runs: 200 given the
-    profile's token or key, else 401, as theirs answer. While it doesn't, nothing answers. The
+    profile's token or key, else 401, as theirs answer. While the engine's doesn't, it answers
+    nothing; Atlas's Chrome's isn't listening then (_serve_chrome). The
     engine's token is the one client-here.json holds while the app uses another computer's Atlas,
     else client.json's."""
 
@@ -270,7 +286,6 @@ class Computer:
         return [line.split("=", 1)[1] for line in lines if line.startswith("ATLAS_VAULT_KEY=")]
 
     def place(self, chrome: Path) -> None:
-        """A Chrome stand-in at `chrome`."""
         chrome.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(self.env["STANDIN"], chrome)
 
@@ -422,6 +437,35 @@ def lines(output: str) -> list[list[str]]:
     return [line.split("\t") for line in output.splitlines()]
 
 
+def windows_powershell_environment() -> dict[str, str]:
+    """This process's environment without PSModulePath. Inherited from a PowerShell 7 that started
+    the tests, as CI's does, it points Windows PowerShell 5.1 at modules it can't load, such as the
+    one holding Get-AuthenticodeSignature. A PowerShell started on its own finds its own modules."""
+    return {name: value for name, value in os.environ.items() if name.upper() != "PSMODULEPATH"}
+
+
+def argv(command_line: str) -> list[str]:
+    assert sys.platform == "win32"
+    count = ctypes.c_int()
+    split = ctypes.windll.shell32.CommandLineToArgvW
+    split.restype = ctypes.POINTER(ctypes.c_wchar_p)
+    words = split(command_line, ctypes.byref(count))
+    return [words[i] for i in range(count.value)]
+
+
+def task(pc: Computer, service: str) -> ElementTree.Element:
+    return ElementTree.fromstring(pc.task_definition(service).split("?>", 1)[1])
+
+
+def runs(definition: ElementTree.Element) -> list[str]:
+    action = definition.find(f"{TASK}Actions/{TASK}Exec")
+    assert action is not None
+    return [
+        action.findtext(f"{TASK}Command") or "",
+        *argv(action.findtext(f"{TASK}Arguments") or ""),
+    ]
+
+
 def call(part: str, command: str) -> str:
     """What `command` prints in Windows PowerShell with one of install.ps1's steps loaded as
     install.ps1 loads it: for what the harness can't make real, such as an old PowerShell."""
@@ -435,6 +479,7 @@ def call(part: str, command: str) -> str:
             "-Command",
             f"{load}; {command}",
         ],
+        env=windows_powershell_environment(),
         capture_output=True,
         encoding="utf-8",
         errors="replace",
@@ -445,7 +490,6 @@ def call(part: str, command: str) -> str:
 
 
 def stand_in(folder: Path) -> Path:
-    """The stand-in program, compiled with the C# compiler Windows PowerShell carries."""
     folder.mkdir(parents=True, exist_ok=True)
     source, program = folder / "StandIn.cs", folder / "standin.exe"
     source.write_text(STAND_IN)
@@ -470,17 +514,82 @@ def _serve(atlas_home: Path, task_state: Path, port: int = 0) -> tuple[Threading
     return server, server.server_address[1]
 
 
-def _serve_both(atlas_home: Path, tasks: Path, user: str) -> tuple[ThreadingHTTPServer, ...]:
-    """The engine's server and Atlas's Chrome's on the port after it, as install.ps1 moves Atlas's
-    Chrome to the next port when the engine has its own."""
+def _reserved(port: int) -> socket.socket | None:
+    """A socket bound to 127.0.0.1:`port` that doesn't listen: connections there are refused, as
+    where nothing listens, and no other server takes the port. None when something has it."""
+    held = socket.socket()
+    try:
+        held.bind(("127.0.0.1", port))
+    except OSError:
+        held.close()
+        return None
+    return held
+
+
+def _serve_chrome(
+    atlas_home: Path, tasks: Path, user: str, reserve: socket.socket
+) -> threading.Event:
+    """Atlas's Chrome's server, listening as the real one does: only while its task runs, on the
+    port the task's --port names, with <task>.listening there while it does, for schtasks' /End
+    to wait on. Its usual port (`reserve`'s) stays reserved while it doesn't listen there. Setting
+    the event stops it."""
+    name = f"Atlas Chrome ({user})"
+    state, definition = tasks / f"{name}.state", tasks / f"{name}.xml"
+    listening_file = tasks / f"{name}.listening"
+    usual = reserve.getsockname()[1]
+    done = threading.Event()
+
+    def running_port() -> int | None:
+        try:
+            if state.read_text() != "running":
+                return None
+            named = re.search(r"--port (\d+)", definition.read_text(encoding="utf-16"))
+        except (OSError, UnicodeError):
+            return None
+        return int(named[1]) if named else None
+
+    def follow(reserve: socket.socket | None) -> None:
+        server, listening = None, None
+        while not done.is_set():
+            time.sleep(0.02)
+            wanted = running_port()
+            if server and listening != wanted:
+                server.shutdown()
+                server.server_close()
+                listening_file.unlink(missing_ok=True)
+                if listening == usual:
+                    reserve = _reserved(usual)
+                server, listening = None, None
+            if wanted and not server:
+                if wanted == usual and reserve:
+                    reserve.close()
+                    reserve = None
+                with contextlib.suppress(OSError):
+                    server, listening = _serve(atlas_home, state, wanted)[0], wanted
+                    listening_file.write_text(str(wanted))
+        if server:
+            server.shutdown()
+            server.server_close()
+            listening_file.unlink(missing_ok=True)
+        if reserve:
+            reserve.close()
+
+    threading.Thread(target=follow, args=(reserve,), daemon=True).start()
+    return done
+
+
+def _engine_and_the_port_after(
+    atlas_home: Path, tasks: Path, user: str
+) -> tuple[ThreadingHTTPServer, socket.socket]:
+    """The engine's server, and the next port reserved for Atlas's Chrome, as install.ps1 moves
+    Atlas's Chrome to the next port when the engine has its own."""
     while True:
         engine, port = _serve(atlas_home, tasks / f"Atlas engine ({user}).state")
-        try:
-            chrome, _ = _serve(atlas_home, tasks / f"Atlas Chrome ({user}).state", port + 1)
-        except OSError:
-            engine.shutdown()
-            continue
-        return engine, chrome
+        reserve = _reserved(port + 1)
+        if reserve:
+            return engine, reserve
+        engine.shutdown()
+        engine.server_close()
 
 
 def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
@@ -499,11 +608,13 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
         (fakes / f"{name}.py").write_text(_SAY + body)
         shutil.copy(standin, fakes / f"{name}.exe")
     tasks, user = tmp_path / "tasks", os.environ["USERNAME"]
-    engine, chrome = _serve_both(home / ".atlas", tasks, user)
-    engine_port, chrome_port = engine.server_address[1], chrome.server_address[1]
+    engine, reserve = _engine_and_the_port_after(home / ".atlas", tasks, user)
+    chrome = _serve_chrome(home / ".atlas", tasks, user, reserve)
+    engine_port = engine.server_address[1]
+    chrome_port = engine_port + 1
     env = {
         name: value
-        for name, value in os.environ.items()
+        for name, value in windows_powershell_environment().items()
         if name.upper() not in ("ATLAS_HOME", "ATLAS_INSTALL_DIR", "VIRTUAL_ENV", "PYTHONUTF8")
     }
     env.update(
@@ -519,6 +630,7 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
             "STANDIN": str(standin),
             "LOG": str(tmp_path / "log"),
             "TASKS": str(tasks),
+            "HANG_GUARD": str(HANG_GUARD),
         }
     )
     pc = Computer(home, source, fakes, env, engine_port, chrome_port)
@@ -530,4 +642,4 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
         yield pc
     finally:
         engine.shutdown()
-        chrome.shutdown()
+        chrome.set()

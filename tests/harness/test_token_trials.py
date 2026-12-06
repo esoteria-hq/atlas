@@ -1,7 +1,4 @@
-"""Token trials (`token_trials:` in config.yaml), each off unless switched on: the Task note's
-field definitions move from every call's note into the session's cached prompt. A session's prompt
-is built again at its next run when the trials switched on change, and the note always matches the
-prompt it is sent with."""
+"""Token trials (`token_trials:` in config.yaml), each off unless switched on."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -42,7 +39,6 @@ def _switch(**trials: bool) -> None:
     paths.config_file().write_text("\n".join(["token_trials:", *lines]) + "\n")
 
 
-# Every connector connected, so the prompt lists every connector guide and skill.
 EVERY = frozenset(connector_guides().values()) | frozenset(connector_skills().values())
 
 
@@ -84,7 +80,6 @@ def _note(database: sqlite3.Connection, prompt: str) -> str:
 def test_no_trial_is_on_unless_config_switches_it_on() -> None:
     assert config.token_trials() == frozenset()
 
-    # A retired trial (skill_catalog_once) left on in a config is ignored like an unknown one.
     _switch(task_note_definitions_in_prompt=True, skill_catalog_once=True, unknown_trial=True)
 
     assert config.token_trials() == {"task_note_definitions_in_prompt"}
@@ -118,7 +113,6 @@ def test_under_the_trial_the_fields_are_defined_once_in_the_cached_prompt(
 
     note = _note(database, prompt)
 
-    # The chat's prompt holds them, after its memory (v2's chat prompt).
     assert f"The task note sent with each turn: {TASK_NOTE_TERMS}" in prompt
     assert prompt.index("<memory_context>") < prompt.index(TASK_NOTE_TERMS)
     assert TASK_NOTE_TERMS not in note

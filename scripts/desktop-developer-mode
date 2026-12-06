@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
-# Turns developer mode on or off for this computer's installed Atlas (desktop/src/main/developer.ts):
-# the team's own installs show what reps never see (a durable task's run costs). It writes or
-# removes the file named "developer" in the app's user-data folder; restart Atlas to apply it.
+# Turns developer mode on or off for this computer's installed Atlas (desktop/src/main/developer.ts)
+# by writing or removing the file "developer" in the app's user-data folder; restart Atlas to apply.
 #
 #   scripts/desktop-developer-mode on | off | status
-#
-# The folder is Electron's for the app (named atlas-desktop): ~/Library/Application Support on a
-# Mac, %APPDATA% on Windows (Git Bash), ~/.config elsewhere; $ATLAS_HOME/desktop-data when
-# ATLAS_HOME names a test profile, as the app itself does.
 set -euo pipefail
 
 if [ -n "${ATLAS_HOME:-}" ]; then

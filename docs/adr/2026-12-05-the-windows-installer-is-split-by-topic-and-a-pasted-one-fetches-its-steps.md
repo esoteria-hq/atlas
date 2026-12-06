@@ -10,9 +10,9 @@ installer was one file of about 1,060 lines, past `CODING_STANDARDS.md`'s 800.
 - **`scripts/install.ps1` is only the entry**: its contract (flags, exit codes, `-Machine`
   lines) and a loader. Its steps are files by topic in `scripts/install-windows/` (`common`,
   `system`, `code`, `profile`, `tasks`, `chrome`, `main`), each dot-sourced at the entry's top
-  level so what they define is the script's own. A pinned download (uv, git, the Visual C++
-  runtime, Chrome for Testing) goes through one step, `Get-PinnedZip`: download, check the
-  SHA-256, unpack.
+  level so what they define is the script's own. A pinned download (uv, git, Chrome for
+  Testing) goes through one step, `Get-PinnedZip`: download, check the SHA-256, unpack. The
+  Visual C++ runtime, which Microsoft serves unpinned, is checked by its signature instead.
 - **Run from a file, it reads its steps beside it.** The app carries `install-windows/` next to
   `install.ps1` in its resources (`scripts/package-desktop.mjs`), so a first launch, an update
   and the uninstaller run the same commit's steps, and a checkout's `-File` run reads its own.

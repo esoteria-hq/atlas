@@ -1,5 +1,5 @@
 """Approval cards on the WebSocket: approval.request and approval.update, approval.decide,
-approval.value (the rep's own figure for a card), and
+approval.value (the user's own figure for a card), and
 approval.picture for a browser.send card's picture of its page, or a paid purchase card's of
 the checkout's confirmation."""
 
@@ -27,13 +27,14 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.worth import Book, ProductivityCategory, Worth
 from atlas.card_kinds import CardKind
+from atlas.work_areas import WorkArea
 
 # The kinds of card, one closed list (`atlas.card_kinds`).
 type ApprovalKind = CardKind
 type CalendarAction = Literal["create", "update", "cancel", "respond"]
 # Where a Slack message goes: a public or private channel, a DM with one person, or a group DM.
 type SlackDestinationKind = Literal["channel", "private_channel", "dm", "group_dm"]
-# pending: waiting for the rep. sending: approved and being done. unknown: Atlas can't tell
+# pending: waiting for the user. sending: approved and being done. unknown: Atlas can't tell
 # whether it went (it was cut off mid-send), and never tries again.
 type ApprovalStatus = Literal["pending", "dismissed", "sending", "sent", "failed", "unknown"]
 
@@ -41,12 +42,12 @@ type ApprovalStatus = Literal["pending", "dismissed", "sending", "sent", "failed
 # `approvals` for one from Atlas's own work (routines, events, Subagents), from Compose or from a
 # page's or a meeting's ask box.
 type CardPlace = Literal["chat", "approvals"]
-# do_it_myself: a website card's page is brought to the front of the cloud computer for the rep
+# do_it_myself: a website card's page is brought to the front of the cloud computer for the user
 # to send there themselves; Atlas never sends it. not_now: set aside, still waiting, until 8am the
-# next morning in the rep's time zone (the engine works it out); dismiss removes it for good, and
+# next morning in the user's time zone (the engine works it out); dismiss removes it for good, and
 # What Atlas did can bring it back (trail.bring_back). try_again: a card whose yes failed with
 # nothing gone (`stuck`) runs exactly as approved once more; Dismiss on it takes it off, still
-# failed. back_now: a card set aside with Not now waits for the rep again at once.
+# failed. back_now: a card set aside with Not now waits for the user again at once.
 # never: Never on a command for the user's computer (`never_allow`): its Execution setting
 # becomes Never allow and nothing runs.
 # always_allow: an Auto Review card's Always allow, which saves the reviewer's suggested rule to
@@ -67,7 +68,7 @@ type ApprovalDecision = Literal[
     "always_allow_next_time",
     "never",
 ]
-# How the rep decided: a click, or a word through Compose in Atlas's own window.
+# How the user decided: a click, or a word through Compose in Atlas's own window.
 type DecisionBy = Literal["pressed", "spoken"]
 type LitBy = Literal["arrival", "opened", "drafted"]
 # How a card was decided: as `DecisionBy`, or by the user's typed "send it" in the chat while its
@@ -107,10 +108,10 @@ class CalendarChange(BaseModel):
 
     action: CalendarAction
     title: str
-    # ISO 8601 with the rep's offset.
+    # ISO 8601 with the user's offset.
     start: str
     end: str
-    # Everyone on the event besides the rep.
+    # Everyone on the event besides the user.
     attendees: list[str]
     location: str
     description: str
@@ -160,16 +161,16 @@ class SlackDestination(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Its id; null for a DM or group DM the rep doesn't have yet, which Slack opens only once
-    # the rep approves.
+    # Its id; null for a DM or group DM the user doesn't have yet, which Slack opens only once
+    # the user approves.
     channel_id: str | None
-    # How it reads to the rep: #acme-deal, DM with Priya Rao, or a group DM's people (Priya
+    # How it reads to the user: #acme-deal, DM with Priya Rao, or a group DM's people (Priya
     # Rao, Sam Lee).
     label: str
     kind: SlackDestinationKind
-    # Shared with another company: people outside the rep's company read it.
+    # Shared with another company: people outside the user's company read it.
     shared: bool
-    # How many people are in it, the rep too; null when Slack didn't say.
+    # How many people are in it, the user too; null when Slack didn't say.
     members: int | None
 
 
@@ -185,7 +186,7 @@ class SlackThread(BaseModel):
 
 
 class SlackMessage(BaseModel):
-    """A Slack message exactly as it will be posted, as the rep, in `workspace`."""
+    """A Slack message exactly as it will be posted, as the user, in `workspace`."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -199,7 +200,7 @@ class SlackMessage(BaseModel):
     text: str
     # The same words exactly as Slack is sent them, in Slack's markup (<@U…> for a mention).
     markup: str
-    # What the rep should know before approving, such as "Shared with another company".
+    # What the user should know before approving, such as "Shared with another company".
     warnings: list[str]
     # Each file shared with it, with its size and where it comes from, as an email card's.
     attached: list[CardFile] = Field(default_factory=list[CardFile])
@@ -211,7 +212,7 @@ class CrmFieldChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     field: CrmField
-    # How the field reads to the rep, such as "Close date".
+    # How the field reads to the user, such as "Close date".
     label: str
     # What the CRM held when Atlas proposed the change ("" when empty), and the new value: a
     # stage as the deal's pipeline names it, an amount as plain decimal text, a date year first.
@@ -220,7 +221,7 @@ class CrmFieldChange(BaseModel):
 
 
 class CrmChange(BaseModel):
-    """A change to a deal or person in the rep's CRM, exactly as its yes makes it."""
+    """A change to a deal or person in the user's CRM, exactly as its yes makes it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -241,7 +242,7 @@ class CrmChange(BaseModel):
 
 class NoteAddition(BaseModel):
     """Words added to the end of a note others can see, exactly as they will be added, through
-    Notes on the rep's Mac `mac`."""
+    Notes on the user's Mac `mac`."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -266,7 +267,7 @@ class TextReply(BaseModel):
 
 
 class TextDraft(BaseModel):
-    """A text exactly as it will be sent from Messages on the rep's Mac `mac`.
+    """A text exactly as it will be sent from Messages on the user's Mac `mac`.
 
     Its words go first, then each of its files as its own bubble."""
 
@@ -276,7 +277,7 @@ class TextDraft(BaseModel):
     # The conversation as it reads: a group's name or people, else the person's handle.
     to: str
     group: bool
-    # Everyone it reaches besides the rep, by phone number or email.
+    # Everyone it reaches besides the user, by phone number or email.
     people: list[str]
     # The conversation's newest text; null for a new conversation.
     replying_to: TextReply | None
@@ -312,7 +313,7 @@ class ToolAction(BaseModel):
 
 
 class PageField(BaseModel):
-    """A text field on a web page: the label the rep sees beside it, and its words."""
+    """A text field on a web page: the label the user sees beside it, and its words."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -346,7 +347,7 @@ class AppItem(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The app as the rep knows it: "Linear", "Gmail", "HubSpot".
+    # The app as the user knows it: "Linear", "Gmail", "HubSpot".
     app: str
     # "ENG-412 · API key for staging", an email's subject, a deal's name.
     title: str
@@ -366,7 +367,7 @@ class CardAbout(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The rep's routine the work ran for, by its name: "From your Weekly prospects routine".
+    # The user's routine the work ran for, by its name: "From your Weekly prospects routine".
     routine: str | None = None
     # The app item the work came from; null for work no app item started.
     item: AppItem | None = None
@@ -381,13 +382,16 @@ class RuleBefore(BaseModel):
     kind: AutoReviewRuleKind
 
 
+type RuleChangeAction = Literal["add", "update", "remove"]
+
+
 class RuleChange(BaseModel):
     """One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
     (from `before`) or removed, with its sentence and its list."""
 
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["add", "update", "remove"]
+    action: RuleChangeAction
     # The sentence as it is saved; a remove's, the kept rule's.
     text: str
     kind: AutoReviewRuleKind
@@ -454,26 +458,37 @@ class SpokenConfirm(BaseModel):
     wait_ms: int = 30000
 
 
+type CardEndBy = Literal["own", "deadline"]
+
+
 class CardEnd(BaseModel):
     """When a waiting card leaves Needs you if the user does nothing, said only when the time is
     real: the moment its work set (`own`, with the work's own words) or its Open item's deadline
-    (`deadline`); never the end of the working day every card has (V62: time left shows
-    only on an offer with a real limit)."""
+    (`deadline`); never the end of the working day every card has."""
 
     model_config = ConfigDict(extra="forbid")
     at: float
     why: str
-    by: Literal["own", "deadline"]
+    by: CardEndBy
+
+
+type DraftMode = Literal["draft", "send"]
+type DraftRuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
+type AllowedRecipientOutcome = Literal["on_send", "added", "not_sent"]
+type AllowNextTimeState = Literal["offered", "saved"]
 
 
 class ApprovalCard(BaseModel):
-    """Something Atlas wants to do that waits for the rep's yes, or what became of it."""
+    """Something Atlas wants to do that waits for the user's yes, or what became of it."""
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
 
     id: str
     session_id: str
+    # Its work area: the one its own rules gave it when it was made, else its chat's; null for
+    # none.
+    area: WorkArea | None = None
     content_revision: int = Field(default=1, ge=1)
     state_revision: int = Field(default=1, ge=1)
     # Retained content whose task/source authority requires a fresh proposal.
@@ -488,11 +503,11 @@ class ApprovalCard(BaseModel):
     ends: CardEnd | None = None
     place: CardPlace = "approvals"
     kind: ApprovalKind
-    # The rep's account it acts in; the website's host on a browser.send card.
+    # The user's account it acts in; the website's host on a browser.send card.
     account: str
     # One line in plain words, such as "Email to priya@acme.com: Contract".
     summary: str
-    # Its first line, which the rep reads before anything else: what it does and why, as Atlas
+    # Its first line, which the user reads before anything else: what it does and why, as Atlas
     # wrote it and the engine checked it, else what it does from its own fields. A card holding
     # one action asks instead, naming the app and the change ("Allow Atlas to update Acme pilot
     # in HubSpot?"), its summary the line under it.
@@ -502,16 +517,16 @@ class ApprovalCard(BaseModel):
     stopped_on: str | None = None
     # Set on a waiting card whose send its connection turned back; null otherwise.
     failed_before: FailedBefore | None = None
-    # The account it acts in, named only when it isn't the obvious one: the rep has more than one
+    # The account it acts in, named only when it isn't the obvious one: the user has more than one
     # account it could act in. Null otherwise, and on a card whose body names it (a send on a
     # website, a campaign's sending accounts, a money app, a purchase, a request).
     acts_from: str | None = None
     status: ApprovalStatus
-    # The rep changed it before approving; never a Quote card, which takes no edits.
+    # The user changed it before approving; never a Quote card, which takes no edits.
     edited: bool
     # Why it failed, or why Atlas can't tell whether it went; null otherwise.
     problem: str | None
-    # Where the rep sees what it did in its own app once it went, wherever the provider gives a way
+    # Where the user sees what it did in its own app once it went, wherever the provider gives a way
     # there: the sent email in its thread, the calendar event, the Slack message, the CRM record,
     # the item a tool's write made (a Linear issue, a Notion page, a GitHub pull request); null
     # before it goes and when the provider gives none.
@@ -570,9 +585,9 @@ class ApprovalCard(BaseModel):
     # The mode on an email or Slack draft card: "draft" while that account's sends wait on
     # their draft card, which offers Send without a draft from now on (`approval.drafts_off`);
     # "send" once the user chose it. Null on every other card, and on one with no account.
-    draft_mode: Literal["draft", "send"] | None = None
+    draft_mode: DraftMode | None = None
     # While `draft_mode` is "draft": the Allow automatically rule the menu offers beside it, for
-    # exactly this card's recipients ("Send emails from rep@acme.com to sam@acme.com without a
+    # exactly this card's recipients ("Send emails from user@acme.com to sam@acme.com without a
     # draft card"), saved only by the user's click (`approval.save_send_rule`); null on every
     # other card, and on one reaching no one it can name or more people than the floor lets go.
     draft_rule: str | None = None
@@ -582,21 +597,21 @@ class ApprovalCard(BaseModel):
     # send goes, "added" once it went and the rule is in Allow automatically, "not_sent" when the
     # send didn't go (failed, or Atlas can't tell) and the rule was dropped, "not_saved" when it
     # went but Allow automatically had no room. Null when the Send carried none.
-    draft_rule_outcome: Literal["on_send", "added", "not_sent", "not_saved"] | None = None
+    draft_rule_outcome: DraftRuleOutcome | None = None
     # On a text card, the person its Always allow carried: "on_send" while the text goes, "added"
     # once it went and they are an allowed recipient, "not_sent" when it didn't go and they were
     # dropped. Null when the user didn't press Always allow.
-    allowed_recipient_outcome: Literal["on_send", "added", "not_sent"] | None = None
+    allowed_recipient_outcome: AllowedRecipientOutcome | None = None
     # What it is worth: the open deal of someone it reaches, worked out by the engine when it was
     # proposed; null for a card that reaches nobody on an open deal (an answer) or a spend.
     value: Worth | None = None
     # Grow, Save or Answer under its content, with its reason: Atlas's for its own work's cards;
-    # a card the rep made in chat is in its deal's book, else an Answer.
+    # a card the user made in chat is in its deal's book, else an Answer.
     category: ProductivityCategory = "answer"
     category_reason: str = ""
-    # Where it came from, outside a chat: the rep's routine or the app item its work started from,
+    # Where it came from, outside a chat: the user's routine or the app item its work started from,
     # its own whatever becomes of the work's other cards. Null for a card made in a chat, where the
-    # rep's message is the context.
+    # user's message is the context.
     about: CardAbout | None = None
     # When Atlas proposed it, in seconds since the epoch.
     proposed_at: float
@@ -605,11 +620,11 @@ class ApprovalCard(BaseModel):
     decided_at: float | None = None
     # Null means Atlas withdrew it; otherwise the user clicked, spoke or typed the decision.
     decided_by: CardDecidedBy | None = None
-    # Set aside by the rep's Not now until this moment, when it is back on Approvals and Home and
-    # told again; null while it isn't. It still waits for the rep's yes.
+    # Set aside by the user's Not now until this moment, when it is back on Approvals and Home and
+    # told again; null while it isn't. It still waits for the user's yes.
     set_aside_until: float | None = None
-    # Its yes failed with nothing gone and the rep hasn't dismissed it: it stays in front of them as
-    # a stuck card, with Try again and Dismiss.
+    # Its yes failed with nothing gone and the user hasn't dismissed it: it stays in front of them
+    # as a stuck card, with Try again and Dismiss.
     stuck: bool = False
     # Atlas is checking whether it went, in Sent or on the calendar, by its card stamp: one whose
     # outcome is unknown (its `problem` is null meanwhile), or one tried again (`sending`) that
@@ -652,7 +667,7 @@ class ApprovalCard(BaseModel):
     # On a chat's Auto Review card that expired with a rule to save: "offered" while its Always
     # allow next time can save that rule (`always_allow_next_time`), "saved" once the rule is in
     # Allow automatically. Null on every other card.
-    allow_next_time: Literal["offered", "saved"] | None = None
+    allow_next_time: AllowNextTimeState | None = None
     # What to know before allowing a held action (its risk line, the caption under the
     # card), by what keeps it on the floor: "This can't be undone." for a delete, "This changes
     # who can see your files" for an access change; null when nothing stands out.
@@ -660,14 +675,15 @@ class ApprovalCard(BaseModel):
     no_word: str = "Dismiss"
     # The recorded result of an immutable tool-action card; never another instruction.
     action_result: str | None = None
-    # What that write said it did, in the rep's words, as the card shows it.
+    # What that write said it did, in the user's words, as the card shows it.
     action_said: str | None = None
     # The write, on a tool.action card (a raw Google or Microsoft request's shows `request`).
     tool_action: ToolAction | None = None
     result_id: str | None = None
     # This provider accepted a messaging request; delivery has not been verified.
     provider_accepted: str | None = None
-    # An email card the rep edited before it went: the email as Atlas wrote it, to see what changed.
+    # An email card the user edited before it went: the email as Atlas wrote it, to see what
+    # changed.
     email_before: EmailDraft | None = None
     # What became of it, decided by the engine: its state, its pill's and settled line's words
     # and the reason behind them. On every card this engine sends; null from an older engine.
@@ -694,14 +710,14 @@ class ApprovalUpdatePayload(BaseModel):
 class ApprovalListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Only the cards the rep set aside with Not now, for Approvals' Set aside list.
+    # Only the cards the user set aside with Not now, for Approvals' Set aside list.
     set_aside: bool = False
     # Also retain in-progress actions and recent receipts on Approvals.
     include_recent: bool = False
 
 
 class ApprovalListResult(BaseModel):
-    """Every card waiting for the rep's decision, from any session, newest first."""
+    """Every card waiting for the user's decision, from any session, newest first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -716,7 +732,7 @@ class ApprovalDecideParams(BaseModel):
     expected_revision: int = Field(default=1, ge=1)
     decision: ApprovalDecision
     decision_id: str | None = Field(default=None, min_length=1, max_length=128)
-    # Only with approve: the fields of the card's kind the rep changed.
+    # Only with approve: the fields of the card's kind the user changed.
     edits: ApprovalEdits | None = None
     # Only with a pressed approve on an email or Slack draft card that offers `draft_rule`: the
     # user chose Allow these recipients, saved to Allow automatically once this send went and
@@ -745,12 +761,12 @@ class ApprovalDecideResult(BaseModel):
 
 
 class ApprovalValueParams(Keyed):
-    """The rep's own figure for a card ("it's worth 30k"), in place of Atlas's."""
+    """The user's own figure for a card ("it's worth 30k"), in place of Atlas's."""
 
     model_config = ConfigDict(extra="forbid")
 
     approval_id: str
-    # Whole cents (or the currency's minor unit); null forgets the rep's figure, so Atlas's is the
+    # Whole cents (or the currency's minor unit); null forgets the user's figure, so Atlas's is the
     # card's again.
     amount_cents: int | None = Field(gt=0)
     # ISO 4217, such as USD; null for the card's figure's currency (its deal's), else refused
@@ -761,7 +777,7 @@ class ApprovalValueParams(Keyed):
 
 
 class ApprovalValueResult(BaseModel):
-    """The card with its worth as it now reads: the rep's figure, by "rep", or Atlas's again."""
+    """The card with its worth as it now reads: the user's figure, by "rep", or Atlas's again."""
 
     model_config = ConfigDict(extra="forbid")
 

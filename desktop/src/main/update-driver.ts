@@ -8,10 +8,8 @@ import { packagedFeed } from "./startups";
 import { verifyPackageIdentity } from "./update-identity";
 import type { DesktopTarget, UpdateDriver } from "./updater";
 
-/** electron-updater's AppImage updater, reading its feed only through `SignedFeed` and installing
- * as `installAppImage` does: its own install started the new copy from this Atlas, which handed it
- * every descriptor Atlas held open. Made only on Linux, as electron-updater's class is read when
- * this runs. */
+// electron-updater's own AppImage install started the new copy from this Atlas, handing it every
+// descriptor Atlas held open; made only on Linux, as its class is read when this runs.
 function appImageInstaller(): electronUpdater.AppImageUpdater {
   class AppImageInstaller extends electronUpdater.AppImageUpdater {
     // A feed read any other way (a package naming no https feed) is no update, never an unsigned one.

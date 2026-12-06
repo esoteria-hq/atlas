@@ -1,9 +1,4 @@
-"""Chat runs a read-only command on the user's Mac: Shell with the Mac's machineId first asks the
-user (the "Allow this on your computer?" card, `.scratch/chat-cards/issues/12-mac-cards.md`),
-then asks the Mac over the device line (`commands.run`), where it runs in a sealed box, and gives
-what it printed as other people's words, a long output kept whole for the session
-(.scratch/mac-commands/issues/04-chat-runs-a-command-on-the-mac.md). The call goes the way
-mac_command_run's always did: no Auto Review, the user's Allow on their computer."""
+"""Chat runs a read-only command on the user's Mac."""
 
 import json
 import time
@@ -31,14 +26,12 @@ def ran(
 
 
 def allowed(rpc: Rpc) -> None:
-    """The user presses Allow on the command's card."""
     [card] = [c for c in rpc.call("approval.list")["cards"] if c["status"] == "pending"]
     assert (card["yes_word"], card["no_word"]) == ("Allow", "Deny")
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
 
 
 def what_it_gave(rpc: Rpc) -> Json:
-    """What the command gave back, as its card keeps it once it ran."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
@@ -61,7 +54,7 @@ def test_the_command_runs_on_the_mac_and_the_model_reads_what_it_printed(
         result = what_it_gave(rpc)
 
     assert (ask["method"], ask["params"]) == ("commands.run", {"command": QUERY, "seconds": 30})
-    assert result["mac"] == "Rowan's MacBook Pro"
+    assert result["computer"] == "Rowan's MacBook Pro"
     assert result["machineId"] == "mac-1"
     assert result["exit_code"] == 0
     assert result["output"] == "Annapurna USA\n"
@@ -100,7 +93,6 @@ def test_a_long_output_comes_back_as_its_start_and_end_with_the_whole_saved(
         mac.answer(mac.next_ask(), ran(lines, cut=True))
         result = what_it_gave(rpc)
 
-    # Its card keeps what the command gave back from the start.
     assert "message 0:" in result["output"]
     assert len(result["output"]) < len(lines)
 
@@ -152,7 +144,6 @@ def test_a_command_nobody_allows_in_10_minutes_expires_and_nothing_runs(
         for c in rpc.call("approval.list", {"include_recent": True})["cards"]
         if c["id"] == card["id"]
     ]
-    # Shown to the user in their words ("your computer").
     assert "went unanswered, so nothing ran" in gone["problem"]
     assert gone["outcome"]["reason"] == {"kind": "expired", "waited": 600}
     assert gone["outcome"]["detail"] == "No answer in 10 minutes, so nothing ran"
@@ -186,8 +177,6 @@ def test_list_machines_gives_each_computer_its_machine_id_and_whether_it_is_conn
 def test_a_call_by_the_old_name_naming_no_mac_runs_on_the_users_one_mac(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # A stored session or skill may still say mac_command_run, with no Mac named: it never moves
-    # to the cloud computer.
     with mac_on_the_line(client, "mac_commands") as mac:
         start_run(fake_openai, rpc, "mac_command_run", {"command": "ls"})
         rpc.events_until_complete()

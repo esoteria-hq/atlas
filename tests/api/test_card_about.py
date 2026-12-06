@@ -14,7 +14,6 @@ NOW = 1792486000.0
 
 
 def test_a_card_a_meeting_started_is_about_that_meeting() -> None:
-    # Live 2026-10-20 questions after a call's write-up read "From something in your apps".
     with closing(connect()) as database:
         observation = observations.Observation(
             source="atlas.meeting",
@@ -77,7 +76,6 @@ def _card(database: sqlite3.Connection, origin_kind: str, origin_id: str) -> exe
 
 
 def test_a_connections_card_is_about_its_app_by_name() -> None:
-    # Live 2026-10-22 a lost Slack's card read "About a connection".
     with closing(connect()) as database:
         account = connections.save_connection(
             database, provider="hubspot", address="rep@acme.com", name="Rep", scopes=(), now=NOW
@@ -90,8 +88,6 @@ def test_a_connections_card_is_about_its_app_by_name() -> None:
 
 
 def test_an_app_item_kept_before_its_short_reference_reads_it_from_its_title() -> None:
-    # Items kept before the about line showed a short reference carry theirs in the title; the
-    # migration (202610221300_app_item_refs.sql) reads it from there.
     migration = (
         Path(__file__).parents[2] / "atlas/store/migrations/202610221300_app_item_refs.sql"
     ).read_text()
@@ -133,5 +129,4 @@ def test_an_app_item_kept_before_its_short_reference_reads_it_from_its_title() -
         repository = app_items.find(database, github.id)
 
         assert found is not None and found.ref == "ESO-92"
-        # As a GitHub item kept now reads it: its repository by name alone.
         assert repository is not None and repository.ref == "atlas#12"

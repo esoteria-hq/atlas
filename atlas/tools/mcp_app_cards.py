@@ -1,9 +1,5 @@
-"""An MCP App card for a chat's custom or hosted MCP step: when the tool names a `ui://` app
-(`_meta.ui.resourceUri`), its page is read from the same server,
-and kept with the tool's arguments and answer for the chat to show under
-the reply, sealed
-(docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md). A page Atlas
-can't read or can't show safely leaves the step as it is: the answer stands alone."""
+"""An MCP App card for a chat's custom or hosted MCP step
+(docs/adr/2026-11-02-mcp-app-cards-run-sealed-and-call-back-through-the-engine.md)."""
 
 import base64
 import logging
@@ -23,11 +19,9 @@ from atlas.tools.registry import JsonObject, ToolContext
 
 logger = logging.getLogger(__name__)
 
-# The most an app's page may be; a larger one isn't shown.
 MOST_BYTES = 2 * 1024 * 1024
-# The most origins an app may name of each kind.
 MOST_ORIGINS = 20
-# An https origin as a page policy names one: a host (a `*.` wildcard below it allowed), a port.
+# An https origin as a CSP names one: a host, a `*.` wildcard below it, a port.
 _ORIGIN = re.compile(r"^https://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$")
 
 
@@ -79,7 +73,6 @@ async def capture(
 
 
 def _page(content: dict[str, Any]) -> str:
-    """The app's HTML. Raises ValueError for content that isn't an HTML page, or is too large."""
     kind = content.get("mimeType")
     if not isinstance(kind, str) or not kind.lower().startswith("text/html"):
         raise ValueError(f"the app isn't an HTML page ({kind!r})")

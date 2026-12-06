@@ -67,8 +67,6 @@ def test_a_long_report_reaches_the_parent_shortened_and_the_rest_stays_readable(
 def test_a_report_carries_how_long_the_subagent_really_worked(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Issue 69: an executor that ran 31 seconds reported "several minutes", and its parent told
-    # the user "about ten minutes". The parent reads the time measured, beside the report.
     working, resumed = Hold(), Hold()
     fake_openai.reply(
         ToolCall(
@@ -114,7 +112,6 @@ def test_a_short_report_reaches_the_parent_unchanged(fake_openai: FakeOpenAI, rp
     rpc.events_until_complete(session_id=session)
 
     assert '"result": "Acme renews in March."' in task_note(fake_openai.requests[-1])
-    # Passing a result on: name what finished, or stay silent.
     assert "Lead with the concrete thing that finished, not a bare pronoun" in task_note(
         fake_openai.requests[-1]
     )
@@ -123,7 +120,6 @@ def test_a_short_report_reaches_the_parent_unchanged(fake_openai: FakeOpenAI, rp
 def test_the_engine_log_names_each_subagent_as_it_starts_and_ends(
     fake_openai: FakeOpenAI, rpc: Rpc, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Issue 70 (B11): dispatch showed only in the database and the Trace, never in engine.log.
     caplog.set_level(logging.INFO, logger="atlas.harness")
     fake_openai.reply(
         ToolCall(

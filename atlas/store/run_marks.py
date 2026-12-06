@@ -1,5 +1,5 @@
 """What each run was marked: the user's thumbs on its reply and the flags its Trace raised as it
-ended. Each mark is queued to reach Langfuse as a score; a changed thumb replaces it there."""
+ended."""
 
 import sqlite3
 from typing import Literal
@@ -7,13 +7,11 @@ from typing import Literal
 from atlas.store import runs, trace_outbox, traces
 from atlas.store.db import transaction
 
-# The flags a run's Trace raises as it ends, each a mark of 1.
 type Flag = Literal[
     "model_error", "tool_failure", "stopped", "corrected", "stalled", "budget", "length"
 ]
 
 THUMBS = "thumbs"
-# An Admin saved the run in a test set (`trace_sets.save`), the set's name its comment.
 TEST_SET = "test_set"
 
 
@@ -50,8 +48,7 @@ def thumbs(
     *,
     now: float,
 ) -> None:
-    """The user's thumbs on the reply to their message `message_id`, as a mark on the run that
-    answered it (its newest): 1 up, 0 down; None takes it off."""
+    """Mark the run that answered `message_id` (its newest): 1 up, 0 down; None takes it off."""
     row = database.execute(
         "SELECT id FROM runs WHERE session_id = ? AND json_extract(start, '$.message_id') = ?"
         " ORDER BY started_at DESC, rowid DESC LIMIT 1",
@@ -71,7 +68,6 @@ def marks_of(database: sqlite3.Connection, run_id: str) -> dict[str, float]:
 
 
 def flag(database: sqlite3.Connection, run: runs.Run, *, now: float) -> None:
-    """Mark the flags the ended run's Trace raises."""
     calls = traces.calls(database, run.id)
     tools = traces.tool_calls(database, run.id)
     raised: dict[Flag, bool] = {
@@ -80,7 +76,6 @@ def flag(database: sqlite3.Connection, run: runs.Run, *, now: float) -> None:
         ),
         "tool_failure": _a_tool_failed(tools),
         "stopped": run.ending == "stopped",
-        # A call cut short in a run the user didn't stop: their correction redirected it.
         "corrected": run.ending != "stopped" and any(call.status == "cut" for call in calls),
         "stalled": run.detail == "stalled",
         "budget": run.detail in ("budget", "quota", "iterations", "check-in"),
@@ -96,8 +91,8 @@ def flag(database: sqlite3.Connection, run: runs.Run, *, now: float) -> None:
 
 
 def flag_tool_failure(database: sqlite3.Connection, run_id: str, *, now: float) -> None:
-    """Mark `tool_failure` on an ended run whose Trace gained a failed tool call after it ended (a
-    card's press carried out and refused); nothing when it had the mark or has no failure."""
+    """Mark `tool_failure` on an ended run whose Trace gained a failed tool call after it ended;
+    nothing when it had the mark or has no failure."""
     if "tool_failure" in marks_of(database, run_id):
         return
     if _a_tool_failed(traces.tool_calls(database, run_id)):
@@ -105,17 +100,12 @@ def flag_tool_failure(database: sqlite3.Connection, run_id: str, *, now: float) 
 
 
 def _a_tool_failed(tools: list[traces.TracedTool]) -> bool:
-    """A tool call failed, or its result says it failed; a card's proposal the user turned down,
-    or that expired, never ran, so it didn't fail."""
     return any(
         (not tool.ok or tool.failed_in_its_result) and not traces.never_ran(tool) for tool in tools
     )
 
 
 def _the_runs_own(database: sqlite3.Connection, call: traces.Call, run: runs.Run) -> bool:
-    """Whether a call was the run's own, not a side call beside it (a title's): its prompt cache
-    is the session's (`ModelRequest.cache_scope`), which a Gemini call's Trace keeps as its `scope`
-    (`gemini_transport`). A failed call is never labelled by its usage."""
     body = traces.sent(database, call.id)
     key = body.get("prompt_cache_key") or body.get("scope", "")
     return isinstance(key, str) and key.endswith(f":{run.session_id}")
@@ -129,8 +119,7 @@ def failing(
     tool_failures: bool = True,
 ) -> list[runs.Run]:
     """Runs that failed, crashed, raised a model or tool failure, or got a thumbs-down, oldest
-    first: a reply that worked but was wrong counts. With `tool_failures` off, a run whose only
-    trouble was a tool failure doesn't: the model usually recovered and answered."""
+    first. With `tool_failures` off, a run whose only trouble was a tool failure doesn't count."""
     flags: tuple[Flag, ...] = ("model_error", "tool_failure") if tool_failures else ("model_error",)
     rows = database.execute(
         "SELECT id FROM runs WHERE started_at >= ? AND (ending IN ('failed', 'crashed')"

@@ -72,13 +72,11 @@ def method(
 
 
 def _analytics(method_id: str, path: str, about: str, *, extra: Json | None = None) -> Json:
-    """An account-wide analytics read over a window of days."""
     query = {**_WINDOW, **(extra or {})}
     return method(method_id, "GET", path, about, query=query, required=_WINDOW_NEEDS)
 
 
 def _status(method_id: str, status: str, about: str) -> Json:
-    """One of a campaign's statuses, sent whatever the call says."""
     path = "/campaigns/{campaign_id}/status"
     return method(method_id, "POST", path, about, sends={"status": status})
 

@@ -1,11 +1,5 @@
 """A spoken approve decides every card but money and rule cards
-(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): every card says on the
-wire whether it needs a click, `approval.decide` says whether the user pressed or spoke, the engine
-refuses a spoken approve on a click-only card and changes nothing, and each decision keeps how it
-was made. Find a time's spoken "Send the invite" is under the floor
-(`docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`): said, an invite to more
-than ten guests sends nothing and waits on its card, which the user then decides; a pressed one,
-the user's click on the form that lists every guest, sends at once."""
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
 
 import time
 from contextlib import closing
@@ -46,7 +40,6 @@ MEMO = {
 def place(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> tuple[str, str]:
-    """A session and a Google connection to put cards in."""
     connection = connect_google(rpc, browser, fake_google, ACCOUNT)
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply("Noted.")
@@ -151,8 +144,6 @@ def an_invite(connection: str, guests: list[str], **by: str) -> dict[str, Any]:
 def test_a_spoken_invite_to_more_than_ten_guests_waits_on_its_card(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    """Decision 2026-11-03 (.scratch/verification-2026-11-03/spec.md, 1): a send to more than ten
-    people always gets a card, even when asked by voice."""
     connection = connect_google(rpc, browser, fake_google, ACCOUNT)
     request = {"request_id": str(uuid4())}
 

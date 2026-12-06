@@ -48,12 +48,10 @@ class SoFar:
     """What a model call has finished so far, which a stop or a correction that cuts it short
     keeps; its reply once the whole of it has arrived."""
 
-    # The model making the call, which wrote its reasoning.
     model: str
     text: str = ""
     reasoning: list[JsonObject] = field(default_factory=list[JsonObject])
     calls: list[ToolCall] = field(default_factory=list[ToolCall])
-    # A reasoning item has started and not finished.
     reasoning_open: bool = False
     reply: ModelReply | None = None
 

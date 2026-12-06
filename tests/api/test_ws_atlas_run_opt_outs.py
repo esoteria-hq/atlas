@@ -1,8 +1,5 @@
-"""A person who asks to stop is never emailed again by any campaign of the rep's that Atlas runs, at
-the engine's socket with the fake Gmail, the fake Instantly and the fake Blitz: a "stop" reply to
-one campaign takes them out at once of another still sending from Atlas mailboxes, in the rep's
-Atlas-supplied workspace, which carries on sending to everyone else and isn't paused by its next
-check; one from the rep's own mailbox skips them at its next send."""
+"""A person who asks to stop is never emailed again by any campaign of the user's that Atlas
+runs, at the engine's socket with the fake Gmail, the fake Instantly and the fake Blitz."""
 
 from datetime import timedelta
 
@@ -41,10 +38,6 @@ def switched_on(
     rpc: Rpc,
     browser: TestClient,
 ) -> str:
-    """Atlas's lookups and mailboxes are on (a cent a find), the Profile has its Atlas-supplied
-    workspace with pre-warmed domains for sale, Blitz knows each person's email, the rep's
-    business address is saved and their Gmail connected (its connection id), and code launches
-    what a paid quote covers."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list("0.01", mailboxes=True)
     save_address(rpc)
@@ -63,8 +56,6 @@ def stop_reply(
     campaign_id: str,
     email: str = "rep1@fintech1.com",
 ) -> Json:
-    """rep1 answers the Gmail campaign's email "stop", Atlas's check brings the reply in and the
-    model triages it as an opt-out; what the triage gave back."""
     checked = run_tool(fake_openai, rpc, "CheckCampaignMailbox", {"campaign_id": campaign_id})
     sent = next(e for e in checked.result["events"] if e["email"] == email)
     fake_google.mailbox(ACCOUNT).add(
@@ -113,8 +104,6 @@ def test_a_stop_reply_takes_the_person_out_of_a_campaign_still_sending_from_atla
 
 
 def follow_up(fake_openai: FakeOpenAI, rpc: Rpc, campaign_id: str, person: str) -> Json:
-    """The Gmail campaign's second email to `person` (a row of its list), written then sent; what
-    the send gave back."""
     step = {"campaign_id": campaign_id, "person_id": person, "expected_revision": 1}
     written = {**step, "action": "draft", "sequence_step_id": "follow"}
     written |= {"subject": "Hello again", "body": "Following up, an idea."}

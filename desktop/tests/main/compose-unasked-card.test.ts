@@ -1,8 +1,4 @@
-// A spoken yes never decides a card the user didn't ask for (FIX-SPEC-PILL P6, the N6 rule the
-// window keeps for a card lit by arrival): the card "what needs me?" brings takes a click for its
-// yes or dismiss; a spoken "not now" still sets it aside. A card this press drafted is asked for,
-// and a spoken yes decides it as before. With the engine's spoken confirm on the card, the yes is
-// asked about first ("Send it to Priya?"), and only "yes" sends.
+// A spoken yes never decides a card the user didn't ask for.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, ComposeAppActResult } from "../../src/contract/generated";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -33,7 +29,6 @@ async function say(compose: Harness, words: string, verb?: ComposeAppActResult["
 const shown = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-/** The capsule after "what needs me?" brought `card`, waiting there. */
 async function broughtUp(card: ApprovalCard): Promise<Harness> {
   const compose = composeHarness();
   compose.engine.standing.set(card.id, card);
@@ -86,7 +81,6 @@ describe("a card the user didn't ask for, in the capsule", () => {
       waiting: true,
     });
     expect(compose.capsule.cues.at(-1)).toBe("error");
-    // The click right there decides it.
     compose.controller.decidePressed("card-1", "approve");
     await settle();
     expect(compose.engine.decisions).toEqual([
@@ -109,8 +103,6 @@ describe("a card the user didn't ask for, in the capsule", () => {
     ]);
   });
 
-  // RN4 (merge B2): no confirm opens a way round L5. The engine's spoken confirm on a card the press
-  // did not draft changes nothing: a spoken yes is refused, no confirm is asked.
   it("refuses a spoken yes even when the engine's card carries its spoken confirm", async () => {
     const card = email({
       spoken_confirm: { question: "Send it to Priya?", wait_ms: 30_000 },

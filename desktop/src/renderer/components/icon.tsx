@@ -1,8 +1,6 @@
-// Old Atlas's icon family (old Atlas apps/desktop/src/renderer/paper/icons.tsx): a 24 grid,
-// 1.5 stroke, round joins. Icons lead and words follow; never an emoji. The paths are verbatim,
-// but the paperclip (attaching files to an answer), the briefcase (Work) and the up-chevron (a
-// menu that opens upward), drawn here on the same grid. The rail's own glyphs are its own component
-// (`app/shell/RailIcon.tsx`), drawn through `drawIcon`, so no other page draws them by accident.
+// Old Atlas's icon family, its paths verbatim but the paperclip, briefcase and up-chevron (ported
+// from
+// old Atlas apps/desktop/src/renderer/paper/icons.tsx).
 import { cn } from "@renderer/lib/utils";
 
 const PATHS = {
@@ -114,6 +112,8 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+export const isIconName = (name: string): name is IconName => Object.hasOwn(PATHS, name);
+
 const SIZES = { xs: 13, s: 16, m: 18, l: 22, xl: 28 } as const;
 
 export type IconSize = keyof typeof SIZES;
@@ -131,9 +131,9 @@ export function Icon({
   return drawIcon({ name, size, stroke: 1.5, className });
 }
 
-/** An icon's drawing on old Atlas's grid: its own drawing and stroke where a family of glyphs has
- * them (the rail's, `RailIcon`), else old Atlas's. A plain function, not a component, so a
- * family's icon is one component render as `Icon` is. */
+/**
+ * An icon's drawing: a family's own drawing and stroke where it has them, else old Atlas's. A plain
+ * function, so a family's icon is one component render as `Icon` is. */
 export function drawIcon({
   name,
   size,

@@ -1,6 +1,4 @@
-"""What Atlas knows over /ws: memory.overview and memory.files read USER.md (About you, Context),
-MEMORY.md (Facts, How you sell, Preferences), the voice file and the memory log, each line with
-where it came from."""
+"""What Atlas knows over /ws."""
 
 import time
 from pathlib import Path
@@ -44,7 +42,6 @@ def test_files_read_user_md_as_about_you_and_context_and_memory_md_as_its_three_
     ]
     assert [line["text"] for line in files["context"]] == ["Closing Acme this quarter."]
     assert files["about"]["cap"] == 4_000
-    # What the two lines add to the template: "\n  - " and "\n- " before their words.
     assert files["about"]["used"] == 58
     assert [line["text"] for line in files["preferences"]] == ["Short replies."]
     assert files["selling"] == [
@@ -128,7 +125,6 @@ def test_an_unreadable_file_is_named_and_the_rest_still_reads(
     rpc: Rpc, isolated_home: Path
 ) -> None:
     write_entries(isolated_home, "MEMORY.md", "Whitfield Freight ships bulk cargo.")
-    # A file Atlas can't open at all (here a folder where USER.md should be) is left alone.
     memory_file(isolated_home, "USER.md").unlink(missing_ok=True)
     memory_file(isolated_home, "USER.md").mkdir()
 
@@ -171,6 +167,7 @@ def test_what_a_chat_saved_is_recently_learned_with_the_chat_it_came_from(
         "title": "Acme renewal",
         "to": None,
         "channel": None,
+        "computer": None,
     }
     assert learned[0]["reader"] is None
     assert learned[0]["at"] >= learned[1]["at"]
@@ -181,6 +178,7 @@ def test_what_a_chat_saved_is_recently_learned_with_the_chat_it_came_from(
         "title": "Acme renewal",
         "to": None,
         "channel": None,
+        "computer": None,
     }
     assert business["at"] is not None
 
@@ -276,7 +274,13 @@ def test_a_line_carried_into_the_new_sections_keeps_where_it_came_from(
         {
             "text": "Short replies.",
             "shown": "Short replies.",
-            "source": {"kind": "told", "title": None, "to": None, "channel": None},
+            "source": {
+                "kind": "told",
+                "title": None,
+                "to": None,
+                "channel": None,
+                "computer": None,
+            },
             "at": files["preferences"][0]["at"],
         }
     ]

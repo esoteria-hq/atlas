@@ -1,9 +1,4 @@
-"""A deal's money counts once, as the user last said it: a card links to the benefit research
-already found, a finding with no figure of its own never erases that benefit's, the user's figure
-wins over research, each card keeps its own reasoning, and the month's answers are the cards whose
-tag reads Answer (live 2026-11-06: Save counted the Globex renewal twice, "it's worth 30k" left
-the card on Answer and later wiped the Acme pilot's $40,000, and every Acme receipt showed the
-last card's reasoning)."""
+"""A deal's money counts once, as the user last said it."""
 
 import json
 import sqlite3
@@ -47,7 +42,6 @@ def _research(database: sqlite3.Connection, key: str) -> str:
 
 
 def _searched(database: sqlite3.Connection, session: str, outcome: str) -> None:
-    """What a SearchFinancialFindings call in this research returned, as the run read it."""
     found = {"findings": [{"outcome_id": outcome, "identity": "order-7", "revision": 1}]}
     financial.remember(
         database,
@@ -60,8 +54,6 @@ def _searched(database: sqlite3.Connection, session: str, outcome: str) -> None:
 
 
 def _linked(outcome: str, *, amount: bool = True, goal: str = "Deliver the order") -> Assessment:
-    """A finding that names its resource from the card, as the model wrote it live, and links to
-    `outcome` with evidence from the history it searched and from the card."""
     data = finding().model_dump(mode="json")
     data["goal"] = goal
     data["identity"].update(
@@ -232,8 +224,6 @@ def test_the_months_answers_and_the_records_marked_answer_are_the_cards_tagged_a
 
 
 def test_the_findings_the_user_reads_under_how_are_asked_for_in_words_not_ids() -> None:
-    """Live 2026-11-06 How sure read "outcome 85fafefc…" and "connected_now empty": the contract
-    never said the user reads these fields."""
     fields = Assessment.model_json_schema()["properties"]
     for shown in ("reason", "goal", "success_condition", "unknown_reason", "uncertainty"):
         assert "never an id" in fields[shown]["description"], shown
@@ -244,7 +234,6 @@ PILOT = "We could consider a $70,000 pilot after scope approval"
 
 
 def _pilot(resource: str, quote: str = PILOT, dollars: str = "70000") -> Assessment:
-    """Research finding the pilot worth `dollars` once, naming the deal's record `resource`."""
     return Assessment.model_validate(
         {
             "category": "grow",
@@ -259,7 +248,6 @@ def _pilot(resource: str, quote: str = PILOT, dollars: str = "70000") -> Assessm
 
 
 def _wake_up(database: sqlite3.Connection) -> tasks.Task:
-    """One Wake-up's work, as an email's event started it."""
     session = uuid.uuid4().hex
     sessions.create_session(database, session, source="event", model="test", now=NOW)
     return tasks.begin(
@@ -277,7 +265,6 @@ def _wake_up(database: sqlite3.Connection) -> tasks.Task:
 def _prepared(
     database: sqlite3.Connection, work: tasks.Task, kind: CardKind, payload: dict[str, Any]
 ) -> str:
-    """A waiting approval card `work` prepared; its key."""
     card = approvals.create_card(
         database,
         session_id=work.session_id,
@@ -316,10 +303,6 @@ def _figures(database: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def test_two_cards_one_wake_up_prepared_on_one_deal_put_it_in_play_once() -> None:
-    # Live 2026-11-18 (run 2026-11-18-13-55-43-9123): one Wake-up on "We could consider a
-    # $70,000 pilot" prepared a reply to the buyer and a Linear comment; each card's research
-    # named the pilot from its own app, so the deal became two benefits and Home said
-    # "In play · Grow $140,000".
     with closing(connect()) as database:
         work = _wake_up(database)
         reply, comment = _reply(database, work), _comment(database, work)

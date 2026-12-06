@@ -1,6 +1,6 @@
-"""The Screen: the rep watches the cloud computer's virtual screen through a WebSocket opened with
-a ticket that works once and for a short while; the rep's input never reaches the screen unless
-the rep has taken over."""
+"""The Screen: the user watches the cloud computer's virtual screen through a WebSocket opened
+with a ticket that works once and for a short while; the user's input never reaches the screen
+unless the user has taken over."""
 
 import struct
 import time

@@ -33,9 +33,6 @@ it("the arrows, Home and End show focus rings too, but not while typing in a fie
   field.remove();
 });
 
-// Q30: the walking keys stay exactly these seven. Escape and the page keys move no focus anywhere
-// but the month (which gives its day a shown focus itself), so pressed away from the month they
-// leave the window as it was.
 it("the walking keys are exactly Tab, the four arrows, Home and End; Escape and the page keys are not", () => {
   const source = readFileSync(
     join(import.meta.dirname, "../../src/renderer/lib/keyboard-focus.ts"),

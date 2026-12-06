@@ -1,6 +1,4 @@
-"""Finding people in Apollo from chat: `FindApolloProspects` searches Apollo's people (free) page by
-page into a named prospect list, `ReadProspectList` pages through it and lists the rep's lists, and
-`EditProspectList` drops or keeps rows; people the rep left out are never kept."""
+"""Finding people in Apollo from chat."""
 
 from contextlib import closing
 from pathlib import Path

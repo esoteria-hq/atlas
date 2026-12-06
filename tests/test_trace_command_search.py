@@ -1,6 +1,5 @@
 """`atlas trace list` narrowed to one chat (`--session`) or to the runs holding some words
-(`--grep`): a short, ambiguous or unknown id, words in a message, an answer or a tool call, kept to
-the window and session asked for."""
+(`--grep`)."""
 
 from contextlib import closing
 from pathlib import Path

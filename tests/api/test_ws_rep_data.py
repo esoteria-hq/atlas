@@ -1,5 +1,5 @@
-"""Privacy's two doors over /ws: every session the rep had with Atlas and its memory of them, as
-one export (rep.export), or forgotten for good (rep.forget)."""
+"""Privacy's two doors over /ws: every session the user had with Atlas and its memory of them, as
+one export (`rep.export`), or forgotten for good (`rep.forget`)."""
 
 import sqlite3
 import time
@@ -70,7 +70,6 @@ def test_forget_with_nothing_to_forget_says_so(rpc: Rpc) -> None:
 
 
 def _card(database: sqlite3.Connection, tool_call_id: str) -> str:
-    """A card Atlas's own work drafted, in a session no chat list shows."""
     session_id = uuid.uuid4().hex
     create_session(database, session_id, source="job", model="test", now=100.0)
     return approvals.create_card(
@@ -100,8 +99,8 @@ def test_forget_takes_the_reps_words_kept_beside_atlass_work(rpc: Rpc) -> None:
     rpc.call("rep.forget")
 
     waiting = {card["id"]: card for card in rpc.call("approval.list")["cards"]}
-    assert set(waiting) == {routines_card}  # The rep's notes to guests went with their asks.
-    assert waiting[routines_card]["value"] is None  # Their own figure went; Atlas had none.
+    assert set(waiting) == {routines_card}
+    assert waiting[routines_card]["value"] is None
     with closing(connect()) as database:
         assert trail_seen.seen_ids(database) == set()
 
@@ -121,7 +120,6 @@ def test_the_export_holds_the_rolodex_and_forget_deletes_it(rpc: Rpc) -> None:
     rpc.call("rep.forget")
 
     assert "people/priya-shah.md" not in {f["path"] for f in rpc.call("rep.export")["rolodex"]}
-    # Not even who the user said to forget is kept.
     with closing(connect()) as database:
         assert database.execute("SELECT count(*) FROM rolodex_forgotten").fetchone() == (0,)
 

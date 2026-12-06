@@ -17,8 +17,6 @@ from tests.test_hibernation import FencePeer
 
 
 class DelayedFence(FencePeer):
-    """Hold the external privileged kill acknowledgement while HTTP Stop is admitted."""
-
     def __init__(self) -> None:
         super().__init__()
         self.delay = False

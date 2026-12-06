@@ -1,6 +1,4 @@
-"""Chat reads iMessage through the rep's Mac: SearchIMessages finds texts by words, person and
-time, and ReadIMessageConversation reads one conversation a page at a time, both asked of the Mac at
-the moment they run, with times on the rep's clock."""
+"""Chat reads iMessage through the user's Mac."""
 
 from typing import Any
 

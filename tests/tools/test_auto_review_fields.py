@@ -1,8 +1,5 @@
 """The retry fields (`request_approval`, `block_reason`) are offered on every tool Auto Review
-checks but those that work a screen, added in one place (the registry's definitions), and on no
-other tool: the direct sends take them, and DraftExternalMessage, whose card waits for the user,
-doesn't. A click, a page opened or typing raises its card on its own when blocked, so it takes no
-fields to ask with."""
+checks but those that work a screen, and on no other."""
 
 from typing import Any
 
@@ -28,20 +25,18 @@ def test_every_checked_tool_but_a_screens_takes_the_retry_fields_and_no_other_do
 
     checked = {name for name in offered if reviewed(name) and not works_a_screen(name)}
     assert {"EditCrmRecord", "EditCalendarEvent", "Task", "UpdateSkill"} <= checked
-    # The user's sign-ins typed into a page are cloud computer inputs, checked like a click.
     for name in ("FillVaultLogin", "EnterSignInCode", "UsePasswordManager"):
         assert isinstance(effects(name).auto_review, AsItRuns), name
     for name in checked:
         assert {"request_approval", "block_reason"} <= set(offered[name]), name
     for name in set(offered) - checked:
         assert "request_approval" not in offered[name], name
-    # A direct send is reviewed; a draft card, and SaveEmailDraft, which reaches nobody, never.
     for direct in ("SendEmail", "SendSlackMessage", "SendIMessage"):
         assert "request_approval" in offered[direct], direct
     assert "request_approval" not in offered["DraftExternalMessage"]
     assert "request_approval" not in offered["SaveEmailDraft"]
     assert not any("send_now" in fields for fields in offered.values())
-    for screen in ("OpenUrl", "ClickElement", "TypeIntoElement", "ClickInMacApp", "Computer"):
+    for screen in ("OpenUrl", "ClickElement", "TypeIntoElement", "ClickInComputerApp", "Computer"):
         tool = declared_now(screen)
         assert tool is not None and reviewed(screen), screen
         assert "request_approval" not in offered_parameters(screen, tool.schema)["properties"]
@@ -60,10 +55,8 @@ def test_hovering_and_scrolling_are_never_checked() -> None:
 
 
 def test_a_page_the_browser_opens_and_notes_on_the_users_mac_are_checked() -> None:
-    # Every page the browser goes to is reviewed: an address can carry data out.
     assert isinstance(effects("OpenUrl").auto_review, AsItRuns)
     assert not only_looks("OpenUrl", {"url": "https://acme.com/"})
-    # Notes on the user's own computer are checked as its files are, when their card runs.
     for name in (
         "EditMacFiles",
         "MacWriteNotes",

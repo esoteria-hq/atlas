@@ -10,8 +10,6 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from atlas import paths
-
-# The path in each test's home before the restart probe starts with a separate copy.
 from atlas.paths import skill_admissions_file as kept_in_the_home
 from tests.api.app_sign_ins import connect_app
 from tests.api.google_accounts import connect_google
@@ -48,8 +46,6 @@ def assert_credentials_remain_private_after_restart(
         )
     restarted_home = tmp_path / "restart-profile"
     shutil.copytree(isolated_home, restarted_home)
-    # A restarted engine finds the bundled skills' scan results its home kept, which the test
-    # process keeps outside the home (`kept_skill_admissions`), so it needn't scan them again.
     kept = paths.skill_admissions_file()
     if kept.exists():
         shutil.copy(kept, restarted_home / kept_in_the_home().relative_to(paths.atlas_home()))

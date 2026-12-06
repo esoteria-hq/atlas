@@ -1,10 +1,7 @@
-// The Mac route's tunnel frames: their one binary layout, encoded and decoded. The layout is in
+// The Mac route's tunnel frames, encoded and decoded: the layout is in
 // docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md and pinned by
-// cloud_computer/tests/tunnel_frames.json, which the cloud computer's codec
-// (cloud_computer/cloud_computer/tunnel_frames.py) passes too. Every frame is a one-byte type and
-// a four-byte big-endian stream id, then that type's fields.
+// cloud_computer/tests/tunnel_frames.json.
 
-/** The most bytes one `data` frame carries. */
 export const MAX_DATA = 64 * 1024;
 
 /** The `data` bytes each end may send on a new stream before the other grants `credit`. */
@@ -158,7 +155,6 @@ function decodeOpen(stream: number, body: Uint8Array): Frame {
   return { type: "open", stream, host, port };
 }
 
-/** A frame's header, then room for `size` bytes of its fields. */
 function framed(frame: Frame, size: number): Uint8Array {
   const stream = "stream" in frame ? frame.stream : 0;
   if ("stream" in frame && !inRange(stream, 1, MAX_UINT32)) {

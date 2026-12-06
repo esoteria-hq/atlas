@@ -1,14 +1,18 @@
-// An area's board (FIX-SPEC-AREAS 4.2, 5 item 6, 6): the area's own shelves of tiles, each tile a
-// small live picture of the user's own work, between `Atlas noticed` and `Start something`. The
-// page wraps the board in its one roving grid (`useRovingList({ columns: true })`), so every tile
-// is one `button` that carries no keys (A-R6), and arrows walk across shelves. A shelf with nothing
-// is not drawn; an area with nothing on its board draws nothing at all.
+// An area's board: the area's own shelves of tiles, each tile a small live picture of the user's
+// own work, between `Atlas noticed` and `Start something`. The page wraps the board in its one
+// roving grid (`useRovingList({ columns: true })`), so every tile is one `button` that carries no
+// keys (A-R6), and arrows walk across shelves. A shelf with nothing is not drawn; an area with
+// nothing on its board draws nothing at all.
+import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useCampaigns } from "../../../api/campaigns";
 import { useDocuments } from "../../../api/documents";
 import { useEngine } from "../../../api/engine-context";
+import { useFinancePicture } from "../../../api/finance-picture";
 import { useMeetings } from "../../../api/meetings";
+import { useOpenItems } from "../../../api/open-items";
+import { useProspectLists } from "../../../api/prospect-lists";
 import { allPublishedQuery } from "../../../api/published-files";
 import { useGuestPages, useListRows } from "../../../api/rolodex-pages";
 import { useRoutines } from "../../../api/routines";
@@ -16,61 +20,69 @@ import { useNow } from "../../../lib/use-now";
 import { useReachNow } from "../../../store/reach";
 import { useAddedHere } from "../added-here";
 import type { Area } from "../areas";
-import { type StartedHere, startedChats, startedHereQuery } from "../started-here";
-import { type AreaView, useArea } from "../use-area";
+import { useChatStores } from "../../session";
+import { type AreaView, MOST_NEEDS, useArea } from "../use-area";
 import {
   type BoardProps,
   type BoardReads,
   boardCount,
   boardHolds,
   boardShelves,
+  ofCategory,
+  onBoardCount,
   type BoardShelves,
 } from "./board-data";
 import { BoardAreaContext } from "./board-folds";
+import type { PictureRead } from "./FigureTile";
 import { FinanceBoard } from "./FinanceBoard";
 import { MarketingBoard } from "./MarketingBoard";
 import { OperationsBoard } from "./OperationsBoard";
-import { goingOutOf } from "./OpenRows";
-import { useWorking } from "./RunningTile";
+import { goingOutOf } from "./GoingOutRows";
+import { useWorking } from "./RunningBar";
 import { SalesBoard } from "./SalesBoard";
 
 export interface AreaBoardProps {
   area: Area;
-  /** The area's share of what the window reads (`useArea`). */
   view: AreaView;
 }
 
-const NONE: readonly StartedHere[] = [];
 /** How many of each Rolodex list a board reads: a shelf shows a row of them and counts the rest. */
 const BOARD_ROWS = 24;
 
-/** The day from `now` to midnight, the window `Today` reads (ms). */
 function restOfDay(now: number): [number, number] {
   const day = new Date(now);
   const start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
   return [start, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime()];
 }
 
-/** What the board reads, from the queries the window already has (each kept by the page copy). */
-export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
+/** What the board reads, from the queries the window already has (each kept by the page copy).
+ * Only the board on screen (`drawn`) asks the money apps; any other reader, the page judging day
+ * one under the first-run screen among them, sees the picture that board read. */
+export function useBoardReads(
+  { area, view }: AreaBoardProps,
+  { drawn = false }: { drawn?: boolean } = {},
+): BoardReads {
   const engine = useEngine();
   const now = useNow(60_000);
-  const startedSet = useQuery(startedHereQuery()).data ?? {};
-  const started = startedSet[area.id] ?? NONE;
-  const elsewhere = new Set(
-    Object.entries(startedSet).flatMap(([id, records]) =>
-      id === area.id || !records ? [] : [...startedChats(records)],
-    ),
+  const chats = useStore(useChatStores().sessions.$sessions).sessions.filter(
+    (chat) => chat.area === area.id,
   );
-  const { working, progress } = useWorking(started);
+  const { working, progress } = useWorking(chats.map((chat) => chat.id));
   const added = useAddedHere(area.id);
   const routines = useRoutines().data?.routines ?? [];
   const campaigns = useCampaigns().data ?? [];
   const files = useQuery(allPublishedQuery(engine)).data?.files ?? [];
   const documentsRead = useDocuments().data;
-  // `Today` is Operations' and Sales' (A-R25): the calendar is read only there.
   const [from, to] = restOfDay(now);
   const meetingsRead = useMeetings(from, to, area.id === "operations" || area.id === "sales").data;
+  // Atlas's open items are Operations' alone, read only while it is open.
+  const openRead = useOpenItems(area.id === "operations").data;
+  // The money apps are read only where Finance's Money is drawn, and only with one connected.
+  const pictureRead = useFinancePicture(
+    drawn && area.id === "finance" && ofCategory(view.connected, "finance").length > 0,
+  );
+  // The lists Atlas fills are Sales' alone; a failed read leaves only the sheets on `Lists`.
+  const prospectLists = useProspectLists(area.id === "sales").data ?? null;
   // The Rolodex's rows the board draws: the pipeline, the vendors, whoever waits on the user (a
   // start's faces) and the people today's meetings are, each list's first rows and its count.
   const pipeline = useListRows("pipeline", BOARD_ROWS).data;
@@ -87,8 +99,7 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
   return {
     area,
     now,
-    started,
-    startedElsewhere: elsewhere,
+    chats,
     working,
     progress,
     added,
@@ -103,11 +114,18 @@ export function useBoardReads({ area, view }: AreaBoardProps): BoardReads {
     notConnected: view.notConnected,
     money: view.money,
     meetings: meetingsRead && meetingsRead.calendar === "connected" ? meetingsRead.meetings : null,
-    going: goingOutOf(view.needs, area.id),
-    // Each waits on its engine ask (RULINGS-AREAS S-5): built from typed fixtures, fed nothing.
-    open: null,
-    picture: null,
+    // Needs you on the same page shows the first of them; Going out lists the rest.
+    going: goingOutOf(view.needs.slice(MOST_NEEDS), area.id),
+    open: openRead ?? null,
+    picture: pictureOf(pictureRead),
+    prospectLists,
   };
+}
+
+/** The picture as the board has it: nothing while it is not asked or its read failed. */
+function pictureOf(read: ReturnType<typeof useFinancePicture>): PictureRead | null {
+  if (read.data) return { state: "read", picture: read.data, again: read.isFetching };
+  return read.isFetching ? { state: "reading" } : null;
 }
 
 /** How many tiles `area`'s board draws now; 0 when it draws nothing. The page reads it for day one
@@ -116,17 +134,12 @@ export function useBoardTiles(props: AreaBoardProps): number {
   return boardCount(boardShelves(useBoardReads(props)));
 }
 
-/** Whether `area`'s board holds any tile now (A-R23): the page then never says it has nothing to
- * show, and day one (A-R4) is only a page whose board is empty too. */
 export function useBoardHolds(area: Area): boolean {
   return boardHolds(useBoardReads({ area, view: useArea(area.id) }));
 }
 
-/** The reads whose work ended since the last draw: they open into their place (4.2, 7). */
 function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<string> {
-  const runningNow = shelves.underWay
-    .flatMap((one) => (one.session ? [one.session] : []))
-    .join(" ");
+  const runningNow = shelves.underWay.map((chat) => chat.id).join(" ");
   const [last, setLast] = useState(runningNow);
   const [ended, setEnded] = useState<ReadonlySet<string>>(new Set());
   if (last !== runningNow) {
@@ -140,15 +153,14 @@ function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<strin
 }
 
 export function AreaBoard(props: AreaBoardProps) {
-  const reads = useBoardReads(props);
+  const reads = useBoardReads(props, { drawn: true });
   const shelves = boardShelves(reads);
   const arrived = useArrived(shelves, reads);
   const offline = useReachNow() === "offline";
-  if (boardCount(shelves) === 0) return null;
+  if (onBoardCount(shelves) === 0) return null;
   return <BoardView reads={reads} shelves={shelves} offline={offline} arrived={arrived} />;
 }
 
-/** The area's shelves, in its order (RULINGS-AREAS S-9). */
 export function BoardView(props: BoardProps) {
   const id = props.reads.area.id;
   return (

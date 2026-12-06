@@ -1,8 +1,4 @@
-"""A tool's write, an Auto Review card's action and a card asking to use an app on the user's Mac
-are carried out by the run that made them (`api/approval_cards._carry_out`,
-`tools/receipt_execution`) or carried on in it, never by `approvals.execute`: reaching it with one
-refuses at once, naming the kind, and touches no connection, where it used to take an email's
-path (.scratch/card-kinds/issues/02, Comments)."""
+"""`approvals.execute` refuses a card the run that made it carries out, naming its kind."""
 
 from contextlib import closing
 from datetime import UTC, datetime

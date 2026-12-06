@@ -1,9 +1,5 @@
-"""The files on an email or Slack card, taken off before Send: the rep's edit is the positions of
-the card's files that stay, and what goes is exactly those stored files, in the card's order.
-Anything else (a reorder, a file twice, a position the card hasn't, a file in place of a position)
-is refused, and taking every file off sends the words alone. A Slack card's files open from the
-card as an email card's do, each read by its place and name, so a file that moved up when one
-before it came off is never read as another."""
+"""The files on an email or Slack card, taken off before Send: the user's edit is the positions
+of the card's files that stay, and what goes is exactly those stored files, in the card's order."""
 
 import base64
 import json
@@ -43,8 +39,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 
 def proposed(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, asked: Json) -> tuple[str, list[Json]]:
-    """A chat where the rep sent the price list and Atlas proposed `tool` with `asked`, carrying
-    the price list and the contract from Drive: the session and the run's events."""
     session = rpc.call("session.create")["session_id"]
     prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
     files = [{"message_file_id": prices}, {"file_id": "contract", "account": ACCOUNT}]
@@ -77,7 +71,6 @@ def test_an_edit_keeping_one_of_two_files_sends_only_that_one(
     assert (done["status"], done["edited"]) == ("sent", True)
     assert [file["name"] for file in done["email"]["attached"]] == ["Contract.pdf"]
     assert attached_to(fake_google) == {"Contract.pdf": (PDF, CONTRACT)}
-    # Send wakes Atlas with which files went, by name (`api/chat_wakes.py`).
     told = woken_told(fake_openai.requests)
     assert "Send on your email draft card after editing it" in told
     assert "Attachments: Contract.pdf" in told
@@ -205,7 +198,6 @@ def test_a_slack_cards_files_show_and_open_from_the_card(
 
 
 def read(rpc: Rpc, card: Json, index: int, name: str) -> bytes:
-    """The card's file at `index`, as the side pane reads it under `name`."""
     answer = rpc.call(
         "approval.card_file", {"approval_id": card["id"], "index": index, "name": name}
     )
@@ -227,5 +219,4 @@ def test_a_file_is_read_at_its_new_place_once_one_before_it_came_off(
 
     commit(fake_openai, rpc, events, edits={"files": [1]})
 
-    # The contract now sits where the price list was read a moment ago.
     assert read(rpc, card, 0, "Contract.pdf") == CONTRACT

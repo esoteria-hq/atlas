@@ -1,6 +1,5 @@
-// The data behind each page, one function per read or change (`AtlasSources`), and the context
-// pages read it through (`useSources`). Who serves each one, the engine, sample data or nothing,
-// in a packaged build, under `bun run dev` and in tests, is `source-map.ts`.
+// The data behind each page, one function per read or change, and the context pages read it
+// through.
 import type {
   AtlasBalance,
   AtlasMailbox,
@@ -66,16 +65,19 @@ import type {
   RoutineReading,
   RoutinesRead,
   RoutineSuggestion,
+  RoutineTemplate,
+  SuggestionChanges,
   RoutineToSave,
   RunAnswer,
+  Upcoming,
 } from "./routines";
 import type { ChatExtras, SessionMark } from "./chat-extras";
-import type { Device, Forgotten, AccountTimeZone, SettingsRead } from "./settings";
+import type { AccountTimeZone, BriefChanges, Device, Forgotten, SettingsRead } from "./settings";
 import type { TrailPage } from "./trail";
 import type { VaultSources } from "./engine-vault";
 import type { FeedbackSources } from "./feedback";
 
-/** The rep as the main window shows them. */
+/** The user as the main window shows them. */
 export interface Rep {
   /** Their full name, as their sign-in has it; null when nothing names them. */
   name: string | null;
@@ -91,7 +93,7 @@ export interface Backs {
   briefs?: boolean;
 }
 
-/** The one thing most in need of fixing, in the rep's words (old Atlas's health line). */
+/** The one thing most in need of fixing, in the user's words. */
 export interface HealthAlert {
   /** What broke: "Atlas lost access to your Google mail". */
   text: string;
@@ -101,17 +103,13 @@ export interface HealthAlert {
   others: number;
   /** The connector whose sign-in stopped, when that is what broke: Reconnect opens it. */
   connector?: string | null;
-  /** The app whose connection stopped, by its name ("Slack"), when that is what broke: the top
-   * bar's line names it alone (R58). */
+  /** The app whose connection stopped, by its name ("Slack"), when that is what broke. */
   app?: string;
   /** As whom that connection worked ("dana@northwind.io in Northwind"): said in the line's
    * title and description, not drawn. */
   account?: string | null;
-  /** What broke (R31): Atlas's AI model can't be called for anyone (`model`, the engine's
-   * `model.health.problem`: no key, a refused key, no credit), said as one line in the top bar,
-   * never a banner (R29); a connection stopped (`connection`); or a Self-hosted Atlas's own
-   * Chrome can't start, so Atlas can't browse on this computer (`browser`, browser.health). The
-   * one model-off flag is `useModelOff()` (api/health.ts), which reads this and nothing else. */
+  /** What broke: Atlas's AI model can't be called (`model`), a connection stopped (`connection`),
+   * or a Self-hosted Atlas's own Chrome can't start (`browser`). */
   kind: "model" | "connection" | "browser";
   /** The command that fixes it, for the user to run on this computer: the line's key copies it. */
   command?: string;
@@ -129,20 +127,16 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** The new meeting's id; null when the invite waits on its card in Needs you instead (a spoken
    * invite the engine's floor holds: more than ten guests). */
   createMeeting?: (params: CalendarCreateParams) => Promise<string | null>;
-  /** The rep's and each guest's busy times between `from` and `to` (ms) on the calendar account
-   * `account` (the selected one when absent), from Google's freeBusy or Microsoft's getSchedule
-   * (`calendar.free_busy`). Absent where no engine serves it: Find a time then offers the rep's own
-   * free blocks and says it can't check the guests. */
+  /** The user's and each guest's busy times between `from` and `to` (ms) on calendar `account` (the
+   * selected one when absent). Absent where no engine serves it. */
   freeTime?: (
     attendees: readonly string[],
     from: number,
     to: number,
     account?: string,
   ) => Promise<FreeBusyRead>;
-  /** Drafts the email offering two or three times as a card on Approvals, and has Atlas follow
-   * the thread: when a guest's reply picks one, a card to book it waits there too
-   * (`calendar.offer`). Rejects with why, and then no card waits. Absent where no engine serves
-   * it: Find a time can't offer times. */
+  /** Drafts the email offering two or three times as a card on Approvals, and has Atlas follow the
+   * thread. Rejects with why, and then no card waits. Absent where no engine serves it. */
   offerTimes?: (offer: CalendarOfferParams) => Promise<void>;
   /** Drafts the email with the meeting's join link to `people` as a card on Approvals
    * (`calendar.send_link`). Rejects with why, and then no card waits. */
@@ -182,7 +176,7 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** `existed` when the same reminder was already set. */
   setReminder(ask: ReminderAsk): Promise<{ reminder: PersonReminder; existed: boolean }>;
   cancelReminder(id: string): Promise<void>;
-  /** The rep's meetings from `from` to `to` (ms); null when this Atlas can't read a calendar. */
+  /** The user's meetings from `from` to `to` (ms); null when this Atlas can't read a calendar. */
   meetings(from: number, to: number): Promise<MeetingsRead | null>;
   /** One meeting with its recording; null when Atlas can't find it. */
   meeting(id: string): Promise<MeetingView | null>;
@@ -196,17 +190,18 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
    * Fails as "unavailable" where this Atlas can't rewrite. */
   rewriteWriteUp(recordId: string): Promise<void>;
   undoRewrite(recordId: string): Promise<void>;
-  /** Asks Atlas to do one of the rep's commitments, with the rep's answer to what it needs;
-   * "busy" when Atlas has too much queued to take it now. Null where the engine doesn't file
-   * them: the page asks Atlas in a new chat instead. */
+  /** Asks Atlas to do one of the user's commitments, with their answer to what it needs; "busy"
+   * when Atlas has too much queued. Null where the engine doesn't file them. */
   tellAtlas:
     ((recordId: string, commitment: number, answer: string) => Promise<"filed" | "busy">) | null;
-  /** The rep's verdict on the write-up (null takes it back), and what was off. */
+  /** The user's verdict on the write-up (null takes it back), and what was off. */
   rateWriteUp(recordId: string, verdict: "up" | "down" | null, note?: string): Promise<void>;
-  /** This month's Grow and Save totals and answers (api/worth.ts `Tally`, the engine's
-   * `worth.tally`); absent where nothing totals them, which hides the month line. */
+  /** This month's Grow and Save totals and answers; absent where nothing totals them. */
   tally?: () => Promise<Tally>;
-  financial?: () => Promise<import("../../contract/generated").FinancialSummary>;
+  /** The month's money (`financial.summary`); with an area, only that work area's. */
+  financial?: (
+    area?: import("./financial").WorkArea,
+  ) => Promise<import("../../contract/generated").FinancialSummary>;
   /** The rep's routines and the built-in ones, with this week's runs. */
   routines(): Promise<RoutinesRead>;
   /** What one run said, whole, as its row says it once open: a run whose listed words are only
@@ -218,7 +213,7 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
    * it runs once. False when it was no longer stuck that way. */
   fixRoutine?(id: string, answer?: string): Promise<boolean>;
   stopRoutine?(id: string): Promise<void>;
-  /** Deletes one of the rep's own routines; `restoreRoutine` is its Undo. */
+  /** Deletes one of the user's own routines; `restoreRoutine` is its Undo. */
   deleteRoutine(id: string): Promise<void>;
   restoreRoutine(id: string): Promise<void>;
   /** Runs it once now, never beside a run already going. */
@@ -226,15 +221,31 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** A routine said in a sentence, as Atlas reads it; with `routineId`, as the change to that
    * saved routine (Edit), which Atlas reads against the instruction it keeps for it. */
   readRoutine(sentence: string, routineId?: string): Promise<RoutineReading>;
-  /** Saves a routine of the rep's own; null once Atlas has it, else what Atlas answered. */
+  /** Saves a routine of the user's own; null once Atlas has it, else what Atlas answered. */
   saveRoutine(routine: RoutineToSave): Promise<string | null>;
   /** The routines Atlas suggests; none from an Atlas that suggests none. */
   routineSuggestions(): Promise<RoutineSuggestion[]>;
-  /** Makes a suggestion a routine of the rep's own. */
-  addSuggestion(id: string): Promise<void>;
+  /** What runs in the user's next `days`, Atlas's own briefs included. */
+  upcomingRuns?(days: number): Promise<Upcoming>;
+  /** The routines to start from, with whether the apps each needs are connected. */
+  routineTemplates?(): Promise<RoutineTemplate[]>;
+  /** Makes a suggestion a routine of the user's own, as it was suggested or as they changed it
+   * first; a refusal is a RoutineRefusal in Atlas's words. */
+  addSuggestion(id: string, changed?: SuggestionChanges): Promise<void>;
   /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
   dismissSuggestion(id: string): Promise<void>;
   restoreSuggestion(id: string): Promise<void>;
+  /** A work area's starts (`can.list`), with what is pinned and when each came and was used. */
+  starts(
+    area: import("./financial").WorkArea,
+  ): Promise<import("../../contract/generated").CanListResult>;
+  /** Pins a start on its area's page, or unpins it; the area's starts as they now read. A fifth
+   * pin is refused. */
+  pinStart(
+    area: import("./financial").WorkArea,
+    id: string,
+    pinned: boolean,
+  ): Promise<import("../../contract/generated").CanListResult>;
   /** What Atlas keeps in mind: About you, and what it remembers. */
   memoryOverview(): Promise<MemoryOverview>;
   /** Changes a memory wherever Atlas keeps it; a refusal rejects with a `MemoryRefusal`. */
@@ -270,7 +281,7 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** The Trail, newest first; `before` reads the page that starts there; `words` narrows it to
    * the records they find. */
   trail(before: string | null, words?: string): Promise<TrailPage>;
-  /** The rep has seen these Trail records (by id): they stop being raised. */
+  /** The user has seen these Trail records (by id): they stop being raised. */
   markTrailRead(ids: readonly string[]): Promise<void>;
   /** A file Atlas made; null when it isn't kept any more. */
   file(id: string): Promise<OpenFile | null>;
@@ -310,18 +321,18 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** The engine's copy of a picture the pane can't draw from its bytes (`OpenFile.preparedPicture`:
    * a JPEG, or a PNG with transparency); absent where no file is drawn so. */
   filePicture?: (id: string) => Promise<DrawnPicture>;
-  /** Places the file in the rep's Drive or OneDrive; rejects with a `DriveRefusal` as its message. */
+  /**
+   * Places the file in the user's Drive or OneDrive; rejects with a `DriveRefusal` as its message.
+   */
   saveFileToDrive(id: string): Promise<DrivePlace>;
-  /** The mailbox Atlas is signed in to; null before the rep connects one. */
+  /** The mailbox Atlas is signed in to; null before the user connects one. */
   mailAccount(): Promise<MailAccount | null>;
   /** Every tool Atlas can connect, by kind, and where each stands. */
   connectors(): Promise<ConnectorsRead>;
-  /** Opens a connector's sign-in in the rep's browser and resolves once the connection lands,
-   * with the account it reads as when it says; `signal` gives up waiting. `answers`: what its
-   * drawer asks before the sign-in (an app at the rep's own address: that address), by id; `as`:
-   * the email to sign in as, for Google and Microsoft. Where the sign-in is a code to type on the
-   * provider's page (GitHub's), nothing opens: `shown` is handed the code before the wait, and
-   * without `shown` it rejects, as the code would go unseen. */
+  /** Opens a connector's sign-in in the user's browser and resolves once the connection lands, with
+   * the account it reads as; `signal` gives up waiting. `answers`: what its drawer asks first, by
+   * id; `as`: the email to sign in as. Where the sign-in is a code to type on the provider's page,
+   * `shown` is handed the code before the wait, and without `shown` it rejects. */
   signInTo(
     id: string,
     signal: AbortSignal,
@@ -329,10 +340,10 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
     as?: string,
     shown?: (code: SignInCode) => void,
   ): Promise<string | null>;
-  /** Connects one with the key the rep pasted (`values.key`, beside what else its drawer asks),
+  /** Connects one with the key the user pasted (`values.key`, beside what else its drawer asks),
    * once Atlas has checked it: the connection, or the connector's own words for why not. */
   connectWithKey(id: string, values: Record<string, string>): Promise<KeyAnswer>;
-  /** A link the rep sends their admin to sign in to a connector only an admin may connect. */
+  /** A link the user sends their admin to sign in to a connector only an admin may connect. */
   inviteAdmin(id: string): Promise<AdminLink>;
   /** Keeps the client ID and secret of the user's own app with a connector's provider, which its
    * sign-in then goes through; rejects with Atlas's words for why not. */
@@ -342,50 +353,52 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** Connects the account whose token the user's own app with a connector's provider showed,
    * once Atlas has checked it: the account it reads as; rejects with Atlas's words for why not. */
   connectOwnApp(id: string, token: string): Promise<string | null>;
-  /** Keeps the rep's answers to what a connection asks, by question id. */
+  /** Keeps the user's answers to what a connection asks, by question id. */
   saveAnswers(id: string, answers: Record<string, string>): Promise<void>;
-  /** Points the rep's mail at another account: the browser's account chooser opens, and it
-   * resolves with the account once the switch lands; nothing changes until it does. */
+  /** Points the user's mail at another account and resolves with it once the switch lands; nothing
+   * changes until it does. */
   switchAccount(id: string, signal: AbortSignal): Promise<string | null>;
   /** Stops reading a connector and deletes its sign-in or key. */
   disconnect(id: string): Promise<void>;
   /** Reads a CSV export from any CRM into the Rolodex: what landed, or why Atlas won't read it. */
   addFromCsv(file: File): Promise<CsvRead | Refused>;
-  /** Reads the rep's LinkedIn connections file (LinkedIn's zip, or the CSV inside it). */
+  /** Reads the user's LinkedIn connections file (LinkedIn's zip, or the CSV inside it). */
   addLinkedInConnections(file: File): Promise<LinkedInRead | Refused>;
   /** The files Atlas takes directly, and the LinkedIn file it last read. */
   waysIn(): Promise<WaysIn>;
-  /** The rep's settings; null where this Atlas keeps none. */
+  /** The user's settings; null where this Atlas keeps none. */
   settings(): Promise<SettingsRead | null>;
   setMorningBrief(on: boolean): Promise<void>;
   setMorningTime?(time: string): Promise<void>;
-  /** The rep's name, as every page says it. */
+  /** Sets when the meeting briefs come and which meetings get them. */
+  configureBriefs?(changes: BriefChanges): Promise<void>;
+  /** The user's name, as every page says it. */
   renameRep(name: string): Promise<void>;
-  /** The computers and phones signed in to the rep's Atlas. */
+  /** The computers and phones signed in to the user's Atlas. */
   devices(): Promise<Device[]>;
-  /** The rep's time zone and the computer it came from; null until a computer says its zone. */
+  /** The user's time zone and the computer it came from; null until a computer says its zone. */
   timeZone(): Promise<AccountTimeZone | null>;
-  /** The rep's Atlas balance and its entries; null where this Atlas keeps none. */
+  /** The user's Atlas balance and its entries; null where this Atlas keeps none. */
   atlasBalance(): Promise<AtlasBalance | null>;
-  /** The rep's Atlas mailboxes, the soonest to end first; null where this Atlas keeps none. */
+  /** The user's Atlas mailboxes, the soonest to end first; null where this Atlas keeps none. */
   atlasMailboxes(): Promise<AtlasMailbox[] | null>;
-  /** Signs this computer out of Atlas; the rep's other computers stay signed in. */
+  /** Signs this computer out of Atlas; the user's other computers stay signed in. */
   signOut(): Promise<void>;
-  /** Where the window reads a file on the rep's Mac: this Mac, or at the website the Mac that
-   * has it, through the engine. */
+  /** Where the window reads a file on the user's Mac: this Mac, or at the website the Mac that has
+   * it, through the engine. */
   macFiles: MacFiles;
   /** Signs one of the Account's other Devices out, and forgets the computer it is; rejects when
    * nothing changed. */
   signOutDevice(device: Device): Promise<void>;
-  /** Every session and the rep's memory, as one JSON file. */
+  /** Every session and the user's memory, as one JSON file. */
   exportData(): Promise<Uint8Array>;
-  /** Deletes every session and the rep's memory, now. */
+  /** Deletes every session and the user's memory, now. */
   forgetEverything(): Promise<Forgotten>;
   /** Which of the chat pieces the engine backs one by one this Atlas backs. */
   chatExtras(): Promise<ChatExtras>;
   /** The files published for a session, newest first, and the old Projects' moved folders. */
   sessionFiles(sessionId: string): Promise<SessionFiles>;
-  /** The sessions Atlas works in, or that wait on the rep, by id. */
+  /** The sessions Atlas works in, or that wait on the user, by id. */
   sessionMarks(): Promise<Record<string, SessionMark>>;
   /** What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead
    * (`starters.today`). */

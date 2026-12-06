@@ -11,10 +11,13 @@ class LinearIssueEventData(BaseModel):
     id: UUID
     teamId: UUID
     projectId: UUID | None = None
-    # Who is part of the issue: the Linear app's webhook keeps only the rep's own issues.
+    # Who is part of the issue: the Linear app's webhook keeps only the user's own issues.
     assigneeId: str | None = None
     creatorId: str | None = None
     subscriberIds: list[str] = Field(default_factory=list[str])
+
+
+type LinearIssueAction = Literal["create", "update", "remove"]
 
 
 class LinearIssueEvent(BaseModel):
@@ -22,7 +25,7 @@ class LinearIssueEvent(BaseModel):
     organizationId: str = Field(min_length=1, max_length=128)
     webhookTimestamp: int
     type: Literal["Issue"]
-    action: Literal["create", "update", "remove"]
+    action: LinearIssueAction
     data: LinearIssueEventData
 
 

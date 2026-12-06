@@ -1,7 +1,4 @@
-"""Slack's clients: Slack's own kind of work ("slack": search, people, channels, conversations,
-files, posting and sharing files as the rep in their workspace, changing or removing a message,
-reacting and setting their status), and none of the kinds email, calendars, files and people go
-through."""
+"""Slack's clients: Slack's own kind of work ("slack"), done as the user in their workspace."""
 
 from datetime import datetime
 

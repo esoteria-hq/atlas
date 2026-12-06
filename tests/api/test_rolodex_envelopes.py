@@ -1,7 +1,4 @@
-"""The envelopes of the user's mail and calendar, read for the Rolodex's list of people: three
-years back, newest first, then what is new every few minutes; who, when, subject and thread of
-each, never a body; spam, promotions, list and machine mail, robots and the user left out; and
-each guest's answer to a meeting's invitation, which the reading is told."""
+"""The envelopes of the user's mail and calendar, read for the Rolodex's list of people."""
 
 import time
 from collections.abc import Callable
@@ -165,9 +162,6 @@ def test_the_mail_read_back_waits_out_gmails_quota_on_the_engines_clock(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Gmail is read 600 messages a minute, so a page of 100 holds the next for 10 seconds of the
-    engine's clock from when it was read: not a moment less, and no longer once the clock is
-    there."""
     fake_google.mailbox("dana@example.com").add(
         *(
             Mail(
@@ -183,7 +177,6 @@ def test_the_mail_read_back_waits_out_gmails_quota_on_the_engines_clock(
     passes = envelope_passes(monkeypatch)
     connect_google(rpc, browser, fake_google, "dana@example.com")
     wait_until(lambda: emails() == 100)
-    # Gmail's own pacing moves the clock as the page is read; the page ended where it stands.
     read = clock.now
 
     clock.now = read + timedelta(seconds=9)
@@ -224,7 +217,6 @@ KICKOFF = datetime(2026, 10, 7, 15, 0, tzinfo=UTC)
 
 
 def meeting_line(batch: str, address: str) -> str:
-    """The line the reading's message gives the kickoff under the person at `address`."""
     section = batch.split(f"<{address}>, last in touch")[1].split("\n### ")[0]
     return next(line for line in section.split("\n") if "Pilot kickoff" in line)
 
@@ -232,8 +224,6 @@ def meeting_line(batch: str, address: str) -> str:
 def test_a_first_fill_is_told_which_google_guests_never_answered_the_invitation(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> None:
-    """A big invitation lists everyone invited, whatever they answered; RULES.md gives a page only
-    to someone in a meeting with the user, so the reading is told who never answered."""
     fake_google.calendar("dana@example.com").add(
         Event(
             "kickoff",

@@ -1,11 +1,5 @@
 """Dispatch hands the card a call proposed to the run's desk, which applies the action decision
-on it, asked at its interface (`registry.dispatch`) with an in-memory database and the
-recording desk (which applies it as the API's does): the card the call or its
-review proposes (`proposed_cards`) is decided when it is made and the decision applied, then the
-desk settles the step (a card left waiting keeps one reply per thread); a typed "send it" goes to
-the desk as the user's yes; a result that only names a card in its words, or a call outside a
-task, proposes nothing; and with no desk a call that proposes a card is refused, its card left as
-it was."""
+on it (`registry.dispatch`)."""
 
 import json
 import sqlite3
@@ -37,9 +31,7 @@ pytestmark = pytest.mark.anyio
 
 NOW = 1791532800.0
 EMAIL: JsonObject = {"to": ["sam@acme.com"], "subject": "Pilot", "body": "Shall we start Monday?"}
-# The test's tool, which proposes an email card for the user (or says to send one, `typed`).
 TOOL = "DraftTestEmail"
-# The test's tool that waits on its card instead of running: its review proposes the card.
 HELD = "SaveTestNote"
 
 
@@ -73,8 +65,6 @@ def tools() -> Iterator[None]:
 
 
 def _draft(args: JsonObject, context: ToolContext) -> str:
-    """The email card the call proposes; for `waiting`, the user's typed "send it" for that
-    waiting card; for `words_only`, a result naming that card that proposes nothing."""
     if (waiting := args.get("waiting")) is not None:
         said = json.dumps({"approval_id": waiting, "message": "Sending the draft."})
         return said if args.get("words_only") else proposes(TypedYes(str(waiting)), said)
@@ -125,7 +115,6 @@ def _context(
     task: tasks.Task | None = None,
     in_a_task: bool = True,
 ) -> ToolContext:
-    """A call of the user's chat request (or `task`), with `desk` as the run's."""
     from atlas.tools.action_review import prepare
 
     task = task or _task(database)
@@ -168,8 +157,6 @@ async def test_a_card_the_call_proposed_is_decided_and_left_waiting_settles_on_t
     said = await _dispatched(TOOL, _context(database, desk))
 
     card = _only_card(database)
-    # An email drafted for the user waits for their Send: the step's result is its proposal,
-    # naming the card it made and its id.
     assert json.loads(said) == {
         "card": f"“Email to sam@acme.com: Pilot” is now a card in the chat (id: {card.id}).",
         **json.loads(_proposed(card)),

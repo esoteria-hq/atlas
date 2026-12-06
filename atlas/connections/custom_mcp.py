@@ -20,7 +20,6 @@ from atlas.store import connections, custom_mcp
 from atlas.store.custom_mcp import SavedMcp
 from atlas.store.db import transaction
 
-# How often a call looks again whether another process has finished refreshing the slot's tokens.
 _LOCK_LOOK_SECONDS = 0.1
 
 
@@ -32,9 +31,8 @@ async def token(
     *,
     force: bool = False,
 ) -> str:
-    """Only this slot's current credential. One refresh at a time: calls in this process wait
-    their turn, and the slot's `TokensLock` is waited for while another process holds it; a
-    call that finds the token already refreshed uses it."""
+    """Only this slot's current credential. One refresh at a time, across processes; a call that
+    finds the token already refreshed uses it."""
     endpoint(saved.url)
     require_url(saved.url, saved.preset_id)
     current = custom_mcp.get(database, saved.id)

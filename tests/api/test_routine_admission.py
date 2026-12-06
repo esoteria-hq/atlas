@@ -1,7 +1,4 @@
-"""Routine admission keeps each routine to its own room: a burst of changes for one routine joins
-its next run instead of filling the shared queue, and a stuck run is found however many
-occurrences were skipped behind it (`.scratch/routines-rework/issues/01-busy-routine-cannot-block-
-others.md`, `02-stuck-runs-never-missed.md`)."""
+"""Routine admission keeps each routine to its own room."""
 
 import re
 import time
@@ -31,7 +28,6 @@ def _routine(rpc: Rpc, routine_id: str) -> Json:
 
 
 def _moved_on(rpc: Rpc, routine_id: str, clock: MovableClock) -> Json:
-    """The routine once its occurrence at the clock's time was handled."""
     deadline = time.monotonic() + HANG_GUARD
     while (routine := _routine(rpc, routine_id))["next_at"] <= clock().timestamp():
         assert time.monotonic() < deadline
@@ -64,7 +60,6 @@ def test_a_stuck_run_holds_off_new_runs_however_many_occurrences_were_skipped(
     runs: list[Json] = routine["runs"]
     assert [(run["id"], run["status"]) for run in runs] == [(first["id"], "running")]
     assert len(fake_openai.requests) == 1
-    # The skips are still reported on the routine, newest first, and none raises a missed card.
     skipped: list[Json] = routine["skipped"]
     assert skipped
     assert {item["reason"] for item in skipped} == {"The previous occurrence is still active."}
@@ -74,7 +69,6 @@ def test_a_stuck_run_holds_off_new_runs_however_many_occurrences_were_skipped(
 
 
 def _burst() -> list[tuple[int, str | None]]:
-    """Whether each change of the burst was admitted, and to which run."""
     with closing(connect()) as database:
         return database.execute(
             "SELECT admitted,task_id FROM proactive_observations "
@@ -115,7 +109,6 @@ def test_a_burst_of_changes_for_one_routine_joins_its_next_run_and_leaves_room_f
         assert time.monotonic() < deadline, sum(admitted for admitted, _ in burst)
         time.sleep(0.1)
 
-    # One run at work and one waiting, which every change of the burst joined.
     waiting, running = _routine(rpc, invoice["id"])["runs"]
     assert (waiting["status"], running["status"]) == ("ready", "running")
     assert {task_id for _, task_id in burst} == {waiting["id"]}
@@ -133,8 +126,6 @@ def test_a_burst_of_changes_for_one_routine_joins_its_next_run_and_leaves_room_f
     ran = _routine(rpc, digest["id"])
     assert ran["skipped"] == [] and len(ran["runs"]) == 1
     assert not [c for c in rpc.call("execution.list")["cards"] if c["title"].endswith("didn't run")]
-    # Runs of one routine never overlap: the waiting run hasn't called the model while the first
-    # is at work.
     assert len(_invoice_requests(fake_openai)) == 1
 
     fake_openai.reply("Every change in the burst was handled quietly.")
@@ -174,7 +165,6 @@ def test_a_change_soon_after_a_run_started_waits_until_5_minutes_after_that_star
         assert time.monotonic() < deadline
         time.sleep(0.02)
     time.sleep(1)
-    # Admitted, it waits to begin: runs of one routine start at least 5 minutes apart.
     assert _routine(rpc, invoice["id"])["runs"][0]["status"] == "ready"
     assert len(_invoice_requests(fake_openai)) == 1
 

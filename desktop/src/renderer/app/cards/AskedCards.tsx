@@ -22,7 +22,6 @@ const DRAWN: { [Name in AskedCardName]: (props: { card: AskedCards[Name] }) => R
   secret_request: ({ card }) => <SecretRequestCard request={card} />,
 };
 
-/** The asked cards the calls `callIds` asked for, under the reply's words. */
 export function AskedCardsFor({
   sessionId,
   callIds,

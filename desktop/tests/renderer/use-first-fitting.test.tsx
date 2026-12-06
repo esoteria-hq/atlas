@@ -1,5 +1,4 @@
-// useFirstFitting (lib/use-first-fitting.ts), the start keys' line: the first text that fits two
-// lines of the line's width, read again when the window's fonts arrive; the first with no layout.
+// useFirstFitting (lib/use-first-fitting.ts), the start keys' line.
 import { act, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -7,8 +6,6 @@ import { useFirstFitting } from "../../src/renderer/lib/use-first-fitting";
 
 const TEXTS = ["a long line of many words", "a shorter line", "short"];
 
-/** A line 100 px wide with 16 px lines, whose unseen copies are as tall as their text needs at
- * `perLine` characters to a line. */
 function layout(perLine: () => number) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
@@ -45,7 +42,6 @@ it("gives the first text that fits two lines, -1 when none does", () => {
   layout(() => 8);
   const seen: number[] = [];
   render(<Line shown={(at) => seen.push(at)} />);
-  // 25 characters need 4 lines at 8 a line, 14 need 2.
   expect(seen.at(-1)).toBe(1);
   vi.restoreAllMocks();
   layout(() => 1);

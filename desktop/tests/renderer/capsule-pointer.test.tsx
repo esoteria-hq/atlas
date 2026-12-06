@@ -1,5 +1,4 @@
-// The capsule tells main when a mouse button goes down and up on what it draws, so main can give
-// the front back to the app the user was in (main/capsule-front.ts).
+// The capsule tells main when a mouse button goes down and up, so main can give the front back.
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { openCapsule, answer, article } from "./capsule-harness";

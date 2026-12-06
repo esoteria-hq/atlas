@@ -1,6 +1,4 @@
-// The Client's request keys: one per user intent (a method and its params), made when the request
-// is first sent and kept until its answer comes, and for a while after an answer that was lost, so
-// a second press, a second window or a Try again sends the same key and the engine runs it once
+// The Client's request keys, one per user intent
 // (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
 
 /** Where the keys are kept, as one string: the window's `localStorage` (`keptRequestKeys`),
@@ -11,7 +9,6 @@ export interface KeyStore {
   write(value: string): void;
 }
 
-/** The key one user intent's requests go under. */
 export class RequestKey {
   readonly kind = "request key";
   constructor(readonly value: string) {}
@@ -23,18 +20,15 @@ export class Intent {
   constructor(readonly name: string) {}
 }
 
-/** An intent and the key it goes under, as `keyFor` hands them out. */
 export interface Ticket {
   readonly intent: Intent;
   readonly key: RequestKey;
 }
 
-/** One request whose answer was lost, and the method it was. */
 export interface Lost extends Ticket {
   readonly method: string;
 }
 
-/** A key the Client holds for an intent: its method, until when, and whether its answer was lost. */
 interface Held {
   key: string;
   method: string;
@@ -46,7 +40,6 @@ interface Held {
  * much later is a new intent. */
 export const KEPT_MS = 10 * 60_000;
 
-/** The same params in any key order make the same intent. */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value === null || typeof value !== "object") return value;
@@ -91,10 +84,8 @@ export class RequestKeys {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** The intent of `method` with `params` and its key: the one held for it, or a new one held
-   * from now. Another intent of the same method whose answer was lost is let go: the user moved
-   * on, so a switch turned on (answer lost), off, then on again turns on again rather than being
-   * answered as the first on was. */
+  /** The intent of `method` with `params` and its key: the one held for it, or a new one; another
+   * intent of the same method whose answer was lost is let go, as the user moved on. */
   keyFor(method: string, params: unknown): Ticket {
     const intent = `${method}:${digest(JSON.stringify(canonical(params)))}`;
     const held = Object.fromEntries(
@@ -156,14 +147,12 @@ export class RequestKeys {
     this.write(held);
   }
 
-  /** The requests whose answers were lost, to ask about. */
   lostKeys(): Lost[] {
     return Object.entries(this.read()).flatMap(([intent, { key, method, lost }]) =>
       lost ? [{ intent: new Intent(intent), key: new RequestKey(key), method }] : [],
     );
   }
 
-  /** Every key held, past ones dropped. */
   private read(): Record<string, Held> {
     let held: Record<string, Held> = this.memory;
     try {

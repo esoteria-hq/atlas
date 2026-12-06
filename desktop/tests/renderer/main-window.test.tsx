@@ -46,9 +46,6 @@ describe("the main window", () => {
     await settle();
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Account" })).toBeInTheDocument();
-    // Settings is a rail page, so the bar shows no Back key and Escape does nothing there (Rule
-    // B: Escape never walks history); the window still goes Back, by ⌘[ or a two-finger swipe, to
-    // the page the tray opened first.
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     const { default: userEvent } = await import("@testing-library/user-event");
     await userEvent.setup().keyboard("{Escape}");
@@ -133,13 +130,10 @@ describe("the main window", () => {
   });
 
   it("greets a user who has used Atlas before as back, even on this computer's first Home", async () => {
-    // Older builds never remembered greeting anyone, so every user who updated was welcomed as new.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 12, 9, 30));
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "Draft the renewal"]], "Acme");
-    // The engine's list of the user's chats answers only when let go: until then Home says
-    // neither greeting.
     const listing = engine.handlers["session.list"];
     const held: (() => void)[] = [];
     engine.handlers["session.list"] = (params, reply) => {
@@ -163,7 +157,6 @@ describe("the main window", () => {
     vi.setSystemTime(new Date(2026, 9, 12, 9, 30));
     const engine = new FakeEngine();
     engine.rep.name = "Rowan Holland"; // allow-word: rep
-    // The window as `bun run dev` opens it, with the samples where it reads them.
     await openMainWindow({ engine, build: "dev" });
 
     const heading = await screen.findByRole("heading", { level: 1, name: /\S/ });
@@ -208,13 +201,10 @@ describe("the main window", () => {
     expect(homeGreetings(new Date(2026, 9, 12, 18, 5), null, true)).toContain(heading.textContent);
   });
 
-  // Live 2026-10-22 Home said "Good morning" all day.
   it("greets the user anew when the part of the day turns while Home stays open", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date(2026, 9, 12, 11, 59, 30));
-    // The draw lands on each moment's first line: the hour's own greeting.
     vi.spyOn(Math, "random").mockReturnValue(0);
-    // Dana has been on Home before, so she isn't welcomed as new.
     localStorage.setItem("atlas.home.greeted", "1");
     await openMainWindow({ sources: { rep: async () => DANA } });
     expect(
@@ -234,13 +224,11 @@ describe("the main window", () => {
 
     await user.click(page("Acme"));
     expect(page("Acme")).toHaveAttribute("aria-current", "page");
-    // A level down, the bar names where the page sits; the page's own heading names it.
     expect(within(breadcrumb()).getByText("Chats")).toBeVisible();
     expect(within(breadcrumb()).getByText("Acme")).toHaveAttribute("aria-current", "page");
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(page("Home")).toHaveAttribute("aria-current", "page");
-    // A page the rail reaches says its name in its title: no crumbs, no Back.
     expect(breadcrumb()).toHaveTextContent("");
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(document.title).toBe("Home · Atlas");
@@ -255,7 +243,6 @@ describe("the main window", () => {
     expect(page("Acme")).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("textbox", { name: "Message Atlas" })).not.toHaveFocus();
 
-    // A chat has no crumb to follow: Escape does nothing; Back is ⌘[ or the swipe.
     await user.keyboard("{Escape}");
     expect(page("Acme")).toHaveAttribute("aria-current", "page");
   });
@@ -293,12 +280,12 @@ describe("the main window", () => {
     expect(within(rail()).getByText("Home")).toBeInTheDocument();
   });
 
-  it("the brand sits beside a Mac's traffic lights with its byline, as it does where there are none", async () => {
+  it("the brand sits beside a Mac's traffic lights, as it does where there are none", async () => {
     // Beside the traffic lights the lockup, smaller, on the button home: the mark alone read as empty.
     await openMainWindow({ platform: "darwin" });
     expect(
       within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas by esoteria",
+        name: "Atlas",
       }),
     ).toBeInTheDocument();
 
@@ -306,13 +293,13 @@ describe("the main window", () => {
     await openMainWindow({ platform: "darwin", fullScreen: true });
     expect(
       within(within(rail()).getByRole("button", { name: "Atlas home" })).getByRole("img", {
-        name: "Atlas by esoteria",
+        name: "Atlas",
       }),
     ).toBeInTheDocument();
 
     cleanup();
     await openMainWindow({ platform: "win32" });
-    expect(within(rail()).getByRole("img", { name: "Atlas by esoteria" })).toBeInTheDocument();
+    expect(within(rail()).getByRole("img", { name: "Atlas" })).toBeInTheDocument();
   });
 
   it("if the frame around the page breaks, the whole window shows the crash card, not a blank", async () => {
@@ -324,7 +311,6 @@ describe("the main window", () => {
       onFullScreen: () => {
         throw new Error("no window");
       },
-      // Whether the window is on screen is read by the connection store, not the frame.
       isShown: async () => true,
       onShown: () => () => undefined,
     };
@@ -361,7 +347,6 @@ describe("the main window", () => {
 
   it("a page that breaks shows a calm card with Reload, and the rest of the window still works", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    // Home reads the documents ("Atlas wrote"); nothing else on screen does.
     const broken = {
       takeNavigation: async () => null,
       onNavigate: () => () => undefined,
@@ -386,7 +371,6 @@ describe("the main window", () => {
   });
 });
 
-/** Makes the window `px` wide as CSS media queries see it. */
 function windowWidth(px: number) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.split(" and ").every((part) => {
@@ -398,7 +382,6 @@ function windowWidth(px: number) {
   }));
 }
 
-/** The main window with one session, "Acme", in the rail to go to. */
 async function openWithAcme() {
   const engine = new FakeEngine();
   engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
@@ -411,8 +394,6 @@ const page = (name: string) => within(rail()).getByRole("button", { name });
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 const breadcrumb = () => screen.getByRole("navigation", { name: "Breadcrumb" });
 
-/** One trackpad swipe: a burst of sideways wheel events, right (-1) for back, left (+1) forward,
- * then the pause that ends the gesture. */
 async function swipe(direction: -1 | 1) {
   act(() => {
     for (let i = 0; i < 4; i++) fireEvent.wheel(window, { deltaX: direction * 60, deltaY: 0 });

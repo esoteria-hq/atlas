@@ -1,11 +1,7 @@
-"""Compression: a session about to send too large a request has the messages before its recent
-tail summarized in place (docs/adr/2026-10-09-compression-rewrites-a-session-in-place.md).
+"""Compression: a session about to send too large a request has the messages before its recent tail
+summarized in place (docs/adr/2026-10-09-compression-rewrites-a-session-in-place.md).
 
-Follows Hermes's in-place compaction (commit 517b5e1): the protected tail and the summarizer's
-view of the rest from `agent/context_compressor.py`, the prompt rebuilt at the boundary from
-`agent/conversation_compression.py`, and the one-transaction rewrite from
-`hermes_state_messages.py` `archive_and_compact`; see THIRD_PARTY_NOTICES.md.
-"""
+Follows Hermes's in-place compaction (commit 517b5e1); see THIRD_PARTY_NOTICES.md."""
 
 import asyncio
 import hashlib
@@ -57,32 +53,20 @@ from atlas.tools.registry import from_others
 
 logger = logging.getLogger(__name__)
 
-# Hermes's rough count of the tokens in a text: four characters a token.
 CHARS_PER_TOKEN = 4
-# Pruning old tool results is enough, and no summary is written, when it brings the next request
-# under this share of the threshold, so the request after it doesn't compress again at once.
 PRUNE_TARGET = 0.8
-# The recent messages kept verbatim: Hermes's tail of 25K tokens, which whole messages may
-# overrun by half.
 TAIL_TOKENS = 25_000
 TAIL_CEILING_TOKENS = TAIL_TOKENS * 3 // 2
-# Each compacted message as the summarizer reads it: a longer one keeps its start and its end.
 MESSAGE_CHARS = 6_000
 MESSAGE_HEAD_CHARS = 4_000
 MESSAGE_END_CHARS = 1_500
 TOOL_ARGUMENTS_CHARS = 1_500
-# All of them together: about 100K tokens, well inside each configured model's best recall and
-# under gpt-6-luna's 272K price step (Hermes caps any summary model at 160K characters).
 SUMMARY_INPUT_CHARS = 400_000
-# The summary's target length: a fifth of what it summarizes, from 2K to 10K tokens.
 SUMMARY_RATIO = 0.20
 SUMMARY_MIN_TOKENS = 2_000
 SUMMARY_MAX_TOKENS = 10_000
-# Room for the longest summary, before the transport's reasoning headroom. A summary cut off at
-# the limit fails as a call, so it is never stored.
 SUMMARY_ANSWER_TOKENS = 16_000
 
-# Builds a session's system prompt afresh, for compression to freeze in place of the old one.
 type PromptBuilder = Callable[[str], str]
 
 
@@ -113,20 +97,14 @@ class CompressionPlan:
 @dataclass(frozen=True)
 class Compaction:
     """A finished compression: the session's rebuilt system prompt, and the newest message the
-    rep sees that it compacted."""
+    user sees that it compacted."""
 
     instructions: str
     compacted_through: int
 
 
 class Compressor:
-    """Compresses one profile's sessions in place when their requests grow too large.
-
-    A request is due for compression once its input would reach `threshold_tokens`. The summary
-    is a call to the model at `effort`; `rebuild_prompt(session_id)` builds the session's system
-    prompt afresh (memory as it is on disk now, the session's own start date), and that prompt
-    is frozen in place of the old one.
-    """
+    """Compresses one profile's sessions in place when their requests grow too large."""
 
     def __init__(
         self,
@@ -148,12 +126,10 @@ class Compressor:
     def plan(
         self, session_id: str, *, overflowed: bool = False, request: ModelRequest | None = None
     ) -> CompressionPlan | None:
-        """What to compress before the session's next model call; None to send it as it is.
-
-        Due when the next request's estimated input reaches the threshold, or whatever its size
-        when `overflowed` (OpenAI refused it as larger than the model's window). None too when
-        nothing before the recent tail is left to summarize.
-        """
+        """What to compress before the session's next model call; None to send it as it is. Due when
+        the next request's estimated input reaches the threshold, or whatever its size when
+        `overflowed` (OpenAI refused it as larger than the model's window). None too when nothing
+        before the recent tail is left to summarize."""
         history = active_history(self._connection, session_id)
         estimated = self._next_request_tokens(session_id, history, request)
         capacity = (
@@ -176,13 +152,10 @@ class Compressor:
         )
 
     async def compress(self, session_id: str, plan: CompressionPlan) -> Compaction | None:
-        """Summarize the plan's messages with the model, then rewrite the session.
-
-        In one transaction the plan's messages and any earlier summary become compacted, the new
-        summary is stored ahead of the messages still active, and the rebuilt system prompt is
-        frozen. The summary call's usage is recorded as `compression_summary`. Raises ModelError
-        when the call fails or writes nothing, leaving the session as it was.
-        """
+        """Summarize the plan's messages with the model, then rewrite the session. Raises ModelError
+        when the call fails or writes nothing, leaving the session as it was. In one transaction the
+        plan's messages and any earlier summary become compacted, the new summary is stored ahead of
+        the messages still active, and the rebuilt system prompt is frozen."""
         started = time.monotonic()  # real clock: measures how long the compression took
         boundary = self._boundary(session_id, plan)
         if self._pruned_instead(session_id, plan):
@@ -239,9 +212,6 @@ class Compressor:
         return Compaction(instructions, max(stored.id for stored in plan.compacted))
 
     def _pruned_instead(self, session_id: str, plan: CompressionPlan) -> bool:
-        """Prune the plan's old tool results instead of summarizing, when that brings the next
-        request under PRUNE_TARGET of the threshold; whether it did. Never after OpenAI refused a
-        request as too large: the estimate it would go by is what was wrong."""
         if plan.trigger == "overflow":
             return False
         compacted = {stored.id for stored in plan.compacted}
@@ -387,18 +357,6 @@ class Compressor:
     def _next_request_tokens(
         self, session_id: str, history: Sequence[StoredMessage], request: ModelRequest | None = None
     ) -> int:
-        """The next request's input, estimated.
-
-        From the session's last run call while its reply is still in the conversation and no
-        compression came after it: everything it sent (uncached, cached and cache-write input),
-        its output, which the next request resends as history, and the messages stored after
-        its reply at four characters a token, a stopped reply among them (a call cut short
-        records no usage), or with the request at hand what it adds since, if more. Otherwise (no
-        call yet, an edit replaced its reply, or the session was compressed since) the whole
-        request at four characters a token, or without one the frozen prompt, tools and history.
-        A measured input is never raised to a character count (Hermes's usage anchor): encrypted
-        reasoning, priced by OpenAI's own count, would read as several times its real size.
-        """
         last = last_model_call(self._connection, session_id, "run")
         if (
             last is None
@@ -421,8 +379,6 @@ class Compressor:
         since = (stored.message for stored in history if stored.id > last.message_id)
         added = max(0, usage.output_tokens - usage.reasoning_tokens) + _tokens(since)
         if estimate is not None and request is not None:
-            # An estimate saved by an earlier release priced ciphertext, so it can exceed this
-            # request's while the messages since still grew it.
             added = max(added, input_tokens(request) - estimate[0])
         return sent + added
 
@@ -462,7 +418,6 @@ class Compressor:
 
 
 def _sent_next(reply: int, history: Sequence[StoredMessage]) -> bool:
-    """The reply is still in the conversation, with no compression's summary written after it."""
     summary = next((stored.id for stored in history if stored.message.summary), 0)
     return summary < reply and any(stored.id == reply for stored in history)
 
@@ -475,10 +430,6 @@ def _plan(history: Sequence[StoredMessage]) -> CompressionPlan | None:
 
 
 def _tail_start(messages: Sequence[Message]) -> int:
-    """Where the recent tail kept verbatim starts: the newest messages that fit the tail's
-    ceiling (at least one), never starting between a tool call and its results, and reaching
-    back to the rep's latest message when the messages from there fit too. When every message
-    fits, the tail is the rep's latest message and what followed it."""
     sizes = [_tokens([message]) for message in messages]
     start, kept = len(messages), 0
     while start > 0 and (start == len(messages) or kept + sizes[start - 1] <= TAIL_CEILING_TOKENS):
@@ -499,8 +450,6 @@ def _tail_start(messages: Sequence[Message]) -> int:
 
 
 def _tokens(messages: Iterable[Message]) -> int:
-    """What messages send, at four characters a token: their text, their tool calls and what was
-    written into the conversation after them."""
     chars = 0
     for message in messages:
         sent = message.content if message.api_content is None else message.api_content
@@ -510,7 +459,6 @@ def _tokens(messages: Iterable[Message]) -> int:
 
 
 def _turn(message: Message) -> str:
-    """A compacted message as the summarizer reads it (Hermes's labelled records)."""
     text = _elided(redact(message.content if message.api_content is None else message.api_content))
     match message.role:
         case "user":
@@ -534,8 +482,6 @@ def _turn(message: Message) -> str:
 
 
 def _current_task(revision: CompressionRevision | None, budget: int) -> str:
-    """`CURRENT_TASK` for the running task: how it began, unless that was the user's own first
-    direction, then the user's directions. Empty when no task is running."""
     if revision is None or not revision.instruction:
         return ""
     task_lines = [f"[USER]: {_elided(redact(text))}" for text in revision.rep_directions]
@@ -591,8 +537,6 @@ def _summary_body(session_id: str, plan: CompressionPlan, reply: ModelReply) -> 
 
 
 def _loaded_skills(plan: CompressionPlan) -> list[str]:
-    """The skills the earlier summary named, then those a successful `Skill` among the
-    compacted messages loaded: each name once, in the order first loaded."""
     names: list[str] = []
     previous = plan.previous_summary.message.content if plan.previous_summary else ""
     for line in previous.splitlines():

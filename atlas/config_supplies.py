@@ -18,9 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from atlas import paths
 from atlas.config_file import load, section
 
-# The line the builder writes in an invited guest's config.yaml as their Free week's Model allowance
-# is used up, and lifts (`atlas model-allowance`;
-# docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md).
+# The line the builder writes in an invited guest's config.yaml as their Model allowance is used up
+# (docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md).
 MODEL_ALLOWANCE_USED_UP = "model_allowance_used_up"
 
 
@@ -86,8 +85,8 @@ class YouTubeQuota(BaseModel):
 
 class PriceEntry(BaseModel):
     """One dated price of a unit Atlas supplies: what the supplier charges Esoteria, and what the
-    rep pays (equal while Stackless is tested,
-    docs/adr/2026-10-15-stackless-work-is-paid-from-an-atlas-balance-at-supplier-cost.md)."""
+    user pays
+    (docs/adr/2026-10-15-stackless-work-is-paid-from-an-atlas-balance-at-supplier-cost.md)."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     dated: date
@@ -172,7 +171,6 @@ def blitz_share() -> BlitzShare | None:
 
 
 def _micro_usd(usd: Decimal) -> int:
-    """Dollars as exact millionths of a dollar; ValueError past a millionth."""
     micro = usd * 1_000_000
     if micro != micro.to_integral_value():
         raise ValueError(f"{usd} isn't a whole number of millionths of a dollar.")

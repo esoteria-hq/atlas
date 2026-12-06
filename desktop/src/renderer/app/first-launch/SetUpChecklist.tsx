@@ -1,5 +1,4 @@
-// The installer's checklist, as setting Atlas up on this computer and updating it both show it: one row
-// per part of what it does, those done ticked, the one going marked as the current step.
+// The installer's checklist, as setting Atlas up on this computer and updating it both show it.
 import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { computerWord } from "../../lib/platform";

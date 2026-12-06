@@ -12,7 +12,6 @@ SESSION = "~/teach-sessions/teach-20261102T120000Z-demo"
 
 
 def _begin(rpc: Rpc, model: FakeOpenAI, identity: str = "demo") -> str:
-    """A chat whose cloud computer is open and idle, recording `identity`; its session id."""
     from tests.api.cloud_computers import name_cloud_computer
 
     name_cloud_computer()
@@ -52,10 +51,8 @@ def test_stop_puts_its_message_in_the_chat_once_and_atlas_learns_from_the_folder
     assert "learn-from-demonstration" in _users_words(learning)[-1]
     history = rpc.call("session.history", {"session_id": session})["messages"]
     assert [m["text"] for m in history if m["role"] == "rep"].count(LEARN) == 1
-    # Pressed again, nothing more is said or run.
     assert rpc.call("teaching.finish", {"id": "demo"})["state"] == "learning"
     assert len(fake_openai.requests) == 2
-    # Once the learning turn has ended, its recording is deleted on the cloud computer.
     assert rpc.call("teaching.get", {"id": "demo"})["state"] == "cancelled"
     assert fake_cloud_computer.demonstrations == {}
 
@@ -83,7 +80,6 @@ def test_the_recording_stays_for_the_turn_learning_from_it_and_goes_once_it_ends
 
 
 def _ends_at_its_limit(computer: FakeCloudComputer, identity: str = "demo") -> None:
-    """The cloud computer's recording reached its ten minutes and stopped by itself."""
     computer.demonstrations[identity].update(
         status="captured", detail="Recording finished at its time limit."
     )
@@ -124,7 +120,6 @@ def test_a_recording_that_reaches_its_limit_has_atlas_learn_from_it_by_itself(
     assert "Recording finished at its time limit." in _users_words(fake_openai.requests[-1])[-1]
     history = rpc.call("session.history", {"session_id": session})["messages"]
     assert [m["text"] for m in history if m["role"] == "rep"].count(LEARN) == 1
-    # Stop pressed as the limit hits learns nothing more.
     assert rpc.call("teaching.finish", {"id": "demo"})["state"] == "learning"
     assert len(fake_openai.requests) == 2
 
@@ -149,12 +144,9 @@ def test_a_learning_turn_that_cannot_start_fails_the_recording_once(
 
     assert followed["state"] == "failed"
     assert followed["detail"] == STARTLESS
-    # Its recording is deleted on the cloud computer.
     assert fake_cloud_computer.demonstrations == {}
-    # Followed again, it isn't tried again.
     assert rpc.call("teaching.get", {"id": "demo"})["state"] == "failed"
     assert len(fake_openai.requests) == 1
-    # Discard clears it.
     assert rpc.call("teaching.cancel", {"id": "demo"})["state"] == "cancelled"
 
 
@@ -244,7 +236,6 @@ def test_a_chat_waiting_on_the_user_takes_the_recording_as_their_next_message(
     assert rpc.call("teaching.get", {"id": "demo"})["state"] == "learning"
     rpc.events_until_complete(session_id=session)
 
-    # The waiting task carries on with the message, as with any message the user writes.
     tasks = rpc.call("task.list")["tasks"]
     assert [t["id"] for t in tasks] == before
     assert all(t["status"] != "waiting" for t in tasks)
@@ -303,7 +294,6 @@ def test_with_the_chat_still_working_atlas_learns_once_it_is_free(
     fake_openai.reply("Watching.")
     hold.release()
     rpc.events_until_complete(session_id=session)
-    # Nobody presses anything: the engine starts learning once the chat is free.
     rpc.events_until_complete(session_id=session)
     [listed] = rpc.call("teaching.list", {"session_id": session})["demonstrations"]
     assert listed["state"] == "learning"
@@ -337,7 +327,6 @@ def test_discarding_a_recording_leaves_the_user_in_control_and_tells_atlas_nothi
     assert fake_cloud_computer.demonstrations == {}
     [deleted] = [r for r in fake_cloud_computer.requests if r.path == "/screen/teaching/delete"]
     assert "give_back" not in deleted.body
-    # As with any Discard: the user keeps the Screen until their Hand back.
     assert _demonstrated_task(fake_cloud_computer) == "rep"  # allow-word: rep - the service's word
     assert rpc.call("screen.endings", {"session_id": session})["computer"]["held_by"] == "user"
     assert len(fake_openai.requests) == 1
@@ -348,7 +337,6 @@ def test_a_recording_the_cloud_computer_dropped_is_discarded_without_learning(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     _begin(rpc, fake_openai)
-    # The cloud computer restarted and dropped the recording it had under way.
     fake_cloud_computer.demonstrations["demo"].update(status="cancelled", partial=True)
 
     assert rpc.call("teaching.get", {"id": "demo"})["state"] == "cancelled"
@@ -357,7 +345,6 @@ def test_a_recording_the_cloud_computer_dropped_is_discarded_without_learning(
 
 
 def _demonstrated_task(computer: FakeCloudComputer) -> str:
-    """Who holds the task the demonstration recorded, as the cloud computer says."""
     [started] = [r for r in computer.requests if r.path == "/screen/teaching/start"]
     return computer.controls.holder_of(started.body["task_id"])
 

@@ -1,7 +1,4 @@
-"""Takes the far end's voice out of a meeting recording's microphone channel before it is heard:
-first finds how late the speakers' sound reaches the mic (`_bleed_delay`), then subtracts that
-bleed and nothing else (`_Canceller`), so the user's own words stay while the far end talks over
-them. A mic that heard no bleed is kept as recorded
+"""Takes the far end's voice out of a meeting recording's microphone channel before it is heard
 (docs/adr/2026-11-19-speaker-bleed-is-subtracted-never-muted.md)."""
 
 import logging
@@ -23,34 +20,26 @@ type Stereo = npt.NDArray[np.int16]
 # The bleed's delay is looked for in 1 s blocks of the system channel, up to 0.5 s late.
 _BLOCK = RATE
 _LONGEST = RATE // 2
-# AAC codes a recording's two channels together, so each carries a trace of the other at no delay;
-# no speaker plays back into a mic sooner than this.
+# AAC codes the two channels together, so each carries a trace of the other at no delay.
 _SHORTEST = int(0.003 * RATE)
-# The search window's last 20 ms are left out because they peak on their own: before they were,
-# 3 minutes of a headphones recording, with no bleed, peaked at 499.9 ms, the window's last lag,
-# scoring 20 (`_STANDS_OUT`), and would have been taken for bleed.
+# The search window's last 20 ms peak on their own, so they are left out.
 _EDGE = int(0.02 * RATE)
 # A block counts when the far end is talking in it (RMS of 16-bit samples).
 _FAR_TALKING = 300.0
-# The bleed's peak stands this many standard deviations above the rest of the lags. Measured: 17
-# and up with bleed, 5 and under with headphones, on calls of a minute to 36 minutes.
+# The bleed's peak stands this many standard deviations above the rest of the lags.
 _STANDS_OUT = 10.0
 # Lags this close to the peak are its own width, left out of the rest.
 _PEAK = 40
 
 # The canceller: blocks of 16 ms, a room's reflections up to 400 ms long.
-# Its filter starts this much before the delay found: sound reaching the mic between two samples
-# spreads over the samples on both sides, and the filter can't reach those before its start.
 _AHEAD = int(0.001 * RATE)
 _STRETCH = 256
 _STRETCHES = 25
-# How far each block moves a learner toward the bleed it just missed: fast for a short call, slow
-# for one where the user talks over most of what the far end says.
+# How far each block moves a learner toward the bleed it just missed: one fast, one slow.
 _STEPS = (0.8, 0.1)
 # Below this energy in a frequency band, a learning step is no larger than at this energy.
 _FLOOR = 1e-2
-# The filter learns only while the far end talks (RMS of 16-bit samples): learning while only the
-# user talks would turn their voice into the bleed's shape.
+# The filter learns only while the far end talks, or it would learn the user's voice as bleed.
 _LEARNS_ABOVE = 100.0
 
 
@@ -67,7 +56,6 @@ def cancel_bleed(source: Path, target: Path) -> float | None:
         stream: Any = out.add_stream("flac", rate=RATE, layout="stereo")
         heard = stereo_samples(source)
         if late is not None:
-            # A first pass only learns the room, so the second subtracts from its first second on.
             canceller = _Canceller()
             starts = max(0, late - _AHEAD)
             for _ in _subtracted(heard, starts, canceller):
@@ -101,9 +89,6 @@ def stereo_samples(source: Path) -> Iterator[Stereo]:
 
 
 def _bleed_delay(heard: Iterator[Stereo]) -> int | None:
-    """How many samples late the system channel's sound reaches the mic, or None when it doesn't:
-    the phase-only cross-correlation of each block where the far end talks, summed over the whole
-    recording, so steady bleed builds one peak and chance likeness averages out."""
     total = np.zeros(_LONGEST)
     blocks = 0
     pending = np.zeros((0, 2), np.int16)
@@ -128,8 +113,6 @@ def _bleed_delay(heard: Iterator[Stereo]) -> int | None:
 
 
 def _subtracted(heard: Iterator[Stereo], late: int, canceller: "_Canceller") -> Iterator[Stereo]:
-    """`heard` with the system channel's sound, `late` samples later, subtracted from the mic by
-    `canceller`, which goes on learning; each mic sample keeps its time beside its system sample."""
     canceller.start()
     reference = np.zeros(late)
     pending = np.zeros((0, 2), np.int16)
@@ -157,12 +140,8 @@ def _subtracted(heard: Iterator[Stereo], late: int, canceller: "_Canceller") -> 
 
 
 class _Canceller:
-    """One long adaptive filter, a partitioned-block frequency-domain filter (as in Speex's and
-    WebRTC's linear stage), whose estimate of the bleed is subtracted from the mic, and nothing else
-    is done to it. Two copies learn from every block the far end talks in, one fast for a short
-    call and one slow that still learns while the user talks over the far end; the weights that are
-    subtracted are taken from whichever has lately missed less of the bleed, and given back to one
-    that goes astray, so a stretch of the user talking never reaches the transcript as bleed."""
+    """A partitioned-block frequency-domain adaptive filter (as in Speex's and WebRTC's linear
+    stage) whose estimate of the bleed is subtracted from the mic."""
 
     def __init__(self) -> None:
         bins = _STRETCH + 1
@@ -195,9 +174,6 @@ class _Canceller:
             if learner.missed > 4 * self._missed_used + 1e-12:
                 learner.weights, learner.missed = self._used.copy(), self._missed_used
         best = min(self._learners, key=lambda learner: learner.missed)
-        # What each misses includes the user's voice, so while the user talks over the far end a
-        # filter that leaves half the bleed shows as missing only a little less: a steady 10% less
-        # is enough to take its weights.
         if best.missed < 0.9 * self._missed_used:
             self._used, self._missed_used = best.weights.copy(), best.missed
         self._blocks += 1
@@ -208,9 +184,6 @@ class _Canceller:
 
 
 class _Learner:
-    """One copy of the filter's weights, learning at its own step, and how much it has lately
-    missed."""
-
     def __init__(self, step: float, bins: int) -> None:
         self.step = step
         self.weights = np.zeros((_STRETCHES, bins), complex)
@@ -223,9 +196,6 @@ class _Learner:
         energy: npt.NDArray[np.float64],
         one: int,
     ) -> None:
-        """Move toward the bleed it just missed, scaled by the far end's energy in each band; then
-        keep stretch `one`'s weights to a linear filter, one stretch a block in turn, enough to
-        keep them all so."""
         spectrum = np.fft.rfft(np.concatenate([np.zeros(_STRETCH), missed]))
         self.weights += self.step * np.conj(far) * spectrum / energy
         taps = np.fft.irfft(self.weights[one])

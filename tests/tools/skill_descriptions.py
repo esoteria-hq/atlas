@@ -42,7 +42,6 @@ CONFERENCE_CALLS = (
     "calls."
 )
 
-# The skills these descriptions are bundled with, by name.
 BY_NAME = {
     "activecampaign-automation-builder": AUTOMATION_BUILDER,
     "atlassian-generate-status-report": STATUS_REPORT,

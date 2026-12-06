@@ -14,7 +14,6 @@ import type { Helper } from "./helper";
 export function startAudioSettings(helper: Helper, sounds: (on: boolean) => void): void {
   answer(audioEdge, {
     read: () => readAudioPreferences(),
-    // The Sounds switch (P14): kept with this computer's own settings, told to the capsule.
     sounds: () => readSounds(),
     setSounds: (_event, on: unknown) => {
       const next = on === true;

@@ -1,9 +1,4 @@
-"""Canvases: the user's reports, memos and dashboards Atlas builds from its kit
-(.scratch/files-and-documents/issues/16). A Canvas keeps every version that compiled, the newest
-shown; each version is its source, the module the compiler made of it and the published file the
-chat's card shows. A write or edit that failed to compile leaves a draft beside them, which the
-next edit patches; the last version that compiled keeps showing until one compiles again. A
-change names the version it was made from, and is refused if another landed meanwhile."""
+"""Canvases: the user's reports, memos and dashboards Atlas builds from its kit."""
 
 import json
 import sqlite3
@@ -63,13 +58,12 @@ def newest(database: sqlite3.Connection, canvas_id: str) -> Version | None:
 
 
 def of_file(database: sqlite3.Connection, file_id: str) -> Version | None:
-    """The version a published file shows."""
     row = database.execute(f"{_VERSION} WHERE file_id=?", (file_id,)).fetchone()
     return Version(*row) if row else None
 
 
 def listed(database: sqlite3.Connection) -> list[Canvas]:
-    """Every Canvas with a version that compiled, the most recently changed first."""
+    """Only those with a version that compiled, the most recently changed first."""
     rows = database.execute(
         "SELECT c.id FROM canvases c WHERE EXISTS "
         "(SELECT 1 FROM canvas_versions v WHERE v.canvas_id=c.id) ORDER BY c.updated_at DESC"

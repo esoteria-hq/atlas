@@ -159,7 +159,6 @@ def test_duplicate_addresses_fail_the_requested_unique_list(
 
 
 def _woken_last(body: dict[str, Any]) -> bool:
-    """A request whose newest message is a chat card's wake, Atlas's own "[The user pressed"."""
     said = [
         str(item.get("content", ""))
         for item in body.get("input", [])
@@ -178,8 +177,6 @@ def test_credit_workflow_continues_after_each_expected_review_and_user_followup(
         "instruction": "Find Priya Rao's email at acme.com and verify it using my Hunter credits.",
         "approve_expected_lookups": True,
     }
-    # Each approval wakes Atlas in the chat (`api/chat_wakes.py`): those turns take these replies,
-    # sent through SendToUser as a wake asks.
     for said in ("Found it; I'll verify it next.", "Verified."):
         fake_openai.reply(
             ToolCall("SendToUser", {"content": said, "end_turn": True}), when=_woken_last

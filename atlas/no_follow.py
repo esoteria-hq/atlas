@@ -51,7 +51,6 @@ def open_within(root: Path, name: str) -> int:
 if sys.platform == "win32":
 
     def _not_a_link(path: Path) -> os.stat_result:
-        """`path`'s own status. Raises OSError (ELOOP) when it is a reparse point."""
         status = os.lstat(path)
         if status.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             raise OSError(errno.ELOOP, "Atlas doesn't follow a link here.", str(path))

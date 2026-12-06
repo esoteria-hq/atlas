@@ -1,9 +1,5 @@
-// The fake engine's draft card menu, as the engine keeps it: approval.drafts_off (Send
-// without a draft from now on) turns an email or Slack draft card's account's drafts off
-// (`draft_mode` "send"), and approval.save_send_rule saves the card's `draft_rule` to Allow
-// automatically as from a draft card (`draft_rule_saved`); either way the card still waits for the
-// user's Send, and any other card is refused. Every socket hears the card. Each card the desktop
-// asked about is kept, in order.
+// The fake engine's draft card menu, as the engine keeps it: drafts off, and a draft's send rule
+// saved.
 import {
   type ApprovalCard,
   type ApprovalSendRuleResult,
@@ -45,7 +41,6 @@ export class FakeDraftModes {
     FakeEngine["handlers"],
     "approval.drafts_off" | "approval.save_send_rule" | "approval.send_rule"
   > = {
-    // As the engine words it for the recipients typed on the card; every one asked is kept.
     "approval.send_rule": ({ approval_id, edits }, { answer, refuse }) => {
       this.rulesAsked.push(approval_id);
       const card = this.engine.cards.get(approval_id);

@@ -1,13 +1,10 @@
-// The areas table (FIX-SPEC-R6 S1; FIX-SPEC-AREAS 8.2, RULINGS-AREAS S-6): five areas, all drawn,
-// every starter well formed with a kind its area lists and an `acts` flag, the seven that act in
-// another app marked, and `startersFor` lists only what the profile can back.
+// The areas table.
 import { globSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AREAS, areaById, areaLabel, DRAWN, startersFor } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
 
-/** A skill as the engine lists it: `<origin>:<path>` id, its front matter name. */
 const skill = (name: string, extra: { enabled?: boolean; problem?: string | null } = {}) => ({
   id: `bundled:${name}`,
   name,
@@ -78,7 +75,6 @@ describe("the areas table", () => {
       "Receipts still missing",
       "Today's standup run",
     ]);
-    // An acting starter is a whole sentence: it waits in the box for Return.
     for (const starter of all.filter((s) => s.acts)) expect(starter.whole).toBe(true);
   });
 
@@ -109,10 +105,10 @@ describe("startersFor", () => {
   it("matches a starter to the engine's skill by name, never by its origin:path id", () => {
     const sales = areaById("sales");
     if (!sales) throw new Error("table");
-    const listed = startersFor(sales, [skill("sales-inbox")], []);
+    const listed = startersFor(sales.starters, [skill("sales-inbox")], []);
     expect(listed.map((s) => s.id)).toEqual(["sales-inbox"]);
     // A bare-id skill with another name is not this starter's.
-    const other = startersFor(sales, [{ ...skill("other"), id: "sales-inbox" }], []);
+    const other = startersFor(sales.starters, [{ ...skill("other"), id: "sales-inbox" }], []);
     expect(other).toEqual([]);
   });
 
@@ -128,7 +124,7 @@ describe("startersFor", () => {
           ? { ...s, problem: "Missing file" }
           : s,
     );
-    const ids = startersFor(sales, skills, []).map((s) => s.id);
+    const ids = startersFor(sales.starters, skills, []).map((s) => s.id);
     // Starters on one app are left out too: no connector is offered here.
     expect(ids).toEqual([
       "account-tiering",
@@ -143,7 +139,7 @@ describe("startersFor", () => {
 
   it("marks one that needs a category with nothing connected, naming an app the profile can connect", () => {
     const quickbooks = connector("quickbooks", "QuickBooks", "finance", "off");
-    const matched = startersFor(finance, ALL_SKILLS, [quickbooks]).find(
+    const matched = startersFor(finance.starters, ALL_SKILLS, [quickbooks]).find(
       (s) => s.id === "business-finance",
     );
     expect(matched).toMatchObject({
@@ -154,7 +150,7 @@ describe("startersFor", () => {
   });
 
   it("names the category when no app of it can be connected", () => {
-    const listed = startersFor(finance, ALL_SKILLS, []);
+    const listed = startersFor(finance.starters, ALL_SKILLS, []);
     expect(listed.find((s) => s.id === "business-finance")).toMatchObject({
       canRun: false,
       needsName: "Finance",
@@ -163,7 +159,7 @@ describe("startersFor", () => {
 
   it("can run one whose category has a connected app", () => {
     const stripe = connector("stripe", "Stripe", "finance", "on");
-    const listed = startersFor(finance, ALL_SKILLS, [stripe]);
+    const listed = startersFor(finance.starters, ALL_SKILLS, [stripe]);
     expect(listed.find((s) => s.id === "business-finance")).toMatchObject({
       canRun: true,
       needsName: null,
@@ -171,23 +167,23 @@ describe("startersFor", () => {
   });
 
   it("waits on its one app, and lists nothing for an app the profile does not offer", () => {
-    expect(startersFor(finance, ALL_SKILLS, []).map((s) => s.id)).not.toContain(
+    expect(startersFor(finance.starters, ALL_SKILLS, []).map((s) => s.id)).not.toContain(
       "mercury-analyze-spend",
     );
     const off = connector("mercury", "Mercury", "finance", "off");
     expect(
-      startersFor(finance, ALL_SKILLS, [off]).find((s) => s.id === "mercury-analyze-spend"),
+      startersFor(finance.starters, ALL_SKILLS, [off]).find(
+        (s) => s.id === "mercury-analyze-spend",
+      ),
     ).toMatchObject({ canRun: false, needsName: "Mercury" });
     const on = connector("mercury", "Mercury", "finance", "on");
     expect(
-      startersFor(finance, ALL_SKILLS, [on]).find((s) => s.id === "mercury-analyze-spend"),
+      startersFor(finance.starters, ALL_SKILLS, [on]).find((s) => s.id === "mercury-analyze-spend"),
     ).toMatchObject({ canRun: true });
   });
 });
 
 describe("area names come from the table alone", () => {
-  // Other lists with their own names: the connectors' business categories and the engine's
-  // connector shelves, which are not areas.
   const ALLOWED = [
     "app/work/areas.ts",
     "app/connectors/connector-categories.ts",
@@ -209,9 +205,6 @@ describe("area names come from the table alone", () => {
 });
 
 describe("a start's list key is its title (steward S-68, A-KEYS-7 ruling 1)", () => {
-  // keep-place notes the start that was left by its list key, `starter:<title>`; two starts with one
-  // title on one page would share a key. Starts come only from the table (`startersFor`): there is
-  // no start the user makes, so no count suffix is needed while this holds.
   it.each(AREAS.filter((area) => area.starters.length > 0).map((area) => [area.id, area] as const))(
     "%s: no two starts in the table share a title",
     (_, area) => {
@@ -226,7 +219,7 @@ describe("a start's list key is its title (steward S-68, A-KEYS-7 ruling 1)", ()
       const apps = [...new Set(AREAS.flatMap((a) => a.starters.flatMap((s) => s.app ?? [])))].map(
         (id) => connector(id, id, "crm", "on"),
       );
-      const titles = startersFor(area, ALL_SKILLS, apps).map((s) => s.title);
+      const titles = startersFor(area.starters, ALL_SKILLS, apps).map((s) => s.title);
       expect(titles.length).toBe(area.starters.length);
       expect(new Set(titles).size).toBe(titles.length);
     },

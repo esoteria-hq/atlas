@@ -1,6 +1,5 @@
 """A chat message, or an answer to Atlas's question, sent while Forget everything runs waits with
-the chat told so, then runs once it ends with its own message: the files and pictures sent with
-it, and the message id its client was given
+the chat told so, then runs once it ends with its own message
 (docs/adr/2026-11-09-forget-everything-holds-new-work.md)."""
 
 import base64
@@ -22,7 +21,6 @@ SEEN = "data:image/png;base64," + base64.b64encode(PIXEL).decode()
 
 
 def _pictures(request: Json) -> list[str]:
-    """Every picture a model request sends, as its data URL."""
     return [
         part["image_url"]
         for item in conversation(request)
@@ -33,15 +31,12 @@ def _pictures(request: Json) -> list[str]:
 
 
 def _held_then_run(rpc: Rpc, fake_openai: FakeOpenAI, session: str, send: Json) -> Json:
-    """`send` (a method and its params) while Forget everything runs: the chat is told the work
-    waits and nothing reaches the model; its answer once Forget everything lets go, then run."""
     asked = len(fake_openai.requests)
     with forget_hold.holding():
         answer = rpc.call(send["method"], send["params"])
         held = rpc.events_until_complete(session_id=session)
         assert held[-1]["payload"]["text"] == SAYS
         assert len(fake_openai.requests) == asked
-        # Nothing runs, so a window opening the chat shows no run going, and the job says why.
         resumed = rpc.call("session.resume", {"session_id": session})
         assert (resumed["running"], resumed["inflight"]) == (False, None)
         assert _held_lines(rpc, session) == [SAYS]
@@ -51,7 +46,6 @@ def _held_then_run(rpc: Rpc, fake_openai: FakeOpenAI, session: str, send: Json) 
 
 
 def _held_lines(rpc: Rpc, session: str) -> list[str | None]:
-    """What the chat's job says it waits on, as a window reads it."""
     listed = rpc.call("task.list", {"session_id": session, "latest": True})["tasks"]
     return [task["held_line"] for task in listed if task["parent_id"] is None]
 
@@ -116,9 +110,6 @@ def test_an_answer_with_a_picture_sent_while_forget_everything_runs_keeps_its_ow
 def test_a_held_message_asked_again_or_followed_runs_once_after(
     fake_openai: FakeOpenAI, rpc: Rpc, again: str
 ) -> None:
-    """A message held by Forget everything, then asked again (its reply's Ask it again) or
-    followed by another before it ends, makes one run once it has finished, never one more for
-    the message replaced or answered with the next."""
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply("The order ships Friday.")
     then: Json = (

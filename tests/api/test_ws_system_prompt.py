@@ -1,8 +1,4 @@
-"""The system prompt over /ws: every run says who Atlas is in the chat's words and none reads
-SOUL.md, which the engine no longer seeds; the version of the main instructions is stored with
-the session, and a session stored with another version has its prompt built again. A chat
-offered no SendToUser here (`streaming_chat`), as a card's discussion is, reads the main
-instructions, which open with the same Who you are and then how they write."""
+"""The system prompt over /ws."""
 
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -42,14 +38,12 @@ def engine(fake_openai: FakeOpenAI) -> Generator[Rpc]:
 
 
 def chat(rpc: Rpc, session: str | None = None) -> str:
-    """One message in a chat, `session` or a new one, through its run's end; its session."""
     chatted: str = session or rpc.call("session.create")["session_id"]
     rpc.submit(chatted, "Hi")
     return chatted
 
 
 def first_prompt(fake_openai: FakeOpenAI) -> str:
-    """Chat once and return the system prompt OpenAI received."""
     fake_openai.reply("Hello")
     with engine(fake_openai) as rpc:
         chat(rpc)
@@ -69,8 +63,6 @@ def test_a_soul_md_left_in_the_profile_is_left_alone_and_never_read(
     prompt = first_prompt(fake_openai)
 
     assert (isolated_home / "SOUL.md").read_text() == A_SOUL
-    # The user's chat reads the chat's prompt, whatever it pinned (its run's kind); the main
-    # instructions' opening is tests/harness/test_prompt.py's.
     assert "Dana's deal desk" not in prompt and WHO_ATLAS_IS in prompt
 
 
@@ -137,8 +129,6 @@ def test_another_version_rebuilds_the_prompt_at_the_next_run(fake_openai: FakeOp
 
 
 def _named_ask_rep(tools: list[JsonObject]) -> list[JsonObject]:
-    """A chat's question tool under its oldest name: the migration names it ask_user, which a
-    chat now reads as SendToUser's widget."""
     return [{**tool, "name": "ask_rep"} if tool["name"] == "SendToUser" else tool for tool in tools]
 
 

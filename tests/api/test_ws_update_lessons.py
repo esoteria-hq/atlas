@@ -1,6 +1,6 @@
-"""The user's chat reads, removes and corrects what Atlas learned with UpdateLessons, offered where
-UpdateStandingChecks is offered to the user's own runs and never to work Atlas started itself, a
-routine's run or a Subagent (.scratch/proactivity-lessons/spec.md, LESSONS.md)."""
+"""The user's chat reads, removes and corrects what Atlas learned with UpdateLessons, offered
+where UpdateStandingChecks is offered to the user's own runs and never to work Atlas started
+itself, a routine's run or a Subagent."""
 
 import json
 from datetime import UTC, date, datetime

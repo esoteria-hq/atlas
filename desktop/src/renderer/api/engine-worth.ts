@@ -1,13 +1,12 @@
-// What the month's work is worth, as the engine counts it (`worth.tally`, a routine's `worth`):
-// only cards that went out, each deal once at its latest amount, each currency on its own.
+// What the month's work is worth, as the engine counts it: only cards that went out, each deal
+// once.
 import type { MonthFigure, WorthTallyResult } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { Reads } from "./source-map";
 import type { Tally, Worth } from "./worth";
 
-/** Home's month line and What Atlas did's doors, read from the engine. */
 export const engineTally = (engine: EngineClient): Reads<"tally"> => ({
-  financial: async () => engine.request("financial.summary", {}),
+  financial: async (area) => engine.request("financial.summary", area ? { area } : {}),
   tally: async () => tallyFrom(await engine.request("worth.tally", {})),
 });
 

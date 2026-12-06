@@ -1,26 +1,21 @@
 // Which of the user's sessions hold a reply of Atlas's the user hasn't seen, kept on this computer
-// (old Atlas apps/desktop/src/renderer/paper/sessions.ts; old Atlas ADR-2015). A session's last
-// activity is remembered when the rep has it open; one this computer has never seen is news if it
-// moved after this computer started keeping count. Only the engine's own times are compared, never
-// this computer's clock.
+// (ported from old Atlas apps/desktop/src/renderer/paper/sessions.ts).
 import type { SessionListEntry } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 
 export interface Seen {
   /** The newest activity listed when this computer started keeping count; null until then. */
   since: number | null;
-  /** Session id to its last activity when the rep last had it in front of them. */
+  /** Session id to its last activity when the user last had it in front of them. */
   at: Readonly<Record<string, number>>;
 }
 
 const KEY = "atlas.sessions.seen";
 const FRESH_START: Seen = { since: null, at: {} };
 
-/** Atlas has something for the user there they haven't seen, and it isn't the one in front of them:
- * a message it sent or a reply it finished, while it still works there too;
- * or, where it waits on them, its question or card. Its steps never
- * count: they move `last_activity_at`, never `last_reply_at`. `waits` is the session's mark, null
- * where this Atlas doesn't mark sessions. */
+/** Atlas has something there the user hasn't seen, and it isn't the one in front of them: a message
+ * or finished reply, or the question or card it waits on. `waits` is the session's mark, null where
+ * this Atlas doesn't mark sessions. */
 export function isFresh(
   entry: SessionListEntry,
   seen: Seen,
@@ -33,9 +28,8 @@ export function isFresh(
   return entry.last_reply_at !== null && entry.last_reply_at > looked;
 }
 
-/** What has been seen once the rep sees `listed` with `here` in front of them: the one in front
- * as it stands, the rest as they were; sessions gone from the list are let go. An empty list (not
- * loaded yet) changes nothing. The same object when nothing changed. */
+/** What has been seen once the user sees `listed` with `here` in front of them; an empty list
+ * changes nothing. The same object when nothing changed. */
 export function seenNow(
   seen: Seen,
   listed: readonly SessionListEntry[],

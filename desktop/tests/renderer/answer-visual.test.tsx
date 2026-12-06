@@ -1,6 +1,4 @@
-// Atlas's own small visual on an answer, drawn (FIX-SPEC-PILL P23): first in the sheet, above the
-// words; a figure, a real table, or one chart; ink and muted only; nothing fetched, framed or
-// hovered. A long Markdown table shows six rows and how many more.
+// Atlas's own small visual on an answer: a figure, a real table or one chart, first in the sheet.
 import { act, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -78,7 +76,6 @@ describe("the answer's visual (P23)", () => {
   it("shows six rows of a long Markdown table and how many more", async () => {
     const rows = Array.from({ length: 12 }, (_, i) => `| r${i} | ${i} |`).join("\n");
     openCapsule().view(answer({ text: `| A | B |\n|---|---|\n${rows}` }));
-    // Written out within 600 ms (P25).
     await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
     expect(document.querySelectorAll(".sheet-md tbody tr")).toHaveLength(6);
     expect(screen.getByText("6 more rows")).toBeInTheDocument();

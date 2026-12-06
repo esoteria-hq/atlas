@@ -1,24 +1,20 @@
-// Plays a press's sounds in the capsule's renderer (old Atlas renderer/lib/cue-audio.ts, ADR-662):
-// from an AudioContext that stays up across presses, with every cue built once, so the sound
-// starts with the capsule rather than half a second after it.
+// Plays a press's sounds in the capsule's renderer, from an AudioContext kept up across presses.
 import type { CueKind } from "../../../preload/bridge";
 import { CUE_TONES, renderCue } from "./cue-spec";
 import { oneTimer } from "../../lib/timers";
 
-/** A running context holds the output device (a Bluetooth headset's link) open: it lets go
- * after a minute without a cue. */
+/** A running AudioContext holds the output device (a Bluetooth headset's link) open. */
 const IDLE_SUSPEND_MS = 60_000;
 
 export class CuePlayer {
   private context: AudioContext | undefined;
   private buffers: Map<string, AudioBuffer> | undefined;
   private readonly idle = oneTimer();
-  /** The user's Sounds switch (P14): off, a cue makes no sound and no context is made for it. */
   on = true;
 
   constructor(private readonly newContext: () => AudioContext = () => new AudioContext()) {}
 
-  /** Play `kind` now. A computer that can't make sound plays nothing, and never throws. */
+  /** Play `kind` now; a computer that can't make sound plays nothing, and this never throws. */
   play(kind: CueKind): void {
     if (!this.on) return;
     try {

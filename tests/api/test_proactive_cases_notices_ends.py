@@ -1,9 +1,6 @@
-"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices for
-cards Atlas brought unasked" and "Every card leaves on its own"), when a question, a ready-to-
-approve card and a stuck card end: their own moment, their item's deadline, the end of the user's
-working day. Each row is data: what Atlas brings, each through a Linear change's Wake-up on the
-whole engine, the clock's moves, and what a Device's claim, Home and What Atlas did then show
-(`tests/api/proactive_cases_notices.py`)."""
+"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices
+for cards Atlas brought unasked" and "Every card leaves on its own"), when a question, a
+ready-to- approve card and a stuck card end."""
 
 from datetime import timedelta
 from typing import Any
@@ -40,8 +37,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 
 def ends(card: Card, after: timedelta, **row: Any) -> Row:
-    """`card` stays on Home a minute before `after` and has ended once the five-minute pass comes
-    after it."""
     steps: tuple[Step, ...] = (
         card,
         At(after - M),

@@ -1,6 +1,4 @@
-"""Each Open item is its own record: the list reads as one line per item, one item reads as its
-block with its own version, a write conflicts only when that same item changed and returns the new
-version, sources can be taken off, and an item's notes are kept current rather than appended."""
+"""Each Open item is its own record."""
 
 import json
 from collections.abc import Callable
@@ -176,8 +174,6 @@ def test_an_items_line_in_the_list_says_its_deadline(
 
     listed = call(fake_openai, rpc, session, action="read")["open_items"]
 
-    # Live 2026-11-11 (run 2026-11-11-08-19-27-57767): the line gave only the heading, "due
-    # Wednesday noon", and on a Wednesday Atlas told the user the deadline had passed.
     line = next(line for line in listed.splitlines() if line.startswith(f"- {made['item']['id']}"))
     assert "deadline: 2026-10-14 12:00" in line
 
@@ -220,8 +216,6 @@ def test_a_source_can_be_taken_off(fake_openai: FakeOpenAI, rpc: Rpc, clock: Mov
 def test_a_source_is_taken_off_by_a_write_naming_only_it(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Live 2026-11-11 (run 2026-11-11-07-20-38-64200): a write with the id and remove_sources
-    # alone was refused twice with "Start the block with its heading".
     session = session_of(rpc)
     intro = new_item(
         fake_openai, rpc, session, "Kush's intro call", SOURCES + "\nKush is OOO Fri.\n"
@@ -374,8 +368,6 @@ def test_a_made_up_id_on_a_new_items_heading_is_dropped_and_atlas_gives_its_own(
 def test_an_empty_id_on_a_new_items_heading_is_left_out_of_its_name(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # Live 2026-11-11 (run 2026-11-11-06-55-30-15941): every new item was named
-    # "... (id: ) (id: 3e17…)".
     session = session_of(rpc)
     made = call(
         fake_openai,
@@ -429,7 +421,6 @@ def test_a_source_left_off_the_sources_line_is_said_to_stay_and_how_to_take_it_o
         evidence="Thread a was about something else.",
     )
 
-    # Live 2026-11-11 (run 2026-11-11-06-55-30-15941): the reply said the source was gone.
     assert [ref["resource"] for ref in wrote["item"]["source_refs"]] == ["thread-a", "thread-b"]
     assert "mail.thread · gmail-1 · thread-a" in wrote.get("note", "")
     assert "remove_sources" in wrote["note"]
@@ -452,16 +443,12 @@ def test_a_whole_block_whose_sources_line_leaves_one_off_says_it_stays(
         evidence="Thread a was about something else.",
     )
 
-    # Live 2026-11-11 (run 2026-11-11-08-07-09-37529): a whole block with deal-7 deleted from
-    # its Sources line kept deal-7 and said nothing.
     assert [ref["resource"] for ref in wrote["item"]["source_refs"]] == ["thread-a", "thread-b"]
     assert "mail.thread · gmail-1 · thread-a" in wrote.get("note", "")
     assert "remove_sources" in wrote["note"]
 
 
 def _run_observed(resource: str, args: dict[str, Any]) -> Callable[[dict[str, Any]], Any]:
-    """`args`, called by a run an email change on `resource` started."""
-
     def made(request: dict[str, Any]) -> dict[str, Any]:
         with closing(connect()) as database:
             (running,) = database.execute(

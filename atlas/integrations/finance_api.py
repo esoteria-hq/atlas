@@ -1,19 +1,8 @@
-"""A finance provider reached through its own REST API, as the rep (Stripe, QuickBooks, Xero): the
+"""A finance provider reached through its own REST API, as the user (Stripe, QuickBooks, Xero): the
 counterpart of `finance_mcp.FinanceMcp`, behind the same `Finance` clients, catalogue, tools and
-Finance cards. Each call is one action of its catalogue, refused as
-`not_allowed` before any request when the catalogue doesn't name it.
-
-An action's `call` is "METHOD /path", its `{placeholders}` filled from the server's arguments
-(each id quoted, so it never leaves the path) and the rest sent as its query or body; an action
-taking more than one request (Stripe's invoice made, then its lines added) has `steps` instead.
-Every request waits its turn under the provider's limits (`pace`, by its endpoint), and is sent
-the provider's own way (`send`: its auth, encoding and refusals as ProviderError). A change is
-given `once`, the Finance card's id: each of its requests carries a key made from it and the
-request's place in the call, so the provider can tell a request sent again (Atlas waiting out a
-busy answer and trying again) from a new one, and does it once. Where the account a request is in
-differs by connection (QuickBooks' company address, Xero's organisation), each request is given it
-(`at`). A provider limiting how many requests are in flight at once (Xero) says how many
-(`at_once`).
+Finance cards. Each call is one action of its catalogue, refused as `not_allowed` before any
+request when the catalogue doesn't name it. A change is given `once`, the Finance card's id: each
+of its requests carries a key made from it, so the provider does it once however often it is sent.
 """
 
 import itertools
@@ -58,7 +47,7 @@ type Steps = Callable[[Send, Json], Awaitable[Json]]
 
 
 class Wire(Protocol):
-    """One request to the provider, as the rep with `token`: its auth, encoding, a POST's key for
+    """One request to the provider, as the user with `token`: its auth, encoding, a POST's key for
     `once` (None: none) and its refusals read into ProviderError. Raises ProviderError, httpx
     errors when the provider doesn't answer."""
 
@@ -69,7 +58,7 @@ class Wire(Protocol):
 
 @dataclass(frozen=True)
 class FinanceApi:
-    # The provider as Atlas names it, and as the rep knows it: "stripe", "Stripe".
+    # The provider as Atlas names it, and as the user knows it: "stripe", "Stripe".
     provider: str
     name: str
     catalogue: Catalogue
@@ -97,7 +86,7 @@ class FinanceApi:
         once: str | None = None,
         at: str = "",
     ) -> Json:
-        """The catalogue's `action` with `arguments` (in Atlas's names), as the rep: what the
+        """The catalogue's `action` with `arguments` (in Atlas's names), as the user: what the
         provider answered as the action reads it, its amounts as Atlas's money. `pace(endpoint)`
         waits each request's turn; `once` makes a change's keys; `at` is which account each
         request is in, when that differs by connection. Raises ProviderError

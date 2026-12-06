@@ -1,9 +1,4 @@
-"""n8n, an app at the rep's own address: its tile on the Automation shelf asks for the address
-before the sign-in, says an admin must switch on its MCP access and make workflows available;
-the address is refused in words, with nothing sent, unless it is https on a public host (a name
-pointing inside a private network too); the sign-in, and every call after it, go to the MCP
-server at that address, registered for that address alone; and the desktop is told the one host
-its sign-in page is on."""
+"""n8n, an app at the user's own address."""
 
 from datetime import timedelta
 from typing import Any
@@ -49,7 +44,6 @@ def test_n8n_sits_on_the_automation_shelf_asking_its_address_before_the_sign_in(
     )
     assert address["label"] == "Your n8n address"
     assert "https://acme.app.n8n.cloud" in address["help"]
-    # Nothing shows unless an admin switched on n8n's MCP access and made the workflow available.
     assert n8n["reads"].endswith(
         "(an n8n admin must switch on MCP access, then make each workflow available in MCP)"
     )
@@ -57,7 +51,6 @@ def test_n8n_sits_on_the_automation_shelf_asking_its_address_before_the_sign_in(
 
 
 def _start(rpc: Rpc, address: str | None, app: str = "n8n") -> Json:
-    """Connect on the app's tile, its address typed first: `connection.start`'s answer."""
     settings = {} if address is None else {"address": address}
     return rpc.call("connection.start", {"provider": app, "settings": settings})
 
@@ -100,7 +93,6 @@ def test_connect_without_the_address_asks_for_it_first(
             "10.20.0.5 is on a private or local network, and Atlas reaches only public addresses.",
         ),
         (
-            # The cloud's metadata address, where the server's own credentials are.
             "https://169.254.169.254",
             "169.254.169.254 is on a private or local network, and Atlas reaches only public"
             " addresses.",
@@ -125,8 +117,6 @@ def test_an_address_that_isnt_https_on_a_public_host_is_refused_in_words_with_no
 @pytest.mark.parametrize(
     ("address", "host"),
     [
-        # A name pointing inside a private network, and one answering a loopback address beside
-        # a public one.
         ("https://n8n.inside.acme.com", "n8n.inside.acme.com"),
         ("https://n8n.sneaky.example", "n8n.sneaky.example"),
     ],
@@ -157,8 +147,6 @@ def test_an_app_that_asks_nothing_before_its_sign_in_takes_no_settings(
 
 
 def _connect(rpc: Rpc, browser: TestClient, fake: FakeMcpVendor, typed: str) -> tuple[Json, str]:
-    """Priya connects her n8n at the address she `typed`: `connection.start`'s answer, and the
-    page her browser comes back to."""
     started = _start(rpc, typed, app=fake.vendor.app)
     code = fake.sign_in(started["url"], PRIYA)
     state = query(started["url"])["state"]
@@ -170,14 +158,12 @@ def test_n8n_signs_in_at_the_reps_own_address_and_keeps_it(
 ) -> None:
     acme, globex = fake_n8n[N8N_ACME], fake_n8n[N8N_GLOBEX]
 
-    # As she copied it from her browser: no https, a closing slash.
     started, page = _connect(rpc, browser, acme, "acme.app.n8n.cloud/")
 
     parts = urlsplit(str(started["url"]))
     assert f"{parts.scheme}://{parts.netloc}{parts.path}" == f"{N8N_ACME}/mcp-oauth/authorize"
     assert query(started["url"])["resource"] == f"{N8N_ACME}/mcp-server/http"
     assert "scope" not in query(started["url"])
-    # The one host the desktop opens for this sign-in.
     assert started["sign_in_host"] == "acme.app.n8n.cloud"
     assert len(acme.registrations) == 1
     assert globex.requests == []
@@ -209,8 +195,6 @@ def test_two_n8n_instances_are_two_connections_each_registered_and_refreshed_at_
     serve_n8n_tools(globex)
     _connect(rpc, browser, acme, N8N_ACME)
     _connect(rpc, browser, globex, N8N_GLOBEX)
-    # Signing in to the first again is its registration's second sign-in, and the same
-    # connection.
     _connect(rpc, browser, acme, N8N_ACME)
 
     clock.now += timedelta(hours=2)
@@ -225,15 +209,12 @@ def test_two_n8n_instances_are_two_connections_each_registered_and_refreshed_at_
         "acme.app.n8n.cloud",
         "n8n.globex.com",
     ]
-    # Each instance's sign-in refreshed at its own sign-in server, and its tools read there.
     assert (len(acme.refreshes), len(globex.refreshes)) == (1, 1)
     assert (len(acme.list_requests), len(globex.list_requests)) == (1, 1)
 
 
 @pytest.fixture
 def acme(rpc: Rpc, browser: TestClient, fake_n8n: dict[str, FakeMcpVendor]) -> FakeMcpVendor:
-    """Priya's n8n on n8n's cloud, connected, its server listing some of n8n's tools; its requests
-    start empty after."""
     fake = fake_n8n[N8N_ACME]
     serve_n8n_tools(fake)
     _connect(rpc, browser, fake, N8N_ACME)
@@ -248,7 +229,6 @@ def test_running_a_workflow_the_rep_asked_for_runs_at_once_at_their_own_n8n(
 
     result, step = run_tool(fake_openai, rpc, "RunAppAction", run)
 
-    # It ran on its receipt: what the app answered comes back with the receipt's own fields.
     assert {key: result[key] for key in ("message", "source", "response")} == {
         "message": "Done: execute_workflow in n8n (acme.app.n8n.cloud).",
         "source": expected_source(rpc, "n8n", "acme.app.n8n.cloud", "execute_workflow"),
@@ -274,14 +254,11 @@ def test_n8ns_reads_run_at_once_its_runs_when_asked_and_its_archive_never_shows(
             "requested connected sales preparation runs after scope verification; "
             "other changes retain exact review"
         ),
-        # The credentials' names, never their secrets.
         "list_credentials": "at once",
     }
 
 
-# n8n's archive (its documented tools' only way to lose a workflow), and what its never-list names
-# that a tool n8n adds later would do: deleting workflows, executions, users or projects, and
-# creating, changing or deleting credentials.
+# n8n's archive is its documented tools' only way to lose a workflow.
 @pytest.mark.parametrize(
     "action",
     [

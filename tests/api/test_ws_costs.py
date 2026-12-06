@@ -44,7 +44,6 @@ def test_expensive_runtime_is_tracked_without_blocking_the_machine(
     session = browse(
         fake_openai, rpc, "Research Acme", ToolCall("OpenUrl", {"url": "https://acme.com"})
     )
-    # The chat's own task holds the browser its computerUse Subagent drove, and its reservation.
     task = rpc.call("task.list", {"session_id": session})["tasks"][0]
     assert task["status"] == "completed"
     assert fake_cloud_computer.broker.wakes > 0
@@ -141,9 +140,6 @@ def test_the_months_hours_used_settle_the_window_they_drop_at_what_was_used(
 
 
 class _Browsing:
-    """A chat that handed browsing to a computerUse Subagent in the background, which holds the
-    chat task's computer window; the Subagent's model call after its first step is held."""
-
     def __init__(self, fake_openai: FakeOpenAI, rpc: Rpc, held: ToolCall | str) -> None:
         from tests.api.cloud_computers import name_cloud_computer
         from tests.fakes.fake_openai import Hold

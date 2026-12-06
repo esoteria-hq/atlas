@@ -44,7 +44,6 @@ ASK_IN_THE_CHAT = (
 # its server, so an app that keeps asking, after one click, is held there.
 MOST_CALLS = 10
 _WINDOW_SECONDS = 60.0
-# This engine's recent calls by card, and the cards with a call running: one at a time each.
 _recent: dict[str, deque[float]] = {}
 _running: set[str] = set()
 

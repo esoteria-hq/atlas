@@ -56,7 +56,6 @@ def test_none_while_the_chat_is_open_on_screen(
 def test_none_once_the_user_switched_notifications_off(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """ "Stop pinging me" takes the day's number to none."""
     config.save_rep_timezone("UTC")
     config.save_writing_first(WritingFirst(notifications_a_day=0))
     session, item = chat_with_item(fake_openai, rpc, at(9).timestamp())

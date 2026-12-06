@@ -1,8 +1,7 @@
-// The rep's connections as the fake engine (fake-engine.ts) lists them: each provider's consent
-// page, and a connection's view made the way the engine sends it.
+// The user's connections as the fake engine lists them, and each provider's consent page.
 import type { ConnectionView, Provider } from "../../src/contract/generated";
 
-/** Each provider's consent page, as the engine answers connection.start; for an app at the rep's
+/** Each provider's consent page, as the engine answers connection.start; for an app at the user's
  * own address, its path there. */
 export const SIGN_IN_PAGES: Record<Provider, string> = {
   dataverse: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",

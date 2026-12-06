@@ -35,14 +35,12 @@ def test_a_rebuilt_root_keeps_its_to_do_list_and_a_subagent_its_narrowing() -> N
 
 @pytest.mark.parametrize("name", ["chat", "discussion", "brief_discussion"])
 def test_a_chat_stored_before_set_writing_first_gains_it_when_rebuilt(name: str) -> None:
-    # The user can say "you check in too much" in a chat they had before the tool existed.
     kind = next(kind for kind in KINDS if kind.name == name)
 
     assert "SetWritingFirst" in capability_names(*kind_tools(kind, pinned=frozenset({"Read"})))
 
 
 def test_a_rebuilt_routine_run_does_not_gain_set_writing_first() -> None:
-    # Only the user's own words change it, and a routine's run has none.
     routine = next(kind for kind in KINDS if kind.name == "routine_run")
 
     assert "SetWritingFirst" not in capability_names(

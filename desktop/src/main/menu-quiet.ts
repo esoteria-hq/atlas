@@ -7,7 +7,6 @@ const borrowed: GlobalKey[] = [];
 /** The menus open now: a submenu opens inside its parent, so the keys go back once for both. */
 const open = new Set<Menu>();
 
-/** The keys Atlas borrows from other apps, given back while a menu is open. */
 export function borrowKeys(...keys: GlobalKey[]): void {
   borrowed.push(...keys);
 }

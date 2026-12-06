@@ -1,6 +1,4 @@
-// The files published for a session, as its replies' file cards show them: each carries the
-// cloud computer path an answer's MEDIA: line names, the stored reply it was made in, and its Drive
-// file when it has one (and whether the rep removed it from their drive).
+// The files published for a session, as its replies' file cards show them.
 import { useQuery } from "@tanstack/react-query";
 import type { ArtifactView, DriveFileView } from "../../contract/generated";
 import { normalPath } from "../lib/cloud-path";
@@ -20,9 +18,9 @@ export interface SessionFile {
   replyId: string | null;
   /** When Atlas made it (seconds since the epoch). */
   madeAt: number;
-  /** Its Drive file, the rep's own file in their Atlas folder, when it was placed as one. */
+  /** Its Drive file, the user's own in their Atlas folder, when it was placed as one. */
   driveFile: DriveFileView | null;
-  /** Atlas last found its Drive file removed from the rep's drive: the card says so. */
+  /** Atlas last found its Drive file removed from the user's drive: the card says so. */
   driveRemoved: boolean;
   /** Why it isn't finished: a check failed, or one that applies couldn't run. Null when every
    * check passed or it has none. */
@@ -32,9 +30,8 @@ export interface SessionFile {
   plan: boolean;
 }
 
-/** A session's published files, and the folders old Projects moved to at the home folder's top,
- * as the cloud computer named them, which are the cloud computer's (`lib/cloud-path.ts`,
- * `inHomeFolder`). */
+/** A session's published files, and the folders old Projects moved to at the home folder's top
+ * (`inHomeFolder`). */
 export interface SessionFiles {
   files: SessionFile[];
   homeProjects: ReadonlySet<string>;
@@ -71,12 +68,9 @@ export function namedFile(
   return new Set(close.map((f) => f.sourcePath)).size === 1 ? versionFor(close, answer) : undefined;
 }
 
-/** Of one path's versions, newest first, the one `answer` sent: its own, else the newest made
- * before it; outside an answer, the newest. */
 const versionFor = (versions: SessionFile[], answer: CardsAnswer | null) =>
   (answer && (versions.find(answer.made) ?? versions.find(answer.before))) ?? versions[0];
 
-/** A path's folder, then its file name without case or separators, then its extension. */
 function looseName(path: string): string {
   const cut = path.lastIndexOf("/") + 1;
   const name = path.slice(cut);

@@ -1,14 +1,6 @@
-// A person's, a company's, a deal's or a topic's Rolodex page (.scratch/rolodex-wiki/spec.md, The
-// app; docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md,
-// docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md): the markdown Atlas wrote
-// below the page's top block, said to the user as the engine shows it (`shown_body`; the page's
-// ask hands Atlas the words as written), its `[[links]]` opening the linked page in place and its source links
-// opening the source note beside it; the top block's facts around it (title, company, how to reach
-// them, who owes what, deals, labels, Left out) and the pages it is tied to. Fix is the foot box:
-// the user's words go to Atlas, which changes the page now (page.ask on the Rolodex page), so the
-// app never edits markdown itself. Remind me (by their address) and History (each change with
-// Undo). The page opens on its path, or on a handle the page holds, and reads again on every
-// rolodex.changed.
+// A person's, a company's, a deal's or a topic's Rolodex page
+// (docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md,
+// docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md).
 import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import { useMeetings } from "../../api/meetings";
@@ -47,7 +39,6 @@ export function PersonPage() {
   return <OnePage key={id} read={read} />;
 }
 
-/** No page is at the path or holds the handle: say so, with the way back. */
 function Missing({ named }: { named: boolean }) {
   const navigator = useNavigator();
   const text = named
@@ -76,14 +67,11 @@ function Missing({ named }: { named: boolean }) {
   );
 }
 
-/** What is open beside the page: a source note, History, or Remind me. */
 type Beside = { source: string } | "history" | "remind" | null;
 
-/** How the page names them in its own words: a person's first name, a company's name. */
 const shortName = (page: RolodexPage) =>
   page.entry.kind === "person" ? firstNameOf(page.entry.name) : page.entry.name;
 
-/** The page's first email address, which reminders go by. */
 const addressOf = (page: RolodexPage | null) =>
   page?.handles.find((handle) => handle.includes("@")) ?? null;
 
@@ -94,11 +82,10 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const sources = useSources();
   const askField = useRef<HTMLTextAreaElement>(null);
   const [beside, setBeside] = useState<Beside>(null);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date().getTime();
   const short = page ? shortName(page) : "";
   const email = addressOf(page);
-  // Reminders are proactivity's: none set until this Atlas does them.
   const reminds = sources.backs.proactivity && !!email;
   const remind = useReminder(reminds ? email : null, short, offline);
   const follow = (href: string) => {
@@ -123,7 +110,6 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
       }
       line={<PageLine read={read} short={short} remind={remind} onFix={fix} />}
     >
-      {/* Their page alone, never a card: a draft to them waits on Needs you (the user, 2026-11-07). */}
       {!page ? (
         read.isError ? null : (
           <Skeleton />
@@ -168,8 +154,6 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   );
 }
 
-/** The page's keys: Remind me (where reminders are set) and History. Fix is the line and the box
- * at the foot, not a third door here (REDESIGN-R5 15.20). */
 function HeadKeys({
   ready,
   onRemind,
@@ -177,9 +161,7 @@ function HeadKeys({
   onHistory,
 }: {
   ready: boolean;
-  /** Null where no reminder can be set: no address, or an Atlas that sets none. */
   onRemind: (() => void) | null;
-  /** Why Remind me waits: a reminder is already set. */
   reminded: string | null;
   onHistory: () => void;
 }) {
@@ -205,8 +187,6 @@ function HeadKeys({
   );
 }
 
-/** Their initials and name; under it their title and company (the company opening its page),
- * then what they are and when last in touch; the page's keys beside them. */
 function PageHead({
   page,
   now,
@@ -222,7 +202,6 @@ function PageHead({
   const word = entry ? kindWord(entry) : null;
   const touch =
     entry?.kind === "person" ? touchParts(entry, now, newestTouch(page?.sections ?? [])) : null;
-  // R133: what comes from their record (the kind, the day) is content; "Last in touch" is Atlas's.
   const sub = [
     word ? (
       <span key="word" data-content="">
@@ -288,8 +267,6 @@ function PageHead({
   );
 }
 
-/** A meeting with them today that hasn't ended: the calendar names its people by name or
- * address. */
 function useMeetingWith(page: RolodexPage | null, now: number) {
   const [todayFrom, todayTo] = dayWindow(new Date(now));
   const today = useMeetings(todayFrom, todayTo).data?.meetings ?? [];
@@ -304,8 +281,6 @@ function useMeetingWith(page: RolodexPage | null, now: number) {
   );
 }
 
-/** The page's Atlas line (page-line.tsx), or that it is opening or unreachable; its orb is a key
- * to Fix. Something handed to Atlas is drafted in a chat of its own: the user stays here. */
 function PageLine({
   read,
   short,
@@ -319,7 +294,7 @@ function PageLine({
 }) {
   const navigator = useNavigator();
   const background = useBackground();
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date().getTime();
   const page = read.data ?? null;
   const meeting = useMeetingWith(page, now);
@@ -353,13 +328,10 @@ function PageLine({
       openMeeting: (m) => navigator.go("meeting", { id: m.id }),
     },
   );
-  // Nothing to say: no line; the box at the page's foot is the page's one invitation (R52).
   if (line.text === null) return null;
   return <AtlasLine text={line.text} acts={line.acts} ask={fixKey} />;
 }
 
-/** The page's facts in one bar, then its overview and its sections folded, each the page's whole
- * width. */
 function Body({
   page,
   now,
@@ -371,11 +343,8 @@ function Body({
   follow: (href: string) => (() => void) | null;
   onOpen: (path: string) => void;
 }) {
-  // R54: the facts' bar, its links while it is open, and the page's section keys are one list the
-  // arrows walk, in the order they sit; ArrowDown from rest lands on the bar, the first of them.
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ fromRest: true });
   return (
-    // R52: parts on the page, 32 px between them.
     <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className="flex min-w-0 flex-col gap-8">
       <FactsBar page={page} now={now} onOpen={onOpen} />
       {page.overview && <AtGlance overview={page.overview} />}

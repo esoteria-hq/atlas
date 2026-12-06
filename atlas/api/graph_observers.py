@@ -54,9 +54,6 @@ def position_key(route: str, bound: Binding) -> str:
 
 
 async def _binding(original: Reach, route: str, accepted: Binding, deadline: float) -> bool:
-    """One subscription's turn: kept up, and read when woken. False when the account can't be
-    reached, or the pass's time ran out reading it, which ends this pass for every other
-    subscription of it: the next pass reads on."""
     now = original.now()
     if accepted.product == "calendar":
         await _meeting_wakes(original, route, accepted)
@@ -70,7 +67,6 @@ async def _binding(original: Reach, route: str, accepted: Binding, deadline: flo
             or not source_wakes.due(original.using.database, original.connection.id, key)
         )
     ):
-        # Nothing to read, but the subscription that tells Atlas of the next change is kept up.
         if (
             not position.problem
             and accepted.subscription_id
@@ -133,12 +129,8 @@ async def _read_resources(
     authorize: Any,
     deadline: float,
 ) -> bool:
-    """Look at each resource of the page, past those a pass that ran out of time already looked
-    at; whether the page was finished. Out of this pass's time, it keeps which it looked at: the
-    wake stays due, so the next pass reads on from there instead of starting the page over."""
     database, now = reach.using.database, reach.now()
     resume_key = key + ":resume"
-    # Which page this is, as `changes` left the position, so only the same page resumes.
     position = source_positions.find(database, reach.connection.id, key)
     page_id = json.dumps(
         [position.marker, position.cursor, position.catchup_marker] if position else None
@@ -178,7 +170,6 @@ async def _read_resources(
 async def _observe(
     reach: Reach, route: str, bound: Binding, key: str, resource: str, authorize: Any
 ) -> None:
-    """One changed resource, read as it is now: an observation when its state is new."""
     now = reach.now()
     context = await graph_current.snapshot(reach, bound, resource)
     authorize()
@@ -199,7 +190,6 @@ async def _observe(
         else None
     )
     digest = fingerprint(change.seen if change else context)
-    # A series' version is kept beside each occurrence's, so a series once seen is known.
     named = dict.fromkeys([resource, change.resource] if change else [resource])
     item_keys = [key + ":" + each for each in named]
     known = [
@@ -207,7 +197,6 @@ async def _observe(
         for item_key in item_keys
     ]
     previous = known[0]
-    # A new message whose notice already kept it is the same change, not a second one.
     same_message = (
         bound.product == "mail"
         and previous is None
@@ -269,7 +258,6 @@ async def _renew(original: Reach, route: str, accepted: Binding, key: str) -> No
 
 
 async def _meeting_wakes(original: Reach, route: str, accepted: Binding) -> None:
-    """Meetings coming near wake Atlas, whatever the binding's position (a clock, not a read)."""
 
     def still() -> bool:
         return same_scope(load(route), accepted) and allowed(original, accepted)
@@ -285,7 +273,6 @@ async def _meeting_wakes(original: Reach, route: str, accepted: Binding) -> None
         return
     held = source_positions.find(reach.using.database, reach.connection.id, "graph-wakes:" + route)
     if held and held.problem and held.next_at > reach.now():
-        # A failing read waits its back-off before it is tried again, not on every pass.
         return
     try:
         await graph_calendar_wakes.collect(reach, route, accepted, authorize)
@@ -303,7 +290,6 @@ async def _meeting_wakes(original: Reach, route: str, accepted: Binding) -> None
 
 
 def _record_atlas_send(reach: Reach, route: str, bound: Binding, resource: str, now: float) -> None:
-    """Atlas's own send is a handled receipt; its email.send receipt is the progress evidence."""
     observation = observations.Observation(
         "graph.mail",
         reach.connection.id,
@@ -344,8 +330,8 @@ async def changes(
         )
     )
     if graph_pages.sync_lost(response):
-        # Microsoft lost the sync: the items last seen are read again and the reader starts anew,
-        # so others changed meanwhile may be missed. The Gap says so.
+        # Microsoft lost the sync: the items last seen are read again, so others changed meanwhile
+        # may be missed.
         gaps.record(
             reach.using.database,
             gaps.Gap(

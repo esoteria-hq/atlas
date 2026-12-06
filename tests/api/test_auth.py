@@ -151,9 +151,6 @@ def test_the_device_line_takes_the_token_as_a_subprotocol_and_refuses_any_other(
     assert refused.value.status_code == 401
 
 
-# Routes a request reaches without the desktop, so with no token
-# (`auth.reached_without_the_desktop`): each checks what it brings itself, and the other tests of
-# its area hold that check.
 REACHED_WITHOUT_THE_DESKTOP = {
     ("GET", "/oauth/callback"): "a sign-in's return; its state is checked (`sign_ins`)",
     ("GET", "/"): "a sign-in's return through Esoteria's desktop app; its state is checked",
@@ -167,12 +164,10 @@ REACHED_WITHOUT_THE_DESKTOP = {
     ("POST", "/model-relay/{named}/v1/responses"): "a coding job's model call, on its job's token",
     ("POST", "/model-relay/{named}/v1/messages"): "a coding job's model call, on its job's token",
 }
-# A path parameter's stand-in: a route id's shape, so a provider's route is reached as it would be.
 _ANY = "0123456789abcdef0123456789abcdef"
 
 
 def _served(routes: Sequence[BaseRoute], prefix: str = "") -> Iterator[tuple[str, str]]:
-    """Each (method, path) the app serves, a socket's method `WS`."""
     for route in routes:
         if isinstance(route, _IncludedRouter):
             nested = route.original_router.routes
@@ -185,7 +180,6 @@ def _served(routes: Sequence[BaseRoute], prefix: str = "") -> Iterator[tuple[str
 
 
 def _answered_without_the_token(client: TestClient, method: str, path: str) -> int | None:
-    """The status a request with no token got, or None when a socket was accepted."""
     reached = re.sub(r"\{[^}]+\}", _ANY, path)
     if method != "WS":
         return client.request(method, reached).status_code
@@ -198,8 +192,7 @@ def _answered_without_the_token(client: TestClient, method: str, path: str) -> i
 
 def test_every_route_and_socket_refuses_a_request_without_the_profiles_token() -> None:
     """`RequireProfileToken` refuses a request or socket without the token before any route
-    runs, except the routes reached without the desktop, named above with why
-    (atlas/api/AGENTS.md)."""
+    runs, except the routes reached without the desktop, named above with why."""
     auth.save_token("profile-token")
     app = create_app()
     client = TestClient(app)

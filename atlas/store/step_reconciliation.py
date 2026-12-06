@@ -1,6 +1,5 @@
 """Reconciling a task's steps that may have had an effect nobody confirmed (started and never
-answered, or answered uncertain): which they are, and settling each with the evidence the user
-or Atlas gave, in place of the model's unanswered result. The steps themselves are `tasks`'."""
+answered, or answered uncertain)."""
 
 import json
 import sqlite3
@@ -24,10 +23,6 @@ def pending_steps(database: sqlite3.Connection, task_id: str) -> list[tuple[str,
     ]
 
 
-# The one step safe to run again when a run was cut short in it: checking on Subagents. Not a
-# cut-off `Task`: the next run's model would call it again under a new call id, which its
-# delegation key doesn't match, so reconciliation answers it with the Subagent it started. A step
-# stored before the tool was renamed has an old name.
 _REPEATABLE_STEPS = ("CheckSubagent", *old_names("CheckSubagent"))
 
 

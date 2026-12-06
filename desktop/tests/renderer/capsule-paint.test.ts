@@ -1,7 +1,4 @@
-// The capsule's paint (FIX-SPEC-PILL P1): one set of values in capsule-tokens.css, read by every
-// capsule stylesheet; none of the pre-v5 warm ink and paper or the retired cyan left; Plus Jakarta Sans
-// through var(--font) only; the bar 36px with a lit rim, the orb 22px, the wave's lane 14px; no
-// glass (D3: solid, never see-through) and no blurred colour.
+// The capsule's paint: one set of values in capsule-tokens.css, read by every capsule stylesheet.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,14 +12,12 @@ const sheets = readdirSync(DIR)
   .filter((name) => /^[\w.-]+\.css$/.test(name))
   .map((name) => ({ name, css: readFileSync(join(DIR, name), "utf8") }));
 const all = sheets.map((each) => each.css).join("\n");
-/** One capsule stylesheet's text. */
 function css(name: string): string {
   const found = sheets.find((each) => each.name === name);
   if (!found) throw new Error(`no ${name}`);
   return found.css;
 }
 
-/** The declarations of the first rule whose selector list is exactly `selector`. */
 function rule(css: string, selector: string): string {
   const at = css.indexOf(`\n${selector} {`);
   if (at < 0) throw new Error(`no rule ${selector}`);
@@ -47,7 +42,6 @@ describe("the capsule's paint", () => {
 
   it("sets every face through var(--font), and nothing under 12px", () => {
     for (const { name, css } of sheets) {
-      // The @font-face rules name the face; every rule that sets type reads it.
       const rules = css.replace(/@font-face\s*\{[^}]*\}/g, "");
       for (const family of rules.match(/font-family:[^;]+;/g) ?? [])
         expect(family, name).toMatch(/var\(--font\)|ui-monospace/);
@@ -68,7 +62,6 @@ describe("the capsule's paint", () => {
     expect(pill).toContain("border-radius: 18px;");
     expect(pill).toContain("padding: 0 14px 0 7px;");
     expect(pill).toContain("--mark-pad: 13px;");
-    // P30: the rim holds 3:1 on black and the editor on every side, not only on top.
     expect(pill).toContain("inset 0 0 0 1px rgba(237, 235, 240, 0.46)");
     expect(pill).toContain("inset 0 1px 0 rgba(237, 235, 240, 0.5)");
     expect(ORB_PX).toBe(22);
@@ -80,13 +73,11 @@ describe("the capsule's paint", () => {
   it("starts its exit from wherever the bar rests, so the first frame doesn't jump", () => {
     const exit = css("exit.css");
     const furl = exit.slice(exit.indexOf("@keyframes capsule-furl"));
-    // Only where it ends: the first frame is the resting frame, whatever the view.
     expect(furl.slice(0, furl.indexOf("}\n}"))).not.toContain("from");
   });
 
   it("is solid: no glass, and light never a blurred colour", () => {
     expect(all).not.toMatch(/backdrop-filter|vibrancy/);
-    // A blur radius is a box-shadow's third length; only ink or void may be blurred.
     for (const shadow of all.match(/box-shadow:[^;]+;/g) ?? [])
       for (const layer of shadow.replace(/^box-shadow:/, "").split(/,(?![^(]*\))/)) {
         const lengths = layer.match(/-?[\d.]+px/g) ?? [];
@@ -120,13 +111,12 @@ describe("the capsule's paint", () => {
   });
 });
 
-describe("the lit sheet (R5, RULINGS-PILL merge ruling 2026-11-10)", () => {
+describe("the lit sheet", () => {
   it("breathes three times as the card arrives, then holds: never an endless breath", () => {
     const v5 = css("capsule-v5.css");
     expect(rule(v5, ".sheet-light::before,\n.sheet-light::after")).toContain(
       "animation: capsule-breathe 3.6s var(--ease) 3;",
     );
-    // No rule naming .sheet-light runs an animation forever.
     for (const [, selectors, body] of v5.matchAll(/([^{}]*)\{([^{}]*)\}/g))
       if (/\.sheet-light/.test(selectors ?? "")) expect(body).not.toMatch(/infinite/);
   });
@@ -155,14 +145,12 @@ describe("the rim (P30)", () => {
     const more = v5.slice(v5.indexOf("@media (prefers-contrast: more)"));
     expect(more).toContain("inset 0 0 0 1px rgba(237, 235, 240, 0.72)");
     expect(more).toContain("inset 0 1px 0 rgba(237, 235, 240, 0.8)");
-    // The check-in and every notice wear the bar's own rim: no second rim value anywhere.
     expect(css("meeting.css")).not.toMatch(/box-shadow:\s*inset 0 0 0 1px rgba\(237, 235, 240/);
   });
 });
 
 describe("the light, one table (P31, P-R198)", () => {
   const v5 = () => css("capsule-v5.css");
-  /** The rule whose selector list is `selector` alone (not one entry of a longer list). */
   const alone = (text: string, selector: string): string => {
     let at = text.indexOf(`\n${selector} {`);
     while (at >= 0 && text.slice(0, at).trimEnd().endsWith(","))
@@ -251,7 +239,6 @@ describe("the check-in (P35)", () => {
 
 describe("the capsule's keys are the window's keys (P-R197, as amended at checkpoint 35)", () => {
   const paper = readFileSync(join(__dirname, "../../src/renderer/components/ui/paper.css"), "utf8");
-  /** A --btn-* value from paper.css, its edge variables written out. */
   const btn = (name: string): string => {
     const value = new RegExp(`--${name}:([^;]+);`).exec(paper)?.[1] ?? "";
     const edges: Record<string, string> = {};
@@ -298,8 +285,6 @@ describe("radii, written down (P41)", () => {
     const found = new Set<string>();
     for (const { css: text } of sheets)
       for (const [, value] of text.matchAll(/border-radius:\s*([^;]+);/g)) found.add(`${value}`);
-    // Circles (dots, faces) are 50%; the wave's bars (2px) and the offer's icon tile (9px) are
-    // drawn marks, not surfaces, and are named here rather than left to drift.
     expect([...found].sort()).toEqual(
       ["18px", "1px", "2px", "50%", "5px", "8px", "999px", "9px"].sort(),
     );

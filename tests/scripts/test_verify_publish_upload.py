@@ -1,6 +1,4 @@
-"""verify-atlas publish from where GitHub's API is refused (a Claude Code cloud session): the same
-parentless commit, built with git alone beside the user's index, pushed to a branch of its own
-under `evidence-upload/`, and the same markdown lines for it
+"""verify-atlas publish from where GitHub's API is refused
 (docs/adr/2026-11-19-a-cloud-session-uploads-pr-pictures-through-a-transient-branch.md)."""
 
 import json
@@ -29,7 +27,6 @@ def git(where: Path, *args: str) -> str:
 
 @pytest.fixture
 def checkout(tmp_path: Path) -> Path:
-    """A checkout whose origin is GitHub's o/r by name, and a bare repo here by its push URL."""
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     repo = tmp_path / "repo"
@@ -42,8 +39,6 @@ def checkout(tmp_path: Path) -> Path:
 
 
 def publish(repo: Path, files: list[str], *, upload: bool) -> subprocess.CompletedProcess[str]:
-    # A PATH holding node and git alone: no `gh`, so GitHub's API is out of reach, as in a cloud
-    # session; no HOME, so no one's git config or identity leaks in.
     with tempfile.TemporaryDirectory() as only:
         for tool in ("node", "git"):
             found = shutil.which(tool)

@@ -4,7 +4,6 @@ import type { Meeting } from "../../src/renderer/api/meetings";
 import { meetingLine } from "../../src/renderer/app/calendar/meeting-line";
 
 const now = new Date(2026, 9, 10, 9).getTime();
-/** A call with a buyer that ended an hour before now, its recording transcribed. */
 const over: Meeting = {
   id: "buyer",
   title: "Buyer call",
@@ -36,8 +35,6 @@ it("a call someone spoke on is written up, or its transcript is ready", () => {
 });
 
 it("a meeting days away says its brief comes before the call, not a day ahead the engine may not keep", () => {
-  // The engine briefs a first meeting with someone outside the day before and any other an hour
-  // before; the Calendar can't tell which this is, so it says what holds for both.
   const later: Meeting = {
     ...over,
     start: new Date(2026, 9, 13, 15).toISOString(),

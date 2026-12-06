@@ -1,7 +1,4 @@
-// The Rolodex with more people than one screen shows (audit 2026-11-16, issue 08): the list reads
-// a screen of rows at a time with every tab's count, Show more reads the next, Find and ⌘K find
-// someone past the first screen through the engine's words search, and a page change reads the
-// rows on screen again. Nothing reads every page at once.
+// The Rolodex with more people than one screen shows.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -12,7 +9,6 @@ import { NOW } from "./people-fixtures";
 const panel = () => screen.getByRole("tabpanel");
 const rows = () => within(panel()).getAllByRole("button");
 
-/** `n` clients, Client 001 to Client n, in that order on the list. */
 function engineWithClients(n: number): FakeEngine {
   const engine = new FakeEngine();
   for (let i = 1; i <= n; i++) {

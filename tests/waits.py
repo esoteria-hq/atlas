@@ -1,6 +1,5 @@
 """How a test waits: for a condition (`until`, failing only after `HANG_GUARD`), and through a
-quiet stretch (`quiet_for`). Every test's deadline, timeout and polling budget is `HANG_GUARD`
-(`tests/test_waits_fail_only_on_a_hang.py`)."""
+quiet stretch (`quiet_for`)."""
 
 import time
 from collections.abc import Callable

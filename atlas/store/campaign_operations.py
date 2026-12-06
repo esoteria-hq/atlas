@@ -130,9 +130,6 @@ def begin(
 
 
 def _keys(tool: str, identity: str) -> list[str]:
-    """The receipt keys of `tool`'s operation on `identity`: by the tool's name now (the one a
-    new receipt is kept under), then by each name it had, so a receipt kept before a rename
-    (`atlas.tool_names`) still stops the work being done, or paid for, again."""
     now = current_name(tool)
     return [
         hashlib.sha256(json.dumps([name, identity], ensure_ascii=False).encode()).hexdigest()
@@ -143,7 +140,6 @@ def _keys(tool: str, identity: str) -> list[str]:
 def _receipt(
     database: sqlite3.Connection, campaign_id: str, keys: list[str]
 ) -> tuple[Any, ...] | None:
-    """The campaign's receipt kept under any of `keys`, the newest first."""
     return database.execute(
         "SELECT id,task_id,call_id,status,result_json FROM campaign_operations "
         f"WHERE campaign_id=? AND input_key IN ({','.join('?' * len(keys))}) "
@@ -274,7 +270,6 @@ def settle_card(database: sqlite3.Connection, card_id: str, *, now: float) -> No
 
 
 def _finish_campaign_if_done(database: sqlite3.Connection, operation_id: str, now: float) -> None:
-    """The last step that ends a campaign's work finishes the campaign."""
     found = database.execute(
         "SELECT campaign_id FROM campaign_operations WHERE id=?", (operation_id,)
     ).fetchone()

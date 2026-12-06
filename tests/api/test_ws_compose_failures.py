@@ -1,6 +1,5 @@
-"""A Compose press that fails says why at once (a failed turn, which carries its kind):
-the model off, busy or too slow, else other. It never waits: a model nobody can call holds no
-press, and a busy model is not tried again behind the pill. Chat keeps holding and retrying."""
+"""A Compose press that fails says why at once (a failed turn, which carries its kind): the model
+off, busy or too slow, else other."""
 
 from contextlib import closing
 
@@ -21,7 +20,6 @@ GMAIL = {
 
 
 def press(rpc: Rpc) -> Json:
-    """One Compose press's ending, its first, so a deferral (`yielded`) would show."""
     rpc.call("compose.submit", {"instruction": "reply yes", "screen": GMAIL})
     return rpc.events_until_complete()[-1]["payload"]
 
@@ -39,7 +37,6 @@ def test_a_press_with_the_model_off_ends_at_once_saying_so_and_holds_nothing(
 
     assert (done["status"], done["reason"], done["held"]) == ("error", "model_off", False)
     assert held(rpc) == []
-    # Open Atlas, the pill's one key, finds the window saying so too, for the next minute.
     with closing(connect()) as database:
         model_holds.try_again(database, now=clock.now.timestamp() + model_holds.TRY_EVERY - 1)
     problem = rpc.call("model.health")["problem"]

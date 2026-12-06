@@ -1,18 +1,5 @@
-"""Devices: which of the rep's computers are on the device line now, and asking the right one
+"""Devices: which of the user's computers are on the device line now, and asking the right one
 (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md).
-
-An ask goes to a Device with the connector switched on, the one the rep used last first, and
-waits for its answer for a time limit, until the line closes or until the rep presses Stop; a
-Device that goes quiet or away hands a read to the next one awake. An ask that may change
-something is handed on only by a Device it never reached: one that took it and went quiet may
-have done it; it then names the other Devices awake, and since a Device that took an ask and
-never answered goes last in line until it answers one, the user uses it or it redials, the same
-action asked again goes to one of them. A Device that redials keeps its place in the user's use:
-only the user using it moves it up. Every Device that opened the line is remembered in the
-profile, so "switched on nowhere" and "switched on but asleep" read apart, with the zone its clock
-was last in: the user's time zone follows the Device whose own zone changed last; and with
-whether the cloud computer's browsing goes through it, so a Mac route switched on reads apart
-from one no Mac carries now.
 """
 
 import asyncio
@@ -32,13 +19,10 @@ from atlas.store import devices as stored
 logger = logging.getLogger(__name__)
 
 type JsonObject = dict[str, Any]
-# What a Device's line says, as those who listen to it hear it: its hello, a switch of what is on
-# there (a folder of Files included), the rep using it, its line closing.
+# What a Device's line says: its hello, a switch of what is on there, the user using it, its end.
 type LineSaid = Literal["hello", "connectors", "active", "gone"]
 
-# Each app as the rep knows it; Files is the rep's files in the Mac's Desktop, Documents, Downloads
-# and iCloud Drive; Commands is read-only commands in a sealed box on the Mac; Apps is apps on the
-# computer driven through the Helper; Glances is the text of what the user looks at on the Mac.
+# Each app as the user knows it.
 CONNECTOR_NAMES: Mapping[str, str] = {
     "apple_notes": "Apple Notes",
     "imessage": "iMessage",
@@ -51,10 +35,7 @@ CONNECTOR_NAMES: Mapping[str, str] = {
     "mac_glances": "Glances",
 }
 
-# The engine's own Device: Files on the computer the engine runs on, where no Mac app answers for
-# them (`api.engine_files`). A computer's files have one owner, the Atlas app on a Mac and the
-# engine's own Device anywhere else, so an app on any other platform never answers for Files
-# (docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md).
+# docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md
 ENGINE_DEVICE_ID = files_computer.ENGINE_MACHINE_ID
 
 
@@ -77,7 +58,7 @@ class LineLost(Exception):
 
 
 class Refused(Exception):
-    """The Device didn't do the ask; `message` says why in the rep's words. Raised by
+    """The Device didn't do the ask; `message` says why in the user's words. Raised by
     `Devices.ask`, it names the Device that refused."""
 
     def __init__(
@@ -123,7 +104,7 @@ class OnTheLine:
     platform: str
     connectors: frozenset[str]
     line: Line
-    # Higher is more recent: the rep used this Device after those with lower values.
+    # Higher is more recent: the user used this Device after those with lower values.
     recency: int = field(default=0)
     # With Files on, the folders of it macOS lets Atlas open now; None when its Atlas doesn't say.
     files_open: frozenset[str] | None = None
@@ -141,10 +122,7 @@ class Devices:
         self._clock = clock
         self._on_line: list[OnTheLine] = []
         self._order = itertools.count(1)
-        # Each Device's place in the rep's use, kept across its lines.
         self._used: dict[str, int] = {}
-        # Devices that took an ask and never answered: last in line until they answer one, the
-        # user uses them or they redial.
         self._quiet: set[str] = set()
 
     def attach(
@@ -185,9 +163,9 @@ class Devices:
         self._remember(device)
 
     def zoned(self, device: OnTheLine, timezone: str) -> None:
-        """The Device's clock is in `timezone`. The rep's time zone moves to it only when this
-        Device's own zone changed, its first zone included, so a computer left at home, still
-        saying home, never pulls the rep back from abroad. A name of no zone is logged and left."""
+        """The Device's clock is in `timezone`. The user's time zone moves to it only when this
+        Device's own zone changed, so a computer left at home never pulls the user back from
+        abroad. A name of no zone is logged and left."""
         current = time_zones.current_name(timezone)
         if current is None:
             logger.warning("%s said a time zone Atlas doesn't know: %r", device.name, timezone[:64])
@@ -235,8 +213,7 @@ class Devices:
 
     def files_open(self) -> list[OnTheLine]:
         """The Devices on the line now with Files switched on and a folder of it open to Atlas, in
-        `switched_on`'s order: a Device whose Atlas doesn't say which are open counts as open, as
-        before it could say. Work Atlas starts on its own reads the Mac's documents only there."""
+        `switched_on`'s order; a Device whose Atlas doesn't say which are open counts as open."""
         return [d for d in self.switched_on("mac_files") if d.files_open is None or d.files_open]
 
     def files_changing(self, within: timedelta) -> bool:
@@ -283,7 +260,6 @@ class Devices:
         raise first
 
     def _awake_too(self, error: NotAnswered, connector: str) -> NotAnswered:
-        """`error`, naming the other Devices awake with `connector`, where the ask goes next."""
         awake = [d.name for d in self.switched_on(connector) if d.device_id not in self._quiet]
         if not awake:
             return error
@@ -357,7 +333,6 @@ class Devices:
     def _candidates(
         self, connector: str, device_id: str | None, *, any_switch: bool = False
     ) -> list[OnTheLine]:
-        """The Devices to ask in turn. Raises NotAnswered, saying why, when there are none."""
         app = CONNECTOR_NAMES.get(connector, connector)
         if device_id is not None:
             called = self.called(device_id, connector)
@@ -376,7 +351,6 @@ class Devices:
                     away=True,
                 )
             if connector not in named[0].connectors and not any_switch:
-                # A tool names a computer by the id ListMachines gives, whatever is on there.
                 raise NotAnswered(
                     f"{app} isn't switched on for {named[0].name}. They can switch it on in Atlas"
                     f" on that computer: {mac_app_tile(app)}.",
@@ -421,7 +395,6 @@ class Devices:
         return so_named[0] if len(so_named) == 1 else None
 
     def _no_such_machine(self, machine: str) -> str:
-        """Why no Device has the machineId `machine`, naming those on the line and their ids."""
         ids = "; ".join(f"{d.name}'s is {d.device_id}" for d in self._on_line)
         if not ids:
             return (
@@ -434,8 +407,6 @@ class Devices:
         )
 
     def _nothing_to_read_here(self, connector: str) -> None:
-        """Raises NotAnswered, saying where to switch Files on where the engine runs, when its own
-        Device is on the line with nothing to read for `connector`."""
         own = next((d for d in self._on_line if d.device_id == ENGINE_DEVICE_ID), None)
         if connector == "mac_files" and own is not None and connector not in own.connectors:
             raise NotAnswered(local_folders.nothing_to_read(own.name, own.platform), asked=False)
@@ -452,8 +423,6 @@ class Devices:
 
 
 def _owned(device_id: str, platform: str, connectors: Collection[str]) -> frozenset[str]:
-    """`connectors`, less Files on a Device that doesn't own its computer's files: an app on a
-    computer that isn't a Mac, whose files the engine's own Device answers for."""
     if platform == "macos" or device_id == ENGINE_DEVICE_ID:
         return frozenset(connectors)
     return frozenset(connectors) - {"mac_files"}
@@ -468,7 +437,6 @@ class _Stopped(Exception):
 
 
 async def _within(asking: Any, seconds: float, stopped: asyncio.Event | None) -> JsonObject:
-    """The ask's answer, unless the time runs out (TimeoutError) or Stop is pressed first."""
     task: asyncio.Task[JsonObject] = asyncio.ensure_future(asking)
     waits: set[asyncio.Future[Any]] = {task}
     stop = asyncio.ensure_future(stopped.wait()) if stopped is not None else None

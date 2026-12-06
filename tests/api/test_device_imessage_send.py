@@ -1,6 +1,4 @@
-"""Requested texts execute through the selected Mac; unknown sends are never replayed. A text
-drafted (DraftExternalMessage) waits on its card for the user's Send. A direct send to a person
-the user allowed goes once Auto Review lets it. An Auto Review block keeps its draft card."""
+"""Requested texts execute through the selected Mac; unknown sends are never replayed."""
 
 from typing import Any
 
@@ -67,7 +65,6 @@ def test_a_text_after_the_users_own_answer_shows_no_message_it_replies_to(
         start_run(fake_openai, rpc, "DraftExternalMessage", DRAFTED)
         ask = mac.next_ask()
         assert ask["method"] == "imessage.read"
-        # The user already answered Priya from their phone: their text is the newest.
         mac.answer(ask, {"conversation": WITH_PRIYA, "messages": [answered, ASKED], "more": True})
         card = card_of(rpc.events_until_complete())
     assert card["text_message"]["replying_to"] is None

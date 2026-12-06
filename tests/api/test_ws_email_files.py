@@ -1,7 +1,5 @@
-"""Any file Atlas can reach goes in an email: a file the rep sent in this chat, a file Atlas made,
-a file posted in Slack or in another account's Drive. The card names each one as it was when the
-card was made, and Send attaches exactly those bytes, or sends nothing and says which file changed
-or is gone."""
+"""Any file Atlas can reach goes in an email: a file the user sent in this chat, a file Atlas
+made, a file posted in Slack or in another account's Drive."""
 
 import base64
 import hashlib
@@ -29,8 +27,7 @@ from tests.fakes.fake_slack import FakeSlack
 from tests.fakes.google_data import DriveFile, Mail
 from tests.fakes.slack_content import SlackFile
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -60,8 +57,6 @@ def ask(
     *files: str,
     tool: str = "email_send",
 ) -> list[Json]:
-    """The rep's message in `session_id`, carrying `files`, in a run where the model calls `tool`
-    with `email`; the run's events."""
     fake_openai.reply(ToolCall(tool, email, call_id="call-1"))
     fake_openai.reply("It's waiting for your Send.")
     params = {
@@ -74,7 +69,6 @@ def ask(
 
 
 def attached_to(fake_google: FakeGoogle) -> dict[str, tuple[str, object]]:
-    """Each file the one email sent carried: its media type and exact bytes, by name."""
     [sent] = fake_google.sent(ACCOUNT)
     return {
         str(part.get_filename()): (part.get_content_type(), part.get_payload(decode=True))
@@ -139,7 +133,6 @@ def test_a_file_whose_chat_was_deleted_since_the_card_sends_nothing(
     prices = upload(rpc, session, "prices.csv", PRICES, "text/csv", chunk=16)
     email = {**TO_SAM, "attachments": [{"message_file_id": prices}]}
     events = ask(fake_openai, rpc, session, "Email this to Sam:", email, prices)
-    # Deleting the chat deletes its files first, while its card is still being sent.
     with closing(db.connect()) as database:
         message_files.delete_session(database, session)
 
@@ -285,8 +278,6 @@ def test_a_file_in_the_chats_task_folder_goes_out_with_the_email(
     fake_google: FakeGoogle,
 ) -> None:
     name_cloud_computer()
-    # The fake answers a path as the engine sends it; the cloud computer reads one relative to
-    # the task folder sent with it.
     fake_cloud_computer.file("q3-report.pdf", REPORT)
     email = {**TO_SARAH, "attachments": [{"path": "q3-report.pdf"}]}
 
@@ -306,7 +297,6 @@ def test_a_file_in_the_chats_task_folder_goes_out_with_the_email(
 
 
 def make_proposal(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A one-page proposal for Acme, made by WriteDocument: the published file."""
     made = run_tool(
         fake_openai,
         rpc,
@@ -349,7 +339,6 @@ def test_a_file_atlas_made_that_changed_since_the_card_sends_nothing(
 
 
 def opened(rpc: Rpc, card: Json, index: int) -> bytes:
-    """The card's attachment at `index` as the side pane reads it, a chunk at a time."""
     chunks: list[bytes] = []
     offset = 0
     while True:

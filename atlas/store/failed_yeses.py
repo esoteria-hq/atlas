@@ -1,22 +1,5 @@
-"""A yes that failed (.scratch/proactivity-lessons/spec.md, "When a yes fails"): the user approved
-a card of work Atlas started itself, on its Open item, and its action ended `failed`, nothing
-gone. A chat's card wakes its chat and a routine's or the user's own work is theirs, so only
-Atlas's own work is kept here, and nothing else changes for any card.
-
-The yes is never lost: the item's Decisions asked line keeps it as answered, with what came of
-it (`open_item_notes.yes_failed`), so Atlas never asks for it again; the next move is Atlas's,
-its Next check soon (`next_checks.atlas_moves_next`), which outlasts the run the failure woke.
-Atlas tries the same approved content once more by itself after `RETRY_AFTER`, on the engine's
-clock, only when it can tell whether a try went, so a try never sends twice (a checked send:
-`api.failed_yes_tries`), and only while its item is followed with no news since and a meeting
-it makes or moves hasn't begun (`moved_on`), else the item's check makes the next move; a card
-that can't be told (`unknown`) never is. How that try ends is kept and said on the item: it
-went, it failed again and waits on the user's Try again, or Atlas can't tell yet. The row says
-the card was retried (`retried_at`), which `approvals.status` alone can't: a card that went on
-Atlas's try ends `sent`. A failure says nothing about the user, so nothing here is a preference.
-
-`settle` reads each card as the approval desk publishes it, the one place every card's ending
-reaches (`ApprovalDesk.published`); writing it twice keeps one."""
+"""A yes that failed: the user approved a card of work Atlas started itself, and its action ended
+`failed`, nothing gone."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -35,13 +18,8 @@ from atlas.store.approvals import Card, find_card
 from atlas.store.db import transaction
 from atlas.store.proactive_lifecycles import FAILED_YESES, RetryStage
 
-# How long after a yes failed Atlas tries it once more, on the engine's clock: a failed check's
-# first wait (`next_checks`).
 RETRY_AFTER = 900.0
-# How long after Atlas's try the item's check comes, its outcome known by then; with no try to
-# come, the check comes RETRY_AFTER after the failure.
 _LOOK_AFTER_TRY = 300.0
-# The most of a card's words, or of why it didn't go, an item's line keeps.
 _WORDS = 160
 
 
@@ -58,11 +36,9 @@ class FailedYes:
 
 
 def settle(database: sqlite3.Connection, card: Card, *, now: float, can_tell: bool) -> None:
-    """What `card` as it stands now means for a yes that failed. An approved card of Atlas's own
-    work on an open item that ended failed is kept: noted on its item, its check soon, and Atlas's
-    try due after RETRY_AFTER when `can_tell` (a checked send), else none. A kept card whose try
-    ended (sent, failed or unknown), or that the user's own Try again sent first, says so on its
-    item. Any other card changes nothing."""
+    """An approved card of Atlas's own work that ended failed is kept, its try due after
+    RETRY_AFTER only when `can_tell`; any other card changes nothing, and settling twice keeps
+    one."""
     if card.status not in ("failed", "sent", "unknown"):
         return
     found = find(database, card.id)
@@ -94,15 +70,13 @@ def due(database: sqlite3.Connection, now: float) -> list[str]:
 
 
 def claim(database: sqlite3.Connection, card_id: str, now: float) -> bool:
-    """In the caller's transaction, with the card's move back to `sending`: Atlas's try of the
-    card begins. False, changing nothing, when it isn't due (another pass or engine began it), so
-    a card is tried at most once."""
+    """Run inside the caller's transaction, with the card's move back to `sending`. False,
+    changing nothing, when it isn't due, so a card is tried at most once."""
     return FAILED_YESES.move(database, card_id, "going", sources=("due",), sets={"retried_at": now})
 
 
 def not_tried(database: sqlite3.Connection, card_id: str, why: str, *, now: float) -> None:
-    """Atlas's due try won't happen (`why`: the card no longer waits on one, its work stopped);
-    the item says so and its check comes soon."""
+    """Atlas's due try won't happen for `why`; the item says so and its check comes soon."""
     with transaction(database):
         if not FAILED_YESES.move(database, card_id, "not_tried", sources=("due",)):
             return
@@ -113,10 +87,8 @@ def not_tried(database: sqlite3.Connection, card_id: str, why: str, *, now: floa
 
 
 def moved_on(database: sqlite3.Connection, card_id: str, *, now: float) -> str | None:
-    """Why the approved content may no longer fit the card's Open item, so Atlas's own try
-    mustn't send it: the item closed or isn't followed, a meeting it makes or moves has begun by
-    `now`, or news came on a source it cites after the yes failed. The next move is then the item's
-    check's. None when nothing moved."""
+    """Why the approved content may no longer fit the card's Open item, so Atlas's own try mustn't
+    send it; None when nothing moved."""
     found = find(database, card_id)
     item = open_items.get(database, found.item_id) if found else None
     if found is None or item is None or item.status != "open":
@@ -138,7 +110,6 @@ def moved_on(database: sqlite3.Connection, card_id: str, *, now: float) -> str |
 
 
 def _meeting_began(card: Card | None, now: float) -> bool:
-    """Whether `card` invites people to, or moves, a meeting whose start is past by `now`."""
     if card is None or card.kind != "calendar.change":
         return False
     if card.payload.get("action") not in ("create", "update"):
@@ -214,8 +185,6 @@ def _moved(
 
 
 def _note(database: sqlite3.Connection, found: FailedYes, since: str) -> None:
-    """The item's Decisions asked line for the card: the user's yes, that it didn't go and why,
-    and `since`, what came of it after."""
     open_item_notes.yes_failed(
         database,
         found.item_id,
@@ -245,8 +214,6 @@ def _check_soon(database: sqlite3.Connection, found: FailedYes, at: float, *, no
 
 
 def _item_of(database: sqlite3.Connection, card: Card) -> str | None:
-    """The open item `card` belongs to when Atlas started its work itself; None for a chat's
-    card, a routine's, the user's own work and a card whose item closed."""
     task = action_reviews.task_for(database, card.id)
     owner = execution_cards.owning_card(database, task.id, discussions=False) if task else None
     if owner is None or not execution_cards.atlas_initiated(database, owner):
@@ -257,8 +224,6 @@ def _item_of(database: sqlite3.Connection, card: Card) -> str | None:
 
 
 def _clipped(words: str) -> str:
-    """`words` on one line, cut at a word to at most _WORDS characters, with no closing full stop
-    to run into the line's next clause."""
     words = " ".join(words.split()).rstrip(".")
     return words if len(words) <= _WORDS else words[: _WORDS - 1].rsplit(" ", 1)[0] + "…"
 

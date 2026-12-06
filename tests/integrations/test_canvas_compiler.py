@@ -1,7 +1,5 @@
 """The Canvas compiler kept beside the engine: a Canvas it died on goes once more to a fresh
-process; one that took too long doesn't, as it would take as long again; and Node starts with its
-heap capped. A stand-in compiler records each start; the engine's compiler gives way to it, being
-another script."""
+process."""
 
 import json
 import shutil
@@ -19,8 +17,6 @@ pytestmark = [
     pytest.mark.skipif(shutil.which("node") is None, reason="Canvases compile with Node"),
 ]
 
-# Records each start's Node flags, then answers each line, dies on the first start's first line,
-# or never answers.
 _STAND_IN = """import fs from "node:fs";
 import readline from "node:readline";
 const [log, mode] = [%s, %s];
@@ -62,8 +58,7 @@ async def test_a_compile_that_takes_too_long_isn_t_sent_again(
 ) -> None:
     stand_in(tmp_path, monkeypatch, "hangs")
     monkeypatch.setattr(canvas_compiler, "MOST_SECONDS", 5)
-    # Counted as started, not by the stand-in's own line: on a fresh Windows runner Node took more
-    # than these 5 s to start, twice running (desktop release dry run, 2026-12-04).
+    # Node can take over 5 s to start on a fresh Windows runner, so a start is counted as it begins.
     started: list[list[str]] = []
     popen = subprocess.Popen
 

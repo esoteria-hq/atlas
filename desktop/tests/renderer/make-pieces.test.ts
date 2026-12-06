@@ -1,5 +1,4 @@
-// What Make's gallery shows (FIX-SPEC-R6 S12, S24): files as pieces, a make's files as one
-// piece's versions, newest first, under Today and Earlier on the user's own clock.
+// What Make's gallery shows.
 import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
 import type { MadeHere } from "../../src/renderer/app/make/made-here";

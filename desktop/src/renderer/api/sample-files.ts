@@ -1,6 +1,4 @@
-// Sample files for development (see sample.ts): the files the sample documents carry, each with a
-// small one-page PDF written here, so the preview draws real pages before the engine serves files;
-// a text file's words; a workbook's one sheet; and a Save to Drive that lands in a sample Drive.
+// Sample files for development (see sample.ts), each with a small one-page PDF written here.
 import type { DrivePlace, FileWords, OpenFile, PdfRead, SheetsRead } from "./files";
 import { sleep } from "../lib/timers";
 
@@ -47,12 +45,10 @@ const FILES: (OpenFile & { lines: string[] })[] = [
   },
 ];
 
-/** How long an Office file's view-only PDF takes to prepare. */
 const PREPARING_MS = 1_200;
 
 const find = (id: string) => FILES.find((file) => file.id === id);
 
-/** The sample file `id`, which the other reads need to exist. */
 function kept(id: string) {
   const found = find(id);
   if (!found) throw new Error("file_missing");
@@ -96,7 +92,6 @@ export async function sampleSaveFileToDrive(id: string): Promise<DrivePlace> {
   return { provider: "google", url: "https://drive.google.com/" };
 }
 
-/** A one-page PDF of lines of Helvetica, the first as its title. */
 function onePagePdf(lines: readonly string[]): Uint8Array {
   const escape = (text: string) => text.replace(/[\\()]/g, (c) => `\\${c}`);
   const text = lines

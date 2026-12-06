@@ -36,7 +36,6 @@ describe("Quit Atlas", () => {
     expect(install).toHaveBeenCalledWith(false);
   });
   it("saves drafts and quits when the update can't go now", async () => {
-    // A check under way from "ready": Restart to update still shows.
     const { gate, install, save, quit } = setup({ installable: false });
     await gate.beforeQuit({ preventDefault: () => undefined });
     expect(install).not.toHaveBeenCalled();
@@ -104,8 +103,6 @@ describe("Quit Atlas", () => {
     await gate.beforeQuit({ preventDefault: () => undefined });
     expect(events).toEqual(["saved", "quit"]);
   });
-  // An update handed to the installer that never restarted Atlas: the watchdog fails it, and
-  // the error tells the user to quit Atlas and open it again.
   it("quits on the next Quit after an update that never restarted", async () => {
     let phase: "ready" | "installing" | "failed" = "ready";
     const quit = vi.fn();

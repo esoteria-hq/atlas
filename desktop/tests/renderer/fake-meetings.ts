@@ -1,7 +1,4 @@
-// A fake of the rep's calendar behind the sources: the meetings in each window asked for, whether a
-// calendar is connected, or no calendar to read at all; each meeting's page (what its invite says
-// and its recording); and every change made on one. Every window read and every change is recorded,
-// and a renamed recording keeps its new name.
+// A fake of the user's calendar behind the sources; every window read and every change is recorded.
 import type { MeetingView } from "../../src/renderer/api/meeting";
 import type { Meeting } from "../../src/renderer/api/meetings";
 import type { AtlasSources } from "../../src/renderer/api/sources";
@@ -18,8 +15,6 @@ export class FakeMeetings {
   unreadable = false;
   /** True makes every read fail, as when Atlas can't be reached. */
   failing = false;
-  /** A read held while set, as a calendar slow to answer; `hold()` holds them, `release()` lets
-   * them go. */
   private gate: Promise<void> | null = null;
   private open: (() => void) | null = null;
 

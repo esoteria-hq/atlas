@@ -1,7 +1,4 @@
-// What a line that says Atlas has no AI to run on names: the choices Settings › Model offers on
-// this Atlas. With no gateway naming a plan and no working key or subscription, that is the user's
-// Claude or ChatGPT subscription or their own key; on a subscription chosen that can't run, the
-// engine's words name it and what fixes it; anywhere else (the Own-key plan), the user's key.
+// What a line that says Atlas has no AI to run on names: the choices Settings › Model offers here.
 import type { ModelKeyView } from "../contract/generated";
 
 export type HeldOn = "no-ai" | "subscription" | "key";

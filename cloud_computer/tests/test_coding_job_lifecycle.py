@@ -1,8 +1,5 @@
 """A coding job of Atlas's coding agent ends once and never hangs (a stand-in for OpenCode's server,
-`tests/fake_opencode.py`): a follow-up told while the job's end is being written is told after
-it, never lost; an unexpected error in its watch ends it failed; a cancel never turns an end that
-came first into stopped, and one before its repository was ready shows no commits; what it saves
-hides the values of its secrets; and its errors say what happened in plain words."""
+`tests/fake_opencode.py`)."""
 
 import asyncio
 import json
@@ -97,7 +94,6 @@ def _ended(service: TestClient, job_id: str, within: float = 20) -> dict[str, An
 def _held_once(
     monkeypatch: pytest.MonkeyPatch, step: str, *, seconds: float = 1.5
 ) -> threading.Event:
-    """Hold the first call of `Receipts.<step>` for `seconds`; the event is set as it starts."""
     started = threading.Event()
     original: Step = getattr(Receipts, step)
 
@@ -174,7 +170,6 @@ def test_a_cancel_before_the_repository_is_ready_shows_no_commits(
     assert cancelled.status_code == 200, cancelled.text
     job = cancelled.json()
     assert job["state"] == "stopped"
-    # The repository's own history is not the job's work.
     assert (job["commits"], job["changes"], job["work"]) == ([], None, None)
 
 

@@ -1,6 +1,4 @@
-"""What Atlas's other work did since a moment, for the next round to build on: the Wake-ups and
-Open item checks that started, ended or changed since, the Open item changes made since with who
-made them, and Atlas's cards in front of the user, set aside or dismissed, each newest first."""
+"""What Atlas's other work did since a moment, for the next round to build on."""
 
 import json
 import sqlite3
@@ -12,9 +10,6 @@ from atlas.store import card_liveness, round_wake_ups
 
 @dataclass(frozen=True)
 class Run:
-    """A Wake-up or an Open item check: its card's heading, where it stands and since when, what
-    it ended with and the Open item it belongs to."""
-
     task_id: str
     kind: Literal["wake_up", "check"]
     title: str
@@ -26,10 +21,8 @@ class Run:
 
 
 def runs_since(database: sqlite3.Connection, moment: float) -> list[Run]:
-    """Every Wake-up and Open item check that started at or after `moment`, and every one started
-    before that ended or changed at or after it, so one still at work at one round has its ending
-    told to a later one; the latest started or changed first. Those a round started are left out:
-    the round's own list says them (`round_wake_ups.started_since`)."""
+    """Every Wake-up and Open item check that started, ended or changed at or after `moment`, the
+    latest first; those a round started are left out."""
     return [
         Run(row[0], "wake_up" if row[1] == "event" else "check", *row[2:])
         for row in database.execute(
@@ -50,8 +43,7 @@ def runs_since(database: sqlite3.Connection, moment: float) -> list[Run]:
 
 @dataclass(frozen=True)
 class Change:
-    """One revision of an Open item: the evidence given for it, the item as it then stood, and
-    the task whose work made it (None for the rep's own edit)."""
+    """One revision of an Open item; `task_id` is None for the user's own edit."""
 
     item_id: str
     revision: int
@@ -75,9 +67,6 @@ def changes_since(database: sqlite3.Connection, moment: float) -> list[Change]:
 
 @dataclass(frozen=True)
 class Card:
-    """An Atlas card and where it stands with the rep: in front of them, set aside until a
-    morning, dismissed by them, or withdrawn by Atlas with its reason."""
-
     task_id: str
     title: str
     item_id: str | None
@@ -88,7 +77,7 @@ class Card:
 
 
 def recent_cards(database: sqlite3.Connection, moment: float) -> list[Card]:
-    """Atlas's cards shown at or after `moment` and still in front of the rep, every card set
+    """Atlas's cards shown at or after `moment` and still in front of the user, every card set
     aside now, and those dismissed or withdrawn at or after `moment`."""
     cards: list[Card] = []
     standing = card_liveness.STANDING

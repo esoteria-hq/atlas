@@ -1,8 +1,5 @@
-// Files anywhere on this Mac for chat (files.search, files.list), answered when the engine asks at
-// the rep's request (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md): the
-// home folder and every mounted drive, found with Spotlight (a walk over names where it can't help),
-// each path followed to where it really is first, and nothing where passwords and sign-ins are kept.
-// The LLM wiki's own asks, kept to the Wiki folders and Filter 1, are files.ts.
+// Files anywhere on this Mac for chat (files.search, files.list), at the user's request
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md; allow-word: rep).
 import type { Dirent, Stats } from "node:fs";
 import { open, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -29,9 +26,8 @@ import { entryIn, NotOnDisk, onDisk } from "./names";
 import { offLimitsOn } from "./off-limits";
 import { folded, wordsOf } from "./words";
 
-/** What Spotlight is asked: words in a file's contents or name, words in its name, its kind, and
- * when its contents changed. Kind and the bounds are checked again on each file found, since
- * Spotlight's index may lag a change. */
+/** What Spotlight is asked; kind and bounds are checked again on each file found, as its index may
+ * lag a change. */
 export type SpotlightQuery = Pick<
   FilesSearchParams,
   "words" | "name" | "kind" | "changed_after" | "changed_before"
@@ -48,19 +44,16 @@ export interface AnywhereSpotlight {
   /** Every path under `scopes` matching `query`, in no order; null when Spotlight can't search
    * there. */
   search(query: SpotlightQuery, scopes: readonly string[]): Promise<SpotlightHit[] | null>;
-  /** Whether Spotlight indexes the drive mounted at `drive`. */
   indexes(drive: string): Promise<boolean>;
 }
 
 export interface AnywherePorts {
-  /** The rep's home folder: `~` in every path over the line. */
+  /** The user's home folder: `~` in every path over the line. */
   home: string;
   /** The macOS account's own home (`os.userInfo().homedir`), never read from HOME: `home` unless
    * Atlas was started with a stand-in HOME, which then keeps every ask inside `home`. */
   accountHome: string;
-  /** Where macOS mounts drives: `/Volumes`. */
   volumes: string;
-  /** Atlas's own folders on this Mac, off-limits with the rest. */
   atlasFolders(): readonly string[];
   /** Obsidian vaults connected here: read like any folder, changed only through Obsidian. */
   vaults(): readonly string[];
@@ -69,25 +62,19 @@ export interface AnywherePorts {
   notDownloaded(paths: readonly string[]): Promise<Set<string>>;
   /** Download a file macOS keeps only in iCloud, waiting a while: whether it is here now. */
   download(real: string): Promise<boolean>;
-  /** Move a file or folder to the Trash, where the rep can put it back. */
+  /** Move a file or folder to the Trash, where the user can put it back. */
   trash(real: string): Promise<void>;
-  /** Open a file or folder on the screen: in its own app, or shown selected in Finder. */
   open(real: string, how: FilesOpenParams["how"]): Promise<void>;
   /** Whether macOS lets Atlas into a folder it guards; asking shows its prompt the first time. */
   access(folder: MacFolder): Promise<"allowed" | "needs_permission">;
 }
 
-/** A files.read answer carries at most this many bytes. */
 const CHUNK_BYTES = 1024 * 1024;
-/** Spotlight's paths looked at, at most, for one search, and walked paths kept. */
 const MOST_LOOKED = 5_000;
-/** Spotlight's paths looked at in one go, newest first, until enough are found. */
 const LOOKED_AT_A_TIME = 256;
-/** Entries a walk over names looks at, at most. */
 const MOST_WALKED = 20_000;
-/** Files looked at side by side. */
 const AT_ONCE = 16;
-/** The folders macOS asks the rep before letting Atlas in. */
+/** The folders macOS asks the user about before letting Atlas in. */
 const GUARDED: readonly MacFolder[] = ["desktop", "documents", "downloads"];
 
 type AnywhereHandlers = Pick<
@@ -95,7 +82,7 @@ type AnywhereHandlers = Pick<
   "files.search" | "files.list" | "files.read" | "files.open"
 >;
 
-/** A path the engine named, where it really is and how the rep sees it. */
+/** A path the engine named, where it really is and how the user sees it. */
 export interface Resolved {
   real: string;
   shown: string;
@@ -158,7 +145,7 @@ export async function hereOnThisMac(
   }
 }
 
-/** The most a Mac file card previews: past it, the rep opens the file in its own app. */
+/** The most a Mac file card previews: past it, the user opens the file in its own app. */
 export const MOST_PREVIEWED = 25 * 1024 * 1024;
 
 /** The file at `path`, whole, for its preview in the side pane, when it is on this Mac, Atlas may
@@ -202,7 +189,7 @@ async function search(ports: AnywherePorts, params: FilesSearchParams): Promise<
     ? [(await place.resolve(params.folder)).real]
     : [await realpath(ports.home), await realpath(ports.volumes)];
   await place.allowedInto(scopes);
-  // Spotlight floods a search with ~/Library's caches and app data the rep never made.
+  // Spotlight floods a search with ~/Library's caches and app data the user never made.
   const intoLibrary = scopes.some((scope) => isWithin(scope, place.library));
   const hits = (await ports.spotlight.search(params, scopes))?.filter(
     (hit) => (intoLibrary || !isWithin(hit.path, place.library)) && !place.offLimits(hit.path),
@@ -233,10 +220,8 @@ async function search(ports: AnywherePorts, params: FilesSearchParams): Promise<
   };
 }
 
-/** Of Spotlight's hits, the files matching `params`, looked at newest first by the date Spotlight
- * holds for each, a batch at a time, until one more than a page has matched or `MOST_LOOKED` were
- * looked at: however many match, in whatever order mdfind gives them, the newest are found. The
- * date is checked again on each file, as the index may lag a change. */
+// mdfind answers in no order, so hits are looked at newest first by the date Spotlight holds, a
+// batch at a time; the date is checked again, as the index may lag.
 async function newestOf(
   place: Places,
   hits: readonly SpotlightHit[],
@@ -254,8 +239,6 @@ async function newestOf(
   return { found, unlooked: at < newest.length };
 }
 
-/** Of the drives under `scopes`, those Spotlight doesn't index: walked by names instead. A scope
- * inside such a drive is walked itself. */
 async function unindexedDrives(ports: AnywherePorts, scopes: readonly string[]): Promise<string[]> {
   const volumes = await realpath(ports.volumes);
   const unindexed: string[] = [];
@@ -362,8 +345,6 @@ async function read(
   }
 }
 
-/** A walk over names under `scopes`, breadth first and bounded, for every word asked: never inside
- * files, hidden folders, apps or Library, nor anywhere off-limits. */
 async function walk(
   place: Places,
   scopes: readonly string[],
@@ -394,7 +375,6 @@ async function walk(
   return found;
 }
 
-/** A file or folder as it is now, where it really is. */
 interface Looked {
   real: string;
   shown: string;
@@ -436,7 +416,6 @@ export function places(ports: AnywherePorts) {
       const named = this.named(path);
       if (named === ports.home || named === ports.volumes) return this.resolve(path);
       const folder = await this.resolve(dirname(named));
-      // Refused by its name before it is looked for, so a refusal never tells whether it is there.
       if (offLimits(join(folder.real, basename(named)))) throw offLimitsRefusal();
       let real: string;
       try {
@@ -458,7 +437,7 @@ export function places(ports: AnywherePorts) {
       throw new DeviceRefused("bad_request", "Give a path from ~ (the home folder) or from /.");
     },
 
-    /** `real` as the rep sees it: from `~` under the home folder, from /Volumes on a drive. */
+    /** `real` as the user sees it: from `~` under the home folder, from /Volumes on a drive. */
     shown(real: string): string {
       for (const [root, as] of [
         [ports.home, "~"],
@@ -509,7 +488,6 @@ export function places(ports: AnywherePorts) {
   };
 }
 
-/** Whether `path` is `folder` or inside it. */
 export function isWithin(path: string, folder: string): boolean {
   const under = relative(folder, path);
   return under === "" || (!under.startsWith("..") && !under.startsWith(sep));
@@ -548,7 +526,6 @@ function refusalFor(
   return new DeviceRefused("failed", `Atlas couldn't open ${path}: ${String(error)}`);
 }
 
-/** The names nearest a path that isn't there, for the model to try again or tell the user. */
 function nearest(error: unknown, shown: (real: string) => string): string {
   if (!(error instanceof NotOnDisk) || error.closest.length === 0) return "";
   const names = error.closest.map((name) => JSON.stringify(name)).join(", ");
@@ -558,7 +535,6 @@ function nearest(error: unknown, shown: (real: string) => string): string {
   );
 }
 
-/** `work` over every item, `AT_ONCE` side by side, the answers in the items' order. */
 async function eachAtOnce<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
   const answers: R[] = new Array<R>(items.length);
   const queue = items.entries();

@@ -1,9 +1,8 @@
-// The rail's two menus, which keep its rows few so the chats under them have its room: the Work
-// row's, beside the rail, with the five areas; and the account row's at the foot, opening upward,
-// with the account line, a ready update the card isn't showing, What Atlas did, Connectors and
-// Settings.
+// The account row's menu at the rail's foot, opening upward, which keeps the rail's rows few so the
+// chats under them have its room: the account line, a ready update the card isn't showing, What
+// Atlas did, Connectors and Settings.
 import { useStore } from "@nanostores/react";
-import { type ComponentProps, useId, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { useMailAccount } from "../../api/mail";
 import { useRep } from "../../api/rep"; // allow-word: rep - the existing hook keeps its name
 import {
@@ -18,27 +17,19 @@ import { useNavigator } from "../../store/nav";
 import { needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { companyLine, initials } from "../rolodex/people-words";
-import { isAreaId, useStoppedIn } from "../work";
-import { ACCOUNT_MENU, type Section, WORK } from "./nav";
-import { RailIcon, StoppedMark } from "./RailIcon";
-import { RailButton, RailCount, railPlace } from "./RailRow";
+import { ACCOUNT_MENU } from "./nav";
+import { RailIcon } from "./RailIcon";
+import { RailCount, railPlace } from "./RailRow";
 import { UPDATING, useInstallUpdate, useUpdateFoot } from "./use-update";
 
-/** A page chosen from a rail menu arrives as from a rail row: once the menu has closed on the
- * choice, focus is on its key, and only then does the page open, so the page takes focus from that
- * key as it would from a row (`keep-place.ts`, a page's arrival). Opened while the menu held focus,
- * the page would find focus moved by the user and leave it. Escape closes the menu back to its key
- * as before. Kept for the menu's life (`useState(() => new MenuChoice())`). */
 class MenuChoice {
   private key: HTMLButtonElement | null = null;
   private chosen: (() => void) | null = null;
 
-  /** The menu's key, as a ref. */
   readonly keyRef = (key: HTMLButtonElement | null): void => {
     this.key = key;
   };
 
-  /** An item was chosen: `go` opens its page once the menu has closed. */
   readonly choose = (go: () => void): void => {
     this.chosen = go;
   };
@@ -51,109 +42,6 @@ class MenuChoice {
     this.key?.focus({ preventScroll: true });
     go();
   };
-}
-
-/** Whether Atlas is stopped on something in a work area (S3): the pause mark on its item, and on
- * the Work row while any area has it. A work area shows no count, only this mark. */
-function useStoppedInArea(): (section: Section) => boolean {
-  const stoppedIn = useStoppedIn();
-  return (section) => isAreaId(section) && stoppedIn(section) > 0;
-}
-
-/** The rail's one Work row: its menu opens beside the rail with the five areas, each with its icon
- * and, while Atlas is stopped on something there, the pause mark. The row reads as current on an
- * area's page and wears the pause mark while Atlas is stopped in any area. Return or the Right arrow
- * opens it, arrows walk it, Return opens an area, Escape closes it back to the row. */
-export function WorkMenu({
-  here,
-  folded,
-}: {
-  /** The window is on one of the areas' pages. */
-  here: boolean;
-  folded: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [{ keyRef, choose, onCloseAutoFocus }] = useState(() => new MenuChoice());
-  const stoppedInArea = useStoppedInArea();
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <RailButton
-          ref={keyRef}
-          label="Work"
-          here={here}
-          folded={folded}
-          stopped={WORK.some(({ section }) => stoppedInArea(section))}
-          end={
-            <RailIcon
-              name="chev"
-              size="xs"
-              className="size-3.5 flex-none text-ink-3 [stroke-width:2]"
-            />
-          }
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowRight") return;
-            event.preventDefault();
-            setOpen(true);
-          }}
-        >
-          <RailIcon name="work" />
-        </RailButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        look="rail"
-        side="right"
-        align="start"
-        aria-label="Work"
-        className="w-[220px]"
-        onCloseAutoFocus={onCloseAutoFocus}
-      >
-        <div aria-hidden="true" className="label px-2.5 pt-1.5 pb-1">
-          Work
-        </div>
-        <WorkItems choose={choose} stoppedInArea={stoppedInArea} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** The Work menu's areas, drawn only while it is open, so a page change redraws the menu only
- * then. */
-function WorkItems({
-  choose,
-  stoppedInArea,
-}: {
-  choose: (go: () => void) => void;
-  stoppedInArea: (section: Section) => boolean;
-}) {
-  const navigator = useNavigator();
-  const { lit } = railPlace(useStore(navigator.$nav));
-  const readAhead = useReadPageAhead();
-  const stoppedId = useId();
-  return (
-    <>
-      {WORK.map((area) => {
-        const stopped = stoppedInArea(area.section);
-        return (
-          <DropdownMenuItem
-            key={area.section}
-            aria-current={area.section === lit ? "page" : undefined}
-            aria-describedby={stopped ? stoppedId : undefined}
-            onPointerEnter={() => readAhead(area.section)}
-            onFocus={() => readAhead(area.section)}
-            onSelect={() => choose(() => navigator.go(area.section))}
-          >
-            <RailIcon name={area.icon} size="s" />
-            <span className="min-w-0 flex-1 truncate">{area.label}</span>
-            {stopped && <StoppedMark />}
-          </DropdownMenuItem>
-        );
-      })}
-      <span id={stoppedId} hidden>
-        Atlas is stopped on something here
-      </span>
-    </>
-  );
 }
 
 /** The account row at the rail's foot: the user's initials, their name and, under it, their
@@ -169,11 +57,8 @@ export function AccountMenu({
   connectors,
 }: {
   folded: boolean;
-  /** The window is on Settings' Account or one of the menu's pages. */
   here: boolean;
-  /** How many connectors are lost. */
   lost: number;
-  /** The count Connectors draws: the lost ones Needs you does not already say (R70). */
   connectors: number;
 }) {
   const name = useRep().data?.name?.trim() || "You";
@@ -184,8 +69,6 @@ export function AccountMenu({
   const [{ keyRef, choose, onCloseAutoFocus }] = useState(() => new MenuChoice());
   return (
     <>
-      {/* The mockup's hairline over the account row, on the open rail only: the folded foot's room
-          is measured (R211). */}
       {!folded && (
         <div aria-hidden="true" data-rail-foot-rule="" className="mx-1.5 mb-1 h-px bg-hair-2" />
       )}
@@ -210,7 +93,6 @@ export function AccountMenu({
           look="rail"
           side={folded ? "right" : "top"}
           align={folded ? "end" : "start"}
-          // Named for what it holds, not after its key's name and line.
           aria-labelledby={undefined}
           aria-label="Account and settings"
           className={folded ? "w-[232px]" : "w-(--radix-dropdown-menu-trigger-width)"}
@@ -230,7 +112,6 @@ export function AccountMenu({
   );
 }
 
-/** The account menu's lines, drawn only while it is open. */
 function AccountItems({
   choose,
   account,
@@ -240,12 +121,10 @@ function AccountItems({
   waiting,
 }: {
   choose: (go: () => void) => void;
-  /** The account line's words: the mailbox, else the company's domain. */
   account: string | null;
   mailbox: string | null;
   lost: number;
   connectors: number;
-  /** A ready update the card isn't showing: Restart to update waits here. */
   waiting: boolean;
 }) {
   const navigator = useNavigator();
@@ -292,9 +171,6 @@ function AccountItems({
   );
 }
 
-/** The account menu's key: the initials (an ink dot on them while a connector is lost or an update
- * waits in the menu), and open, the name, its second line and the up-chevron. Its name says what
- * the dot stands for. */
 function AccountRow({
   name,
   line,
@@ -305,14 +181,10 @@ function AccountRow({
   ...trigger
 }: {
   name: string;
-  /** Under the name: the company's domain, or what needs a look. */
   line: string | null;
-  /** A connector is lost: the line under the name says so in ink. */
   lost: boolean;
-  /** A ready update waits in the menu (Restart to update). */
   waiting: boolean;
   folded: boolean;
-  /** On Account or one of the menu's pages. */
   here: boolean;
 } & ComponentProps<"button">) {
   return (

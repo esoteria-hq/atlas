@@ -20,10 +20,8 @@ import {
 import { Button } from "../../components/ui/button";
 import { useCardRequest } from "./use-card-request";
 
-/** What the card says of where the value goes. */
 export const STORED_SECURELY = "Stored securely, never shown to Atlas.";
 
-/** What a settled card says in place of its box. */
 function settledWords(request: SecretRequest): string {
   switch (request.state) {
     case "waiting":
@@ -37,7 +35,6 @@ function settledWords(request: SecretRequest): string {
   }
 }
 
-/** One Secret request: its masked box while it waits, else how it ended. */
 export function SecretRequestCard({ request }: { request: SecretRequest }) {
   const engine = useEngine();
   const kept = useKeepAskedCard("secret_request");
@@ -45,7 +42,6 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
   const [value, setValue] = useState("");
   const submit = () => {
     const sent = value;
-    // Emptied as it goes: nothing the user pasted stays on the page once sent.
     setValue("");
     return send(async () => {
       kept(

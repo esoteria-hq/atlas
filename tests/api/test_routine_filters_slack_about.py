@@ -1,6 +1,4 @@
-"""A Slack routine narrowed by what a message is about: a message the about check rejects reaches
-Atlas's ambient work and an unsure one runs the routine, and the filters read the message that
-changed even when newer replies came."""
+"""A Slack routine narrowed by what a message is about."""
 
 import json
 from contextlib import closing
@@ -85,7 +83,6 @@ def test_a_slack_message_the_about_check_rejects_reaches_ambient_work_and_an_uns
         sent = str(asked["input"])
         assert "Replies about the field visit dates" in sent
         assert "The current PO is approved" in sent
-        # Its cost is the routine filter's own, not the Rolodex's.
         with closing(connect()) as database:
             assert len(calls_of(database, "routine_filter")) == 1
             assert calls_of(database, "rolodex") == []

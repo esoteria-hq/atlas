@@ -1,7 +1,4 @@
-"""The Rolodex's list as the app reads it, a screen at a time: one tab's rows in the list's order
-with every tab's count, a Find's pages on every tab, the people a meeting's guests are, Within
-reach as far as it is shown, and the area boards' lists (audit 2026-11-16, issue 08: the whole
-list was answered at once, 2.65 MB and half a second on the event loop for 5,000 people)."""
+"""The Rolodex's list as the app reads it, a screen at a time."""
 
 from typing import Any
 
@@ -67,7 +64,6 @@ def test_the_list_answers_one_tabs_rows_a_page_at_a_time_with_every_tabs_count(r
 def test_the_list_reads_whom_the_user_owes_then_who_waits_then_who_went_quiet_then_the_latest(
     rpc: Rpc,
 ) -> None:
-    # The fixtures' clock reads 2026-10-09: twelve days quiet with a client is going cold.
     write(
         [
             person("a-quiet", "Ann Quiet", "relationship: client", "last_touch: 2026-09-20"),

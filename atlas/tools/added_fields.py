@@ -1,8 +1,6 @@
-"""The fields some tools' calls take beyond the tool's own: a card tool's `heading`, and in work
-the user's own words didn't start its `quiet`, unless the floor keeps its card (`card_arrival`);
-and the retry fields of a tool Auto Review checks (`request_approval`, `block_reason`).
-Added to the parameters the model is offered, and taken back off each call before its tool runs
-(`registry`)."""
+"""The fields some tools' calls take beyond the tool's own: a card tool's `heading`, and in work the
+user's own words didn't start its `quiet`, unless the floor keeps its card (`card_arrival`); and the
+retry fields of a tool Auto Review checks (`request_approval`, `block_reason`)."""
 
 from typing import Any, cast
 
@@ -48,8 +46,7 @@ def offered_parameters(name: str, schema: JsonObject, *, users_own: bool = False
 def without_quiet(tools: list[JsonObject]) -> list[JsonObject]:
     """`tools` as a run that isn't Atlas's own work is offered them: with no `quiet` that brings a
     card with no ring (`card_arrival`, which refuses it there), whether a card tool's added one or
-    PublishResultCard's and AskUserQuestion's own. Another tool's `quiet` (a routine's progress, a
-    brief's) is another field, and stays."""
+    PublishResultCard's and AskUserQuestion's own."""
     return [_without_quiet(tool) for tool in tools]
 
 
@@ -63,9 +60,8 @@ def _without_quiet(tool: JsonObject) -> JsonObject:
 
 
 def retry_of(name: str, parsed: JsonObject) -> tuple[bool, JsonObject]:
-    """Whether a checked tool's call asks for the user's approval after a block, and the
-    arguments the tool itself takes, without the retry fields. The block reason it repeats is
-    never read: the card shows the reason the reviewer gave."""
+    """Whether a checked tool's call asks for the user's approval after a block, and the arguments
+    the tool itself takes, without the retry fields."""
     if not reviewed(name):
         return False, parsed
     own = {

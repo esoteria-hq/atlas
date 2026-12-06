@@ -1,10 +1,4 @@
-"""The ground of a page's suggestions, read from the engine's own store and files: who the user is,
-their day, the page's subject (looked up by its id, never parsed from the page's lines;
-`api.page_subjects`), what was asked there, the suggestions the user picked lately and those they
-ignored there (.scratch/personal-suggestions/spec.md, decision 3). On a page with a subject the
-day holds only what touches it; a list page gets the whole day. Pure reads: no model, no network.
-Each part is read no larger than its count in `atlas.page_ground.CAPS`; the text the model reads
-is `atlas.page_ground.render`'s."""
+"""The ground of a page's suggestions, read from the engine's own store and files."""
 
 import re
 import sqlite3
@@ -28,16 +22,12 @@ from atlas.store.chat_list import list_chat_sessions
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 from atlas.store.users_name import users_name
 
-# A memory block's ruled lines frame it in the chat's prompt and say nothing.
 _RULE = "═"
-# A field of the memory file's template the user hasn't filled: "- **Name:**".
 _EMPTY_FIELD = re.compile(r"- \*\*[^*]+:\*\*")
 
 
 def ground_of(database: sqlite3.Connection, page: SuggestedPage, *, now: datetime) -> PageGround:
     """The page's whole ground, as of `now`."""
-    # One open Rolodex index for the whole ground: each read opened it alone (a lock, a git read
-    # and a commit), eleven times on a seeded meeting's page, most of its 45 ms.
     with rolodex_pages.one_read():
         reads = reads_of(database, now, config.rep_timezone() or UTC)
         subject, touch = subject_and_touch(reads, page.subject, page.lines)
@@ -101,10 +91,6 @@ def history_ground(
 
 
 def _day(reads: Reads, touch: Touch | None) -> DayGround:
-    """The day as of `reads.now`; with a `touch`, only what touches the page's subject and isn't
-    in its ground already. What waits on the user for the subject is in the subject's ground, as
-    prepared, so the day carries none. A card is on Needs you only when Needs you shows it; a
-    chat's waits in that chat (`Reads.where`)."""
     local = reads.now.astimezone(reads.zone)
     ends = datetime.combine(local.date() + timedelta(days=1), time(), reads.zone)
     coming = sorted(
@@ -158,7 +144,6 @@ def _day(reads: Reads, touch: Touch | None) -> DayGround:
 
 
 def _most(part: str, values: Iterable[str]) -> tuple[str, ...]:
-    """The first of `values` with words, as many as the part sends."""
     kept: list[str] = []
     for value in values:
         if len(kept) == CAPS[part].count:
@@ -169,10 +154,6 @@ def _most(part: str, values: Iterable[str]) -> tuple[str, ...]:
 
 
 def _memory_lines() -> list[str]:
-    """The memory blocks' lines that say something of the user, USER.md's first, each its words
-    alone: the blocks as the chat's prompt shows them, without what frames them there (their
-    rules, headers and the background note), the files' template (headings, guidance, fields left
-    empty), or when and where each line was learned."""
     blocks = memory_snapshot().blocks
     return [
         line_words(line)
@@ -191,7 +172,6 @@ def _framing(line: str, target: Target) -> bool:
 
 
 def _skills() -> list[str]:
-    """The user's own enabled skills' names: Atlas's bundled ones say nothing of the user."""
     return [
         s.name for s in catalog.catalog() if s.enabled and not s.problem and s.origin != "bundled"
     ]

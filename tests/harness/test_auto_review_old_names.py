@@ -35,6 +35,7 @@ def database() -> Iterator[Any]:
     [
         ("Task", "Always allow subagent_spawn", ["subagent_spawn", "subagent_start"]),
         ("RunComputerCommand", "Always allow RunMacCommand", ["RunMacCommand", "mac_shell"]),
+        ("ClickInComputerApp", "Always allow ClickInMacApp", ["ClickInMacApp", "mac_app_click"]),
     ],
 )
 async def test_a_rule_saved_against_a_tools_old_name_is_matched_by_the_tool_renamed(
@@ -54,7 +55,6 @@ async def test_a_rule_saved_against_a_tools_old_name_is_matched_by_the_tool_rena
     [body] = fake_openai.side_requests
     proposed = section(body, "proposed_tool_call")
     assert proposed["tool"] == tool
-    # The reviewer reads the rule's old name as this tool's.
     assert proposed["tool_formerly_named"] == formerly
     policy = section(body, "trusted_auto_run_policy")["project_permissions"]["auto_run"]
     assert policy["allow_instructions"] == [rule]

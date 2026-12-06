@@ -9,7 +9,7 @@ way its kind of sender builds mail, to read through `Mail.from_raw` (the Gmail f
   stylesheet, an open pixel.
 - outlook-reply-logo-disclaimer: Outlook. MsoNormal HTML, a `From: … Subject:` quoted reply, a
   signature logo shown by `cid:` (image001.png, inline), a legal footer, one real PDF.
-- gmail-thread-1 … 6: a Gmail back-and-forth between Priya Shah and the rep (who sent 2 and 4),
+- gmail-thread-1 … 6: a Gmail back-and-forth between Priya Shah and the user (who sent 2 and 4),
   each quoting the whole history (`gmail_quote` blockquotes, "On … wrote:" in plain), Priya's
   Gmail signature.
 - iphone-reply: iPhone. Plain text only, "Sent from my iPhone", `> ` quotes, a long link wrapped

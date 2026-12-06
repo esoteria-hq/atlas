@@ -1,7 +1,5 @@
 """The first time a request has Atlas use an app on the user's Mac, a chat card asks first ("Let
-Atlas use Notes on your Mac?"): the call waits on it, Allow lets the app be used for the rest of the
-request, Always allow for good (listed in Settings, where it can be removed), and Don't allow
-refuses it; Auto Review still checks each change (.scratch/card-parity/issues/13)."""
+Atlas use Notes on your Mac?")."""
 
 import json
 import time
@@ -132,7 +130,6 @@ def _lists_notes(mac: FakeMac) -> None:
 
 
 def _asks_for_notes(fake_openai: FakeOpenAI, *after: ToolCall | str) -> None:
-    """A chat whose Subagent lists the apps, reads Notes' window, and then does `after`."""
     fake_openai.reply(_start("In Notes, open the Acme call note."), when=_parent)
     fake_openai.reply("On it.", when=_parent)
     fake_openai.reply(ToolCall("mac_app_list", {}, call_id="list"), when=_child)
@@ -179,10 +176,9 @@ def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_s
     assert (read["method"], clicked["method"]) == ("apps.state", "apps.click")
     assert _output(fake_openai, "state")["approval_id"] == card["id"]
     assert _card_now(card["id"]).status == "sent"
-    # Allowed, the app's click was still reviewed: the grant isn't a review.
     assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
         "Task",
-        "ClickInMacApp",
+        "ClickInComputerApp",
     ]
     assert _asked_in(session) == 1
 
@@ -214,13 +210,12 @@ def test_always_allow_keeps_the_app_allowed_listed_in_settings_until_the_user_re
         ]
         assert _card_now(card["id"]).outcome == {
             "said": "The user allowed Atlas to use Notes on their computer from now on. Nothing"
-            " has run yet: make the exact same ReadMacAppState call again now, with the same"
+            " has run yet: make the exact same ReadComputerAppState call again now, with the same"
             " arguments."
             " Auto Review still checks each change.",
             "always": True,
         }
 
-        # Another request uses Notes at once.
         _asks_for_notes(fake_openai, "Status: done\nRead it.")
         second = rpc.call("session.create")["session_id"]
         rpc.submit(second, "Read my Acme call note in Notes again")
@@ -278,7 +273,7 @@ def test_a_pid_no_app_call_named_is_refused_before_anything_is_asked(
         rpc.submit(session, "Open my Acme call note in Notes")
         _settled(rpc)
 
-    assert "ListMacApps or FindMacApp first" in _output(fake_openai, "state")["error"]
+    assert "ListComputerApps or FindComputerApp first" in _output(fake_openai, "state")["error"]
     assert _asked_in(session) == 0
 
 
@@ -325,8 +320,8 @@ def test_on_a_windows_pc_the_card_asks_about_the_pc_and_the_run_hears_its_comput
     notepad = {**NOTES, "name": "Notepad", "pid": 4380, "bundle_id": "Notepad.exe"}
     fake_openai.reply(_start("In Notepad, type a line."), when=_parent)
     fake_openai.reply("On it.", when=_parent)
-    fake_openai.reply(ToolCall("ListMacApps", {}, call_id="list"), when=_child)
-    fake_openai.reply(ToolCall("ReadMacAppState", {"pid": 4380}, call_id="state"), when=_child)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 4380}, call_id="state"), when=_child)
     fake_openai.reply("Status: blocked\nWaiting for the user.", when=_child)
     fake_openai.fallback_reply("Waiting for you.", when=_parent)
     session = rpc.call("session.create")["session_id"]

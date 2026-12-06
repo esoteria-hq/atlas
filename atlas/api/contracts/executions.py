@@ -14,6 +14,7 @@ from atlas.api.contracts.secure_forms import SecureForm
 from atlas.api.contracts.stored_sessions import HistoryMessage
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import ProductivityCategory, Worth, WorthEstimate
+from atlas.work_areas import WorkArea
 
 
 class ExecutionAnswer(BaseModel):
@@ -26,9 +27,9 @@ class ExecutionAnswer(BaseModel):
     files: list[MessageFileView] = Field(default_factory=list[MessageFileView])
 
 
-# What started the work: the rep's routine, something in their apps, a connection's review, an
+# What started the work: the user's routine, something in their apps, a connection's review, an
 # Open item's check run, something Atlas follows with no run of its own (an offer, a promise, a
-# job), or the rep's ask.
+# job), or the user's ask (`rep`).
 type ExecutionOriginKind = Literal["routine", "event", "connection", "check", "follow", "rep"]
 
 
@@ -38,13 +39,14 @@ class ExecutionOrigin(BaseModel):
     id: str
 
 
-# Connect opens `stuck_connector` on the Connectors page, and once the rep connects it the work
-# carries on by itself; Take over hands the rep the cloud computer (screen.take_over on the card's
+# Connect opens `stuck_connector` on the Connectors page, and once the user connects it the work
+# carries on by itself; Take over hands the user the cloud computer (screen.take_over on the card's
 # session), and Hand back with continue_session carries the work on; Try again is task.continue
 # on the card. Stop is task.stop.
 type StuckFix = Literal["connect", "take_over", "try_again"]
 # An open Open item's tracking (its `monitoring`).
 type OpenItemTracking = Literal["active", "paused", "stopped"]
+type CardUrgency = Literal["now", "today", "whenever"]
 
 
 class ExecutionCard(BaseModel):
@@ -54,11 +56,12 @@ class ExecutionCard(BaseModel):
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
+    # The work area of the chat its work runs in; null for none.
+    area: WorkArea | None = None
     needs_you: bool = False
-    # How soon a card that needs the user does (.scratch/proactivity/spec.md): now (its item's
-    # deadline within hours, or a stated urgent reason), today, or whenever; null when it needs
-    # nothing.
-    urgency: Literal["now", "today", "whenever"] | None = None
+    # How soon a card that needs the user does: now (its item's deadline within hours, or a stated
+    # urgent reason), today, or whenever; null when it needs nothing.
+    urgency: CardUrgency | None = None
     # When the card leaves Needs you if the user does nothing, only when the time is real (its
     # work's own moment or its Open item's deadline, `CardEnd`); null when it needs nothing.
     ends: CardEnd | None = None
@@ -72,7 +75,7 @@ class ExecutionCard(BaseModel):
     # (trail.dismiss_reason), and Stop bringing these is offered. False for a chat's work, a routine
     # the user made, and work they asked for.
     own_work: bool = False
-    # Why the work can't go on, in Atlas's words, while it is stuck (it then needs the rep), and
+    # Why the work can't go on, in Atlas's words, while it is stuck (it then needs the user), and
     # the one fix the engine can carry out, which every stuck card has; both null while it isn't.
     stuck_reason: str | None = None
     stuck_fix: StuckFix | None = None
@@ -86,8 +89,6 @@ class ExecutionCard(BaseModel):
     # when the engine raised it, whose `communication` may be an earlier result.
     stuck_by_atlas: bool = False
     about: CardAbout = Field(default_factory=CardAbout)
-    # The change to its own routine the work proposed (Apply on its stuck card says yes to it);
-    # null when it proposed none.
     # The open deal the work reaches, worked out by the engine from the Rolodex: an approval card
     # it prepared reaches it, or someone on its app item is on it; null when it reaches none.
     worth: Worth | None = None
@@ -106,29 +107,29 @@ class ExecutionCard(BaseModel):
     category_reason: str = ""
     evidence: list[str] = Field(default_factory=list[str], max_length=16)
     # What happened, in Atlas's words: what changed and what it did or prepared; null while the
-    # work has told the rep nothing.
+    # work has told the user nothing.
     communication: str | None = None
-    # What Atlas suggests the rep do next, on a result card's Your move line under what happened;
-    # '' when there is nothing. Never a wait: what waits on the rep is a card of its own.
+    # What Atlas suggests the user do next, on a result card's Your move line under what happened;
+    # '' when there is nothing. Never a wait: what waits on the user is a card of its own.
     your_move: str = ""
     # The published files the communication links, all this card's own work.
     prepared_files: list[str] = Field(default_factory=list[str], max_length=8)
     # Every action card this card's own work prepared (its occurrence, follow-ups and helpers),
-    # oldest first, exactly as Approvals has it: same id, payload and state. The rep reviews,
+    # oldest first, exactly as Approvals has it: same id, payload and state. The user reviews,
     # edits and decides each one here, and the work that prepared it carries on.
     reviews: list[ApprovalCard] = Field(default_factory=list[ApprovalCard])
     # Every Secure Form this card's own work asked for, oldest first: one still waiting is filled,
     # dismissed or done on the screen here, and the work that asked carries on.
     secure_forms: list[SecureForm] = Field(default_factory=list[SecureForm])
-    # Set aside by the rep's Not now until this moment (the next 8am in their time zone), when it
+    # Set aside by the user's Not now until this moment (the next 8am in their time zone), when it
     # comes back as it was (sooner, and told, when its work needs them afresh); null while it
     # isn't.
     set_aside_until: float | None = None
-    # Removed for good by the rep's Dismiss, or withdrawn by Atlas; What Atlas did can bring it
+    # Removed for good by the user's Dismiss, or withdrawn by Atlas; What Atlas did can bring it
     # back (trail.bring_back).
     dismissed: bool = False
     # Why Atlas withdrew the card itself, in Atlas's words (its ask was already done or no
-    # longer applied); null when the rep dismissed it or it isn't dismissed.
+    # longer applied); null when the user dismissed it or it isn't dismissed.
     withdrawn_reason: str | None = None
     # The card's heading: Atlas's for its result, else its question's, else the routine's name.
     title: str
@@ -169,9 +170,9 @@ type ExecutionFollowups = Literal["all", "live"]
 class ExecutionListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Only the cards the rep set aside with Not now, for Approvals' Set aside list.
+    # Only the cards the user set aside with Not now, for Approvals' Set aside list.
     set_aside: bool = False
-    # A desktop that doesn't ask, as 0.1.4 doesn't, draws the whole discussion from the list.
+    # A desktop that doesn't ask draws the whole discussion from the list.
     discussion: ExecutionDiscussion = "all"
     # A desktop that doesn't ask lists every follow-up.
     followups: ExecutionFollowups = "all"
@@ -202,7 +203,7 @@ class ExecutionAskResult(BaseModel):
     session_id: str
 
 
-# The rep's word on a card's attention: Not now sets it aside until 8am the next morning in their
+# The user's word on a card's attention: Not now sets it aside until 8am the next morning in their
 # time zone (the engine works it out), Dismiss removes it for good.
 # Not now hides the card while work goes on; Dismiss takes it off; Pause and Stop tracking stop its
 # Open item's checks until the user resumes it, which Resume does (its check runs now); Stop
@@ -219,7 +220,7 @@ type CardAttentionAction = Literal[
 
 
 class ExecutionAttentionParams(Keyed, ExecutionParams):
-    """The rep's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
+    """The user's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
     Dismiss takes the approval cards its work prepared with it, and on a card that is stuck or
     whose work waits for an answer it is their Stop of that work too."""
 

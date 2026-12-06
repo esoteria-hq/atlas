@@ -25,7 +25,6 @@ import { askWhy } from "../../store/dismiss-reasons";
 import { ReasonPlaceContext } from "./DismissReasons";
 import { useCardRequest } from "./use-card-request";
 
-// What a toast says once Pause, Stop, Resume or Stop bringing these took.
 const TRACKED = {
   pause_tracking: "Paused. Atlas stops checking on this until you resume it.",
   stop_tracking: "Stopped. Atlas won't follow this or ask about it again until you resume it.",
@@ -35,8 +34,6 @@ const TRACKED = {
 
 const NOT_KEPT_RULE = "Atlas couldn't keep that rule. Nothing changed.";
 
-/** Stop bringing these behind More on an approval card Atlas's own work proposed: the rule names
- * that work's card. None on any other card, a chat's above all. */
 export function useStopBringingMore(card: ApprovalCard): MoreItem[] {
   const engine = useEngine();
   const [busy, setBusy] = useState(false);
@@ -53,18 +50,14 @@ export function useStopBringingMore(card: ApprovalCard): MoreItem[] {
   return [{ label: STOP_BRINGING, run: () => void run(), disabled: busy }];
 }
 
-/** The menu's and the reasons' word for it. */
 export const STOP_BRINGING = "Stop bringing these";
 
-/** An ask of the work's own Not now off a chat (a did-it-go-through card, a Secure Form): it sets
- * the work aside until the morning; why it didn't, in `problem`. */
 export interface WorkNotNow {
   press: () => void;
   busy: boolean;
   problem: string | null;
 }
 
-/** The card's Not now and Dismiss; none for a card no work of Atlas's owns (`work` null). */
 export function useCardAttention(work: ExecutionCard | null) {
   const engine = useEngine();
   const nav = useNavigator();
@@ -94,7 +87,6 @@ export function useCardAttention(work: ExecutionCard | null) {
       if (!accepted) throw new Error(notTaken);
       if (action === "dismiss" && place && work.own_work)
         askWhy({ card: "atlas", ids: [work.id], heading: work.title, place });
-      // Set aside or dismissed: Home's kept copy of today's Findings lets it go (R116).
       letGo(work.id);
       const current = nav.$nav.get();
       if (current.section === "approvals" && current.id === work.id) nav.replace("approvals");
@@ -127,7 +119,6 @@ export function useCardAttention(work: ExecutionCard | null) {
     pause: () => void track("pause_tracking"),
     stop: () => void track("stop_tracking"),
     resume: () => void track("resume_tracking"),
-    /** Offered only on a card of Atlas's own work (`work.own_work`). */
     stopBringing: () => void track("stop_bringing"),
     notNow: () => void change("not_now"),
     dismiss: () => void change("dismiss"),

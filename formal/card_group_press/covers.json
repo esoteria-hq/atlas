@@ -1,20 +1,20 @@
 {
-  "sync": "8b298d7baa1f35e46580cce5d020aaf81ecdb13d",
+  "sync": "99fe4e38225b2a8e4827e0488138bc49674f4ebc",
   "skill": "formal-card-group-press",
   "covers": {
     "atlas/api/group_presses.py": {
-      "*": "17881eeab80b860b"
+      "*": "14ccdd4a4b8a1f55"
     },
     "atlas/api/card_decisions.py": {
       "decide_all": "5dd2fe19a65c59f6"
     },
     "atlas/api/approval_cards.py": {
-      "ApprovalDesk.decide": "648843b317df916c",
-      "ApprovalDesk.dismiss": "d7ed244d57efde2e",
-      "ApprovalDesk._try_again": "f0755d444d7a15a4",
-      "ApprovalDesk._execute": "7e1802cb45bbd6bc",
-      "ApprovalDesk._ended_quietly": "51e82faa80c90f85",
-      "ApprovalDesk._written": "1ff06d96409d5b2f"
+      "ApprovalDesk.decide": "f36bff7af8dbf4de",
+      "ApprovalDesk.dismiss": "46c7d5daf9dcf76a",
+      "ApprovalDesk._try_again": "4d414ae1b46d38a0",
+      "ApprovalDesk._execute": "2ccc88961df7e60b",
+      "ApprovalDesk._ended_quietly": "5c47fb32295c01b6",
+      "ApprovalDesk._written": "3dd1999c6e4cdb59"
     }
   }
 }

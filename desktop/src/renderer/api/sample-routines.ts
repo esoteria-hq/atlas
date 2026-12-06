@@ -1,7 +1,4 @@
-// Sample routines for development (see sample.ts): two of the rep's own (the Monday market read,
-// and a Friday look at deals gone cold, switched off), Atlas's built-in routines with this week's
-// runs, and one suggestion. Changes last until the window reloads; dated from the moment they're
-// read.
+// Sample routines for development (see sample.ts); changes last until the window reloads.
 import type { Routine, RoutineToSave, RoutineReading, RoutineSuggestion } from "./routines";
 import { on, sinceLast, untilNext } from "./sample-dates";
 import { sleep } from "../lib/timers";
@@ -25,8 +22,6 @@ let routines: Routine[] = [
     next: on(untilNext(1), 7),
     runs: [{ at: on(sinceLast(1), 7, 2), status: "ran", said: "Wrote the market page" }],
   }),
-  // The two the rest of the sample names: the pipeline check's report and the team's Friday
-  // numbers (What Atlas did shows both).
   routine({
     id: "own-pipeline",
     name: "Pipeline check",
@@ -69,7 +64,6 @@ let routines: Routine[] = [
     does: "Sorts the new mail and drafts every reply worth sending.",
     cadence: "every 10 min, 6 am to 10 pm",
     worth: [{ usd: 6_400, book: "save", basis: "two late-fee disputes answered on time" }],
-    // Every ten minutes inside its window: ten minutes from now by day, 6 am tomorrow by night.
     next:
       new Date().getHours() >= 6 && new Date().getHours() < 22
         ? new Date(Date.now() + 10 * 60_000).toISOString()
@@ -107,6 +101,7 @@ let routines: Routine[] = [
 let suggestions: RoutineSuggestion[] = [
   {
     id: "s-pipeline",
+    area: "sales",
     name: "Friday pipeline recap",
     what: "recap the week's pipeline changes: new deals, moved stages and anything slipping",
     cadence: "every Friday at 5 pm",
@@ -114,7 +109,6 @@ let suggestions: RoutineSuggestion[] = [
   },
 ];
 
-// The sample world's routines each reach deals of their own, so their figures add up to the total.
 export const sampleRoutines = async () => ({
   routines,
   worth: routines.flatMap((r) => r.worth ?? []),
@@ -143,7 +137,6 @@ export const sampleRunRoutine = async () => "started" as const;
 export async function sampleReadRoutine(sentence: string): Promise<RoutineReading> {
   await sleep(600);
   const when = /^every (\w+day) at (\d{1,2})\s*(am|pm)?/i.exec(sentence);
-  // "at 7 am" stays morning; a bare hour reads as working hours (8 to 11 am, else pm).
   const hour = when ? Number(when[2]) : 0;
   const pm = when ? (when[3] ? when[3].toLowerCase() === "pm" : hour < 8 || hour === 12) : false;
   const h24 = pm && hour !== 12 ? hour + 12 : !pm && hour === 12 ? 0 : hour;

@@ -1,8 +1,4 @@
-"""Heard, not yet kept over /ws: a Wake-up an email started leaves USER.md as it was and lists
-what it saved under Heard, not yet kept, quoting the sender's own words from the email the run
-read (never Atlas's notice of the change) and attributed to the email's sender; Keep puts it into
-its file with that evidence and Dismiss takes it off the list, each in the memory log
-(docs/adr/2026-10-30-who-may-change-memory.md)."""
+"""Heard, not yet kept over /ws (docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import json
 from datetime import UTC
@@ -46,11 +42,8 @@ def dana_says_im_promoted(
     sender: str = "Dana <dana@globex.com>",
     first: ToolCall | None = None,
 ) -> list[dict[str, Any]]:
-    """Dana's email wakes Atlas, whose run (after the call `first`, when given) saves what she
-    says about the user resting on `words`; what the save answered."""
     watching_gmail(rpc, browser, google, model)
     write_entries(home, "USER.md", "Account executive at Acme")
-    # Scripted before the email lands: Atlas may read it before Gmail's notice comes.
     save = {"action": "write", "section": "Notes", "fact": PROMOTED}
     for call in [first] if first else []:
         model.reply(call)
@@ -79,14 +72,12 @@ def heard_from_dana(
     clock: MovableClock,
     home: Path,
 ) -> dict[str, Any]:
-    """The heard line What Atlas knows lists once Dana's email woke Atlas."""
     dana_says_im_promoted(rpc, browser, google, model, clock, home)
     [heard] = until(lambda: rpc.call("memory.files")["learned"]["heard"])
     return heard
 
 
 def answers(model: FakeOpenAI, tool: str) -> list[dict[str, Any]]:
-    """What each call of `tool` answered, in order."""
     calls: set[str] = set()
     answered: dict[str, dict[str, Any]] = {}
     for body in model.requests:
@@ -115,7 +106,6 @@ def test_an_email_woken_run_leaves_user_md_as_it_was_and_lists_what_it_heard(
         "email",
         DANA,
     )
-    # Its source is the message the Wake-up began with.
     (learned,) = [one for one in daily.newest_first() if one.id == heard["key"]]
     with connect() as database:
         (session_id, message_id) = database.execute(
@@ -123,9 +113,7 @@ def test_an_email_woken_run_leaves_user_md_as_it_was_and_lists_what_it_heard(
             " ON o.task_id=t.id WHERE o.source='mail.changed'"
         ).fetchone()
     assert (learned.said.session_id, learned.said.message_id) == (session_id, str(message_id))
-    # Its words are Dana's, from the email the run read: never Atlas's notice of the change.
     assert heard["said"] == learned.said.words == DANAS_WORDS
-    # Nothing heard is Recently learned, nor is it in the next prompt.
     assert rpc.call("memory.files")["learned"]["lines"] == []
     fake_openai.reply("Hello")
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
@@ -153,7 +141,7 @@ def test_keep_puts_the_heard_line_in_its_file_still_attributed_to_who_said_it(
     assert (line["text"], line["file"], line["source"]) == (
         PROMOTED,
         "about",
-        {"kind": "kept", "title": None, "to": None, "channel": None},
+        {"kind": "kept", "title": None, "to": None, "channel": None, "computer": None},
     )
     assert line["said"] == DANAS_WORDS
     [change] = [c for c in log.read() or [] if c.learning == heard["key"]]
@@ -163,7 +151,6 @@ def test_keep_puts_the_heard_line_in_its_file_still_attributed_to_who_said_it(
         PROMOTED,
         "kept",
     )
-    # The prompt says who said it.
     fake_openai.reply("Hello")
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
     sent = json.dumps(fake_openai.requests[-1], ensure_ascii=False)
@@ -178,7 +165,6 @@ def test_words_the_run_read_elsewhere_are_never_put_in_the_senders_mouth(
     clock: MovableClock,
     isolated_home: Path,
 ) -> None:
-    # The user's own words from an earlier chat, which RecallMemory hands the run Dana's email woke.
     users_words = "I was promoted to VP of Sales last week"
     earlier = Said("chat", users_words, "1", "s-0", clock().astimezone(UTC))
     daily.append([daily.learned("Was promoted last week.", "user", "notes", earlier)])
@@ -249,7 +235,6 @@ def test_dismiss_takes_the_heard_line_off_the_list_and_memory_stays_as_it_was(
     assert entries_on_disk(isolated_home, "USER.md") == ["Account executive at Acme"]
     [change] = [c for c in log.read() or [] if c.learning == heard["key"]]
     assert (change.op, change.text, change.source) == ("dismiss", PROMOTED, "dismissed")
-    # Decided once: a Keep after it changes nothing.
     with pytest.raises(RpcError) as refused:
         rpc.call("memory.keep_heard", {"key": heard["key"]})
     assert refused.value.message == "changed"
@@ -276,8 +261,6 @@ def test_a_save_not_resting_on_words_the_run_read_from_the_sender_waits_nowhere(
     isolated_home: Path,
     words: str | None,
 ) -> None:
-    """The quote is the sender's own words from what the run read; a save giving none, words
-    the email doesn't hold, or Atlas's own notice of the change is refused, saying why."""
     [answered] = dana_says_im_promoted(
         rpc, browser, fake_google, fake_openai, clock, isolated_home, words=words
     )

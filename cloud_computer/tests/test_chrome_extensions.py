@@ -19,7 +19,7 @@ def test_each_unpacked_extension_is_found(tmp_path: Path) -> None:
     for name in ("ublock-origin-lite", "bitwarden"):
         (tmp_path / name).mkdir()
         (tmp_path / name / "manifest.json").write_text(json.dumps({"manifest_version": 3}))
-    (tmp_path / ".half-fetched").mkdir()  # an unfinished fetch has no manifest yet
+    (tmp_path / ".half-fetched").mkdir()
 
     assert extension_folders(tmp_path) == [tmp_path / "bitwarden", tmp_path / "ublock-origin-lite"]
     assert extension_folders(tmp_path / "missing") == []

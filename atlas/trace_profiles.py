@@ -1,6 +1,6 @@
-"""The profiles an Admin's `atlas trace` reads: this one, one rep's or every rep's on the server,
-each opened read-only where it lies. Test-set Reruns alone record experiment lifecycle metadata
-in the source profile so its worker can delete those copies."""
+"""The profiles an Admin's `atlas trace` reads: this one, one user's or every user's on the server,
+each opened read-only where it lies. Test-set Reruns alone record experiment lifecycle metadata in
+the source profile so its worker can delete those copies."""
 
 import os
 import re
@@ -32,7 +32,7 @@ def named(profile: Profile, line: str) -> str:
 
 
 class NoProfile(Exception):
-    """The rep named has no profile under the root."""
+    """The user named has no profile under the root."""
 
 
 @contextmanager
@@ -40,8 +40,8 @@ def opened(
     *, rep: str | None, every: bool, root: Path, writable: bool = False
 ) -> Generator[list[Profile]]:
     """With `every`, each profile under `root` (`root/<name>/.atlas/atlas.db`), by name; with
-    `rep`, that one; otherwise this profile. `writable` is only for test-set lifecycle metadata.
-    Raises NoProfile for a rep with no database."""
+    `rep` (allow-word: rep), that user's; otherwise this profile. `writable` is only for test-set
+    lifecycle metadata. Raises NoProfile for a user with no database."""
     if not every and rep is None:
         own = db.connect()
         try:
@@ -49,12 +49,14 @@ def opened(
         finally:
             own.close()
         return
-    paths = sorted(root.glob("*/.atlas/atlas.db")) if every else [_database(root, rep or "")]
+    databases = (
+        _every_database(root) if every else [_database(root, rep or "")]  # allow-word: rep
+    )
     found = [
         Profile(
             path.parent.parent.name, _read_write(path) if writable else _read_only(path), other=True
         )
-        for path in paths
+        for path in databases
     ]
     try:
         yield found
@@ -66,7 +68,7 @@ def opened(
 @contextmanager
 def one(name: str, *, root: Path, writable: bool = False) -> Generator[sqlite3.Connection]:
     """The database of the profile `name`: this one when it is this profile's name, else the
-    rep's under `root`, read-only unless `writable` records experiment lifecycle metadata.
+    user's under `root`, read-only unless `writable` records experiment lifecycle metadata.
     Raises NoProfile."""
     own = name == config.profile_name()
     if writable and not own:
@@ -80,9 +82,10 @@ def one(name: str, *, root: Path, writable: bool = False) -> Generator[sqlite3.C
         yield found[0].database
 
 
-def langfuse(rep: str | None, *, root: Path) -> LangfuseSettings | None:
-    """Where Traces go: the Langfuse this profile's config.yaml names, or the rep's."""
-    return langfuse_settings(root / rep / ".atlas" / "config.yaml" if rep else None)
+def langfuse(name: str | None, *, root: Path) -> LangfuseSettings | None:
+    """Where Traces go: the Langfuse this profile's config.yaml names, or profile `name`'s."""
+    theirs = paths.config_file(paths.profile_atlas_home(name, root)) if name else None
+    return langfuse_settings(theirs)
 
 
 def server_keys(keys: Path = paths.SERVER_KEYS) -> None:
@@ -112,10 +115,18 @@ def since(text: str, *, now: datetime) -> float:
     return (written if written.tzinfo else written.replace(tzinfo=UTC)).timestamp()
 
 
-def _database(root: Path, rep: str) -> Path:
-    path = root / rep / ".atlas" / "atlas.db"
-    if not PROFILE_NAME.fullmatch(rep) or not path.is_file():
-        raise NoProfile(rep)
+def _every_database(root: Path) -> list[Path]:
+    """Each profile's atlas.db under `root`, in the order of the profiles' names."""
+    if not root.is_dir():
+        return []
+    homes = (paths.profile_atlas_home(folder.name, root) for folder in sorted(root.iterdir()))
+    return [path for home in homes if (path := paths.database(home)).is_file()]
+
+
+def _database(root: Path, name: str) -> Path:
+    path = paths.database(paths.profile_atlas_home(name, root))
+    if not PROFILE_NAME.fullmatch(name) or not path.is_file():
+        raise NoProfile(name)
     return path
 
 

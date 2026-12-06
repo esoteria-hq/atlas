@@ -1,8 +1,4 @@
-// The time card in the sheet (FIX-SPEC-PILL P48): in the questions' place, a lead line and three or
-// four times best first, each with a dot (filled when everyone is free, hollow with a conflict),
-// the time in the user's zone, the other side's when it differs, and the reason in words. Choosing
-// one shows Offer by email (quiet) and Book last as the main key; either answers the question, so
-// the engine decides what acts (no path of the capsule's own). Without the field: words and chips.
+// The time card in the sheet.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";

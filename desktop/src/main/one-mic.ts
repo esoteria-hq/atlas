@@ -1,7 +1,5 @@
 // The one microphone and capsule Dictate and Compose share: a Compose press takes them from a
-// Dictate take; a Dictate press while Compose listens is not heard (its gesture forgets it, so
-// the next press is a press of its own), and one while Compose works or shows something closes it,
-// so nothing of Compose's is left where Tab could type it unseen.
+// Dictate take, and a Dictate press closes what Compose shows, so Tab can't type it unseen.
 import type { GestureAction, KeyGesture } from "./hotkeys";
 
 interface Takes {
@@ -38,7 +36,6 @@ export function dictateHears(
   };
 }
 
-/** What the Compose key's gesture does with each action. */
 export function composeHears(
   compose: Takes,
   dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering">,

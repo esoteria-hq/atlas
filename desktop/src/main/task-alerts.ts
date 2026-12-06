@@ -1,6 +1,5 @@
-// Notifications on this Device: each says what its card needs and the card's heading, is shown once
-// (its delivery identity persisted first) and opens that card when clicked. While Atlas's window is
-// in front none shows, and the window's own toast says it instead (HIG notifications).
+// Notifications on this Device: each shown once (its delivery identity persisted first) and opening
+// its card when clicked; none while Atlas's window is in front.
 import type { NotificationTarget, TaskNotification } from "../contract/generated";
 import { Notification } from "electron";
 import { randomUUID } from "node:crypto";
@@ -14,7 +13,6 @@ import { alertsEdge } from "../preload/edges/alerts";
 import { answer } from "./answer";
 
 const IDENTIFIER = /^[a-zA-Z0-9_-]{1,128}$/;
-// The most of a heading a notification shows; the card has all of it.
 const HEADING_CHARS = 240;
 
 /** Read and written only once a notification or this Device's id is first asked for, never at
@@ -23,7 +21,7 @@ export function taskAlerts(
   folder: string,
   openCard: (target: NotificationTarget) => void,
   inFront: () => boolean = () => false,
-  /** An everyday card's own yes and Not now, as the notification's keys (ESO-101 D3). */
+  /** An everyday card's own yes and Not now, as the notification's keys. */
   keysFor: (cardId: string | null | undefined) => NeedsKeys = () => ({
     title: null,
     words: [],
@@ -93,7 +91,6 @@ export function taskAlerts(
     },
   };
 
-  /** Shows the notice, once. */
   function post(notice: TaskNotification, target: NotificationTarget): boolean {
     const state = load();
     if (state.shown.includes(notice.id)) return true;

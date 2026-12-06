@@ -1,5 +1,4 @@
-// Builder C, A-R19 (audit/FIX-SPEC-AREAS.md): the orb sits on the greeting's line, 48 px, or 36
-// under 600 px of window height, the pair centred; above the greeting only on first run, at 72.
+// The orb sits on the greeting's line, 48 px, or 36 under 600 px of window height.
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -30,7 +29,6 @@ it("the orb and the greeting share one centred row, the orb 48 px", async () => 
   const orb = row?.querySelector("canvas");
   expect(orb?.style.width).toBe("48px");
   expect(orb?.style.height).toBe("48px");
-  // The orb is to the greeting's left.
   expect(row?.firstElementChild).toBe(orb);
 });
 

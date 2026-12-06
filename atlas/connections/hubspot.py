@@ -1,7 +1,5 @@
-"""HubSpot's clients: reading the rep's HubSpot into the Rolodex (`crm_reading`, its contacts
-searched by words for a live lookup too), changing a deal or contact the rep approved a change to
-(`crm_changing`), and none of the kinds email, calendars, files, people and Slack go through.
-Every request keeps within HubSpot's limits (`hubspot.LIMITS`) before it goes (`_paced`)."""
+"""HubSpot's clients: reading the user's HubSpot into the Rolodex, and changing a deal or contact
+the user approved a change to."""
 
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, tzinfo
@@ -119,8 +117,6 @@ class _HubSpotReading:
 async def _records(
     line: Line, object: CrmObject, found: list[dict[str, Any]], *, rep: str
 ) -> list[CrmRecord]:
-    """HubSpot's records of `object` as every CRM's are read, with the records each is
-    associated with (and, for deals, the pipelines' stages) read beside them."""
     http, ids = line.http, [str(result.get("id")) for result in found]
     associated: Associated = {}
     for to in hubspot_records.ASSOCIATED[object.name] if ids else ():
@@ -196,7 +192,6 @@ class _HubSpotChanging:
 
 
 async def _account_zone(line: Line) -> tzinfo:
-    """The account's time zone; UTC when Atlas's sign-in may not read the account's details."""
     http = line.http
     try:
         return await _paced(line, "read", lambda token: hubspot.time_zone(http, token))
@@ -207,8 +202,6 @@ async def _account_zone(line: Line) -> tzinfo:
 
 
 async def _paced[T](line: Line, kind: str, request: Callable[[str], Awaitable[T]]) -> T:
-    """`request` made with a fresh token, once a request of `kind` keeps within HubSpot's
-    limits."""
     await line.keep_within(hubspot.LIMITS, kind)
     return await line.call(request)
 

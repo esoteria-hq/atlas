@@ -1,6 +1,5 @@
-"""The usage table once it takes your voice, the LLM wiki's reading and the Rolodex's: the calls
-recorded before the Rolodex's rebuild keep everything they had, and every task the code records
-fits whichever rebuild ran last, the Rolodex's with no session."""
+"""The usage table across its rebuilds: calls recorded before keep everything they had, and every
+task the code records fits the last."""
 
 import logging
 import shutil
@@ -75,7 +74,7 @@ def test_cache_rates_put_the_worst_cached_sessions_first_and_count_each_task() -
             ("warm", "run", Usage(input_tokens=100, cached_tokens=900), 10.0),
             ("cold", "run", Usage(input_tokens=800, cached_tokens=200), 11.0),
             ("cold", "title", Usage(input_tokens=50), 12.0),
-            ("warm", "run", Usage(input_tokens=1_000), 1.0),  # before the window
+            ("warm", "run", Usage(input_tokens=1_000), 1.0),
         ]
         for session, task, usage, at in calls:
             record_usage(database, session, task=task, model="gpt-6-luna", usage=usage, now=at)

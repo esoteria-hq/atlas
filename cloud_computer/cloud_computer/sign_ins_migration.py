@@ -1,26 +1,7 @@
 """Sign-ins older task profiles hold, carried into the saved sign-ins once, newest per site.
 
-Before saved sign-ins, each task's Chrome profile kept its own logins. The first time the
-service starts after the upgrade, every task profile on the data disk is read and what it holds
-is merged into the store (`SignIns.carry_over`), which marks the carry-over done last; browsers
-wait for it, two minutes at most, before their Chrome starts. A run stopped part-way leaves no
-mark, so the next start reads every profile again, and the merge puts nothing in twice. A profile
-that can't be read (its Chrome fails, or it takes over two minutes) is skipped and logged, and an
-origin that doesn't open in time is left out, so one never keeps the rest from being carried.
-
-Values are read by Chrome itself, a headless one on a copy of the profile's cookie database and
-local storage: Chrome encrypts cookie values (on Linux with `--password-store=basic`, with its
-own built-in key, so a copy decrypts as the original does) and only Chrome reads its
-local-storage database. A local-storage origin is read by opening it with every request answered
-by an empty page, so no site is reached and none of its scripts run; the origins tried are those
-in the profile's history.
-
-Newest is judged per site from what Chrome keeps at rest: a cookie's own last-change time in the
-cookie database (columns Chrome doesn't encrypt), the newest of a site's cookies standing for
-the site, and the whole site's cookies come from the profile that wins it; an origin's local
-storage from the profile whose local-storage files changed last. A profile at rest keeps no
-record of a sign-out, so a site signed out of in one task and still signed into in another
-carries over signed in.
+Chrome reads the values itself: with `--password-store=basic` on Linux, a copy of a profile
+decrypts its cookies with Chrome's built-in key as the original does.
 """
 
 import asyncio
@@ -43,7 +24,6 @@ from cloud_computer.sign_ins import Cookie, Items, SignIns
 _LOG = logging.getLogger(__name__)
 # Chrome counts time in microseconds from 1601; the store in seconds from 1970.
 _CHROME_EPOCH_SECONDS = 11644473600
-# What the profile's copy needs for Chrome to read its cookies and local storage.
 _COPIED = (
     "Local State",
     "Default/Cookies",
@@ -52,12 +32,9 @@ _COPIED = (
     "Default/Network/Cookies-journal",
     "Default/Local Storage",
 )
-# Nothing the copy's Chrome asks for leaves the machine: a proxy nothing listens on, loopback too.
 _NO_NETWORK = ("--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>")
 _EMPTY_PAGE = base64.b64encode(b"<!doctype html><title></title>").decode()
-# Opening an answered page takes milliseconds; a loaded machine gets far longer.
 _ORIGIN_SECONDS = 10.0
-# A profile is read in seconds; one taking longer is skipped so the others still go in.
 _PROFILE_SECONDS = 120.0
 _READ_STORAGE = """(() => {
   if (document.readyState !== "complete") return null;
@@ -115,7 +92,7 @@ def _old_profiles(data: Path) -> list[Path]:
 async def _read(profile: Path, work: Path, executable: Path | None) -> _ProfileSignIns:
     await asyncio.to_thread(_copy, profile, work)
     origins = await asyncio.to_thread(_visited_origins, profile / "Default" / "History")
-    # Read before the copy's Chrome runs, which writes to the copy.
+    # Chrome writes to the copy once it runs.
     changed, written = await asyncio.to_thread(_cookie_times, work)
     chrome = Chrome(work, headless=True, executable=executable, proxy_flags=_NO_NETWORK)
     try:
@@ -157,7 +134,6 @@ def _copy(profile: Path, work: Path) -> None:
 
 
 def _visited_origins(history: Path) -> list[str]:
-    """Every web origin the profile's history holds a page of."""
     if not history.is_file() or history.is_symlink():
         return []
     try:
@@ -174,9 +150,6 @@ def _visited_origins(history: Path) -> list[str]:
 
 
 async def _local_storage(client: CDPClient, origins: list[str]) -> dict[str, Items]:
-    """Each origin's local storage, read on a page every request of which an empty page
-    answers. An origin Chrome won't open (or sends elsewhere), or doesn't open in time, is left
-    out."""
     target = await client.send.Target.createTarget(params={"url": "about:blank"})
     page = (
         await client.send.Target.attachToTarget(
@@ -220,7 +193,6 @@ async def _local_storage(client: CDPClient, origins: list[str]) -> dict[str, Ite
 
 
 async def _items_at(client: CDPClient, page: str, origin: str) -> Items:
-    """The page's local storage once it has loaded; none when it landed on another origin."""
     while True:
         read = await client.send.Runtime.evaluate(
             params={"expression": _READ_STORAGE % json.dumps(origin), "returnByValue": True},
@@ -234,8 +206,6 @@ async def _items_at(client: CDPClient, page: str, origin: str) -> Items:
 
 
 def _cookie_times(work: Path) -> tuple[dict[str, float], float]:
-    """When each site's cookies in the copy last changed, newest cookie standing for the site,
-    and the cookie database's own time, for a site whose rows can't be read."""
     databases = (work / "Default/Network/Cookies", work / "Default/Cookies")
     database = next((path for path in databases if path.is_file()), None)
     if database is None:
@@ -268,15 +238,12 @@ def _changed(folder: Path) -> float:
 
 
 def _site(domain: str) -> str:
-    """A cookie's site: its domain, a host-only cookie and a domain-wide one alike."""
     return domain.lstrip(".")
 
 
 def _newest(
     profiles: list[_ProfileSignIns],
 ) -> tuple[list[tuple[Cookie, float]], dict[str, tuple[Items, float]]]:
-    """Each site's cookies from the profile that changed them last, and each origin's local
-    storage from the profile whose local storage changed last."""
     sites: dict[str, tuple[float, int]] = {}
     origins: dict[str, tuple[Items, float]] = {}
     for index, profile in enumerate(profiles):

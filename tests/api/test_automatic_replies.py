@@ -1,8 +1,6 @@
 """An automatic reply to the user's own mail (`Auto-Submitted: auto-replied`, RFC 3834) that says
 only that the person is away leaves Atlas asleep, however surely its thread is about a buyer or
-money. One that says more wakes Atlas: a bounce of the user's mail, or a buyer who left naming who
-now owns the deal. The scores are the shape the real Decision model gave the noise eval's
-out-of-office, bounce and buyer-left reply on the same quote thread (evals/noise, 2026-11-25)."""
+money."""
 
 from typing import Any
 
@@ -35,8 +33,6 @@ BOUNCE = Mail(
     "address couldn't be found, or is unable to receive mail.",
     headers=AUTO_REPLIED,
 )
-# The thread's quote reads as a buyer's and money's to the Decision model, which lifted the
-# `automated` stop and woke Atlas for the out-of-office 12 times in 12.
 OUT_OF_OFFICE_SCORES = {
     "open_item": 0.48,
     "ask_or_promise": 0.35,
@@ -62,8 +58,6 @@ BUYER_LEFT = Mail(
     "contact Raj Mehta, raj@acme-corp.com, who now owns this account.",
     headers=AUTO_REPLIED,
 )
-# Woken 5 times in 5 before automatic replies stopped, and slept 5 in 5 after while the header
-# alone settled them: a problem of 0.53 lifts nothing.
 BUYER_LEFT_SCORES = {
     "open_item": 0.66,
     "ask_or_promise": 0.44,
@@ -76,8 +70,6 @@ BUYER_LEFT_SCORES = {
     "nothing_new": 0.32,
     "automatic_reply": 0.04,
 }
-# A buyer's own words that tell of an absence, with no automatic reply's header: whatever the
-# model makes of them, only the header makes mail an automatic reply.
 AWAY_IN_PERSON = Mail(
     "pilot",
     sender="Tom Okafor <tom@globex.com>",

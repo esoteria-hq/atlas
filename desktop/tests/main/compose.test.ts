@@ -1,11 +1,10 @@
 // Compose through its controller, including menu starts, front-window context and delivery.
 import { KeyGesture } from "../../src/main/hotkeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ApprovalCard } from "../../src/contract/generated";
+import type { ApprovalCard, AskedQuestion } from "../../src/contract/generated";
 import type { Capture } from "../../src/main/compose/controller";
 import { composeHarness } from "./compose-harness";
 
-/** The look row a press over the harness's Chrome window carries (P17). */
 const LOOKED_AT_CHROME = {
   mark: "eye",
   words: "Google Chrome",
@@ -15,7 +14,6 @@ const LOOKED_AT_CHROME = {
 const settle = () => vi.advanceTimersByTimeAsync(0);
 type Harness = ReturnType<typeof composeHarness>;
 
-/** Hold the Compose key, speak, let go: the press's words are `words`. */
 async function press(compose: Harness, words: string): Promise<void> {
   compose.voice.final = async () => words;
   compose.controller.handle({ kind: "prepare" });
@@ -88,7 +86,6 @@ describe("a Compose press", () => {
 
     await press(compose, "reply saying Thursday works");
     const working = compose.capsule.view;
-    // What Atlas heard holds the line's place its least 600 ms (P10).
     await vi.advanceTimersByTimeAsync(600);
     compose.engine.send("status_line.set", { text: "is digging around" });
     const digging = compose.capsule.view;
@@ -143,7 +140,6 @@ describe("a Compose press", () => {
     await vi.advanceTimersByTimeAsync(799);
     expect(line()).toBe("Digging around…");
     await vi.advanceTimersByTimeAsync(1);
-    // The line that waited was replaced while it waited: the newest shows.
     expect(line()).toBe("Looking up who that is…");
     compose.engine.answer("Hi Priya, Thursday works.");
     await vi.advanceTimersByTimeAsync(800);
@@ -179,7 +175,6 @@ describe("a Compose press", () => {
     await settle();
 
     expect(compose.helper.inserted).toEqual(["Thursday works for me."]);
-    // Typed: the check alone (P4).
     expect(compose.capsule.view).toEqual({ kind: "done", words: null });
     expect(compose.tab.armed).toBe(false);
     expect(compose.escape.armed).toBe(false);
@@ -248,16 +243,13 @@ describe("a Compose press", () => {
     await press(compose, "Shorter");
     expect(compose.engine.presses[1]?.screen.selection).toBe("The original message.");
     compose.engine.send("questions.asked", {
-      questions: [
-        { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
-      ],
+      questions: [choice("Which day?", ["Monday", "Tuesday"])],
       tool_call_id: "q1",
     });
     compose.engine.answer("Which day?");
     compose.controller.answered(["Monday"]);
     await settle();
     expect(compose.engine.presses[2]?.screen.selection).toBe("The original message.");
-    // The follow-up looked again (P22) and, finding no picture or field, kept the first context.
     expect(compose.helper.captures).toBe(2);
   });
 
@@ -314,7 +306,6 @@ describe("a Compose press", () => {
     await vi.advanceTimersByTimeAsync(1);
 
     expect(compose.engine.interrupted).toEqual([]);
-    // It answers how to stop it from its first frame: the esc cap with it (P37).
     expect(still).toEqual({
       kind: "working",
       going: true,
@@ -329,7 +320,6 @@ describe("a Compose press", () => {
     });
     expect(compose.capsule.cues).toHaveLength(cues);
     expect(compose.capsule.mic).toEqual(["open press-1", "close press-1"]);
-    // Esc still stops it.
     compose.escape.press();
     expect(compose.engine.interrupted).toEqual(["compose-1"]);
   });
@@ -350,13 +340,10 @@ describe("a Compose press", () => {
     const byTime = composeHarness();
     await press(byTime, "what is she asking?");
     byTime.engine.answer("Whether Thursday works.");
-    // Three words written out at 45 ms each, then the 8 s it takes at least to read them.
     await vi.advanceTimersByTimeAsync(8_134);
     const beforeReadingTime = byTime.capsule.view;
     await vi.advanceTimersByTimeAsync(1);
 
-    // Esc closes fast (P4); a click away keeps the answer, settled (P22); the reading clock plays
-    // the ordinary exit.
     expect(byEscape.capsule.view).toEqual({ kind: "hidden", closing: "fast" });
     expect(afterInsideClick?.kind).toBe("answer");
     expect(byClick.capsule.view).toMatchObject({ kind: "answer", settled: true });
@@ -388,7 +375,6 @@ describe("a Compose press", () => {
     signedOut.controller.handle({ kind: "prepare" });
     await settle();
 
-    // The bead isn't shown here: this harness's key takes none (P2's beadAtKeyDown unset).
     expect(secure.capsule.views).toEqual([
       { kind: "notice", text: "Not while a password field is active." },
     ]);
@@ -408,7 +394,6 @@ describe("a Compose press", () => {
     compose.helper.capture = { app: "Mail", title: "Inbox", noImage: "screen_recording_denied" };
 
     await press(compose, "reply yes");
-    // What Atlas heard holds its 600 ms first (P10, P25); then the note.
     await vi.advanceTimersByTimeAsync(600);
     const first = compose.capsule.view;
     compose.engine.answer("Yes.");
@@ -461,13 +446,7 @@ describe("a Compose press", () => {
   it("asks back with the questions; tapped answers are the next press, read after them", async () => {
     const compose = composeHarness();
     await press(compose, "reply to Priya");
-    const questions = [
-      {
-        question: "Which of Priya's emails?",
-        options: ["Pricing for Q4", "Thursday's call"],
-        answer_kind: "choice" as const,
-      },
-    ];
+    const questions = [choice("Which of Priya's emails?", ["Pricing for Q4", "Thursday's call"])];
     compose.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     compose.engine.answer("One thing first.");
     const asked = compose.capsule.view;
@@ -493,9 +472,7 @@ describe("a Compose press", () => {
   it("questions wait five minutes, and the key answers them aloud instead", async () => {
     const waiting = composeHarness();
     await press(waiting, "reply to Priya");
-    const questions = [
-      { question: "Which email?", options: ["Pricing", "Call"], answer_kind: "choice" as const },
-    ];
+    const questions = [choice("Which email?", ["Pricing", "Call"])];
     waiting.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     waiting.engine.answer("");
     await vi.advanceTimersByTimeAsync(5 * 60_000 - 1);
@@ -573,9 +550,7 @@ describe("a Compose press", () => {
     const compose = composeHarness();
     await press(compose, "invite Priya, and send the deck");
     compose.engine.send("approval.request", { card: card() });
-    const questions = [
-      { question: "Which deck?", options: ["Q4", "Intro"], answer_kind: "choice" as const },
-    ];
+    const questions = [choice("Which deck?", ["Q4", "Intro"])];
     compose.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     compose.engine.answer("");
 
@@ -697,6 +672,11 @@ describe("a Compose press", () => {
   });
 });
 
+/** A question to pick an answer to, as the engine sends it. */
+function choice(question: string, options: string[]): AskedQuestion {
+  return { question, options, answer_kind: "choice", presentation: "question" };
+}
+
 function card(): ApprovalCard {
   return {
     id: "card-1",
@@ -725,6 +705,8 @@ function card(): ApprovalCard {
     proposed_at: 1_791_558_000,
     click_only: false,
     yes_word: "Update",
+    place: "approvals",
+    category: "answer",
   };
 }
 
@@ -758,7 +740,6 @@ describe("a Compose press's timings", () => {
     await settle();
 
     expect(compose.beats).toEqual([
-      // P26's details: where, the look, a follow-up, the app's name; how it ended and in what.
       ["compose.pressed", "compose-1", "where=app look=picture follow=0 app=Google Chrome"],
       ["compose.working", "compose-1", ""],
       ["compose.sent", "compose-1", ""],
@@ -768,16 +749,12 @@ describe("a Compose press's timings", () => {
     expect(JSON.stringify(compose.beats)).not.toContain("warmer");
   });
 
-  // A press's time is used once: an answer to Atlas's questions is no new press, so it is never
-  // timed with the old one.
   it("are timed once per press, and an answer to questions reuses no press time", async () => {
     const compose = composeHarness();
 
     await press(compose, "Draft a reply");
     compose.engine.send("questions.asked", {
-      questions: [
-        { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
-      ],
+      questions: [choice("Which day?", ["Monday", "Tuesday"])],
       tool_call_id: "q1",
     });
     compose.engine.answer("Which day?");

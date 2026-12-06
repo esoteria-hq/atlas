@@ -1,10 +1,4 @@
-// Three of the memory files (old Atlas apps/desktop/src/renderer/views/atlas/MemoryScreen.tsx
-// `MemoryDetails`; old Atlas ADR-1835): Facts, each line with where Atlas read it, Correct
-// (the right version, kept through every rewrite), Remove (Undo in the toast) and Forget (everywhere,
-// keeping a "don't relearn" marker), a line added, and
-// what was dropped and why (with Undo on a line moved to Archived memory); How you sell, field by
-// field, each edited in place; and Your voice, each line taken off ("Not me") or said the user's
-// way, with what Atlas learned from their edits and what they said themselves. A correction keeps its words when its line changed meanwhile.
+// Three of the memory files: Facts, How you sell and Your voice.
 import { type FormEvent, type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { isRecord, readJson } from "../../../shared/narrow";
 import type { MemoryFiles, MemoryLine, ShownLine } from "../../api/memory";
@@ -38,7 +32,6 @@ import {
 } from "./memory-words";
 import { busyKey, type FileChanges } from "./use-file-changes";
 
-/** A line put right in place: its old words struck over a box for the right ones. */
 function FixRow({
   shown,
   label,
@@ -102,7 +95,6 @@ function FixRow({
   );
 }
 
-/** The correction being written, kept while the rep goes elsewhere: the line and the right words. */
 function useCorrection(): [
   { line: string; text: string } | null,
   (fix: { line: string; text: string } | null) => void,
@@ -118,7 +110,6 @@ function readCorrection(kept: string): { line: string; text: string } | null {
     : null;
 }
 
-/** Facts: what Atlas keeps about the user's work and life, each line shown with where it read it. */
 export function BusinessSection({
   business,
   now,
@@ -132,7 +123,6 @@ export function BusinessSection({
 }) {
   const [fix, setFix] = useCorrection();
   const [adding, setAdding] = useKeptWords("business-add");
-  // The line being corrected changed since it was opened: the words go with the next Correct.
   const fixing = fix && business.lines.find((line) => line.text === fix.line);
   const orphan = !!fix && !fixing;
   const correct = async () => {
@@ -218,7 +208,6 @@ export function BusinessSection({
   );
 }
 
-/** Undo on a line Atlas moved to Archived memory to make room: it comes back into Facts. */
 function BringBack({
   line: { text, shown },
   undo,
@@ -244,7 +233,6 @@ function BringBack({
   );
 }
 
-/** A line of Facts: where Atlas read it, Correct, Remove and Forget. */
 function BusinessLine({
   line,
   now,
@@ -297,7 +285,6 @@ function BusinessLine({
   );
 }
 
-/** A quiet part under a section: its label, then its lines. */
 export function Aside({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 border-t border-hair-2 pt-4">
@@ -307,8 +294,6 @@ export function Aside({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-/** How you sell: each answer under its label, edited in place. Every question shows, answered or
- * not. */
 export function SellingSection({
   fields,
   changes,
@@ -357,7 +342,6 @@ export function SellingSection({
   );
 }
 
-/** One answer of How you sell: its words, or empty, with Edit; edited, its box. */
 function SellingAnswer({
   label,
   value,
@@ -368,10 +352,8 @@ function SellingAnswer({
 }: {
   label: string;
   value: string;
-  /** The words being edited; null when it isn't. */
   editing: string | null;
   busy: boolean;
-  /** New words to edit, or null to stop. */
   onEdit: (value: string | null) => void;
   onSave: () => void;
 }) {
@@ -415,7 +397,6 @@ function SellingAnswer({
   );
 }
 
-/** One answer's words: Escape leaves the box for Cancel, ⌘Enter saves. */
 function SellEdit({
   label,
   value,
@@ -474,7 +455,6 @@ function SellEdit({
   );
 }
 
-/** Your voice: how the rep writes, each line taken off or said their way, with Undo. */
 export function VoiceSection({
   voice,
   now,

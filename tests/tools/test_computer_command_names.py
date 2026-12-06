@@ -1,7 +1,4 @@
-"""The Commands tools run on a Mac and on a Windows PC alike, so their names say computer: with
-RunMacCommand in its tool list, the model told a Windows user "your Mac". Their old names still
-reach them wherever one is kept: a past chat's call, a card, an Auto Review rule, a call through
-CallDynamicTool naming the "mac" namespace they were in."""
+"""The Commands tools run on a Mac and on a Windows PC alike, so their names say computer."""
 
 import json
 from contextlib import closing
@@ -104,3 +101,10 @@ def test_a_call_through_call_dynamic_tool_naming_the_mac_namespace_reaches_it() 
 
     assert not isinstance(call, str)
     assert (call.name, call.namespace) == ("RunComputerCommand", None)
+
+
+def test_run_computer_command_names_the_shell_it_runs_in_on_linux_too() -> None:
+    said = next(tool for tool in definitions("chat") if tool["name"] == "RunComputerCommand")
+
+    assert "zsh with their own environment, tools and sign-ins on a Mac" in said["description"]
+    assert "their own shell (bash unless they chose another) on Linux" in said["description"]

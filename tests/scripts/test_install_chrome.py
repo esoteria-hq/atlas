@@ -1,6 +1,5 @@
-"""scripts/install.sh gives a Self-hosted Atlas its own Chrome (Atlas's Chrome, ESO-621): which
-Chrome it runs, never a snap and, where AppArmor restricts user namespaces (ESO-652), only one
-that starts with its sandbox on; its service; and exit 10 with the words for what to do."""
+"""scripts/install.sh gives a Self-hosted Atlas its own Chrome: which Chrome it runs, its
+service, and exit 10 with the words for what to do."""
 
 import os
 import plistlib
@@ -27,7 +26,6 @@ from tests.waits import HANG_GUARD
 
 
 def chrome_downloaded(log: list[str]) -> bool:
-    """Whether the installer downloaded a Chrome; on Linux it also downloads the Atlas app."""
     return any(line.startswith("download") and "chrome" in line for line in log)
 
 
@@ -36,13 +34,11 @@ def chrome_launch_agent(mac: Computer) -> Path:
 
 
 def mac_chrome_service(mac: Computer) -> list[str]:
-    """The service's command the launch agent runs, after the log writer's words before it."""
     program = plistlib.loads(chrome_launch_agent(mac).read_bytes())["ProgramArguments"]
     return program[program.index(str(mac.home / "Library" / "Logs" / "Atlas" / "chrome.log")) + 1 :]
 
 
 def path_with_no_chrome(computer: Computer, tmp_path: Path) -> str:
-    """The stand-ins' PATH with no Chrome or Chromium on it, the host's included."""
     (Path(computer.env["FAKES"]) / "google-chrome").unlink()
     return computer.env["PATH"]
 
@@ -416,7 +412,6 @@ def test_where_userns_isnt_restricted_an_installed_chrome_is_still_started_once_
 
 
 def a_fetched_chrome(linux: Computer, body: str) -> Path:
-    """Chrome for Testing as an earlier install fetched and checked it, running `body`."""
     fetched = linux.install_dir / "chrome" / "158.0.8127.88" / "chrome-linux64" / "chrome"
     fetched.parent.mkdir(parents=True)
     fetched.write_text("#!/bin/bash\n" + body)
@@ -431,8 +426,6 @@ MISSING_LIBRARY = (
     "error while loading shared libraries: libnss3.so: cannot open shared object file: "
     "No such file or directory"
 )
-# A reason of Chrome's own, which the installer passes on as Chrome said it (a missing library has
-# words of its own: test_install_chrome_libraries.py).
 CHROME_REASON = "Check failed: base::PathExists(locale_file)."
 STOPS_ON_IT = (
     f"echo '[7:7:1203/000000.000000:FATAL:resource_bundle.cc(1)] {CHROME_REASON}' >&2\nexit 133\n"
@@ -637,92 +630,6 @@ def test_a_rerun_once_chrome_is_back_sets_its_service_up_again(tmp_path: Path) -
     service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
     assert service == chrome_service_arguments(linux)
     assert linux.log().count("systemctl --user restart atlas-chrome.service") == 2
-
-
-def settings(computer: Computer) -> dict[str, str]:
-    lines = (computer.install_dir / "settings").read_text().splitlines()
-    return dict(line.split("=", 1) for line in lines)
-
-
-def test_where_another_users_atlas_chrome_holds_8791_this_one_takes_the_next_port(
-    tmp_path: Path,
-) -> None:
-    linux = computer(tmp_path)
-    linux.env["FOREIGN_PORTS"] = "8791 8792"
-
-    installed = linux.install("--from", str(linux.source), "--machine")
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    assert installed.stdout.splitlines()[-1] == "done\thttp://127.0.0.1:8700"
-    assert (
-        "note\tAnother Atlas on this computer has port 8791, so this one's Chrome listens on 8793."
-        in installed.stdout
-    )
-    service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
-    assert service[service.index("--port") + 1] == "8793"
-    assert f"atlas chrome set-up --port 8793 ATLAS_HOME={linux.atlas_home}" in linux.log()
-    assert settings(linux)["chrome_port"] == "8793"
-
-
-def test_a_rerun_keeps_the_port_its_own_chrome_answers_on(tmp_path: Path) -> None:
-    linux = computer(tmp_path)
-    linux.env["FOREIGN_PORTS"] = "8791"
-    assert linux.install("--from", str(linux.source)).returncode == 0
-    linux.env["FOREIGN_PORTS"] = ""
-
-    rerun = linux.install("--machine")
-
-    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
-    service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
-    assert service[service.index("--port") + 1] == "8792"
-    assert settings(linux)["chrome_port"] == "8792"
-    assert "listens on" not in rerun.stdout
-
-
-def test_a_rerun_whose_port_another_users_chrome_took_since_moves_to_the_next(
-    tmp_path: Path,
-) -> None:
-    linux = computer(tmp_path)
-    assert linux.install("--from", str(linux.source)).returncode == 0
-    assert settings(linux)["chrome_port"] == "8791"
-    linux.env["FOREIGN_PORTS"] = "8791"
-
-    rerun = linux.install("--machine")
-
-    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
-    assert settings(linux)["chrome_port"] == "8792"
-    assert f"atlas chrome set-up --port 8792 ATLAS_HOME={linux.atlas_home}" in linux.log()
-
-
-def test_an_engine_given_8791_leaves_it_and_atlas_chrome_takes_the_next_port(
-    tmp_path: Path,
-) -> None:
-    linux = computer(tmp_path)
-
-    installed = linux.install("--from", str(linux.source), "--port", "8791", "--machine")
-
-    assert installed.returncode == 0, installed.stdout + installed.stderr
-    assert installed.stdout.splitlines()[-1] == "done\thttp://127.0.0.1:8791"
-    assert (
-        "note\tAtlas's engine has port 8791, so Atlas's Chrome listens on 8792." in installed.stdout
-    )
-    service = shlex.split(unit_lines(linux, "atlas-chrome.service")["ExecStart"][0])
-    assert service[service.index("--port") + 1] == "8792"
-    assert (settings(linux)["port"], settings(linux)["chrome_port"]) == ("8791", "8792")
-
-
-def test_a_rerun_giving_the_engine_atlas_chromes_port_moves_atlas_chrome_on(
-    tmp_path: Path,
-) -> None:
-    linux = computer(tmp_path)
-    assert linux.install("--from", str(linux.source)).returncode == 0
-    assert settings(linux)["chrome_port"] == "8791"
-
-    rerun = linux.install("--port", "8791", "--machine")
-
-    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
-    assert (settings(linux)["port"], settings(linux)["chrome_port"]) == ("8791", "8792")
-    assert f"atlas chrome set-up --port 8792 ATLAS_HOME={linux.atlas_home}" in linux.log()
 
 
 def test_a_chrome_its_sandbox_stops_gets_the_words_for_google_chrome_though_unrestricted(

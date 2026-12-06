@@ -1,7 +1,5 @@
-"""A cloud computer sleeps when idle: the broker watches every minute, puts a machine nothing has
-used for 5 minutes to sleep, counts each machine's awake hours by month, and past its month's
-hours (200, here 2 to keep the tests short) puts it to sleep and refuses to wake it, telling the
-rep why."""
+"""A cloud computer sleeps when idle, and stays asleep past its month's hours, telling the user
+why."""
 
 import asyncio
 import calendar
@@ -60,7 +58,6 @@ async def awake_alice(broker: Broker, fleet: PretendFleet) -> str:
 
 
 async def minutes_pass(broker: Broker, clock: Clock, minutes: int) -> None:
-    """The broker's watch, once a minute."""
     for _ in range(minutes):
         clock.now += 60
         await broker.watch()
@@ -82,9 +79,6 @@ async def test_a_machine_nothing_used_for_5_minutes_sleeps(
 
 
 class SlowSavingFleet(PretendFleet):
-    """The service's first preparation closes admission, then its browsers' save outlasts the
-    broker's wait, so the broker hears nothing back."""
-
     def __init__(self) -> None:
         super().__init__()
         self.preparations = 0
@@ -183,29 +177,23 @@ async def test_a_new_month_wakes_it_again(
 
 
 async def follow(broker: Broker, seen: str = "") -> "asyncio.Task[dict[str, object]]":
-    """Alice's engine asks to follow, having last heard `seen`, and the broker has its ask
-    before anything else runs."""
     following = asyncio.create_task(broker.answer(ALICE, {"op": "follow", "seen": seen}))
     await asyncio.sleep(0)
     return following
 
 
 async def settled() -> None:
-    """Every follow already answered has run to its end."""
     for _ in range(5):
         await asyncio.sleep(0)
 
 
 def stage(answer: dict[str, object]) -> dict[str, object]:
-    """What a follow's answer says of the machine, without the stamp it is heard by."""
     return {"state": answer["state"], "reason": answer["reason"]}
 
 
 async def test_the_profile_following_hears_each_sleep_the_watch_decides_as_it_decides_it(
     broker: Broker, fleet: PretendFleet, clock: Clock
 ) -> None:
-    """A profile's engine keeps a `follow` asked; the watch's idle sleep answers it then, and a
-    stop past the month's hours answers out of hours, as a wake or a status read would say."""
     machine_id = await awake_alice(broker, fleet)
     following = await follow(broker)
     fleet.machines[machine_id].idle_for = 4 * 60
@@ -272,9 +260,6 @@ async def test_a_sleep_is_told_only_once_its_stop_went_through(
 async def test_a_sleep_decided_between_two_follows_is_heard_by_the_next(
     broker: Broker, fleet: PretendFleet, clock: Clock
 ) -> None:
-    """The engine was between asks (or restarting) as the watch slept the machine: its next
-    follow, naming the last stamp it heard (none after a restart), is answered at once; one
-    naming the stamp it heard waits, and so does one after a wake, which said newer."""
     machine_id = await awake_alice(broker, fleet)
     fleet.machines[machine_id].idle_for = 5 * 60
     await minutes_pass(broker, clock, 1)
@@ -342,7 +327,7 @@ async def test_a_broker_that_was_down_retains_uncertain_time_it_missed(
     await awake_alice(broker, fleet)
     await minutes_pass(broker, clock, 1)
 
-    clock.now += 6 * 3600  # the broker was down; nobody saw whether the machine was awake
+    clock.now += 6 * 3600
     await broker.watch()
 
     listed = await broker.answer(ROOT, {"op": "list"})

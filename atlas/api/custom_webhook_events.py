@@ -91,7 +91,6 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
             inserted = custom_webhook_receipts.record(
                 database, route, binding.generation, delivery.delivery_id, now
             )
-            # Paused after being switched on, the owning routine holds the event until resume.
             if inserted and not (routine.enabled or binding.armed == binding.generation):
                 passed_over.record(
                     database,

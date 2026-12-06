@@ -1,8 +1,5 @@
-"""A connection's token is refreshed once even when `atlas serve` and `atlas worker`, two processes
-each with its own refresh locks, need a fresh one at the same moment: Microsoft replaces the
-refresh token on every use, so a second refresh with the old one would lose the rep's sign-in.
-Each process here is its own Providers and database connection on the one profile's files. A call
-that fails after the user connected the account again leaves the new connection alone."""
+"""A connection's token is refreshed once even when `atlas serve` and `atlas worker` need a fresh
+one at the same moment: Microsoft replaces the refresh token on every use."""
 
 import asyncio
 import sqlite3
@@ -35,7 +32,6 @@ OUTLOOK = "maya.chen@northwind.io"
 async def search_outlook(
     providers: Providers, database: sqlite3.Connection, connection_id: str
 ) -> list[ThreadSummary]:
-    """One Outlook search through the connection, as a tool or a reading run makes its calls."""
     reach = reach_by_id(Using(database, providers, lambda: NOW), connection_id)
     assert reach is not None
     http = reach.http
@@ -55,7 +51,6 @@ async def test_serve_and_the_worker_needing_a_fresh_token_at_once_refresh_it_onc
     refreshing = fake_microsoft.refresh_hold = Hold()
 
     async def worker_waits(seconds: float) -> None:
-        # The worker waits while serve refreshes; serve's refresh answers and its call ends.
         refreshing.release()
         await serving
 
@@ -86,7 +81,6 @@ async def test_a_reconnect_while_a_refresh_is_out_keeps_the_reconnects_tokens() 
     async def refresh(
         app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float
     ) -> Tokens:
-        # The user connects the account again while the provider answers the refresh.
         save_tokens(connection_id, reconnected)
         return Tokens("access-2", "refresh-2", now + 3600, tokens.scopes)
 
@@ -112,8 +106,6 @@ async def test_a_call_that_fails_after_the_user_reconnected_leaves_the_new_conne
     save_tokens(connection.id, tokens)
 
     async def signed_out_meanwhile(token: str) -> None:
-        # The user connects the account again while this call, begun on the old sign-in, is out;
-        # then Microsoft answers it that the old sign-in is gone.
         save_connection(
             database, provider="microsoft", address=OUTLOOK, name="", scopes=tokens.scopes, now=1
         )

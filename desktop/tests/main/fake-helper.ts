@@ -24,7 +24,7 @@ export class FakeHelperChild implements HelperChild {
     return this;
   }
 
-  /** The process couldn't run at all (`code` as Node gives it: ENOENT for no binary there). */
+  /** `code` as Node gives it: ENOENT for no binary there. */
   fail(code: string): void {
     this.events.emit("error", Object.assign(new Error(`spawn ${code}`), { code }));
   }

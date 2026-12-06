@@ -1,5 +1,4 @@
-// The Mac's menu bar, the Dock's badge and the main window's right click, as templates: what each
-// says and which keys it shows, for the state given.
+// The Mac's menu bar, the Dock's badge and the main window's right click, as templates.
 import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -14,8 +13,6 @@ import { contextMenuTemplate } from "../../src/main/context-menu";
 
 vi.mock("electron", () => ({ app: {}, ipcMain: {}, Menu: {}, clipboard: {} }));
 
-/** The Go list the window gives (renderer/app/shell/nav.ts `GO_MENU`): all five areas are drawn
- * (R208). */
 const GO: GoItem[] = [
   { page: "home", label: "Home", key: "1" },
   { page: "approvals", label: "Needs you", key: "2" },
@@ -60,7 +57,6 @@ function bar(state: Partial<AppMenuState> = {}) {
   return { menus, menu, item, click, ports };
 }
 
-/** Clicks a menu item the way the menu bar does, failing plainly when it isn't there. */
 function press(item: MenuItemConstructorOptions | undefined) {
   if (typeof item?.click !== "function") throw new Error("no such menu item, or it does nothing");
   (item.click as () => void)();
@@ -119,7 +115,6 @@ describe("the menu bar", () => {
       ["Rolodex", "CmdOrCtrl+9"],
       ["Routines", "CmdOrCtrl+0"],
     ]);
-    // A key whose page the window did not give has no item, so it does nothing.
     const keys = bar({ go: GO.filter((g) => g.page !== "marketing") })
       .menu("View")
       .map((each) => each.accelerator);
@@ -210,7 +205,6 @@ describe("the menu bar", () => {
     expect(item("View", "Back").accelerator).toBe("CmdOrCtrl+[");
     expect(item("View", "Forward").accelerator).toBe("CmdOrCtrl+]");
     expect(item("View", "Toggle Sidebar").accelerator).toBe("Ctrl+Cmd+S");
-    // The window hears ⌘K itself: the menu shows the key and never takes it.
     expect(item("Edit", "Search…")).toMatchObject({
       accelerator: "CmdOrCtrl+K",
       registerAccelerator: false,

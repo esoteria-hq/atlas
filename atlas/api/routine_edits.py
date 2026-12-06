@@ -1,9 +1,4 @@
-"""What an edit of a routine Atlas set up for its own goal does to that goal: any save of the user's
-own (Routines, their chat, Compose or a card's discussion), a rename too, lets its runs read the
-user's money apps when the Round set it up (`round_started.routine_adopted`) and changes nothing
-else of it; their edit of what it does makes it theirs, replacing the goal while keeping its
-origins readable; Atlas's own edit (a run's repair, the one-off rewrite of saved routines) keeps
-it Atlas's, with its goal, origins and Open item."""
+"""What an edit of a routine Atlas set up for its own goal does to that goal."""
 
 import json
 import re
@@ -19,7 +14,6 @@ from atlas.store import (
 )
 from atlas.store.lifecycles import ROUTINE_AUTOMATION
 
-# A routine Atlas makes for its own goal may end by what its instruction says.
 _FINISHED_WHEN = re.compile(r"finished when\s*:", re.IGNORECASE)
 
 
@@ -79,7 +73,6 @@ def synchronize(
 
 
 def _edited_key(routine: routines.Routine) -> str:
-    """The match key a user's edit gives the goal, a stored value kept as it was."""
     return f"rep-edit:{routine.id}:{routine.revision}"  # allow-word: rep
 
 
@@ -105,8 +98,6 @@ def _ending(
     routine: routines.Routine,
     automated: routine_automation.Automation,
 ) -> str:
-    """What still ends the edited goal: its completion condition while the instruction is
-    unchanged. A schedule needs that, an end date or an unbounded watch."""
     condition = (
         automated.completion_condition if previous.instruction == routine.instruction else ""
     )
@@ -120,9 +111,6 @@ def _kept_atlas_s(
     routine: routines.Routine,
     automated: routine_automation.Automation,
 ) -> None:
-    """Atlas changed its own follow-up within its goal: the goal, origins, Open item, timing
-    ownership and state stay; its ending is the new instruction's "Finished when:" line, else the
-    one it had. A schedule must still end."""
     condition = finished_when(routine.instruction) or automated.completion_condition
     if routine.schedule and not (condition or routine.ends_at or automated.unbounded):
         raise ValueError(

@@ -1,7 +1,5 @@
-"""After the upgrade, work the cloud computer time running out took off its card's wait waits on
-that card again, or carries on as the decision made while it sat paused would have, its stuck
-card gone; work that paused on its own stays paused (live 2026-11-10: four email cards' work sat
-paused, and Send woke nothing)."""
+"""After the upgrade, work paused because the cloud computer time ran out waits on its card
+again, or carries on as decided."""
 
 import shutil
 import sqlite3
@@ -17,7 +15,6 @@ from tests.store.test_notifications import card_work
 
 UPGRADE = "202611111200_card_work_back_from_computer_time.sql"
 PAUSED_AT = 10.0
-# The stuck card's reason the release before wrote, which the upgrade looks for.
 _OLD_REASON = "This work used up the cloud computer time it was given, so it paused."
 
 
@@ -32,7 +29,6 @@ def _before(tmp_path: Path) -> Path:
 
 def _with_card(database: sqlite3.Connection) -> tuple[tasks.Task, str]:
     task = card_work(database)
-    # Written as the release before wrote it, without today's columns.
     card = create_legacy_card(
         database,
         session_id=task.session_id,
@@ -51,14 +47,11 @@ def _with_card(database: sqlite3.Connection) -> tuple[tasks.Task, str]:
 
 
 def _paused_for_computer_time(database: sqlite3.Connection, task: tasks.Task) -> None:
-    """As the release before left work whose computer time ran out: the budget wait, its card
-    stuck with Try again."""
     database.execute(
         "UPDATE tasks SET status='waiting',wait_reason='budget',owner=NULL,epoch=epoch+1,"
         "updated_at=? WHERE id=?",
         (PAUSED_AT, task.id),
     )
-    # Marked and shown without today's notice, which reads columns the release before lacks.
     card = execution_cards.owning_card(database, task.id, discussions=False)
     assert card is not None
     stuck_cards.mark(database, card, _OLD_REASON, fix="try_again", now=PAUSED_AT, by=task.id)
@@ -66,7 +59,6 @@ def _paused_for_computer_time(database: sqlite3.Connection, task: tasks.Task) ->
 
 
 def _decide(database: sqlite3.Connection, card_id: str, how: str, *, at: float) -> None:
-    """The user's press before the upgrade, as the release before kept it."""
     send_legacy_card(
         database, card_id, "sent" if how == "sent" else "unknown", now=at, problem="Quiet."
     )

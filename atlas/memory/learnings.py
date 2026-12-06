@@ -35,7 +35,6 @@ def attach(
         if at is None:
             continue
         prior = (
-            # A line back from Archived memory carries the evidence it left with.
             next((held for held in before if held.text == was), lines[at])
             if op == "replace"
             else lines[at]
@@ -78,7 +77,6 @@ def evidence_of(line: Line) -> dict[str, Any]:
     found = daily.find(ids)
     shown = [_shown(found[id_]) for id_ in ids if id_ in found]
     if evidence.learning not in found:
-        # The line still says when and where; the day's file no longer has the words.
         shown.insert(
             0,
             {
@@ -94,17 +92,10 @@ def evidence_of(line: Line) -> dict[str, Any]:
 
 
 def search(query: str, limit: int, *, forgotten: Callable[[str], bool]) -> list[dict[str, Any]]:
-    """At most `limit` facts holding the query's distinctive words (a word starting one of
-    theirs, case aside), the most words matched first, then the newest: every day's learnings,
-    whose words they were learned from count too, then the lines in Archived memory (moved out of
-    USER.md and MEMORY.md to make room, still true) that no learning stands for; a learning whose
-    line was archived says so. When no fact shares a word (a short id, an acronym), the facts
-    holding the query itself, case aside. A learning whose line memory once held and doesn't now
-    (forgotten or corrected since) is marked `removed`: history, not memory. Never a heard
-    learning the user hasn't kept (nothing in Heard reaches the model) or dismissed, nor a line
-    the user took out with Remove and memory doesn't hold again (Undo puts it back), nor one
-    whose words (or those it was learned from, or who said them) are `forgotten`, as the user's
-    Forget would have taken out of the daily files (`daily.forget_holding`)."""
+    """At most `limit` facts holding the query's distinctive words, the most words matched first,
+    then the newest: every day's learnings, then the lines in Archived memory that no learning
+    stands for. A learning whose line memory no longer holds is marked `removed`. Never a heard
+    learning the user hasn't kept, nor anything `forgotten`."""
     moved = list(reversed(archive.held()))
     archived = {evidence.learning for each in moved if (evidence := parse(each.line.evidence))}
     archived_words: set[tuple[Target, str]] = {(each.target, each.line.text) for each in moved}
@@ -152,7 +143,6 @@ def search(query: str, limit: int, *, forgotten: Callable[[str], bool]) -> list[
 
 
 def _stands(fact: Learned, ids: set[str], words: set[tuple[Target, str]]) -> bool:
-    """Whether a line still says `fact`: the one its learning wrote, or one with its words."""
     return fact.id in ids or (fact.target, fact.learning) in words
 
 
@@ -163,14 +153,10 @@ def _forgotten(fact: Learned | archive.Archived, forgotten: Callable[[str], bool
     return any(forgotten(words) for words in (fact.learning, said.words, said.heard_from or ""))
 
 
-# A heard learning not yet kept is never searched, and one the user dismissed never will be.
 _NEVER_SEARCHED = frozenset({"heard", "dismissed"})
 
 
 def _no_longer_held() -> set[str]:
-    """Each learning memory once held a line of (its log names it) that no line says now: its
-    line was taken out, or corrected to other words. A line names the learnings of the values it
-    replaced (`earlier`), which doesn't make them what it says."""
     held = _held()
     current = {evidence.learning for _, line in held if (evidence := parse(line.evidence))}
     words = {(target, line.text) for target, line in held}
@@ -233,7 +219,6 @@ def committed() -> set[str]:
 
 
 def _held() -> list[tuple[Target, Line]]:
-    """Every line USER.md and MEMORY.md hold now, with its file."""
     targets: tuple[Target, ...] = ("user", "memory")
     return [
         (target, line)
@@ -243,8 +228,6 @@ def _held() -> list[tuple[Target, Line]]:
 
 
 def _removed_by_the_user() -> set[tuple[Target, str]]:
-    """Each line the user took out with Remove on What Atlas knows (logged as `forgotten`) that
-    its file doesn't hold again, by its file and words."""
     removed: set[tuple[Target, str]] = {
         (each.target, each.text)
         for each in log.read() or []

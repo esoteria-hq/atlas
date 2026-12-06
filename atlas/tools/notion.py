@@ -20,7 +20,6 @@ from atlas.tools.registry import (
 )
 from atlas.tools.saved import kept as keep_text
 
-# What each argument of the page tools is.
 _ARGUMENTS = {
     "connection": "The Notion connection's id, as a Notion result names it. Needed only when"
     " several Notion workspaces are connected.",
@@ -225,8 +224,6 @@ def _register_page_tool(
         step=step,
         row=row,
         status=status,
-        # A tool with a card changes Notion: scope checked, reviewed on that card, checked by
-        # Auto Review when it runs, and acting for the user.
         effects=(
             Effects(scope_checked=True, review="card", auto_review="when its card runs", acts=True)
             if card

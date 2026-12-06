@@ -1,5 +1,5 @@
-"""Save to Drive: a published file goes to the rep's connected Google Drive or OneDrive, and the
-rep gets its link; with no Drive connected, or the file gone, the answer says which."""
+"""Save to Drive: a published file goes to the user's connected Google Drive or OneDrive, and the
+user gets its link; with no Drive connected, or the file gone, the answer says which."""
 
 from fastapi.testclient import TestClient
 

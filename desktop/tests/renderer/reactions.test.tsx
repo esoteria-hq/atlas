@@ -1,5 +1,4 @@
-// Atlas's reaction on the user's message: one emoji as a pill on their bubble, live and when the
-// chat is opened again, gone when Atlas reacts with the same emoji again.
+// Atlas's reaction on the user's message.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

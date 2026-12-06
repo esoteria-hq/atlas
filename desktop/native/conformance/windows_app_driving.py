@@ -1,8 +1,9 @@
 """Drive an app in the background with the Windows helper's app-* commands, as ../contract.md says.
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
-never activates; `window-text` reads it too (`windows_window_text.py`). Notepad is launched by
-`app-resolve` twice, by the name the Start menu shows and by its executable, and closed each time.
+never activates; `window-text` reads it too (`windows_window_text.py`), and apps are launched
+by `windows_app_launch.py`. In CI, `insert-text` then types into a Notepad of its own in front
+(`windows_insert.py`).
 Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
 helper answers, so their effects are read back until they show, for up to two seconds.
 """
@@ -15,30 +16,31 @@ import os
 import queue
 import re
 import shutil
-import signal
 import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, cast
 
+import windows_app_launch
+import windows_insert
 import windows_window_text
-from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, is_app, jpeg_size, middle
+from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, jpeg_size, middle
+from windows_app_launch import NOTEPAD, eventually
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "windows-app-fixture" / "AtlasAppFixture.csproj"
-NOTEPAD = "notepad.exe"
-NOTEPAD_NAME = "Notepad"
-SETTLE_SECONDS = 2.0
 # How long the freshly built fixture may take to show its window: on GitHub's windows-11-arm image
-# 20261127.230.1 it took longer than REPLY_SECONDS (helpers run 47358351429), as Notepad's first
-# launch there did.
+# it took longer than REPLY_SECONDS, as Notepad's first launch there did.
 STARTS_SECONDS = 60
 EVENTS = {"ok": True, "via": "events"}
 AX = {"ok": True, "via": "ax"}
 AX_PRESS = {"ok": True, "via": "ax_press"}
+# Each kind of text Atlas types: punctuation, accents, CJK and an emoji (two UTF-16 units).
+UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
+# subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
+CREATE_NO_WINDOW = 0x08000000
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -54,11 +56,17 @@ def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
 
 
 class Session:
-    """One helper process kept open, since an app-state's element ids live in it."""
+    """One helper process kept open, since an app-state's element ids live in it. Started and
+    written to as the app does: in a hidden console of its own, which has the PC's code page and
+    not this one's, and with JSON's text as UTF-8, as JSON.stringify leaves it."""
 
     def __init__(self, binary: str) -> None:
         self.process = subprocess.Popen(
-            [binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+            [binary],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW,
         )
         self.lines = lines_of(cast(IO[bytes], self.process.stdout))
         self.watch: fixture | None = None
@@ -92,7 +100,7 @@ class Session:
     def _ask(self, request: dict[str, Any]) -> dict[str, Any]:
         """The reply to one request; key events are skipped. Empty when the helper is silent."""
         stdin = cast(IO[bytes], self.process.stdin)
-        stdin.write((json.dumps(request) + "\n").encode())
+        stdin.write((json.dumps(request, ensure_ascii=False) + "\n").encode())
         stdin.flush()
         deadline = time.monotonic() + REPLY_SECONDS
         while True:
@@ -107,16 +115,6 @@ class Session:
     def close(self) -> None:
         cast(IO[bytes], self.process.stdin).close()
         self.process.wait(timeout=10)
-
-
-def eventually(probe: Callable[[], Any], wanted: Callable[[Any], bool]) -> Any:
-    """The probe's value once it is wanted, or its last value after SETTLE_SECONDS."""
-    deadline = time.monotonic() + SETTLE_SECONDS
-    while True:
-        value = probe()
-        if wanted(value) or time.monotonic() >= deadline:
-            return value
-        time.sleep(0.1)
 
 
 def checks(binary: str) -> int:
@@ -136,82 +134,11 @@ def checks(binary: str) -> int:
                 session.watch = None
                 session.foreground = None
             windows_window_text.web_browsers(session, report, lambda: fixture(short_folder=True))
-        launch_notepad(session, report)
+        windows_app_launch.checks(session, report)
+        windows_insert.checks(session, report)
     finally:
         session.close()
     return report.failures
-
-
-def launch_notepad(session: Session, report: Report) -> None:
-    listed = session.ask({"cmd": "app-list"}).get("apps", [])
-    if any(str(app.get("bundle_id", "")).lower() == NOTEPAD for app in listed):
-        report.skip("app-resolve launches an app", "Notepad is already open")
-        return
-    absent = session.ask({"cmd": "app-resolve", "bundle_id": NOTEPAD})
-    report.check(
-        "app-resolve names an installed app that isn't running",
-        absent == {"ok": False, "error": "app_not_running"},
-        absent,
-    )
-    by_name = session.ask({"cmd": "app-resolve", "name": NOTEPAD_NAME})
-    report.check(
-        "app-resolve finds an installed app by the name the Start menu shows",
-        by_name == {"ok": False, "error": "app_not_running"},
-        by_name,
-    )
-    began = time.monotonic()
-    opened = session.ask({"cmd": "app-resolve", "name": NOTEPAD_NAME, "launch": True})
-    took: dict[str, Any] = {"answer": opened, "seconds": round(time.monotonic() - began, 1)}
-    if opened.get("ok") is not True:
-        # A launch past the helper's 10 s answers automation_failed and may still open: how long
-        # Notepad took tells a slow cold start from a launch that failed.
-        late = notepad_pid(session, began + 60)
-        took["notepad_showed_after"] = late and round(time.monotonic() - began, 1)
-        if late:
-            os.kill(late, signal.SIGTERM)
-            eventually(lambda: running_pids(session), lambda pids: late not in pids)
-    if opened.get("ok") is True:
-        pid = opened["app"]["pid"]
-        listed = session.ask({"cmd": "app-list"}).get("apps", [])
-        names = [opened["app"].get("name"), *[a.get("name") for a in listed if a.get("pid") == pid]]
-        report.check(
-            "app-resolve and app-list name an app as the Start menu does",
-            names == [NOTEPAD_NAME, NOTEPAD_NAME]
-            and str(opened["app"].get("bundle_id")).lower() == NOTEPAD,
-            {"resolved": opened, "listed": names[1:]},
-        )
-        os.kill(pid, signal.SIGTERM)
-        eventually(lambda: running_pids(session), lambda pids: pid not in pids)
-    report.check(
-        "app-resolve launches an app it found by name",
-        opened.get("ok") is True and opened.get("launched") is True,
-        took,
-    )
-    launched = session.ask({"cmd": "app-resolve", "bundle_id": NOTEPAD, "launch": True})
-    report.check(
-        "app-resolve launches an app without bringing it to the front",
-        launched.get("ok") is True
-        and launched.get("launched") is True
-        and is_app(launched.get("app"))
-        and launched["app"].get("active") is False,
-        launched,
-    )
-    if launched.get("ok") is True:
-        os.kill(launched["app"]["pid"], signal.SIGTERM)
-
-
-def notepad_pid(session: Session, deadline: float) -> int | None:
-    """Notepad's pid once app-list shows it, or None by the deadline."""
-    while time.monotonic() < deadline:
-        for app in session.ask({"cmd": "app-list"}).get("apps", []):
-            if str(app.get("bundle_id", "")).lower() == NOTEPAD:
-                return cast(int, app["pid"])
-        time.sleep(0.5)
-    return None
-
-
-def running_pids(session: Session) -> set[int]:
-    return {app.get("pid") for app in session.ask({"cmd": "app-list"}).get("apps", [])}
 
 
 class fixture:
@@ -355,6 +282,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     windows_window_text.window_text(session, report, pid, state)
     target = {"pid": pid, "window": window["id"]}
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
+    unicode_typing(session, report, pid, target)
     text_selection(session, report, pid, target)
     clicks(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
@@ -426,6 +354,38 @@ def typing(
     )
     report.check(
         "the clicked field holds the typed text at the caret", value == "hellozZ!", {"value": value}
+    )
+
+
+def unicode_typing(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    aimed = {
+        "snapshot": state.get("snapshot"),
+        "element": find(state, "Edit", title="Type here").get("id"),
+    }
+    set_value = session.ask({"cmd": "app-set-value", **target, **aimed, "value": UNICODE_TEXT})
+    value = eventually(
+        lambda: value_of(session, pid, "Edit", title="Type here"), lambda v: v == UNICODE_TEXT
+    )
+    report.check(
+        "app-set-value writes non-ASCII text as it was sent",
+        set_value == AX and value == UNICODE_TEXT,
+        {"reply": set_value, "value": value},
+    )
+    state = session.ask({"cmd": "app-state", "pid": pid})
+    aimed = {
+        "snapshot": state.get("snapshot"),
+        "element": find(state, "Edit", title="Type here").get("id"),
+    }
+    typed = session.ask({"cmd": "app-type", **target, **aimed, "text": UNICODE_TEXT})
+    value = eventually(
+        lambda: value_of(session, pid, "Edit", title="Type here"),
+        lambda v: v == UNICODE_TEXT * 2,
+    )
+    report.check(
+        "app-type writes non-ASCII text as it was sent",
+        typed == AX and value == UNICODE_TEXT * 2,
+        {"reply": typed, "value": value},
     )
 
 

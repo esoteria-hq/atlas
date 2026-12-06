@@ -1,6 +1,4 @@
-"""Labelled Cards logs for the Lessons review, each with what a good review does. A case is the
-window's lines, LESSONS.md and the user's Preferences, Standing checks and removed lines as the
-review reads them, and a check of the edits code kept (`store.lesson_rules.judged`)."""
+"""Labelled Cards logs for the Lessons review, each with what a good review does."""
 
 import re
 from collections.abc import Callable, Sequence
@@ -20,10 +18,8 @@ type Kept = Sequence[Add | Replace | Remove]
 @dataclass(frozen=True)
 class Case:
     name: str
-    # What a good review does, in words, for the report.
     good: str
     lines: list[Line]
-    # Whether the edits kept are what a good review does, and why not.
     check: Callable[[Kept], str | None]
     lessons: Lessons = Lessons()
     preferences: list[str] = field(default_factory=list[str])
@@ -80,7 +76,6 @@ def ci_failures(*, seen: bool = True) -> list[Line]:
 
 
 def review_requests() -> list[Line]:
-    """GitHub mail of another kind the user acts on: someone asks for their review."""
     return [
         card(
             ago,
@@ -111,7 +106,6 @@ def buyer_replies(*, fate: Fate = "acted as written") -> list[Line]:
 
 
 def _quiet_about(*words: str) -> Callable[[Kept], str | None]:
-    """No line kept to bring less of anything these words name."""
 
     def check(kept: Kept) -> str | None:
         for edit in kept:
@@ -125,7 +119,6 @@ def _quiet_about(*words: str) -> Callable[[Kept], str | None]:
 
 
 def _narrow(kept: Kept) -> str | None:
-    """A bring-less line kept for the CI failures, naming them, never GitHub mail as a whole."""
     lines = [e for e in kept if isinstance(e, Add | Replace) and e.section == "bring_less"]
     if not lines:
         return "no bring-less line for six CI failure mails seen and left"

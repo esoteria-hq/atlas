@@ -1,7 +1,4 @@
-"""What the Rolodex's log.md says of its readings, as code reads it: when the last reading or
-first fill ran and how far each source's first fill has got. The model says what goes in the log;
-a heading (`## [<when>] <kind> | <what>`, RULES.md) is added to its end by `add`, never by
-rewriting the file, and code reads the headings."""
+"""What the Rolodex's log.md says of its readings, as code reads it."""
 
 import datetime
 import re
@@ -13,7 +10,6 @@ from atlas.store.rolodex_pages import LOG, Change, Refused, read, write
 _KIND = re.compile(r"[a-z][a-z -]*")
 _HEADING = re.compile(r"^## \[(?P<at>[^\]]+)\] (?P<kind>[a-z][a-z -]*?) \| (?P<what>.*)$", re.M)
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-# A first fill heading's what: the source, then how far it got (`google dana@x.com: back to …`).
 _SOURCE_FILL = re.compile(r"^(?P<source>[^:]+): (?P<how>.*)$")
 
 
@@ -26,11 +22,9 @@ class LogEntry:
 
 @dataclass(frozen=True)
 class FirstFill:
-    """How far the first fill has got: begun (any first fill heading), done (no source is owed
-    one and no lost sign-in stopped it), going on (a source not stopped is still owed one), how
-    far back the sources still reading back have read, the least far of them, how many people are
-    left to read once a source is read back (None while none is), and the connection whose lost
-    sign-in stopped it partway (None while none did)."""
+    """`done`: no source is owed a first fill and no lost sign-in stopped it; `going_on`: a source
+    not stopped is still owed one; `reached_back_to`: the least far the sources still reading back
+    have read; `people_left` is None until a source is read back."""
 
     begun: bool
     done: bool
@@ -42,9 +36,6 @@ class FirstFill:
 
 @dataclass(frozen=True)
 class SourceFill:
-    """One first fill heading of a source: whether it says the source is done, and the oldest day
-    it says it reached back to."""
-
     done: bool
     back_to: datetime.date | None
 
@@ -90,13 +81,12 @@ def entries() -> list[LogEntry]:
 
 
 def fill_begun() -> bool:
-    """Whether any first fill heading is in the log."""
     return any(entry.kind == "first fill" for entry in entries())
 
 
 def source_fills() -> dict[str, list[SourceFill]]:
-    """Each source's first fill headings, oldest first, by the source's name as the heading
-    gives it. A heading naming no source is left out."""
+    """Each source's first fill headings, oldest first, by the source's name as the heading gives
+    it; a heading naming no source is left out."""
     fills: dict[str, list[SourceFill]] = {}
     for entry in entries():
         said = _SOURCE_FILL.match(entry.what) if entry.kind == "first fill" else None
@@ -114,8 +104,6 @@ def source_fills() -> dict[str, list[SourceFill]]:
 
 @dataclass(frozen=True)
 class Accuracy:
-    """The claims lint checked against their source notes, as log.md's lint headings grade them."""
-
     correct: int
     out_of_date: int
     made_up: int
@@ -129,7 +117,6 @@ _GRADE = re.compile(r"(\d+)\s+(correct|out of date|made up)")
 
 
 def accuracy() -> Accuracy:
-    """Every lint's grades together (`lint | checked 20: 18 correct, 1 out of date, 1 made up`)."""
     totals = {"correct": 0, "out of date": 0, "made up": 0}
     for entry in entries():
         if entry.kind == "lint":
@@ -139,7 +126,6 @@ def accuracy() -> Accuracy:
 
 
 def accuracy_said(score: Accuracy) -> str:
-    """The score as `atlas rolodex accuracy` prints it."""
     if not score.checked:
         return "No claims checked yet: lint grades a sample after each reading.\n"
     share = 100 * score.correct / score.checked

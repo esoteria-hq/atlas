@@ -14,18 +14,13 @@ from atlas import paths
 MIGRATIONS = Path(__file__).parent / "migrations"
 # SQLite's auto_vacuum mode that keeps free pages until `PRAGMA incremental_vacuum` gives them back.
 INCREMENTAL_AUTO_VACUUM = 2
-# Free pages given back to the disk at a time (4 MB of 4 KB pages): each give-back is one write
-# holding the database's lock, kept short so a running engine's writes wait little behind it.
 FREE_PAGES_AT_ONCE = 1024
-# The thread whose `transaction` block is open on each connection, by the connection's id
-# (a sqlite3 connection takes no attributes or weak references).
+# By connection id: a sqlite3 connection takes no attributes or weak references.
 _transaction_threads: dict[int, int] = {}
 
 
 def connect() -> sqlite3.Connection:
-    """Open the profile's database in WAL mode with every migration applied. OPEN_ITEMS.md and
-    CLOSED_ITEMS.md are rendered from the Open items, which a migration may change, so they are
-    rendered again after one when there are any."""
+    """Open the profile's database in WAL mode with every migration applied."""
     connection = open_database()
     if migrate(connection) and connection.execute("SELECT 1 FROM open_items LIMIT 1").fetchone():
         from atlas.store import open_items_file
@@ -35,20 +30,14 @@ def connect() -> sqlite3.Connection:
 
 
 def open_database() -> sqlite3.Connection:
-    """Open the profile's database as it is, creating it if missing; `connect()` migrates it.
-
-    WAL mode, foreign keys enforced. A write waits up to five seconds for another writer. The
-    connection may be opened on one thread and used on another (the API opens it before its event
-    loop starts), but only one thread may use it at a time. A transaction is only ever one a
-    `transaction` block began: a write outside one lands at once, never in a transaction Python's
-    sqlite3 opens by itself and nothing closes, which holds the write lock (2026-10-22).
-    """
+    """Open the profile's database as it is, creating it if missing; `connect()` migrates it. One
+    thread at a time may use it, from any thread; a write outside a `transaction` block lands at
+    once."""
     path = paths.database()
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Else Python's sqlite3 opens transactions itself that nothing closes, holding the write lock.
     connection = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-    # Set only on a database with nothing in it yet, the only one it takes on: on any other it is
-    # a write that waits behind another writer's lock and changes nothing (an older database turns
-    # it on through `compact`).
+    # SQLite takes auto_vacuum only on a database with nothing in it yet.
     (pages,) = connection.execute("PRAGMA page_count").fetchone()
     if pages == 0:
         connection.execute(f"PRAGMA auto_vacuum={INCREMENTAL_AUTO_VACUUM}")
@@ -59,9 +48,8 @@ def open_database() -> sqlite3.Connection:
 
 def leave_wal(connection: sqlite3.Connection) -> bool:
     """Switch the database out of WAL into DELETE journaling, which SQLite does only while no other
-    connection, in any process, has it open (an idle one too, as an engine's or worker's is for
-    their whole life, and never one a crashed process held); False, still in WAL, while one has.
-    Waits for no other connection."""
+    connection, in any process, has it open; False, still in WAL, while one has. Waits for no other
+    connection."""
     (patience,) = connection.execute("PRAGMA busy_timeout").fetchone()
     connection.execute("PRAGMA busy_timeout=0")
     try:
@@ -74,9 +62,8 @@ def leave_wal(connection: sqlite3.Connection) -> bool:
 
 def give_back_free_pages(connection: sqlite3.Connection, *, pages: int) -> bool:
     """Give up to `pages` of the database's free pages back to the disk, in one short write;
-    whether free pages are left. Only a database kept with incremental auto-vacuum (one created
-    since it was the default, or one `compact` rebuilt) gives any back; another keeps its free
-    pages for later writes (docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
+    whether free pages are left. Only a database kept with incremental auto-vacuum gives any back
+    (docs/adr/2026-11-05-atlas-own-finished-work-goes-after-30-days.md)."""
     (mode,) = connection.execute("PRAGMA auto_vacuum").fetchone()
     if mode != INCREMENTAL_AUTO_VACUUM:
         return False
@@ -88,14 +75,9 @@ def give_back_free_pages(connection: sqlite3.Connection, *, pages: int) -> bool:
 
 @contextmanager
 def transaction(connection: sqlite3.Connection) -> Generator[None]:
-    """Make the block's writes land together, or not at all if it raises.
-
-    The outermost block takes the write lock at once (BEGIN IMMEDIATE), so it waits for another
-    writer instead of failing midway. Blocks nest: an inner block that raises undoes only its own
-    writes. Never await inside one: the connection is shared by everything on the event loop.
-    A block on a thread other than the one whose block is open is refused before it writes: it
-    would join that transaction and end when it does (`open_database`, 2026-11-18).
-    """
+    """Make the block's writes land together, or not at all if it raises. Blocks nest: an inner
+    block that raises undoes only its own writes. Never await inside one; a block on a thread other
+    than the one whose block is open is refused before it writes."""
     thread = threading.get_ident()
     if connection.in_transaction:
         if _transaction_threads.get(id(connection), thread) != thread:
@@ -190,10 +172,8 @@ def _migration_groups(folder: Path, pending: list[Path]) -> list[list[Path]]:
 def _apply(connection: sqlite3.Connection, migrations: list[Path]) -> None:
     now = datetime.now(UTC).isoformat()  # noqa: TID251 - written before the clock rule
     try:
-        # One executescript keeps a batch atomic; further calls would commit it implicitly. It
-        # takes the write lock before its first read: a deploy migrates while the profile's engine
-        # runs, and a transaction that read before the engine wrote can't write after it
-        # ("database is locked", 2026-11-16), where the engine's write waits for this one.
+        # One executescript keeps a batch atomic; further calls would commit it implicitly.
+        # It takes the write lock first: SQLite can't turn a read into a write after another writer.
         script = "\n".join(
             f"{migration.read_text()}\n"
             f"INSERT INTO applied_migrations VALUES ('{migration.name}', '{now}');"

@@ -1,11 +1,6 @@
-"""A demonstration's life beside the cloud computer's recording: Stop recording, or the
-recording ending by itself (its ten minutes, its task ending),
-publishes it and has Atlas learn from it in the chat once, as soon as the chat is free, as the
-user's next message there; one a restart cut off, the engine's or the cloud computer's, is
-discarded, and the recording is deleted on the cloud computer once it is discarded, fails, or its
-learning turn has ended. The user's Discard only deletes it: the model is
-told nothing and the user keeps the task; a restart's discard of one still recording gives the
-task back to Atlas there (`docs/adr/2026-11-02-teaching-records-the-screen.md`)."""
+"""A demonstration's life beside the cloud computer's recording.
+
+See docs/adr/2026-11-02-teaching-records-the-screen.md."""
 
 import asyncio
 import json
@@ -26,8 +21,7 @@ from atlas.store import demonstrations, tasks
 from atlas.store.lifecycles import TASKS
 
 # What a demonstration can be in; `captured` is published and waiting for its chat to be free;
-# `cancelled` is discarded, or learned from with its recording deleted. Rows from before Teach a
-# task learned in the chat (drafting, review, saving) are discarded as they are found.
+# `cancelled` is discarded, or learned from with its recording deleted.
 LIVE_STATES = ("recording", "captured", "learning", "cancelled", "failed")
 _OLD_STATES = ("generating", "draft", "saving", "saved")
 
@@ -54,20 +48,15 @@ class TeachingProcessor:
         self.database, self.computer, self.clock = database, computer, clock
         self._agent, self._sessions, self._desk = agent, sessions, desk
         self._locks: dict[str, asyncio.Lock] = {}
-        # Set once this engine's recovery has run, so a supervised restart of `watch` keeps
-        # the recordings started since.
         self._recovered = False
 
     def lock(self, identity: str) -> asyncio.Lock:
         return self._locks.setdefault(identity, asyncio.Lock())
 
     async def learn(self, row: dict[str, Any]) -> LiveSession | None:
-        """A recording that is finished, by Stop or its limit: published, then Atlas learns from
-        it in its chat, once, the moment that chat is free; until then it stays `captured`. LEARN
-        is the user's next message there: a task waiting on them carries on with it and its held
-        cards are cancelled, as with any message they write; a task paused on something no
-        message resolves holds it back. An empty recording fails with no message. The chat whose
-        turn started, if one did. Call it holding the demonstration's lock; raises
+        """A recording that is finished, by Stop or its limit: published, then Atlas learns from it
+        in its chat, once, the moment that chat is free; until then it stays `captured`. The chat
+        whose turn started, if one did. Call it holding the demonstration's lock; raises
         `CloudComputerError` when publishing fails."""
         published = await self._published(row)
         if published is None:
@@ -109,9 +98,6 @@ class TeachingProcessor:
         return chat
 
     async def _published(self, row: dict[str, Any]) -> dict[str, Any] | None:
-        """The demonstration once the cloud computer has published its recording to the home
-        folder (`captured`, its folder in `evidence`, how it ended as the cloud computer last said
-        in `detail`); None for a recording that came out empty."""
         kept = json.loads(row["evidence"] or "{}").get("session")
         if row["state"] == "captured" and isinstance(kept, str):
             return row
@@ -127,8 +113,6 @@ class TeachingProcessor:
         session = answer.get("session")
         if not isinstance(session, str) or not session:
             return None
-        # A recording cut short keeps the reason it was cut; one that ended as it should takes
-        # the cloud computer's word, which replaces any passing error from following it.
         detail = row["detail"] if row["partial"] else answer.get("detail")
         demonstrations.change(
             self.database,
@@ -142,8 +126,6 @@ class TeachingProcessor:
         return demonstrations.find(self.database, row["id"])
 
     async def _fail(self, row: dict[str, Any], detail: str) -> None:
-        """Fails the demonstration and deletes its recording on the cloud computer; a deletion
-        that fails is retried by `watch`."""
         demonstrations.change(
             self.database,
             row["id"],
@@ -192,7 +174,6 @@ class TeachingProcessor:
             elif row["state"] == "captured":
                 await self._learn_quietly(row)
             elif row["state"] == "learning" and self.learning_ended(row):
-                # Learned from, or the turn ended without finishing: the recording goes.
                 await self.discard(row)
             elif row["state"] in ("cancelled", "failed") and row["cleanup_pending"]:
                 await self.cleanup(row)
@@ -202,7 +183,6 @@ class TeachingProcessor:
     ) -> None:
         assert self.computer is not None
         if restarted:
-            # A recording a restart stopped mid-way is discarded, and its control resets.
             await self.discard(row, give_back=True)
             return
         current = tasks.current(self.database, row["session_id"])
@@ -213,8 +193,6 @@ class TeachingProcessor:
             or current.id != row["task_id"]
             or current.epoch != row["epoch"]
         ):
-            # Its task ended or another began: the recording ends there, and Atlas learns from
-            # what it holds, as from Stop.
             demonstrations.change(
                 self.database, row["id"], states=("recording",), partial=1, detail=TASK_ENDED
             )
@@ -236,7 +214,6 @@ class TeachingProcessor:
         if answer.get("status") == "recording":
             return
         if answer.get("status") == "cancelled":
-            # The cloud computer dropped it, as its restart drops one under way: nothing to learn.
             await self.discard(row)
             return
         demonstrations.change(
@@ -249,9 +226,6 @@ class TeachingProcessor:
         await self._learn_quietly(demonstrations.find(self.database, row["id"]) or row)
 
     async def _learn_quietly(self, row: dict[str, Any]) -> None:
-        """`learn` from the background loop: a publish that fails is noted and tried again; a
-        learning turn that can't start fails the demonstration once, so the loop never retries
-        it."""
         try:
             await self.learn(row)
         except CloudComputerError as error:
@@ -301,8 +275,6 @@ class TeachingProcessor:
                 detail=f"Deleting the recording is pending: {error}",
             )
         else:
-            # Two updates, each guarded by the state it applies to: `row` may be as it was before
-            # `discard` cancelled it, so its state can't choose. A failed one keeps its reason.
             demonstrations.change(
                 self.database, row["id"], states=("failed",), cleanup_pending=0, evidence="{}"
             )
@@ -317,8 +289,6 @@ class TeachingProcessor:
 
 
 def _learning(session: str, row: dict[str, Any]) -> str:
-    """What the model alone reads under the user's message as the learning turn starts: the
-    folder, the goal the user gave, and how the recording ended when it didn't end at Stop."""
     goal, detail = row["goal"].strip(), (row["detail"] or "").strip()
     shown = f' The user said they would show: "{goal}".' if goal else ""
     if row["partial"]:

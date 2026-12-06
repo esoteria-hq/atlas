@@ -1,9 +1,4 @@
-"""Run it now on Atlas's own briefs: the pre-meeting brief prepares the next meeting with outside
-guests in the next 7 days (a colleague by their Rolodex page is no outside guest), the write-up
-rewrites the latest recorded meeting's, and with nothing to run each says so in a sentence instead
-of failing. A brief asked for again while Atlas is still writing it (Run now, `brief.generate`, a
-chat's fresh brief) joins that brief instead of writing a second; once it is written, or stuck, a
-fresh one is written."""
+"""Run it now on Atlas's own briefs."""
 
 import threading
 from contextlib import closing
@@ -34,7 +29,6 @@ from tests.fakes.google_calendar import Event
 from tests.fakes.side_calls import is_write_up_parts_call
 from tests.waits import HANG_GUARD, until
 
-# When a held brief's model was last tried: later than any test's clock, so no pass tries it again.
 NO_RETRY_BEFORE = datetime(2100, 1, 1, tzinfo=UTC).timestamp()
 
 
@@ -44,7 +38,6 @@ def app_options() -> dict[str, Any]:
 
 
 def meeting(title: str, start: datetime, guest: str) -> Event:
-    """An hour's meeting on the rep's calendar with one guest, who accepted."""
     return Event(title, title, start, start + timedelta(hours=1), [(guest, "accepted")])
 
 
@@ -80,7 +73,6 @@ def test_pre_meeting_run_now_again_replaces_the_meetings_brief_so_it_has_one(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # Live 2026-10-20 a meeting got two pre-meeting briefs.
     rpc.call("brief.configure", {"morning": False})
     connect_google(rpc, browser, fake_google, "rep@example.com")
     fake_google.calendar("rep@example.com").add(
@@ -184,7 +176,6 @@ def test_write_up_run_now_rewrites_the_latest_recorded_meeting(
     assert any(
         "user asked for this write-up again" in str(prompt_sent(r)) for r in fake_openai.requests
     )
-    # Its material says so too: asked for again, not due on its schedule.
     assert any(
         "Post-meeting brief: Acme renewal (asked for again by the user)" in str(r.get("input"))
         for r in fake_openai.requests
@@ -277,7 +268,6 @@ def test_a_meetings_brief_asked_for_twice_the_first_still_running_writes_one(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # A meeting's Try again (`brief.generate`) pressed again once the first was answered.
     rpc.call("brief.configure", {"morning": False})
     connect_google(rpc, browser, fake_google, "user@example.com")
     fake_google.calendar("user@example.com").add(
@@ -342,7 +332,6 @@ def test_run_now_after_the_morning_brief_is_written_writes_a_fresh_one(
 
 
 def written_morning_brief(rpc: Rpc, fake_openai: FakeOpenAI) -> dict[str, Any]:
-    """Today's morning brief, asked for and written: its task and document ids."""
     config.save_rep_timezone("Asia/Kolkata")
     rpc.call("brief.configure", {"morning": False})
     fake_openai.reply("Today: call Acme first.")
@@ -354,10 +343,6 @@ def written_morning_brief(rpc: Rpc, fake_openai: FakeOpenAI) -> dict[str, Any]:
 def leave_waiting(
     task_id: str, wait: str, *, body: str | None = None, unwritten: bool = False
 ) -> None:
-    """The brief's run left waiting on `wait`; with `body`, its brief's words become that.
-    `unwritten`: the run has no words at all yet, in its brief or its result. Held for the model,
-    the model's problem is kept with it, as a real hold keeps it (`model_holds.hold`): work held
-    with no problem kept goes on at the next pass (ESO-575)."""
     with closing(connect()) as database:
         if unwritten:
             database.execute("UPDATE briefs SET body='' WHERE task_id=?", (task_id,))
@@ -375,8 +360,6 @@ def leave_waiting(
 
 
 def fresh_brief_asked_twice(rpc: Rpc, fake_openai: FakeOpenAI) -> str:
-    """Run now, then `brief.generate` while that brief is written: Run now starts a brief and
-    the request joins it. Its task's id."""
     hold = Hold()
     fake_openai.reply(hold, "Today: Globex moved up.")
     again = rpc.call("routine.run", {"routine_id": "brief:morning"})
@@ -403,7 +386,6 @@ def test_asking_again_for_a_morning_brief_that_got_stuck_writes_a_fresh_one(
 def test_asking_again_for_a_morning_brief_written_while_its_draft_waits_writes_a_fresh_one(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # A brief's run that ended with its words while a draft it made waits on its card is written.
     first = written_morning_brief(rpc, fake_openai)
     leave_waiting(first["task_id"], "approval")
 
@@ -414,8 +396,6 @@ def test_asking_again_for_a_morning_brief_written_while_its_draft_waits_writes_a
 def test_asking_again_for_a_morning_brief_waiting_on_the_user_writes_a_fresh_one(
     rpc: Rpc, fake_openai: FakeOpenAI, wait: str
 ) -> None:
-    # Only a chat's own request takes a brief waiting on the user's yes or answer
-    # (`brief_request.stands`); Run now and `brief.generate` don't wait on the user.
     first = written_morning_brief(rpc, fake_openai)
     leave_waiting(first["task_id"], wait, unwritten=True)
 
@@ -425,8 +405,6 @@ def test_asking_again_for_a_morning_brief_waiting_on_the_user_writes_a_fresh_one
 def test_asking_again_for_a_morning_brief_held_for_the_model_joins_it(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Held while the model can't be called, it goes on by itself once it can (`model_holds`):
-    # a second brief beside it would make two.
     first = written_morning_brief(rpc, fake_openai)
     leave_waiting(first["task_id"], "model", unwritten=True)
 
@@ -446,7 +424,6 @@ def test_a_meetings_brief_held_for_the_model_or_waiting_on_the_user_is_being_wri
     clock: MovableClock,
     wait: str,
 ) -> None:
-    # The meeting page said "Atlas couldn't write this brief." for a brief that will finish.
     rpc.call("brief.configure", {"morning": False})
     connect_google(rpc, browser, fake_google, "user@example.com")
     fake_google.calendar("user@example.com").add(
@@ -476,7 +453,6 @@ def test_a_write_up_held_for_the_model_or_waiting_on_the_user_is_being_written(
     meeting_transcriber: FakeMeetingTranscriber,
     wait: str,
 ) -> None:
-    # A rewrite read as anything but `drafting` threw "Atlas couldn't rewrite it."
     meeting_id, _, _ = written_up(
         rpc, browser, client, fake_google, fake_openai, meeting_transcriber
     )
@@ -516,8 +492,6 @@ def test_a_write_ups_brief_generate_while_it_is_written_joins_it(
 
 
 class Joined:
-    """Signals once a chat's request for a fresh brief has looked for the one being written."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.looked = threading.Event()
         going = brief_request.going
@@ -537,8 +511,6 @@ class Joined:
 def chat_asking_for_a_fresh_brief_while_one_is_written(
     rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch, hold: Hold
 ) -> tuple[dict[str, Any], str]:
-    """Today's morning brief held before its words, and a chat asking for a fresh one, its
-    request made: the brief's ids and the chat's session."""
     config.save_rep_timezone("Asia/Kolkata")
     rpc.call("brief.configure", {"morning": False})
     joined = Joined(monkeypatch)

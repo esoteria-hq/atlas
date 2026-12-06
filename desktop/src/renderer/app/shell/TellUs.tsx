@@ -1,7 +1,4 @@
 // Tell us: the rail's small box where the user writes Esoteria a few words (`feedback.send`).
-// Return makes a new line and only Send sends, so the box needs no fresh-press guard. A note that
-// couldn't go keeps its words and offers Try again; one that went closes the box and thanks them.
-// A note waiting for Atlas's connection can still be cancelled, and then never goes.
 import { useRef, useState } from "react";
 import { MOST_WORDS } from "../../api/feedback";
 import { useSources } from "../../api/sources";
@@ -12,7 +9,6 @@ import { Textarea } from "../../components/ui/textarea";
 import { attempt } from "../../lib/attempt";
 import { usePressHeld } from "../../store/reach";
 
-/** Where the note is: being written, on its way, or back after it couldn't go. */
 type Note = "writing" | "sending" | "failed";
 
 export const THANKS = "Thanks, we read every note.";
@@ -22,7 +18,6 @@ export function TellUsDialog({ onClose }: { onClose: () => void }) {
   const [words, setWords] = useState("");
   const [note, setNote] = useState<Note>("writing");
   const sending = note === "sending";
-  // Sent while Atlas connects, the note waits for it, and Cancel still stops it.
   const waits = usePressHeld();
   const closes = !sending || waits;
   const sendings = useRef<AbortController | null>(null);

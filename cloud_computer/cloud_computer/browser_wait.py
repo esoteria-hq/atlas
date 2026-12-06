@@ -61,8 +61,6 @@ async def wait_for(
     seconds: float,
 ) -> WaitOutcome:
     """Wait on a fixed document; task/control cancellation belongs to the caller's deadline.
-
-    Text covers the main document and open roots with explicit frame/bound omissions.
     No field values or page text leave this predicate; the caller captures a protected page.
     """
     page = await session.must_get_current_page()

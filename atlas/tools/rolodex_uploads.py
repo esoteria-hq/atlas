@@ -1,6 +1,5 @@
-"""`ReadRolodexUpload`: a file the user handed in for the Rolodex (a CRM's CSV export or
-LinkedIn's connections file), read a part at a time by a Rolodex reading
-(.scratch/rolodex-wiki/spec.md, Reading)."""
+"""`ReadRolodexUpload`: a file the user handed in for the Rolodex, read a part at a time by a
+Rolodex reading."""
 
 import json
 

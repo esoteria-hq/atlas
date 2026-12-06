@@ -1,7 +1,4 @@
-"""The day's rounds do what the 8pm pass did: nothing runs at the end of the rep's day, an
-Open item whose check was left with nothing to run it gets that check at the next round, and the
-day's last round is told it closes the day, outside the hours the user lets Atlas write first
-too."""
+"""The day's rounds do what the 8pm pass did."""
 
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -21,8 +18,6 @@ from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -33,7 +28,6 @@ CHECK = "This run follows up Open item"
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(datetime(2026, 10, 9, 3, 0, tzinfo=UTC))
 
 
@@ -47,7 +41,6 @@ def at(hour: int, minute: int = 0, day: int = 9) -> datetime:
 
 
 def tracked(fake_openai: FakeOpenAI, rpc: Rpc, session: str, name: str, clock: MovableClock):
-    """An item the user asked Atlas to follow in a document's ask box, checked in three days."""
     item = perform(
         fake_openai,
         rpc,
@@ -64,7 +57,6 @@ def tracked(fake_openai: FakeOpenAI, rpc: Rpc, session: str, name: str, clock: M
 
 
 def strand(item_id: str, at: float) -> None:
-    """The item's Next check passed at `at` while nothing ran it, as when the engine was off."""
     with closing(connect()) as database, database:
         database.execute("UPDATE open_items SET check_at=? WHERE id=?", (at, item_id))
 
@@ -74,7 +66,6 @@ def is_check(body: dict[str, Any]) -> bool:
 
 
 def checked(fake: FakeOpenAI) -> list[str]:
-    """Each check's first message, one per check, in the order they began."""
     return list(
         dict.fromkeys(str(conversation(b)[0]["content"]) for b in fake.requests if is_check(b))
     )
@@ -114,7 +105,6 @@ def test_every_check_left_with_nothing_to_run_it_runs_without_waiting_for_a_roun
     assert all("Next check of Open item" in check and "came due" in check for check in checks)
     assert openings(fake_openai) == []
     pending = perform(fake_openai, rpc, session, {"action": "search"})
-    # Each check that left no reason to look again leaves the item waiting for news.
     assert pending["total"] == 25 and all(item["check_at"] is None for item in pending["items"])
 
 
@@ -129,8 +119,6 @@ def test_a_full_queue_leaves_the_rest_of_the_slots_checks_and_its_round_for_late
     for _ in range(5):
         fake_openai.reply("Nothing has changed; stay quiet.", when=is_check)
     fake_openai.reply("Nothing needs the user.", when=lambda r: ROUNDS in prompt_sent(r))
-    # Due at 8:59, so the checks and the 9:00 round come due together at the clock's move, and no
-    # check is running as the clock moves past its lease.
     for item in items:
         strand(item, (at(9) - timedelta(minutes=1)).timestamp())
 
@@ -169,7 +157,6 @@ def from_ten_to_five() -> None:
 def test_outside_the_users_hours_an_overdue_check_still_starts(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # The user's hours hold only notices: the check still runs, and a card it brings waits.
     config.save_rep_timezone("UTC")
     from_ten_to_five()
     session = rpc.call("session.create")["session_id"]

@@ -18,30 +18,26 @@ from atlas.tools.action_decision.decision import Refused, WaitsOnCard
 from atlas.tools.mac_app_steps import answered, on_a_pc
 from atlas.tools.registry import JsonObject, ToolContext
 
-# The calls that see into one app (named by its pid) or act in it; listing the running apps,
-# finding one, asking about macOS's permissions and waiting don't.
 USES_AN_APP = frozenset(
     {
-        "ReadMacAppState",
-        "LookAtMacApp",
-        "ClickInMacApp",
-        "DragInMacApp",
-        "HoverInMacApp",
-        "ScrollInMacApp",
-        "PressKeyInMacApp",
-        "TypeInMacApp",
-        "SetMacAppValue",
-        "PerformMacAppAction",
+        "ReadComputerAppState",
+        "LookAtComputerApp",
+        "ClickInComputerApp",
+        "DragInComputerApp",
+        "HoverInComputerApp",
+        "ScrollInComputerApp",
+        "PressKeyInComputerApp",
+        "TypeInComputerApp",
+        "SetComputerAppValue",
+        "PerformComputerAppAction",
     }
 )
-# What a card asking to use an app names as where it acts, by the computer's platform.
 _COMPUTER = {"macos": "Mac", "windows": "PC"}
-# The key the model reads a raised card's result by (`registry._ends_run`).
 ASKED = "app_permission"
 
 FIND_IT_FIRST = (
-    "Find the app with ListMacApps or FindMacApp first, so Atlas knows which app this pid "
-    "is before using it. If you already found it, update Atlas on that computer."
+    "Find the app with ListComputerApps or FindComputerApp first, so Atlas knows which app this "
+    "pid is before using it. If you already found it, update Atlas on that computer."
 )
 NOT_ALLOWED = (
     "The user didn't allow Atlas to use {app} on their computer. Don't retry it; do the job "
@@ -71,9 +67,9 @@ def summary(app: str) -> str:
 
 def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | Refused | None:
     """What is said in the call's place while its app isn't allowed for this request: the card
-    asking for it, or the wait on that card, either of which ends the run and names the app, not
-    the call; or the refusal of a pid not known yet, or of the user's Don't allow. None when it
-    may go on."""
+    asking for it, or the wait on that card, either of which ends the run and names the app, not the
+    call; or the refusal of a pid not known yet, or of the user's Don't allow. None when it may go
+    on."""
     pid = parsed.get("pid")
     task = context.task
     if name not in USES_AN_APP or task is None or not isinstance(pid, int):

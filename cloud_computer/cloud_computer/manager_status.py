@@ -3,18 +3,9 @@ for a browser started later, read from its own popup: its page is opened in a hi
 strip, so not on the Screen), the few facts below are read from it, never its page's contents, and
 the tab is closed.
 
-Bitwarden's popup is open source and routes by its state: `#/lock` when signed in and locked,
-`#/tabs/...` when unlocked, its sign-in and welcome pages when signed out. It stays unlocked for a
-later browser only when the user set its vault timeout to Never: it then keeps its key in its own
-chrome.storage.local, which the store carries (`password_managers`); only whether that setting is
-"never" is read, as its own storage service writes it.
-
-1Password's toolbar button opens its popup only while an account is signed in (its background sets
-the popup to "" with none), and its popup marks the page `locked` in every view but Unlocked, whose
-view draws its `bevel_ripples` symbol (Popup.tsx in 8.12). It never stays unlocked for a later
-browser: it locks whenever its browser quits unless paired with its desktop app, which the cloud
-computer doesn't run. See
-`docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md`.
+Bitwarden stays unlocked for a later browser only with its vault timeout set to Never; 1Password
+never does without its desktop app
+(docs/adr/2026-10-29-password-managers-are-signed-in-once-for-every-task.md).
 """
 
 import asyncio
@@ -48,9 +39,7 @@ BITWARDEN_ROUTES: tuple[tuple[str, bool, bool], ...] = (
     ("#/intro-carousel", False, False),
     ("#/signup", False, False),
 )
-# Whether Bitwarden's active account's vault timeout is "never": its storage service wraps every
-# value as {__json__: true, value: <JSON>}; keys are `global_<state>_<key>` and
-# `user_<id>_<state>_<key>` (Bitwarden 2026.10.1).
+# Bitwarden's storage wraps each value as {__json__: true, value: <JSON>} (Bitwarden 2026.10.1).
 _BITWARDEN_NEVER_LOCKS = """(async () => {
   const read = async (key) => {
     let value = (await chrome.storage.local.get(key))[key];
@@ -63,8 +52,7 @@ _BITWARDEN_NEVER_LOCKS = """(async () => {
   if (typeof user !== "string") return false;
   return (await read(`user_${user}_vaultTimeoutSettings_vaultTimeout`)) === "never";
 })()"""
-# 1Password's [signed in, unlocked], or null until its popup's view has arrived or while it says
-# neither (its error view).
+# 1Password's [signed in, unlocked], or null until its popup's view arrives or in its error view.
 _ONE_PASSWORD = """(async () => {
   const root = document.getElementById("root");
   if (!root || !root.firstElementChild || document.querySelector(".loadingConfig")) return null;
@@ -87,8 +75,7 @@ async def probe(browser_socket: str, name: str, ext_id: str) -> Reading:
     with contextlib.suppress(OSError, websockets.WebSocketException, TimeoutError, KeyError):
         async with asyncio.timeout(_CLOSE_SECONDS):
             socket = await websockets.connect(browser_socket, max_size=None)
-        # Chrome ends a hidden tab with the connection that made it, so closing the connection
-        # closes the popup, an unlocked one included, even where `closeTarget` didn't get to.
+        # Chrome ends a hidden tab with the connection that made it.
         async with socket:
             chrome = _Protocol(socket)
             opened: list[str] = []
@@ -96,7 +83,6 @@ async def probe(browser_socket: str, name: str, ext_id: str) -> Reading:
                 async with asyncio.timeout(_SETTLE_SECONDS + 5):
                     return await _popup_reading(chrome, ext_id, read, opened)
             finally:
-                # Outside the reading's deadline, so a reading that ran out still closes it.
                 with contextlib.suppress(Exception):
                     async with asyncio.timeout(_CLOSE_SECONDS):
                         for target in opened:
@@ -154,8 +140,6 @@ _READERS: dict[str, _Reader] = {"bitwarden": _bitwarden, "1password": _one_passw
 
 
 class _Protocol:
-    """Chrome's protocol on one socket of its own: a command's answer, events passed over."""
-
     def __init__(self, socket: websockets.ClientConnection) -> None:
         self._socket, self._number = socket, 0
 
@@ -174,7 +158,6 @@ class _Protocol:
         return answer["result"]
 
     async def evaluate(self, session: str, expression: str) -> object:
-        """The value `expression` comes to in the page (awaited); KeyError if it threw."""
         answer = await self.send(
             "Runtime.evaluate",
             {"expression": expression, "returnByValue": True, "awaitPromise": True},

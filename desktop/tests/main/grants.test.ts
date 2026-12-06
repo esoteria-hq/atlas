@@ -1,7 +1,4 @@
-// The permissions Atlas asks for (old Atlas apps/desktop/src/main/permissions.ts and
-// grant-lapse.ts): read and asked through macOS and the helper, the settings each one lives in,
-// an older Atlas's switch cleared so the user only has to switch Atlas on, and noticing one macOS
-// took away since it was allowed.
+// The permissions Atlas asks for (ported from old Atlas permissions.ts and grant-lapse.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askGrant,
@@ -23,7 +20,6 @@ const PANE = "x-apple.systempreferences:com.apple.preference.security?";
 const SYSTEM_EVENTS = "com.apple.systemevents";
 const CHROME = "com.google.Chrome";
 
-/** What this pretend Mac says; each test changes what it needs. */
 interface MacNow {
   mic: string;
   accessibility: boolean;
@@ -32,14 +28,14 @@ interface MacNow {
   meeting_audio: HelperAccess;
   automation: Record<string, HelperAccess>;
   fullDisk: "granted" | "prompt" | "unknown";
-  /** Files' folders as one permission, and what the user answers macOS's prompts with. */
   folders: GrantState;
   foldersAnswer: GrantState;
 }
 
-/** A Mac answering from `now`, recording what main did to it, in order. A read comes from a helper
- * started for it, so it says `now`; the running helper keeps what it read when it started
- * (AXIsProcessTrusted's cache), so its own answers stay that first read. */
+/**
+ * The running helper keeps its first answer (AXIsProcessTrusted's cache); a read comes from a
+ * helper started for it.
+ */
 function mac(change: Partial<MacNow> = {}) {
   const now: MacNow = {
     mic: "not-determined",
@@ -56,7 +52,6 @@ function mac(change: Partial<MacNow> = {}) {
   const did: string[] = [];
   const opened: string[] = [];
   const openedAtWait: string[][] = [];
-  // Each app whose Automation a read asked macOS for: the slow part of a read.
   const automationRead: string[] = [];
   const read = (state: MacNow, automationOf: readonly string[]) => {
     automationRead.push(...automationOf);
@@ -103,7 +98,6 @@ function mac(change: Partial<MacNow> = {}) {
       },
     },
     wait: async () => {
-      // What was open when the wait began: System Settings must not be, yet.
       openedAtWait.push([...opened]);
     },
     startSystemEvents: async () => {
@@ -118,7 +112,6 @@ function mac(change: Partial<MacNow> = {}) {
   return { ports, now, did, opened, openedAtWait, automationRead };
 }
 
-/** Every row but calls in the browser, the one that reads other apps' Automation. */
 const NOT_BROWSER_CALLS = [
   "mic",
   "accessibility",
@@ -172,9 +165,6 @@ describe("reading the permissions", () => {
     expect(named).toEqual([expect.arrayContaining([SYSTEM_EVENTS, CHROME])]);
   });
 
-  // Live 2026-11-07 every read took about 3 s, so Settings › This Mac and onboarding's rows
-  // waited: each read asked macOS for the browsers' Automation, which only calls in the browser
-  // shows.
   it("a read of the other rows asks for no app's Automation", async () => {
     const { ports, automationRead } = mac({
       accessibility: true,
@@ -186,7 +176,6 @@ describe("reading the permissions", () => {
     expect(automationRead).toEqual([]);
     expect(read.accessibility).toBe("granted");
     expect(read.meeting_audio).toBe("prompt");
-    // Not read, so it says nothing it doesn't know.
     expect(read.browser_calls).toBe("unknown");
   });
 
@@ -199,9 +188,6 @@ describe("reading the permissions", () => {
     expect(automationRead).toEqual(expect.arrayContaining([SYSTEM_EVENTS, CHROME]));
   });
 
-  // Live 2026-11-06 Accessibility was switched on and the row stayed off until Atlas reopened:
-  // the running helper's AXIsProcessTrusted kept its first answer (as AltTab's
-  // SystemPermissions.swift notes of the cache).
   it("reads a switch turned on since the helper started: every read is a fresh one", async () => {
     const { ports, now } = mac();
     expect((await readGrants(ports)).accessibility).toBe("prompt");
@@ -284,8 +270,7 @@ describe("asking for a permission", () => {
     expect(did).toEqual(["prompt mic"]);
   });
 
-  // macOS shows its prompt only to an app never asked (VoiceInk's OnboardingPermissionController
-  // and Screenpipe ask only then, and open Settings otherwise).
+  // macOS shows its prompt only to an app never asked.
   it("a refused microphone opens its page in System Settings instead of asking again", async () => {
     const { ports, did, opened } = mac({ mic: "denied" });
     expect(await askGrant(ports, "mic")).toBe("denied");
@@ -293,10 +278,8 @@ describe("asking for a permission", () => {
     expect(opened).toEqual([`${PANE}Privacy_Microphone`]);
   });
 
-  // Live 2026-10-22 an older Atlas's switch sat on in System Settings while this Atlas read off,
-  // and the user had to press −, then +, to get it working.
   // macOS's prompt only lists Atlas and offers its own Open System Settings, often behind the
-  // window: the page opens at once, so one press lands the user on the switch (user, 2026-11-07).
+  // window.
   it("a first Turn on clears an old switch, shows macOS's prompt and opens the switch's page", async () => {
     const { ports, did, opened } = mac();
 
@@ -318,8 +301,7 @@ describe("asking for a permission", () => {
     ]);
   });
 
-  // macOS's Screen Recording prompt held the helper ~20 s and the press ended with no page
-  // (live 2026-11-07): Turn on never waits on the prompt.
+  // macOS's Screen Recording prompt can hold the helper ~20 s, so Turn on never waits on it.
   it("a prompt macOS holds open doesn't hold Turn on: the page opens and the press ends", async () => {
     const { ports, did, opened } = mac();
     ports.helper.grants = async (request) => {
@@ -333,9 +315,8 @@ describe("asking for a permission", () => {
     expect(opened).toEqual([`${PANE}Privacy_ScreenCapture`]);
   });
 
-  // A switch read on in System Settings and off here, and the user had to remove Atlas with −
-  // and add it with + by hand (2026-10-22, again 2026-11-13): each Turn on that finds the switch
-  // off clears Atlas's entry first. Reads are fresh, so one really on is never cleared.
+  // System Settings can show a switch on that reads off here, so Turn on clears Atlas's entry
+  // first.
   it("a later Turn on still off clears the switch again, asks again and opens its page", async () => {
     const { ports, did, opened } = mac();
     await askGrant(ports, "accessibility");
@@ -348,8 +329,7 @@ describe("asking for a permission", () => {
     expect(opened).toEqual([`${PANE}Privacy_Accessibility`]);
   });
 
-  // System Settings opened at once loaded its list before macOS had put Atlas back in it, and the
-  // user found no Atlas to switch on (2026-11-13, Screen Recording).
+  // System Settings opened at once can load its list before macOS has put Atlas back in it.
   it("Turn on asks macOS first and gives it a moment before System Settings opens", async () => {
     const { ports, did, opened, openedAtWait } = mac();
     ports.helper.grants = async (request) => {
@@ -371,8 +351,6 @@ describe("asking for a permission", () => {
     expect(opened).toEqual([]);
   });
 
-  // A slow read (Chrome's Automation, live 2026-11-07) left the switch unknown and the press opened
-  // nothing: Turn on shows only while the switch isn't on, so its page opens.
   it("never clears a switch it can't read, and still opens its page", async () => {
     const { ports, did, opened } = mac();
     const blind: GrantPorts = { ...ports, grantsNow: async () => null };
@@ -388,7 +366,6 @@ describe("asking for a permission", () => {
     expect(await askGrant(ports, "meeting_audio")).toBe("prompt");
     expect(did).toEqual(["clear meeting_audio", "prompt meeting_audio"]);
     expect(opened).toEqual([]);
-    // Its reads wait on no other app's Automation.
     expect(automationRead).toEqual([]);
 
     now.meeting_audio = "denied";

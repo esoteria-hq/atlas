@@ -132,13 +132,10 @@ def rules(general: str) -> str:
     return general
 
 
-# When sources disagree, in a run with no user to ask (`prompt_text.SOURCES_DISAGREE`'s first two
-# sentences, then the findings in place of the question).
 SOURCES_DISAGREE = (
     f"{LOOK_INTO_A_DISAGREEMENT} Report a disagreement you can't resolve in your findings' "
     "uncertainty, with its evidence and what the user would need to settle it."
 )
-# The task note as a money check gets it: no chat, no user's messages.
 TASK_NOTE = (
     "# The task note\n"
     "The task note is written into the conversation when the assessment starts or resumes: its "

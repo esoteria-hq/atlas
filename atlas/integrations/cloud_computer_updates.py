@@ -1,16 +1,7 @@
 """What the cloud computer tells each session it works for: its updates, each stamped with the
-route its browser reaches sites by now, who holds the mouse and keyboard of the task the session
-is on, and the stage of the cloud computer's lifecycle, and the last of them told again whenever
-one changes, so the user sees the new route within moments
-(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md), a Hand back made on any
-device clears "You're in control" on every other, and every window sees the one machine starting,
-sleeping or ready, not only the window whose work woke it. The cloud computer keeps one holder per
-task (its `browsers.control`), and so does this; the lifecycle is the one place the engine keeps
-the stage the machine broker last said (.scratch/state-machines/issues/14-cloud-computer-state.md).
-The last update is kept for a window that opens the session again, which hears none of the
-updates from before it (`told`, read by `screen.endings` and `screen.state`); whether the user
-took the computer to do a step or send a card themselves, until their Hand back, is the session's
-hand-over's to say (`store.screen_hand_overs`).
+route its browser reaches sites by now, who holds the mouse and keyboard of the task the session is
+on, and the stage of the cloud computer's lifecycle, and the last of them told again whenever one
+changes (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 """
 
 from collections.abc import Callable
@@ -41,12 +32,8 @@ class SessionUpdates:
         self.listeners: list[Listener] = []
         self._route: BrowsingRoute = "cloud"
         self._last: dict[str, ComputerUpdate] = {}
-        # The task each session's updates are about: the last one an update or a Take over named.
         self._tasks: dict[str, str | None] = {}
-        # Who holds each task, as the cloud computer last said; Atlas until it says otherwise.
         self._holders: dict[str | None, Holder] = {}
-        # The cloud computer's stage, as the newest word about it said: the machine broker's, or
-        # ready once the cloud computer answered work.
         self._lifecycle: ComputerLifecycle = "ready"
         # Whether the user switched the Mac route on, but no Mac carries it now, so browsing falls
         # back to the cloud: the API's to say, which holds the Mac's line and the Devices.
@@ -114,15 +101,11 @@ class SessionUpdates:
             self._stage_changed(update)
 
     def _keep_stage(self, update: ComputerUpdate) -> bool:
-        """`update`'s stage (ready for one naming none) is the lifecycle from now; whether it
-        moved."""
         was = self._lifecycle
         self._lifecycle = stage_of(update.state) or "ready"
         return self._lifecycle != was
 
     def _stage_changed(self, update: ComputerUpdate, *, besides: str | None = None) -> None:
-        """Every session told before but `besides` hears the new stage `update` said, as its
-        state unless it is ready, when each hears its own again."""
         for other in [each for each in self._last if each != besides]:
             stage = (
                 ComputerUpdate(_HOLDING_STATES[self.holder(self._tasks.get(other))])
@@ -132,8 +115,6 @@ class SessionUpdates:
             self._send(other, stage)
 
     def _send(self, session_id: str, update: ComputerUpdate) -> None:
-        """`update` to `session_id`'s listeners, stamped with the route, its task's holder and the
-        lifecycle now, and kept as its last."""
         update = replace(
             update,
             route=self._route,
@@ -181,8 +162,6 @@ class SessionUpdates:
         self._holder_changed(task_id)
 
     def _holder_changed(self, task_id: str | None) -> None:
-        """Each session on `task_id` that was told another holder hears its last update again
-        with the one now, without its page or task; sessions on other tasks hear nothing."""
         held_by = self.holder(task_id)
         for session_id, on in list(self._tasks.items()):
             last = self._last.get(session_id)
@@ -204,7 +183,6 @@ class SessionUpdates:
             )
 
     def _learn(self, task_id: str | None, learnt: Holder) -> None:
-        """Keep `learnt` as `task_id`'s holder, unless the cloud computer said a newer one."""
         kept = self._holders.get(task_id)
         if kept is None or learnt.epoch >= kept.epoch:
             self._holders[task_id] = learnt

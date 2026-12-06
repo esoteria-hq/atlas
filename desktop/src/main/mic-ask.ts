@@ -1,7 +1,5 @@
-// The one place Atlas reads the microphone's switch and shows macOS's microphone prompt. Onboarding's
-// Allow and a meeting about to record can ask at the same moment; each ask while one is up joins
-// it, so the user sees one prompt and answers once (two at once each showed, and only the first
-// answer counted, live 2026-11-06).
+// The one place Atlas reads the microphone's switch and shows macOS's microphone prompt: each ask
+// while one is up joins it, as two prompts at once each showed and only the first answer counted.
 import { systemPreferences } from "electron";
 
 let asking: Promise<boolean> | null = null;
@@ -9,7 +7,7 @@ let asking: Promise<boolean> | null = null;
 type MicrophoneStatus = ReturnType<typeof systemPreferences.getMediaAccessStatus>;
 
 /** The microphone's switch as macOS or Windows reports it; "unknown" on Linux, where Electron has
- * no such call (the verify container's tray threw at start, 2026-11-09). */
+ * no such call. */
 export function microphoneStatus(): MicrophoneStatus {
   if (!systemPreferences.getMediaAccessStatus) return "unknown";
   return systemPreferences.getMediaAccessStatus("microphone");

@@ -1,9 +1,4 @@
-// Sharing a file or Canvas, the user's own action (.scratch/files-and-documents/issues/20): it is
-// private until they share it, with named people (who sign in at Atlas's website with those
-// emails to open it) or as a link that ends. Every share open now is listed, with who or which
-// link, when it ends, Copy link and Revoke, which stops it at once. Where nobody else can reach
-// Atlas (a self-hosted one), a link would open only on the user's own computer, so it offers the
-// file itself instead: Download, with the one line why.
+// Sharing a file or Canvas, the user's own action: with named people, or as a link that ends.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { DriveFileView, ShareView } from "../../../contract/generated";
@@ -14,7 +9,6 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { downloadFile, downloadWords } from "./download";
 
-/** How long a link may stay open, as the user picks it. */
 const LINK_DAYS = [1, 7, 30] as const;
 
 export const sharesKey = (fileId: string) => ["shares", fileId] as const;
@@ -127,7 +121,6 @@ export function SharePanel({ file }: { file: SharedFile }) {
   );
 }
 
-/** Share on an Atlas nobody else can reach: the file to send yourself, and why there's no link. */
 function DownloadInstead({ file }: { file: SharedFile }) {
   const sources = useSources();
   const [busy, setBusy] = useState(false);
@@ -154,7 +147,6 @@ function DownloadInstead({ file }: { file: SharedFile }) {
   );
 }
 
-/** The shares open now, each with Copy link and Revoke. */
 function OpenShares({
   shares,
   onRevoke,
@@ -182,7 +174,6 @@ function OpenShares({
   );
 }
 
-/** What the panel says when no share is listed: still reading, couldn't read, or none. */
 function unshared({ isLoading, isError }: { isLoading: boolean; isError: boolean }): string {
   if (isLoading) return "Reading who it's shared with";
   return isError ? "Atlas can't read who it's shared with right now." : "Only you can open it.";
@@ -200,7 +191,6 @@ function ends(share: ShareView): string {
   return `Ends ${day}`;
 }
 
-/** Puts a share's link on the clipboard; says so when asked to. */
 async function copy(url: string, say = false): Promise<boolean> {
   const copied = (await window.atlas.clipboard?.writeText(url).catch(() => false)) ?? false;
   if (say) toast(copied ? "Link copied." : url);

@@ -22,7 +22,7 @@ _PAGE_CHANGES: tuple[PageChange, ...] = ("navigated", "changed", "none", "loadin
 @dataclass(frozen=True)
 class Challenge:
     """What stands in the way on a page: Cloudflare's check, a CAPTCHA, or the page refused;
-    `route` is the one it was seen on (a cloud computer from before routes knew only the cloud)."""
+    `route` is the one it was seen on."""
 
     kind: Literal["cloudflare", "captcha", "refused"]
     detail: str
@@ -201,7 +201,7 @@ class Tabs:
 
 @dataclass(frozen=True)
 class ParkedField:
-    """A text field on a parked page: the label the rep sees beside it, and its words."""
+    """A text field on a parked page: the label the user sees beside it, and its words."""
 
     label: str
     value: str
@@ -211,10 +211,10 @@ class ParkedField:
 
 @dataclass(frozen=True)
 class Parked:
-    """A page held still for the rep's yes, as
-    docs/adr/2026-10-10-a-browser-send-is-parked-until-the-rep-approves.md says: its address and
-    title, the button Atlas would click, each text field's label and words in page order, a
-    picture of it (a JPEG, base64), and the words of its total line ("" when it names none)."""
+    """A page held still for the user's yes
+    (docs/adr/2026-10-10-a-browser-send-is-parked-until-the-rep-approves.md): its address and
+    title, the button Atlas would click, each text field's label and words in page order, a picture
+    of it (a JPEG, base64), and the words of its total line ("" when it names none)."""
 
     parked_id: str
     url: str
@@ -232,7 +232,7 @@ type SendOutcome = Literal["sent", "changed", "expired", "unknown"]
 class SendResult:
     """How sending a parked page went: sent; changed (a field no longer said what the card
     showed, so nothing was clicked); expired (the page reloaded, closed or waited too long);
-    unknown (it was clicked, but the page never settled). `detail` says so in the rep's words."""
+    unknown (it was clicked, but the page never settled). `detail` says so in the user's words."""
 
     outcome: SendOutcome
     detail: str

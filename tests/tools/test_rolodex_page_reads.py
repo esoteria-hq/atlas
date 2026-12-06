@@ -1,8 +1,4 @@
-"""The Rolodex's read tools in a chat run, with the scripted model: a phone finds its page however
-it is typed, a search with no page holding every word answers with the pages holding some and what
-each says there (an email or phone no page holds, with none, though a name beside one keeps them),
-a route's step says the line that ties its two pages, and a page that isn't there is said to be
-missing, never to have no links or routes."""
+"""The Rolodex's read tools in a chat run, with the scripted model."""
 
 from atlas.store.rolodex_pages import Change, write
 from tests.api.rpc import Rpc

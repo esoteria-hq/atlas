@@ -1,9 +1,4 @@
-// A chat's first read sends little: opening a chat asks the engine for its newest turns only
-// (`NEWEST_TURNS`), draws them, and keeps them in the page copy; the earlier messages' key brings
-// the turns before them a page at a time (`OLDER_TURNS`), and a card still waiting further up is
-// read in, so the voice and the light reach it. A page read again (Atlas said something) keeps the
-// earlier messages the user brought in. A chat grown past 60 messages draws only those in view
-// (`fake-layout.ts`): each says how many the whole holds.
+// A chat's first read sends little: its newest turns only, earlier ones a page at a time.
 import { cleanup, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -23,14 +18,12 @@ import { engineDoes, messageBox, openFromRail, said, sessionLog } from "./open-s
 
 type Said = [MessageRole, string, HistoryPart[]?];
 
-/** `turns` questions and answers, oldest first. */
 const chat = (turns: number): Said[] =>
   Array.from({ length: turns }, (_, n): Said[] => [
     ["rep", `Question ${n}`],
     ["atlas", `Answer ${n}`],
   ]).flat();
 
-/** Each history read the window asked for: how many turns, and before which message. */
 const historyReads = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "session.history" && "turns" in request.params
@@ -41,7 +34,6 @@ const historyReads = (engine: FakeEngine) =>
 const earlierKey = () =>
   within(sessionLog()).queryByRole("button", { name: "Show earlier messages" });
 
-/** How many messages the chat holds, as its newest message says among them all. */
 const holds = () =>
   [...sessionLog().querySelectorAll("article")].at(-1)?.getAttribute("aria-setsize");
 
@@ -104,7 +96,6 @@ describe("a chat's first read", () => {
     }
     await waitFor(() => expect(said().at(-1)).toBe("atlasReply 3"));
 
-    // The newest page read again starts three turns later than the one the chat opened on.
     await engineDoes(() => engine.atlasSaid("acme", "Acme signed the renewal."));
 
     await waitFor(() => expect(said().at(-1)).toBe("atlasAcme signed the renewal."));
@@ -120,7 +111,6 @@ describe("a chat's first read", () => {
       session_id: "acme",
       summary: "Email to dana@acme.com: Renewal terms",
     };
-    // Waiting, but asked in no reply the chat holds (its message was compacted away).
     const { engine } = await openChat(chat(300), (fake) => {
       fake.cards.set(card.id, structuredClone(card));
       fake.seed("globex", [["rep", "Draft the Globex follow-up"]], "Globex");
@@ -135,7 +125,6 @@ describe("a chat's first read", () => {
     await waitFor(() => expect(said().at(-1)).toBe("atlasAnswer 299"));
     await engineDoes(() => undefined);
 
-    // Opened again, it reads its newest page only: the miss is remembered.
     expect(historyReads(engine).map(({ turns }) => turns)).toEqual([
       NEWEST_TURNS,
       OLDER_TURNS,
@@ -152,7 +141,6 @@ describe("a chat's first read", () => {
       session_id: "acme",
       summary: "Email to dana@acme.com: Renewal terms",
     };
-    // The card is in Answer 150, fifty turns up: past the newest page, inside the next one.
     const withCard = chat(200).map(([role, words]): Said =>
       words === "Answer 150"
         ? [
@@ -173,7 +161,6 @@ describe("a chat's first read", () => {
       await within(sessionLog()).findByRole("region", { name: card.summary }),
     ).toBeInTheDocument();
     expect($actable.get()).toContain(card.id);
-    // It read what reaching the card took, and no further.
     expect(historyReads(engine).map(({ turns }) => turns)).toEqual([NEWEST_TURNS, OLDER_TURNS]);
     expect(earlierKey()).toBeInTheDocument();
   });

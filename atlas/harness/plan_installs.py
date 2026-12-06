@@ -5,8 +5,9 @@ what the desktop runs on its own computer (desktop/src/main/self-hosting/plan-in
 vendor's build at the version Atlas pins, checked against its SHA-256 before anything of it runs,
 then put in ~/.local/bin, where the engine looks. On a PC it is PowerShell, elsewhere a POSIX
 shell. Codex on a Mac or Linux goes through its own installer at the pinned version, which checks
-its download against that release's digest and puts Codex on the user's PATH. The pins are the
-desktop's; its test holds the two equal."""
+its download against that release's digest and puts Codex on the user's PATH. Each command fails
+as a whole when any step does, removing its download, so a script running it stops. The pins are
+the desktop's; its test holds the two equal."""
 
 import platform
 import shlex
@@ -52,9 +53,9 @@ def install(name: SubscriptionName, on: str) -> str:
     if name == "chatgpt":
         target = _CODEX_WINDOWS_TARGETS.get(on)
         if not windows or target is None:
-            return (
-                "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release"
-                f" {codex_program.KNOWN_GOOD}"
+            return _posix(
+                "https://chatgpt.com/codex/install.sh",
+                f'sh "$f" --release {codex_program.KNOWN_GOOD}',
             )
         url = (
             f"https://github.com/openai/codex/releases/download/rust-v{codex_program.KNOWN_GOOD}/"
@@ -70,15 +71,20 @@ def install(name: SubscriptionName, on: str) -> str:
     sha256 = CLAUDE_SUMS.get(on)
     if sha256 is None:
         # No build of the desktop's for this computer: Anthropic's installer, at the version.
-        return f"curl -fsSL https://claude.ai/install.sh | bash -s {CLAUDE_VERSION}"
+        return _posix("https://claude.ai/install.sh", f'bash "$f" {CLAUDE_VERSION}')
     if windows:
+        # A program's failing exit code doesn't stop PowerShell, so it is made an error.
         return _powershell(
-            "claude.exe", f"{base}/claude.exe", sha256, f"& $f install {CLAUDE_VERSION}"
+            "claude.exe",
+            f"{base}/claude.exe",
+            sha256,
+            f"& $f install {CLAUDE_VERSION}; if ($LASTEXITCODE) {{ throw \"Claude Code's install"
+            ' exited with $LASTEXITCODE." }',
         )
     check = "shasum -a 256 -c" if on.startswith("darwin") else "sha256sum -c"
-    return (
-        f'f=$(mktemp) && curl -fsSL -o "$f" {base}/claude && echo "{sha256}  $f" | {check}'
-        f' && chmod +x "$f" && "$f" install {CLAUDE_VERSION}; rm -f "$f"'
+    return _posix(
+        f"{base}/claude",
+        f'echo "{sha256}  $f" | {check} && chmod +x "$f" && "$f" install {CLAUDE_VERSION}',
     )
 
 
@@ -94,6 +100,13 @@ def sign_in(name: SubscriptionName, found: Path | None, on: str) -> str:
         return f"& '{quoted}' {args}"
     program = shlex.quote(str(found)) if found else f"~/.local/bin/{_COMMAND[name]}"
     return f"{program} {args}"
+
+
+def _posix(url: str, then: str) -> str:
+    """A POSIX shell line that downloads `url` to a temporary file ($f), runs `then` only when
+    the download succeeded, removes the file and ends with the status of the two. The subshell
+    keeps the `exit` from closing the shell it was pasted into."""
+    return f'(f=$(mktemp) || exit; curl -fsSL -o "$f" {url} && {then}; s=$?; rm -f "$f"; exit $s)'
 
 
 def _powershell(file: str, url: str, sha256: str, then: str) -> str:

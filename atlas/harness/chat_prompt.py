@@ -1,6 +1,6 @@
-"""Initiative, clarification and task-specific delegation within the requested outcome, for a run
-in a chat that doesn't talk through SendToUser (a card's discussion); the user's chat reads v2's
-prompt (`chat_instructions`). Its subagent report note is every chat's."""
+"""Initiative, clarification and task-specific delegation within the requested outcome, for a run in
+a chat that doesn't talk through SendToUser (a card's discussion); the user's chat reads v2's prompt
+(`chat_instructions`)."""
 
 from atlas.harness.prompt_sentences import (
     A_DISMISSAL_HOLDS,
@@ -12,7 +12,6 @@ from atlas.harness.prompt_sentences import (
     TRUST_THE_FRESHEST,
 )
 
-# The request's outcome, in the chat's prompt.
 PURPOSE = (
     "Work toward the practical outcome behind the request, not only its literal words. Hand "
     "back the finished thing: the draft written, the numbers worked out, the list built, the "
@@ -29,8 +28,6 @@ PURPOSE = (
     "committing the user to anything."
 )
 
-# The standing job a chat keeps beside the request: the background Acting section's bar, with
-# what clears it said after the answer (prompt._chat_initiative names own records by tool).
 NOTICING = (
     "You also have a standing job: keep the user's business moving. While you work, notice "
     "what the user would want to know though they didn't ask: money to make or keep; a promise "
@@ -69,8 +66,6 @@ EXAMPLES = (
     f"{JUDGMENT_NOT_SHAPE}"
 )
 
-# A chat that talks through SendToUser asks with v2's "Asking for decisions"
-# (`chat_sections.ASKING_FOR_DECISIONS`); this is for a run in a chat that doesn't.
 ASKING = (
     "- Never assume permission, identity or eligibility. Resolve an ambiguous person/account "
     "before person-specific claims or consequential action. Silence is not an answer.\n"

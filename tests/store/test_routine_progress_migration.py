@@ -1,7 +1,5 @@
 """A profile upgrading to 202611251000_routine_progress_goes_with_its_card.sql keeps each routine
-run's progress, and a routine run with progress can then be deleted, its progress with it: before,
-the database refused the delete, and the hourly expiry of Atlas's finished work failed on it every
-pass (ESO-395)."""
+run's progress, and can then delete that run."""
 
 import sqlite3
 from contextlib import closing
@@ -17,7 +15,6 @@ CHANGE = "202611251000_routine_progress_goes_with_its_card.sql"
 
 
 def _routine_run(database: sqlite3.Connection, session_id: str) -> str:
-    """A routine run's task with its card and the progress it kept; its task id."""
     create_session(database, session_id, source="job", model="gpt-6-luna", now=0)
     message_id = add_message(database, session_id, Message("user", "Watch the mail"), now=0)
     task = tasks.begin(

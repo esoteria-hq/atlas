@@ -1,5 +1,5 @@
-// The fake engine's real calendar and retained transcript API for testing production page wiring,
-// and acting on a write-up: Tell Atlas, the rep's verdict, and a rewrite with its Undo.
+// The fake engine's calendar and recordings, and acting on a write-up: Tell Atlas, the user's
+// verdict, a rewrite.
 import type {
   AnsweredAsk,
   ApprovalCard,
@@ -23,9 +23,9 @@ export class FakeMeetingEngine {
   /** Guests' busy times as calendar.free_busy gives them; a guest not here is one Atlas can't
    * see. */
   guestBusy = new Map<string, BusySpan[]>();
-  /** The rep's busy times on their calendars besides the one calendar.list reads. */
+  /** The user's busy times on their calendars besides the one calendar.list reads. */
   otherBusy: BusySpan[] = [];
-  /** The rep's calendars calendar.free_busy couldn't read, named: the read is partial. */
+  /** The user's calendars calendar.free_busy couldn't read, named: the read is partial. */
   busyProblems: string[] = [];
   /** Set to refuse calendar.offer and calendar.send_link with this reason, as the engine refuses
    * a time already past or a guest left out of every draft. */
@@ -39,11 +39,9 @@ export class FakeMeetingEngine {
   tell: "filed" | "busy" = "filed";
   /** What a rewrite writes; it lands at once. Null refuses rewrites. */
   rewrite: Omit<WriteUpParts, "write_up_id"> | null = null;
-  /** The write-up each rewritten recording replaced, by recording id, for Undo. */
   private readonly replaced = new Map<string, WriteUpParts>();
   constructor(private readonly engine: FakeEngine) {}
 
-  /** An email card the engine drafted itself, in a hidden session of its own. */
   private emailCard(to: string[], subject: string, body: string): ApprovalCard {
     const id = `drafted-${this.engine.cards.size + 1}`;
     return {
@@ -74,6 +72,8 @@ export class FakeMeetingEngine {
       proposed_at: Date.now() / 1000,
       click_only: false,
       yes_word: "Send",
+      place: "approvals",
+      category: "answer",
     };
   }
   readonly handlers: Pick<
@@ -113,7 +113,6 @@ export class FakeMeetingEngine {
     "calendar.free_busy": ({ start, end, attendees, connection_id }, { answer }) => {
       const within = (s: BusySpan) =>
         Date.parse(s.start) < Date.parse(end) && Date.parse(s.end) > Date.parse(start);
-      // As the provider's free/busy: a meeting the rep declined leaves its time free.
       const own = this.meetings
         .filter((m) => !m.declined)
         .map((m) => ({ start: m.start, end: m.end }));
@@ -128,7 +127,6 @@ export class FakeMeetingEngine {
         incomplete: !seen || this.busyProblems.length > 0,
       });
     },
-    // The engine drafts the email as a card and answers with it; every socket then hears of it.
     "calendar.offer": ({ guests, blocks, duration_minutes }, { answer, refuse }) => {
       if (this.draftRefusal) return refuse({ code: -32602, message: this.draftRefusal });
       const times = blocks.map((b) => `- ${new Date(b.start).toString()}`).join("\n");
@@ -159,7 +157,6 @@ export class FakeMeetingEngine {
     },
     "calendar.create": (params, { answer }) => {
       const attendees = params.attendees ?? [];
-      // The engine's floor: a spoken invite to more than ten waits on its card.
       if (params.by === "spoken" && attendees.length > 10) {
         const card: ApprovalCard = {
           ...this.emailCard(attendees, params.title, ""),
@@ -182,6 +179,8 @@ export class FakeMeetingEngine {
         return;
       }
       const meeting: Meeting = {
+        brief_state: "absent",
+        write_up_state: "absent",
         ...params,
         id: `created-${this.meetings.length}`,
         attendees: params.attendees ?? [],
@@ -270,7 +269,6 @@ export class FakeMeetingEngine {
       const record = this.recording(recording_id);
       const meeting = this.meetings.find((m) => m.id === record?.meeting_id);
       if (meeting?.write_up_state === "failed") {
-        // As the engine does, the write-up it couldn't write is tried again.
         meeting.write_up_state = "drafting";
         return answer({ meeting_id: meeting.id, document_id: "stuck-write-up", task_id: "stuck" });
       }

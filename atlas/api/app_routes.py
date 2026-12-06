@@ -101,9 +101,6 @@ def mac_route(
 
 
 def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:
-    """GET /health: 200 whenever the token is good (the desktop and the server read any other
-    status as signed out or unreachable); `ok` says whether every background loop is going. On
-    the event loop, where the loops change."""
     computer = _computer_name()
 
     async def health() -> Health:
@@ -120,8 +117,6 @@ def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:
 
 
 def _computer_name() -> str:
-    """The name of the computer the engine runs on as its user knows it: a Mac's own name (System
-    Settings › General › About), else its host name without the network's `.local`."""
     if sys.platform == "darwin":
         try:
             named = subprocess.run(

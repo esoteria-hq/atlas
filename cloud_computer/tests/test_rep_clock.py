@@ -1,6 +1,6 @@
-"""The rep's clock: what the cloud computer starts for a task keeps the time zone the rep's profile
-names on its requests (`Atlas-Rep-Timezone`); a name that isn't a zone this machine has is
-ignored, and the last good one stays."""
+"""The user's clock: what the cloud computer starts for a task keeps the time zone the user's
+profile names on its requests; a name that isn't a zone this machine has is ignored, and the last
+good one stays."""
 
 from fastapi.testclient import TestClient
 

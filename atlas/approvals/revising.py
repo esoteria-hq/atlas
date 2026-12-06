@@ -1,11 +1,5 @@
-"""A waiting card changed in the rep's words ("make it shorter", "say Thursday instead"): which of
-its fields words may rewrite, the change kept as an edit checked exactly as one made in the editor
-(`approvals.edited`), the card still waiting, never sent, and Undo putting back the version before.
-Who it reaches (recipients, guests) and what a card does are never rewritten from words. A Sales
-quote's words change only its plan, which Atlas prices afresh into a new revision
-(`sales_quotes.requoted`), its Atlas mailboxes as `mailbox_quotes.for_revision` priced them; a
-renewal quote's words change only its months (`mailbox_renewals.revised`).
-"""
+"""A waiting card changed in the user's words ("make it shorter", "say Thursday instead"): which of
+its fields words may rewrite."""
 
 import sqlite3
 from collections.abc import Mapping
@@ -27,7 +21,6 @@ from atlas.store import approvals as cards
 from atlas.store import atlas_balance
 from atlas.store.approvals import Card, JsonObject
 
-# A field's value as the rep reads it: words, a count, or words by label (a web page's fields).
 type FieldValue = str | int | dict[str, str]
 
 NOT_IN_WORDS = "Atlas can't change this card in words: ask Atlas for a new one."
@@ -37,8 +30,8 @@ NOTHING_TO_UNDO = "There's no change in words to undo on this card."
 
 
 def revisable(card: Card) -> dict[str, FieldValue]:
-    """The card's fields words may rewrite, as the rep reads them. Raises CardRefused when it has
-    none (a launch, a money-app change, an app action, an invite being answered or cancelled)."""
+    """The card's fields words may rewrite, as the user reads them. Raises CardRefused when it has
+    none."""
     payload = card.payload
     match card.kind:
         case "email.send":
@@ -51,7 +44,6 @@ def revisable(card: Card) -> dict[str, FieldValue]:
             if payload.get("notes_cut"):
                 names = names[:-1]
             fields = {name: str(payload.get(name, "")) for name in names}
-            # Times as the rep reads them, in their zone, so "make it 3pm" is their 3pm.
             for name in ("start", "end"):
                 fields[name] = _in_reps_zone(str(fields[name]))
         case "slack.send":
@@ -74,8 +66,8 @@ def revisable(card: Card) -> dict[str, FieldValue]:
 
 
 def described(card: Card) -> str:
-    """What words can change on `card`, said to the model (`KindFacts.revised_in_words`).
-    KeyError for a kind words change nothing on, which `revisable` refuses first."""
+    """What words can change on `card`, said to the model. KeyError for a kind words change
+    nothing on, which `revisable` refuses first."""
     said = facts(card.kind).revised_in_words
     if said is None:
         raise KeyError(card.kind)
@@ -83,8 +75,6 @@ def described(card: Card) -> str:
 
 
 def _in_reps_zone(when: str) -> str:
-    """An ISO 8601 time in the rep's zone; as it was when Atlas doesn't know their zone, or it
-    isn't one."""
     zone = config.rep_timezone()
     try:
         moment = datetime.fromisoformat(when)
@@ -102,9 +92,8 @@ def changed(
     *,
     now: float,
 ) -> dict[str, Any]:
-    """The fields of `card` the rewrite changed, as edits (a web page's fields by label, only
-    those reworded). Raises CardRefused when nothing changed, but for a Sales quote gone stale,
-    which the same plan renews at today's prices."""
+    """The fields of `card` the rewrite changed, as edits. Raises CardRefused when nothing
+    changed, but for a Sales quote gone stale, which the same plan renews at today's prices."""
     edits: dict[str, Any] = {}
     for name, value in after.items():
         was = before[name]
@@ -122,8 +111,6 @@ def changed(
 
 
 def under(users: Mapping[str, Any], edits: Mapping[str, Any]) -> dict[str, Any]:
-    """The change in words `edits` over the user's own `users` edits it started from: a web
-    page's fields by label, each field the change left alone as the user had it."""
     merged = dict(users)
     for name, value in edits.items():
         was = merged.get(name)
@@ -143,11 +130,8 @@ def revise(
     expected_revision: int | None = None,
     users: Mapping[str, Any] | None = None,
 ) -> Card:
-    """Keep the rep's change in words as the waiting card's edit: it shows the new version and
-    is still pending. When the change started from the user's unsent `users` edits, the new
-    version keeps them under the change, and Undo goes back to them. A Sales quote's new version
-    is its changed plan priced afresh `now`, with its Atlas `mailboxes` as
-    `mailbox_quotes.for_revision` priced them. Raises CardRefused when the edit isn't one the
+    """Keep the user's change in words as the waiting card's edit, still pending; Undo goes back
+    to the unsent `users` edits it started from. Raises CardRefused when the edit isn't one the
     card takes, AlreadyDecided when it was decided meanwhile."""
     card = waiting_card(database, card_id)
     check_revision(card, expected_revision)
@@ -202,7 +186,6 @@ def _requoted(
 def undo(
     database: sqlite3.Connection, card_id: str, *, expected_revision: int | None = None
 ) -> Card:
-    """The waiting card as it was before the rep's last change in words."""
     card = waiting_card(database, card_id)
     check_revision(card, expected_revision)
     if card.revised_from is None:

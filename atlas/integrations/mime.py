@@ -8,10 +8,8 @@ from email.utils import formataddr
 
 from atlas.integrations.email_format import to_html, to_plain
 
-# The header an email a card sends carries its card stamp in. Gmail may give a sent email a
-# Message-ID of its own but keeps this header, so it is what finds the email then. Recipients
-# and spam filters see it, so its name and value (a random id) say nothing about the user or
-# how the email was sent
+# The header an email a card sends carries its card stamp in: Gmail may give a sent email a
+# Message-ID of its own but keeps this header
 # (docs/adr/2026-10-26-a-card-stamps-what-it-sends-and-atlas-looks-before-asking.md).
 STAMP_HEADER = "X-Ref"
 
@@ -38,7 +36,7 @@ def email_bytes(
     footer: str = "",
     stamp: str | None = None,
 ) -> bytes:
-    """The RFC 5322 message, with each attachment as (name, MIME type, bytes), the rep's
+    """The RFC 5322 message, with each attachment as (name, MIME type, bytes), the user's
     signature (HTML) under the body and a campaign footer after it. Bcc is in it for the API to
     deliver and strip, as Gmail does. With `stamp` (the card's id) its Message-ID is made from the
     stamp (`message_id`) and it carries the stamp as STAMP_HEADER too, which survives a mail service

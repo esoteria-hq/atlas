@@ -1,7 +1,5 @@
 """A Comeback runs beside the check quarter (`next_checks.room`, a quarter of the places for work
-at once): Wake-up checks filling it don't hold a Comeback back, and a Comeback takes none of its
-places, so a Wake-up check waiting for room still waits for a Wake-up to end
-(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md, spec G6)."""
+at once) (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 import pytest
 
@@ -28,7 +26,6 @@ def _started(items: dict[str, str]) -> list[str]:
 def test_a_comeback_runs_while_wake_up_checks_fill_their_quarter(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """Eight places for work at once (the default) make a quarter of two."""
     config.save_rep_timezone("UTC")
     items = {name: tracked(fake_openai, rpc, name, at(9).timestamp()) for name in ACCOUNTS}
     _, hotel = chat_with_item(fake_openai, rpc, at(9).timestamp())

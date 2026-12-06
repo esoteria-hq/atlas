@@ -1,7 +1,5 @@
 """A fact about someone the user said in chat reaches their Rolodex page through a note the next
-reading applies (.scratch/atlas-memory/spec.md, The Rolodex and Memory upkeep): code, not the
-reading, tells whether the note holds what the user said, a fact naming someone the user forgot
-leaves no note, and each source is read by one job only."""
+reading applies."""
 
 import time
 from contextlib import closing
@@ -74,8 +72,6 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
         when=is_memory_upkeep_call,
     )
 
-    # Half past, so the note waits for the 5:00 reading rather than racing the 4:00 one; the
-    # upkeep leaves the note before it writes the day's line.
     clock.now = at(4, 30)
     until(
         lambda: rolodex_notes.pending(connect()) != [] and daily(isolated_home) != [],
@@ -161,7 +157,6 @@ def test_each_source_is_read_by_one_job_the_reading_never_the_chats_the_upkeep_n
     assert "SearchPastChats" not in offered
     assert "chats with Atlas" not in prompt_sent(request)
 
-    # New mail alone is nothing new for the upkeep: no call.
     fake_google.mailbox(USER).add(
         Mail(
             "t-pricing",

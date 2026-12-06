@@ -1,5 +1,5 @@
-// Person and vendor tiles (FIX-SPEC-AREAS 4.2, 6): Sales' people and Operations' vendors in their
-// order, each drawn with the Rolodex's own initials, money words and last-touch words.
+// Person and vendor tiles: Sales' people and Operations' vendors, with the Rolodex's initials and
+// words.
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -7,9 +7,9 @@ import { boardShelves } from "../../src/renderer/app/work/board";
 import { peopleOf, vendorsOf } from "../../src/renderer/app/work/board/board-data";
 import { PersonTile } from "../../src/renderer/app/work/board/PersonTile";
 import { fmtAmount, initials, touchWords } from "../../src/renderer/app/rolodex";
-import { draw, emptyReads, must, NOW, page } from "./board-fixtures";
+import { draw, emptyReads, must, NOW, openDeal, page } from "./board-fixtures";
 
-const deal = (amount: number) => ({ open_deal: { amount, currency: "USD" } });
+const deal = (amount: number) => ({ open_deal: openDeal(amount) });
 
 describe("Sales' people", () => {
   it("are prospects and clients who wait on the user, are owed or have a deal, in order", () => {
@@ -122,12 +122,11 @@ describe("a person tile", () => {
     const entry = page("people/sarah-chen.md", {
       title: "VP Eng",
       company_name: "Wingtip",
-      open_deal: { amount: 9_500, currency: "USD" },
+      open_deal: openDeal(9_500),
     });
     const { container } = draw(<PersonTile entry={entry} now={NOW} onOpen={() => {}} />);
     const tile = screen.getByRole("button", { name: "Sarah Chen" });
     expect(tile).toHaveTextContent(`VP Eng · Wingtip${touchWords(entry, NOW)}`);
-    // At rest, so not again in the raised caption.
     fireEvent.focus(tile);
     expect(container.querySelector("[data-tile-caption]")).toHaveTextContent("");
   });
@@ -138,7 +137,6 @@ describe("a person tile", () => {
     const tile = screen.getByRole("button", { name: "Dana Ortiz" });
     expect(tile).toHaveTextContent("Waiting on you");
     expect(tile).not.toHaveTextContent(touchWords(entry, NOW));
-    // Keyboard focus raises it (8.3 H14: keyboard-led, the tile holding focus).
     document.documentElement.dataset.keyboard = "";
     fireEvent.focus(tile);
     expect(container.querySelector("[data-tile-caption]")).toHaveTextContent(

@@ -1,7 +1,4 @@
-"""Glances over /ws (`desktop.glances`): a Mac whose Glances switch is on sends the text of what the
-user looked at, the server keeps each once by the user's day, and a chat finds them with
-SearchGlances and reads one whole with ReadGlance, as other people's words
-(.scratch/glances/issues/01-glances-reach-the-server-and-chat-can-search-them.md)."""
+"""Glances over /ws (`desktop.glances`)."""
 
 import json
 from contextlib import closing
@@ -21,7 +18,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 type Json = dict[str, Any]
 
-# 20:00 UTC on 8 October is half past one on the 9th in Kolkata, the user's day.
 LATE_ON_THE_8TH = datetime(2026, 10, 8, 20, 0, tzinfo=UTC).timestamp()
 MORNING_OF_THE_7TH = datetime(2026, 10, 7, 4, 0, tzinfo=UTC).timestamp()
 
@@ -55,7 +51,6 @@ def send(rpc: Rpc, *glances: Json, device_id: str = "mac-1") -> Json:
 
 
 def asked(fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json) -> Json:
-    """One chat turn in which the model calls `tool` with `arguments`; what the tool gave back."""
     fake_openai.reply(ToolCall(tool, arguments))
     fake_openai.reply("Here it is.")
     rpc.submit(rpc.call("session.create")["session_id"], "What was that pricing page?")
@@ -125,7 +120,6 @@ def test_a_glance_is_kept_without_the_credentials_its_window_showed(
 @pytest.mark.parametrize(
     "narrowed,found",
     [
-        # The user's day in Kolkata, not UTC's: the pricing page was the 9th there.
         ({"day": "2026-10-09"}, ["g-1"]),
         ({"day": "2026-10-08"}, []),
         ({"from_day": "2026-10-07", "to_day": "2026-10-08"}, ["g-2"]),
@@ -172,7 +166,6 @@ def test_a_glance_sent_again_is_kept_once(
 ) -> None:
     with mac_on_the_line(client, "mac_glances"):
         send(rpc, PRICING)
-        # The Mac never heard the first answer, so it sends the same Glance with a new one.
         assert send(rpc, PRICING, WHATSAPP) == {"kept": 1}
 
     found = asked(fake_openai, rpc, "SearchGlances", {"query": "pricing"})

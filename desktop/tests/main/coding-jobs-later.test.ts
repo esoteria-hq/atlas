@@ -1,6 +1,4 @@
-// Coding jobs on this Mac, past their first turn: a follow-up on the same session and pull
-// request, a session taken up again after its process died, and what a job is handed and writes
-// as it goes (coding-jobs.test.ts has its start, its folder and its stop; split for time).
+// Coding jobs on this Mac, past their first turn.
 import {
   chmodSync,
   existsSync,
@@ -16,7 +14,9 @@ import type { CodingJobOnTheMac } from "../../src/contract/generated";
 import { DeviceRefused } from "../../src/main/device/asks";
 import { macCodingJobs } from "../../src/main/coding-jobs/jobs";
 import {
+  COMPUTER,
   files,
+  IN_PROJECT,
   JOB,
   mac,
   OPENCODE,
@@ -42,6 +42,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       const again = await runner.handlers["coding.reply"]({
         job_id: JOB,
         prompt: "Fix mobile too",
+        mode: "queue",
       });
       await until(() => ended.length === 2);
 
@@ -68,7 +69,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       const events = join(folder, "events.jsonl");
       await runner.handlers["coding.start"](START);
       await until(() => existsSync(events) && readFileSync(events, "utf8").includes("isReplay"));
-      await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix mobile too",
+        mode: "queue",
+      });
 
       writeFileSync(join(scratch, "die"), "");
       await until(() => ended.length === 1);
@@ -88,9 +93,77 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       await expect(runner.handlers["coding.start"](START)).rejects.toThrow(DeviceRefused);
       await expect(runner.handlers["coding.start"](START)).rejects.toThrow(
-        /Claude Code isn't installed/,
+        `Claude Code isn't installed on this ${COMPUTER}: Atlas runs the user's own Claude Code there and never installs it.`,
       );
       expect(existsSync(join(home, "Atlas"))).toBe(false);
+    });
+
+    it("refuses to start when git isn't installed, saying so, writing nothing", async () => {
+      const { home, runner } = mac("commit", { missing: ["git"] });
+
+      const starting = runner.handlers["coding.start"](START);
+
+      await expect(starting).rejects.toBeInstanceOf(DeviceRefused);
+      await expect(starting).rejects.toMatchObject({
+        code: "not_found",
+        message: `git isn't installed on this ${COMPUTER}, so the job didn't start: Atlas works in the repository with the user's own git. Once they install it, the job can start.`,
+      });
+      expect(existsSync(join(home, "Atlas"))).toBe(false);
+    });
+
+    it("starts without gh, saying up front that its branch is pushed but no pull request opened", async () => {
+      const { runner } = mac("sleep", { missing: ["gh"] });
+
+      const started = await runner.handlers["coding.start"](START);
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+
+      expect(started).toMatchObject({
+        state: "working",
+        not_pushed: `GitHub's command-line tool (gh) isn't installed on this ${COMPUTER}, so unless the user installs it and signs in before the job ends, Atlas pushes its branch but opens no pull request.`,
+      });
+    });
+
+    it("says nothing of gh for a job that opens no pull request: a new project", async () => {
+      const { runner } = mac("sleep", { missing: ["gh"] });
+
+      const started = await runner.handlers["coding.start"]({ ...START, repo: null });
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+
+      expect(started.state).toBe("working");
+      expect(started.not_pushed).toBeUndefined();
+    });
+
+    it.each([
+      ["on GitHub", "github", true],
+      ["elsewhere", "other", false],
+      ["with no remote", "none", false],
+    ] as const)(
+      "says up front, without gh, that a Project folder's job opens no pull request only for an origin %s",
+      async (_where, project, said) => {
+        const { runner } = mac("sleep", { missing: ["gh"], project });
+
+        const started = await runner.handlers["coding.start"](IN_PROJECT);
+        await runner.handlers["coding.stop"]({ job_id: JOB });
+
+        expect(started.not_pushed !== undefined).toBe(said);
+      },
+    );
+
+    it("says nothing of gh while it is installed", async () => {
+      const { runner } = mac("sleep");
+
+      const started = await runner.handlers["coding.start"](START);
+      await runner.handlers["coding.stop"]({ job_id: JOB });
+
+      expect(started.not_pushed).toBeUndefined();
+    });
+
+    it("names this computer, never a Mac off a Mac, for a job it doesn't have", async () => {
+      const { runner } = mac("commit");
+
+      await expect(
+        runner.handlers["coding.status"]({ job_id: "job-ffffffffffffffff" }),
+      ).rejects.toThrow(`This ${COMPUTER} has no coding job with that id.`);
     });
 
     it("writes its transcript into its folder for a dump", async () => {
@@ -188,75 +261,65 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(readFileSync(join(scratch, "shown.log"), "utf8").trim()).toBe("1");
     });
 
-    // Codex starts in macOS's /bin/zsh, which CI's Linux hasn't.
-    it.runIf(process.platform === "darwin")(
-      "runs Codex's app server on the model the user named, its images as images",
-      async () => {
-        const { scratch, runner, ended } = mac();
+    it("runs Codex's app server on the model the user named, its images as images", async () => {
+      const { scratch, runner, ended } = mac();
 
-        await runner.handlers["coding.start"]({
-          ...START,
-          agent: "codex",
-          model: "gpt-5.5",
-          attachments: [{ name: "shot.png", data: PNG.toString("base64"), image: true }],
+      await runner.handlers["coding.start"]({
+        ...START,
+        agent: "codex",
+        model: "gpt-5.5",
+        attachments: [{ name: "shot.png", data: PNG.toString("base64"), image: true }],
+      });
+      await until(() => ended.length === 1);
+
+      expect(ended[0]).toMatchObject({ state: "done", summary: "Fixed the redirect loop." });
+      const log = readFileSync(join(scratch, "agent.log"), "utf8");
+      expect(log).toContain("app-server");
+      expect(log).toContain("thread/start model=gpt-5.5 sandbox=danger-full-access");
+      expect(readFileSync(join(scratch, "shown.log"), "utf8").trim()).toBe("1");
+    });
+
+    it("signs the user's Codex in with the key in their environment, in memory alone, when it keeps no sign-in", async () => {
+      for (const name of ["CODEX_API_KEY", "OPENAI_API_KEY"]) {
+        const key = `sk-proj-stand-in-${name}-0123456789`;
+        const { home, scratch, runner, ended, commands } = mac("commit", {
+          env: { [name]: key, FAKE_USER_KEY: key },
         });
-        await until(() => ended.length === 1);
-
-        expect(ended[0]).toMatchObject({ state: "done", summary: "Fixed the redirect loop." });
-        const log = readFileSync(join(scratch, "agent.log"), "utf8");
-        expect(log).toContain("app-server");
-        expect(log).toContain("thread/start model=gpt-5.5 sandbox=danger-full-access");
-        expect(readFileSync(join(scratch, "shown.log"), "utf8").trim()).toBe("1");
-      },
-    );
-
-    it.runIf(process.platform === "darwin")(
-      "signs the user's Codex in with the key in their environment, in memory alone, when it keeps no sign-in",
-      async () => {
-        for (const name of ["CODEX_API_KEY", "OPENAI_API_KEY"]) {
-          const key = `sk-proj-stand-in-${name}-0123456789`;
-          const { home, scratch, runner, ended, commands } = mac("commit", {
-            env: { [name]: key, FAKE_USER_KEY: key },
-          });
-
-          await runner.handlers["coding.start"]({ ...START, agent: "codex" });
-          await until(() => ended.length === 1);
-
-          expect(ended[0], name).toMatchObject({
-            state: "done",
-            summary: "Fixed the redirect loop.",
-          });
-          const log = readFileSync(join(scratch, "agent.log"), "utf8");
-          expect(log).toContain('app-server -c cli_auth_credentials_store="ephemeral"');
-          expect(log).toContain("login by the user's key");
-          expect(existsSync(join(home, ".codex", "auth.json"))).toBe(false);
-          const folder = join(home, "Atlas", "coding-jobs", JOB);
-          for (const file of files(folder)) {
-            expect(readFileSync(join(folder, file), "utf8"), file).not.toContain(key);
-          }
-          expect(commands.join("\n")).not.toContain(key);
-        }
-      },
-    );
-
-    it.runIf(process.platform === "darwin")(
-      "keeps the user's Codex on its kept sign-in, a key in their environment notwithstanding",
-      async () => {
-        const { home, scratch, runner, ended } = mac("commit", {
-          env: { CODEX_API_KEY: "sk-proj-stand-in-0123456789" },
-        });
-        mkdirSync(join(home, ".codex"));
-        writeFileSync(join(home, ".codex", "auth.json"), "{}");
 
         await runner.handlers["coding.start"]({ ...START, agent: "codex" });
         await until(() => ended.length === 1);
 
-        expect(ended[0]).toMatchObject({ state: "done" });
+        expect(ended[0], name).toMatchObject({
+          state: "done",
+          summary: "Fixed the redirect loop.",
+        });
         const log = readFileSync(join(scratch, "agent.log"), "utf8");
-        expect(log).not.toContain("ephemeral");
-        expect(log).not.toContain("login by");
-      },
-    );
+        expect(log).toContain('app-server -c cli_auth_credentials_store="ephemeral"');
+        expect(log).toContain("login by the user's key");
+        expect(existsSync(join(home, ".codex", "auth.json"))).toBe(false);
+        const folder = join(home, "Atlas", "coding-jobs", JOB);
+        for (const file of files(folder)) {
+          expect(readFileSync(join(folder, file), "utf8"), file).not.toContain(key);
+        }
+        expect(commands.join("\n")).not.toContain(key);
+      }
+    });
+
+    it("keeps the user's Codex on its kept sign-in, a key in their environment notwithstanding", async () => {
+      const { home, scratch, runner, ended } = mac("commit", {
+        env: { CODEX_API_KEY: "sk-proj-stand-in-0123456789" },
+      });
+      mkdirSync(join(home, ".codex"));
+      writeFileSync(join(home, ".codex", "auth.json"), "{}");
+
+      await runner.handlers["coding.start"]({ ...START, agent: "codex" });
+      await until(() => ended.length === 1);
+
+      expect(ended[0]).toMatchObject({ state: "done" });
+      const log = readFileSync(join(scratch, "agent.log"), "utf8");
+      expect(log).not.toContain("ephemeral");
+      expect(log).not.toContain("login by");
+    });
 
     it("gives Atlas's coding agent the user's named secrets only in its environment", async () => {
       const noted = mkdtempSync(join(tmpdir(), "atlas-coding-secret-"));
@@ -267,7 +330,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       );
       chmodSync(wrapper, 0o755);
       const { home, runner, ended, commands } = mac("commit", { openCode: wrapper });
-      const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "t-1" };
+      const relay = {
+        base_url: "https://atlas.example.com/model-relay/dana/v1",
+        token: "t-1",
+        wire: "responses" as const,
+      };
 
       await runner.handlers["coding.start"]({
         ...START,

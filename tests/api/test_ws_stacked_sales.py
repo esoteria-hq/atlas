@@ -18,7 +18,6 @@ from tests.left_out_pages import left_out, person
 
 
 def sent(hunter: FakeMcpVendor) -> list[tuple[str, Json]]:
-    """Each call Hunter was sent but the free read that names a sequence for its card."""
     return [(name, arguments) for name, arguments in hunter.tool_calls if name != "Get-Sequence"]
 
 
@@ -127,7 +126,6 @@ def test_repeated_paid_call_in_one_task_does_not_spend_twice(
     )
     fake_openai.reply("Found it once.")
     rpc.submit(rpc.call("session.create")["session_id"], "Find Priya's work email using Hunter.")
-    # A spend waits on its card in this chat: nothing else starts (`auto_review_gate.locked`).
     assert "nothing new may start yet" in tool_output(fake_openai, "duplicate")["error"]
     [card] = rpc.call("approval.list")["cards"]
     decide(rpc, card, "approve")

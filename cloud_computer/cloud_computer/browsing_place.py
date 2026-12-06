@@ -1,14 +1,7 @@
 """Where a Chrome's browsing comes out, and the clock and languages a person browsing from there
 keeps: a site sees the address its pages are asked from, and a browser whose clock or languages
 belong somewhere else reads as a machine
-(docs/adr/2026-11-09-the-cloud-browser-keeps-the-clock-of-where-it-browses-from.md).
-
-Through the user's Mac the browsing comes out where the user is, so it keeps the user's own zone.
-From the cloud it comes out where the cloud computer is, which `CloudExit` finds once by asking
-where its own address is, from two providers (ipinfo.io and
-ipwho.is, asked at once, 5 s and 64 KiB at most); until it knows, or when nobody could say, the
-user's zone stays. A Chrome keeps the place it started with until it next starts, which
-`Browsers` brings about between runs when the place changed."""
+(docs/adr/2026-11-09-the-cloud-browser-keeps-the-clock-of-where-it-browses-from.md)."""
 
 import asyncio
 import contextlib
@@ -38,14 +31,11 @@ class Place:
 
     @property
     def languages(self) -> tuple[str, ...]:
-        """English as people in `country` write it, then plain English: the user reads Atlas's
-        pages in English, and a language counts as matching the exit when one of them
-        names its country. US English when the
-        country is unknown, as Chrome's own default."""
+        """English as people in `country` write it, then plain English; US English, Chrome's own
+        default, when the country is unknown."""
         return (f"en-{self.country or 'US'}", "en")
 
     def environment(self) -> dict[str, str]:
-        """What a Chrome started now adds to its environment to keep this place's clock."""
         return {"TZ": self.time_zone} if self.time_zone else {}
 
 
@@ -66,13 +56,12 @@ def country_of(zone: str | None, table: Path = ZONE_TABLE) -> str | None:
 
 
 def at(zone: str | None) -> Place:
-    """The place of a zone the user's computer reports."""
     return Place(zone, country_of(zone))
 
 
 Look = Callable[[], Awaitable[Place | None]]
 
-# The providers and limits: each answers JSON naming the asking address's zone and country.
+# Each provider answers JSON naming the asking address's zone and country.
 _PROVIDERS = (
     ("https://ipinfo.io/json", ("timezone",), ("country",)),
     ("https://ipwho.is/", ("timezone", "id"), ("country_code",)),
@@ -82,9 +71,8 @@ _MOST_BYTES = 64 * 1024
 
 
 async def look_up_own_address() -> Place | None:
-    """Where this machine's own address is: the first provider's answer that names a zone, in
-    their order. Both are asked at once, so the whole lookup takes `_SECONDS` at most even when
-    the first never answers."""
+    """Where this machine's own address is: the first provider in order that names a zone; both
+    are asked at once, so it takes `_SECONDS` at most."""
     async with aiohttp.ClientSession(
         timeout=aiohttp.ClientTimeout(total=_SECONDS), headers={"User-Agent": "atlas-exit/1"}
     ) as client:
@@ -103,8 +91,6 @@ async def look_up_own_address() -> Place | None:
 async def _ask(
     client: aiohttp.ClientSession, url: str, zone_at: tuple[str, ...], country_at: tuple[str, ...]
 ) -> Place | None:
-    """The place one provider names, read whole however the answer arrives; None for any
-    failure, an answer over `_MOST_BYTES`, or one naming no zone."""
     with contextlib.suppress(aiohttp.ClientError, TimeoutError, ValueError):
         async with client.get(url, allow_redirects=False) as response:
             if response.status != 200:
@@ -128,7 +114,6 @@ def _field(answer: object, path: tuple[str, ...]) -> object:
 
 
 def _country(said: object) -> str | None:
-    """`said` when it is a country's two capital letters."""
     if isinstance(said, str) and len(said) == 2 and said.isascii() and said.isupper():
         return said
     return None
@@ -136,9 +121,7 @@ def _country(said: object) -> str | None:
 
 class CloudExit:
     """Where the Cloud route comes out: looked up as the service starts, and again at most every
-    `retry_after` seconds while nobody could say. A Chrome starting waits up to `wait` seconds for
-    a lookup under way (a second past the lookup's own limit), so the first one after a start
-    keeps the place too."""
+    `retry_after` seconds while unknown; a Chrome starting waits up to `wait` seconds for it."""
 
     def __init__(
         self,
@@ -197,8 +180,6 @@ class CloudExit:
 
 
 def where(route: BrowsingRoute, user_zone: str | None, cloud: Place | None) -> Place:
-    """The place a Chrome started now browses from: the user's on the Mac route, the cloud
-    computer's own (`cloud`) on the Cloud route, and the user's while that is unknown."""
     if route == "cloud" and cloud is not None:
         return cloud
     return at(user_zone)

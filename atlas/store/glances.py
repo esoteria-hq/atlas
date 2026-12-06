@@ -1,7 +1,4 @@
-"""Glances: the text of the Mac's front window, kept once by the id the Mac made, by the user's day
-it was taken on; found by words (FTS5 over title, address and text), day and app, and read whole;
-deleted 90 days after they were taken, by Forget when on its topic and all by Forget everything,
-the index kept in step; exported by day
+"""Glances: the text of the Mac's front window, kept once by the id the Mac made
 (docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md)."""
 
 import datetime
@@ -13,7 +10,6 @@ from atlas.app_sites import APP_SITES
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 
-# How long a Glance is kept, from when it was taken.
 KEEP_DAYS = 90
 
 _COLUMNS = "g.id, g.taken_at, g.day, g.app, g.bundle_id, g.title, g.url"
@@ -36,9 +32,6 @@ class NewGlance:
 
 @dataclass(frozen=True)
 class GlanceMatch:
-    """A Glance a search found: where and when, and a snippet marking the matches `>>>like<<<`
-    (the start of its text when the search had no words)."""
-
     id: str
     taken_at: float
     day: str
@@ -85,7 +78,7 @@ def keep(database: sqlite3.Connection, glances: Sequence[NewGlance], *, now: flo
                 for glance in glances
             ],
         )
-        # Rows the insert itself added; the index's triggers' writes don't count.
+        # SQLite's rowcount leaves out the index triggers' writes.
         return kept.rowcount
 
 
@@ -99,9 +92,8 @@ def search(
     limit: int,
     snippet_chars: int,
 ) -> list[GlanceMatch]:
-    """Glances matching an FTS5 expression (best match first), or with an empty one every Glance
-    (newest first); only those from `from_day` to `to_day` (both kept, YYYY-MM-DD) and of `app`
-    (part of its name, or its bundle id, in any case) when given."""
+    """Glances matching an FTS5 expression, best match first, or every Glance newest first when it
+    is empty; `from_day` and `to_day` are inclusive, `app` matches part of its name or bundle id."""
     where, args = _filters(from_day, to_day, app)
     if expression:
         rows = database.execute(
@@ -120,11 +112,8 @@ def search(
 
 
 def app_days(database: sqlite3.Connection, *, since: float) -> dict[str, int]:
-    """On how many different days since `since` the user had each app's signed-in site in front
-    (a host of `app_sites.APP_SITES` or one under it, as `app_sites.app_of` reads a page), by the
-    app's provider id; an app never seen is absent. Counted in one read of every Glance since,
-    with no cap: on a busy Mac's month that is a tenth of a second or more, so the caller keeps
-    the count (`api.connectors.app_days`)."""
+    """On how many different days since `since` the user had each app's signed-in site in front,
+    by provider id; an app never seen is absent. It reads every Glance since: callers cache it."""
     first_day = datetime.datetime.fromtimestamp(since - 86_400, datetime.UTC).date().isoformat()
     sites = [(app, site) for app, hosts in APP_SITES.items() for site in hosts]
     rows = database.execute(
@@ -158,6 +147,16 @@ def read(database: sqlite3.Connection, glance_id: str) -> KeptGlance | None:
     return KeptGlance(*row) if row else None
 
 
+def platform_of(database: sqlite3.Connection, glance_id: str) -> str | None:
+    """The platform of the Device that sent the Glance `glance_id`, as the device line names it;
+    None once the Glance or that Device is gone."""
+    row = database.execute(
+        "SELECT d.platform FROM glances g JOIN devices d ON d.id = g.device_id WHERE g.id = ?",
+        (glance_id,),
+    ).fetchone()
+    return row[0] if row else None
+
+
 def by_day(database: sqlite3.Connection) -> list[tuple[str, list[KeptGlance]]]:
     """Every Glance kept, by the user's day (the newest day first), each day's in the order they
     were taken."""
@@ -181,9 +180,9 @@ class NewSince:
 
 
 def since(database: sqlite3.Connection, read_to: int, *, chars: int) -> NewSince:
-    """The Glances kept after `read_to` (a `seq`, 0 for none read), oldest first, until their text
-    reaches `chars` (always at least one when any is new); each hourly job keeps its own mark, so
-    a restart neither skips nor rereads (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
+    """The Glances kept after `read_to` (a `seq`, 0 for none), oldest first, until their text
+    reaches `chars`, at least one when any is new
+    (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
     rows = database.execute(
         f"SELECT g.seq, {_COLUMNS}, g.text FROM glances g WHERE g.seq > ? ORDER BY g.seq",
         (read_to,),
@@ -214,9 +213,6 @@ class _Deletes:
     times: int = 0
 
 
-# How many times this process deleted Glances: every delete is the engine's (a Forget, Forget
-# everything, the daily prune), so a count of them it keeps (`api.connectors.app_days`) is stale
-# once this moves. Counting the rows still kept would read every row's text on each look.
 _DELETES = _Deletes()
 
 
@@ -226,8 +222,8 @@ def deletes() -> int:
 
 
 def prune(database: sqlite3.Connection, *, now: float) -> int:
-    """Delete the Glances taken more than `KEEP_DAYS` before `now`, their index entries with them;
-    how many went. What the hourly jobs learned from them stays where they wrote it."""
+    """Delete the Glances taken more than `KEEP_DAYS` before `now`, with their index entries; how
+    many went."""
     with transaction(database):
         went = database.execute(
             "DELETE FROM glances WHERE taken_at < ?", (now - KEEP_DAYS * 86400,)
@@ -239,10 +235,9 @@ def prune(database: sqlite3.Connection, *, now: float) -> int:
 def forget_holding(
     database: sqlite3.Connection, forgotten: Callable[[str], bool], *, words: Sequence[str]
 ) -> None:
-    """Delete every Glance whose title, address or text mentions what the user forgot
-    (`forgotten`, `Forgetting.mentioned_in`: anywhere in it, not line by line), then rewrite the
-    index so no trace of their words is left in it. `words` are the starts of the forgotten
-    topic's words: only a Glance holding one is read (all of them when there are none)."""
+    """Delete every Glance whose title, address or text mentions `forgotten`, then rewrite the
+    index so none of their words is left; only Glances holding one of `words` are read (all when
+    empty)."""
     gone = [(seq,) for seq in _holding(database, forgotten, words)]
     if not gone:
         return
@@ -253,8 +248,8 @@ def forget_holding(
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Delete every Glance and empty the index: the user's Forget everything. The hourly jobs'
-    read-to marks stay, as a `seq` is never used again."""
+    """Delete every Glance and empty the index; the hourly jobs' read-to marks stay, as a `seq` is
+    never used again."""
     with transaction(database):
         database.execute("DELETE FROM glances")
         database.execute("INSERT INTO glances_fts (glances_fts) VALUES ('delete-all')")
@@ -269,7 +264,6 @@ FORGETTING = (
 def holding(
     database: sqlite3.Connection, forgotten: Callable[[str], bool], *, words: Sequence[str]
 ) -> bool:
-    """Whether a Glance still holds what the user forgot (`forget_holding`)."""
     return next(iter(_holding(database, forgotten, words)), None) is not None
 
 
@@ -290,8 +284,6 @@ def _holding(
 
 
 def mentions(glance: NewGlance, forgotten: Callable[[str], bool]) -> bool:
-    """Whether a Glance not kept yet holds what the user forgot in its title, address or text, as
-    `forget_holding` reads one kept."""
     return _says(forgotten, (glance.title, glance.url, glance.text))
 
 
@@ -312,5 +304,5 @@ def _filters(from_day: str | None, to_day: str | None, app: str | None) -> tuple
 
 
 def _snippet_tokens(chars: int) -> int:
-    # FTS5's snippet counts tokens, at most 64; a word is about six characters.
+    # FTS5's snippet takes at most 64 tokens; a word is about six characters.
     return max(1, min(64, chars // 6))

@@ -1,8 +1,4 @@
-// The user's Project folders found in a made-up home folder (`coding.projects`): each git project's
-// name, `~/` path, branch and the GitHub repository its origin names, by https or ssh; never what
-// is hidden, in ~/Library, off-limits, a dependency folder, behind a link or inside another
-// project; nothing in a folder macOS keeps Atlas out of; and a walk that stops at its depth, its
-// count and its time.
+// The user's Project folders found in a made-up home folder (`coding.projects`).
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -34,8 +30,6 @@ function put(path: string, contents: string): void {
   writeFileSync(path, contents);
 }
 
-/** A git project at `path` in `home`: its HEAD on `branch` (a commit when null), and `origin`'s
- * address in its config when given. */
 function project(
   home: string,
   path: string,
@@ -56,6 +50,7 @@ function project(
 function portsFor(home: string, more: Partial<ProjectFolderPorts> = {}): ProjectFolderPorts {
   return {
     home,
+    platform: "darwin",
     offLimits: offLimitsOn(home, [join(home, "Atlas/coding-jobs")], home),
     access: async () => "allowed",
     now: () => 0,
@@ -207,6 +202,24 @@ describe("where the walk never looks", () => {
       const found = await findProjectFolders(portsFor(home));
 
       expect(found.folders.map((each) => each.path)).toEqual(["~/code/billing"]);
+    },
+  );
+
+  it.skipIf(ON_WINDOWS)(
+    "on Linux, leaves out snap's folder, and walks ~/Library and a folder named like a Mac app",
+    async () => {
+      const home = newHome();
+      project(home, "snap/code/common/kept");
+      project(home, "Library/notes");
+      project(home, "code/billing.app");
+      project(home, ".var/app/com.example.Editor/data/kept");
+
+      const found = await findProjectFolders(portsFor(home, { platform: "linux" }));
+
+      expect(found.folders.map((each) => each.path)).toEqual([
+        "~/Library/notes",
+        "~/code/billing.app",
+      ]);
     },
   );
 

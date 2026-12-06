@@ -53,7 +53,6 @@ def take_in_message(
     previous = tasks.current(database, session_id)
     refuse_if_paused(previous)
     chat_approvals.cancel_waiting(desk, database, session_id)
-    # Written in the chat while Atlas's question waited: it may or may not answer it.
     instead = close_forms() or (
         question_notes.instead(database, previous)
         if previous is not None
@@ -98,8 +97,6 @@ def resume_with_message(
         return None
     refuse_if_paused(previous)
     at = now().timestamp()
-    # New direction does not decide earlier drafts. Their exact review and task authority are
-    # checked again at Send; only explicit dismissal, Stop or replacement withdraws them.
     with transaction(database):
         tasks.continue_task(database, previous.id, now=at)
         claimed = tasks.claim(database, previous.id, owner, now=at)

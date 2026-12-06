@@ -1,7 +1,6 @@
--- Every notice a receiver refused before reading anything, with its
--- provider, route and reason, never its content; kept 7 days. And when each provider's last
--- notice was taken, for the alarm that a provider went silent
--- (.scratch/proactivity-explained/spec.md, At the door).
+-- Every notice a receiver refused before reading anything, with its provider, route and reason,
+-- never its content; kept 7 days. And when each provider's last notice was taken, for the alarm
+-- that a provider went silent.
 CREATE TABLE rejected_notices (
     id INTEGER PRIMARY KEY,
     provider TEXT NOT NULL,

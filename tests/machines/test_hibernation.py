@@ -153,7 +153,6 @@ class ColdRecoveryPeer(HibernationPeer):
     async def prepare_hibernation(
         self, address: str, key: str, idle_for: float, identity: str
     ) -> bool:
-        # Root has already recorded a cold operation; a competing sleep cannot replace it.
         return False
 
 

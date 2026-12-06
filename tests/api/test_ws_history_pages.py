@@ -1,7 +1,4 @@
-"""session.history a page at a time (.scratch/context-and-cache/spec.md, Reopening a chat): with
-`turns`, the newest that many of the rep's messages and the replies after them, and `older`, the
-`before` that asks for the page ahead; without `turns`, the whole conversation, as desktops built
-before pages ask for it."""
+"""session.history a page at a time."""
 
 from contextlib import closing
 

@@ -1,5 +1,4 @@
-// Compose's engine through the public WebSocket client: durable restoration after lost replay
-// history, and a card decided, changed in words or given a figure from the capsule.
+// Compose's engine through the public WebSocket client.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type {
   RpcRequest,
@@ -18,9 +17,7 @@ class Peer implements SocketPeer {
   readonly sockets: FakeSocket[] = [];
   epoch = "before";
   refuseListOnce = false;
-  /** Each approval.decide's params, in order. */
   readonly decided: unknown[] = [];
-  /** Each approval.revise's and approval.value's params, in order. */
   readonly changed: unknown[] = [];
   task: TaskView = {
     id: "task",
@@ -83,7 +80,12 @@ class Peer implements SocketPeer {
       case "task.questions":
         answer({
           questions: [
-            { question: "Which date?", options: ["Thursday", "Friday"], answer_kind: "choice" },
+            {
+              question: "Which date?",
+              options: ["Thursday", "Friday"],
+              answer_kind: "choice",
+              presentation: "question",
+            },
           ],
         });
         break;

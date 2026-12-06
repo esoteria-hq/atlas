@@ -1,7 +1,4 @@
-"""The Trail's Rolodex rows: Atlas's readings into the pages (one row per day and outcome, from
-`rolodex_readings`) and the pages they updated (from the folder's History: a row per person for a
-day's newest few, then one row for the rest of that day). Only Atlas's own changes count; the
-user's word is theirs, not something Atlas learned. No network and no model."""
+"""The Trail's Rolodex rows: Atlas's readings into the pages and the pages they updated."""
 
 import sqlite3
 from datetime import datetime, tzinfo
@@ -11,16 +8,13 @@ from atlas.store.lifecycles import TASKS
 from atlas.store.rolodex_page_index import IndexedPage
 from atlas.store.trail import PEOPLE_A_DAY, By, Entry, Run
 
-# How far back in the folder's History the Trail looks for pages Atlas updated.
 _COMMITS = 2_000
-# A page update's origin on the Trail, so What Atlas did sums the day's pages in words.
 ROLODEX = "rolodex"
 
 
 def readings(database: sqlite3.Connection) -> list[Entry]:
-    """The Rolodex's readings of the user's sources: one row per the user's day for those that
-    went well and one for those that didn't, with how many; a reading still at work isn't one. One
-    whose task expired with Atlas's finished work counts as it ended (`ended`)."""
+    """One row per the user's day for the readings that went well and one for those that didn't;
+    a reading still at work isn't one."""
     rows = database.execute(
         "SELECT day, ended = 'completed' AS well, COUNT(*), MAX(ended_at) FROM"
         " (SELECT r.day, coalesce(t.status, r.ended) AS ended,"
@@ -46,9 +40,8 @@ def readings(database: sqlite3.Connection) -> list[Entry]:
 
 
 def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
-    """The people's pages Atlas updated, by the user's day in `zone`: "Updated Priya Shah's page"
-    for the day's newest few, then one row for the rest, which `covers` each of them. A person is
-    named as `shown_name` names them. A page gone since has no row."""
+    """The people's pages Atlas updated, by the user's day in `zone`: a row each for the day's
+    newest few, then one row for the rest. A page gone since has no row."""
     names = {page.path: shown_name(database, page) for page in rolodex_pages.listed("person")}
     days: dict[str, dict[str, float]] = {}
     for commit in rolodex_history.history(limit=_COMMITS):
@@ -91,10 +84,6 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
 
 
 def shown_name(database: sqlite3.Connection, page: IndexedPage) -> str:
-    """A person by their name, never a raw address (issue 76): the page's name; for a page Atlas
-    named by an address, the name a message gave that address, else the address's part before
-    the @, as a page Atlas makes for an address alone is named (`rolodex_people`). A forgotten
-    address is never named by what a message called it."""
     if "@" not in page.name:
         return page.name
     address = page.name.strip().lower()
@@ -109,6 +98,5 @@ def shown_name(database: sqlite3.Connection, page: IndexedPage) -> str:
 
 
 def _checks(count: int, well: bool) -> str:
-    """How often Atlas read that day, in plain words."""
     tried = "Checked" if well else "Tried"
     return f"{tried} once" if count == 1 else f"{tried} {count} times"

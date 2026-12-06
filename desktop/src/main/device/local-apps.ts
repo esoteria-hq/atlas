@@ -55,8 +55,8 @@ export function anywherePorts(
 /** `anywhere`: Files anywhere on this Mac (`anywherePorts`); `commands`: what Commands' box needs
  * beyond the home folder (`CommandPorts`); on a Mac only. `helper`: the Helper, which drives Apps
  * on a Mac or Windows (its Windows build answers `unknown_command` until it can). `shell`:
- * commands that change the computer, on a Mac or Windows (`mac-commands/shell.ts`), and coding
- * jobs on a Mac (`coding-jobs/jobs.ts`). */
+ * commands that change the computer, on a Mac, Windows or Linux (`mac-commands/shell.ts`), and
+ * coding jobs on a Mac and on Linux (`coding-jobs/jobs.ts`). */
 export function localApps(
   device: () => ThisDevice,
   home: string,
@@ -79,7 +79,6 @@ export function localApps(
             open: chatDb,
             now: () => new Date(),
             home,
-            // Names for handles, from the Mac's Contacts while it is switched on here.
             names: (handles) =>
               helper && device().connectors.includes("mac_contacts")
                 ? namesFor(helper, handles)
@@ -105,7 +104,6 @@ export function localApps(
             notDownloaded: (paths) => notDownloaded(paths),
           }),
           ...(anywhere ? { ...macFilesAnywhere(anywhere), ...macFileChanges(anywhere) } : {}),
-          // The user's Claude Code or Codex setup, read after its card in chat.
           ...codingToolSetup({ home, env: process.env }),
           ...(commands ? macCommands({ ...commands, home, run: runProcess, hasSandboxExec }) : {}),
         }

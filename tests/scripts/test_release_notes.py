@@ -1,7 +1,5 @@
-"""A desktop version's notes, written from the pull requests merged since the last one: Claude picks
-the lines, judges the kind of a pull request with no kind label and names what the user can't see,
-and the script holds the lines to the notes' shape, five of each kind, and counts the rest of the
-fixes the user would notice, as T3 Code's script does."""
+"""A desktop version's notes, written from the pull requests merged since the last one, held to
+the notes' shape."""
 
 import re
 from pathlib import Path
@@ -73,7 +71,6 @@ def test_the_notes_are_the_shape_the_app_reads() -> None:
             }
         ],
         "fixed": ["A chat no longer turns bold again on its own."],
-        # 504 and 505: bugs no line covers. 503 is internal.
         "more_fixes": 2,
     }
     (prompt,) = prompts
@@ -85,14 +82,12 @@ def test_the_script_counts_the_fixes_no_line_covers_from_their_kinds() -> None:
     _, ask = asked(
         answer(fixed=[{"sentence": "A chat no longer turns bold again on its own.", "prs": [502]}])
     )
-    # 501 is an enhancement, 502 has its line, 503 is internal: 504 and 505 are left.
     assert notes_from(PRS, ask)["more_fixes"] == 2
 
 
 def test_a_pull_request_with_no_kind_label_is_counted_by_claudes_judgment() -> None:
     _, judged_a_bug = asked(answer(kinds=[{"pr": 503, "kind": "bug"}], internal=[]))
     _, judged_new = asked(answer(kinds=[{"pr": 503, "kind": "enhancement"}], internal=[]))
-    # A label stands over a judgment: 502 stays a bug.
     _, relabelled = asked(answer(kinds=[{"pr": 502, "kind": "enhancement"}], internal=[503]))
 
     assert notes_from(PRS, judged_a_bug)["more_fixes"] == 4
@@ -190,8 +185,6 @@ def test_words_the_app_should_never_say_are_named() -> None:
 
 
 def test_the_limits_are_the_apps() -> None:
-    # The app's notes check (desktop/src/shared/release-notes.ts) is the one source: a file the
-    # script writes within these is one the app shows.
     source = (ROOT / "desktop" / "src" / "shared" / "release-notes.ts").read_text()
 
     def app(name: str) -> int:

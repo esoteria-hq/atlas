@@ -1,5 +1,4 @@
-// A question's accepted answer survives route changes, stays with its exact question/files,
-// and can still be undone or invalidated before it goes.
+// A question's accepted answer survives route changes and stays with its exact question and files.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TaskQuestionsResult, TaskView } from "../../src/contract/generated";
@@ -42,12 +41,20 @@ async function waitingQuestion() {
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   const question: TaskQuestionsResult = {
     question_id: "price-v1",
     accepts_files: true,
     files: [{ id: "pricing-file", name: "pricing.txt", media_type: "text/plain", size: 46 }],
-    questions: [{ question: "What is the current price?", options: [], answer_kind: "text" }],
+    questions: [
+      {
+        question: "What is the current price?",
+        options: [],
+        answer_kind: "text",
+        presentation: "question",
+      },
+    ],
   };
   engine.handlers["task.questions"] = (_params, { answer }) => answer(structuredClone(question));
   engine.handlers["task.answer"] = (_params, { answer }) => answer({ accepted: true });

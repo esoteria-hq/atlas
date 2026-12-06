@@ -1,6 +1,5 @@
-// Durable unsent text and attachment copies; only main reads the rep's draft file. The text lives
-// in drafts.json, each attachment's bytes in a file of its own beside it (drafts/<sha256>.bin), so
-// saving words never reads, checks or writes an attachment.
+// Durable unsent text and attachment copies: drafts.json, each attachment's bytes in a file of its
+// own beside it, so saving words never touches an attachment.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -8,8 +7,7 @@ import { dirname, join } from "node:path";
 import type { DraftFile, DraftSnapshot } from "../preload/drafts";
 import { errorCode, isRecord, readJson } from "../shared/narrow";
 
-/** An attachment as drafts.json names it: its bytes in a `blob` file, or inline (`bytes`, base64)
- * as a file written before attachments moved out carries them until its next save. */
+// An attachment written before attachments moved out stays inline (`bytes`) until the next save.
 type SavedFile = Omit<DraftFile, "bytes"> & ({ blob: string } | { bytes: string });
 interface SavedDraft {
   text: string;
@@ -27,7 +25,6 @@ const UNREADABLE =
 export class SaveNotAnswered extends Error {}
 
 export class DraftStore {
-  /** The drafts as last read or changed; read from disk once. */
   private saved: SavedDrafts | null = null;
   /** Every write waits for the one before it, so the file on disk is always the latest. */
   private writing: Promise<void> = Promise.resolve();
@@ -115,7 +112,6 @@ export class DraftStore {
     }
   }
 
-  /** Inline attachments from before move out to their own files on the first write. */
   private async write(): Promise<void> {
     const saved = this.saved ?? new Map<string, SavedDraft>();
     for (const draft of saved.values())
@@ -142,7 +138,6 @@ export class DraftStore {
     return name;
   }
 
-  /** An attachment no draft names any more is removed with it. */
   private async dropUnnamedBlobs(): Promise<void> {
     const named = new Set(
       [...(this.saved?.values() ?? [])].flatMap((draft) =>
@@ -158,7 +153,6 @@ export class DraftStore {
   }
 }
 
-/** Every draft in the file, or null when any of it is damaged. */
 function savedDraftsOf(data: unknown): SavedDrafts | null {
   if (!isRecord(data)) return null;
   const saved: SavedDrafts = new Map();

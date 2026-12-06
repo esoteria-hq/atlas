@@ -1,7 +1,4 @@
-// Settings → Auto-review's numbers: how Auto Review did over the last 30 days, a sentence or two
-// in the note under the rules (`api/auto-review-numbers.ts`), so the user can see whether it stops
-// too much: "Last 30 days: 140 actions checked, 12 stopped. You allowed 9 of those anyway, turned
-// down 2 and 1 waits for you." Nothing is said until the numbers arrive.
+// Settings → Auto-review's numbers: how Auto Review did over the last 30 days.
 import type { AutoReviewNumbersView } from "../../../contract/generated";
 import { useAutoReviewNumbers } from "../../api/auto-review-numbers";
 
@@ -16,7 +13,6 @@ export function AutoReviewNumbers() {
   ));
 }
 
-/** The numbers in the user's words, a sentence each. */
 export function numbersWords(numbers: AutoReviewNumbersView): string[] {
   const { days, checked, stopped, then_allowed, then_denied, waiting } = numbers;
   if (checked === 0) return [`Last ${days} days: nothing checked yet.`];

@@ -1,5 +1,5 @@
 """An `atlas` command loads only what it runs: a profile's own commands and `atlas trace` never
-load the engine's app or its tools, which took every command about two seconds to start."""
+load the engine's app or its tools."""
 
 import os
 import subprocess
@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-# The engine's app and the registry of every tool: what a command that reads a profile never needs.
 ENGINE = ("atlas.api.app", "atlas.tools.registry", "atlas.harness.agent")
 
 LOADED = """
@@ -22,7 +21,6 @@ finally:
 
 
 def _loaded(home: Path, *arguments: str) -> list[str]:
-    """Which of ENGINE `atlas <arguments>` loaded, run as its own process on `home`."""
     done = subprocess.run(
         [sys.executable, "-c", LOADED.format(engine=ENGINE), *arguments],
         capture_output=True,

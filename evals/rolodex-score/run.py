@@ -40,7 +40,6 @@ type Json = dict[str, Any]
 
 HERE = Path(__file__).parent
 USERS = HERE / "users"
-# Each task's and each day's ceiling, and the first fill's own: the engine's spending limits.
 LIMITS = (
     "execution:\n  task_usd: 2\n  profile_day_usd: 20\n  iterations: 40\n"
     "rolodex:\n  first_fill_usd: 5\n  daily_usd: 2\n"
@@ -75,10 +74,6 @@ ROLES = {"user", "assistant"}
 
 
 def problems(user: Json) -> list[str]:
-    """What is wrong with a user's file: a person, thread, past chat or address named that it
-    doesn't hold, a kind of question not in KINDS, a past chat's message by someone not in ROLES,
-    a fact with no way to say it, or a way to say one that reads differently once normalised (an
-    uppercase letter, a thousands comma)."""
     found: list[str] = []
     people: dict[str, str] = user.get("people", {})
     if "me" not in people or _address(people["me"]) != user["user"]["address"].lower():
@@ -143,13 +138,11 @@ def _sibling(name: str) -> Any:
 
 
 def _address(person: str) -> str:
-    """The address in `Name <address>`, or the whole of a bare one."""
     return person.rpartition("<")[2].rstrip(">").strip().lower()
 
 
 def mail_of(user: Json, now: datetime) -> list[Mail]:
-    """Every message of the user's threads, each dated its `days_ago` before `now`; the user's own
-    marked SENT, as Gmail keeps them."""
+    """The user's own messages are marked SENT, as Gmail keeps them."""
     people: dict[str, str] = user["people"]
     mine = _address(people["me"])
     mail: list[Mail] = []
@@ -177,7 +170,6 @@ def mail_of(user: Json, now: datetime) -> list[Mail]:
 
 
 def meetings_of(user: Json, now: datetime) -> list[Event]:
-    """The user's meetings, each `days_ago` before `now` (after it when negative), on the hour."""
     people: dict[str, str] = user["people"]
     events: list[Event] = []
     for meeting in user.get("meetings", ()):
@@ -198,14 +190,10 @@ def meetings_of(user: Json, now: datetime) -> list[Event]:
 
 
 def chat_session(user: Json, chat_id: str) -> str:
-    """The session id of one of the user's past chats: the same every run, and as opaque as the
-    app's own, so it tells a chat nothing its title doesn't."""
     return uuid.uuid5(uuid.NAMESPACE_URL, f"rolodex-score/{user['id']}/{chat_id}").hex
 
 
 def chats_written(home: Path, user: Json, model: str, now: datetime) -> None:
-    """The user's past chats (`chats`) in the profile at `home`, as the app keeps them: each
-    begun its `days_ago` before `now`, a minute between messages, titled as Atlas names a chat."""
     from atlas.store import sessions
     from atlas.store.db import connect
 
@@ -276,10 +264,6 @@ def profile(
     openai: AsyncOpenAI | None = None,
     connect_as: tuple[str, str] | None = None,
 ) -> Generator[Rpc]:
-    """The engine on `home`, on `model`, its built-in briefs off. With `reading`, the Rolodex's
-    readings and envelopes run as `atlas serve` runs them; without, no work of its own runs, so a
-    question's chat is the only thing calling the model. `connect_as` (address, name) connects
-    the user's Google first, as they press Connect."""
     from atlas import config, paths
     from atlas.api.app import create_app
     from atlas.integrations.providers import Providers
@@ -312,8 +296,6 @@ def profile(
 
 @dataclass(frozen=True)
 class Fill:
-    """How the first fill ended: done, how long it took, what it cost, and what it made."""
-
     done: bool
     seconds: float
     cost_usd: float
@@ -322,7 +304,6 @@ class Fill:
 
 
 def _fill_state() -> tuple[bool, bool]:
-    """Whether the first fill is done, and whether a reading is at work."""
     from atlas.api.rolodex_reading import first_fill
     from atlas.store import rolodex_readings
     from atlas.store.db import connect
@@ -362,9 +343,6 @@ def fill(
     within: float = 3600.0,
     every: float = 5.0,
 ) -> Fill:
-    """Connect the user's Google in a fresh profile at `home` and let the Rolodex reading fill the
-    Rolodex, until the first fill is done with no reading at work, twice in a row (or `within`
-    seconds pass)."""
     began = time.monotonic()
     me = user["user"]
     done, steady = False, 0
@@ -386,7 +364,6 @@ def fill(
 
 
 def _settled(rpc: Rpc, session: str) -> list[Json]:
-    """Every event of the session's turn until no task of it is ready or running."""
     events = rpc.events_until_complete(session_id=session)
     for _ in range(8):
         tasks = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -411,8 +388,6 @@ def _chat_usage(session: str) -> Json:
 
 
 def subject_pages(user: Json) -> dict[str, list[str]]:
-    """Each question's pages about its subject in this profile's Rolodex: the page holding each
-    address it is about, and that person's company page."""
     from atlas.store.rolodex_people import page_for_address
 
     found: dict[str, list[str]] = {}
@@ -440,10 +415,6 @@ def ask(
     only: set[str] | None = None,
     tries: int = 1,
 ) -> list[Json]:
-    """Each question, `tries` times, scored: each time in a fresh chat of its own copy of the
-    profile at `home`, so every chat starts from the Rolodex as the reading left it. A chat may
-    change the Rolodex itself (bringing a page up to date with what it found), and a later chat
-    must not start from that; whether it did is kept as `changed_rolodex`."""
     scoring = _scoring()
     results: list[Json] = []
     chats = {chat["id"]: chat_session(user, chat["id"]) for chat in user.get("chats", ())}
@@ -469,7 +440,6 @@ def ask(
 
 
 def _rolodex_head(home: Path) -> str:
-    """The Rolodex's newest change in the profile at `home`."""
     import subprocess
 
     from atlas import paths
@@ -510,11 +480,6 @@ def run_user(
     filled: Path | None = None,
     check_pages: bool = False,
 ) -> Json:
-    """Fill one user's Rolodex, then ask every question, `tries` times each. `keep` keeps the
-    profile there (to open in the app); else it is thrown away. `filled` holds profiles an
-    earlier run kept: the questions are asked on this user's there, with no fill.
-    `check_pages` has the model judge a sample of the filled pages' lines against the user's
-    mail (`page_check`)."""
     now = datetime.now(UTC)
     google = google_of(user, now)
     if filled is not None:
@@ -548,7 +513,6 @@ def run_user(
 
 
 def _report_path(name: str) -> Path:
-    """Where `write_report` puts the report named `name` today."""
     return HERE / "results" / f"{datetime.now(UTC):%Y-%m-%d}-{name}.json"
 
 
@@ -567,9 +531,6 @@ def signed_in_again(home: Path, google: FakeGoogle, address: str) -> None:
 def pages_checked(
     home: Path, user: Json, model: str, openai: AsyncOpenAI | None, now: datetime
 ) -> Json:
-    """A sample of the lines the filled pages at `home` state, each judged against the user's
-    mail by `model` as the run dated it from `now`: how many the mail backs, and each line with
-    its verdict."""
     import asyncio
 
     from atlas import paths
@@ -585,7 +546,6 @@ def pages_checked(
 
 
 def _commit() -> str:
-    """The commit the run was made on, with "+changes" when the tree differs from it."""
     import subprocess
 
     head = subprocess.run(

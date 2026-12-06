@@ -1,10 +1,5 @@
-"""The day's starters an empty new chat offers, kept as Atlas wrote them
-(.scratch/personal-suggestions/spec.md, decision 6): up to two from the user's day, each resting on
-one fact of that day, and up to four to try, with what they were written from (`Basis`). A starter
-does not outlive its fact: a from-the-day one stands while its fact is still one of the day's, and
-every one only on the day and for the user it was written for (`standing`). One call for them goes
-at a time (`claim`), and only the call holding the claim keeps or releases. Forget everything
-clears them."""
+"""The day's starters an empty new chat offers, kept as Atlas wrote them: up to two from the
+user's day, each resting on one fact of that day, and up to four to try."""
 
 import json
 import re
@@ -19,15 +14,10 @@ from atlas.store.page_suggestions import SuggestionIcon, cut_label, icon_of, is_
 
 FROM_DAY = 2
 TO_TRY = 4
-# The words go in the chat box and, for the first, are said over Home: one line of a request, and
-# the label they are recorded under when shown and picked (`suggestion.shown`'s 80).
 WORDS_CHARS = 80
 LINE_CHARS = 70
-# A to-try label is a chip in a row of four.
 LABEL_CHARS = 28
 STARTS_CHARS = 60
-# A starter that says Needs you: it may rest only on a card Needs you shows, since the empty
-# Needs you says the first starter.
 _NEEDS_YOU = re.compile(r"\bneeds you\b", re.IGNORECASE)
 
 
@@ -36,7 +26,6 @@ class FromDay:
     icon: SuggestionIcon
     words: str
     line: str
-    # The fact of the day it rests on, as the day's facts hold it.
     rests_on: str
 
 
@@ -55,9 +44,6 @@ class Basis:
     day: str
     user_key: str
     facts: tuple[str, ...]
-    # A hash of the starters the user ignored: one more ignored makes the starters stale, never
-    # hidden. What they picked lately is only colour for the next call, so a pick alone prepares
-    # none.
     history_key: str = ""
 
 
@@ -81,9 +67,8 @@ class Kept:
 
 def written(answer: object, facts: tuple[str, ...], on_needs_you: Collection[str] = ()) -> Starters:
     """The starters in a model's answer that can be shown: a from-the-day one only when it rests
-    on one of `facts`, and one that says Needs you only when that fact is one of `on_needs_you`
-    (a card Needs you shows: never a chat's draft); each once by its words, none worded as a
-    card's own word, each part within its count and characters."""
+    on one of `facts`, one that says Needs you only when that fact is one of `on_needs_you`; each
+    once by its words, none worded as a card's own word, each part within its limits."""
     fields = cast(dict[str, object], answer) if isinstance(answer, dict) else {}
     from_day: list[FromDay] = []
     seen: set[str] = set()
@@ -112,8 +97,6 @@ def written(answer: object, facts: tuple[str, ...], on_needs_you: Collection[str
 
 
 def rests_on(copied: str, facts: tuple[str, ...]) -> str | None:
-    """The one of `facts` the model's `copied` copies, with or without the label it was shown
-    under; None when it copies none."""
     wanted = {said(copied), said(copied.split(": ", 1)[-1])} - {""}
     return next((fact for fact in facts if said(fact) in wanted), None)
 
@@ -189,9 +172,7 @@ def keep(
     database: sqlite3.Connection, claim: float, basis: Basis, starters: Starters, *, now: float
 ) -> None:
     """Keep what the call that holds `claim` wrote, and what it wrote it from; the call has ended.
-    Nothing is kept when its claim is gone: a Forget cleared the starters while it went, and what
-    it wrote may name what was forgotten; a later call's claim stands, and that call keeps its
-    own."""
+    Nothing is kept when its claim is gone; a later call's claim stands."""
     with transaction(database):
         database.execute(
             "UPDATE day_starters SET day = ?, user_key = ?, facts = ?, starters = ?,"

@@ -1,8 +1,5 @@
-"""A task's model call tried again while its API is busy or failing: each wait about 5 s and
-doubling, jittered so many tasks don't come back at once, never shorter than the API asked, all
-within the retry budget from the first failure. After it, a chat, whose user is waiting, pauses as
-stuck; Atlas's own work waits the outage out, a minute and doubling to ten, and pauses only a day
-after its first failure (live 2026-11-07: eleven cards stayed paused after DeepSeek came back)."""
+"""A task's model call tried again while its API is busy or failing: waits of about 5 s doubling,
+jittered, never shorter than the API asked."""
 
 import sqlite3
 from collections.abc import Callable
@@ -32,8 +29,6 @@ def _fails(
     asked: float | None = None,
     jitter: Callable[[], float] = lambda: 1.0,
 ) -> bool:
-    """The running task's model call failed at `now`: True when it is set to try again later, the
-    task left waiting as a run that yields for it leaves it."""
     deferred = task_progress.defer(database, task, now=now, asked=asked, jitter=jitter)
     if deferred:
         yielded(database, task, MessageComplete("yielded", "", retry_after=now), None, now=now)
@@ -105,7 +100,6 @@ def test_a_chat_pauses_once_the_next_try_would_fall_past_the_budget() -> None:
     with closing(connect()) as database:
         task = card_work(database, card=False)
 
-        # Waits of 5 and 10 s fit in 20 s from the first failure; the third, of 20 s, doesn't.
         assert _fails(database, task, now=1)
         assert _ready_by(database, task, 6)
         task = _claimed(database, task, 6)
@@ -127,7 +121,6 @@ def test_a_successful_call_starts_the_budget_again() -> None:
         task = _claimed(database, task, 6)
         task_progress.reset_retry(database, task.id)
 
-        # Long after the first failure, a new one starts its own budget with the first wait.
         assert _fails(database, task, now=50)
         assert _ready_by(database, task, 55)
 
@@ -140,7 +133,6 @@ def test_atlas_own_work_past_the_budget_waits_the_outage_out_a_minute_then_longe
         assert _ready_by(database, task, 6)
         task = _claimed(database, task, 6)
 
-        # Its fast tries are used up: it waits a minute, not on the user.
         assert _fails(database, task, now=6)
         found = tasks.find(database, task.id)
         assert found is not None and found.wait_reason == "provider"
@@ -157,7 +149,6 @@ def test_atlas_own_work_waits_ten_minutes_at_most_between_tries() -> None:
     with closing(connect()) as database:
         task = card_work(database)
         now = 1.0
-        # 1, 2, 4 and 8 minutes, then 10 each time.
         for tries in range(8):
             assert _fails(database, task, now=now)
             assert _ready_by(database, task, now + 599) == (tries < 4)

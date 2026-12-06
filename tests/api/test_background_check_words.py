@@ -1,6 +1,6 @@
 """The separate model calls Atlas makes beside a conversation (titles, the memory upkeep, the
-learned voice, looks at pictures, offers of times and the paid sales
-service) speak of the user, never of a rep or a salesperson."""
+learned voice, looks at pictures, offers of times and the paid sales service) speak of the user,
+never of a user or a salesperson."""
 
 import re
 
@@ -20,11 +20,9 @@ _SALES_IDENTITY = re.compile(r"\b(reps?|rep's|salesperson|sales agent)\b", re.IG
 
 
 def _sales_quote_words(monkeypatch: pytest.MonkeyPatch) -> str:
-    """The ProposeSalesQuote tool as a chat run is offered it, where Atlas's own lookups are on."""
     monkeypatch.setenv(KEY_NAME, "blitz-key")
     price_list()
     [tool] = [tool for tool in definitions("chat") if tool["name"] == "ProposeSalesQuote"]
-    # The card heading every card-making tool takes is the registry's words, not this tool's.
     own = {k: v for k, v in tool["parameters"]["properties"].items() if k != "heading"}
     return str([tool["description"], own])
 
@@ -66,5 +64,4 @@ def test_the_sales_quote_tool_opens_with_when_to_offer_and_leaves_authority_to_t
     assert words.startswith(
         "[\"Offer Atlas's paid service for the steps the user named no tool of theirs for"
     )
-    # What an accepted quote permits is said once, in the main instructions.
     assert "a data quote the user accepted authorizes" not in words

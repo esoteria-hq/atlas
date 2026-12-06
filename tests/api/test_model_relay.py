@@ -32,7 +32,6 @@ def database() -> Iterator[sqlite3.Connection]:
 
 @pytest.fixture
 def job_task(database: sqlite3.Connection) -> tasks.Task:
-    """The chat task that launched the coding job."""
     create_session(database, "chat-1", source="chat", model="gpt-6-luna", now=NOW)
     message_id = add_message(database, "chat-1", Message("user", "Fix the login bug"), now=NOW)
     return tasks.begin(
@@ -55,7 +54,6 @@ def relay_call(browser: TestClient, token: str | None, body: dict[str, Any]) -> 
 
 
 def opencode_asks(**more: Any) -> dict[str, Any]:
-    """What OpenCode sends: its own model name, the conversation, streamed."""
     return {
         "model": "coding",
         "input": [{"role": "user", "content": "Fix the login bug in app.py"}],
@@ -91,7 +89,6 @@ def test_a_coding_jobs_token_reaches_atlass_default_model(
     )
     assert events[-1]["type"] == "response.completed"
     sent = fake_openai.requests[-1]
-    # The configured model, whatever name OpenCode gave it, and nothing stored at the API.
     assert sent["model"] == "gpt-6-luna"
     assert sent["store"] is False
     assert sent["input"] == [{"role": "user", "content": "Fix the login bug in app.py"}]
@@ -99,7 +96,6 @@ def test_a_coding_jobs_token_reaches_atlass_default_model(
 
 @pytest.fixture
 def deepseek_default(shipped_models: Path) -> None:
-    """models.yaml's default model moved to DeepSeek before the engine starts."""
     models = paths.models_file()
     settings = yaml.safe_load(models.read_text())
     settings["llm"]["model"] = "deepseek-flash"
@@ -139,8 +135,7 @@ def test_the_placeholder_thought_leads_a_turn_that_says_something_before_its_cal
     database: sqlite3.Connection,
     job_task: tasks.Task,
 ) -> None:
-    # OpenCode 2 sends a turn's words before its calls; DeepSeek refused the turn ("The
-    # `reasoning_text` in the thinking mode must be passed back") with the thought after them.
+    # OpenCode 2 sends a turn's words before its calls; DeepSeek wants the thought before them.
     token = coding_job_tokens.mint(database, job_id="job-3", task_id=job_task.id, now=NOW)
     fake_openai.reply("Done.")
     said = {
@@ -184,8 +179,7 @@ def test_a_turn_that_only_says_something_is_sent_back_with_a_thought_too(
     database: sqlite3.Connection,
     job_task: tasks.Task,
 ) -> None:
-    # DeepSeek refused a coding job whose model answered in words alone ("The `reasoning_text`
-    # in the thinking mode must be passed back"): a turn with no call needs its thought too.
+    # DeepSeek wants the thought back on a turn with no call too.
     token = coding_job_tokens.mint(database, job_id="job-4", task_id=job_task.id, now=NOW)
     fake_openai.reply("Done.")
 
@@ -276,7 +270,6 @@ def test_a_stopped_task_gets_no_more_calls(
 
     answer = relay_call(browser, token, opencode_asks())
 
-    # The user's Stop ends the tokens of the task's coding jobs (`store.coding_jobs.drop`).
     assert answer.status_code == 401
     assert fake_openai.requests == []
 
@@ -308,8 +301,6 @@ def test_plain_function_tools_are_relayed(
 @pytest.mark.parametrize(
     "more",
     [
-        # The API's own tools act on the API's side: searching the web, running code, reaching
-        # an MCP server or a computer, all on Atlas's key.
         {"tools": [BASH, {"type": "web_search"}]},
         {"tools": [{"type": "mcp", "server_label": "x", "server_url": "https://x.example"}]},
         {"tools": [{"type": "code_interpreter", "container": {"type": "auto"}}]},
@@ -353,8 +344,6 @@ def test_a_token_lapses_minutes_after_it_was_minted_unless_renewed(
 
     clock.now = minted + timedelta(minutes=15, seconds=1)
     assert relay_call(browser, token, opencode_asks()).status_code == 401
-    # The engine seeing its job working again brings a lapsed token back (a Mac back from sleep);
-    # a revoked one stays ended.
     coding_job_tokens.renew(database, job_ids=["job-8"], now=clock.now.timestamp())
     fake_openai.reply("Back again.")
     assert relay_call(browser, token, opencode_asks()).status_code == 200

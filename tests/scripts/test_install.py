@@ -282,8 +282,6 @@ PATH_LINE = (
 
 
 def found_by(machine: Computer, shell: list[str]) -> str:
-    """What `command -v atlas` says in a shell started as `shell` on this computer's home, from
-    the PATH a new terminal starts with."""
     found = subprocess.run(
         [*shell, "command -v atlas"],
         env={"HOME": str(machine.home), "PATH": "/usr/bin:/bin"},

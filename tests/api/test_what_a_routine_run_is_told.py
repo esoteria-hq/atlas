@@ -1,8 +1,4 @@
-"""What a saved routine's run is told when it starts and what it can read: its opening says it is
-the user's routine firing (load a skill the instruction names, look tools up fresh, stay quiet
-unless something calls for a result), a routine asked for in a chat points to that chat, which the
-run can open, and UpdateRoutineProgress reads what the routine delivered over the past 7 days
-(.scratch/routines-rework/issues/07-what-a-run-is-told-and-can-read.md)."""
+"""What a saved routine's run is told when it starts and what it can read."""
 
 import json
 import time
@@ -42,14 +38,11 @@ def _saved_on_the_routines_page(rpc: Rpc) -> str:
 
 
 def _saved_in_a_chat(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """The user asks a chat to tell them when Kofi replies, and Atlas saves the routine there:
-    the chat and the routine."""
     creates(
         fake_openai,
         {
             "name": "Kofi reply watch",
             "instruction": "Tell me when Kofi replies to the visit thread.",
-            # Once a year, so moving the clock days on misses no run of it.
             "schedule": "0 9 1 1 *",
         },
     )
@@ -72,7 +65,6 @@ def _first_message(request: Json) -> str:
 
 
 def _tool_output(request: Json, name: str) -> Json:
-    """The output of the newest call to the tool `name` that the request carries."""
     history = conversation(request)
     call = next(i for i in reversed(history) if i.get("name") == name)
     output = next(
@@ -99,8 +91,6 @@ def test_a_routine_runs_opening_says_it_is_the_users_routine_firing(
     _run(rpc, routine_id)
 
     instructions = prompt_sent(fake_openai.requests[0])
-    # The chat's prompt, as a routine run reads its main one: its Automation run first
-    # after who Atlas is, in Atlas's words.
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     run = instructions.index("## Routine run")
     assert instructions.index("## Who you are") < run
@@ -114,7 +104,6 @@ def test_a_routine_runs_opening_says_it_is_the_users_routine_firing(
     ):
         assert line in instructions, line
     assert outside_words(instructions) == []
-    # The chat's sections, not the older main instructions'.
     assert "# Using your tools" not in instructions and "\n# Where things go" not in instructions
     assert "\n## Where things go\n" in instructions and "\n<memory_context>\n" in instructions
     assert "the user's routine firing on its trigger, not the user typing to you" in instructions
@@ -152,7 +141,6 @@ def test_a_routine_made_in_a_chat_points_to_it_and_its_run_can_open_it(
 
     first = _first_message(fake_openai.requests[asked])
     assert f"came from the user's chat {session}" in first
-    # A pointer, not the chat: the user's words there are read only by opening it.
     assert "he owes us the 4-5 November dates" not in first
     opened = _tool_output(fake_openai.requests[-1], "ReadTranscript")
     assert "he owes us the 4-5 November dates" in json.dumps(opened, ensure_ascii=False)
@@ -161,10 +149,8 @@ def test_a_routine_made_in_a_chat_points_to_it_and_its_run_can_open_it(
 def test_a_routine_made_in_a_chat_reports_on_approvals_not_back_in_that_chat(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Its reports go where they went before Comebacks, and nothing comes back to the chat: a
-    routine is a standing arrangement, not work the user was in the middle of
-    (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md, "Routines stay
-    out")."""
+    """Routines stay out
+    (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
     session, routine_id = _saved_in_a_chat(fake_openai, rpc)
     before = rpc.call("session.history", {"session_id": session})["messages"]
     fake_openai.reply(_KOFI)
@@ -199,7 +185,6 @@ def test_a_run_reads_what_its_routine_delivered_in_the_past_7_days(
 
     read = _tool_output(fake_openai.requests[-1], "UpdateRoutineProgress")
     [delivery] = read["deliveries"]
-    # Only the second result is within the past 7 days; the first is 8 days old.
     assert delivery["task_id"] == second and delivery["task_id"] != first
     assert delivery["text"] == _KOFI
     assert delivery["delivered_at"]
@@ -240,8 +225,6 @@ def test_a_routines_run_is_a_routinerun_subagent_titled_by_its_routine(
 def test_a_routines_run_is_offered_no_quiet_which_only_atlas_own_work_may_use(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    """Quiet brings a card of work Atlas started itself with no ring (`card_arrival`); a run of a
-    routine the user saved isn't such work, so a quiet it set would only be refused, a step lost."""
     routine_id = _saved_on_the_routines_page(rpc)
     fake_openai.reply(ToolCall("GetDynamicTools", {"toolName": "DraftExternalMessage"}))
     fake_openai.reply("No reply from Kofi yet.")

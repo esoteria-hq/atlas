@@ -1,11 +1,4 @@
-"""`ProposeMailboxRenewal` (chat and a routine's run): the user asks to renew their Atlas mailboxes,
-and Atlas proposes a fresh renewal quote on a Quote card in the chat
-(`approvals.mailbox_renewals.asked_for`), the same quote it posts by itself a week before they end
-(the posted step has this name too): priced by the engine from the price list, a figure in the call
-never used, for the months the user said or one. Refused in words while a renewal quote already
-waits on its card or once the mailboxes have ended, so one the user dismissed, or whose Pay failed,
-is never the last. Offered only where Atlas mailboxes are priced (`mailboxes_priced`), as
-`ProposeSalesQuote` is offered."""
+"""`ProposeMailboxRenewal` (chat and a routine's run)."""
 
 import json
 

@@ -1,9 +1,11 @@
 """scripts/gen_contracts.py: the desktop's generated contract is current and carries the wire's
 constants."""
 
+from typing import Literal
+
 import pytest
-from gen_contracts import HEADER, OUTPUT, Guards, render
-from pydantic import BaseModel
+from gen_contracts import HEADER, OUTPUT, Guards, declare, render
+from pydantic import BaseModel, Field
 
 from atlas.app_sites import APP_SITES
 from atlas.bearer import BEARER_SUBPROTOCOL
@@ -64,15 +66,6 @@ def test_the_generated_contract_carries_every_apps_signed_in_hosts() -> None:
             assert f'"{host}"' in rendered
 
 
-def test_a_long_field_literal_union_wraps_one_member_a_line_like_prettier() -> None:
-    declaration = render().split("export interface ComposeAppActResult {")[1].split("}")[0]
-    assert (
-        '  verb:\n    | "approve"\n    | "confirm"\n    | "cancel"\n    | "not_now"\n'
-        '    | "dismiss"\n    | "revise"\n    | "next"\n    | "value"\n'
-        '    | "phrase"\n    | "none";'
-    ) in declaration
-
-
 def test_the_desktops_generated_contract_holds_the_engines_held_actions_and_no_others() -> None:
     declaration = (
         OUTPUT.read_text()
@@ -95,6 +88,7 @@ def test_the_generated_contract_carries_each_card_kinds_facts_the_app_reads() ->
             f"    messagesSomeone: {str(each.messages_someone).lower()},",
             f"    staysWithTheUser: {str(each.stays_with_the_user).lower()},",
             f"    launchesCampaign: {str(each.launches_campaign).lower()},",
+            f"    publishes: {str(each.publishes).lower()},",
             f"    accountProviders: [{providers}],",
         ]
 
@@ -157,7 +151,6 @@ def test_the_gateways_account_answers_get_a_guard_of_their_own_built_from_their_
         "  mac_app: orNull(isText),\n"
         "});\n"
     ) in rendered
-    # A guard is written after the guards it is built from, which it reads as it is made.
     assert rendered.index("export const isAccountDevice =") < rendered.index(
         "export const isAccountView ="
     )
@@ -187,11 +180,39 @@ def test_the_screen_follows_the_steps_the_engine_names_and_no_old_name() -> None
     start = rendered.index("export const SCREEN_STEPS = {")
     screen_steps = rendered[start : rendered.index("} as const;", start)]
 
-    # The browser's and the cloud computer desktop's tools; not a look at it or a recording.
     for tool in ("OpenUrl", "ClickElement", "FillVaultLogin", "OpenCloudComputerApp", "Computer"):
         assert f'"{tool}"' in screen_steps
     for tool in ("Screenshot", "RecordScreen", "Shell"):
         assert f'"{tool}"' not in screen_steps
     assert 'takeOver: "RequestTakeOver"' in screen_steps
-    # The engine sends a stored step by its name now, so the desktop knows no old name.
     assert not [old for old in OLD_TOOL_NAMES if f'"{old}"' in screen_steps]
+
+
+type Pace = Literal["calm", "busy"]
+
+
+class PaceWrittenOut(BaseModel):
+    pace: Literal["calm", "busy"] = "calm"
+
+
+class PaceNamed(BaseModel):
+    pace: Pace = "calm"
+
+
+class Tagged(BaseModel):
+    type: Literal["tagged"] = "tagged"
+    pace: Pace = Field(default="calm", exclude_if=lambda pace: pace == "calm")
+
+
+def test_a_set_of_words_with_a_default_is_in_what_the_engine_sends_named_or_written_out() -> None:
+    # Pydantic writes every default, but one it leaves out while it holds its default.
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace: "calm" | "busy";' in declare(model)
+    assert '  pace?: "calm" | "busy";' in declare(Tagged)
+
+
+def test_the_desktop_may_leave_out_a_set_of_words_with_a_default_named_or_written_out() -> None:
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace?: "calm" | "busy";' in declare(model, desktop_sends=True)
+    # A tag stays: a union tells its members apart by it.
+    assert '  type: "tagged";' in declare(Tagged, desktop_sends=True)

@@ -21,8 +21,6 @@ from tests.voice.audio import RATE, bled, level, read, voice, write
 
 
 def in_a_room(far: array.array[int], seconds_late: float, gain: float) -> array.array[int]:
-    """The far end as a laptop in a small room puts it back into the mic: its reflections off the
-    walls (decaying over about 0.35 s) and the speakers' distortion, `seconds_late`."""
     rng = np.random.default_rng(0)
     t = np.arange(int(0.3 * RATE)) / RATE
     walls = rng.normal(0, 1, t.size) * np.exp(-6.9 * t / 0.35)
@@ -38,8 +36,7 @@ def mixed(*parts: array.array[int]) -> array.array[int]:
     return array.array("h", (max(-32768, min(32767, sum(s))) for s in zip(*parts, strict=True)))
 
 
-# A meeting comes as 48 kbps AAC, whose own noise on both channels is more than any subtraction can
-# take out: measured, the same bleed falls 35 dB from a lossless recording and 13.5 dB from AAC.
+# 48 kbps AAC's own noise caps any subtraction: a bleed falls 35 dB lossless, 13.5 dB as AAC.
 FORMATS = pytest.mark.parametrize(("codec", "falls"), [("flac", 25), ("aac", 10)])
 
 
@@ -58,7 +55,7 @@ def test_the_far_end_heard_on_the_speakers_leaves_the_mic_and_the_user_stays(
     late = cancel_bleed(source, cleaned)
 
     kept_far, kept_mic = read(cleaned)
-    bled_alone = slice(2 * RATE, len(far_talk))  # past the canceller's first seconds of learning
+    bled_alone = slice(2 * RATE, len(far_talk))
     user = slice(len(far_talk), len(far))
     assert late == pytest.approx(0.06, abs=0.002)
     assert len(kept_mic) == len(heard_mic)
@@ -84,7 +81,6 @@ def test_the_user_keeps_talking_while_the_far_end_talks_over_them(tmp_path: Path
 
 
 def test_the_far_end_starting_after_a_silence_never_makes_the_mic_worse(tmp_path: Path) -> None:
-    # The far end talks two seconds in four; the user talks all the while, louder than the bleed.
     far_talk = voice(9, 16)
     for start in range(2 * RATE, len(far_talk), 4 * RATE):
         far_talk[start : start + 2 * RATE] = array.array("h", [0] * (2 * RATE))
@@ -132,9 +128,7 @@ def test_bleed_a_bluetooth_speaker_plays_late_still_leaves_the_mic(
 def test_bleed_arriving_between_two_samples_leaves_the_mic(
     tmp_path: Path, samples_late: float
 ) -> None:
-    # A real speaker's sound reaches the mic between two samples, never exactly on one. Measured
-    # on this lossless take: 28 and 25 dB removed, against 14 and 18 with the filter starting on
-    # the delay found.
+    # A real speaker's sound reaches the mic between two samples, never exactly on one.
     far_talk = voice(6, 8)
     source, cleaned = tmp_path / "take.flac", tmp_path / "cleaned.flac"
     write(source, [far_talk, played_late(far_talk, samples_late, 0.4)], "flac")
@@ -148,7 +142,6 @@ def test_bleed_arriving_between_two_samples_leaves_the_mic(
 
 
 def played_late(far: array.array[int], samples_late: float, gain: float) -> array.array[int]:
-    """The far end `samples_late` later, a fraction of a sample included, as the mic hears it."""
     n = 2 * len(far)
     spectrum = np.fft.rfft(np.asarray(far, float), n)
     shift = np.exp(-2j * np.pi * np.arange(spectrum.size) * samples_late / n)
@@ -167,13 +160,9 @@ def test_a_mic_that_hears_no_bleed_is_kept_as_recorded(tmp_path: Path) -> None:
     assert read(cleaned) == (heard_far, heard_mic)
 
 
-# The peak is read from Linux's /proc: getrusage's peak in a child starts at its parent's, pytest's.
+# getrusage's peak in a child starts at its parent's (pytest's), so the peak is read from /proc.
 @pytest.mark.skipif(sys.platform != "linux", reason="reads the peak from Linux's /proc")
 def test_a_long_recording_is_cleaned_a_piece_at_a_time(tmp_path: Path) -> None:
-    # Held whole, a recording costs about 15 MB a minute at 48 kHz: five minutes add 75 MB, a nine
-    # hour one runs the server out of memory. The filter's own arithmetic is left out (about 100 s
-    # an hour) so that five minutes take seconds; what is measured is reading the
-    # recording, finding the delay and writing the cleaned one around it.
     source, cleaned = tmp_path / "long.flac", tmp_path / "cleaned.flac"
     write_in_pieces(source, minutes=5, rate=48_000)
     measure = f"""
@@ -199,8 +188,6 @@ print(late, peak_mb() - before)
 
 
 def write_in_pieces(path: Path, minutes: int, rate: int) -> None:
-    """A stereo FLAC of noise on the system channel and its bleed 60 ms late on the mic, written a
-    second at a time so the test itself never holds it whole."""
     rng = np.random.default_rng(0)
     late = int(0.06 * rate)
     still_to_play = np.zeros(late)
@@ -222,7 +209,7 @@ def write_in_pieces(path: Path, minutes: int, rate: int) -> None:
 
 
 def test_an_empty_piece_of_a_recording_changes_nothing() -> None:
-    # A decoder may hand over a piece with no samples; the system channel must stay in step.
+    # A decoder may hand over a piece with no samples.
     far = np.asarray(voice(11, 3), np.int16)
     stereo = np.stack([far, np.asarray(bled(array.array("h", far), 0.06, 0.4))], axis=1)
     pieces = [stereo[i : i + 1000] for i in range(0, len(stereo), 1000)]

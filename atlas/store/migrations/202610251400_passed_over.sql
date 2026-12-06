@@ -1,7 +1,6 @@
--- What a source reader saw and deliberately did not keep as an Observation, and why:
--- enough to tell "never seen" from "seen and passed over", never an item's body.
--- Kept 90 days like Observations; gone with its connection and by Forget everything
--- (.scratch/proactivity-explained/spec.md).
+-- What a source reader saw and deliberately did not keep as an Observation, and why: enough to tell
+-- "never seen" from "seen and passed over", never an item's body. Kept 90 days like Observations;
+-- gone with its connection and by Forget everything.
 CREATE TABLE passed_over (
     id INTEGER PRIMARY KEY,
     -- NULL for a source of no connection (a custom webhook's routine).

@@ -101,16 +101,12 @@ def handed(monkeypatch: pytest.MonkeyPatch) -> Handed:
 
 @pytest.fixture
 def streaming_chat(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A chat offered no SendToUser, as a run that streams its words and steps to its clients (a
-    card's discussion, a session whose prompt predates SendToUser) is: for the tests of that event
-    stream and of the main instructions with SOUL.md, which neither a chat that talks through
-    SendToUser nor a Compose press, which shows only its Status line and result, ever has
+    """A chat offered no SendToUser
     (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
     from atlas.tools import discovery, toolsets
 
     chat = tuple(name for name in toolsets.TOOLSETS["chat"] if name not in toolsets.TALKS_IN_CHAT)
     monkeypatch.setitem(toolsets.TOOLSETS, "chat", chat)
-    # It defines what a chat did before it sent only its 21 always-sent tools.
     before_v2 = {
         toolsets.REQUEST_USER_FORM,
         "FillVaultLogin",
@@ -130,9 +126,8 @@ def streaming_chat(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def helpers_hand_over(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A computerUse Subagent that hands the user the screen itself, as one could before the chat
-    alone did (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md): for the tests of a
-    helper's hand-over a profile kept from then, which a Hand back still carries on."""
+    """A helper that hands the user the screen itself
+    (docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md)."""
     from dataclasses import replace
 
     from atlas.tools import registry, toolsets
@@ -153,7 +148,7 @@ def helpers_hand_over(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def fake_cloud_computer() -> FakeCloudComputer:
-    """The rep's cloud computer. The engine is always given it; chat offers its tools only once
+    """The user's cloud computer. The engine is always given it; chat offers its tools only once
     the profile names it (`tests.api.cloud_computers.name_cloud_computer`)."""
     return FakeCloudComputer()
 
@@ -215,8 +210,8 @@ def app_options() -> dict[str, Any]:
 
 @pytest.fixture
 def learns_your_voice() -> bool:
-    """Whether the engine learns the rep's voice: only where a test module overrides this, as
-    learning reads the rep's mail, which other tests count."""
+    """Whether the engine learns the user's voice: only where a test module overrides this, as
+    learning reads the user's mail, which other tests count."""
     return False
 
 
@@ -272,8 +267,6 @@ def client(
         waits.append(seconds)
         if waits.hold is not None:
             await waits.hold.reach()
-        # Advance long simulated waits in lease-safe ticks (20 of a lease's 60 seconds), each
-        # lasting three of the recovery loop's passes, which renew the leases.
         remaining = seconds
         while remaining > 0:
             tick = min(20, remaining)
@@ -286,8 +279,6 @@ def client(
         wait=wait,
         web_monitors=fake_perplexity.client() if perplexity_set_up else None,
     )
-    # A test that ends with a step still going stops at once, as it did before the restart yield;
-    # tests/api/test_engine_stop.py covers the wait.
     options: dict[str, Any] = {"run_briefs": False, "restart_within": 0, **app_options}
     app = create_app(
         openai=fake_openai.client(),
@@ -317,8 +308,6 @@ def rpc(client: TestClient) -> Iterator[Rpc]:
         yield Rpc(socket)
 
 
-# The headers Caddy adds in front of the gateway: the server's public address, as a hosted
-# profile's app and browser reach it.
 CADDY = {"x-forwarded-host": "atlas.example", "x-forwarded-proto": "https"}
 
 

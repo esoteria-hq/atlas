@@ -1,10 +1,10 @@
-// What Atlas wrote for the rep (old Atlas apps/desktop/src/renderer/lib/api/documents.ts and
-// views/atlas/DocumentsData.ts): every document for the Documents page, the unread ones Home
-// stacks, one document open in the reader, and the read stamp. View models shaped like what the
-// pages show.
+// What Atlas wrote for the user: the documents list, Home's unread ones, one open in the reader,
+// and
+// the read stamp (ported from old Atlas apps/desktop/src/renderer/lib/api/documents.ts).
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { followed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
+import type { DocumentSummary } from "../../contract/generated";
 import type { Link } from "./trail";
 
 /** What Atlas wrote: a morning brief, a meeting's brief (pre) or write-up (post), a routine's report, or a
@@ -27,9 +27,9 @@ export interface DocSummary {
   points?: string[];
   /** When Atlas wrote it (ISO). */
   at: string;
-  /** The rep's day it is for, YYYY-MM-DD. */
+  /** The user's day it is for, YYYY-MM-DD. */
   forDate: string;
-  /** When the rep first opened it (ISO); null while unread. */
+  /** When the user first opened it (ISO); null while unread. */
   readAt: string | null;
   /** A meeting document's meeting start (ISO). */
   startsAt?: string;
@@ -44,10 +44,12 @@ export interface DocSummary {
   /** The session of the work a file document belongs to: a chat document's chat, which Open the
    * chat opens even when a Subagent of that chat made the file. */
   session?: string;
+  /** The work area of that work's chat, as the engine says; absent for none. */
+  area?: NonNullable<DocumentSummary["area"]>;
   /** The routine whose run made a routine report. */
   routine?: { id: string; name: string };
-  /** The skill that wrote it, as the engine names it (`bundled:<skill>` or the bare name): an area
-   * page places the document by it (FIX-SPEC-AREAS 9, `readsOf`). Never shown. */
+  /** The skill that wrote it, as the engine names it: an area page places the document by it. Never
+   * shown. */
   skillId?: string;
   /** Where Atlas read it from, how many more besides, and when it last checked. */
   sources?: { records: SourceRecord[]; more: number; checkedAt?: string };
@@ -60,7 +62,7 @@ export interface SourceRecord {
   detail?: string;
   /** Where it opens: its page on the web, or a place in Atlas. */
   open?: { url: string } | { link: Link };
-  /** Why it can't be opened from here, in the rep's words. */
+  /** Why it can't be opened from here, in the user's words. */
   unavailable?: string;
 }
 
@@ -73,11 +75,11 @@ export interface DocFile {
 export interface DocumentsList {
   /** Every document still kept, newest first. */
   documents: DocSummary[];
-  /** The rep's today, YYYY-MM-DD. */
+  /** The user's today, YYYY-MM-DD. */
   today: string;
   /** Written today, and unread from the last seven days. */
   counts: { today: number; unread: number };
-  /** Some of the rep's documents couldn't be read just now, so the list is missing some. */
+  /** Some of the user's documents couldn't be read just now, so the list is missing some. */
   unreadable?: boolean;
   keeps?: string;
 }

@@ -1,6 +1,4 @@
-// The kit's two themes, the app's paper and ink in light and dark, and the hook a Canvas reads
-// them through for a visual of its own. Every block styles itself from the CSS variables
-// `styles.ts` sets from these, so a Canvas never names a colour.
+// The kit's two themes, the app's paper and ink, and the hook a Canvas reads them through.
 import { createContext, useContext } from "react";
 
 export interface CanvasPalette {
@@ -137,7 +135,6 @@ export const DARK: CanvasTheme = {
 
 export const ThemeContext = createContext<CanvasTheme>(LIGHT);
 
-/** The theme the Canvas is shown in, for a visual a block doesn't draw. */
 export function useCanvasTheme(): CanvasTheme {
   return useContext(ThemeContext);
 }

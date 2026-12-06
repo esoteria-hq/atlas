@@ -1,7 +1,6 @@
 """The Rolodex's pages on the WebSocket: the list (rolodex.pages), one page whole
 (rolodex.page), a source note (rolodex.source), History (rolodex.history) and its undo
-(rolodex.undo), and the rolodex.changed event that follows every change
-(.scratch/rolodex-wiki/spec.md, The app)."""
+(rolodex.undo), and the rolodex.changed event that follows every change."""
 
 from typing import Literal
 
@@ -78,11 +77,20 @@ class RolodexChangedPayload(BaseModel):
 
 
 class OpenDeal(BaseModel):
-    """An open deal's amount, in its own currency."""
+    """An open deal: amount in its own currency, stage, close and when anyone on it was in touch."""
 
     model_config = ConfigDict(extra="forbid")
+    # Its name in its company's deals: the company and this name are the deal, however many
+    # people's rows carry it.
+    name: str
     amount: float
     currency: str
+    stage: str
+    # The day it is expected to close (YYYY-MM-DD); None when the CRM or page names none.
+    close: str | None
+    # The latest last touch among its people, or everyone at its company when it names no one
+    # (YYYY-MM-DD); None when none of them was ever in touch.
+    last_touch: str | None
 
 
 class PageLink(BaseModel):
@@ -236,10 +244,13 @@ class PageOwed(BaseModel):
     lapsed: bool
 
 
+type WhoseMove = Literal["user", "them", "none"]
+
+
 class PageStanding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # Whose move it is: the user's, theirs, or nobody's (where things simply stand).
-    move: Literal["user", "them", "none"]
+    move: WhoseMove
     text: str
 
 

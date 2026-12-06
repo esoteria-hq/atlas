@@ -1,12 +1,7 @@
-"""Paying at the checkout a purchase card (`finance.buy`) recorded, with a one-time card held in
-memory, once: the step every purchase takes once the rep said yes, whoever pays (Link's one-time
-card after the rep's Allow in Link, `link_purchases`; the Ramp Agent Card after Approve,
-`ramp_purchases`).
+"""Paying, once, at the checkout a purchase card (`finance.buy`) recorded, with a one-time card
+held in memory.
 
-The cloud computer fills the checkout and clicks its recorded pay button
-(`CloudComputer.fill_and_pay`); how that went becomes how the card ends: confirmed (with what the
-site said, the page's words and its picture), declined in the site's words, unknown, or take over.
-The card's number never leaves the `OneTimeCard`: the outcome names its last four digits only
+The card's number never leaves the `OneTimeCard`
 (docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md).
 """
 
@@ -25,7 +20,6 @@ from atlas.store.approvals import Card, JsonObject
 
 logger = logging.getLogger(__name__)
 
-# How much of the confirmation page's words the card keeps.
 _CONFIRMATION_CHARS = 4000
 NO_CLOUD_COMPUTER = (
     f"This profile has no cloud computer any more, so Atlas couldn't pay. {NOTHING_CHARGED}"
@@ -34,9 +28,6 @@ NO_CLOUD_COMPUTER = (
 
 @dataclass(frozen=True)
 class Paid:
-    """How a purchase ended: its card's status, why not (`problem`) or what the site said
-    (`outcome`)."""
-
     status: Literal["sent", "failed", "unknown"]
     problem: str | None = None
     outcome: JsonObject | None = None
@@ -50,9 +41,8 @@ async def pay(
     valid_until: str,
     database: sqlite3.Connection,
 ) -> Paid:
-    """Fill the card's checkout with `one_time` (working until `valid_until`, when the payer
-    says) and click pay, once; how it ended. A confirmed checkout's picture is kept on the card.
-    Never raises for the cloud computer's sake."""
+    """Fill the card's checkout with `one_time` and click pay, once. Never raises for the cloud
+    computer's sake."""
     payload = card.payload
     checkout = cast(JsonObject, payload["checkout"])
     asker = Asker(card.session_id, "job", checkout.get("task_id"), checkout.get("epoch"))
@@ -86,7 +76,6 @@ def _settled(
                 f"Paid {amount['display']} at {payload['merchant']} with"
                 f" {purchases.paid_with(payload, last4)}: {paid.detail}"
             )
-            # The last four digits name the card that paid on its receipt (`purchases.receipt`).
             outcome: JsonObject = {"said": said, "last4": last4}
             if paid.page is not None:
                 outcome["page"] = {"url": paid.page.url, "title": paid.page.title}

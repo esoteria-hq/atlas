@@ -1,8 +1,8 @@
 """A chat's turn state (`turn.state`): what the chat's newest turn is doing now, one of the states
 declared here, built by the engine from its task, its run and its cards (`api/turn_states.py`) and
-sent to the clients following the chat whenever it changes, and afresh on each (re)connect. A
-snapshot, never numbered or replayed: only the latest one counts
-(docs/adr/2026-11-10-the-engine-sends-each-chats-turn-state.md)."""
+sent to the clients following the chat whenever it changes, and afresh on each (re)connect.
+
+See docs/adr/2026-11-10-the-engine-sends-each-chats-turn-state.md."""
 
 from typing import Annotated, Literal
 

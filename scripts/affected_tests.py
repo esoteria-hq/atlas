@@ -1,11 +1,6 @@
 """The test files that may still expect what this change removed: run them before pushing.
 
-Running only the tests of the files a change touched misses tests elsewhere that pin the old
-wording (a prompt line, a card label) or call a renamed function; CI finds those a round later.
-This lists the test files that mention a run of four words, or a function or class name, that
-the change removed from a file and that file no longer contains, beside the tests it touched.
-
-    uv run python scripts/affected_tests.py      prints a scripts/test.sh line and a desktop line
+uv run python scripts/affected_tests.py      prints a scripts/test.sh line and a desktop line
 """
 
 from __future__ import annotations
@@ -25,8 +20,6 @@ DEFINITION = re.compile(r"\b(?:def|class|function|const|interface|type)\s+([A-Za
 
 
 def _removed(repo: Repo, revs: list[str]) -> dict[str, list[str]]:
-    """Each changed non-test file's removed lines, by the path it has now: a moved file is compared
-    with where it was, so only what changed in it is removed."""
     removed: dict[str, list[str]] = {}
     path = old = ""
     diff = repo.git("diff", "--unified=0", "--no-color", "--find-renames", "--no-ext-diff", *revs)
@@ -41,7 +34,6 @@ def _removed(repo: Repo, revs: list[str]) -> dict[str, list[str]]:
 
 
 def _gone(line: str, now: str) -> set[str]:
-    """Runs of words and defined names in a removed line that its file no longer contains."""
     found: set[str] = set()
     tokens = list(TOKEN.finditer(line))
     for start in range(len(tokens) - WORDS + 1):
@@ -80,10 +72,6 @@ def affected(root: Path, base: str | None = None, head: str | None = None) -> li
 
 
 def _mentioning(root: Path, patterns: set[str], head: str | None) -> set[str]:
-    """The test files holding any of `patterns`. A run of words is looked up by its second word
-    among each file's own words (inside the run, a word stands between spaces in the file too),
-    then checked whole; a lone name goes to git grep. git grep alone took minutes over the 40,000
-    runs a move of 117 modules removed (2026-11-14)."""
     by_word: dict[str, list[str]] = {}
     names: list[str] = []
     for pattern in sorted(patterns):
@@ -113,7 +101,6 @@ def _mentioning(root: Path, patterns: set[str], head: str | None) -> set[str]:
 
 
 def _test_files(root: Path, head: str | None) -> list[tuple[str, str]]:
-    """Each test file git knows and its text: in the working tree, or at `head`."""
     if head is None:
         listed = subprocess.run(
             ["git", "ls-files", "-z", "--", *TEST_DIRS], cwd=root, capture_output=True, text=True

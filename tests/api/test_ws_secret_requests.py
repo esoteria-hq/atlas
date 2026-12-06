@@ -1,7 +1,4 @@
-"""The Secret request through the chat socket: a chat's run asks for a
-secret for the cloud computer's commands with request_secret, and the card waits; the user's value
-goes on its own request, is saved for every later command, and carries the chat on told only the
-name; it reaches no model message, history, event, log line or plain file
+"""The Secret request through the chat socket
 (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
 
 import base64

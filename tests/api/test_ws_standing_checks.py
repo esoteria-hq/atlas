@@ -1,6 +1,4 @@
-"""The user's chat keeps their standing checks in HEARTBEAT.md: asked to keep an eye out for
-something, Atlas adds one line with UpdateStandingChecks, which the chat, a Compose press and the
-round are offered (.scratch/proactivity/issues/16)."""
+"""The user's chat keeps their standing checks in HEARTBEAT.md."""
 
 from atlas.store import heartbeat_file
 from atlas.tools.registry import assemble_tools, capability_names

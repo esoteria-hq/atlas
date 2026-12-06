@@ -66,7 +66,6 @@ def test_upgrade_keeps_outcomes_history_and_checks_and_reuses_only_closed_goals(
         connection.commit()
         kept = connection.execute("SELECT * FROM open_items ORDER BY id").fetchall()
         db.migrate(connection)
-        # Later releases add columns (OPEN_ITEMS.md's deadline and check reason); the old ones keep.
         after = connection.execute("SELECT * FROM open_items ORDER BY id").fetchall()
         assert [row[: len(kept[0])] for row in after] == kept
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -100,8 +99,6 @@ def written_up_meeting(connection: sqlite3.Connection) -> None:
 
 @pytest.mark.no_database
 def test_upgrade_counts_existing_write_ups_as_observed(tmp_path: Path) -> None:
-    # Promises are followed from the Rolodex's pages now (store.promise_observations), so the
-    # promises this upgrade counted as observed are no longer followed at all.
     with closing(db.open_database()) as connection:
         db.migrate(connection, before(tmp_path, "202610150520_promises_observed_before_upgrade"))
         written_up_meeting(connection)

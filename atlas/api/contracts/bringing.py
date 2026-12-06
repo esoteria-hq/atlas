@@ -1,9 +1,4 @@
-"""Settings › What Atlas brings you: the user's one place for what Atlas brings them unasked
-(.scratch/proactivity-lessons/spec.md, The page). Their level, when Atlas may write to them first
-and how often, their standing checks, their Preferences (read here, changed on What Atlas knows),
-what Atlas noticed from what they did with its cards with each line's record, and this week:
-the Cards log's number and each change to what Atlas noticed, with Undo. Every change answers the
-whole page as it now reads."""
+"""Settings › What Atlas brings you: the user's one place for what Atlas brings them unasked"""
 
 from typing import Literal
 
@@ -11,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
 from atlas.config_proactivity import Bringing
+from atlas.work_areas import WorkArea
 
 # A lesson's section in what Atlas noticed (`memory.lessons.SECTIONS`).
 type LessonSection = Literal["bring_less", "keep_bringing", "how_to_bring"]
@@ -80,6 +76,17 @@ class WeekNumbers(BaseModel):
     dismissed: int
 
 
+class StandingCheck(BaseModel):
+    """One standing check. One with an area is what the user asked that area's page to bring
+    them (its Tune), at most one per area."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # The user's words, without the area's name and Tune's mark that lead its line in HEARTBEAT.md.
+    check: str
+    area: WorkArea | None
+
+
 class BringingPage(BaseModel):
     """The whole page. A part that can't be read is None, never empty."""
 
@@ -91,7 +98,7 @@ class BringingPage(BaseModel):
     # The user's own number, None when they gave none and `default_notifications_a_day` holds.
     notifications_a_day: int | None
     default_notifications_a_day: int
-    standing_checks: list[str]
+    standing_checks: list[StandingCheck]
     # Their Preferences, said to them; None when memory can't be read.
     preferences: list[str] | None
     # None when what Atlas noticed can't be read.
@@ -120,9 +127,12 @@ class BringingSetWritingFirstParams(Keyed):
 
 
 class BringingCheckParams(Keyed):
+    """With an area, the check is that area's: adding one replaces the area's check."""
+
     model_config = ConfigDict(extra="forbid")
 
     check: str = Field(min_length=1, max_length=300)
+    area: WorkArea | None = None
 
 
 class BringingRemoveLessonParams(Keyed):

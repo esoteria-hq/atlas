@@ -1,5 +1,5 @@
 """Authenticated brief generation, and Documents' reads: briefs, the documents Atlas made in the
-rep's chats and their routines' reports (`written_documents`)."""
+user's chats and their routines' reports (`written_documents`)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.connections.reach import Using
-from atlas.store import briefs, routines
+from atlas.store import brief_notes, briefs, routines
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -106,6 +106,9 @@ async def settings(connection: RpcConnection, _: EmptyParams) -> BriefSettings:
         post=enabled["post"],
         morning_time=config.brief_morning_time(),
         timezone=str(zone) if zone else None,
+        pre_lead=config.brief_pre_lead(),
+        pre_meetings=brief_notes.meetings(connection.database, "pre"),
+        post_meetings=brief_notes.meetings(connection.database, "post"),
     )
 
 
@@ -124,6 +127,13 @@ async def configure(connection: RpcConnection, params: BriefConfigureParams) -> 
             )
     if params.morning_time is not None:
         config.save_brief_morning_time(params.morning_time)
+    if params.pre_lead is not None:
+        config.save_brief_pre_lead(params.pre_lead)
+    now = connection.accounts.clock().timestamp()
+    if params.pre_meetings is not None:
+        brief_notes.set_meetings(connection.database, "pre", params.pre_meetings, now=now)
+    if params.post_meetings is not None:
+        brief_notes.set_meetings(connection.database, "post", params.post_meetings, now=now)
     return await settings(connection, EmptyParams())
 
 

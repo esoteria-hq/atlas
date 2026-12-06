@@ -1,8 +1,4 @@
-// R131 (RULINGS-R5-VERDICT, checkpoint 13; D-b3): a priced card says where its figure comes from
-// under its own Details, first and read only: the figure's Worked out and From rows, with no
-// Wrong? and no field. A card that had nothing under Details now has Details; a figure the engine
-// sent with no working draws nothing and no empty Details. Details is one open thing: one Escape
-// folds it, the card stays open, and focus is back on Details (Rules B and C.5).
+// A priced card says where its figure comes from under its own Details, read only.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { FinancialView } from "../../src/contract/generated";
@@ -58,10 +54,8 @@ it("puts the figure's Worked out and From first under Details, read only", async
   expect(from).toBeVisible();
   expect(worked.previousElementSibling).toHaveTextContent("Worked out");
   expect(from.previousElementSibling).toHaveTextContent("From");
-  // First under Details: nothing folded comes before the figure's rows.
   const panel = document.getElementById(details?.getAttribute("aria-controls") ?? "");
   expect(panel?.firstElementChild?.querySelector("[data-figure-source]")).not.toBeNull();
-  // Read only: no Wrong?, no field, no key to set a figure.
   expect(within(card).queryByText("Wrong?")).toBeNull();
   expect(within(card).queryByRole("button", { name: "Set the right figure" })).toBeNull();
 });

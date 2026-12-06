@@ -1,17 +1,8 @@
-"""Purchases paid with the rep's Ramp Agent Card: the funds it pays from, as Pay with lists them,
-the fund's limits a purchase must fit before its card is proposed, and paying once the rep
-approves the purchase card (`finance.buy`, `provider` "ramp").
+"""Purchases paid with the user's Ramp Agent Card: the funds it pays from, the fund's limits a
+purchase must fit before its card is proposed, and paying once the user approves the purchase card.
 
-Ramp doesn't ask the rep to approve an Agent Card (`.scratch/finance-connections/catalogue.md`,
-answers 1), so Atlas's Approve is the yes. On Approve, Ramp's integration fetches the Agent Card's
-details for this purchase (`ramp.agent_card`, never through a finance tool) into memory only, and
-the cloud computer fills the checkout and pays, once (`checkouts.pay`). A card left paying by a
-restart ends unknown at the next start, never paid twice
+The Agent Card's details are fetched into memory only
 (docs/adr/2026-10-12-card-numbers-go-from-the-server-to-the-checkout-never-to-the-model.md).
-
-Ramp's answer listing the funds isn't documented field by field: each fund's `id`,
-`display_name`, `currency`, and `available_balance` and `max_transaction_amount` in whole units
-(or Atlas's money) are read; anything else is ignored.
 """
 
 import logging
@@ -33,7 +24,7 @@ logger = logging.getLogger(__name__)
 type Json = dict[str, Any]
 
 AGENT_CARD = "Ramp Agent Card"
-# Atlas's reason for each Agent Card, which Ramp's audit trail keeps.
+# Ramp's audit trail keeps Atlas's reason for each Agent Card.
 _RATIONALE = (
     "Atlas, the rep's sales assistant, is buying {item} from {merchant} ({site}) for {amount} at"
     " the rep's request; the rep approved this purchase in Atlas."
@@ -41,8 +32,8 @@ _RATIONALE = (
 
 
 def funds(answer: Json) -> list[Json]:
-    """The funds an Agent Card pays from, in Ramp's order: each its `id`, `name`, `currency`,
-    and `per_purchase` and `balance` as money (None where Ramp sets none)."""
+    """The funds an Agent Card pays from, in Ramp's order. Ramp doesn't document its answer field
+    by field, so anything not read here is ignored."""
     listed = answer.get("funds")
     found: list[Json] = []
     for each in cast(list[object], listed) if isinstance(listed, list) else []:
@@ -63,17 +54,14 @@ def funds(answer: Json) -> list[Json]:
 
 
 def card_shown(fund: Json) -> Json:
-    """The Agent Card as a purchase card keeps it: the fund it pays from, and its words."""
     return {"fund_id": fund["id"], "name": label(fund)}
 
 
 def label(fund: Json) -> str:
-    """The Agent Card under Pay with: "Ramp Agent Card (Software)"."""
     return f"{AGENT_CARD} ({fund['name']})"
 
 
 def names(fund: Json) -> set[str]:
-    """What `pay_with` may call the Agent Card paying from `fund`."""
     return {
         "ramp",
         "agent card",
@@ -85,8 +73,8 @@ def names(fund: Json) -> set[str]:
 
 
 def over_limit(fund: Json, amount: Json) -> str | None:
-    """Why Ramp would refuse `amount` (money) on `fund`, in Ramp's terms; None when it fits or the
-    fund isn't in the amount's currency."""
+    """Why Ramp would refuse `amount` on `fund`, in Ramp's terms; None when it fits or the fund
+    isn't in the amount's currency."""
     if amount["currency"] != fund["currency"]:
         return None
     for field, words in (
@@ -104,8 +92,8 @@ def over_limit(fund: Json, amount: Json) -> str | None:
 
 
 async def execute(card: Card, reach: Reach, database: sqlite3.Connection) -> Paid:
-    """The rep approved a Ramp purchase: fetch the Agent Card into memory and pay at the
-    checkout once. Never raises for Ramp's or the cloud computer's sake."""
+    """Fetch the Agent Card into memory and pay at the checkout once. Never raises for Ramp's or
+    the cloud computer's sake."""
     if not finance_switched_on("ramp"):
         return Paid("failed", problem="Ramp was switched off, so nothing was bought.")
     computer = reach.using.cloud_computer
@@ -127,7 +115,6 @@ async def execute(card: Card, reach: Reach, database: sqlite3.Connection) -> Pai
 
 
 def card_ask(payload: JsonObject) -> Json:
-    """What Ramp's Agent Card tool is asked for the purchase card's payload."""
     amount = cast(Json, payload["amount"])
     rationale = _RATIONALE.format(
         item=payload["item"],

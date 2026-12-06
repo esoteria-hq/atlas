@@ -1,6 +1,6 @@
 """The engine's clock as a waiting loop reads it: a wait looks at the clock again every so often
 instead of sleeping the whole span, so a clock a test moves by hand (from another thread than the
-loop's) ends it too. The engine's jobs wait on it; the approval desk's waits can share it."""
+loop's) ends it too."""
 
 import asyncio
 from collections.abc import Callable

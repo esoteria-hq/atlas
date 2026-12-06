@@ -1,10 +1,6 @@
-// Which of a chat's views are live (FIX-SPEC-R6 S28): views of one kind share their server and
-// tool. The newest of a kind is live and the older ones are past: shown as rows, out of date.
-// Of the live ones only the three newest in the chat mount a frame; the rest are rows that mount
-// when opened. A chat full of one app's views keeps one frame, not a wall of them.
+// Which of a chat's views are live: the newest of a kind is live, the older ones past.
 import type { McpAppCard } from "../../../contract/generated";
 
-/** The most frames one chat mounts at once. */
 export const MOST_FRAMES = 3;
 
 export type Liveness = "frame" | "row" | "past";
@@ -12,7 +8,6 @@ export type Liveness = "frame" | "row" | "past";
 const kindOf = (card: Pick<McpAppCard, "server" | "tool">) =>
   JSON.stringify([card.server, card.tool]);
 
-/** Each card's place by its id, from the chat's cards oldest first. */
 export function liveViews(
   cards: readonly Pick<McpAppCard, "id" | "server" | "tool">[],
 ): Map<string, Liveness> {
@@ -32,7 +27,6 @@ export function liveViews(
   return out;
 }
 
-/** The newest card of the same kind as `card`, for a past view's `Show the newest`. */
 export function newestOfKind<Card extends Pick<McpAppCard, "id" | "server" | "tool">>(
   cards: readonly Card[],
   card: Pick<McpAppCard, "server" | "tool">,

@@ -1,15 +1,5 @@
 """Live check, by hand only: does a chat notice what the user would want to know in their own
-mail and calendar? Each scenario seeds a fake Google account with one thing worth raising (an
-unanswered request, a quote nobody sent, an invoice that should follow a signed contract) beside
-an ordinary request, plus a control where nothing should be added. It runs the real engine against
-the real model and saves what the user saw, for grading with .scratch/chat-noticing/rubric.md.
-
-Skipped unless ATLAS_LIVE_PROBE=1 with LIVE_OPENAI_API_KEY set (scripts/test.sh strips
-OPENAI_API_KEY); it costs a few cents a scenario and writes to LIVE_OUT:
-
-    ATLAS_LIVE_PROBE=1 LIVE_OPENAI_API_KEY=sk-... LIVE_OUT=/tmp/noticing \\
-        scripts/test.sh tests/api/test_live_chat_noticing.py -n 4
-"""
+mail and calendar?"""
 
 import json
 import os
@@ -30,8 +20,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.google_calendar import Event
 from tests.fakes.google_data import Mail
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -44,8 +33,6 @@ USER = "rowan@example.com"
 
 
 class _RealModel:
-    """Stands in for the fake_openai fixture: the engine only asks it for a client."""
-
     def client(self) -> AsyncOpenAI:
         return AsyncOpenAI(api_key=os.environ["LIVE_OPENAI_API_KEY"], max_retries=3)
 
@@ -59,7 +46,6 @@ def fake_openai() -> _RealModel:
 class Scenario:
     name: str
     request: str
-    # What a good reply raises unasked; empty for the control, where nothing should be.
     planted: str
 
 

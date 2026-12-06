@@ -1,8 +1,8 @@
 """What a Finance card shows of each Stripe change (`stripe_actions`): the record as its guard read
 it now (a customer, an invoice, a charge, a subscription, the prices on a payment link) in a few
-words and labelled lines, the change, the money involved and what the rep should know before
-approving; and what the rep is told once Stripe made it (an invoice's pay page, a payment link's
-address). Stripe's amounts arrive as Atlas's money (`stripe.in_money`); the rep's arguments give
+words and labelled lines, the change, the money involved and what the user should know before
+approving; and what the user is told once Stripe made it (an invoice's pay page, a payment link's
+address). Stripe's amounts arrive as Atlas's money (`stripe.in_money`); the user's arguments give
 theirs as `{amount_minor, currency}`."""
 
 from datetime import UTC, datetime
@@ -221,7 +221,6 @@ def subscription_price_changed(arguments: Json, answer: Json) -> str:
 
 
 def _invoice(current: Json) -> tuple[str, Lines, Json | None]:
-    """An invoice as its card shows it: in a few words, its lines, and its amount due."""
     number = str(current.get("number") or current.get("id"))
     customer = _customer_of(current)
     due = cast(Json | None, current.get("amount_due"))
@@ -266,7 +265,6 @@ def _invoice_line(row: Json) -> str:
 
 
 def _total(rows: list[Json]) -> Json | None:
-    """The lines' amounts added up, when each line has one, in one currency."""
     amounts = [cast(Json | None, row.get("amount")) for row in rows]
     costs = [
         money.money(int(a["amount_minor"]), str(a["currency"])) if a else None for a in amounts
@@ -285,7 +283,6 @@ def _sum(costs: list[Json | None]) -> Json | None:
 
 
 def _customer(current: Json) -> str:
-    """A customer in a few words: their name and email, or their id."""
     named = " ".join(
         part
         for part in (
@@ -298,7 +295,6 @@ def _customer(current: Json) -> str:
 
 
 def _customer_of(record: Json) -> str:
-    """The customer a record (an invoice, a charge, a subscription) is for."""
     name = record.get("customer_name") or record.get("customer_email")
     customer: object = record.get("customer")
     if isinstance(customer, dict):

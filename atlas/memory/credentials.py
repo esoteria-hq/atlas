@@ -1,7 +1,6 @@
 """The credentials memory never keeps: a value Atlas configured or a trusted transport saw
 (`credential_values`), or a key by its shape (`credential_shapes`), which the user may paste though
-Atlas never saw it. Memory goes into every new session's prompt and Auto Review never sees its
-writes, so every memory writer and every daily record checks here."""
+Atlas never saw it."""
 
 from atlas.credential_shapes import CREDENTIAL_PATTERN
 from atlas.credential_values import contains, redact_values

@@ -1,11 +1,6 @@
 """The coding job card on the wire: under the latest message
 of Atlas's that lists the job
-(SendToUser `coding_jobs`), never in place of its words. It names the coding agent and where it
-runs, how the job stands, the Repository or "New project", a branch that reads as words (never
-Atlas's own `atlas/job-<id>`), its change counts, its pull request and that request's state, and
-the screenshots, recordings and files it saved; "Open" shows the job's own work as it goes
-(`coding_job.work`). It needs nothing from the user and carries no Grow, Save or Answer tag. It
-changes as the job moves (`coding_job.card`)."""
+(SendToUser `coding_jobs`), never in place of its words."""
 
 from typing import Literal
 
@@ -20,8 +15,11 @@ from atlas.api.contracts.request_keys import Keyed
 type CodingJobState = Literal[
     "waiting", "starting", "working", "done", "failed", "stopped", "unknown"
 ]
-# Where the coding agent runs: the user's cloud computer, or their Mac.
+# Where the coding agent runs: the user's cloud computer, or a computer of theirs whose Atlas app
+# takes coding jobs (a Mac or a Linux computer), "mac" as when only a Mac's did.
 type CodingJobPlace = Literal["cloud_computer", "mac"]
+# What the user calls that computer of theirs, as "On your …" names it.
+type CodingJobComputer = Literal["Mac", "computer"]
 # A pull request's state as GitHub last told it.
 type CodingJobPullRequestState = Literal["draft", "open", "merged", "closed"]
 # A file the job saved: a picture or recording shows as a tile, anything else as a file chip.
@@ -66,6 +64,8 @@ class CodingJobCard(BaseModel):
     # The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex".
     agent: str
     where: CodingJobPlace
+    # The user's computer it runs on, by its platform; null on the cloud computer.
+    computer: CodingJobComputer | None = None
     # The Repository as owner/name, the user's Project folder by its name, or "New project" for
     # one not on GitHub (never a folder's path).
     project: str
@@ -125,12 +125,15 @@ class CodingJobStep(BaseModel):
     title: str
 
 
+type CodingJobRole = Literal["user", "assistant"]
+
+
 class CodingJobEntry(BaseModel):
     """One message of the job's conversation: what it was asked (`user`, Atlas's brief or a
     follow-up) or what the coding agent said, with the steps it took then."""
 
     model_config = ConfigDict(extra="forbid")
-    role: Literal["user", "assistant"]
+    role: CodingJobRole
     text: str
     steps: list[CodingJobStep] = Field(default_factory=list[CodingJobStep])
 

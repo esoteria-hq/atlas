@@ -1,13 +1,9 @@
-// R191 and R192 (merge B2), held on every page: a line that says Atlas can't be reached never sits
-// beside a key that looks ready, and the loss is said once a page. Found on the walk of PR #310
-// (verify run 2026-11-13-06-16-14-21): Home's `Try again` stayed ready beside `Reconnecting to
-// Atlas…`, and Needs you kept `This may be out of date.` beside the top bar's offline line.
+// A line that says Atlas can't be reached never sits beside a key that looks ready.
 import { act, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
 
-/** Let `ms` pass on the fake clock, and what it set off land. */
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const banner = (name: string) => screen.queryByRole("status", { name });
 
@@ -46,5 +42,7 @@ it("Needs you says it may be out of date only until the top bar says Atlas can't
   await wait(21_000);
 
   expect(banner("Offline")).toHaveTextContent("Atlas can't be reached. Showing what it last had.");
-  expect(screen.queryByText("This may be out of date.")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("This may be out of date. Atlas will refresh it when it can."),
+  ).not.toBeInTheDocument();
 });

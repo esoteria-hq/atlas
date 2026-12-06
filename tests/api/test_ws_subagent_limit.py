@@ -1,7 +1,4 @@
-"""A Subagent's own limit (Hermes's `delegation.max_iterations`, commit 517b5e1): it never checks in
-with the rep; at the end of the execution quantum in which it passes `subagent_calls` main model
-calls, its closing call asks it to report what it found and what is left to the agent that assigned
-it, and that report is its result
+"""A Subagent's own limit (Hermes's `delegation.max_iterations`, commit 517b5e1)
 (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md)."""
 
 from pathlib import Path
@@ -17,8 +14,6 @@ REPORT = "Nothing on Acme's renewal yet. Left: its press page and last year's fi
 
 @pytest.fixture(autouse=True)
 def short(isolated_home: Path) -> None:
-    """Quanta of three calls and a Subagent limit of four: the Subagent reaches it in its second
-    quantum, while Atlas itself never ends a quantum."""
     (isolated_home / "config.yaml").write_text(
         "execution:\n  iterations: 3\n  subagent_calls: 4\n  check_in_calls: 4\n"
     )

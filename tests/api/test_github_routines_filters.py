@@ -34,38 +34,31 @@ from tests.fakes.fake_openai import FakeOpenAI
 @pytest.mark.parametrize(
     ("trigger", "turned_away", "taken"),
     [
-        # Another pull request.
         (
             {"events": ["pr-pushed"], "pr": PR},
             ("pull_request", pull_request("synchronize", pr=13)),
             ("pull_request", pull_request("synchronize")),
         ),
-        # A pull request by someone not on the list.
         (
             {"events": ["pr-opened"], "user_allowlist": ["@Dana"]},
             ("pull_request", pull_request("opened")),
             ("pull_request", pull_request("opened", author="dana")),
         ),
-        # A review by someone not on the list, on a pull request by someone not on it either;
-        # then one on a pull request someone on the list opened.
         (
             {"events": ["review-approved"], "user_allowlist": ["kofi"]},
             ("pull_request_review", submitted("approved")),
             ("pull_request_review", by(submitted("approved"), "Kofi")),
         ),
-        # An issue assigned by someone not on the list.
         (
             {"events": ["issue-assigned"], "user_allowlist": ["dana"]},
             ("issues", assigned()),
             ("issues", assigned(sender="dana")),
         ),
-        # CI on another branch.
         (
             {"events": ["ci-failed"], "ci_branch": "main"},
             ("check_suite", suite("failure", pr=None, branch="fix-login")),
             ("check_suite", suite("failure", pr=None, branch="main")),
         ),
-        # CI that passed, for a routine waiting on CI failing.
         (
             {"events": ["ci-failed"], "pr": PR},
             ("check_suite", suite("success")),

@@ -1,5 +1,4 @@
-// Obsidian is a tile on Productivity on Mac and Windows: its panel chooses the vault in the system's
-// folder picker, and once connected, Manage shows the vault, changes it or disconnects.
+// Obsidian is a tile on Productivity on Mac and Windows.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -53,7 +52,6 @@ for (const platform of ["darwin", "win32"]) {
         }),
       );
       expect(disconnect).toHaveBeenCalledOnce();
-      // With nothing else connected, Connected isn't drawn at all.
       await waitFor(() => expect(screen.queryByRole("region", { name: "Connected" })).toBeNull());
     });
   });

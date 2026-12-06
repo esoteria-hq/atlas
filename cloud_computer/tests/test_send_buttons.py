@@ -59,7 +59,6 @@ def test_evidence_says_booking_checkout_and_subscribe_buttons_send(
         )
     }
 
-    # A link inviting a read, and nouns that are only spelled like a verb, don't send.
     quiet = {"Check out our blog", "Address book", "Pull request", "Open the report"}
     assert said == {label: label not in quiet for label in said}
 
@@ -119,8 +118,6 @@ def test_evidence_says_cancel_plan_schedule_register_and_paying_continue_buttons
         )
     }
 
-    # A dialog's Cancel, a step that commits nothing yet (a total shows from the cart onward, so
-    # only a step naming its charge is the last) and pages to read don't send.
     quiet = {
         "Cancel",
         "Continue",

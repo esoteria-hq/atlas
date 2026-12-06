@@ -1,7 +1,5 @@
-// The fake engine's Screen methods: taking over and handing back the cloud computer (a hand back
-// keeping how an asked step ended, and carrying on the task waiting on a sign-in or the chat's
-// ask, ending the chat's hand-over), the tickets that open its live view, and a chat's Screen
-// read again, as the engine answers them.
+// The fake engine's Screen methods: taking over and handing back the cloud computer, and its live
+// view.
 import type { RpcMethod } from "../../src/contract/generated";
 import type { Handler } from "./fake-approval-cards-engine";
 import { asksToTakeOver } from "../../src/renderer/store/screen";
@@ -25,8 +23,10 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
           page_title: null,
           page_url: null,
           held_by: "user",
+          route: "cloud",
+          lifecycle: "ready",
         });
-      answer({ holder: "rep", message_id: null });
+      answer({ holder: "rep", message_id: null, continuation: "not_requested" });
     },
     "screen.hand_back": ({ session_id, task_id, continue_session, ending, ask }, { answer }) => {
       engine.screenControl.push({
@@ -37,7 +37,8 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
       if (session_id) engine.screenHeld.delete(session_id);
       if (session_id) engine.handOvers.delete(session_id);
       if (ask && session_id) engine.cloud.keepEnding(session_id, ask, ending ?? "done");
-      if (!continue_session || !session_id) return answer({ holder: "atlas", message_id: null });
+      if (!continue_session || !session_id)
+        return answer({ holder: "atlas", message_id: null, continuation: "not_requested" });
       const task = task_id
         ? engine.tasks.get(task_id)
         : [...engine.tasks.values()].find(
@@ -61,7 +62,6 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
           task_id: task?.id ?? null,
           continuation: "not_waiting",
         });
-      // The engine's continue_task: the job waits on the user no longer.
       if (task) engine.tasks.set(task.id, { ...task, status: "ready", wait_reason: null });
       const run = engine.continueElsewhere(session_id);
       engine.startRun(run);
@@ -92,7 +92,6 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
       engine.screenTickets.push(ticket);
       answer({ ticket });
     },
-    // The user's presence: recorded with every request; nothing is woken here.
     "computer.presence": (_params, { answer }) => answer({ action: "none", reason: "awake" }),
   };
 }

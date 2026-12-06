@@ -1,6 +1,6 @@
 // A user adds a hosted MCP through Connectors and selects tools before saving it.
-import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { McpPresetView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -58,7 +58,6 @@ it("inspects a hosted MCP and saves the selected tools", async () => {
   };
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -86,7 +85,6 @@ it("keeps a pasted Bearer token in the protected setup flow", async () => {
   };
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -128,7 +126,6 @@ it("opens the provider sign-in and waits for tool inspection before Connect", as
     });
   const { user, openSignIn } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -184,11 +181,9 @@ it("manages a custom connection and removes it without delayed disconnect", asyn
   await user.clear(within(drawer).getByLabelText("Connection name"));
   await user.type(within(drawer).getByLabelText("Connection name"), "Sandbox CRM");
   await user.click(within(drawer).getByRole("button", { name: "Save name" }));
-  // Saved, the panel stays open under its new name (ESO-538).
   await screen.findByRole("dialog", { name: "Sandbox CRM" });
   const manage = () => within(screen.getByRole("dialog", { name: "Sandbox CRM" }));
   const confirm = () => within(screen.getByRole("dialog", { name: "Disconnect Sandbox CRM?" }));
-  // Disconnect asks first (live 2026-11-03 it removed at once, with no way back).
   await user.click(manage().getByRole("button", { name: "Disconnect" }));
   expect(removed).toBe(false);
   await user.click(confirm().getByRole("button", { name: "Keep it connected" }));
@@ -199,7 +194,6 @@ it("manages a custom connection and removes it without delayed disconnect", asyn
 });
 
 it("another account of a connection needs a name of its own", async () => {
-  // Live 2026-11-03 Add another account prefilled the same name and made an exact twin.
   const engine = new FakeEngine();
   const saved = {
     id: "conn-1",
@@ -256,7 +250,6 @@ it("lets the user restart failed browser sign-in without leaving setup stuck", a
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // ESO-429: the header's key opens the setup drawer at once; nothing hides it under Advanced.
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
   const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
@@ -269,8 +262,6 @@ it("lets the user restart failed browser sign-in without leaving setup stuck", a
   expect(within(drawer).getByLabelText("Server URL")).toBeVisible();
 });
 
-// Atlas checks a Meeting-notes app after outside meetings it didn't record (verifier 2026-11-09:
-// Granola's Connect dialog said connecting starts no background monitoring).
 const hosted = (id: string, name: string, notes: boolean): McpPresetView => ({
   id,
   service_id: id,
@@ -278,6 +269,7 @@ const hosted = (id: string, name: string, notes: boolean): McpPresetView => ({
   url: `https://mcp.${id}.example/mcp`,
   auth: "oauth",
   category: "productivity",
+  business: "productivity",
   about: `${name} tools.`,
   advertised_scopes: [],
   offered: true,
@@ -334,7 +326,6 @@ it("a connected meeting-notes app says Atlas checks it after meetings", async ()
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
-  // Its card says it in full, as the page's line once did; its Manage panel says it in sight.
   expect(await screen.findByRole("article", { name: "My notes" })).toHaveAccessibleDescription(
     expect.stringContaining(NOTES),
   );
@@ -343,4 +334,26 @@ it("a connected meeting-notes app says Atlas checks it after meetings", async ()
   const manage = within(screen.getByRole("dialog", { name: "My notes" }));
   expect(manage.getByText(NOTES)).toBeVisible();
   expect(manage.queryByText(/background monitoring/)).toBeNull();
+});
+
+afterEach(() => vi.useRealTimers());
+
+it("a failed read of more apps waits for Try again rather than a timer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  engine.handlers["mcp.catalog"] = (_, { refuse }) =>
+    refuse({ code: -32603, message: "Temporary read failure." });
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Connectors/);
+  const failed = await screen.findByText("More apps could not be read.");
+  const asked = () => engine.calls.filter((method) => method === "mcp.catalog").length;
+  const before = asked();
+
+  await act(() => vi.advanceTimersByTimeAsync(65_000));
+  expect(asked()).toBe(before);
+
+  engine.handlers["mcp.catalog"] = (_, { answer }) =>
+    answer({ presets: [hosted("granola", "Granola", true)] });
+  await user.click(within(failed).getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByText("More apps could not be read.")).toBeNull());
 });

@@ -1,7 +1,4 @@
-// Run it now on Atlas's own briefs, answered as the engine answers it (atlas/api/brief_run_now.py):
-// the pre-meeting brief needs the next meeting with outside guests in the next 7 days, the write-up
-// a recorded meeting; with neither it says so in a sentence (with no calendar, the calendar's
-// connector to connect), and an unreadable calendar is refused.
+// Run it now on Atlas's own briefs, answered as the engine answers it (atlas/api/brief_run_now.py).
 import type { RoutineRunResult } from "../../src/contract/generated";
 import type { FakeMeetingEngine } from "./fake-meeting-engine";
 

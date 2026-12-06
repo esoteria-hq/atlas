@@ -1,7 +1,5 @@
-// Settings › Auto-review › Texts: two rows. Text anyone without asking, off until
-// the user turns it on, and the People Atlas can text without asking, whom Always allow on a text
-// card added, each with Remove (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md,
-// 2026-11-03).
+// Settings › Auto-review › Texts: two rows
+// (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

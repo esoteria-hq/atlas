@@ -1,10 +1,9 @@
-// verify-atlas's say: only a verify run (the app started unpackaged with --atlas-verify) offers it on
-// window.atlas, and it hands the words to Compose; a rep's Atlas never has it.
+// verify-atlas's say: only a verify run offers it on window.atlas, and it hands the words to
+// Compose.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge, PressOutcome } from "../../src/preload/bridge";
 
 type SyncEvent = { returnValue?: unknown };
-/** Main's IPC as the preload reaches it, both in this one process. */
 const listeners = new Map<string, (event: SyncEvent) => void>();
 const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
 let packaged = false;
@@ -44,8 +43,6 @@ vi.mock("electron", () => ({
   },
 }));
 
-/** Atlas started with `argv`: main serves the verify run's ask, Compose answering `answer`, then
- * the main window's preload builds window.atlas. */
 async function started(
   argv: string[],
   answer: PressOutcome = { went: "press" },

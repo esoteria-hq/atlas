@@ -1,7 +1,5 @@
-// Connecting Slack through the user's own Slack app, on an Atlas with no app of Esoteria's there (a
-// Self-hosted Atlas), whose address Slack's sign-in can't come back to: Slack's drawer gives the
-// steps, Slack's page, the manifest to copy or save to Downloads, and a masked field for the token
-// the installed app shows; a token Atlas accepts connects the workspace, one it refuses says why.
+// Connecting Slack through the user's own Slack app on a Self-hosted Atlas: the manifest and a
+// pasted token.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

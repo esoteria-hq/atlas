@@ -1,6 +1,4 @@
-// A question card on Approvals (issue card-parity 08): lettered options, one pick or its letter key
-// answering a single-choice question after the click's Undo (0 in tests), "Something else…" opening
-// the user's own words with Answer, and a multi-select question's picks waiting for Done.
+// A question card on Approvals.
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
@@ -8,7 +6,6 @@ import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { openMainWindow, railTo, shownCard, signIn } from "./open-main-window";
 
-/** Approvals with one piece of work waiting on `question`; every answer it was sent. */
 async function asking(question: AskedQuestion) {
   const engine = new FakeEngine();
   atlasWork(
@@ -30,7 +27,6 @@ async function asking(question: AskedQuestion) {
   return { ...page, card, shown: within(card), answers };
 }
 
-/** The card's keys, as their words, in order: none of its options. */
 const keysOf = (card: HTMLElement) => {
   const options = within(card).queryByRole("group");
   return within(card)
@@ -48,6 +44,7 @@ const LISTS: AskedQuestion = {
   question: "Which list should I add these 40 leads to?",
   options: ["Q4 Outbound", "Enterprise renewals", "A new list"],
   answer_kind: "choice",
+  presentation: "question",
 };
 
 it("a focused card's letter key answers it with that option, with no Answer key", async () => {
@@ -65,6 +62,26 @@ it("a focused card's letter key answers it with that option, with no Answer key"
     expect(answers).toEqual([
       { task_id: "leads", question_id: "q-1", text: "Enterprise renewals" },
     ]),
+  );
+});
+
+it("one click on an option answers it, with no Answer key", async () => {
+  const { user, card, shown, answers } = await asking(LISTS);
+  await user.click(shown.getByRole("button", { name: "Enterprise renewals" }));
+  await waitFor(() =>
+    expect(answers).toEqual([
+      { task_id: "leads", question_id: "q-1", text: "Enterprise renewals" },
+    ]),
+  );
+  expect(keysOf(card)).not.toContain("Answer");
+});
+
+it("Enter on a focused option answers it", async () => {
+  const { user, shown, answers } = await asking(LISTS);
+  shown.getByRole("button", { name: "A new list" }).focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() =>
+    expect(answers).toEqual([{ task_id: "leads", question_id: "q-1", text: "A new list" }]),
   );
 });
 
@@ -119,8 +136,6 @@ it("off-chat spoken Done keeps its Undo and spoken provenance", async () => {
   }
 });
 
-// R192 (merge B2): out of reach, a question card's answers and Skip wait as main keys do, on RN2's
-// 2 s clock; a drop shorter than that leaves them as they were.
 it("out of reach for 2 s, its answers and Skip wait; before that they stay", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
@@ -156,7 +171,6 @@ it("out of reach for 2 s, its answers and Skip wait; before that they stay", asy
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(answers().every((key) => (key as HTMLButtonElement).disabled)).toBe(true);
     expect(skip()).toBeDisabled();
-    // Nothing false is said meanwhile: no problem line on the card.
     expect(card.queryByText(/could not be read/)).toBeNull();
   } finally {
     signIn.verdict = "signed-in";
@@ -164,8 +178,6 @@ it("out of reach for 2 s, its answers and Skip wait; before that they stay", asy
   }
 });
 
-// F4 (SAFETY-READ-B1): a question's letter keys act on a fresh press only; a held letter's repeats
-// answer nothing.
 it("a held letter's repeats answer nothing; its fresh press answers once", async () => {
   const { shown, answers } = await asking(LISTS);
   const option = shown.getByRole("button", { name: "Q4 Outbound" });

@@ -1,9 +1,5 @@
-"""What the bundled skills say, checked where the 2026-11-03 verification found them wrong: no fixed
-limit where Atlas judges what is enough (issue 65), and no stale or contradicting text (issue 63):
-the app's pages by the names they have now, a routine's results never back in its chat, files in
-Drive only when asked, a script-made deck's checks only where a terminal exists, and a profile
-without a cloud computer told what to do. Two duplicate skills are gone and three folded into their
-neighbours, each named by the skill that replaced it, and "draft an email" is a card (issue 64)."""
+"""What the bundled skills say: no fixed limit where Atlas judges what is enough, and no stale or
+contradicting text."""
 
 import json
 import re
@@ -16,7 +12,6 @@ def _said(name: str) -> str:
     return catalog.read_member(skill.directory, "SKILL.md").decode()
 
 
-# A count the model is held to: "under 200 words", "after 3 searches".
 _FIXED_LIMIT = re.compile(
     r"\b(?:under|after|at most|no more than)\s+(?:about\s+)?\d+\s+"
     r"(?:words|searches|page reads|bullets|lines|sentences)\b",
@@ -84,7 +79,6 @@ def test_the_fallbacks_agree_on_github_and_say_what_a_profile_without_a_cloud_co
     assert "Search X posts" not in research
 
 
-# Each removed skill and the one that holds its job now (phase-d/decisions.md, 1 and 2).
 FOLDED = {
     "anti-slop-pass": "humanizer",
     "competitor-page-diff": "competitor-site-snapshot",
@@ -108,7 +102,6 @@ def test_a_removed_skill_is_named_only_by_the_skill_that_replaced_it() -> None:
         for old in FOLDED
     }
     assert replaces == {old: [new] for old, new in FOLDED.items()}
-    # No skill sends the model to a removed one; CHANGES.md records history.
     named = sorted(
         (skill.name, old)
         for skill in bundled.values()
@@ -155,8 +148,6 @@ def test_each_pair_says_which_of_the_two_is_for_what() -> None:
 
 
 def test_a_forget_the_user_asked_for_goes_at_once_and_asks_only_when_unclear() -> None:
-    # verify-atlas J1 case 3: "Forget that Priya prefers Thursday calls" got a Yes/No question
-    # first, from this skill; the user decided a forget they asked for goes straight through.
     forget = next(s for s in catalog.catalog() if s.origin == "bundled" and s.name == "forget")
     said = _said("forget")
 
@@ -171,16 +162,12 @@ def test_a_forget_the_user_asked_for_goes_at_once_and_asks_only_when_unclear() -
 
 
 def test_the_forget_skill_names_only_steps_atlas_has_and_ends_on_a_message() -> None:
-    # verify-atlas K-01: the skill still said its planner was missing, Atlas's first memory forget
-    # missed ("No entry matched"), and its answer first went out as plain text.
     said = _said("forget")
 
     assert "the forget planner" not in said
     assert "forget.plan" not in said and "forget.confirm" not in said
-    # The line is found first, then named as it reads: no retyped paraphrase misses it.
     assert "`RecallMemory`" in said
     assert 'action "forget", `fact` the line\'s text copied as it reads' in said
     assert "Forget a memory line only once you have found it" in said
-    # The cleanup's last step is the message: every word to the user goes through SendToUser.
     verify = said.split("## Verify and explain the result", 1)[1].split("\n## ", 1)[0]
     assert "with `SendToUser`" in verify.strip().splitlines()[-1]

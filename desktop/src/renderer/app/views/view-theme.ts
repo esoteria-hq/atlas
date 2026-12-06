@@ -1,12 +1,7 @@
-// What a view is told to wear (FIX-SPEC-R6 S27): every style variable the MCP Apps spec names
-// (SEP-1865, "Theming", McpUiStyleVariableKey), each read from the window's own tokens when the
-// view starts, so a connected app's view sits on Atlas's paper in Atlas's ink. Plain values only:
-// the main window is light, so there is no dark to describe and no `light-dark()`.
-// Never handed to a view: a book's colour (Grow, Save), Atlas's working plum, Done, vermilion, or
-// the brand face. A view is not Atlas, and the face's licence keeps its files off a third party's
-// page (REDESIGN-INTERACTIVE section 11).
+// What a view is told to wear: every MCP Apps style variable (SEP-1865), from the window's tokens.
+// The brand face is never handed over: its licence keeps its files off a third party's page.
 
-/** The spec's variable names, in its order (SEP-1865 draft as kept on 2026-11-10). */
+/** The spec's variable names, in its order (SEP-1865 draft of 2026-11-10). */
 export const STYLE_VARIABLE_KEYS = [
   "--color-background-primary",
   "--color-background-secondary",
@@ -88,7 +83,6 @@ export const STYLE_VARIABLE_KEYS = [
 
 export type StyleVariableKey = (typeof STYLE_VARIABLE_KEYS)[number];
 
-/** Where a value comes from: one of the window's tokens, or a plain value. */
 type Source = { token: string } | { plain: string };
 const token = (name: string): Source => ({ token: name });
 const plain = (value: string): Source => ({ plain: value });
@@ -98,11 +92,8 @@ const PAPER_3 = token("--color-paper-3");
 const HAIR = token("--color-hair");
 const WARN = token("--color-warn");
 const WARN_SOFT = token("--color-warn-soft");
-// Fable 2026-11-13: a view's `danger` is the warning colour (something did not go); its `warning`
-// is a caution, so it takes the second ink with no hue.
 const CAUTION = token("--color-ink-2");
 
-/** The one table: each spec name to the token it is read from. */
 const TABLE: Record<StyleVariableKey, Source> = {
   "--color-background-primary": token("--color-paper-2"),
   "--color-background-secondary": token("--color-paper"),
@@ -147,7 +138,6 @@ const TABLE: Record<StyleVariableKey, Source> = {
   "--font-weight-medium": plain("500"),
   "--font-weight-semibold": plain("500"),
   "--font-weight-bold": plain("700"),
-  // The window's type scale, the nearest step for each name.
   "--font-text-xs-size": token("--text-faint"),
   "--font-text-sm-size": token("--text-meta"),
   "--font-text-md-size": token("--text-body"),
@@ -170,7 +160,6 @@ const TABLE: Record<StyleVariableKey, Source> = {
   "--font-heading-xl-line-height": token("--text-page--line-height"),
   "--font-heading-2xl-line-height": token("--text-hero--line-height"),
   "--font-heading-3xl-line-height": token("--text-hero--line-height"),
-  // The app's corner scale.
   "--border-radius-xs": plain("4px"),
   "--border-radius-sm": plain("6px"),
   "--border-radius-md": plain("10px"),
@@ -178,14 +167,13 @@ const TABLE: Record<StyleVariableKey, Source> = {
   "--border-radius-xl": plain("16px"),
   "--border-radius-full": plain("9999px"),
   "--border-width-regular": plain("1px"),
-  // The spec's smallest to largest shadow.
   "--shadow-hairline": token("--shadow-line"),
   "--shadow-sm": token("--shadow-sheet"),
   "--shadow-md": token("--shadow-raise"),
   "--shadow-lg": token("--shadow-pop"),
 };
 
-/** A token as the window computes it now: its value, with any `var()` inside it read too. */
+/** A token as the window computes it now, with any `var()` inside it resolved. */
 export function windowToken(name: string, root: Element = document.documentElement): string {
   const style = getComputedStyle(root);
   const read = (each: string, depth: number): string => {
@@ -196,8 +184,7 @@ export function windowToken(name: string, root: Element = document.documentEleme
   return read(name, 0);
 }
 
-/** Every spec variable with its value now, from `read` (the window's tokens by default). A token
- * the window does not define leaves its name out, so a view falls back to its own. */
+/** Every spec variable with its value now; one whose token the window lacks is left out. */
 export function viewTheme(
   read: (token: string) => string = windowToken,
 ): Partial<Record<StyleVariableKey, string>> {

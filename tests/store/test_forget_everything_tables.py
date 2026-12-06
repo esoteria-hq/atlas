@@ -1,7 +1,5 @@
 """Every table in the migrated schema has a fate for Forget everything
-(`store.forget_everything_tables`): a migration that adds a table fails here until it says what
-the table holds of the user's words and what Forget everything does with it. A fate that names a
-step names one that is declared, and a table said to go with another really hangs from it."""
+(`store.forget_everything_tables`)."""
 
 import sqlite3
 
@@ -26,8 +24,6 @@ def _schema(database: sqlite3.Connection) -> set[str]:
 
 
 def _hangs_from(database: sqlite3.Connection, table: str, parent: str) -> bool:
-    """Whether deleting a row of `parent` takes `table`'s rows that hang from it: a chain of
-    cascading foreign keys, or a trigger on a delete from a table on that chain."""
     chain, reached = [table], {table}
     while chain:
         child = chain.pop()

@@ -1,13 +1,4 @@
-// The memory files Atlas reads at the start of every session, and what it learned lately (old
-// Atlas apps/desktop/src/renderer/views/atlas/MemoryScreen.tsx `MemoryDetails`, MemoryLineEditor.tsx
-// `MemoryFileEdit`; old Atlas ADR-1835, ADR-1942): About you, Context and Preferences,
-// each line with where it came from, Edit, Remove (struck where it stood, with Undo) and Forget
-// (everywhere, keeping a "don't relearn" marker), and a line
-// added; and Recently learned, each line with the user's own words it came from, what Atlas read
-// and when, Forget everywhere even after it leaves active memory, and Remove while still kept;
-// then Heard, not yet
-// kept: what Atlas heard about the user in someone else's message, each with who said it, Keep
-// and Dismiss.
+// The memory files Atlas reads at the start of every session, and what it learned lately.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import {
@@ -41,7 +32,6 @@ import {
 import { citeOf, heardCite, learnedCite, sameLine } from "./memory-words";
 import { busyKey, type FileChanges, type Gone } from "./use-file-changes";
 
-/** About you, Context or Preferences: what each says, and how a line is added. */
 const FILES = {
   about: {
     title: "About you",
@@ -78,7 +68,6 @@ const FILES = {
   },
 } as const;
 
-/** A line forgotten on this visit, where it stood, with its Undo. */
 function GoneLine({ gone, where, changes }: { gone: Gone; where: string; changes: FileChanges }) {
   return (
     <StruckLine
@@ -89,7 +78,6 @@ function GoneLine({ gone, where, changes }: { gone: Gone; where: string; changes
   );
 }
 
-/** About you, Context or Preferences. */
 export function LinesSection({
   file,
   lines,
@@ -100,7 +88,6 @@ export function LinesSection({
 }: {
   file: "about" | "context" | "preferences";
   lines: readonly MemoryLine[];
-  /** About you is nearly full: how much it holds of how much it can (characters). */
   full: { used: number; cap: number } | null;
   now: Date;
   changes: FileChanges;
@@ -116,7 +103,6 @@ export function LinesSection({
       <KeptLine key={line.text} file={file} line={line} at={at} now={now} changes={changes} />
     );
   });
-  // A line forgotten on this visit stays where it stood, struck, with its Undo.
   for (const gone of [...changes.gone].sort((a, b) => a.at - b.at)) {
     if (gone.file === file && !lines.some((line) => line.text === gone.text))
       rows.splice(
@@ -158,7 +144,6 @@ export function LinesSection({
   );
 }
 
-/** A line Atlas keeps: its words, where they came from, Edit in place, Remove and Forget. */
 function KeptLine({
   file,
   line,
@@ -168,7 +153,6 @@ function KeptLine({
 }: {
   file: "about" | "context" | "preferences";
   line: MemoryLine;
-  /** Where it stands in its file. */
   at: number;
   now: Date;
   changes: FileChanges;
@@ -197,8 +181,6 @@ function KeptLine({
   );
 }
 
-/** Edit, then the line's words as shown in a box under it, saved where Atlas keeps them (the
- * engine reads them in the voice the line was shown in). */
 function LineEdit({
   file,
   line: { text, shown },
@@ -263,8 +245,6 @@ function LineEdit({
   );
 }
 
-/** Recently learned, and what Atlas heard but didn't keep. `lit` (this week's, after See them)
- * wash once, and the first takes focus. */
 export function LearnedSection({
   learned,
   now,

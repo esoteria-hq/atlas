@@ -1,11 +1,5 @@
-"""`LeaveLoginCard`: what a routine's, Atlas's own or an event's run does when a site's sign-in
-has run out and saved sign-ins don't pass it. Such a run never fills a Vault secret or shows a
-Secure Form, since both need the user there, and never waits: it leaves one login card for its
-routine and that site on Approvals (`store.login_cards`), reused while it is open, and finishes the
-rest of its work (docs/specs/2026-10-29-cloud-computer.md, Routines and logins). And
-`ReportSignedIn`: what the card's own sign-in work says once the page shows the site signed in,
-which alone lets the card leave Approvals as that work finishes, and makes a password the user
-typed there for a saved login the saved one (`store.vault.new_password_worked`)."""
+"""`LeaveLoginCard`: what a routine's, Atlas's own or an event's run does when a site's sign-in has
+run out and saved sign-ins don't pass it (docs/specs/2026-10-29-cloud-computer.md)."""
 
 import contextlib
 import json
@@ -92,7 +86,6 @@ def report_signed_in(args: JsonObject, context: ToolContext) -> str:
     now = context.clock().timestamp()
     if task is None or not login_cards.mark_signed_in(context.database, task.id, now=now):
         return tool_error("Only a login card's own sign-in work reports its site signed in.")
-    # The sign-in worked, so a password the user typed for a saved login here is the one to keep.
     with contextlib.suppress(VaultUnavailable):
         for entry_id in vault.new_passwords_held_in(context.database, context.session_id, now=now):
             with contextlib.suppress(NoNewPassword, NoSuchEntry):

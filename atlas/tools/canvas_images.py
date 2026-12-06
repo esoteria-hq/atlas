@@ -1,9 +1,4 @@
-"""`SaveCanvasImage`: a picture copied into a Canvas's own store
-(.scratch/live-pages/issues/03): from a file in the file shape (the cloud computer, a file in
-the chat) or inline base64, a PNG, JPEG, WebP or GIF by its bytes, at most 5 MB (1 MB inline),
-20 to a Canvas and 8 MB in all: a shared page carries every picture inline, for anyone with its
-link. The kit's `Image src="asset:<name>"` shows it; the picture travels inside the
-Canvas's page, which still loads nothing from anywhere."""
+"""`SaveCanvasImage`: a picture copied into a Canvas's own store."""
 
 import base64
 import binascii
@@ -19,7 +14,6 @@ from atlas.tools.registry import Effects, JsonObject, ToolContext, register, too
 MOST_BYTES = 5 * 1024 * 1024
 MOST_INLINE_BYTES = 1024 * 1024
 MOST_PICTURES = 20
-# All of a Canvas's pictures together: its shared page and website copy carry them inline.
 MOST_TOTAL_BYTES = 8 * 1024 * 1024
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
@@ -38,7 +32,6 @@ def media_type(picture: bytes) -> str | None:
 
 
 async def _picture(args: JsonObject, context: ToolContext) -> tuple[bytes, str] | str:
-    """The picture's bytes and the name its file gives; or why not."""
     given = args.get("data")
     if isinstance(given, str) and given:
         try:

@@ -14,8 +14,7 @@ from atlas.store.lifecycles import RECORDINGS, RecordingState
 
 type Json = dict[str, Any]
 
-# The connection a meeting (`meetings m`) is read through now: the one its snapshot names
-# (`save_meeting`), else, for a row written without one, the one it was first saved under.
+# The connection a meeting (`meetings m`) is read through now.
 READ_THROUGH = "coalesce(json_extract(m.snapshot, '$.connection_id'), m.connection_id)"
 
 
@@ -28,13 +27,8 @@ def save_meeting(
     event_id: str | None = None,
     account: str | None = None,
 ) -> Json:
-    """Upsert an occurrence without changing its recording or conversation identity. A meeting
-    keeps the connection, calendar and event it was first saved under; its snapshot names the
-    connection it is read through now (`calendar_reference`). `account` names the calendar
-    account it came from (`calendar_account`): the same event from a new connection of that
-    account, the account removed and connected again, is the meeting Atlas already keeps, its
-    briefs, recordings and chat with it (ESO-333). Its row is left as it was, so the release
-    before, which knows meetings by their first connection, still saves the event beside it."""
+    """Upsert an occurrence without changing its recording or conversation identity; the same event
+    from a new connection of the same `account` is the meeting Atlas already keeps."""
     with transaction(database):
         meeting_id = snapshot.get("id") or _meeting_id_for(
             database, connection_id, calendar_id, event_id, account
@@ -50,20 +44,17 @@ def save_meeting(
 
 
 def calendar_account(connection: Connection) -> str:
-    """The calendar account a meeting came from, as `save_meeting` keeps it, the same for every
-    connection of that account. The migration that added it
-    (`202611261200_meetings_know_their_account.sql`) spells it the same way."""
+    """The same for every connection of that account."""
     return f"{connection.provider}:{connection.account_key}"
 
 
 def provider_of(account: str) -> str:
-    """The provider of a calendar account `calendar_account` spelled."""
     return account.partition(":")[0]
 
 
 def account_of(database: sqlite3.Connection, meeting_id: str) -> str | None:
-    """The calendar account the meeting came from; None for one saved before meetings named
-    theirs whose connection was already gone, or one on no calendar."""
+    """None for a meeting on no calendar, or one saved before meetings named their account whose
+    connection was already gone."""
     row = database.execute("SELECT account FROM meetings WHERE id=?", (meeting_id,)).fetchone()
     return row[0] if row else None
 
@@ -75,8 +66,6 @@ def _meeting_id_for(
     event_id: str | None,
     account: str | None,
 ) -> str:
-    """The id of the meeting Atlas keeps for this event: the one first saved through this
-    connection, else the one the same account's earlier connection left, else a new one."""
     identity = json.dumps([connection_id, calendar_id, event_id])
     if connection_id is None or event_id is None:
         return uuid.uuid5(uuid.NAMESPACE_URL, identity).hex
@@ -118,8 +107,7 @@ def of_event(
 def calendar_reference(
     database: sqlite3.Connection, meeting_id: str
 ) -> tuple[str, str, str] | None:
-    """The connection a calendar meeting is read through now, its calendar and its event; None
-    for a meeting on no calendar."""
+    """None for a meeting on no calendar."""
     row = database.execute(
         f"SELECT {READ_THROUGH}, m.calendar_id, m.event_id FROM meetings m WHERE m.id=?",
         (meeting_id,),
@@ -127,11 +115,27 @@ def calendar_reference(
     return (row[0], row[1], row[2]) if row and all(row) else None
 
 
+def kept_between(database: sqlite3.Connection, start: float, end: float) -> list[tuple[str, str]]:
+    """The meetings Atlas keeps from a calendar that start from `start` until `end`, each by its
+    id with the snapshot kept, in id order: as the last listing of their days left them, or a
+    later one changed them."""
+    found: list[tuple[str, str]] = []
+    for meeting_id, at, snapshot in database.execute(
+        "SELECT id, json_extract(snapshot, '$.start'), snapshot FROM meetings"
+        " WHERE connection_id IS NOT NULL ORDER BY id"
+    ):
+        try:
+            starts = datetime.fromisoformat(str(at)).timestamp()
+        except ValueError:
+            continue
+        if start <= starts < end:
+            found.append((meeting_id, snapshot))
+    return found
+
+
 def retained(database: sqlite3.Connection) -> list[Json]:
     """The meetings Atlas keeps for their recordings, leaving out one whose recordings are all
-    strays (`stray`). Every Calendar read lists these, so only a recording that could be a stray
-    (ready, its meeting on no calendar) has its transcript read, and only while its meeting has
-    no other recording that keeps it."""
+    strays."""
     kept: dict[str, Json] = {}
     for meeting_id, snapshot, recording_id, could_be_stray in database.execute(
         "SELECT m.id, m.snapshot, r.id, r.state='ready' AND ("
@@ -152,8 +156,8 @@ def register(
     database: sqlite3.Connection, metadata: Json, on_calendar: Collection[str] = ()
 ) -> Json:
     """Register once; a changed digest or meeting on a repeated id is refused. A recording that
-    names no meeting is filed under the one of `on_calendar` it was made in (`_made_in`), else
-    under an unscheduled meeting of its own."""
+    names no meeting is filed under the one of `on_calendar` it was made in, else under an
+    unscheduled meeting of its own."""
     recording_id = str(metadata["recording_id"])
     current = recording(database, recording_id)
     if current:
@@ -180,7 +184,6 @@ def register(
 
 
 def _unscheduled(recording_id: str, title: str, metadata: Json) -> Json:
-    """The meeting of a recording no calendar meeting holds, named `title`."""
     return {
         "id": f"recording-{recording_id}",
         "title": title,
@@ -194,12 +197,6 @@ def _unscheduled(recording_id: str, title: str, metadata: Json) -> Json:
 def _made_in(
     database: sqlite3.Connection, on_calendar: Collection[str], started: str, ended: str
 ) -> str | None:
-    """The calendar meeting a recording that names none was made in, among `on_calendar` (the
-    selected calendar's meetings at its time, as just read, so a meeting since moved or cancelled
-    and another account's copy of the same event aren't among them): one the user accepted, not
-    all-day, that holds more than half the recording; None when none does or two hold it alike.
-    The menu bar's Record names no meeting (live 2026-11-10 a recording of the Daily Catch-Up,
-    started six minutes in, was written up as "Unscheduled meeting")."""
     start, end = datetime.fromisoformat(started), datetime.fromisoformat(ended)
     half = (end - start).total_seconds() / 2
     held: dict[str, float] = {}
@@ -239,17 +236,12 @@ def recording(database: sqlite3.Connection, recording_id: str) -> Json | None:
 
 
 def no_speech(record: Json) -> bool:
-    """A finished transcript in which nobody said anything: not one turn with words."""
     return record["state"] == "ready" and not any(
         str(turn.get("text", "")).strip() for turn in record["turns"]
     )
 
 
 def stray(database: sqlite3.Connection, record: Json) -> bool:
-    """A recording started by mistake: nobody spoke on it (`no_speech`) and no calendar meeting
-    holds it. It gets no write-up and no place on the Calendar (live 2026-11-17 two of them
-    stayed there as "Unscheduled meeting"); a calendar meeting's silent recording still says
-    nobody spoke."""
     return no_speech(record) and calendar_reference(database, record["meeting_id"]) is None
 
 
@@ -264,8 +256,7 @@ def latest_recording(database: sqlite3.Connection, meeting_id: str) -> Json | No
 
 
 def latest_recorded_meeting(database: sqlite3.Connection) -> str | None:
-    """The meeting whose ready transcript was recorded last, or None before any is ready; a
-    stray recording (`stray`) is none."""
+    """None before any transcript is ready; a stray recording counts as none."""
     rows = database.execute("SELECT id FROM recordings WHERE state='ready'").fetchall()
     records = [r for row in rows if (r := recording(database, row[0])) and not stray(database, r)]
     latest = max(
@@ -286,11 +277,8 @@ def set_recording(
     problem: str | None = None,
     announce: bool = True,
 ) -> bool:
-    """Keep a recording's state and turns, and with a new transcript whether its mic heard the
-    speakers (`speaker_bleed`; None keeps what it was). A ready transcript is announced for its
-    write-up unless `announce` is off: a speaker's corrected name isn't a new transcript, and the
-    user asks for the rewrite (`write_up.rewrite`). False, changing nothing, for a recording that
-    can't move to `state` from where it is (`lifecycles.RECORDINGS`)."""
+    """`speaker_bleed` None keeps what it was; a ready transcript is announced for its write-up
+    unless `announce` is off. False, changing nothing, when the recording can't move to `state`."""
     with transaction(database):
         if not RECORDINGS.move(database, recording_id, state, sets={"problem": problem}):
             return False
@@ -341,10 +329,9 @@ def bind_chat(database: sqlite3.Connection, meeting_id: str, session_id: str) ->
 
 
 def rename_recording(database: sqlite3.Connection, recording_id: str, title: str) -> str:
-    """Rename an off-calendar meeting without rewriting immutable upload metadata; the meeting the
-    recording now belongs to. A recording Atlas filed under a calendar meeting by its time is taken
-    off it (`_taken_off`); one recorded for a calendar meeting the user chose is renamed in their
-    calendar."""
+    """The meeting the recording now belongs to; upload metadata is never rewritten. One Atlas
+    filed under a calendar meeting by its time is taken off it; one recorded for a calendar meeting
+    the user chose is renamed in their calendar."""
     record = recording(database, recording_id)
     if record is None:
         raise ValueError("Atlas cannot find this recording.")
@@ -361,9 +348,6 @@ def rename_recording(database: sqlite3.Connection, recording_id: str, title: str
 
 
 def _taken_off(database: sqlite3.Connection, record: Json, title: str) -> str:
-    """A recording Atlas filed under a calendar meeting by its time, which the user renamed: it
-    was another meeting, so it becomes its own unscheduled one under their name, taking its
-    write-ups and their promises with it."""
     own = save_meeting(
         database, _unscheduled(record["id"], title, record["metadata"]), connection_id=None
     )
@@ -374,7 +358,6 @@ def _taken_off(database: sqlite3.Connection, record: Json, title: str) -> str:
             " (SELECT id FROM briefs WHERE kind='post' AND source_recording_id=?)",
             (own["id"], record["id"]),
         )
-        # A write-up's title is its kind, then its meeting's name ("Post-meeting brief: …").
         database.execute(
             "UPDATE briefs SET meeting_id=?, starts_at=?, title=CASE WHEN instr(title, ': ') > 0"
             " THEN substr(title, 1, instr(title, ': ') + 1) || ? ELSE ? END"
@@ -393,7 +376,6 @@ def recording_title(database: sqlite3.Connection, record: Json) -> str:
 
 
 def meeting_for_chat(database: sqlite3.Connection, session_id: str) -> str | None:
-    """The retained meeting owning a hidden Page ask session, if it has one."""
     row = database.execute(
         "SELECT id FROM meetings WHERE chat_session_id=?", (session_id,)
     ).fetchone()
@@ -401,7 +383,6 @@ def meeting_for_chat(database: sqlite3.Connection, session_id: str) -> str | Non
 
 
 def from_a_calendar(database: sqlite3.Connection) -> bool:
-    """Whether Atlas has kept any meeting from a connected calendar."""
     return (
         database.execute(
             "SELECT 1 FROM meetings WHERE connection_id IS NOT NULL LIMIT 1"

@@ -1,7 +1,4 @@
-// Where a block stands in its Canvas's source. The compiler gives every kit element the line and
-// column it was written at (`__at`) and its name (`__block`), added after the type check, and a
-// block puts them on its outer element, so a click on it can name that place to Atlas
-// (.scratch/files-and-documents/issues/18-click-to-change-a-canvas.md).
+// Where a block stands in its Canvas's source (`__at`, `__block`), so a click can name it to Atlas.
 
 export interface Placed {
   "data-canvas-at"?: string;

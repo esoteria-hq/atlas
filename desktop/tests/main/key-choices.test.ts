@@ -1,6 +1,4 @@
-// The keys the rep chooses on a Mac, applied: refused chords change nothing, a chord another app
-// holds keeps the current keys, and a good one is held, saved, armed in the helper and told to
-// every window (old Atlas door-keys.ts, ADR-1074, ADR-1349, ADR-2153).
+// The keys the user chooses on a Mac, applied.
 import { describe, expect, it, vi } from "vitest";
 import { KeyShortcut } from "../../src/main/key-shortcut";
 import { KeyGesture } from "../../src/main/hotkeys";
@@ -162,7 +160,6 @@ describe("the keys the rep chooses", () => {
     expect(shortcuts.registered.size).toBe(0);
     keys.capture(false);
     expect([...shortcuts.registered]).toEqual(["Alt+Space"]);
-    // Dictate's backup is told, so it lets go of its chord meanwhile too.
     expect(capturing).toEqual([true, false]);
   });
 
@@ -258,9 +255,6 @@ it("refuses native-only shortcuts while the helper is unavailable", async () => 
   expect(saved()).toEqual(DEFAULT_KEYS);
 });
 
-// Live on Linux (run 2026-12-04-10-25-46-35): Alt+Shift alone, or a chord another app grabs
-// (which reaches Atlas as its modifiers alone), was refused for a keyboard helper and its
-// permissions, which Linux has none of.
 it("on Linux asks for a key with the modifiers, never for a helper it has none of", async () => {
   const { keys, loseHelper, saved } = runner(DEFAULT_KEYS, "linux");
   loseHelper();

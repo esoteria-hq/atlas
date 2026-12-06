@@ -1,8 +1,4 @@
-// ESO-424: a new Atlas is a card above the account row, not a note in the top bar. It shows the
-// download's progress, then the version ready with its first New line, See what's new, Restart to
-// update and Later. Later puts it away for the rest of the day, across restarts, while Restart to
-// update waits in the account menu; the first launch of a version the updater installed says what
-// it brought, once. A feed without notes still offers the update, saying nothing of what's new.
+// A new Atlas is a card above the account row, not a note in the top bar.
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../../src/preload/bridge";
@@ -85,13 +81,11 @@ describe("the update card", () => {
     const updates = new FakeUpdates(READY);
     const { user } = await openMainWindow({ bridge: updates.bridge });
     const ready = await card("Atlas 0.5.0 is ready");
-    // The first New line as the notes show it: its name in bold, then its sentence.
     const name = within(ready).getByText("What's new.");
     expect(name.tagName).toBe("B");
     expect(name.parentElement).toHaveTextContent(
       "What's new. Each new version of Atlas says what changed.",
     );
-    // The card replaces the top bar's note.
     expect(within(screen.getByRole("banner")).queryByText(/0\.5\.0/)).toBeNull();
     await user.click(within(ready).getByRole("button", { name: "Restart to update" }));
     expect(updates.installs).toBe(1);
@@ -247,12 +241,10 @@ describe("after the restart", () => {
     });
     await first.user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
     cleanup();
-    // The new version's first launch opens folded: no room for the card.
     await openMainWindow({ bridge: new FakeUpdates(ARRIVED).bridge });
     await within(rail()).findByRole("button", { name: /account and settings/ });
     noCard();
     cleanup();
-    // The window opened again, then the rail unfolded: the card was never seen, so it shows.
     const third = await openMainWindow({ bridge: new FakeUpdates(ARRIVED).bridge });
     await third.user.click(within(rail()).getByRole("button", { name: "Expand sidebar" }));
     expect(await card("You're on Atlas 0.4.2")).toBeInTheDocument();

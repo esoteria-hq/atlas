@@ -1,9 +1,5 @@
 """Every request is the last one plus what happened since
-(docs/adr/2026-10-22-the-conversation-is-written-once.md): within a session, `instructions` is
-the frozen system prompt, unchanged, and each request's input starts with the whole of the
-previous request's input, its Task notes where they were written. That is what lets OpenAI's
-prompt cache serve all of it (live 2026-10-21 a note rebuilt after the history on every call kept
-it to 13K of up to 132K tokens)."""
+(docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 from typing import Any
 
@@ -32,12 +28,10 @@ def _assert_each_request_extends_the_last(requests: list[Json]) -> None:
     for before, after in zip(requests, requests[1:], strict=False):
         assert prompt_sent(after) == prompt_sent(before)
         sent = before["input"]
-        # A private checkpoint's request goes after the history, never stored, so never resent.
         if GRACE_REQUEST.split(":")[0] in str(sent[-1].get("content", "")):
             sent = sent[:-1]
         assert after["input"][: len(sent)] == sent
     for request in requests:
-        # The session context is the first developer message; every other one is a Task note.
         notes = [
             item
             for item in request["input"]
@@ -78,7 +72,6 @@ def test_a_chat_with_tools_a_memory_change_and_a_reminder_extends_every_request(
     assert len(requests) == 8
     _assert_each_request_extends_the_last(requests)
     assert TODO_REMINDER in task_note(requests[3])
-    # Written once, when asked, and never sent again.
     assert str(requests[-1]["input"]).count(TODO_REMINDER[:60]) == 1
     assert "Copy my manager on every email." in task_note(requests[-1])
     assert "Copy my manager on every email." not in requests[-1]["input"][-1]["content"]

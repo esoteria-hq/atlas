@@ -1,7 +1,5 @@
-// Commands on this Mac (`commands.run`): one command run by zsh inside the box (`box.ts`), in a
-// scratch folder of its own that is removed afterwards, with a clean environment, everything it
-// started stopped when it ends or at its time limit (`family.ts`). Where sandbox-exec is missing or macOS won't set the
-// box up, nothing runs (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md).
+// Commands on this Mac (`commands.run`), run by zsh inside the box
+// (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md).
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -11,17 +9,11 @@ import { boxProfile } from "./box";
 import { stopFamily } from "./family";
 
 export const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
-/** Where Homebrew's tools live first, then the system's. */
 const PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
-/** What a command may print before its middle is left out (the engine keeps less still). */
 const KEEP_BYTES = 256 * 1024;
 /** sandbox-exec's own exit when it can't apply a profile; it says why after "sandbox-exec:". */
 const NO_BOX = 65;
-/** zsh's script for a command (its first argument the seconds, its second the command): every
- * process it starts may use that much CPU time at most, a hard limit none can raise, so one that
- * slips out of the run's reach (`family.ts`) can't keep working. */
 const CPU_LIMITED = 'ulimit -H -t "$1" && ulimit -S -t "$1" && shift && eval "$1"';
-/** How long a command's last output may take to arrive once it has exited. */
 const DRAIN_MS = 200;
 
 export interface ProcessRunOptions {
@@ -48,13 +40,10 @@ export type ProcessRun = (
 
 export interface CommandPorts {
   home: string;
-  /** The macOS account's own home (`os.userInfo().homedir`), never read from HOME. */
+  /** The macOS account's own home (`os.userInfo().homedir`), never HOME. */
   accountHome: string;
-  /** The user's short name, as $USER. */
   user: string;
-  /** Atlas's own folders, unreadable with where passwords are kept. */
   atlasFolders: () => readonly string[];
-  /** Where each run's scratch folder is made, where it really is. */
   scratchRoot: string;
   hasSandboxExec: () => boolean;
   run: ProcessRun;
@@ -89,8 +78,8 @@ export function macCommands(ports: CommandPorts): Pick<DeviceHandlers, "commands
               USER: ports.user,
               PATH,
               TMPDIR: `${scratch}/`,
-              // Where zsh keeps a here-document while it runs: /tmp/zsh unless told, and the box
-              // writes only in the scratch folder.
+              // zsh writes here-documents to /tmp/zsh unless told; the box lets it write only in
+              // scratch.
               TMPPREFIX: `${scratch}/zsh`,
               LANG: "en_US.UTF-8",
             },
@@ -112,15 +101,13 @@ export function macCommands(ports: CommandPorts): Pick<DeviceHandlers, "commands
   };
 }
 
-/** Whether this Mac has sandbox-exec. */
 export function hasSandboxExec(): boolean {
   return existsSync(SANDBOX_EXEC);
 }
 
-/** A process run in a process group of its own. It is answered once it exits (its last output
- * given `DRAIN_MS` to arrive, since what it left running may hold the pipes open for ever) or at
- * its time limit, and either way everything it started is stopped (`family.ts`); past
- * `keepBytes` of output only the start and end are kept. */
+/** Runs a process in its own process group, answered once it exits (its last output given
+ * `DRAIN_MS`, as what it left running may hold the pipes open) or at its time limit; everything it
+ * started is stopped either way. */
 export const runProcess: ProcessRun = (program, args, { cwd, env, seconds, keepBytes }) =>
   new Promise((resolve, reject) => {
     const child = spawn(program, args, {
@@ -185,11 +172,9 @@ export function keptOutput(keepBytes: number) {
       }
     },
     text: () => {
+      if (!cut) return { text: Buffer.concat([...start, end]).toString("utf8"), cut };
       const head = Buffer.concat(start).toString("utf8");
-      const tail = end.toString("utf8");
-      return cut
-        ? { text: `${head}\n[… the middle is left out …]\n${tail}`, cut }
-        : { text: head + tail, cut };
+      return { text: `${head}\n[… the middle is left out …]\n${end.toString("utf8")}`, cut };
     },
   };
 }

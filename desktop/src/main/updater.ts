@@ -69,7 +69,6 @@ export function createUpdater(ports: UpdaterPorts) {
   return new DesktopUpdater(ports);
 }
 
-/** A phase change `shared/update-phase.ts` doesn't declare: the update stops there. */
 class RefusedMove extends Error {
   constructor() {
     super("The update could not finish. Try again.");
@@ -80,11 +79,8 @@ class DesktopUpdater {
   private value: UpdateState;
   private target: DesktopTarget | null = null;
   private checking: Promise<void> | null = null;
-  /** While a check from "ready" asks after the staged build: a Restart waits for it, but not
-   * for a newer build's download. */
   private recheck: Promise<void> | null = null;
   private recoveryError: string | null = null;
-  /** Older than the oldest build the server talks to, as it last said. */
   private belowMinimum = false;
 
   constructor(private readonly ports: UpdaterPorts) {
@@ -122,7 +118,6 @@ class DesktopUpdater {
   };
 
   private async download() {
-    // A build already staged stays installable while the check runs.
     const staged = this.value.phase === "ready" ? this.target : null;
     let rechecked = () => {};
     if (staged)
@@ -137,8 +132,6 @@ class DesktopUpdater {
     }
   }
 
-  /** Asks the feed for a newer build and downloads it; `rechecked` once the staged build, if
-   * any, is no longer what a Restart would install. */
   private async lookFor(staged: DesktopTarget | null, rechecked: () => void) {
     this.update({ ...(!staged && { phase: "checking" }), error: this.recoveryError });
     const compatibility = await this.ports.compatibility().catch(() => null);
@@ -179,7 +172,6 @@ class DesktopUpdater {
       this.update({ phase: "ready", progress: 100 });
     } catch (error) {
       this.fail(error);
-      // Each check answers a fresh target, so the staged build is recognised by its identity.
       const target = this.target;
       if (staged && target?.version === staged.version && target.commit === staged.commit)
         this.update({ phase: "ready" });
@@ -194,7 +186,6 @@ class DesktopUpdater {
   /** The user's own Update: Restart to update, Settings, the tray. */
   install = (relaunch = true): Promise<string | null> => this.run(relaunch, this.ports.busy);
 
-  /** Whether the ready update is of a version that couldn't start on this computer. */
   heldBack = (): boolean =>
     this.value.phase === "ready" &&
     !!this.target &&
@@ -213,7 +204,6 @@ class DesktopUpdater {
    * while Atlas can't start, whatever the keys' unset check says. */
   installAtFailedStart = (): Promise<string | null> => this.run(true, () => false);
 
-  /** Installs the staged build, once a check under way has asked after it. */
   private run = async (relaunch: boolean, busy: () => boolean): Promise<string | null> => {
     if (this.recheck) await this.recheck;
     if (this.installing()) return "An update is already installing.";
@@ -249,7 +239,6 @@ class DesktopUpdater {
     }
   };
 
-  /** Whether, and why, the app must update before it goes on. */
   private required(): Pick<UpdateState, "tooOld" | "tooOldBecause"> {
     const because = this.belowMinimum ? "minimum" : this.target && this.pastMaxAge() ? "age" : null;
     return { tooOld: because !== null, tooOldBecause: because };
@@ -265,7 +254,6 @@ class DesktopUpdater {
   }
 
   fail = (error: unknown) => {
-    // A move refused because the native updater failed meanwhile keeps that failure's words.
     if (error instanceof RefusedMove && this.value.phase === "failed") return;
     this.update({ phase: "failed", error: error instanceof Error ? error.message : String(error) });
   };

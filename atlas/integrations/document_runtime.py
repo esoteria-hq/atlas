@@ -31,12 +31,9 @@ async def generate(
 
 
 async def _generate(spec: DocumentSpec, source: bytes, pictures: Mapping[int, bytes]) -> Generated:
-    """Kill the worker's whole family on timeout or cancellation; accept only validated output."""
     policy = config.file_reading_settings()
     payload = json.dumps(
         {
-            # Only what was given, so the worker reads the spec as it was asked for: a deck refuses
-            # a font_size given, the default too, never one filled in.
             "spec": spec.model_dump(exclude_unset=True),
             "source": base64.b64encode(source).decode(),
             "pictures": {str(n): base64.b64encode(each).decode() for n, each in pictures.items()},

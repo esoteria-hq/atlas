@@ -1,8 +1,4 @@
-"""The user's own chat (`in_users_chat`), the one place a Vault login is filled: the chat's own
-run on the user's newest words, carried on through their answer, Hand back or card, or by its own
-helpers' reports; never a run Atlas carried on by itself in that chat after the user's turn ended
-(a background command's news, a busy provider's wait, work that lost its place), nor a helper, nor
-any other kind of run."""
+"""The user's own chat (`in_users_chat`), the one place a Vault login is filled."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -68,7 +64,6 @@ def test_the_chats_run_answering_the_users_words_is_their_chat(
 def _ran(
     database: sqlite3.Connection, task: tasks.Task, ending: runs.Ending, detail: str | None
 ) -> None:
-    """A run of the chat's work that ended `ending` (waiting on `detail`) after the user's words."""
     running = runs.begin(
         database,
         session_id="chat",

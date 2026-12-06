@@ -1,8 +1,6 @@
-// The branch a coding job's copy is on as its turn ends, which the app pushes and the job's end
-// names: read as text from the HEAD file git keeps for the copy where the job can't point the app
-// elsewhere (a side copy's own folder in the project's git folder, never the side copy's `.git`
-// file; a clone's `.git/HEAD`), never through a link, and taken only when git outside the box calls
-// it a branch name; the Work branch when the copy is on no branch
+// The branch a coding job's copy is on as its turn ends, read as text from git's HEAD file where
+// the
+// job can't point the app elsewhere
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
@@ -26,8 +24,7 @@ export async function endedOn(
   return checked.code === 0 && checked.output.trim() === named ? named : kept.work_branch;
 }
 
-/** The start of a HEAD file, read only when it is a plain file (never a link, nor a pipe that
- * would hold the read forever); "" otherwise. */
+// Only a plain file: never a link, nor a pipe that would hold the read forever.
 function headText(path: string): string {
   let fd: number;
   try {

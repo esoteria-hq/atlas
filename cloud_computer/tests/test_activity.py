@@ -1,6 +1,5 @@
 """What the machine broker asks every minute: the release the service runs, and how long nothing
-has used the cloud computer. A session holding the browser, a running command, an open Screen
-or a parked page keeps it in use; idle time counts from when the last of them ended."""
+has used the cloud computer."""
 
 import threading
 import time
@@ -20,7 +19,6 @@ RELEASE = "0ab5581c0ffe"
 
 @pytest.fixture(scope="module")
 def quiet(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
-    """A service of its own, so nothing another test left (a parked page) keeps it in use."""
     app = create_app(
         data_dir=tmp_path_factory.mktemp("quiet-data"),
         key_hash=hash_of(KEY),

@@ -1,8 +1,4 @@
-// How each kind of approval card shows (its face), chosen by its kind: what it shows as it stands,
-// and how the user changes it, either in place while it waits (an email, a Slack message, a text:
-// `in-place.tsx`) or in an editor of its own with Cancel and its yes (a meeting, a note, a CRM
-// change, a website's fields, a cost card's count). A card that is approved or dismissed as it
-// stands has neither.
+// How each kind of approval card shows (its face) and how the user changes it, chosen by its kind.
 import type { ReactNode } from "react";
 import type { ApprovalCard, ApprovalKind } from "../../../contract/generated";
 import type { CardEdits } from "../../store/chat";
@@ -26,7 +22,6 @@ import { TextInPlace, TextShown } from "./TextCard";
 
 export interface EditorProps {
   disabled: boolean;
-  /** The words on the card's yes key (`yesKey`), on the editor's own yes. */
   yes: string;
   onYes: (edits: CardEdits) => void;
   onSaveDraft: (edits: CardEdits) => void;
@@ -40,8 +35,6 @@ export type Face = {
   inPlace?: (props: InPlaceProps) => ReactNode;
 } | null;
 
-/** The kinds that spend credits or Atlas balance, launch, change a money app, buy, or are
- * Atlas's own suggestion to save (`paidFace`). */
 type PaidKind = Extract<
   ApprovalKind,
   | "rule.change"
@@ -55,13 +48,9 @@ type PaidKind = Extract<
   | "finance.buy"
 >;
 
-/** How a card shows by its kind, and its editor (null for a launch card, a Finance card and a cost
- * card that runs an app's action, which can't be edited); null for a request card, which shows its
- * summary and the exact request and can't be edited, and for a card missing its kind's body. An
- * email's, a Slack message's or a text's files show as `off` says, in place too. */
+/** Null for a request card, which shows its exact request, and a card missing its kind's body. */
 export function faceOf(card: ApprovalCard, off: FilesOff): Face {
   switch (card.kind) {
-    // Allowed or denied as it stands: Atlas asks again for a different action.
     case "auto_review.action": {
       const block = card.auto_review;
       if (!block) return null;
@@ -77,7 +66,6 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
         editor: null,
       };
     }
-    // Asking to use an app on the user's Mac: its title and the line under it say it all.
     case "mac_app.use":
       return card.mac_app ? { shown: null, editor: null } : null;
     case "email.send": {
@@ -92,8 +80,6 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
     case "calendar.change": {
       const { calendar } = card;
       if (!calendar) return null;
-      // A cancel or an answer to an invite is applied as it stands: the user asks Atlas to change
-      // it.
       const fixed = calendar.action === "cancel" || calendar.action === "respond";
       return {
         shown: (
@@ -148,8 +134,6 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
         editor: (props) => <CrmEditor change={change} {...props} />,
       };
     }
-    // A request card, a raw one or a tool's write, shows its summary and the exact call
-    // (`RequestShown`).
     case "google.request":
     case "microsoft.request":
     case "tool.action":
@@ -171,26 +155,20 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
   }
 }
 
-/** How a card that spends credits or Atlas balance, launches, changes a money app, buys or changes
- * an Auto Review rule shows, and its editor (a cost card's count alone). */
 function paidFace(card: ApprovalCard, kind: PaidKind): Face {
   const done = card.status === "sent";
   const waiting = card.status === "pending";
   switch (kind) {
-    // An "Add rule?" card is saved or dismissed as it stands: a new sentence is asked in words.
     case "rule.change":
       return card.rule ? { shown: <RuleShown rule={card.rule} done={done} />, editor: null } : null;
-    // A "Save as a skill?" card is saved or dismissed as it stands, as an "Add rule?" card is.
     case "skill.save":
       return card.skill
         ? { shown: <SkillShown skill={card.skill} done={done} />, editor: null }
         : null;
-    // A Lessons offer is taken or dismissed as it stands.
     case "lessons.offer":
       return card.offer
         ? { shown: <OfferShown offer={card.offer} done={done} />, editor: null }
         : null;
-    // A Sales quote is paid or dismissed as it stands: Change asks Atlas in words.
     case "sales.quote":
       if (!card.quote) return null;
       return {
@@ -205,7 +183,6 @@ function paidFace(card: ApprovalCard, kind: PaidKind): Face {
         editor: null,
       };
     case "credits.spend": {
-      // A cost card that runs an app's action is approved or dismissed as it stands.
       if (card.app_action) {
         return { shown: <AppActionShown action={card.app_action} done={done} />, editor: null };
       }
@@ -216,7 +193,6 @@ function paidFace(card: ApprovalCard, kind: PaidKind): Face {
         editor: (props) => <CostEditor spend={spend} {...props} />,
       };
     }
-    // A launch card is approved or dismissed as it stands.
     case "instantly.send":
       if (!card.campaign) return null;
       return {
@@ -229,7 +205,6 @@ function paidFace(card: ApprovalCard, kind: PaidKind): Face {
         shown: <AppLaunchShown launch={card.app_launch} done={done} />,
         editor: null,
       };
-    // A Finance card too: the user asks Atlas for a new one to change it.
     case "finance.write":
       if (!card.finance) return null;
       return {
@@ -238,7 +213,6 @@ function paidFace(card: ApprovalCard, kind: PaidKind): Face {
         ),
         editor: null,
       };
-    // A purchase is allowed or denied in Link, never edited here.
     case "finance.buy":
       if (!card.purchase) return null;
       return {

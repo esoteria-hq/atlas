@@ -123,7 +123,6 @@ def chosen_connection(args: JsonObject, context: ToolContext) -> SavedMcp:
 
 
 def _binding(connection: SavedMcp, tool: JsonObject, arguments: JsonObject) -> str:
-    """What one run is fenced on: the sign-in and selection it started under, too."""
     return hashlib.sha256(
         json.dumps(
             [
@@ -140,8 +139,6 @@ def _binding(connection: SavedMcp, tool: JsonObject, arguments: JsonObject) -> s
 
 
 def _reviewed(connection: SavedMcp, tool: JsonObject, arguments: JsonObject) -> str:
-    """What a card's yes is to: this connection's tool contract and arguments, not its sign-in, so
-    a yes the user gives after a Reconnect that kept the tool runs it."""
     return hashlib.sha256(
         json.dumps(
             [connection.id, connection.url, tool["digest"], arguments], sort_keys=True

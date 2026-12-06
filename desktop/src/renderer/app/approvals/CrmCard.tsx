@@ -1,7 +1,4 @@
-// A CRM card's body: the record and the CRM it is in, each field from what the CRM holds now to
-// the new value, and the note it adds; the new values and the note for the rep to edit, a deal's
-// stage chosen among its own pipeline's. Which record and which fields change are changed by
-// asking Atlas again.
+// A CRM card's body: the record, each field from what the CRM holds now to its new value, the note.
 import { useDraftFields } from "../../store/card-drafts";
 import type { ReactNode } from "react";
 import type { CrmChange, CrmEdits } from "../../../contract/generated";
@@ -18,13 +15,10 @@ function RecordAndCrm({ change }: { change: CrmChange }) {
   );
 }
 
-/** Each field from what the CRM holds now to its new value, and the note it adds: the heading
- * already names the record and the CRM (the user, 2026-11-06: said once). */
 export function CrmShown({ change }: { change: CrmChange }) {
   return (
     <div className="flex flex-col gap-1">
       <Lines
-        // The fields changing stay in sight; the note folds.
         atFold={change.changes.map((each) => each.label)}
         lines={[
           ...change.changes.map((each): [string, ReactNode] => [
@@ -40,7 +34,7 @@ export function CrmShown({ change }: { change: CrmChange }) {
   );
 }
 
-/** The new values and the note as the rep edits them; Approve sends only the ones they changed. */
+/** The new values and the note as the user edits them; Approve sends only the ones they changed. */
 export function CrmEditor({
   change,
   disabled,

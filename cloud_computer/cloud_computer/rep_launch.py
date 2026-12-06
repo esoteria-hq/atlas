@@ -1,6 +1,5 @@
-"""What a dock button opens: only while the rep holds the cloud computer, a native app through
-the task's sandboxed launch (`terminal.open_app`, the task's session, so Hand back closes it) or
-the task's Chrome brought to the front. An app opens in the task folder the task last asked in."""
+"""What a dock button opens: only while the user holds the cloud computer, a native app through
+the task's sandboxed launch or the task's Chrome brought to the front."""
 
 from collections.abc import Awaitable, Callable
 from typing import Literal

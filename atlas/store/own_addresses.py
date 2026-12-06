@@ -1,10 +1,4 @@
-"""The user's own addresses, in one place, so nothing Atlas does treats the user as a contact
-(discovery, the Rolodex's reading and list of people to read, who is outside): each connected
-account's address; the addresses kept as the user's in an account (`rep_aliases`): its send-as
-addresses (Gmail's), and one the Rolodex's reading ruled the user's own with an `own` heading in
-log.md, kept for each account it was found in; and the emails of the Vault contact the user keeps
-as themselves, labelled "Me", looked at before an address is treated as anyone else's; Gmail's
-send-as addresses are known as the user's."""
+"""The user's own addresses, in one place, so nothing Atlas does treats the user as a contact."""
 
 import sqlite3
 from collections.abc import Iterable
@@ -12,10 +6,8 @@ from collections.abc import Iterable
 from atlas.store import vault
 from atlas.vault_entries import ContactDetails
 
-# The label of the Vault contact holding the user's own details.
 ME = "me"
-# The address in the column named, with any +tag of its mailbox taken off (`maya+todo@x.io` is
-# `maya@x.io`), as SQL: mail the user sends a +tag of their own address is still theirs.
+# Mail to a +tag of the user's address (`maya+todo@x.io`) is still theirs.
 UNTAGGED = (
     "(CASE WHEN instr(substr({0}, 1, instr({0}, '@')), '+') > 0 THEN substr({0}, 1,"
     " instr({0}, '+') - 1) || substr({0}, instr({0}, '@')) ELSE {0} END)"
@@ -23,7 +15,7 @@ UNTAGGED = (
 
 
 def untagged(address: str) -> str:
-    """`address` with any +tag of its mailbox taken off, as `UNTAGGED` does in SQL."""
+    """`address` with any +tag of its mailbox taken off."""
     mailbox, at, domain = address.partition("@")
     return f"{mailbox.split('+', 1)[0]}{at}{domain}" if at else address
 
@@ -41,7 +33,7 @@ def of_the_user(database: sqlite3.Connection) -> frozenset[str]:
 
 def keep(database: sqlite3.Connection, connection_id: str, addresses: Iterable[str]) -> None:
     """Keep `addresses` as the user's own, found in the account `connection_id`; kept already,
-    they stay as they are. In the caller's transaction."""
+    they stay as they are. Must run in the caller's transaction."""
     database.executemany(
         "INSERT OR IGNORE INTO rep_aliases (connection_id, address) VALUES (?, ?)",
         [(connection_id, kept) for address in addresses if (kept := address.strip().lower())],
@@ -49,8 +41,8 @@ def keep(database: sqlite3.Connection, connection_id: str, addresses: Iterable[s
 
 
 def rule_own(database: sqlite3.Connection, address: str) -> None:
-    """The Rolodex's reading ruled `address` the user's own: kept for every account whose mail or
-    meetings it is on. In the caller's transaction."""
+    """Keep `address` as the user's own for every account whose mail or meetings it is on. Must
+    run in the caller's transaction."""
     address = address.strip().lower()
     for (connection_id,) in database.execute(
         "SELECT DISTINCT connection_id FROM rolodex_item_people WHERE address = ?", (address,)

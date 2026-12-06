@@ -1,8 +1,4 @@
-"""Sharing a file Atlas made (.scratch/files-and-documents/issues/20): private until the user
-shares it, with named people (whom the website's sign-in proves, the gateway naming them in
-`x-atlas-viewer`) or as a link that ends; every share listed with Revoke, which stops it at once.
-Atlas itself shares only on the user's yes on its card. A Canvas shares the same way, its page
-showing its newest version sealed (21)."""
+"""Sharing a file Atlas made."""
 
 import shutil
 from datetime import timedelta
@@ -26,13 +22,11 @@ NOTES: dict[str, Any] = {"name": "Acme notes.docx", "blocks": [{"text": "Acme re
 
 @pytest.fixture
 def served(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A profile the gateway serves, as the server's `atlas serve --profile` names it."""
     monkeypatch.setattr(config_profile, "_served_as", "dana")
 
 
 @pytest.fixture
 def rpc(hosted_rpc: Rpc) -> Rpc:
-    """Shares are made where others can reach Atlas: on a hosted profile, through the gateway."""
     return hosted_rpc
 
 
@@ -54,8 +48,6 @@ def test_a_new_file_has_no_shares(fake_openai: FakeOpenAI, rpc: Rpc, browser: Te
 def test_a_self_hosted_atlas_hands_out_no_link_nobody_else_can_open(
     fake_openai: FakeOpenAI, rpc: Rpc, client: TestClient
 ) -> None:
-    # A self-hosted Atlas's app reaches its engine at its own computer's address, which no proxy
-    # names: a link there would be 127.0.0.1's, and its last part would carry the login name.
     file_id = made(fake_openai, rpc)
     earlier = rpc.call("share.create", {"file_id": file_id, "expires_in_days": 7})["share"]
 
@@ -186,7 +178,6 @@ def test_revoke_stops_a_share_at_once_and_every_share_is_listed_until_then(
 def test_atlas_offers_the_file_itself_where_nobody_else_can_reach_atlas(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A self-hosted Atlas: no gateway serves it, so a share's link would open for nobody else.
     file_id = made(fake_openai, rpc)
 
     asked = run_tool(
@@ -250,15 +241,12 @@ def test_a_shared_canvas_shows_its_newest_version_sealed_until_revoked(
     opened = browser.get(page, headers={"x-atlas-viewer": "dana@acme.com"})
     framed = {"x-atlas-viewer": "dana@acme.com", "sec-fetch-dest": "iframe"}
     drawn = browser.get(page + "?drawn=1", headers=framed)
-    # Opened anywhere but in a frame, the sealed page could navigate its own window: a direct visit
-    # gets the framing page instead.
     direct = browser.get(page + "?drawn=1", headers={"x-atlas-viewer": "dana@acme.com"})
     on_top = browser.get(
         page + "?drawn=1",
         headers={"x-atlas-viewer": "dana@acme.com", "sec-fetch-dest": "document"},
     )
 
-    # The page frames the Canvas, so the Canvas can't take its viewer to another site.
     assert opened.status_code == 200 and "// the kit" not in opened.text
     assert f'<iframe src="{page}?drawn=1"' in opened.text
     outer = opened.headers["content-security-policy"]
@@ -280,7 +268,6 @@ def test_a_shared_canvas_shows_its_newest_version_sealed_until_revoked(
     ).result
     again = browser.get(page + "?drawn=1", headers=framed)
     assert "$212,000" in again.text and "$168,000" not in again.text
-    # Its newest version's card lists the same shares.
     listed = rpc.call("share.list", {"file_id": edited["file"]["id"]})["shares"]
     assert [s["id"] for s in listed] == [share["share"]["id"]]
 
@@ -344,8 +331,6 @@ def test_on_the_server_a_share_link_names_the_profile_the_gateway_routes_to(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The server runs profile dana as Linux user atlas-dana, ATLAS_HOME <homes>/dana/.atlas and
-    # `--profile dana` (infra/server/systemd/atlas-serve@.service); config.yaml names no profile.
     homes = tmp_path / "profiles"
     (homes / "dana").mkdir(parents=True)
     (homes / "dana" / ".atlas").symlink_to(isolated_home)

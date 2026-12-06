@@ -1,4 +1,4 @@
-"""The rail's marks: a session Atlas is working in, and one waiting on the rep."""
+"""The rail's marks: a session Atlas is working in, and one waiting on the user."""
 
 from tests.api.rpc import Rpc
 from tests.api.widgets import ask

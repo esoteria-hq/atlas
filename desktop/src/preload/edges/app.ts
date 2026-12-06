@@ -1,11 +1,11 @@
-// window.atlas.platform and .developer: what this computer and this install are, read once as
-// the window loads. Main answers developer in main/developer.ts (`serveDeveloper`).
+// window.atlas.platform and .developer, read once as the window loads. Main answers developer in
+// main/developer.ts.
 import { custom, edge, sync } from "../edge";
 
 declare module "../bridge" {
   interface AtlasBridge {
     platform: string;
-    /** Developer mode: what only the team sees (a run's costs); off on every user's install (main/developer.ts). */
+    /** Developer mode: what only the team sees (a run's costs); off on every user's install. */
     developer?: boolean;
   }
 }

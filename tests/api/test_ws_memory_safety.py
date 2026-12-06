@@ -141,13 +141,11 @@ def test_the_call_is_saved_before_its_tool_runs_and_the_write_waits_for_the_lock
     lock.parent.mkdir(parents=True, exist_ok=True)
 
     with LockFile(lock) as held:
-        # Another writer, in this test the test itself, holds the memory file's lock.
         held.take()
         rpc.call("prompt.submit", {"session_id": session_id, "text": "I'm Dana"})
         saved = _wait_for_the_saved_call(session_id)
-        time.sleep(0.2)  # time for the tool to reach the lock; the write must not happen
+        time.sleep(0.2)
         written_while_locked = entries_on_disk(isolated_home, "USER.md") != []
-        # The write waits off the engine's loop: the engine answers while the lock is held.
         answered_while_locked = rpc.call("session.create")["session_id"]
     events = rpc.events_until_complete()
 

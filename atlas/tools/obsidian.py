@@ -116,7 +116,6 @@ def write_parameters(args: JsonObject, operation: str) -> JsonObject | str:
     }
 
 
-# What each argument of the Obsidian tools is.
 _ARGUMENTS = {
     "machineId": "The Mac's id, as a search or read of the vault gave it; for a write, the one"
     " the note was read on.",
@@ -175,8 +174,6 @@ def _register(
         namespace="mac",
         status="obsidian",
         step=step,
-        # A tool with a card changes the vault: scope checked, reviewed on that card, checked by
-        # Auto Review when it runs, and acting for the user.
         effects=(
             Effects(scope_checked=True, review="card", auto_review="when its card runs", acts=True)
             if card
@@ -185,7 +182,6 @@ def _register(
     )
 
 
-# The ids that say which vault on which Mac, and the read a change is checked against.
 _OBSIDIAN = AppCards("Obsidian", ("machineId", "vault_id", "fingerprint"))
 
 

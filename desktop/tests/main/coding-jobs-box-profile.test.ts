@@ -1,6 +1,5 @@
-// What a coding job's box profile lets be read, decided from its text as sandbox-exec decides it,
-// so it runs anywhere; what macOS itself does with the profile is coding-jobs-box.test.ts's, on a
-// Mac (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// What a coding job's box profile lets be read, decided from its text as sandbox-exec decides it
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
@@ -66,6 +65,67 @@ describe("a coding job's box profile", () => {
     }
   });
 
+  it("writes no branch another worktree has checked out, its own Work branch still", () => {
+    const common = `${home}/code/billing/.git`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: {
+        checkout: `${home}/code/billing`,
+        common,
+        admin: `${common}/worktrees/repo`,
+        held: ["main", "fix/login"],
+      },
+    }).split("\n");
+    const lastWrite = (rule: string, filter: string) =>
+      lines.reduce(
+        (last, line, at) =>
+          line.startsWith(`(${rule} file-write* `) && line.includes(filter) ? at : last,
+        -1,
+      );
+
+    const writable = lastWrite("allow", `(subpath "${common}")`);
+
+    for (const branch of ["main", "fix/login"]) {
+      const ref = `(literal "${common}/refs/heads/${branch}")`;
+      expect(lastWrite("deny", ref), branch).toBeGreaterThan(writable);
+    }
+    expect(lines.join("\n")).not.toContain("refs/heads/atlas");
+  });
+
+  it("makes no link anywhere in the project's git folder, which git outside would append a reflog through", () => {
+    const common = `${home}/code/billing/.git`;
+    const lines = jobBoxProfile({
+      folder,
+      home,
+      accountHome: home,
+      atlasFolders: [],
+      programs: [],
+      temp: "/private/var/folders/xy/T",
+      ownTemp: "/private/tmp/atlas-0123456789ab",
+      agent: "atlas",
+      project: { checkout: `${home}/code/billing`, common, admin: null, held: [] },
+    }).split("\n");
+    const writable = lines.reduce(
+      (last, line, at) =>
+        line.startsWith("(allow file-write") && line.includes(`"${common}"`) ? at : last,
+      -1,
+    );
+
+    const noLinks = lines.indexOf(
+      `(deny file-write-create (require-all (vnode-type SYMLINK) (subpath "${common}")))`,
+    );
+
+    expect(writable).toBeGreaterThan(-1);
+    expect(noLinks).toBeGreaterThan(writable);
+  });
+
   it("reads the keychain's files at home only for the user's Claude Code", () => {
     const keychain = `${home}/Library/Keychains/login.keychain-db`;
 
@@ -88,8 +148,10 @@ describe("a coding job's box profile", () => {
   });
 });
 
-/** Whether a profile lets a path be read, as sandbox-exec decides: the last `file-read*` rule
- * whose regex or subpath matches wins, and `(allow default)` when none does. */
+/**
+ * As sandbox-exec decides: the last `file-read*` rule whose regex or subpath matches wins, else
+ * `(allow default)`.
+ */
 function readsFile(profile: string): (path: string) => boolean {
   const filter = /\((regex #"((?:[^"\\]|\\.)*)"|subpath "((?:[^"\\]|\\.)*)")\)/g;
   const rules = profile.split("\n").flatMap((line) => {

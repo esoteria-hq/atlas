@@ -43,7 +43,6 @@ def refused(
 
 
 def taken(database: sqlite3.Connection, provider: str, *, now: float) -> None:
-    """A notice of `provider` was taken now."""
     with transaction(database):
         database.execute(
             "INSERT INTO notices_taken (provider, last_at, total) VALUES (?, ?, 1)"
@@ -55,7 +54,7 @@ def taken(database: sqlite3.Connection, provider: str, *, now: float) -> None:
 def rejected(
     database: sqlite3.Connection, *, providers: tuple[str, ...] | None = None, since: float = 0
 ) -> list[Rejected]:
-    """The refusals kept, of these providers (all, with None), newest first."""
+    """Of these providers (all, with None), newest first."""
     which = f" AND provider IN ({','.join('?' * len(providers))})" if providers else ""
     rows = database.execute(
         "SELECT provider, route, reason, detail, status, received_at FROM rejected_notices"
@@ -76,7 +75,6 @@ def refused_counts(database: sqlite3.Connection, *, since: float, until: float) 
 
 
 def last_taken(database: sqlite3.Connection) -> dict[str, float]:
-    """When each provider's last notice was taken."""
     return {
         str(provider): float(at)
         for provider, at in database.execute("SELECT provider, last_at FROM notices_taken")

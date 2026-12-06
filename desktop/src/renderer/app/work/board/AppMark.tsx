@@ -1,8 +1,4 @@
-// The mark an app wears on a board tile (the end review; V-R6): its logo, drawn as the Connectors
-// page draws it, else the set's glyph for what it is (an app on this Mac, as on the Connectors
-// page), else its own two-letter monogram, never the plug glyph, which reads as a
-// placeholder on a tile that stands for the app itself (A-R5). 40 px leading a tile (V-R28).
-// Builder A's start gallery uses the same mark; it is exported from `app/work/board`.
+// The mark an app wears on a board tile: its logo, else its glyph, else its two-letter monogram.
 import type { Connector } from "../../../api/connectors";
 import { Icon } from "../../../components/icon";
 import { cn } from "../../../lib/utils";
@@ -18,7 +14,6 @@ export function AppMark({
   if (logo)
     return (
       <span aria-hidden="true" data-tile-visual="" data-app-logo="" className={box}>
-        {/* The logo at half its box, as the Connectors page draws it. */}
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
           <path d={logo.d} />
         </svg>

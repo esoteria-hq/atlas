@@ -104,7 +104,7 @@ from atlas.api.contracts.obsidian import (
 )
 from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
 
-# A connector Atlas reaches only on the rep's computer, once the rep switches it on there.
+# A connector Atlas reaches only on the user's computer, once the user switches it on there.
 # mac_files is the user's files: anywhere on the Mac for chat, the Wiki folders for the LLM wiki;
 # mac_commands is read-only commands run in a sealed box on the Mac, for chat; mac_apps is apps on
 # the computer driven through the Helper, for a chat's userComputerUse Subagent; mac_contacts is
@@ -192,7 +192,7 @@ class DeviceCodingJobEnded(BaseModel):
 
 
 class DeviceActive(BaseModel):
-    """The rep is using this Device now; Atlas asks the one used last first."""
+    """The user is using this Device now; Atlas asks the one used last first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -359,11 +359,11 @@ class FilesChangedParams(BaseModel):
 
 
 class MacFile(BaseModel):
-    """A file on the rep's Mac as it is now."""
+    """A file on the user's Mac as it is now."""
 
     model_config = ConfigDict(extra="forbid")
 
-    # Where it is, from the rep's home folder: "~/Desktop/Acme_orgchart.pdf".
+    # Where it is, from the user's home folder: "~/Desktop/Acme_orgchart.pdf".
     path: str
     # In bytes.
     size: int
@@ -658,7 +658,7 @@ type DeviceRefusalCode = Literal[
 
 
 class DeviceRefusal(BaseModel):
-    """The Device didn't do the ask with this id; `message` says why in the rep's words."""
+    """The Device didn't do the ask with this id; `message` says why in the user's words."""
 
     model_config = ConfigDict(extra="forbid")
 

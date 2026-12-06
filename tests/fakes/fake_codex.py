@@ -2,7 +2,7 @@
 ChatGPT subscription starts (`atlas.harness.codex_app_server.use_server`).
 
 Each Codex the runner starts plays the next scripted turn as the real one does (seen with Codex
-0.172.0 on 2026-11-29): `initialize` answered with its user agent, `account/read` with the
+0.172.0): `initialize` answered with its user agent, `account/read` with the
 sign-in, `thread/start` with the thread and its model, and on `turn/start` each step's words as a
 completed agent message, then each call to one of Atlas's tools as an `item/tool/call` request
 it waits on before it goes on, and `turn/completed` last. A Codex the runner interrupts or ends
@@ -297,7 +297,6 @@ class _Server:
         self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
 
     def _answer(self, words: str | None) -> None:
-        """A call's one turn: its words, or a failed turn when there are none."""
         ids = {"threadId": "thread-1", "turnId": "turn-1"}
         turn: Json = {"id": "turn-1", "status": "completed", "error": None, "items": []}
         if words is None:
@@ -344,7 +343,6 @@ class _Server:
 
 
 def _started(argv: list[str], env: dict[str, str], cwd: Path) -> Started:
-    """A Codex started as `argv`, with the model entry it was told to read as it was then."""
     assert cwd.is_dir() and not any(cwd.iterdir()), "Codex works in an empty folder"
     started = Started(argv, env, cwd)
     models = _setting(argv, "model_catalog_json")
@@ -354,6 +352,5 @@ def _started(argv: list[str], env: dict[str, str], cwd: Path) -> Started:
 
 
 def _setting(argv: list[str], name: str) -> str | None:
-    """The value of `-c name=value` in `argv`."""
     pairs = [argv[at + 1] for at, word in enumerate(argv[:-1]) if word == "-c"]
     return next((pair.split("=", 1)[1] for pair in pairs if pair.startswith(f"{name}=")), None)

@@ -1,7 +1,7 @@
 """What Atlas reads about its question in a chat: the answer, marked with the question it
 settles (a pick as its option's value); a reply typed instead, which may or may not answer it, or
 dismisses a widget that goes once the user moves on; and a dismissal, a decline it carries on
-from. And how a question shows on its card (`view`)."""
+from."""
 
 import sqlite3
 

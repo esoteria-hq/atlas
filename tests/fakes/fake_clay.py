@@ -6,11 +6,11 @@ path, query, the key it carried and the JSON body it sent).
 
     fake = FakeClay()
     fake.add_workspace("ws-1", "Acme Research", key="clay-key", user="u-1", email="priya@acme.com")
-    fake.add_function("ws-1", "t_research")             # the rep's Atlas research function
+    fake.add_function("ws-1", "t_research")             # the user's Atlas research function
     fake.add_function("ws-1", "t_closed", api=False)    # one whose API access is off
     fake.set_balance("ws-1", 2_500, actions=10_000)     # data credits and actions left
 
-Clay answers as its public API does (read 2026-10-10, ticket 09's answer): every request carries
+Clay answers as its public API does: every request carries
 the key as `clay-api-key`; errors are `{"message": ...}`. `GET /public/v0/me` answers the key's
 user and workspace; `GET /public/v0/credits/balance` the workspace's `balance` and, when set,
 `action_execution_balance`. `POST /public/v0/routines/{routine_id}/run-batch/upload-url` mints
@@ -30,7 +30,7 @@ result."). The balance drops by `credits_each` for each item answered as its run
 makes every run end with a status Atlas doesn't know; `fake.cut_off_starts()` drops the
 connection once a run start is received (the run is made, the answer lost).
 
-A key Clay never gave is 401, and so is one taken back later (`fake.revoke(key)`, as the rep
+A key Clay never gave is 401, and so is one taken back later (`fake.revoke(key)`, as the user
 deleting it in Clay). `fake.shut_out(key)` answers `/me` 403, as a key whose user lost the
 workspace. `fake.no_billing_access(key)` answers the balance 403, as Clay does a member without
 billing access. `fake.busy(times, retry_after=)` answers the next `times` requests 429; a route
@@ -106,7 +106,6 @@ class FakeClay(httpx.AsyncBaseTransport):
         self.requests: list[Recorded] = []
         self.runs: dict[str, _Run] = {}
         self._workspaces: dict[str, _Workspace] = {}
-        # Whose each key Clay gave is.
         self._keys: dict[str, _User] = {}
         self._revoked: set[str] = set()
         self._shut_out: set[str] = set()
@@ -193,7 +192,7 @@ class FakeClay(httpx.AsyncBaseTransport):
         self._cut_off_starts = True
 
     def hold_first_start(self) -> Hold:
-        """Pause the first accepted run's answer while the rep changes exclusions."""
+        """Pause the first accepted run's answer while the user changes exclusions."""
         self._first_start_hold = Hold()
         return self._first_start_hold
 

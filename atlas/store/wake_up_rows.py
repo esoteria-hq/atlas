@@ -1,7 +1,4 @@
-"""The Wake-up inbox's rows (`proactive_observations`) as the Cards log reads them: what started a
-piece of Atlas's own work, its app (the row's source), the sender's address and the thread as the
-change named them (both kept after the context thins at a day), whether the user wrote it, and the
-Decision model's verdict (`ambient_decisions`)."""
+"""The Wake-up inbox's rows (`proactive_observations`) as the Cards log reads them."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -15,14 +12,12 @@ class WakeUpRow:
     id: str
     source: str
     connection_id: str
-    # What started the look: event, connection, check, round or tidy_up (`Observation.origin`).
     origin: str
     received_at: float
     task_id: str | None
     thread: str
     sender: str | None
     from_user: bool
-    # The Decision model's verdict: whether it woke Atlas; None when it gave none.
     woke: bool | None
 
 
@@ -49,8 +44,7 @@ def find(database: sqlite3.Connection, row_id: str) -> WakeUpRow | None:
 
 
 def first_of(database: sqlite3.Connection, task_id: str) -> WakeUpRow | None:
-    """The first row admitted to the work `task_id`, the one that started it; None for work no
-    row started."""
+    """The row that started the work `task_id`; None for work no row started."""
     row = database.execute(
         f"{_SELECT} WHERE o.task_id=? ORDER BY o.received_at,o.id LIMIT 1", (task_id,)
     ).fetchone()

@@ -1,8 +1,6 @@
-// The files Atlas makes (old Atlas apps/desktop/src/renderer/lib/files.ts, lib/office-preview.ts and
-// the Trail's file reader): what a file is and who it was for, the PDF its preview draws (for an
-// Office file, a view-only PDF Atlas makes of it; for a Drive file, its pages as it is now), a text
-// file's words, its bytes to download (a Drive file's as the Office file it is now), and placing it
-// in the rep's Drive.
+// The files Atlas makes: what a file is, its preview, its words and bytes, and placing it in the
+// user's
+// Drive (ported from old Atlas apps/desktop/src/renderer/lib/files.ts).
 import {
   type ArtifactVerification,
   type DriveFileView,
@@ -32,8 +30,8 @@ export interface OpenFile {
     | "canvas"
     | "doc"
     | "other";
-  /** Atlas has no PDF copy of it (a file the rep sent, a card file): a workbook whose
-   * sheets the engine can't read shows its words instead. */
+  /** Atlas has no PDF copy of it (a file the user sent, a card file): a workbook whose sheets the
+   * engine can't read shows its words instead. */
   noPdfCopy?: boolean;
   /** The pane draws it from the engine's copy of it (`filePicture`): a picture Chromium can't
    * draw from its bytes, an iPhone's HEIC or HEIF, a TIFF. Download still saves its bytes. */
@@ -41,12 +39,12 @@ export interface OpenFile {
   /** When Atlas made it (ISO). */
   at: string;
   bytes?: number;
-  /** For an ask the rep made (the session it was asked in), or by a routine (its name). */
+  /** For an ask the user made (the session it was asked in), or by a routine (its name). */
   madeBy?: { askSession: string } | { routine: string };
-  /** Its Drive file, the rep's own file in their Atlas folder, when it was placed as one: its keys
-   * open it there instead of Save to Drive. */
+  /** Its Drive file, the user's own in their Atlas folder, when it was placed as one: its keys open
+   * it there instead of Save to Drive. */
   driveFile?: DriveFileView | null;
-  /** Atlas last found its Drive file removed from the rep's drive: its keys say so. */
+  /** Atlas last found its Drive file removed from the user's drive: its keys say so. */
   driveRemoved?: boolean;
 }
 
@@ -83,9 +81,10 @@ export interface Sheet {
   truncated: boolean;
 }
 
-/** A preview's read of a file with its Drive file's `drive` state: as it is now in the rep's
- * Drive, or the version Atlas made, the Drive unreachable (`stale`) or the file removed from it
- * (`removed`); none for a file with no Drive file. */
+/**
+ * A preview's read of a file with its Drive file's `drive` state: as it is now in the user's Drive,
+ * Atlas's version while the Drive is unreachable (`stale`), or `removed`; none with no Drive file.
+ * */
 export interface SheetsRead {
   sheets: Sheet[];
   drive?: DriveState | null;
@@ -96,10 +95,9 @@ export interface PdfRead {
   drive?: DriveState | null;
 }
 
-/** Why a file couldn't be placed in the rep's Drive. */
+/** Why a file couldn't be placed in the user's Drive. */
 export type DriveRefusal = "no_drive" | "file_missing" | "place_failed";
 
-/** One file, when `id` names one; null data when it isn't kept any more. */
 /** A file's read, shared by its preview and what reads it ahead. */
 export const fileQuery = (sources: AtlasSources, id: string) => ({
   queryKey: ["file", id],
@@ -111,12 +109,8 @@ export function useFile(id: string | null) {
   return useQuery({ ...fileQuery(sources, id ?? ""), enabled: id !== null });
 }
 
-/** How a preview reads its file: once while it is open, so the window coming back into view keeps
- * its place (a PDF's page and zoom, a recording's play), and its bytes, which can be large, are
- * dropped soon after it closes. */
 export const PREVIEW_READ = { refetchOnWindowFocus: false, gcTime: 30_000 } as const;
 
-/** The engine is still drawing a file's pages (`UNAVAILABLE`): the preview waits and asks again. */
 const stillDrawing = (error: unknown) =>
   error instanceof EngineError && error.code === RPC_ERROR_CODES.UNAVAILABLE;
 

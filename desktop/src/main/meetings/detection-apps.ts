@@ -77,7 +77,6 @@ export function callTitle(signal: string): string {
   return app ? `${app} meeting` : "Unscheduled meeting";
 }
 
-/** The meeting app a call's signal or link names ("Google Meet", "Zoom"), or null. */
 export function callApp(signal: string): string | null {
   return signal.includes("meet.google.com")
     ? "Google Meet"

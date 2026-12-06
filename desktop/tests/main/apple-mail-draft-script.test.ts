@@ -1,6 +1,4 @@
-// The draft script itself, run against a stand-in for Mail.app: a draft counts as saved only when
-// one more draft with its subject shows in Drafts after saving (an older draft with the same
-// subject doesn't count), and a reply's account is the account of the message it answers.
+// The draft script itself, run against a stand-in for Mail.app.
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { MAIL_SCRIPTS } from "../../src/main/apple-mail/scripts";
@@ -9,8 +7,6 @@ interface Draft {
   subject: string;
 }
 
-/** Mail.app as the draft script touches it: two accounts (iCloud first), a message in Work's
- * Inbox to reply to, Drafts holding `drafts`, and a save that keeps the draft when `keeps`. */
 function fakeMail({ drafts, keeps }: { drafts: Draft[]; keeps: boolean }) {
   const account = (name: string) => ({
     name: () => name,

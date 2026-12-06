@@ -1,16 +1,15 @@
-// Mac file cards: a file on the rep's Mac that Atlas names on a MEDIA: line is a card in its reply
-// with Open preview (beside the chat, for what the pane can draw), Open (in its own app) and Show in
-// Finder, carried out on this Mac; a file that isn't on this computer says so
-// (.scratch/mac-files/issues/03-mac-file-cards-open-and-show-in-finder.md).
+// Mac file cards: a file on the user's Mac that Atlas names on a MEDIA: line is a card in its
+// reply.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
+import { FakeComputer } from "./fake-grants";
 import { openMainWindow } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
 const DECK = "~/Work/Clients/Acme deck.pptx";
 
-async function openAcme(answer: string) {
+async function openAcme(answer: string, platform?: string) {
   const engine = new FakeEngine();
   engine.seed(
     "acme",
@@ -20,7 +19,7 @@ async function openAcme(answer: string) {
     ],
     "Acme",
   );
-  const page = await openMainWindow({ engine });
+  const page = await openMainWindow({ engine, platform });
   return { ...page, open: () => openFromRail("Acme") };
 }
 
@@ -79,7 +78,6 @@ describe("a Mac file card", () => {
       within(pane).getByRole("button", { name: "Showing Acme call notes.md" }),
     ).toBeInTheDocument();
     expect(await within(pane).findByText("Priya wants a pilot.")).toBeInTheDocument();
-    // It stays on the Mac: the pane opens it there, never downloads it.
     expect(within(pane).queryByRole("button", { name: "Download" })).toBeNull();
     await user.click(within(pane).getByRole("button", { name: "Show in Finder" }));
     expect(computer.macFilesOpened).toEqual([[NOTES, "finder"]]);
@@ -152,8 +150,6 @@ describe("a Mac file card", () => {
   });
 
   it("shows a coding job's file by its place in the job's repository, never the job's folder", async () => {
-    // The round 3 verify's tiles read the job's folder, which means nothing to the user (run
-    // 2026-11-12-21-41-51-87752, case 6):
     // "~/Atlas/coding-jobs/job-7f9fb8faf90b…/rep…" (allow-word: rep, the tile cut "repo" short)
     const repository = "~/Atlas/coding-jobs/job-7f9fb8faf90b80982ef1f490/repo";
     const SHOT = `${repository}/screenshots/desktop.png`;
@@ -188,6 +184,24 @@ describe("a Mac file card", () => {
     }
   });
 
+  it("on a PC, looks for the file on this PC, never on this Mac", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["atlas", `Here it is.\n\nMEDIA:${DECK}`]], "Acme");
+    const computer = new FakeComputer();
+    computer.allowAll();
+    await openMainWindow({
+      engine,
+      computer,
+      platform: "win32",
+      bridge: { mac: { ...computer.bridge.mac, file: () => new Promise(() => undefined) } },
+    });
+    await openFromRail("Acme");
+
+    await loadedCard("Acme deck.pptx", (card) =>
+      expect(card).toHaveTextContent("Looking on this PC"),
+    );
+  });
+
   it("says a file that isn't on this computer is on the Mac Atlas found it on", async () => {
     const { open } = await openAcme(`Here it is.\n\nMEDIA:${DECK}`);
     await open();
@@ -196,6 +210,37 @@ describe("a Mac file card", () => {
       expect(current).toHaveTextContent("Not on this computer"),
     );
     expect(within(card).queryByRole("button", { name: "Open" })).toBeNull();
+  });
+
+  it("on Linux, shows a coding job's picture and names no Mac or Finder", async () => {
+    // A Linux job's screenshot read "Not on this computer: it's on the Mac Atlas found it on"
+    // (run 2026-12-06-06-54-19-4102965).
+    const SHOT =
+      "~/Atlas/coding-jobs/job-60b7b94cbb72b4fa0089db3f/repo/atlas-artifacts/heading.png";
+    const { user, computer, open } = await openAcme(
+      `Here.\n\nMEDIA:${SHOT}\n\nMEDIA:${DECK}`,
+      "linux",
+    );
+    computer.macFiles.set(SHOT, {
+      path: SHOT,
+      name: "heading.png",
+      folder: "~/Atlas/coding-jobs/job-60b7b94cbb72b4fa0089db3f/repo/atlas-artifacts",
+      kind: "image",
+      size: 9_754,
+    });
+    await open();
+
+    const shot = await loadedCard("heading.png", (current) =>
+      expect(current).toHaveTextContent("atlas-artifacts · 10 KB"),
+    );
+    await user.click(within(shot).getByRole("button", { name: "Show in folder" }));
+    expect(computer.macFilesOpened).toEqual([[SHOT, "finder"]]);
+    const gone = await loadedCard("Acme deck.pptx", (current) =>
+      expect(current).toHaveTextContent("Not on this computer"),
+    );
+    for (const card of [shot, gone]) {
+      expect(card).not.toHaveTextContent(/Mac|Finder/);
+    }
   });
 
   it("is never taken for a file on the cloud computer", async () => {

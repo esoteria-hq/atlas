@@ -1,6 +1,4 @@
-// Make's box (FIX-SPEC-R6 S11): it holds focus on arrival, its kind key keeps one width and opens
-// the kinds with Video and Audio last and coming, Picture brings the ratio and the paperclip, and
-// Return starts a piece in a chat of its own without leaving the page.
+// Make's box: it holds focus on arrival and its kind key keeps one width.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -26,8 +24,6 @@ it("arrives with focus in the box", async () => {
   expect(box()).toHaveAttribute("placeholder", "Say what to make");
 });
 
-// Run 2026-11-13-15-41-19-20: on Make the window was titled "Atlas" alone, while every other
-// page names itself ("Sales · Atlas").
 it("names the window after the page, as every page does", async () => {
   await openMake();
   await waitFor(() => expect(document.title).toBe("Make · Atlas"));
@@ -129,8 +125,6 @@ it("is disabled while Atlas can't be reached, and says so", async () => {
   expect(box()).toBeDisabled();
 });
 
-// The Tool kind (FIX-SPEC-CODING-1 C1-R1 to C1-R3; RULINGS-V1-V2 N-5). These press Return only
-// against the fake engine; the live check never does with Tool chosen.
 function withTool(engine = new FakeEngine()) {
   engine.skills.entries = [engineSkill("app-creation")];
   return engine;
@@ -203,7 +197,6 @@ it("with Tool chosen, Return does nothing while Atlas can't be reached", async (
   expect(engine.calls).not.toContain("session.create");
 });
 
-// Each row wears the mark its piece wears in the gallery (a Tool's site tile wears the browser).
 it("marks every row of the kind menu with its kind's glyph", async () => {
   const { user } = await openMake(withTool());
   await user.click(kindKey());

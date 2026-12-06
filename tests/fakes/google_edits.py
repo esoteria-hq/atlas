@@ -4,8 +4,8 @@ written (`values.update`, `values.append`, `values:batchUpdate`) into its cells;
 file read with its title and each slide's words (a paragraph of the file's `text` each) and its
 `batchUpdate` (`createSlide`, `replaceAllText`). A Docs or Slides batch naming a
 `writeControl.requiredRevisionId` other than the file's revision now is refused as Google refuses
-it, so an edit worked out before the rep's own is never made; each edit made is the next revision. A
-file that isn't there, or isn't of the API's kind, is not found."""
+it, so an edit worked out before the user's own is never made; each edit made is the next revision.
+A file that isn't there, or isn't of the API's kind, is not found."""
 
 import re
 from typing import Any
@@ -137,7 +137,6 @@ def _sheets(drive: DriveBox, method: str, path: str, body: Json) -> httpx.Respon
 
 
 def _write(found: DriveFile, a1: str, values: list[list[Any]], *, append: bool) -> None:
-    """`values` into the cells `a1` names ("Deals!C1:C2", "Deals"), or after its last row."""
     title, _, cells = a1.rpartition("!")
     if not title:
         title, cells = cells, ""

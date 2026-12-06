@@ -1,8 +1,4 @@
-"""A morning brief is headed by what the day is about
-(.scratch/home-today-output/issues/11): its run gives a one-line headline with the card's worth,
-kept as the brief's title; a brief written before, titled only by its kind, keeps it for the card
-to head by its day, and a meeting's brief keeps its meeting's name. Every card's line ends at the
-end of a sentence, else at a whole word with "…", never mid-word."""
+"""A morning brief is headed by what the day is about."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -50,7 +46,6 @@ def test_a_morning_briefs_run_gives_its_headline_which_heads_it(
     assert (document["kind"], document["title"]) == ("morning", HEADLINE)
     opened = rpc.call("document.get", {"id": document["id"]})["document"]
     assert opened["title"] == HEADLINE
-    # Asked once, in a sentence, of the morning brief.
     instructions = prompt_sent(fake_openai.requests[0])
     assert "one line on what today is about" in instructions
 
@@ -94,7 +89,6 @@ def test_a_headline_names_a_clock_time_never_a_time_of_day_that_passes(
     rpc.call("brief.generate", {"kind": "morning"})
     (document,) = wait_documents(rpc, 1)
 
-    # The brief stays on Home all day, so it names the hour.
     [refused] = refusals(fake_openai)
     assert "clock time" in refused and "12:00" in refused
     assert document["title"] == "Two renewals need you by 12:00"
@@ -113,7 +107,6 @@ def test_a_meeting_brief_keeps_its_meetings_name_and_is_refused_a_headline(
 
     [refused] = refusals(fake_openai)
     assert "meeting" in refused
-    # Refused whole: nothing of the call is kept.
     assert card["category"] == "answer"
     [document] = rpc.call("document.list")["documents"]
     assert document["title"] == "Acme pilot review"

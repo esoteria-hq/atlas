@@ -1,13 +1,10 @@
-// The capsule's done beat says what ran in four words or fewer (FIX-SPEC-PILL P4): every `acted(`
-// in heard.ts passes a short that is a literal of four words or fewer or capsuleShort's, and
-// capsuleShort keeps every doing a page offers to four.
+// The capsule's done beat says what ran in four words or fewer.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { capsuleShort } from "../../src/renderer/app/shell/heard";
 
 const SOURCE = readFileSync(join(__dirname, "../../src/renderer/app/shell/heard.ts"), "utf8");
-/** Words as the capsule's budget counts them: a money figure is one word. */
 const words = (text: string) =>
   (text.match(/[$€£₹]?[\p{L}\p{N}][\p{L}\p{N}.,:'’%-]*/gu) ?? []).length;
 
@@ -24,7 +21,6 @@ describe("the done beat's words", () => {
       expect(literal, short).toBeDefined();
       expect(words(literal ?? ""), short).toBeLessThanOrEqual(4);
     }
-    // `going(x)` is acted(goes(x), capsuleShort(x)).
     expect(SOURCE).toContain("acted(goes(doing), capsuleShort(doing))");
   });
 
@@ -62,8 +58,6 @@ describe("the done beat's words", () => {
   });
 });
 
-/** Every doing over four words a page offers, as its source writes it (`…` for a name filled in),
- * an example of it said, and the capsule's short for that example. */
 const LONG_DOINGS: readonly (readonly [string, string, string])[] = [
   ["Going back to your Rolodex", "Going back to your Rolodex", "Going back."],
   ["Telling Atlas “…”", "Telling Atlas “Stop this execution”", "Telling Atlas."],
@@ -81,7 +75,6 @@ const LONG_DOINGS: readonly (readonly [string, string, string])[] = [
   ["Turning … the …", "Turning on the morning brief", "Turning it on."],
 ];
 
-/** The doings the renderer's pages offer (`doing: "…"`, `doing={`…`}`), a name filled in as `…`. */
 function renderedDoings(): string[] {
   const root = join(__dirname, "../../src/renderer");
   const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((path) =>

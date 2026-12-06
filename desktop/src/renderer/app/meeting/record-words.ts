@@ -1,20 +1,13 @@
-// A recorded meeting in words (old Atlas apps/desktop/src/renderer/views/atlas/MeetingRecord.ts and
-// MeetingDocs.tsx; old Atlas ADR-786, ADR-1011, ADR-1854, ADR-1939): the holes in the recording, the
-// lines the write-up's check took out, a turn's time, where each of the rep's commitments stands,
-// whether the page is still waiting on Atlas, what the write-up and transcript tabs say before
-// there is one, and the headphones suggestion after a call on the speakers.
+// A recorded meeting in words: its holes, its turns' times and where each commitment stands.
 import type { Commitment, MeetingRecord, MeetingView } from "../../api/meeting";
 import { type DocRow, timeOfDay } from "../calendar";
 
-/** A record Atlas can read from: not failed, and with turns. */
 export const recordUsable = (record: MeetingRecord | null): record is MeetingRecord =>
   !!record &&
   (record.transcriptOnly
     ? record.transcriptState === "ready"
     : !record.failed && record.turns.length > 0);
 
-/** One sentence per hole the recording has, its own first (how it ended, lost audio, the rep's
- * silent mic), then the write-up's. Empty for a whole recording. */
 export function captureCaveats(record: MeetingRecord, forWriteUp = true): string[] {
   const out: string[] = [];
   const ranOn = "If the call ran on, the last part is not here.";
@@ -63,7 +56,6 @@ export function captureCaveats(record: MeetingRecord, forWriteUp = true): string
 export const headphonesNextTime =
   "Atlas heard your speakers in your microphone on this call. Headphones next time give a cleaner transcript.";
 
-/** The write-up's sections as the page names them. */
 const SECTION_WORDS: Readonly<Record<string, string>> = {
   summary: "Summary",
   decisions: "Decided",
@@ -75,7 +67,6 @@ const SECTION_WORDS: Readonly<Record<string, string>> = {
   quotes: "Quotes",
 };
 
-/** What the write-up's check took out, for one quiet fold under it; null when nothing was. */
 export function unbackedFold(record: MeetingRecord) {
   const n = record.unbacked.length;
   if (n === 0) return null;
@@ -88,13 +79,9 @@ export function unbackedFold(record: MeetingRecord) {
   };
 }
 
-/** A turn's time as a person reads it: when the recording started plus its seconds. */
 export const turnClock = (atSec: number | null, startedAt: number) =>
   atSec === null ? null : timeOfDay(startedAt + atSec * 1000);
 
-/** Where one of the rep's commitments stands: from what was filed first, then this page's own
- * press, then who does it. Done only once the engine says something of it went out or was made;
- * a card or question in its chat waits on the rep. */
 export function commitmentState(
   c: Commitment,
   filedHere: boolean,
@@ -106,7 +93,6 @@ export function commitmentState(
   return "yours";
 }
 
-/** The page waits on Atlas: a write-up being written, or a commitment Atlas is on. */
 export function stillLanding({ meeting: m, record }: MeetingView): boolean {
   return (
     m.transcript?.state === "drafting" ||
@@ -117,14 +103,9 @@ export function stillLanding({ meeting: m, record }: MeetingView): boolean {
 }
 
 /** What the write-up tab says while there is no write-up to show. */
-export function writeUpSaid(
-  row: DocRow,
-  record: MeetingRecord | null,
-  unreadable: boolean,
-): string {
+export function writeUpSaid(row: DocRow, record: MeetingRecord | null): string {
   if (row.state === "drafting" || record?.writing)
     return "Atlas is writing it up from the recording.";
-  if (unreadable) return "Atlas can't read this write-up right now. It tries again on its own.";
   if (record?.failed) return "Recorded, but Atlas couldn't write it up.";
   if (row.why === "failed") return "Atlas couldn't write this meeting up.";
   if (record?.skipped === "no_speech") return "Recorded, but nobody spoke.";
@@ -139,11 +120,7 @@ export function writeUpSaid(
 }
 
 /** What the transcript tab says while there is no transcript to show. */
-export function transcriptSaid(
-  row: DocRow,
-  record: MeetingRecord | null,
-  unreadable: boolean,
-): string {
+export function transcriptSaid(row: DocRow, record: MeetingRecord | null): string {
   if (record?.transcriptOnly) {
     if (record.transcriptState === "pending")
       return "The recording is saved. Waiting to transcribe it.";
@@ -152,7 +129,6 @@ export function transcriptSaid(
       return record.problem || "Atlas couldn't transcribe this recording. Try again.";
   }
   if (row.state === "drafting" || record?.writing) return "Atlas is writing it from the recording.";
-  if (unreadable) return "Atlas can't read this transcript right now. It tries again on its own.";
   if (record?.failed) return "Recorded, but Atlas couldn't write this one up.";
   if (record?.skipped === "no_speech")
     return "Nobody spoke on this recording, so there is no transcript.";
@@ -165,5 +141,4 @@ export function transcriptSaid(
   return "Nothing was recorded for this one.";
 }
 
-/** A link's site: "meet.google.com". */
 export const hostOf = (url: string) => /^https?:\/\/([^/]+)/i.exec(url)?.[1] ?? url;

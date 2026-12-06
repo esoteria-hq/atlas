@@ -1,6 +1,4 @@
-"""One reminder before the final answer (Hermes's stop gate, deepagents' plan hygiene): a reply that
-would end a run while its task's to-do list still has pending or in-progress items is kept as
-written, and one more call asks Atlas to settle every item; the answer after that ends the run
+"""One reminder before the final answer (Hermes's stop gate, deepagents' plan hygiene)
 (docs/adr/2026-10-14-to-do-lists-continue-across-a-session.md)."""
 
 from pathlib import Path
@@ -14,9 +12,7 @@ from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, task_note
 
-# Files named on MEDIA lines, as a chat without SendToUser names them; a chat that talks
-# through SendToUser attaches them instead
-# (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# Files on MEDIA lines (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -49,7 +45,6 @@ def test_open_items_get_one_reminder_and_the_answer_before_it_stays(
 
     reminded, after = fake_openai.requests[2], fake_openai.requests[3]
     assert task_note(reminded).endswith(TODO_REMINDER)
-    # The reminder is written once, with the call it asks, and never sent again.
     assert str(after["input"]).count(TODO_REMINDER[:60]) == 1
     assert events[-1]["payload"]["text"] == "Acme is done; I dropped Globex."
     shown = _history(rpc, session_id)
@@ -122,7 +117,6 @@ def test_a_correction_during_the_reminder_takes_its_place(
     answer = correct_while_held(rpc, session_id, "Actually, Globex", hold, handed)
     events = rpc.events_until_complete()
 
-    # The reminded call finished first; the next call reads the correction, not the reminder.
     assert answer["status"] == "steered"
 
     assert task_note(fake_openai.requests[2]).endswith(TODO_REMINDER)

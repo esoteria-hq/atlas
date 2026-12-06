@@ -1,6 +1,5 @@
-"""pages.changed for the model's health line (model.health), read again with no chat open and
-no refocus: a model problem told and cleared names it once each, and the user's chat meeting a
-model nobody can call names it."""
+"""pages.changed for the model's health line (model.health), read again with no chat open and no
+refocus."""
 
 from contextlib import closing
 

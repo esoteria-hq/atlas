@@ -1,10 +1,6 @@
-// Changing files on this Mac for chat (files.change, files.write), at the rep's request: rename,
-// move, copy, trash, make a folder and save a new file, a link changed as itself. Nothing is
-// overwritten unless the ask says to replace it, and then what was there goes to the Trash first,
-// so every change can be undone from Finder. Never where passwords and sign-ins are kept (nor a
-// folder holding one), inside a connected Obsidian vault (its own tools change it), or the home
-// folder, its own folders and a drive itself
-// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
+// Changing files on this Mac for chat (files.change, files.write), at the user's request: nothing
+// is overwritten without going to the Trash first, so every change can be undone from Finder
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md; allow-word: rep).
 import type { Dirent } from "node:fs";
 import {
   appendFile,
@@ -37,7 +33,6 @@ import {
   type Resolved,
 } from "./anywhere";
 
-/** The home folder's own folders, which are places to keep files, never files to change. */
 const HOME_FOLDERS = [
   "Desktop",
   "Documents",
@@ -55,17 +50,18 @@ const UPLOAD = /^[0-9a-f]{8,64}$/;
 /** Entries looked at, at most, for where passwords are kept before moving a folder. */
 const MOST_LOOKED = 100_000;
 
+/** Changing files on this Mac, looking through at most `mostLooked` entries of a folder for where
+ * passwords are kept before changing it. */
 export function macFileChanges(
   ports: AnywherePorts,
+  mostLooked = MOST_LOOKED,
 ): Pick<DeviceHandlers, "files.change" | "files.write"> {
   return {
-    "files.change": (params) => change(ports, params),
+    "files.change": (params) => change(ports, params, mostLooked),
     "files.write": (params) => write(ports, params),
   };
 }
 
-/** A chunk of a new file: kept beside it under a hidden name until the last, which puts it in
- * place under a free name (or over the one there, which goes to the Trash first, when replacing). */
 async function write(ports: AnywherePorts, params: FilesWriteParams): Promise<FilesWriteResult> {
   if (!UPLOAD.test(params.upload)) {
     throw new DeviceRefused("bad_request", "That isn't an upload Atlas began.");
@@ -98,8 +94,7 @@ async function write(ports: AnywherePorts, params: FilesWriteParams): Promise<Fi
   return { path: place.shown(target), trashed };
 }
 
-/** `staged` linked in as `wanted`, or `wanted` with " 2", " 3", … before its extension: the first
- * name not taken at that moment, since a link never replaces a file that appeared meanwhile. */
+// The first name free at that moment: a link never replaces a file that appeared meanwhile.
 async function linkedFree(staged: string, wanted: string): Promise<string> {
   const extension = extname(wanted);
   const stem = wanted.slice(0, wanted.length - extension.length);
@@ -114,7 +109,6 @@ async function linkedFree(staged: string, wanted: string): Promise<string> {
   }
 }
 
-/** Leftovers of earlier saves of `name` in `folder`, from a line that dropped mid-file. */
 async function dropPartials(folder: string, name: string): Promise<void> {
   const leftover = new RegExp(`^\\.${escaped(name)}\\.[^./]+\\.atlas-partial$`);
   for (const entry of await readdir(folder)) {
@@ -134,7 +128,11 @@ async function sizeOf(path: string): Promise<number | null> {
   }
 }
 
-async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<FilesChangeResult> {
+async function change(
+  ports: AnywherePorts,
+  params: FilesChangeParams,
+  mostLooked: number,
+): Promise<FilesChangeResult> {
   const place = places(ports);
   const fixed = fixedPlaces(ports);
   const guard = (at: Resolved | string) =>
@@ -148,12 +146,8 @@ async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<
   }
   const source = await place.entry(params.path);
   guard(source);
-  if (await holdsSecrets(place, source.real)) {
-    throw new DeviceRefused(
-      "off_limits",
-      `${source.shown} holds where passwords and sign-ins are kept, which Atlas never moves.`,
-    );
-  }
+  const why = await whyLeftAsIs(place, source.real, mostLooked);
+  if (why) throw refusal(why, source.shown, mostLooked);
   if (params.action === "trash") {
     await ports.trash(source.real);
     return { path: source.shown, trashed: [source.shown] };
@@ -182,8 +176,8 @@ async function change(ports: AnywherePorts, params: FilesChangeParams): Promise<
   return { path: place.shown(target), trashed };
 }
 
-/** Rename, or across drives copy then trash the original, so it is never lost on the way. A file
- * is linked in first, so one that appeared at `to` meanwhile is never replaced. */
+// Across drives a rename fails, so it copies, then trashes the original; linked first, it never
+// replaces a file that appeared meanwhile.
 async function moved(ports: AnywherePorts, from: string, to: string): Promise<void> {
   try {
     if ((await lstat(from)).isFile()) {
@@ -212,7 +206,6 @@ async function folder(place: Places, path: string | null): Promise<Resolved> {
   return found;
 }
 
-/** Where `name` would be in the folder `into`: a plain name, never a path, and not off-limits. */
 async function destination(place: Places, into: string, name: string | null): Promise<string> {
   if (!name || name === "." || name === ".." || name.includes("/") || name.includes("\0")) {
     throw new DeviceRefused("bad_request", "Give a name for it, not a path.");
@@ -222,7 +215,6 @@ async function destination(place: Places, into: string, name: string | null): Pr
   return target;
 }
 
-/** Refused for a fixed place or anywhere in a connected Obsidian vault. */
 function changeable(ports: AnywherePorts, fixed: Set<string>, real: string): void {
   const drive = dirname(real).toLowerCase() === ports.volumes.toLowerCase();
   if (drive || fixed.has(real.toLowerCase())) {
@@ -247,10 +239,51 @@ function fixedPlaces(ports: AnywherePorts): Set<string> {
   );
 }
 
-/** Whether the entry at `real` is, or a folder there holds, a place passwords and sign-ins are
- * kept; a folder too big to look through counts as holding one. Links are never followed. */
-async function holdsSecrets(place: Places, real: string): Promise<boolean> {
-  if (!(await lstat(real)).isDirectory()) return false;
+/** Why an entry isn't changed: it holds where passwords and sign-ins are kept, or it is a folder
+ * that couldn't be checked for one: too big to look through, one it can't read, or holding one it
+ * can't read. */
+type Unchanged = "holds_secrets" | "too_big" | "unreadable" | "holds_unreadable";
+
+function refusal(why: Unchanged, shown: string, mostLooked: number): DeviceRefused {
+  switch (why) {
+    case "holds_secrets":
+      return new DeviceRefused(
+        "off_limits",
+        `${shown} holds where passwords and sign-ins are kept, which Atlas never moves.`,
+      );
+    case "too_big":
+      return new DeviceRefused(
+        "bad_request",
+        `${shown} holds more than ${mostLooked.toLocaleString("en-US")} files and folders, too` +
+          " many for Atlas to check for where passwords and sign-ins are kept, so Atlas left it" +
+          " as it was.",
+      );
+    case "unreadable":
+      return new DeviceRefused(
+        "bad_request",
+        `Atlas can't look inside ${shown}, so Atlas can't check it for where passwords and` +
+          " sign-ins are kept and left it as it was.",
+      );
+    case "holds_unreadable":
+      return new DeviceRefused(
+        "bad_request",
+        `${shown} holds a folder Atlas can't look inside, so Atlas can't check it for where` +
+          " passwords and sign-ins are kept and left it as it was.",
+      );
+    default: {
+      const _exhaustive: never = why;
+      return _exhaustive;
+    }
+  }
+}
+
+/** Why the entry at `real` isn't changed, or null when it can be. Links are never followed. */
+async function whyLeftAsIs(
+  place: Places,
+  real: string,
+  mostLooked: number,
+): Promise<Unchanged | null> {
+  if (!(await lstat(real)).isDirectory()) return null;
   const queue = [real];
   let looked = 0;
   for (let folder = queue.shift(); folder !== undefined; folder = queue.shift()) {
@@ -258,17 +291,17 @@ async function holdsSecrets(place: Places, real: string): Promise<boolean> {
     try {
       entries = await readdir(folder, { withFileTypes: true });
     } catch {
-      return true;
+      return folder === real ? "unreadable" : "holds_unreadable";
     }
     for (const entry of entries) {
       looked += 1;
-      if (looked > MOST_LOOKED) return true;
+      if (looked > mostLooked) return "too_big";
       const at = join(folder, entry.name);
-      if (place.offLimits(at)) return true;
+      if (place.offLimits(at)) return "holds_secrets";
       if (entry.isDirectory()) queue.push(at);
     }
   }
-  return false;
+  return null;
 }
 
 async function exists(path: string): Promise<boolean> {

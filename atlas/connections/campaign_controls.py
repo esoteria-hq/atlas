@@ -1,8 +1,4 @@
-"""Pause only the bound owned provider queue and retain its outcome, retrying until it lands.
-
-Stop, Pause, a task's deletion and a check that finds the queue unsafe all pause through here. A
-pause refused in the rep's Atlas-supplied workspace never names its supplier.
-"""
+"""Pause only the bound owned provider queue and retain its outcome, retrying until it lands."""
 
 import json
 from dataclasses import replace
@@ -40,7 +36,6 @@ async def pause(campaign_id: str, using: Using) -> dict[str, object] | None:
             "result": json.loads(existing[1]) if existing[1] else None,
             "reused": True,
         }
-    # Pausing again is harmless, so a failed, unknown or abandoned pause is simply retried.
     with transaction(using.database):
         using.database.execute(
             "INSERT OR REPLACE INTO campaign_controls VALUES (?,?,?,?,'started',NULL,?)",
@@ -92,7 +87,6 @@ async def pause(campaign_id: str, using: Using) -> dict[str, object] | None:
             else "failed"
         )
         said = str(error)
-        # Atlas's own workspace: its supplier is never named.
         said = unnamed(said) if reach is not None and reach.connection.atlas_supplied else said
         result = {"error": said, "uncertain": status == "uncertain"}
     with transaction(using.database):

@@ -1,6 +1,5 @@
 """When a reader can't read a span of changes, it keeps a Gap (when, why, whether recovered) and
-recovers what it can: Drive's expired change token reads what was modified since; Graph's
-transcript notices that lapsed are said to be unread."""
+recovers what it can."""
 
 import json
 import time

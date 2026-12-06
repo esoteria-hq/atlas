@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const profile = () => mkdtempSync(join(tmpdir(), "atlas-home-"));
 
 describe("the desktop's Atlas home", () => {
-  // A stand-in home, so a write that misses ATLAS_HOME lands in a temp folder, never the real ~/.atlas.
   beforeEach(() => vi.stubEnv("HOME", profile()));
 
   afterEach(() => {
@@ -44,7 +43,7 @@ describe("the desktop's Atlas home", () => {
     const { readDesktopState, writeDesktopState } = await import("../../src/main/desktop-state");
     writeDesktopState({ onboarded: true, grantsSeen: [] });
     expect(existsSync(join(home, "desktop-state.json"))).toBe(true);
-    expect(readDesktopState().onboarded).toBe(true);
+    expect((await readDesktopState()).onboarded).toBe(true);
   });
 
   it("keeps this device's switches in that profile", async () => {

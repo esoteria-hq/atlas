@@ -1,6 +1,4 @@
-"""What a data call costs: only what its quote bounds. A call with no quote or the wrong one, an
-unknown field or host, or a Stop makes no request; a miss, an empty page, a supplier failure,
-missing usage or an overage is never charged."""
+"""What a data call costs: only what its quote bounds."""
 
 import asyncio
 import json

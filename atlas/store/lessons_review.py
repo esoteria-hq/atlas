@@ -1,8 +1,5 @@
-"""The weekly Lessons review's records (`atlas.api.lessons_review`): its job (`lessons.review`,
-weekly, which the engine runs), when its last run ended well, and its learned line on What Atlas
-did. The review keeps nothing else: what it changed is LESSONS.md's own change log
-(`memory.lessons.history`), which What Atlas did reads its line from, so a run that wrote and then
-died is told by its changes, once."""
+"""The weekly Lessons review's records: its job, when its last run ended well, and its learned
+line on What Atlas did."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -12,18 +9,15 @@ from atlas.memory.lessons import SECTIONS, Change
 from atlas.store import jobs
 from atlas.store.trail import Entry, Link
 
-# The review's job: a built-in one, its id its kind.
 JOB = "lessons.review"
 
 HEADING = "Atlas went over what it brought this week"
-# A learned line's id: this, then the id of the first change it tells of.
 _ORIGIN = "lessons_review:"
 _SAID = {"add": "added", "update": "updated", "remove": "removed"}
 
 
 def ended_well_at(database: sqlite3.Connection) -> float | None:
-    """When the review's last run that ended well finished; None before one did. The lessons the
-    review changed after it were changed by a run that hasn't told of them yet."""
+    """None before a run ended well."""
     (at,) = database.execute(
         "SELECT MAX(finished_at) FROM job_runs WHERE job_id = ? AND status = 'ok'", (JOB,)
     ).fetchone()
@@ -31,13 +25,11 @@ def ended_well_at(database: sqlite3.Connection) -> float | None:
 
 
 def cut_off(database: sqlite3.Connection, *, now: float, error: str) -> None:
-    """Forget everything's part for the review: a run going is cut off, so it writes nothing it
-    read before the forgetting (`jobs.still_running`)."""
+    """A run going is cut off, so it writes nothing it read before the forgetting."""
     jobs.cut_off_run(database, JOB, now=now, error=error)
 
 
 def said(changes: Sequence[Change]) -> str:
-    """What `changes` did in a few words: "1 lesson added, 2 removed"."""
     counts = [(sum(change.op == op for change in changes), word) for op, word in _SAID.items()]
     made = [(count, word) for count, word in counts if count]
     nouns = ["lesson " if count == 1 else "lessons " for count, _ in made[:1]]
@@ -47,11 +39,8 @@ def said(changes: Sequence[Change]) -> str:
 
 
 def learned(changes: Sequence[Change]) -> list[Entry]:
-    """What Atlas did's learned line for each review in `changes` (LESSONS.md's log, as
-    `memory.lessons.history` reads it): one review's changes share the time it read the file at,
-    so each line sums one review, opening Settings' What Atlas brings you, where the lessons and
-    their Undo are. Learned, never an action: the review changed only what Atlas knows of how
-    much to bring. The user's own changes are no line here."""
+    """One line per review, whose changes share the time it read the file at; the user's own
+    changes get no line."""
     by_review: dict[datetime, list[Change]] = {}
     for change in changes:
         if change.by == "review":

@@ -1,5 +1,4 @@
-// The Screen shows the cloud computer's lifecycle as the engine says it (`computer.update`'s
-// `lifecycle`, one declared set), the same in every window following the computer.
+// The Screen shows the cloud computer's lifecycle as the engine says it.
 import { expect, it } from "vitest";
 import type { ComputerUpdatePayload } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/renderer/api";
@@ -21,7 +20,10 @@ function following() {
   const screen = createScreen(engine, createSidePane());
   screen.follow("chat");
   const update = (payload: Partial<ComputerUpdatePayload>) =>
-    told({ session_id: "chat", payload: { state: "ready", text: "", ...payload } });
+    told({
+      session_id: "chat",
+      payload: { state: "ready", text: "", ...payload } as ComputerUpdatePayload,
+    });
   return { screen, update };
 }
 

@@ -11,7 +11,7 @@ event and profile event maps, the device line's method map (what the engine asks
 its asks, each with its own method's params, the error codes, the methods run again under their
 key while their outcome is unknown (atlas/api/contracts/request_keys.py), what each wait means
 (atlas/store/waits.py), the generic request, answer and event types, the bearer subprotocol prefix
-a socket offers the rep's token under (atlas/bearer.py), the password managers Compose never
+a socket offers the user's token under (atlas/bearer.py), the password managers Compose never
 photographs (atlas/compose/blocklist.py), the hosts where the user signs in to each app Atlas can
 connect (atlas/app_sites.py), whose mail pages a Glance of an account the user never connected
 leaves on the Mac, the kinds of file a chat message may carry
@@ -42,7 +42,7 @@ from atlas.api.card_decisions import ANOTHER_DECISION
 from atlas.api.contracts.account import AccountSignOutResult, AccountView
 from atlas.api.contracts.billing import BillingView
 from atlas.api.contracts.compatibility import CLIENT_VERSION_HEADER, CLIENT_VERSION_SUBPROTOCOL
-from atlas.api.contracts.device import DeviceAsk
+from atlas.api.contracts.device import DeviceAsk, DeviceFrame
 from atlas.api.contracts.invite import InviteView
 from atlas.api.contracts.plan import PlanView
 from atlas.api.contracts.registry import DEVICE_METHODS, EVENTS, METHODS, PROFILE_EVENTS
@@ -132,9 +132,7 @@ export type DeviceAsk = {
   };
 }[DeviceMethod];
 """
-# The answers read with a guard (desktop/src/shared/gateway-answer.ts): the gateway's, which a
-# desktop or website of another version reads. The engine's frames are trusted as sent, since a
-# guard that wrongly refused one would stop the app.
+# The answers read with a guard (desktop/src/shared/gateway-answer.ts): the gateway's.
 _GUARDED: tuple[type[BaseModel], ...] = (
     AccountView,
     PlanView,
@@ -158,10 +156,13 @@ _PRIMITIVES: dict[Any, str] = {
 
 def render() -> str:
     guards = Guards(_GUARDED)
+    desktop_sends = _desktop_sends()
     sections = [HEADER, guards.imports()]
     for info in sorted(pkgutil.iter_modules(contracts.__path__), key=lambda m: m.name):
         module = importlib.import_module(f"{contracts.__name__}.{info.name}")
-        declarations = [_declare(value) for value in _exports(module)]
+        declarations = [
+            declare(value, desktop_sends=value in desktop_sends) for value in _exports(module)
+        ]
         if declarations:
             sections.append(f"// {module.__name__}: {_first_line(module.__doc__)}\n")
             sections.extend(declarations)
@@ -271,9 +272,6 @@ def _json_rpc() -> str:
 
 
 def _screen_constants() -> list[str]:
-    """What the desktop's Screen reads of the cloud computer: the tools whose steps it follows,
-    the helpers a hand-off puts on it, and the states that say what the ready computer is doing
-    rather than its stage."""
     return [
         "/** The tools whose steps put something on the cloud computer's screen"
         " (atlas.browser_state), and the one that hands it to the user, by the names the engine"
@@ -307,13 +305,14 @@ def _card_constants() -> list[str]:
         _alias("CardFamily", _ts(Family.__value__), _members(Family.__value__)),
         "/** The facts about a card kind that the app reads (atlas.card_kinds): its family,"
         " whether its yes messages someone, whether what it adds stays on the user's own"
-        " things, whether it launches a campaign, and the providers whose connection it acts"
-        " through. */",
+        " things, whether it launches a campaign, whether it carries out an app's own action,"
+        " and the providers whose connection it acts through. */",
         "export interface CardKindFacts {",
         "  family: CardFamily;",
         "  messagesSomeone: boolean;",
         "  staysWithTheUser: boolean;",
         "  launchesCampaign: boolean;",
+        "  publishes: boolean;",
         "  accountProviders: readonly string[];",
         "}\n",
         "/** Each card kind's facts (atlas.card_kinds). */",
@@ -364,7 +363,6 @@ def _message_file_kinds() -> list[str]:
 
 def _exports(module: types.ModuleType) -> list[Any]:
     def defined_here(value: Any) -> bool:
-        # A model named `_X` is the module's own base for the models it shares fields with.
         if getattr(value, "__name__", "").startswith("_"):
             return False
         if isinstance(value, TypeAliasType):
@@ -379,7 +377,12 @@ def _exports(module: types.ModuleType) -> list[Any]:
     return [value for value in vars(module).values() if defined_here(value)]
 
 
-def _declare(value: Any) -> str:
+def declare(value: Any, *, desktop_sends: bool = False) -> str:
+    """An alias's type, or a model's interface. A set of words with a default, named or written
+    out, is optional in what the desktop sends the engine (`desktop_sends`), which may leave it out,
+    and there in anything else, which pydantic writes in full, unless `exclude_if` leaves it out; a
+    tag, a set of one word, is always there, since a union tells its members apart by it. Any other
+    field with a default is optional."""
     if isinstance(value, TypeAliasType):
         return _alias(value.__name__, _ts(value.__value__), _members(value.__value__))
     model: type[BaseModel] = value
@@ -389,14 +392,53 @@ def _declare(value: Any) -> str:
         )
     lines = [*_doc(model.__doc__), f"export interface {model.__name__} {{"]
     for name, field in model.model_fields.items():
-        tag = get_origin(field.annotation) is Literal
-        optional = (
-            field.default is not PydanticUndefined or field.default_factory is not None
-        ) and not tag
+        words = _words(field.annotation)
+        defaulted = field.default is not PydanticUndefined or field.default_factory is not None
+        written = bool(words) and not desktop_sends and field.exclude_if is None
+        optional = defaulted and len(words) != 1 and not written
         wire_name = field.serialization_alias or field.alias or name
         lines.extend(_field(_key(wire_name) + ("?" if optional else ""), field.annotation))
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def _words(annotation: Any) -> tuple[Any, ...]:
+    """The words a set of words holds, named (`type X = Literal[...]`) or written out; () for any
+    other type."""
+    if isinstance(annotation, TypeAliasType):
+        return _words(annotation.__value__)
+    return get_args(annotation) if get_origin(annotation) is Literal else ()
+
+
+def _desktop_sends() -> set[type[BaseModel]]:
+    """The models the desktop sends the engine: its requests, a method's params, its device
+    line's frames and a device method's answer, and every model they hold."""
+    return _reached(
+        RpcRequest,
+        DeviceFrame,
+        *(method.params for method in METHODS.values()),
+        *(method.result for method in DEVICE_METHODS.values()),
+    )
+
+
+def _reached(*roots: Any) -> set[type[BaseModel]]:
+    """The models `roots` are or hold, however deep."""
+    models: set[type[BaseModel]] = set()
+    seen: set[int] = set()
+    todo = list(roots)
+    while todo:
+        annotation = todo.pop()
+        if id(annotation) in seen:
+            continue
+        seen.add(id(annotation))
+        if isinstance(annotation, TypeAliasType):
+            todo.append(annotation.__value__)
+        elif isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            models.add(annotation)
+            todo.extend(field.annotation for field in annotation.model_fields.values())
+        else:
+            todo.extend(get_args(annotation))
+    return models
 
 
 def _field(name: str, annotation: Any) -> list[str]:
@@ -406,10 +448,6 @@ def _field(name: str, annotation: Any) -> list[str]:
         return [line]
     if ts.startswith("(") and ts.endswith(")[]"):
         return [f"  {name}: (", *(f"    | {member}" for member in ts[1:-3].split(" | ")), "  )[];"]
-    if members := _members(annotation):
-        lines = [f"  {name}:", *(f"    | {member}" for member in members)]
-        lines[-1] += ";"
-        return lines
     return [line]
 
 
@@ -427,8 +465,6 @@ def _alias(name: str, ts: str, members: list[str] | None = None) -> str:
 
 
 def _members(annotation: Any) -> list[str] | None:
-    """A union's or a Literal's members as TypeScript, each once (an Annotated one's too); None
-    for anything else."""
     origin, args = get_origin(annotation), get_args(annotation)
     if origin is Annotated:
         return _members(args[0])
@@ -469,13 +505,10 @@ def _ts(annotation: Any) -> str:
 
 
 def _in_contracts(alias: TypeAliasType) -> bool:
-    """Whether a contracts module defines `alias`, so the output names it; an alias from outside
-    (`atlas.card_kinds.CardKind`) is written out where it is used."""
     return (alias.__module__ or "").startswith(contracts.__name__)
 
 
 def _kind_facts() -> list[str]:
-    """Each card kind's facts the app reads, one object per kind, as Prettier lays it out."""
     lines: list[str] = []
     for kind in KINDS:
         each = facts(kind)
@@ -486,6 +519,7 @@ def _kind_facts() -> list[str]:
             f"    messagesSomeone: {_literal(each.messages_someone)},",
             f"    staysWithTheUser: {_literal(each.stays_with_the_user)},",
             f"    launchesCampaign: {_literal(each.launches_campaign)},",
+            f"    publishes: {_literal(each.publishes)},",
             f"    accountProviders: [{providers}],",
             "  },",
         ]
@@ -493,8 +527,6 @@ def _kind_facts() -> list[str]:
 
 
 def _app_sites_entry(app: str, hosts: tuple[str, ...]) -> list[str]:
-    """One app's line of `APP_SITES`, its hosts one a line when they don't fit on one, as Prettier
-    writes it."""
     one_line = f"  {_key(app)}: [{', '.join(_literal(host) for host in hosts)}],"
     if len(one_line) <= 100:
         return [one_line]
@@ -502,7 +534,6 @@ def _app_sites_entry(app: str, hosts: tuple[str, ...]) -> list[str]:
 
 
 def _key(name: str) -> str:
-    """A property name, quoted only when it isn't an identifier (as Prettier writes it)."""
     return name if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name) else _literal(name)
 
 
@@ -521,7 +552,6 @@ def _wrap(ts: str) -> str:
 
 
 def _method(key: str, params: str, result: str) -> list[str]:
-    """A method's line in RpcMethods, broken over lines as Prettier breaks one too long."""
     line = f"  {key}: {{ params: {params}; result: {result} }};"
     if len(line) <= _PRINT_WIDTH:
         return [line]
@@ -566,7 +596,6 @@ class Guards:
         )
 
     def _guard(self, annotation: Any) -> str:
-        """The guard for `annotation`, writing the guards of the named things it holds first."""
         origin, args = get_origin(annotation), get_args(annotation)
         if annotation in _GUARD_OF:
             return self._check(_GUARD_OF[annotation])

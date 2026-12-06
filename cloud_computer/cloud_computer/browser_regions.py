@@ -165,8 +165,8 @@ class Regions:
     async def read(self, request: RegionReadRequest) -> RegionRead:
         """Rebind only the original scope identity; changed document/root/epoch refuses.
 
-        Character continuations require the previous content revision, so shifted data cannot
-        silently drop facts. Reading never dispatches input or replaces action aliases.
+        Character continuations require the previous content revision; reading never dispatches
+        input.
         """
         scope = self._scopes.get(request.scope_id)
         if scope is None:
@@ -240,7 +240,6 @@ class Regions:
     @staticmethod
     def _document_frame(node: EnhancedDOMTreeNode) -> str | None:
         # An iframe element's frame_id identifies its child, not its own document.
-        # The captured HTML ancestor identifies the realm containing the observed node.
         for _ in range(129):
             if node.tag_name == "html" and node.frame_id:
                 return node.frame_id

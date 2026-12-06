@@ -70,7 +70,6 @@ def test_a_brief_written_within_the_hour_before_its_meeting_isnt_refreshed(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # Live 2026-10-20 a meeting set up 34 minutes ahead was briefed, then rewritten 4 minutes on.
     from datetime import UTC, datetime
 
     from tests.api.google_accounts import connect_google
@@ -106,7 +105,6 @@ def test_a_brief_that_fails_is_not_started_again_by_itself(
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Live 2026-10-25 a failed refresh started again about once a second until its meeting.
     from datetime import UTC, datetime, timedelta
 
     from tests.api.google_accounts import connect_google
@@ -130,7 +128,7 @@ def test_a_brief_that_fails_is_not_started_again_by_itself(
     until(lambda: len(fake_openai.requests) > 0)
     for _ in range(4):
         clock.now += timedelta(seconds=30)
-        passes.wait()  # whole passes of the brief loop, each seeing the clock moved
+        passes.wait()
 
     assert len(fake_openai.requests) == 1
     assert rpc.call("document.list")["documents"] == []

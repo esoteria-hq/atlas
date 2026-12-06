@@ -3,23 +3,9 @@
 Run by hand with a real key, never from scripts/check or the tests; it sends only fake data and
 costs a few cents:
 
-    OPENAI_API_KEY=sk-... uv run python scripts/probe_gpt6_luna.py [--lifetime]
+OPENAI_API_KEY=sk-... uv run python scripts/probe_gpt6_luna.py [--lifetime]
 
-`--note-accuracy` runs a four-call sales task three times in each Task note shape (today's user
-evidence + developer note every call; developer evidence + developer note every call; Hermes's:
-the note once on the user's message and news arriving mid-run appended to the newest tool result)
-and prints each call's cache reads and reasoning and whether the answer heeded the news.
-`--lifetime` adds a 35-minute check of how long a cached prefix lasts. `--task-note` runs only a
-tool loop with reasoning three ways, for how much each call reads from the cache: the Task note
-as one developer message, as the user evidence message and developer note Atlas sends since
-2026-10-17, and that with `reasoning.context: "all_turns"` (Hermes's `_sends_all_turns`: the
-model otherwise discards reasoning from before the latest user message). Two checks for information
-decide whether new sessions could share their cold prefix (`atlas cost` shows what it costs): are
-tool definitions cached ahead of instructions that differ, and do two sessions with one prefix
-share it under their own prompt_cache_keys or only under one key.
-
-Each check prints PASS or FAIL with the reply's status, text and raw usage. Paste the output into
-.scratch/chat/research/gpt-6-luna-probe.md.
+Each check prints PASS or FAIL with the reply's status, text and raw usage.
 """
 
 import json
@@ -87,7 +73,6 @@ def main() -> int:
 
 
 def _title_budget(client: OpenAI, effort: str, headroom: int, *, counts: bool) -> bool:
-    """With counts=False the call runs without headroom and is reported for information only."""
     budget = TITLE_ANSWER_TOKENS + (headroom if counts else 0)
     label = f"a {budget}-token output limit at effort {effort} returns an answer"
     try:
@@ -130,8 +115,7 @@ def _cache_write_then_read(client: OpenAI) -> bool:
 
 
 def _history_cached_behind_a_developer_note(client: OpenAI) -> bool:
-    """The Task note's place (docs/adr/2026-10-15-the-task-note-goes-after-the-history.md): a
-    changing developer message after the history must leave the history cached."""
+    """The Task note's place (docs/adr/2026-10-15-the-task-note-goes-after-the-history.md)."""
     label = "a changing developer note after the history leaves the history cached"
     instructions = f"Probe run {uuid.uuid4()}. You help a sales rep. Answer in one word."
     history = [{"role": "user", "content": f"Our accounts:\n{FAKE_ACCOUNTS}"}]
@@ -155,7 +139,6 @@ def _history_cached_behind_a_developer_note(client: OpenAI) -> bool:
 
 
 def _changing_instructions_uncache_the_history(client: OpenAI) -> None:
-    """For information: the old place, a changing note at the end of the instructions."""
     label = "(info) a changing note at the end of the instructions: history cached?"
     base = f"Probe run {uuid.uuid4()}. You help a sales rep. Answer in one word."
     history = [{"role": "user", "content": f"Our accounts:\n{FAKE_ACCOUNTS}"}]
@@ -186,9 +169,6 @@ def _cache_key_keeps_a_session_together(client: OpenAI) -> bool:
 
 
 def _tools_cached_ahead_of_different_instructions(client: OpenAI) -> None:
-    """For information: the same tools with different instructions under one key. Cached tokens
-    near the tools' size mean tools come first in the cached prefix, so sessions of one kind of
-    run share their tool definitions whatever their prompts' ends hold."""
     tools = _fake_tools(f"Probe run {uuid.uuid4()}.")
     key = f"probe:{uuid.uuid4()}"
     question = [{"role": "user", "content": "Reply with OK."}]
@@ -208,8 +188,6 @@ def _tools_cached_ahead_of_different_instructions(client: OpenAI) -> None:
 
 
 def _sessions_sharing_a_prefix(client: OpenAI) -> None:
-    """For information: a second session's first call, its prefix the same as a first session's,
-    under its own prompt_cache_key (Atlas's per-session key) and under the first's key."""
     for shared in (False, True):
         instructions = f"Probe run {uuid.uuid4()}. Reference notes:\n{FAKE_ACCOUNTS}"
         first_key = f"probe:{uuid.uuid4()}"
@@ -226,9 +204,6 @@ def _sessions_sharing_a_prefix(client: OpenAI) -> None:
 
 
 def _tool_loop_behind_the_task_note(client: OpenAI, shape: str) -> None:
-    """For information: three calls of a tool loop, each ending with a changing Task note in
-    `shape`, carrying the reasoning and calls back; how much of each call came from the cache,
-    and how much the model reasoned."""
     instructions = f"Probe run {uuid.uuid4()}. You help a sales rep. Use the tools, then answer."
     tools = _fake_tools("Probe")
     items: list[dict[str, Any]] = [
@@ -289,14 +264,11 @@ def _tool_loop_behind_the_task_note(client: OpenAI, shape: str) -> None:
         ]
 
 
-# Mid-run news the model can't see in its own tool results: the user acted on a card meanwhile.
 _NEWS = "The user approved and sent the card 'Email to Account 002's champion, Dana Ruiz 2'."
 _RENEWALS = {"lookup_00": "month 9", "lookup_01": "month 3", "lookup_02": "month 6"}
 
 
 def _note_shape_trial(client: OpenAI, shape: str, trial: int) -> None:
-    """For information: one four-call run of a task whose right answer needs news that arrives
-    after the second lookup (Account 002 renews first, but its champion was already emailed)."""
     instructions = (
         f"Probe run {uuid.uuid4()}. You are Atlas, a sales assistant. action_cards record what "
         "the user actually did and win over anything else."
@@ -385,7 +357,6 @@ def _fake_tools(salt: str) -> list[dict[str, Any]]:
 
 
 def _cache_lifetime(client: OpenAI) -> None:
-    """For information, with --lifetime: is a prefix still cached after 10 and after 35 minutes?"""
     instructions = f"Probe run {uuid.uuid4()}. Reference notes:\n{FAKE_ACCOUNTS}"
     question = [{"role": "user", "content": "Reply with OK."}]
     _plain_call(client, instructions, question)

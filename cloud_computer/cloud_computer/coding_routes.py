@@ -1,7 +1,4 @@
-"""The coding job routes (`/coding/...`, declared in `routes.py`): start, status, transcript, dump,
-the job's own files (its Work branch bundle and artifacts), reply and cancel, served by
-`coding_agents.CodingAgents`: Atlas's coding agent's jobs and the user's Claude Code's and Codex's;
-and the device sign-in of the user's Codex."""
+"""The coding job routes (`/coding/...`) for Atlas's coding agent and the user's own agents."""
 
 from fastapi import FastAPI, Response
 

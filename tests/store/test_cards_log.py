@@ -1,6 +1,5 @@
-"""The Cards log (.scratch/proactivity-lessons/spec.md, The Cards log): one line per thing Atlas
-brought on its own and what became of it, read from the store as the engine wrote it, and the
-weekly number counted from those lines. Seen is the desktop's report (`card_seen`)."""
+"""The Cards log: one line per thing Atlas brought on its own and what became of it, and the
+weekly number counted from those lines."""
 
 from contextlib import closing
 
@@ -302,9 +301,6 @@ def test_the_weekly_number_counts_the_lines() -> None:
 
 
 def test_acted_on_counts_only_the_seen_cards_that_asked_something() -> None:
-    """Review of PR #475: a Finding the user discussed and a draft sent without ever being on
-    screen (a Comeback's card lives in a chat, which reports nothing Seen) counted as acted on
-    beside one seen draft, so the rate read 3.0 and the page "you saw 2 and acted on 3"."""
     acted = draft(wake_up("pricing"))
     seen(acted, "approval", at=NOW + 60)
     sent(acted, at=NOW + 120)

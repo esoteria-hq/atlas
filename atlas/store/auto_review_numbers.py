@@ -16,17 +16,13 @@ from atlas.store.auto_review_blocks import FLOOR_HELD
 class AutoReviewNumbers:
     checked: int
     allowed: int
-    # Blocked, or not reviewed at all (a failed review), each of which becomes a card if Atlas
-    # still needs it.
     stopped: int
     then_allowed: int
     then_denied: int
-    # Its card still waits for the user.
     waiting: int
 
 
 def since(database: sqlite3.Connection, start: float) -> AutoReviewNumbers:
-    """The reviews from `start` (Unix seconds) on."""
     (allowed,) = database.execute(
         "SELECT COUNT(*) FROM trace_tool_calls WHERE name = 'auto_review' AND started_at >= ?"
         " AND json_valid(output) AND json_extract(output, '$.decision') = 'ALLOW'",

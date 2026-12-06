@@ -28,10 +28,7 @@ class Feedback:
 
 class Edit(Protocol):
     async def observed(self, session: ReadySession) -> Feedback:
-        """Read from the freshly captured node map; the caller must privacy-audit afterward.
-
-        Implementations may read live values from those original nodes before returning.
-        """
+        """Read from the freshly captured node map; the caller must privacy-audit afterward."""
         ...
 
 
@@ -43,10 +40,7 @@ class FieldEdit:
     autocomplete: bool
 
     async def observed(self, session: ReadySession) -> Feedback:
-        """Bind to the captured node; preserve live editable text before the caller privacy-audits.
-
-        Ordinary input values come from that DOM snapshot, never an earlier SDK result.
-        """
+        """Bind to the captured node; keep live editable text before the caller privacy-audits."""
         for node in (await session.get_selector_map()).values():
             if (node.backend_node_id, node.target_id) != (self.backend_node_id, self.target_id):
                 continue
@@ -158,17 +152,12 @@ async def edit_field(
                     "page again before going on."
                 )
 
-        # One key at a time at a person's pace, over the selected text it replaces; a line
-        # break goes in as text, never as Enter (`human_input.type_text`). Typing stops when
-        # the user takes over or the field loses the focus, so no key lands elsewhere.
         await (type_text(send, text, still=still) if text else erase(send))
     if autocomplete:
         await _suggestions(session, node, previous=previous)
     return FieldEdit(node.backend_node_id, node.target_id, before + text, autocomplete)
 
 
-# Whether the element keeps the focus, followed through open shadow roots; an editable area
-# keeps it while the focus is in it, or on the editable area around it.
 HOLDS_FOCUS = """function() {
     let focused = document.activeElement;
     while (focused && focused.shadowRoot && focused.shadowRoot.activeElement)
@@ -181,7 +170,6 @@ HOLDS_FOCUS = """function() {
 
 
 async def _focus_check(send: Send, backend_node_id: int) -> Callable[[], Awaitable[bool]]:
-    """Whether the element `backend_node_id` keeps the focus, asked over `send`'s session."""
     await send("DOM.getDocument", {"depth": 0})
     resolved = cast(
         dict[str, Any], await send("DOM.resolveNode", {"backendNodeId": backend_node_id})
@@ -211,8 +199,7 @@ _SELECT_ALL = """function() {
     }
     return '';
 }"""
-# Controls browser-use fills by setting their value, since typing into them key by key fails:
-# its `_requires_direct_value_assignment`.
+# Controls browser-use fills by setting their value (its `_requires_direct_value_assignment`).
 _WHOLE_TYPES = frozenset({"date", "time", "datetime-local", "month", "week", "color", "range"})
 _PICKERS = ("datepicker", "daterangepicker", "datetimepicker", "bootstrap-datepicker")
 _PICKER_MARKS = ("data-datepicker", "data-date-format", "data-provide")

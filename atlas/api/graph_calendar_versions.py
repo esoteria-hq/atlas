@@ -1,9 +1,4 @@
-"""What an Outlook calendar change is, as a person would see it, as `google_calendar_versions` is
-for Google: an event's version is made from what a person sees (its time, subject, people and
-their replies, place, notes, link), never what Graph rewrites with nothing changed (changeKey,
-lastModifiedDateTime, its etag), and an occurrence of a series Graph lists as `occurrence` (one
-not moved or changed alone, which Graph calls an `exception`) is its series' change, made without
-its date, so a change to the series wakes Atlas once."""
+"""What an Outlook calendar change is, as a person would see it."""
 
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -29,6 +24,7 @@ def change(resource: str, context: Json) -> CalendarChange:
         return CalendarChange(resource, {"deleted": True})
     seen = _seen(event)
     series = event.get("seriesMasterId")
+    # Graph's `occurrence` keeps its series' time; one moved or changed alone is an `exception`.
     if event.get("type") != "occurrence" or not isinstance(series, str) or not series:
         return CalendarChange(resource, seen)
     for end in ("start", "end"):
@@ -50,6 +46,7 @@ def change(resource: str, context: Json) -> CalendarChange:
     )
 
 
+# Never what Graph rewrites with nothing changed: changeKey, lastModifiedDateTime, the etag.
 def _seen(event: Json) -> Json:
     def address(person: object) -> object:
         return cast(Json, cast(Json, person or {}).get("emailAddress") or {}).get("address")

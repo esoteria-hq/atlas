@@ -1,6 +1,4 @@
-// D-b2 (VERIFY-R5b; R120 one press on): once a card opens, the element holding focus, the card's
-// head, is called by the title the card prints, never by the engine's longer summary, which is
-// said after it in the card's description.
+// Once a card opens, its focused head is called by the title the card prints.
 import { act, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -34,7 +32,6 @@ it("names the opened card by its printed title and describes it by the summary",
       act(() => row.focus());
       await user.keyboard("{Enter}");
     } else {
-      // Open on arrival: from rest, ArrowDown lands on it.
       act(() => document.querySelector("main")?.focus());
       await user.keyboard("{ArrowDown}");
     }

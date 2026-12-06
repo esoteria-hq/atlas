@@ -1,7 +1,4 @@
-"""pages.changed for a calendar in trouble: one that can't be read names the calendar, and again
-when it can; one slow to answer holds back no other page; one that answers too late is named
-once it answers in time; and a read losing its connection refreshes the words of the failed
-cards waiting on it."""
+"""pages.changed for a calendar in trouble."""
 
 from contextlib import closing
 
@@ -43,11 +40,9 @@ def test_a_calendar_that_cant_be_read_names_the_calendar_and_again_when_it_can(
 
     with monkeypatch.context() as down:
         down.setattr(fake_google, "handle_async_request", offline_calendar(fake_google))
-        # Calendar says it couldn't read the calendar, so an open page reads it again.
         assert until(named_since(rpc, "calendar"))
         settled(rpc)
 
-    # Back with the same meetings: the page's problem line goes.
     assert until(named_since(rpc, "calendar"))
 
 
@@ -84,12 +79,10 @@ def test_a_calendar_that_answers_too_late_is_named_once_it_answers_in_time(
     hanging = Hanging(fake_google)
     monkeypatch.setattr(fake_google, "handle_async_request", hanging.handle_async_request)
 
-    # A look gives up on Google and the next asks again: a calendar read nobody knows the end of.
     assert until(lambda: hanging.asked >= 2)
     assert not named_since(rpc, "calendar")()
     hanging.answers.set()
 
-    # The same meetings, but a desktop may have read the calendar failing meanwhile.
     assert until(named_since(rpc, "calendar"))
 
 

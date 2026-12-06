@@ -5,13 +5,8 @@
 #   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1 | iex"
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -From C:\code\atlas -NoBrowser
 #
-# It takes install.sh's flags in either spelling (-NoBrowser or --no-browser), never asks, keeps
-# its exit codes and -Machine lines, and writes the files the app reads (.atlas-install, settings,
-# the profile's client.json). The engine and Atlas's Chrome run as two Scheduled Tasks of the
-# user's own, started at sign-in by scripts/windows_service.py, which starts each again whenever
-# it ends; the tasks also fire every minute, which does nothing while one runs and starts it again
-# if its service runner itself was stopped. Written for Windows PowerShell 5.1, which every
-# Windows 10 and 11 PC has, and kept to ASCII, which it reads a file without a BOM as.
+# It takes install.sh's flags in either spelling, never asks, and keeps its exit codes and lines.
+# Written for Windows PowerShell 5.1 and kept to ASCII, which it reads a file without a BOM as.
 #
 # Exit codes: 0 done; 1 a step failed (its lines are in install.log); 2 a flag it doesn't know;
 # 3 a program it needs is missing; 4 this computer isn't one it supports, for a reason its failed

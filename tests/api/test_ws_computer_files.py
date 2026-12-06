@@ -1,7 +1,4 @@
-"""The file tools on the cloud computer's folders (`work/`, `downloads/`): read_file and
-SearchFiles reach them once the profile has a cloud computer, and WriteFile and EditFile write in
-them only then (without one, only the Notepad is written); saved/ stays read only. What the cloud
-computer itself refuses reaches the model in its words."""
+"""The file tools on the cloud computer's folders (`work/`, `downloads/`)."""
 
 import json
 from pathlib import Path
@@ -73,7 +70,6 @@ def test_read_file_reads_a_cloud_computer_files_lines(
         "task_id": rpc.call("task.list", {"session_id": called.session_id})["tasks"][0]["id"],
         "epoch": 1,
         "trigger": "chat",
-        # The chat's task folder, named from its title the first time it used the computer.
         "folder": "chats/Perform Read with these requested arguments",
     }
 
@@ -307,7 +303,6 @@ def test_cloud_notebooks_and_email_files_read_as_their_words_and_web_pages_as_wr
 
     assert "|```python" in read("pipeline.ipynb")
     assert "|- serveimage.jpg (36 KB)" in read("tutanota-reply.msg")
-    # A page Atlas works on is its markup, line by line, as the cloud computer gives it.
     assert "|    <h1>Pricing</h1>" in read("pricing.html")
     assert fake_cloud_computer.asked()[-1].path == "/files/lines"
 

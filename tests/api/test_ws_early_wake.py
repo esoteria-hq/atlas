@@ -1,7 +1,6 @@
 """Early wake: as a run begins, a request that likely needs the cloud computer (a link, browsing
 words, a chat that used it already) starts its wake before the model's first step, so most of the
-wake is hidden; a question only email or calendar answers leaves it asleep. The guess goes through
-the same pricing and hours gate as a real wake, and a wrong one fails nothing."""
+wake is hidden; a question only email or calendar answers leaves it asleep."""
 
 import time
 from collections.abc import Callable
@@ -26,7 +25,6 @@ def named(fake_cloud_computer: FakeCloudComputer) -> None:
 
 
 def eventually(check: Callable[[], bool]) -> bool:
-    """Whether `check` holds within `HANG_GUARD`: the engine runs on another thread."""
     deadline = time.monotonic() + HANG_GUARD
     while not check():
         if time.monotonic() > deadline:
@@ -36,8 +34,6 @@ def eventually(check: Callable[[], bool]) -> bool:
 
 
 def held_at_first_call(fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, text: str) -> Hold:
-    """Send `text`, its first model call held before it asks for a step: the run has begun and
-    nothing has been asked of the cloud computer yet."""
     hold = Hold()
 
     def chat(body: Json) -> bool:
@@ -110,7 +106,7 @@ def test_a_chat_that_browsed_earlier_wakes_it_on_its_next_message(
         ToolCall("OpenUrl", {"url": PRICING}, call_id="call-0"),
     )
     assert fake_cloud_computer.broker.reasons == [""]
-    fake_cloud_computer.now += 61  # long enough that the engine no longer knows it awake
+    fake_cloud_computer.now += 61
 
     hold = held_at_first_call(fake_openai, rpc, session_id, "Which plan is cheapest?")
 

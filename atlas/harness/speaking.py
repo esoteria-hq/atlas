@@ -70,15 +70,10 @@ from atlas.tools.registry import (
 
 UNSENT_ANSWER = "unsent_answer"
 
-# What a call is to the words a run ends on: Atlas talking (a send or a reaction), Atlas keeping
-# its own records, whose results it never tells the user, or a call bringing back something the
-# words after it may report. A message sent beside a call that reports was written before that
-# call's result, so it can't be the answer the words after the call give.
 type _CallKind = Literal["speaks", "keeps_records", "reports"]
 
 
 def _kind_of(name: str, arguments: Mapping[str, Any]) -> _CallKind:
-    """What the call is, as its tool declares (`InARun.speaks`, `InARun.keeps_records`)."""
     if in_a_run(name).speaks:
         return "speaks"
     if keeps_records(name, arguments):
@@ -95,16 +90,9 @@ async def spoken(
     session_id: str,
     task: Task | None,
 ) -> AsyncGenerator[RunEvent]:
-    """The run's `events` as a run that talks through SendToUser reports them: no words or
-    reasoning as they stream, a MessageSent after each send that worked, a StatusLine each time
-    the line changes (cleared just before the ending), and an ending whose text is its last
-    message. `ended_on` names the stored message its latest model call wrote, which tells one
-    model step's calls from the next; `keep_sent` stores words sent for the run as sent, with the
-    coding jobs whose cards they show (each job the turn worked on, `jobs_worked_on`), so a
-    reopened chat shows them as the live one did. A message listing info cards is written with
-    the cards it showed in the chat `session_id` (`sent_message.with_cards`). Words it ends on
-    are never sent for it while an approval or money card of `task`'s turn waits on the user
-    (`holds_the_turn`)."""
+    """The run's `events` as a run that talks through SendToUser reports them: no words or reasoning
+    as they stream, a MessageSent after each send that worked, a StatusLine each time the line
+    changes (cleared just before the ending), and an ending whose text is its last message."""
     async with aclosing(events) as source:
         async for event in _spoken(source, connection, ended_on, keep_sent, now, session_id, task):
             yield event
@@ -182,14 +170,6 @@ async def _spoken(
                     )
                 )
             ):
-                # A stall notice is the engine's, and the user must hear each pause, even word
-                # for word as one before. While a card the turn raised waits, it is the whole ask
-                # and the answer on it wakes the run, so nothing else the run wrote goes out
-                # (live run 2026-11-12-21-41-51-87752: a refused send about the card, then words
-                # under it). A Check-in is the closing call's answer, which can't call
-                # SendToUser; words written after being told they reached nobody are meant for
-                # the user, unless the reminder left sending them to the model alone. A wake for
-                # news may end in silence, so its words alone are its own.
                 ended = turn.ended_on(text, jobs_worked_on(connection, session_id))
                 yield MessageSent(None, ended)
                 keep_sent(ended)
@@ -200,7 +180,6 @@ async def _spoken(
             if cleared := status_line.ended():
                 yield cleared
             if event.status != "yielded":
-                # A yield's text is the checkpoint its task carries on from, never shown.
                 event = replace(
                     event,
                     text=turn.last.content if turn.last else "",
@@ -212,8 +191,7 @@ async def _spoken(
 
 async def status_lined(events: AsyncGenerator[RunEvent]) -> AsyncGenerator[RunEvent]:
     """A run that shows only its result, a Compose press: its `events` with a StatusLine each time
-    the line changes, a phrase for the kind of step it runs, cleared just before
-    its ending. Its steps, reasoning and streamed words reach no client (`LiveSession._shown`)."""
+    the line changes, a phrase for the kind of step it runs, cleared just before its ending."""
     status_line = _Status()
     async with aclosing(events) as source:
         async for event in source:
@@ -239,11 +217,9 @@ class _Turn:
 
     @classmethod
     def so_far(cls, connection: sqlite3.Connection, session_id: str) -> "_Turn":
-        """The turn the run begins in: for a run that carries on after one cut off
-        (`_carries_on`), the turn as its stored messages tell it, read back to the message that
-        opened it, as if one run had done both; for any other, a fresh one. A run woken by a
-        helper or a command that finished has its own words to say; one pressed on with Continue
-        past a pause other than the model API's (a stall, too long a task) starts afresh too."""
+        """The turn the run begins in: for a run that carries on after one cut off (`_carries_on`),
+        the turn as its stored messages tell it, read back to the message that opened it, as if one
+        run had done both; for any other, a fresh one."""
         turn = cls()
         if not _carries_on(connection):
             return turn
@@ -262,7 +238,7 @@ class _Turn:
         for each in stored:
             message = each.message
             if message.role == "user":
-                turn.steps.heard()  # a message the user sent into a run
+                turn.steps.heard()
             if message.role != "assistant":
                 continue
             if message.display_metadata.sent:
@@ -296,8 +272,7 @@ class _Turn:
         return message
 
     def reacted(self, connection: sqlite3.Connection, message_id: int) -> str | None:
-        """A ReactToMessage worked on the user's message `message_id`: its reaction now. A
-        reaction added is Atlas's reply too; one taken off says nothing."""
+        """A ReactToMessage worked on the user's message `message_id`: its reaction now."""
         reaction = reactions.reaction_of(connection, message_id)
         self.steps.replied = self.steps.replied or reaction is not None
         return reaction
@@ -309,12 +284,6 @@ class _Turn:
         return self.last
 
 
-# How the run before ended when its task carries on mid-turn with no new message from the user:
-# it yielded (a checkpoint, a clean restart); its model call failed and the task waits on the
-# model API to try it again (`task_progress.defer`) or on the user's plan to reset
-# (`task_progress.wait_for_plan`), on the model to be callable for anyone (`model_holds`), or on
-# the user's Try again once the API's tries ran out; or its checkpoint
-# couldn't be saved and Atlas picks the work up itself (`resumes`).
 _CUT_OFF: frozenset[tuple[runs.Ending | None, str | None]] = frozenset(
     {
         ("yielded", None),
@@ -328,7 +297,6 @@ _CUT_OFF: frozenset[tuple[runs.Ending | None, str | None]] = frozenset(
 
 
 def _carries_on(connection: sqlite3.Connection) -> bool:
-    """Whether the current run carries on after its task's run before it was cut off."""
     running = runs.current.get()
     run = runs.find(connection, running.id) if running else None
     if run is None or run.task_id is None:
@@ -338,23 +306,18 @@ def _carries_on(connection: sqlite3.Connection) -> bool:
 
 
 def _woken_for_news(connection: sqlite3.Connection, session_id: str) -> bool:
-    """Whether the turn going on opened with a hidden wake for news (`for_news`)."""
     history = active_history(connection, session_id)
     opening = next((each.message for each in reversed(history) if _opens(each.message)), None)
     return opening is not None and for_news(opening)
 
 
 def _opens(message: Message) -> bool:
-    """The message opened a turn: the user's, or one written as theirs (a click's wake, Atlas's
-    own words, a summary), never one they sent into a run that was working."""
     return message.role == "user" and not message.display_metadata.out_of_band
 
 
 def _sent(
     connection: sqlite3.Connection, session_id: str, call_id: str, arguments: Mapping[str, Any]
 ) -> SentMessage | Question | str:
-    """What a SendToUser call that worked sent, as its result says it showed it (`as_sent`): a
-    message listing info cards is written with the cards it showed in the chat (`with_cards`)."""
     message = read_sent(dict(arguments))
     if not isinstance(message, SentMessage):
         return message
@@ -368,22 +331,16 @@ def _sent(
 class _Steps:
     """Whether the words a run ends on are sent for it, decided per model step: a step whose calls
     sent a message or a widget or added a reaction, and found nothing new, leaves the run having
-    replied, so words after it would only repeat it; a step whose calls sent none, one whose
-    other calls brought results to report (a holding line beside a lookup), or a message the
-    user sent into the run, leaves it quiet, so words after it are delivered. A step that only
-    kept Atlas's own records leaves it as it was: words after it are about that bookkeeping. A
-    call whose card waits on the user replied, as a message does: the card is the ask."""
+    replied, so words after it would only repeat it; a step whose calls sent none, one whose other
+    calls brought results to report (a holding line beside a lookup), or a message the user sent
+    into the run, leaves it quiet, so words after it are delivered."""
 
     def __init__(self) -> None:
         self._quiet = True
-        # The model step whose calls are running, by the stored message that made them.
         self._step: int | None = None
         self._open = False
-        # One of the open step's calls replied.
         self.replied = False
-        # The open step's calls that brought a result the words after it may report.
         self._reporting: set[str] = set()
-        # One of the open step's calls did more than keep Atlas's own records.
         self._counts = False
 
     def call(self, step: int | None, kind: _CallKind, call_id: str) -> None:
@@ -426,17 +383,13 @@ class _Status:
     """The run's Status line: what its last SetStatus set, which stands until the next one, else a
     phrase for the kind of work its last step is (`status_line`), kept while the steps stay that
     kind and drawn in turn from the kind's phrases when they change to it; a message or reaction
-    leaves it as it is, so a step never clears it. Beside it, whether a step on the cloud computer
-    runs now (`on_the_cloud_computer`), whatever the line says, so a line Atlas set never hides it.
-    Each change of either is a StatusLine to send. A message the user
-    sends into the run changes nothing: only the run's end clears it."""
+    leaves it as it is, so a step never clears it."""
 
     def __init__(self) -> None:
         self.line: str | None = None
         self.set_by_atlas = False
         self.kind: StatusKind | None = None
         self.drawn: dict[StatusKind, int] = {}
-        # The calls on the cloud computer running now, and whether the last line sent said so.
         self.on_computer: set[str] = set()
         self.said_on_computer = False
 
@@ -478,7 +431,5 @@ class _Status:
 
 
 def _ended_unsent(now: float) -> None:
-    """The run ended on words it didn't send, which were sent for it: its Trace is marked, so the
-    live runs tell how often Atlas forgets SendToUser."""
     if (running := runs.current.get()) is not None:
         run_marks.mark(running.database, running.id, UNSENT_ANSWER, 1, now=now)

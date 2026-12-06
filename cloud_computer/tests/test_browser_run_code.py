@@ -1,7 +1,8 @@
-"""browser_run_code: one Playwright function does a page's work in one call and
-returns what it found, through an allow-list; a press that would send is refused for its card,
-and sign-in fields stay out of reach (.scratch/browser-run-code/issues/02-run-code-runtime.md)."""
+"""browser_run_code: one Playwright function does a page's work in one call and returns what it
+found, through an allow-list; a press that would send is refused for its card, and sign-in fields
+stay out of reach."""
 
+import json
 import re
 import shutil
 import time
@@ -107,9 +108,6 @@ def test_a_scripts_clicks_come_after_the_pointer_glides_there(
         assert int(moves[1]) >= 8
 
 
-# Re-review of PR #261: the script's typing checked the field only before its first key, a Tab
-# moved the focus, a click at a point pressed whatever the glide opened over it, and Take over
-# waited for a script's typing to end.
 def test_a_scripts_click_at_a_point_a_menu_covered_on_the_way_is_refused(
     service: TestClient, pages: str
 ) -> None:
@@ -189,7 +187,6 @@ def test_take_over_stops_a_scripts_typing_and_says_how_far_it_got(
 def test_take_over_stops_a_scripts_key_presses_at_the_next_one(
     service: TestClient, pages: str, key: str
 ) -> None:
-    # Third review of PR #261: these went on pressing until the worker was ended.
     service.post("/browser/navigate", json={"url": f"{pages}/a-person-at-the-keys.html", **ASKER})
     code = (
         "async (page) => { await page.locator('#message').focus(); "
@@ -292,8 +289,7 @@ def test_a_sign_in_field_stays_out_of_reach(service: TestClient, pages: str) -> 
 
 
 def test_a_password_atlas_filled_is_out_of_a_scripts_reach(service: TestClient, pages: str) -> None:
-    # A script reads what it likes (ariaSnapshot prints input values), so a page holding any
-    # filled protected field refuses it, the Vault's own fill too, as it refuses a picture.
+    # ariaSnapshot prints input values: a page with a filled protected field refuses a script.
     owner = {"session_id": "signer", "task_id": "sign-in-to-acme", "trigger": "chat"}
     service.post("/browser/navigate", json={**owner, "url": f"{pages}/private-login.html"})
     filled = service.post(
@@ -328,8 +324,6 @@ def test_a_password_atlas_filled_is_out_of_a_scripts_reach(service: TestClient, 
 
 
 def test_a_script_has_its_own_seconds_past_a_pages_usual_budget(data_dir: Path, pages: str) -> None:
-    # A step's page budget (3 s here, 25 s on the machine) bounds the work around the script;
-    # the script itself gets its own 30 seconds.
     with service_on(data_dir, give_up_after=3) as service:
         service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
 
@@ -360,6 +354,32 @@ def test_a_script_that_says_or_returns_too_much_gets_a_clean_answer(
     assert long_lines["result"] == 1
     assert sum(len(each["text"].encode()) for each in long_lines["stdio"]) <= 64 * 1024
     assert wide_result["error"]["code"] == "limit_exceeded"
+
+
+def test_a_result_within_the_limit_comes_back_whole(service: TestClient, pages: str) -> None:
+    service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
+
+    ran = run(service, "async (page) => 'a'.repeat(250000)")
+
+    assert ran["error"] is None, ran["error"]
+    assert ran["result"] == "a" * 250000
+
+
+def test_a_script_that_logs_control_characters_gets_its_result_back(
+    service: TestClient, pages: str
+) -> None:
+    service.post("/browser/navigate", json={"url": f"{pages}/form.html", **ASKER})
+
+    ran = run(
+        service,
+        "async (page) => { for (let i = 0; i < 20; i++) "
+        "console.log(String.fromCharCode(1).repeat(4000)); return 'a'.repeat(150000); }",
+    )
+
+    assert ran["error"] is None, ran["error"]
+    assert ran["result"] == "a" * 150000
+    assert ran["stdio"][0] == {"stream": "stdout", "text": "\x01" * 4000}
+    assert sum(len(json.dumps(each["text"])) for each in ran["stdio"]) <= 64 * 1024
 
 
 def test_a_script_that_throws_or_returns_no_function_says_so(

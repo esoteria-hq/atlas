@@ -1,5 +1,5 @@
 {
-  "sync": "8b298d7baa1f35e46580cce5d020aaf81ecdb13d",
+  "sync": "99fe4e38225b2a8e4827e0488138bc49674f4ebc",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -8,55 +8,55 @@
       "_started": "21dd4e2822e119fa"
     },
     "atlas/store/comebacks.py": {
-      "destination": "b2a39fedb2c0d951",
+      "destination": "9357bd361d27f9e6",
       "opened_in": "94205fc210658ffd",
       "item_of": "20de0c300d5f113f",
-      "behind_the_user": "278184355fa4e6fd",
-      "cut_away": "512c8aa2a3c654d6",
-      "leaving": "53b513938ffdae65",
-      "hand_back": "7446e55766c0233a",
-      "hand_back_left": "56a4531e425b5026"
+      "behind_the_user": "e66b507426ece06b",
+      "cut_away": "6473d4da834367a6",
+      "leaving": "8ffc1cafd0d22bfe",
+      "hand_back": "32f1bfb1b991dbb4",
+      "hand_back_left": "5ce4bf957f291b66"
     },
     "atlas/store/next_checks.py": {
-      "observation": "bdc2a6db4e2070a8",
-      "current": "3cfc28d34ba75095",
-      "no_longer_due": "9f3ad374881d98fa",
-      "completed": "4f142ed9d1848e95",
-      "failed": "3680c289b14221e1",
-      "stopped_by_user": "378f63c6fa43043e",
-      "stopped_with": "8b84bc39f8536ecc",
-      "resume": "4df0aff6cb629db6",
+      "observation": "ac7a54165f226693",
+      "current": "edb186c5946dd5ca",
+      "no_longer_due": "44c9f29f97d97c37",
+      "completed": "214323dde8adce13",
+      "failed": "df80af1da7c28687",
+      "stopped_by_user": "50513d17459c22e2",
+      "stopped_with": "ab7d942774ba07a3",
+      "resume": "fec8caec4284a15f",
       "_rearm": "8570773f2f9c711a",
-      "_later": "cabe61ba7049f545",
-      "_set_by_its_own_work": "676216ed8253332a",
-      "_writer_of": "773c3e88f0d8214d"
+      "_later": "f7b821b65a8ce118",
+      "_set_by_its_own_work": "0a99f6edc5b6c5e0",
+      "_writer_of": "9763439c450e82b5"
     },
     "atlas/store/open_item_runs.py": {
-      "keys": "b13faf3c79db0c15",
-      "touch": "32356ca9545aa4ac",
-      "held_by": "b74c10c84caf66fd",
-      "_at_work_on": "11936430d73081ba"
+      "keys": "768362a5f4bc0c8b",
+      "touch": "7bd76b7e17845320",
+      "held_by": "51ecdab8c5cadc72",
+      "_at_work_on": "c9f00371502d4d02"
     },
     "atlas/api/task_recovery.py": {
-      "_take_up": "471673aae222c364",
-      "_held": "945b3ca00e848ca2",
-      "_prepare_monitor": "a5c89cb710201631"
+      "_take_up": "f81c99651b96fe97",
+      "_held": "efeb7100becd8add",
+      "_prepare_monitor": "3c94e364fbd6324f"
     },
     "atlas/api/event_context.py": {
-      "_refresh": "9035674b9178dc64"
+      "_refresh": "63164129f6ab1d01"
     },
     "atlas/api/task_cleanup.py": {
-      "forget_session": "f99120a2d552fb4a",
-      "delete_task": "7bfd381a66c0fa37"
+      "forget_session": "535f9f8e1a302869",
+      "delete_task": "0f688fb5416c7633"
     },
     "atlas/api/task_admission.py": {
-      "resume_with_message": "29743624ab67b0b2"
+      "resume_with_message": "0b7d3e618d407348"
     },
     "atlas/api/task_methods.py": {
-      "stop": "02c48386eae6bd8a"
+      "stop": "9a17862449fd8943"
     },
     "atlas/api/ws.py": {
-      "_start_run": "cf249f64a2013081"
+      "_start_run": "4115fc1e67a71ca0"
     },
     "atlas/proactive/event_dispatch.py": {
       "enqueue": "1757ccde819a9d94"
@@ -66,23 +66,23 @@
     },
     "atlas/store/observations.py": {
       "receive": "04d637d17ec85fda",
-      "admit": "c84186412b4a6407",
-      "cancel": "8a746d982b58ba43"
+      "admit": "235b7b40094aeb2a",
+      "cancel": "7ed173a4d22c120a"
     },
     "atlas/api/ambient_decision.py": {
       "check": "e5f9ac6e3e51181e",
-      "_decide": "4ed963e1a1a4c8ac"
+      "_decide": "182b0137f0ccbe4c"
     },
     "atlas/api/round_wake_ups.py": {
-      "start": "f48e3f3107bd9cd7",
-      "_refused": "22bb15e615d81234"
+      "start": "2e14c1387f1f65f8",
+      "_refused": "3cf09c8c5abe39d7"
     },
     "atlas/store/round_wake_ups.py": {
-      "work_on": "1a70efc80fd881ad"
+      "work_on": "3dcf77a690d88647"
     },
     "atlas/store/tasks.py": {
-      "finish": "9db6f3e2f3e250b9",
-      "_ended_failed": "c515011e18f80acb"
+      "finish": "f4c5fc8bf8f28b14",
+      "_ended_failed": "130af61dd1684eb4"
     }
   }
 }

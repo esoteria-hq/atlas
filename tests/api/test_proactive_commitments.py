@@ -1,6 +1,4 @@
-"""Promises on the Rolodex's pages reach proactive Atlas through the public Profile lifecycle:
-each with its source note and quietly, a distinct promise in a shared thread doesn't resume a
-paused outcome, and a promise leaving its page advances the outcome that tracked it."""
+"""Promises on the Rolodex's pages reach proactive Atlas through the public Profile lifecycle."""
 
 import json
 import time
@@ -211,7 +209,6 @@ def test_a_kept_promise_leaving_its_page_advances_its_linked_outcome_without_clo
             )
         )
         fake_openai.reply("The promise is kept; acceptance stays pending, quietly.")
-        # The reading that read the user's "I sent the scope" takes it off Priya's page.
         keep(person("Priya Shah", "priya@acme.com"))
         while len(fake_openai.requests) < 4 or any(
             task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"]

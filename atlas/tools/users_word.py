@@ -1,9 +1,7 @@
-"""`users_word`: the user's own words, quoted exactly from what they said in this chat, Compose
-session or discussion of a card, which a tool takes as the user asking for a change Atlas
-wouldn't make on its own: the Rolodex's page tools, and memory keeping what the user said to forget
-(docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md); and whether a Rolodex note holds
-the words the user wrote in its run's chat (`in_their_chat`), whose words a reading gives as the
-user's word."""
+"""`users_word`: the user's own words, quoted exactly, which a tool takes as the user asking for a
+change Atlas wouldn't make on its own.
+
+See docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md."""
 
 import sqlite3
 
@@ -16,13 +14,10 @@ from atlas.strict_json import quote_in
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext
 
-# What the user wrote themselves and the chat still shows: not what Atlas carried into it, nor
-# compression's summary (the messages it summarized still count), nor a message they edited away.
 _USERS_OWN_WORDS = (
     f"SELECT content FROM messages WHERE session_id = ? AND role = 'user' AND {SHOWN}"
     " AND COALESCE(json_extract(display_metadata, '$.from_atlas'), 0) = 0"
 )
-# The parameter as `UpdateRolodex` offers it: when the model gives it, and what giving it does.
 ROLODEX_PARAMETER: JsonObject = {
     "type": "string",
     "description": (
@@ -51,15 +46,11 @@ def users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:
     if context.task is not None and context.task.toolset == "rolodex_reading":
         return _in_a_note(said, context)
     if context.memory_writes != "full" or not _the_user_speaks_here(context):
-        # Only a run the user's own words began has them: their chat, Compose or discussion of a
-        # card; a run other people's words began may quote the user's chat, but isn't them asking,
-        # a run Atlas started has its brief, and a Subagent its assignment.
         return NotSaid(
             "users_word is only for what the user said in their chat, Compose or discussion of a"
             " card."
         )
     rows = context.database.execute(_USERS_OWN_WORDS, (context.session_id,))
-    # The quote must be enough to show something on its own, never a word or a mark.
     if any(quote_in(said, str(row[0])) for row in rows):
         return said
     return NotSaid(
@@ -69,9 +60,6 @@ def users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:
 
 
 def _in_a_note(said: str, context: ToolContext) -> str | NotSaid:
-    """A reading's `users_word`: the words of a note waiting that holds the user's own word (the
-    memory upkeep's, or one a run of theirs left in words they wrote in its chat), which RULES.md
-    says it applies as theirs; the reading reads no chat of its own."""
     database = context.database
     for note in rolodex_notes.pending(database):
         theirs = note.left_by == "upkeep" or (
@@ -97,8 +85,6 @@ def in_their_chat(database: sqlite3.Connection, note: Note) -> bool:
 
 
 def _users_session(database: sqlite3.Connection, note: Note) -> str | None:
-    """The session the user wrote in: that of the root of the note's run. None when nothing
-    says which it is (no session, or a task on the way to the root is gone)."""
     if note.session_id is None:
         return None
     if note.task_id is None:
@@ -131,8 +117,6 @@ def said_in_full(said: str, context: ToolContext) -> list[str]:
 
 
 def _the_user_speaks_here(context: ToolContext) -> bool:
-    """Whether the run's session is one the user writes in: their chat, Compose, or their
-    discussion of a card or a brief (a job by its trigger, told by its toolset)."""
     if context.trigger in {"chat", "compose"}:
         return True
     task = context.task

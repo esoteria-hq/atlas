@@ -10,8 +10,10 @@ from atlas.api.contracts.compose import AskedQuestion
 from atlas.api.contracts.computer import HumanControlRequest
 from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.request_keys import Keyed
+from atlas.work_areas import WorkArea
 
 type TaskState = Literal["ready", "running", "waiting", "completed", "failed", "stopped"]
+type TaskStepStatus = Literal["started", "completed", "uncertain"]
 
 
 class TaskStepView(BaseModel):
@@ -22,15 +24,18 @@ class TaskStepView(BaseModel):
     # once it ran ("Checked your calendar"); `atlas.tools.step_words`.
     doing: str
     did: str
-    status: Literal["started", "completed", "uncertain"]
+    status: TaskStepStatus
     summary: str
+
+
+type TaskTodoStatus = Literal["pending", "in_progress", "blocked", "completed", "cancelled"]
 
 
 class TaskTodoItemView(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     id: str
     text: str
-    status: Literal["pending", "in_progress", "blocked", "completed", "cancelled"]
+    status: TaskTodoStatus
     note: str = ""
 
 
@@ -62,6 +67,8 @@ class TaskView(BaseModel):
     steps: list[TaskStepView] = Field(default_factory=list[TaskStepView])
     id: str
     session_id: str
+    # The work area of the chat it works in, a Subagent's its chat's; null for none.
+    area: WorkArea | None = None
     instruction: str
     parent_id: str | None
     # A Subagent's type and the short title its parent gave it; a root task has neither.
@@ -109,7 +116,7 @@ class SessionMarksParams(BaseModel):
 
 
 # "working": the session's latest task is going or waiting on its subagents, a command or room to
-# run. "needs_you": it waits on the rep's answer, sign-in, allowance, a check-in or check of an
+# run. "needs_you": it waits on the user's answer, sign-in, allowance, a check-in or check of an
 # uncertain step.
 type SessionMark = Literal["working", "needs_you"]
 
@@ -135,11 +142,14 @@ class TaskContinueResult(BaseModel):
     accepted: bool
 
 
+type TaskResolveOutcome = Literal["completed", "failed"]
+
+
 class TaskResolveParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     task_id: str
     call_id: str
-    outcome: Literal["completed", "failed"]
+    outcome: TaskResolveOutcome
     receipt: str = Field(min_length=1, max_length=4000)
 
 
@@ -197,7 +207,8 @@ class TaskQuestionsResult(BaseModel):
     question_id: str | None = None
     questions: list[AskedQuestion]
     # What happened, in Atlas's words, shown above the questions on an Atlas card: what changed and
-    # what is already prepared; '' for none, and always in a chat or the rep's discussion of a card.
+    # what is already prepared; '' for none, and always in a chat or the user's discussion of a
+    # card.
     happened: str = ""
-    # A chat's question the rep set aside with Not now: when it comes back (8am in their zone).
+    # A chat's question the user set aside with Not now: when it comes back (8am in their zone).
     set_aside_until: float | None = None

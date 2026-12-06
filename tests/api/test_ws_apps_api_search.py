@@ -1,8 +1,5 @@
-"""SearchAppActions, the shared search over what the rep's connected apps of the apps table can do:
-an MCP app's actions are its server's tool list, refreshed hourly or after reconnect, each answered
-with the app, the action, the vendor's words about it cut short, its input schema and how it
-runs; one search covers every connected app unless it names one; the app's rules decide what is
-offered at all."""
+"""SearchAppActions, the shared search over what the user's connected apps of the apps table can
+do."""
 
 import json
 from datetime import timedelta
@@ -26,8 +23,6 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
 
 @pytest.fixture
 def hunter(rpc: Rpc, browser: TestClient, fake_hunter: FakeMcpVendor) -> FakeMcpVendor:
-    """Priya's Hunter, connected, its server listing some of Hunter's tools; its requests start
-    empty after."""
     serve_hunter_tools(fake_hunter)
     connect_app(rpc, browser, fake_hunter, PRIYA)
     fake_hunter.requests.clear()
@@ -166,7 +161,6 @@ def test_with_nothing_connected_the_search_names_the_apps_the_rep_could_connect(
 
     assert result["actions"] == []
     could = {app["app"]: app for app in result["could_connect"]}
-    # Attio's tile says it reads the emails on the rep's records, TheirStack's the companies.
     assert list(could) == [
         "attio",
         "hunter",
@@ -231,7 +225,6 @@ def test_a_long_tool_list_is_read_page_by_page_and_the_vendors_long_words_are_cu
     assert about.startswith("Get one lead of your Hunter account by its id. It says a lot.")
     assert len(about) == 300
     assert about.endswith("…")
-    # Twelve tools, three a page.
     assert [r.body["params"].get("cursor") for r in hunter.list_requests] == [
         None,
         "page-2",

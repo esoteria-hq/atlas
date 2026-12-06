@@ -1,5 +1,5 @@
-// The follow-up emails a routine drafted, waiting as one card group, and Needs you opened on
-// them: shared by the card group tests.
+// The follow-up emails a routine drafted, waiting as one card group, shared by the card group
+// tests.
 import { screen } from "@testing-library/react";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -42,6 +42,8 @@ export const followUp = (id: string, to: string, minutesAgo: number): ApprovalCa
   click_only: false,
   yes_word: "Send",
   group: "routine-run-1|email.send|google-1",
+  place: "approvals",
+  category: "answer",
 });
 
 export const FOLLOW_UPS = [

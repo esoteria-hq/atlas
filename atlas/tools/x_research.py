@@ -121,7 +121,7 @@ def add_tools(provider: str, label: str, names: dict[str, str]) -> None:
 
 
 def moment(args: JsonObject, name: str) -> datetime | None:
-    """A day or a time the rep gave, in the rep's zone unless it names its own."""
+    """A day or a time the user gave, in the user's zone unless it names its own."""
     value = text(args, name)
     if not value:
         return None
@@ -134,7 +134,6 @@ def moment(args: JsonObject, name: str) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=config.rep_timezone() or UTC)
 
 
-# How each provider is named in its tools' descriptions, and how far back each searches.
 _THROUGH = {
     "x_official": "through the user's X API connection",
     "xquik": "through the user's Xquik connection, a third-party X reader",
@@ -150,7 +149,6 @@ _ARCHIVE = {
     "where the user's X plan allows it; default false.",
     "xquik": "Optional. Leave it out: Xquik has no full archive, so true is refused.",
 }
-# Each operation's job, when to use another tool instead, and what it returns, in the one format.
 _JOB = {
     "search": "Search public X posts {through}: one page of matching posts.",
     "read": "Read one public X post by its exact id, or with kind user one public X account's "
@@ -263,22 +261,18 @@ def register_operation(
     )
 
 
-# Each provider's tools by operation: X's official API, and Xquik, named so the two stay apart.
-# What the step line says of each operation, whichever provider serves it.
 _WORDS: dict[str, Words] = {
     "search": ("search", "X"),
     "read": ("read", "a post on X"),
     "timeline": ("read", "posts on X"),
     "thread": ("read", "a thread on X"),
 }
-# Each operation's row on the connection's Connectors page, whichever provider serves it.
 _ROWS: dict[str, Row] = {
     "search": ("Search posts", "reads"),
     "read": ("Read posts", "reads"),
     "timeline": ("Read timelines", "reads"),
     "thread": ("Read threads", "reads"),
 }
-# A search is a web search on the Status line; the rest are reading, the research namespace's.
 _STATUS: dict[str, StatusKind] = {"search": "searching_web"}
 
 _NAMES = {

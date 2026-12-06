@@ -26,14 +26,12 @@ const researched = (category: "grow" | "save"): FinancialView => ({
   error: null,
 });
 
-/** Each kind of money a card may have: a Grow figure, a Save figure, or none (an Answer). */
 const MONEY: Record<ProductivityCategory, { financial: FinancialView | null; said: string }> = {
   grow: { financial: researched("grow"), said: "$14,000 Grow" },
   save: { financial: researched("save"), said: "$14,000 Save" },
   answer: { financial: null, said: "Answer" },
 };
 
-/** Each state, its word, and whether its pill says money after it. */
 const STATES: Record<CardStateTone, { word: string; money: boolean }> = {
   working: { word: "Sending…", money: false },
   success: { word: "Sent", money: true },

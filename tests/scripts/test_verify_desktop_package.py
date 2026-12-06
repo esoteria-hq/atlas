@@ -1,5 +1,5 @@
-"""The release's check of a packaged Atlas: the version and commit it runs, its coding skills, and
-its native helper wherever Atlas has one (Linux has none yet, desktop/native/contract.md)."""
+"""The release's check of a packaged Atlas: the version and commit it runs, its coding skills,
+and its native helper wherever Atlas has one."""
 
 import importlib.util
 import json
@@ -19,7 +19,6 @@ COMMIT = "c" * 40
 
 
 def packaged(tmp_path: Path, **report: object) -> Path:
-    """A stand-in packaged app: run with --atlas-package-smoke <file>, it writes `report` there."""
     running = {
         "version": "0.5.0",
         "identityVersion": "0.5.0",

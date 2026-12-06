@@ -13,11 +13,6 @@ def verify_credentials(
     as_user: Callable[..., subprocess.CompletedProcess[str]],
     key: str,
 ) -> None:
-    """Ordinary work stays readable; absolute, relative and symlink private reads of Chrome's
-    profile fail. No command, naming its task folder or not, sees the saved sign-ins or the
-    password managers' state. A
-    CLI login one task's command makes is there for another task's command that asks for the
-    logins, never for one that doesn't, and Chrome's user can't read it."""
     _verify_private(ask, as_user, key, "browser-profile")
     _verify_login_stores(ask, as_user, key)
     _verify_cli_logins(ask, as_user, key)
@@ -30,9 +25,6 @@ def _verify_any_cli_logins(
     as_user: Callable[..., subprocess.CompletedProcess[str]],
     key: str,
 ) -> None:
-    """Any CLI keeps its sign-in: what one task's command writes in the
-    home folder's `.aws` or `.config` is there for another task, kept in the logins folder alone
-    (the home folder holds only the empty folder bound over), never readable by Chrome's user."""
     secret = "conformance-any-cli-login"
 
     def run(task_id: str, command: str) -> dict[str, Any]:
@@ -67,8 +59,8 @@ def _verify_any_cli_logins(
 
 
 def _verify_command_secrets(ask: Callable[..., tuple[int, dict[str, Any]]], key: str) -> None:
-    """A sandboxed command gets the secrets its request carries, and a later one carrying none
-    sees none (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
+    """A command gets only the secrets its request carries
+    (docs/adr/2026-11-02-the-cloud-computers-commands-get-the-users-secrets.md)."""
     asker = {"session_id": "conformance-secrets", "task_id": "conformance-secrets"}
     body = {**asker, "trigger": "chat", "folder": "~", "timeout": 30}
     command = 'printf "%s|%s" "${CONFORMANCE_TOKEN:-none}" "${ATLAS_SECRET_NAMES:-}"'
@@ -114,7 +106,6 @@ def _verify_cli_logins(
 
     logins = Path("/data/cli-logins")
     assert logins.stat().st_mode & 0o777 == 0o700, oct(logins.stat().st_mode)
-    # Settings no variable overrides: the logins fix the programs (an editor among them) by one.
     for tool, config, setting, value, unset in (
         ("gh", "gh/config.yml", "git_protocol", "ssh", "https"),
         ("glab", "glab-cli/config.yml", "-g remote_alias", "conformance-remote", "''"),

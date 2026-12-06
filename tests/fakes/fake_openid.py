@@ -1,7 +1,7 @@
 """Google and Microsoft as an OpenID Connect sign-in sees them, signing real ID tokens.
 
 `FakeIssuers.transport` answers discovery, the key set and the token endpoint for both, as an
-`httpx` transport the gateway's sign-in is given. `authorize(url)` plays the rep at the provider:
+`httpx` transport the gateway's sign-in is given. `authorize(url)` plays the user at the provider:
 it reads the state, nonce and PKCE challenge the gateway sent and returns the code the browser
 brings back; `who` says whose ID token that code gets (`google(...)`, `microsoft(...)`, or any
 claims). The token endpoint checks the code's PKCE verifier and client secret as the real ones do.

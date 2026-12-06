@@ -29,7 +29,7 @@ The REST API is at the instance, under `/services/data/v67.0/`: `query` and `que
 code, as an org whose plan has no API access answers; `fake.fail(object, status)` answers every
 query of `object` with `status`.
 
-A change the rep approved: `PATCH .../sobjects/<object>/<id>` updates a record's fields (204) and
+A change the user approved: `PATCH .../sobjects/<object>/<id>` updates a record's fields (204) and
 `POST .../sobjects/<object>` makes one (a Note), as the token's user; `fake.writes` are those
 requests, in order, and `fake.refuse_changes(code, message)` refuses every one with that error.
 Each user (`fake.user(...)`) is a User record too, so a query can ask a record's `Owner.Name`, and
@@ -113,9 +113,8 @@ class FakeSalesforce(httpx.AsyncBaseTransport):
         self.requests: list[Recorded] = []
         # How long an access token keeps working (the org's session timeout).
         self.session = timedelta(hours=2)
-        # Salesforce's batches are 2,000 at most and as few as 200, whatever a query's LIMIT: "no
-        # guarantee that the requested batch size is the actual batch size" (REST API Developer
-        # Guide, headers_queryoptions.htm).
+        # Salesforce's batches are 2,000 at most and as few as 200, whatever a query's LIMIT
+        # (REST API Developer Guide).
         self.batch_size = 200
         self.allowance = 100_000
         self._clock = clock
@@ -158,7 +157,7 @@ class FakeSalesforce(httpx.AsyncBaseTransport):
         ]
 
     def accept_code(self, code: str, user: SalesforceUser, *, challenge: str | None = None) -> None:
-        """The login page hands the rep's browser `code` for `user` allowing Atlas, for the
+        """The login page hands the user's browser `code` for `user` allowing Atlas, for the
         sign-in whose PKCE challenge was `challenge`."""
         self.user(user)
         with self._lock:
@@ -306,7 +305,6 @@ class FakeSalesforce(httpx.AsyncBaseTransport):
         )
 
     def _version_data(self, id: str, headers: dict[str, str]) -> httpx.Response:
-        """A file's version's body, as its bytes."""
         if "ContentVersion" in self._failures:
             status = self._failures["ContentVersion"]
             return httpx.Response(
@@ -323,7 +321,6 @@ class FakeSalesforce(httpx.AsyncBaseTransport):
         )
 
     def _page(self, endpoint: str, rows: list[Json], offset: int, results: str = "") -> Json:
-        """One batch of a query's records from `offset`, with the next batch's address."""
         batch = rows[offset : offset + self.batch_size]
         answer: Json = {"totalSize": len(rows), "done": True, "records": batch}
         if offset + self.batch_size < len(rows):
@@ -360,7 +357,6 @@ class FakeSalesforce(httpx.AsyncBaseTransport):
             return httpx.Response(200, json=self._issue(grant))
 
     def _issue(self, grant: _Grant) -> Json:
-        """A new access token (and refresh token) for `grant`. Called under the lock."""
         self._serial += 1
         access = f"{self.org_info.id}!salesforce-access-{self._serial}"
         refresh = f"salesforce-refresh-{self._serial}"

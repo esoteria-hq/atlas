@@ -1,7 +1,6 @@
-"""A follow-up to a Word or PowerPoint file in OneDrive that can't be kept, or whose checks failed,
-leaves the file as it was and says so; one to a file the user restored isn't shown as removed; and a
-follow-up looks the file up once (.scratch/drive-files/issues/11-follow-ups-to-word-and-powerpoint-
-in-onedrive.md)."""
+"""A follow-up to a Word or PowerPoint file in OneDrive that can't be kept, or whose checks
+failed, leaves the file as it was and says so; one to a file the user restored isn't shown as
+removed; and a follow-up looks the file up once."""
 
 from typing import NoReturn
 

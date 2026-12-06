@@ -1,7 +1,4 @@
-"""Each kind of approval card's own part on the wire (`ApprovalCard`'s email, calendar change,
-request, Slack message, CRM change, note, text, spend, app action, campaign, launch, website
-send, money app change, purchase, rule change and charge), built from the card's stored payload;
-`kind_views` gives each kind its own, and `card_views` puts them on the card."""
+"""Each kind of approval card's own part on the wire, built from the card's stored payload."""
 
 import json
 from dataclasses import asdict
@@ -71,7 +68,6 @@ from atlas.tools import action_cards
 
 
 def _card_files(entries: list[dict[str, Any]]) -> list[CardFile]:
-    """Each file a card sends, as file sources pinned it, with its size when known."""
     return [
         CardFile(
             name=str(entry["name"]),
@@ -136,8 +132,6 @@ def calendar_change(card: Card) -> CalendarChange:
 
 
 def _day_around(payload: JsonObject) -> list[CalendarDayEvent]:
-    """The user's other events on the day a calendar card's meeting starts, as Atlas read them
-    when it made the card; none once an edit moved its start to another day."""
     day = payload.get("day")
     if not isinstance(day, dict) or not payload.get("start"):
         return []
@@ -172,7 +166,6 @@ def browser_send(card: Card) -> BrowserSend:
     payload = card.payload
     return BrowserSend(
         url=str(payload["url"]),
-        # A card made before sites were named shows its host.
         site=str(payload.get("site") or site_sends.site_name("", str(payload["url"]))),
         title=str(payload["title"]),
         button=str(payload["button"]),
@@ -198,10 +191,6 @@ def rule_change(payload: JsonObject) -> RuleChange:
 
 
 def _runs_on(payload: JsonObject, *, besides: str | None = None) -> list[ActionArgument]:
-    """Each argument an app action is called with, labelled by its name in words ("Full name",
-    never `full_name`), an id as the name the work read it by: words as given, anything else as
-    JSON. An id argument holding `besides` (the campaign a launch's own line names) is that
-    line's."""
     names = cast(dict[str, str], payload.get("names") or {})
     shown: list[ActionArgument] = []
     for name, value in dict(payload["arguments"]).items():
@@ -335,7 +324,6 @@ def crm_change(payload: JsonObject) -> CrmChange:
     return CrmChange(
         crm=str(payload["crm"]),
         kind=payload["subject"],
-        # The record by its name ("deal Acme pilot"), its id only when it has none.
         record=f"{payload['word']} {payload.get('name') or payload['crm_id']}",
         name=str(payload["name"]),
         changes=[

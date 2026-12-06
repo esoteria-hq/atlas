@@ -52,7 +52,7 @@ from atlas.harness import (
     subscription_choice,
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
-from atlas.harness.model_tries import ModelUnfit, ModelUnreached
+from atlas.harness.model_tries import ModelCantRun, ModelUnfit, ModelUnreached
 from atlas.model_providers import (
     PROVIDERS,
     AddressRefused,
@@ -61,7 +61,7 @@ from atlas.model_providers import (
     provider,
     server_address,
 )
-from atlas.store import model_holds, model_keys
+from atlas.store import model_holds, model_keys, tried_models
 from atlas.store.model_keys import KeyRefused
 from atlas.store.vault import VaultUnavailable
 
@@ -99,7 +99,8 @@ async def models(connection: RpcConnection, params: ModelKeyModelsParams) -> Mod
             address = server_address(params.address or "")
         except AddressRefused:
             return _list_view(model_lists.suggested(chosen))
-    return _list_view(await model_lists.offered(chosen, key, address))
+    tried = tried_models.outcomes(connection.database, chosen.name)
+    return _list_view(await model_lists.offered(chosen, key, address, tried))
 
 
 def _list_view(offered: model_lists.ModelList) -> ModelListView:
@@ -139,7 +140,7 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
         )
     else:
         await _checked_key(chosen, key)
-        await _tried(chosen, model, key)
+        await _tried(connection, chosen, model, key)
     try:
         model_keys.save(
             connection.database,
@@ -158,7 +159,6 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
 
 
 async def _checked_key(chosen: Provider, key: SecretStr) -> None:
-    """Raises RpcError, in the user's words, unless the provider takes `key`."""
     match await own_model.check_key(chosen, key):
         case "refused":
             raise RpcError(
@@ -175,19 +175,23 @@ async def _checked_key(chosen: Provider, key: SecretStr) -> None:
             pass
 
 
-async def _tried(chosen: Provider, model: str, key: SecretStr) -> None:
-    """Raises RpcError, in the user's words, unless `model` takes a small call with a tool."""
+async def _tried(connection: RpcConnection, chosen: Provider, model: str, key: SecretStr) -> None:
+    """Raises RpcError, in the user's words, unless `model` takes a small call with a tool. What
+    the try found of the model itself is kept for the list (`tried_models`)."""
+    now = connection.accounts.clock().timestamp()
     try:
         await model_tries.try_model(chosen, model, key)
+    except ModelCantRun as error:
+        tried_models.remember(connection.database, chosen.name, model, runs=False, now=now)
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except ModelUnfit as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except ModelUnreached as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from None
+    tried_models.remember(connection.database, chosen.name, model, runs=True, now=now)
 
 
 async def _checked_server(typed: str, model: str, key: SecretStr) -> ServerModel:
-    """The user's own model server at `typed`, checked (`model_server.check`). Raises RpcError,
-    in the user's words: the address or what the server offers refused, or it can't be reached."""
     try:
         return await model_server.check(server_address(typed), model, key)
     except (AddressRefused, ServerUnfit) as error:
@@ -215,8 +219,6 @@ async def use_subscription(
 async def _use_claude(
     connection: RpcConnection, params: ModelKeyUseSubscriptionParams
 ) -> ModelKeyView:
-    """Check the user's own Claude Code is signed in to a Claude plan, on the token pasted now,
-    else the one pasted before, else its own sign-in, then run their chats on it."""
     database = connection.database
     try:
         token = model_keys.checked_token(params.token) if params.token else None
@@ -242,8 +244,6 @@ async def _use_claude(
 async def _use_chatgpt(
     connection: RpcConnection, params: ModelKeyUseSubscriptionParams
 ) -> ModelKeyView:
-    """Check the user's own Codex is signed in with ChatGPT, then run their chats on it, keeping
-    the version of Codex it found. Codex takes no pasted token."""
     if params.token is not None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Only a Claude subscription takes a token.")
     checked = await codex_subscription.check()
@@ -265,9 +265,6 @@ async def _use_chatgpt(
 
 
 def _works(connection: RpcConnection) -> None:
-    """The model the user just chose answered its check: the problem the health line says is
-    over and held work goes on now, not at the model's next try (`model_holds.works`). Work it
-    still can't do (a picture on a subscription with no key) meets the problem again."""
     model_holds.works(connection.database, now=connection.accounts.clock().timestamp())
 
 
@@ -338,8 +335,6 @@ _ON: dict[SubscriptionName, ModelUse] = {
 
 
 def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
-    """The subscription the chats run on: config.yaml's, which Settings can't undo, else the one
-    chosen there; None on a key."""
     on, in_config = subscription_choice.chosen(database), subscription_choice.in_config()
     if on is None:
         return None

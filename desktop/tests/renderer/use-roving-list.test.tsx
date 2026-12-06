@@ -1,6 +1,4 @@
-// The keyboard model of REDESIGN-R5 3.3 on a list (components/use-roving-list.ts): from rest
-// ArrowDown enters the list (at the lit card when it is a stop), a grid walks by tile and by line,
-// and Escape on a row lets go of it.
+// The keyboard model on a list (components/use-roving-list.ts).
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,15 +6,25 @@ import {
   useFromRest,
   useRovingList,
 } from "../../src/renderer/components/use-roving-list";
+import { WORK_LIT } from "../../src/renderer/components/lit-card";
 import { SearchField } from "../../src/renderer/components/ui/search-field";
 
-function Rows({ lit, columns = false }: { lit?: string; columns?: boolean }) {
+function Rows({
+  lit,
+  columns = false,
+  work = false,
+}: {
+  lit?: string;
+  columns?: boolean;
+  /** The lit card is a Work page's: marked, with no dot light. */
+  work?: boolean;
+}) {
   const walk = useRovingList<HTMLDivElement>({ fromRest: true, columns });
   return (
     <div ref={walk.ref} onKeyDown={walk.onKeyDown} onFocus={walk.onFocus}>
       {["One", "Two", "Three", "Four"].map((name) =>
         name === lit ? (
-          <div key={name} className="dotlight">
+          <div key={name} {...(work ? WORK_LIT : { className: "dotlight" })}>
             <section {...ROVING_ROW} aria-label={name} />
           </div>
         ) : (
@@ -48,6 +56,13 @@ describe("from rest", () => {
     expect(focused()).toBe(screen.getByRole("region", { name: "Three" }));
   });
 
+  it("enters at a Work page's lit card, found by Work's marker with no dot light", () => {
+    render(<Rows lit="Three" work />);
+    expect(document.querySelector(".dotlight")).toBeNull();
+    press("ArrowDown");
+    expect(focused()).toBe(screen.getByRole("region", { name: "Three" }));
+  });
+
   it("takes nothing while a dialog holds the window", () => {
     render(
       <>
@@ -75,7 +90,6 @@ describe("from rest", () => {
 describe("a grid", () => {
   it("goes tile to tile across and to the nearest tile on the next line down", () => {
     render(<Rows columns />);
-    // Two tiles a line: One Two / Three Four.
     const boxes: Record<string, [number, number]> = {
       One: [0, 0],
       Two: [0, 200],
@@ -114,8 +128,6 @@ function LateRows({ ready }: { ready: boolean }) {
 }
 
 describe("the one Tab stop", () => {
-  // Live 2026-11-10 What Atlas did's first rows were disabled until their links were read, so
-  // the list's Tab stop stuck on its last row and Tab entered the list at its foot.
   it("is the first row once it can take focus, until the user has been in the list", async () => {
     const { rerender } = render(<LateRows ready={false} />);
     expect(screen.getByRole("button", { name: "Behind" })).toHaveAttribute("tabindex", "0");
@@ -178,8 +190,6 @@ describe("useFromRest (R54)", () => {
   });
 });
 
-// R195 (RULINGS-B1): from rest the first ArrowDown lands on the row where the arrows last were,
-// never on the row after it, and on the first row when there is none.
 describe("from rest, after the arrows were in the list (R195)", () => {
   it("arrows to the third row, focus dropped, ArrowDown: the third row", () => {
     render(<Rows />);
@@ -198,8 +208,6 @@ describe("from rest, after the arrows were in the list (R195)", () => {
   });
 });
 
-/** A list with a row, then an element that is not a row and holds three rows (a gallery's list,
- * focus resting on it after a pointer press), then a row after. */
 function RowsAroundAHolder() {
   const walk = useRovingList<HTMLDivElement>();
   return (
@@ -229,9 +237,6 @@ function RowsAroundAHolder() {
   );
 }
 
-// A walking key pressed on an element that holds rows is that element's own and lands inside it:
-// Home on its first row, End on its last, an arrow on the list's stop when the stop is one of
-// them, else on the first of them; the key's default prevented.
 describe("a walking key on an element holding rows inside the list", () => {
   const button = (name: string) => screen.getByRole("button", { name });
   const holder = () => screen.getByRole("list", { name: "Holder" });

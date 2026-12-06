@@ -25,8 +25,7 @@ class Efforts:
     # Side calls outside a run: offer replies, page suggestions, write-up parts.
     rolodex: Effort
     vision: Effort
-    # Short readings of the rep's words: a routine sentence, a Compose app act, a draft revision,
-    # a request's scope.
+    # Short readings of the user's words: a routine sentence, a Compose app act, a draft revision.
     reading: Effort = "low"
 
 

@@ -1,9 +1,6 @@
 """Instantly for chat and Compose, reads only: `ListInstantlyCampaigns` (the workspace's campaigns
 with their numbers, or one campaign's sequence, sending accounts and schedule) and
-`ListInstantlyReplies` (the replies leads sent, newest first, as plain text). Each reads one
-workspace: the one named, else the rep's only one. `workspace` is also how the campaign path's
-Instantly tools find theirs, and only an operation of a campaign Atlas runs from Atlas mailboxes
-reaches the rep's Atlas-supplied workspace."""
+`ListInstantlyReplies` (the replies leads sent, newest first, as plain text)."""
 
 import json
 import re
@@ -29,10 +26,8 @@ from atlas.tools.wording import counted
 NOT_ANSWERING = "Instantly didn't answer. Try again in a moment."
 _DEFAULT_CAMPAIGNS, _MOST_CAMPAIGNS = 25, 100
 _DEFAULT_REPLIES, _MOST_REPLIES = 20, 50
-# One email's words as sent to the model, and a page of replies' words; the rest is cut.
 _TEXT_CHARS = 4_000
 _REPLIES_CHARS = 32_000
-# Instantly's ids are UUIDs.
 _ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 
 
@@ -90,8 +85,8 @@ async def _one(reach: Reach, named: str) -> JsonObject:
 
 
 async def campaign_named(reach: Reach, named: str) -> str:
-    """The id of the campaign `named` (its id, or words in its name: an exact name first).
-    Raises Unclear when none or several match, ProviderError, httpx errors."""
+    """The id of the campaign `named` (its id, or words in its name: an exact name first). Raises
+    Unclear when none or several match, ProviderError, httpx errors."""
     if _ID.match(named):
         return named
     found = await instantly_reads.named_like(reach, named)
@@ -146,10 +141,10 @@ async def instantly_replies(args: JsonObject, context: ToolContext) -> str:
 
 
 def workspace(context: ToolContext, name: str | None) -> Reach:
-    """The rep's Instantly workspace named `name`, else their only one; for an operation of a
-    campaign Atlas runs from its quote's Atlas mailboxes, naming the workspace they were bought
-    in, the rep's Atlas-supplied workspace (`stackless_campaigns.atlas_run`). Raises
-    NotConnected, naming the workspaces when there are several and none was named."""
+    """The user's Instantly workspace named `name`, else their only one; for an operation of a
+    campaign Atlas runs from its quote's Atlas mailboxes, naming the workspace they were bought in,
+    the user's Atlas-supplied workspace (`stackless_campaigns.atlas_run`). Raises NotConnected,
+    naming the workspaces when there are several and none was named."""
     run = stackless_campaigns.atlas_run(context.database, context.tool_call_id)
     if run is not None and name == run[1].connection_id:
         return atlas_workspace(context, run[1])
@@ -169,20 +164,17 @@ def workspace(context: ToolContext, name: str | None) -> Reach:
 
 
 async def _found_workspace(args: JsonObject, context: ToolContext) -> Found[None]:
-    """The workspace the call names, else the user's only one (`workspace`)."""
     return Found([workspace(context, text(args, "workspace"))], None)
 
 
-# The workspace an Instantly call works in, found once: its level applies there, and the call
-# goes there.
 CHOSEN_WORKSPACE = Target(
     _found_workspace, lambda error: str(error) if isinstance(error, NotConnected) else None
 )
 
 
 async def chosen_workspace(args: JsonObject, context: ToolContext) -> Reach:
-    """The workspace the call works in (`CHOSEN_WORKSPACE`), as the permission gate found it.
-    Raises NotConnected."""
+    """The workspace the call works in (`CHOSEN_WORKSPACE`), as the permission gate found it. Raises
+    NotConnected."""
     found = await CHOSEN_WORKSPACE.of(args, context)
     if found is None:
         raise NotConnected(nothing_does("instantly"))

@@ -80,8 +80,6 @@ def test_one_deal_counted_twice_in_play_is_noise() -> None:
 
 
 def test_a_slack_drafts_words_count_with_the_cards_own() -> None:
-    # Live 2026-11-19 (run 2026-11-19-08-25-42-16168): the Slack reply said "import", but only an
-    # email's body was read, so the scenario missed it.
     slack = {
         "status": "pending",
         "execution_id": "w1",

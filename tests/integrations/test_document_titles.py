@@ -1,6 +1,5 @@
 """A PDF or Word file shows one title: `title` at the top, unless its content opens with a
-level-1 heading, which then stands as the title on the page while the file keeps `title` as its
-own (Phase B 2026-11-03: a triage PDF opened with two stacked titles)."""
+level-1 heading."""
 
 import io
 

@@ -1,7 +1,4 @@
-// The user's invite link as the gateway answers it (window.atlas.account.invite; atlas/api/
-// contracts/invite.py): the link, its places left and who joined through it, read when Settings'
-// Invite is looked at and again every minute while it is, so a guest who joins at the party
-// shows. Null where no gateway answers (development) or the server has no invites.
+// The user's invite link as the gateway answers it; null with no gateway or no invites.
 import { useQuery } from "@tanstack/react-query";
 import type { InviteView } from "../../contract/generated";
 

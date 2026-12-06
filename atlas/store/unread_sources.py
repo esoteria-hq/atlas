@@ -1,11 +1,5 @@
-"""The readers Atlas hasn't read successfully for an hour (`api.quiet_sources`), one row each in
-`source_positions` under `unread:<reader key>`, kept from the moment the episode began until a
-read succeeds: its marker is the product's name as `source.list` shows it, and its
-`last_observed_at` when the episode began. A product of an account is unread while any of its
-readers is (an account may have many calendars): its ERROR is logged once as that begins, the
-server's alarm counts each account's unread products (`proactive.run_metrics`), and the product's
-health reads Interrupted, which makes its connection's Stuck card (`api.stuck_connections`). A
-reader Atlas isn't meant to read any more has no row (`api.quiet_sources`)."""
+"""The readers Atlas hasn't read successfully for an hour, one row each in `source_positions`
+under `unread:<reader key>`."""
 
 import sqlite3
 
@@ -42,7 +36,6 @@ def ended(database: sqlite3.Connection, connection_id: str, key: str) -> None:
 
 
 def keys(database: sqlite3.Connection, connection_id: str) -> list[str]:
-    """The keys of the connection's readers that are unread."""
     return [
         str(row[0]).removeprefix(_PREFIX)
         for row in database.execute(
@@ -54,8 +47,7 @@ def keys(database: sqlite3.Connection, connection_id: str) -> list[str]:
 
 
 def forget(database: sqlite3.Connection, connection_id: str | None = None) -> None:
-    """No reader of the connection, or of any connection, is unread: Atlas isn't meant to read
-    them now (`api.quiet_sources.not_reading`)."""
+    """No reader of the connection, or of any connection, is unread."""
     with transaction(database):
         database.execute(
             "DELETE FROM source_positions WHERE substr(product,1,length(?))=? "
@@ -65,7 +57,6 @@ def forget(database: sqlite3.Connection, connection_id: str | None = None) -> No
 
 
 def products(database: sqlite3.Connection, connection_id: str) -> set[str]:
-    """The products of the connection with a reader unread."""
     return {
         row[0]
         for row in database.execute(

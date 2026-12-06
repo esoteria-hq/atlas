@@ -1,12 +1,4 @@
-// The Screen: the rep's cloud computer live, while Atlas works in it. It asks the engine for a
-// passive ticket (`screen.open`, never waking the machine), draws the stream, and on a dropped stream asks for a fresh ticket and
-// draws again. In the side pane it keeps a compact display above blank space without repeating tool steps
-// (`ScreenBody`); pages with no side pane (a meeting, a routine's result) show it with its own keys
-// (`ScreenPane`). Both say which route its browser reaches sites by. Take over gives the user the
-// mouse and keyboard; Hand back gives them back. With a self-hosted Atlas browsing in its own
-// Chrome on the user's computer there is no screen to draw: the Screen asks for no ticket, names
-// the page and says the browser runs hidden, and Take over shows that Chrome as a window of its own
-// (`placeWords`).
+// The Screen: the user's cloud computer live, while Atlas works in it.
 import { useStore } from "@nanostores/react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { EngineClient } from "../../api";
@@ -26,7 +18,6 @@ import {
   screenTrouble,
 } from "./screen-words";
 
-/** A recording the user starts with Teach a task gives them the cloud computer's mouse and keys. */
 function useTeachingStarted(screen: Screen): () => void {
   const sessionId = useStore(screen.$screen).sessionId;
   return () => {
@@ -37,8 +28,6 @@ function useTeachingStarted(screen: Screen): () => void {
   };
 }
 
-/** Teach a task records the cloud computer's screen: Atlas's Chrome has none, so it isn't offered
- * there. */
 export function ScreenTeaching({ engine, screen }: { engine: EngineClient; screen: Screen }) {
   const state = useStore(screen.$screen);
   const sessionId = state.sessionId;
@@ -48,10 +37,6 @@ export function ScreenTeaching({ engine, screen }: { engine: EngineClient; scree
   ) : null;
 }
 
-/** Draws the followed session's cloud computer into `target` while `active`. `trouble` is what
- * stops the Screen working (`screenTrouble`); `pasteNote` says the user's last paste was too long
- * to type in full, until a paste fits, control changes hands or trouble appears, so a stale note
- * never stands in for a real problem or comes back after one. */
 function useScreenDrawing(
   engine: EngineClient,
   screen: Screen,
@@ -68,7 +53,6 @@ function useScreenDrawing(
     shared: true,
     onView,
   });
-  // Control changing hands (a hand back, a fresh Take over) drops what the last paste said.
   const [pastedUnder, setPastedUnder] = useState(state.holder);
   if (pastedUnder !== state.holder) {
     setPastedUnder(state.holder);
@@ -81,7 +65,6 @@ function useScreenDrawing(
   return { trouble, pasteNote: trouble ? null : pasteNote };
 }
 
-/** The compact Screen keeps its 16:10 shape; Expand fits the display to the available space. */
 export function ScreenBody({
   engine,
   screen,
@@ -145,8 +128,6 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   const status = draws
     ? (trouble ?? pasteNote ?? state.text)
     : hiddenLine(state.holder, words, trouble);
-  // Taking over while a task waits on a sign-in here makes Hand back carry it on, as "Sign in for
-  // task" does.
   const tasks = useTasks({ sessionId: state.sessionId }).data?.tasks ?? [];
   const waiting = tasks.some(
     (t) =>
@@ -156,8 +137,6 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   const route = routeWords(state);
 
   if (!state.showing) {
-    // Hidden, it still says what the rep would wait on: the cloud computer starting, a turn, or
-    // why it can't wake.
     const note = state.computer !== "ready" ? state.text : null;
     return state.available ? (
       <div className="screen-hidden">
@@ -208,8 +187,6 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
   );
 }
 
-/** What the Screen says of Atlas's Chrome on this computer, which it can't draw: what stops it,
- * else hidden while Atlas holds it, or open in its own window while the user does. */
 function hiddenLine(holder: ScreenState["holder"], words: PlaceWords, trouble: string | null) {
   return trouble ?? (holder === "user" ? words.userHolds : words.atlasHolds);
 }

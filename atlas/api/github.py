@@ -1,4 +1,4 @@
-"""GitHub selection is a rep operation; unavailable repositories never gain local authority."""
+"""GitHub selection is a user operation; unavailable repositories never gain local authority."""
 
 import sqlite3
 from collections.abc import Callable

@@ -1,11 +1,5 @@
-"""The tokens a coding job's model calls carry to the model relay (`atlas.api.model_relay`): minted
-for one job when it starts or is followed up, and live only minutes (`LIFETIME`) unless renewed:
-each time the engine sees the job still working (`coding_jobs.observed`, and the user's Mac on the
-line for a job there) its tokens get another `LIFETIME`, one that lapsed meanwhile included (a Mac
-back from sleep, a cloud computer the engine couldn't read), so the running coding agent's own
-token works again without a new one reaching it; its end, or its task's Stop, revokes them for good.
-Only a token's SHA-256 is kept, beside its job and the task that launched the job, whose spending
-its calls count against."""
+"""The tokens a coding job's model calls carry to the model relay: minted for one job when it
+starts or is followed up, and live only minutes (`LIFETIME`) unless renewed."""
 
 import secrets
 import sqlite3
@@ -14,19 +8,13 @@ from dataclasses import dataclass
 from atlas.bearer import token_digest
 from atlas.store.db import transaction
 
-# How long a token lives past its minting or last renewal, in seconds. The engine reads a working
-# job every upkeep pass (seconds apart), so this is many missed passes, and an engine restarting
-# for a deploy; a token copied out of the job works no longer than this once it isn't renewed.
 LIFETIME = 15 * 60
 
-# A token's end: `expires_at`, or, for one minted before tokens lapsed, `LIFETIME` after it was.
 _ENDS = f"COALESCE(expires_at, created_at + {LIFETIME})"
 
 
 @dataclass(frozen=True)
 class Holder:
-    """Whose a live token is: its coding job, and the task the job's model calls count under."""
-
     job_id: str
     task_id: str
 
@@ -46,8 +34,8 @@ def mint(database: sqlite3.Connection, *, job_id: str, task_id: str, now: float)
 
 
 def renew(database: sqlite3.Connection, *, job_ids: list[str], now: float) -> None:
-    """Give each token of `job_ids`, the engine having just seen those jobs working, another
-    `LIFETIME` from `now`, one that lapsed included; a revoked one stays ended."""
+    """Give each token of `job_ids` another `LIFETIME` from `now`, one that lapsed included; a
+    revoked one stays ended."""
     with transaction(database):
         database.executemany(
             "UPDATE coding_job_tokens SET expires_at = ? WHERE job_id = ? AND revoked_at IS NULL",
@@ -65,7 +53,6 @@ def revoke(database: sqlite3.Connection, *, job_id: str, now: float) -> None:
 
 
 def revoke_one(database: sqlite3.Connection, token: str, *, now: float) -> None:
-    """End `token` alone (one minted for a follow-up that never reached the job)."""
     with transaction(database):
         database.execute(
             "UPDATE coding_job_tokens SET revoked_at = ? WHERE token_sha256 = ?"

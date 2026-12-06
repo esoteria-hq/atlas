@@ -1,6 +1,4 @@
-// The application menu in the main window (app/shell/use-menu-commands.ts): Back and Forward,
-// Search, the rail's fold, Undo through ⌘Z's stack with the Edit menu told its name, and ⌘. as
-// Escape in a dialog.
+// The application menu in the main window (app/shell/use-menu-commands.ts).
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GoItem } from "../../src/preload/bridge";
@@ -12,7 +10,6 @@ import { openMainWindow } from "./open-main-window";
 
 afterEach(() => clearUndo());
 
-/** main's menu: `send` plays a menu item chosen; `labels` is every Undo/Redo name it was told. */
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
   const labels: [string | null, string | null][] = [];
@@ -58,14 +55,12 @@ describe("the menu's commands", () => {
     expect(page("Home")).toHaveAttribute("aria-current", "page");
     send("forward");
     expect(page("Acme")).toHaveAttribute("aria-current", "page");
-    // Nothing ahead: Forward stays.
     send("forward");
     expect(page("Acme")).toHaveAttribute("aria-current", "page");
   });
 
   it("tells the menu whether Back and Forward have somewhere to go, so they dim when not (R68)", async () => {
     const { user, send, navs } = await openWithAcme();
-    // A fresh window has been nowhere: both dim.
     expect(navs.at(-1)).toEqual([false, false]);
     await user.click(page("Acme"));
     expect(navs.at(-1)).toEqual([true, false]);
@@ -112,8 +107,6 @@ describe("the menu's commands", () => {
     expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument();
   });
 
-  // 10.21 G5, G6 as the steward restated it: the menu's fold makes no shield; the keyboard's place
-  // goes with the fold key when the key held it, whatever folded the rail, and nowhere else.
   const foldKey = () => document.querySelector<HTMLElement>("[data-rail-fold-key]");
   it("folds by the menu with the fold key focused: focus on the key in its new place, both ways, no shield", async () => {
     const { send } = await openWithAcme();
@@ -151,7 +144,6 @@ describe("Undo from the menu", () => {
       toastWithUndo("Deleted Morning brief.", { label: "Delete Morning brief", run: routine }),
     );
     expect(labels.at(-1)).toEqual(["Undo Delete Morning brief", null]);
-    // A plain toast takes the screen; both Undos stay on the stack.
     act(() => toast("Saved."));
 
     send("undo");
@@ -200,7 +192,6 @@ describe("Undo from the menu", () => {
   });
 
   it("without the menu bridge, ⌘Z outside a field undoes", async () => {
-    // A window with no menu bar of ours (the bridge leaves it out), so the page hears ⌘Z itself.
     await openMainWindow({ bridge: { menu: undefined } as never });
     const run = vi.fn();
     act(() => toastWithUndo("Deleted Morning brief.", { label: "Delete Morning brief", run }));

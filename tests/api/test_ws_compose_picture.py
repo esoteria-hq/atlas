@@ -19,13 +19,11 @@ from tests.fakes.fake_openai import FakeOpenAI, conversation
 
 
 def _window(kind: str, size: tuple[int, int] = (140, 90)) -> str:
-    """A picture of the front window, base64, saved as `kind` (a Pillow format name)."""
     saved = io.BytesIO()
     Image.new("RGB", size, (250, 250, 250)).save(saved, kind)
     return base64.b64encode(saved.getvalue()).decode()
 
 
-# The window as the Mac's helper pictures it: a JPEG of at most 1400 px a side.
 JPEG = _window("JPEG")
 PICTURE = {"media_type": "image/jpeg", "data": JPEG}
 GMAIL = {
@@ -168,7 +166,6 @@ def test_a_follow_up_resends_the_first_press_as_it_was_sent_with_its_picture(
     _press(rpc, "make it warmer", {**GMAIL, "image": {"media_type": "image/png", "data": later}})
 
     first, follow_up = fake_openai.requests
-    # The follow-up starts with the first press's request as sent, so the cache serves it.
     assert follow_up["input"][: len(first["input"])] == first["input"]
     assert _sent_pictures(follow_up) == [
         f"data:image/jpeg;base64,{JPEG}",
@@ -270,7 +267,6 @@ def test_a_restarted_engine_resends_the_picture_message_as_its_words_alone(
     fake_openai.reply("Thursday works for me.")
     fake_openai.reply("Thursday works for me, thanks!")
     _press(rpc, "reply saying Thursday works", {**GMAIL, "image": PICTURE})
-    # A new engine keeps no pictures: they were never stored.
     monkeypatch.setattr(sent_pictures, "_kept", OrderedDict[str, Any]())
 
     _press(rpc, "make it warmer", GMAIL)

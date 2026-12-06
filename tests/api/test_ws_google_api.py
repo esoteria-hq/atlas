@@ -189,7 +189,6 @@ def test_requested_google_change_executes_the_exact_request(
 def test_a_google_change_is_named_on_what_atlas_did_by_its_own_summary(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # Live 2026-10-20 a new Google Doc and its edits each read "Ask Google".
     fake_google.answer(
         "POST", "docs.googleapis.com", "/v1/documents", {"documentId": "doc-1", "title": "Plan"}
     )
@@ -240,7 +239,6 @@ def test_google_request_receipt_survives_a_followup(
         },
     )
     assert result["result_id"] == "task-1"
-    # The card's Allow then woke Atlas in a turn of its own (`api/chat_wakes.py`).
     [task] = [t for t in rpc.call("task.list")["tasks"] if t["instruction"] == "Do it in Google"]
     assert task["steps"][0]["status"] == "completed"
 

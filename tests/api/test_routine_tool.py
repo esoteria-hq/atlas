@@ -1,7 +1,4 @@
-"""`UpdateRoutine` in chat and Compose: create, get, update, pause, resume, delete and run, saved
-with no yes once the writing-routines skill was read in the same run
-(docs/adr/2026-10-29-routines-save-without-a-yes.md), in this shape: a prompt, a schedule in
-the user's local time or a trigger, and a timing the tool reports with the saved time."""
+"""`UpdateRoutine` in chat and Compose (docs/adr/2026-10-29-routines-save-without-a-yes.md)."""
 
 import json
 from contextlib import closing
@@ -28,7 +25,6 @@ PIPELINE = {
 
 
 def results(fake_openai: FakeOpenAI, tool: str) -> list[dict[str, Any]]:
-    """What each call of `tool` answered the model, in the order it was called."""
     calls: dict[str, str] = {}
     answered: dict[str, dict[str, Any]] = {}
     for request in fake_openai.requests:
@@ -58,7 +54,6 @@ def test_create_is_refused_until_the_skill_is_read_and_then_saves_with_no_card(
 
     refused, saved = results(fake_openai, "UpdateRoutine")
     assert "writing-routines" in refused["error"]
-    # No card shows it in the chat (2026-11-06): Atlas confirms it in its own words.
     assert "Confirm it" in saved["message"]
     assert "card" not in saved["message"]
     [routine] = rpc.call("routine.list")["routines"]
@@ -91,7 +86,6 @@ def test_a_schedule_whose_runs_fall_under_5_minutes_apart_is_refused(
 
 
 def saved_in_chat(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """A routine saved in a chat: the chat's id and the routine's."""
     fake_openai.reply(READ_THE_SKILL)
     fake_openai.reply(ToolCall("UpdateRoutine", {"action": "create", **PIPELINE}))
     fake_openai.reply("Saved.")
@@ -157,8 +151,6 @@ def test_pause_resume_and_delete_work_from_chat_with_no_card(
 def test_a_delete_in_chat_never_tells_atlas_the_routine_can_be_restored(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # ESO-438: the Routines page has no deleted routines to bring back, so the tool's answer must
-    # not promise one, or Atlas passes the promise on to the user.
     session, routine_id = saved_in_chat(fake_openai, rpc)
     fake_openai.reply(ToolCall("UpdateRoutine", {"action": "delete", "id": routine_id}))
     fake_openai.reply("Deleted.")
@@ -190,8 +182,6 @@ def _item(text: str, check_at: datetime, why: str) -> ToolCall:
 def test_a_reminder_deleted_or_paused_names_the_items_and_pages_that_count_on_it(
     fake_openai: FakeOpenAI, rpc: Rpc, action: str
 ) -> None:
-    # ESO-526: a deal's Open item and Rolodex pages kept "the user's 9am call with Sarah" after
-    # the user deleted their reminder to call her, and Atlas told them about the call next day.
     fake_openai.reply(READ_THE_SKILL)
     fake_openai.reply(
         ToolCall(
@@ -258,7 +248,6 @@ def test_a_reminder_deleted_or_paused_names_the_items_and_pages_that_count_on_it
 def test_a_recurring_routine_deleted_names_no_meeting_that_shares_its_hour(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A daily 9am routine is not a reminder of any 9am meeting: only its name counts for it.
     session, routine_id = saved_in_chat(fake_openai, rpc)
     page("companies/acme.md", "Booked: a 9am demo with Acme every Monday.", name="Acme")
     page("companies/globex.md", "Its Monday pipeline review flags Globex.", name="Globex")
@@ -275,8 +264,6 @@ def test_a_recurring_routine_deleted_names_no_meeting_that_shares_its_hour(
 def test_a_morning_brief_deleted_in_chat_is_told_to_come_back_with_its_switch(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The Morning brief's switch on Routines brings a deleted one back (`brief.configure`), so its
-    # answer says so instead of "set it up again".
     rpc.call("brief.settings")
     fake_openai.reply(ToolCall("UpdateRoutine", {"action": "delete", "id": "brief:morning"}))
     fake_openai.reply("Deleted.")
@@ -348,7 +335,6 @@ def test_creating_a_routine_at_8am_saves_its_cron_flexibly_and_reports_the_time(
     routine = saved["routine"]
     assert (routine["schedule"], routine["timing"]) == ("0 8 * * *", "flexible")
     assert (routine["earlyMinutes"], routine["lateMinutes"]) == (15, 15)
-    # The clock reads Friday 9 October 2026, 15:00 UTC: its next run is the next day at 8.
     assert routine["next_at"] == datetime(2026, 10, 10, 8, 0, tzinfo=UTC).timestamp()
     assert "October 10, 2026, 08:00" in routine["next_run"]
     assert "saved time" in saved["message"]

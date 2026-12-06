@@ -1,5 +1,5 @@
-// The fake engine's stored sessions, by id: their messages and titles, the clock each stored
-// message moves on, and session.list and session.search as the engine answers them.
+// The fake engine's stored sessions, by id: their messages and titles, session.list and
+// session.search.
 import {
   type HistoryMessage,
   type HistoryPart,
@@ -10,6 +10,8 @@ import {
   type RpcFailure,
   type RpcMethods,
 } from "../../src/contract/generated";
+
+type WorkArea = NonNullable<RpcMethods["session.create"]["params"]["area"]>;
 
 /** A session the engine has stored: it is listed once its first message is. */
 export interface StoredSession {
@@ -28,9 +30,16 @@ export const nextLooks = ({ messages }: StoredSession): NextLook[] =>
   );
 
 export class FakeStoredSessions extends Map<string, StoredSession> {
-  /** Unix seconds; each stored message moves it on by a minute. */
   private now = Date.UTC(2026, 9, 9, 15, 0) / 1000;
   private ids = 0;
+  /** The area page each chat was started from, kept the first time `session.create` says it. */
+  private readonly areas = new Map<string, WorkArea>();
+
+  /** The new chat `sessionId` was started from `area`'s page, kept for good; returns its id. */
+  startedFrom(sessionId: string, area: WorkArea | null | undefined): string {
+    if (area) this.areas.set(sessionId, area);
+    return sessionId;
+  }
 
   /**
    * Stores a message and returns its id. A reply's parts default to its text alone, as the engine
@@ -84,7 +93,7 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
     return session;
   }
 
-  /** The rep's sessions as `session.list` answers them, most recently active first. */
+  /** The user's sessions as `session.list` answers them, most recently active first. */
   listed(): RpcMethods["session.list"]["result"]["sessions"] {
     return [...this]
       .sort(([, a], [, b]) => b.lastActivityAt - a.lastActivityAt)
@@ -94,6 +103,7 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
         preview: session.messages.find((message) => message.role === "rep")?.text ?? "",
         last_activity_at: session.lastActivityAt,
         last_reply_at: lastReply(session),
+        area: this.areas.get(id) ?? null,
       }));
   }
 
@@ -142,7 +152,6 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
   }
 }
 
-/** Atlas's latest reply there: a message it sent mid-run, or a reply it finished. */
 function lastReply(session: StoredSession): number | null {
   const finished = session.messages.filter((message) => message.role === "atlas").at(-1);
   const times = [session.lastSentAt, finished?.created_at].filter((at) => at !== undefined);

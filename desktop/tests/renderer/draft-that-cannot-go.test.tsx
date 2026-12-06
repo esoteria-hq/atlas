@@ -1,6 +1,5 @@
-// R76: a draft that cannot go says so before the yes. A waiting Slack post whose connection is
-// lost offers Reconnect Slack as its main key; no yes is drawn, printed or heard, by voice or by
-// Command-Return. With the connection on again its own keys return.
+// A draft that cannot go says so before the yes: Reconnect is its main key, and no yes is drawn or
+// heard.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -77,10 +76,8 @@ describe("a draft whose connection is lost", () => {
     const words = keysOf(card);
     expect(words.at(-1)).toBe("Reconnect Slack");
     expect(card.querySelector("[data-card-say]")?.textContent ?? "").not.toContain("“Post”");
-    // R83: its Reconnect wears the stuck card's plug; its field has no resize grip.
     expect(main[0]?.querySelectorAll("svg")).toHaveLength(1);
     for (const field of card.querySelectorAll("textarea")) expect(field).toHaveClass("resize-none");
-    // R82: it prints its one invitation, the main key's words.
     expect(card.querySelectorAll("[data-card-say]")).toHaveLength(1);
     expect(card.querySelector("[data-card-say]")?.textContent).toMatch(/and say“Reconnect Slack”/);
   });

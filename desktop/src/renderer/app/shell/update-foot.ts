@@ -1,7 +1,5 @@
 // Which update card the rail's foot shows, from where main's updater stands and what the card was
-// told (store/update.ts): one being fetched, one that failed, one ready to restart into, or, on
-// the first launch of a version the updater installed, what it brought. Later puts a ready card
-// away for the rest of the day; the update then waits in the account menu, with a dot on its row.
+// told.
 import type { UpdateState } from "../../../preload/bridge";
 import type { ReleaseNotes } from "../../../shared/release-notes";
 import type { CardTold } from "../../store/update";
@@ -9,22 +7,17 @@ import type { CardTold } from "../../store/update";
 export type UpdateCard =
   | { kind: "getting"; version: string; progress: number }
   | { kind: "failed"; version: string; error: string }
-  /** `installing`: the restart is under way, so its key is busy. */
   | { kind: "ready"; version: string; notes: ReleaseNotes | null; installing: boolean }
   | { kind: "arrived"; version: string; notes: ReleaseNotes };
 
 export interface UpdateFoot {
   card: UpdateCard | null;
-  /** A ready update the card isn't showing (Later, or the rail folded): Restart to update waits
-   * in the account menu, and its row wears the dot. */
   waiting: boolean;
 }
 
 const NOTHING: UpdateFoot = { card: null, waiting: false };
 
-/** The foot for `state` on `today` (YYYY-MM-DD). The too-old notice takes the whole window
- * instead, so it has no card. A folded rail has no room for one: a ready update waits in the
- * menu, and nothing else shows. */
+/** The foot for `state` on `today` (YYYY-MM-DD). */
 export function updateFoot({
   state,
   told,

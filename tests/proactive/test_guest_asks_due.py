@@ -1,5 +1,4 @@
-"""When Atlas makes a guest's ask: once per ask, with the week's real day in its note, never a
-day 2 ask in the day before day 6's, and in a chat whose name "Your free week" the titler keeps."""
+"""When Atlas makes a guest's ask: once per ask, with the week's real day in its note."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -66,8 +65,6 @@ def test_a_day_2_ask_isnt_made_in_the_day_before_day_6s(database: sqlite3.Connec
 def test_a_guest_on_their_own_key_who_hasnt_paid_is_still_asked_on_day_2_and_day_6(
     database: sqlite3.Connection,
 ) -> None:
-    # The Plan the gateway names says whose model key Atlas uses, not whether the guest paid:
-    # only the builder's paid mark ends the asks.
     model_keys.remember_plan(database, "own-key")
     turns = Turns()
 

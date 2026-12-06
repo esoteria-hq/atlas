@@ -36,7 +36,7 @@ def mentioned(text: str) -> tuple[list[str], list[str]]:
 
 
 def readable(text: str, people: Mapping[str, str], channels: Mapping[str, str]) -> str:
-    """`text` as the rep reads it in Slack: `@Real Name` for a mention (from `people`, by member
+    """`text` as the user reads it in Slack: `@Real Name` for a mention (from `people`, by member
     id), `#name` for a channel (from `channels` when the markup gives no name), `@here`, a link's
     words with its address, and Slack's escapes undone."""
     shown: list[str] = []
@@ -61,7 +61,7 @@ def unquoted(text: str) -> str:
 
 
 def written(words: str, markup: str, people: Mapping[str, str], channels: Mapping[str, str]) -> str:
-    """The rep's `words`, edited from how `markup` reads (`readable`), as Slack's markup again:
+    """The user's `words`, edited from how `markup` reads (`readable`), as Slack's markup again:
     each piece of `markup` whose words they kept (`@Priya Rao`, `#acme-deal`, `@here`, a link)
     is that piece again, and everything else is their own text, escaped, so a name they typed
     is plain text and notifies nobody."""

@@ -1,8 +1,5 @@
 // Onboarding's Connect your mail and calendar
-// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md): on a Self-hosted
-// Atlas whose engine connects Google or Microsoft through Esoteria's built-in desktop app, once it
-// has an AI and before Let Atlas in, a row for each with Connect, which starts the same sign-in
-// Connectors does. Not now and Next both go on; nothing is kept, so engine state alone decides.
+// (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md).
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Provider } from "../../src/contract/generated";
@@ -27,14 +24,11 @@ const rows = () =>
   within(screen.getByRole("list", { name: "Mail and calendar" }))
     .getAllByRole("listitem")
     .map((row) => row.getAttribute("aria-label"));
-/** The user comes back from the browser, where the sign-in finished. */
 const comeBack = () =>
   act(async () => {
     fireEvent.focus(window);
   });
 
-/** Atlas opened on the engine set up on this computer, not onboarded: `builtIn` are the providers
- * its key file holds Esoteria's desktop app for, `server` the connection main reads. */
 async function onboarding({
   platform = "darwin",
   builtIn = ["google", "microsoft"],

@@ -16,7 +16,6 @@ def test_marks_show_in_html() -> None:
     assert "<ul><li>Goals</li><li>Data access</li></ul>" in shown
     assert "<ol><li>Intros</li><li>Demo</li></ol>" in shown
     assert '<a href="https://cal.com/dana?x=1&amp;y=2">booking link</a>' in shown
-    # A bare link stops before the sentence's full stop.
     assert '<a href="https://northwind.io/guide">https://northwind.io/guide</a>.' in shown
 
 
@@ -42,7 +41,6 @@ def test_a_heading_or_italics_the_model_slips_in_never_reach_anyone_as_symbols()
     assert "<em>really</em>" in shown and "<em>honestly</em>" in shown
     assert "###" not in shown and "#" not in plain
     assert "It's really close, honestly." in plain
-    # Underscores inside a word and a lone star are words, not marks.
     assert "snake_case_name and 2 * 3 * 4." in plain
     assert "snake_case_name and 2 * 3 * 4." in shown
 

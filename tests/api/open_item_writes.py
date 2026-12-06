@@ -1,7 +1,5 @@
 """An UpdateOpenItems call written in the store's old row shape (add, edit, advance, reopen,
-resolve), made as the model makes it now: the item's whole block written with the version the item
-has when the call is made, or the item closed by its id. A test keeps saying what an
-item holds; the call goes through the block's checks as every model call does."""
+resolve), made as the model makes it now."""
 
 import json
 import re
@@ -64,8 +62,6 @@ def block(fields: Json, current: open_items.Item | None = None) -> str:
     zone = config.rep_timezone() or UTC
 
     def at(moment: object) -> str:
-        # The old shape's "now": a time already past, which a write moves up to the engine's now
-        # (whatever clock it runs on). The block's times are to the minute.
         seconds = 946_684_800.0 if moment == "now" else float(cast(float, moment))
         return datetime.fromtimestamp(seconds, zone).strftime("%Y-%m-%d %H:%M")
 
@@ -114,7 +110,6 @@ def block(fields: Json, current: open_items.Item | None = None) -> str:
 
 
 def _sources(refs: list[Json]) -> str:
-    """Each source as the file shows it: kind · account · id."""
     return "; ".join(f"{r['source']} · {r['connection_id']} · {r['resource']}" for r in refs)
 
 

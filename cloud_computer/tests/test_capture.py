@@ -22,8 +22,6 @@ def test_recording_is_bounded_before_capture_and_headless_capture_fails_clearly(
 def test_the_page_in_front_prints_to_a_pdf_in_downloads(
     service: TestClient, pages: str, tmp_path: Path
 ) -> None:
-    # Sweep prompt A06 (2026-10-21): "make a PDF of this page" had no tool; browser-use's
-    # save_as_pdf prints it with Chrome.
     owner = {"session_id": "pdf", "task_id": "pdf-task", "trigger": "chat"}
     assert (
         service.post(
@@ -42,8 +40,6 @@ def test_the_page_in_front_prints_to_a_pdf_in_downloads(
 def test_a_numbered_picture_boxes_each_element_with_its_number(
     service: TestClient, pages: str
 ) -> None:
-    # browser-use's vision mode draws each element's number on the picture, so a look at a
-    # page can name what to click by number instead of by pixel.
     owner = {"session_id": "boxes", "task_id": "boxes-task", "trigger": "chat"}
     service.post("/browser/navigate", json={**owner, "url": f"{pages}/pricing.html"})
     plain = service.post("/browser/picture", json=owner).json()["jpeg"]

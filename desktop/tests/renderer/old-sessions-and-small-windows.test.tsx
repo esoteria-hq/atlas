@@ -1,6 +1,4 @@
-// Reopening a session: its file cards still open, its cloud computer card offers to open the
-// current computer without guessing its state, and nothing opens by itself. On a small window the side pane
-// covers the chat, with Back to chat.
+// Reopening a session.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ArtifactView, HistoryPart } from "../../src/contract/generated";
@@ -23,7 +21,6 @@ const NOTES: ArtifactView = {
   source_path: "work/notes.md",
 };
 
-/** Yesterday's Acme session: Atlas browsed the portal, then wrote up its notes. */
 async function reopenAcme({ asked = false } = {}) {
   const engine = new FakeEngine();
   engine.publishedFiles.set(NOTES.id, NOTES);
@@ -96,7 +93,6 @@ describe("an old session", () => {
   it("offers to open the current cloud computer without inventing a status from history", async () => {
     const { user } = await reopenAcme();
 
-    // Its entry says no stage until the engine says one.
     const used = await screen.findByRole("button", { name: "Cloud computer" });
     expect(used).toHaveTextContent(/^Cloud computer$/);
     await user.click(used);

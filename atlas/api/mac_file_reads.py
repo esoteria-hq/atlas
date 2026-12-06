@@ -1,4 +1,4 @@
-"""`mac_file.read`: a file on the rep's Mac read through the engine for the website's file cards
+"""`mac_file.read`: a file on the user's Mac read through the engine for the website's file cards
 and previews, asked of the Mac over its device line (`files.read`) as the Mac file tools ask."""
 
 from __future__ import annotations

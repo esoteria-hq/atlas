@@ -1,15 +1,11 @@
-// The apps Atlas reaches only on the rep's own Mac are tiles on the Connectors page like any other
-// (old Atlas ADR-2156): iMessage on Chat, Apple Notes and Files on Documents. Each drawer turns the
-// app on or off on this Mac, leaves Files' folders in or out, and says what macOS still has to
-// allow before Atlas can get in; one macOS keeps out needs the rep on Connected and is fixed on
-// its tile (old Atlas ADR-2156).
+// The apps Atlas reaches only on the user's own Mac are tiles on the Connectors page like any
+// other.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import { openMainWindow, railTo, pickKind } from "./open-main-window";
 
-/** A Mac with Apple Notes, switched off. */
 function aMac() {
   const computer = new FakeComputer();
   computer.macApps = [{ connector: "apple_notes", on: false, needsPermission: false }];
@@ -25,7 +21,6 @@ async function openConnectors(computer = aMac(), platform = "darwin") {
   return opened;
 }
 
-/** Finds an app on Add an app by its name and opens its drawer. */
 async function connect(user: User, name: string) {
   await user.type(await screen.findByRole("searchbox", { name: "Search connectors" }), name);
   await user.click(await screen.findByRole("button", { name: `Connect ${name}` }));
@@ -34,7 +29,6 @@ async function connect(user: User, name: string) {
 
 const drawer = (name: string) => screen.getByRole("dialog", { name });
 
-/** The Manage panel's macOS access group: what macOS still has to allow, and its fix. */
 const access = (name: string) =>
   within(drawer(name)).findByRole("region", { name: "macOS access" });
 
@@ -52,7 +46,6 @@ describe("Connectors → the apps on this Mac", () => {
     const notes = await screen.findByRole("dialog", { name: "Apple Notes" });
     expect(notes).toHaveTextContent("Atlas reads your notes on this Mac when it needs them");
     expect(within(notes).getByRole("button", { name: "Turn on Apple Notes" })).toBeEnabled();
-    // Nothing sits above the tiles: this Mac's apps are tiles, not a list of their own.
     expect(screen.queryByRole("region", { name: "On this Mac" })).toBeNull();
   });
 
@@ -101,7 +94,6 @@ describe("Connectors → the apps on this Mac", () => {
         name: /^Apple Notes/,
       });
     const banner = () => screen.getByRole("region", { name: "Apple Notes needs you" });
-    // Its card's name says it needs you; its banner says why and carries the fix.
     expect(tile()).toHaveAccessibleName("Apple Notes, needs you");
     expect(within(tile()).getByText("Needs you")).toBeInTheDocument();
     expect(banner()).toHaveTextContent(
@@ -269,6 +261,57 @@ describe("Connectors → the apps on this Mac", () => {
         name: "Execution on this computer",
       }),
     ).toBeVisible();
+  });
+
+  it("on Linux, Commands runs as the user on this computer, never naming a Mac or macOS", async () => {
+    const computer = aMac();
+    computer.macApps = [{ connector: "mac_commands", on: true, needsPermission: false }];
+    const engine = new FakeEngine();
+    engine.computers = [{ device_id: "this-mac", name: "rowan-laptop", mode: "ask" }];
+    computer.allowAll();
+    const { user } = await openMainWindow({ computer, platform: "linux", engine });
+    await railTo(user, /^Connectors/);
+
+    expect(await screen.findByRole("article", { name: "Commands" })).toHaveTextContent(
+      "Commands on this computer, run as you",
+    );
+    await user.click(await screen.findByRole("button", { name: "Manage Commands" }));
+    const execution = await within(drawer("Commands")).findByRole("radiogroup", {
+      name: "Execution on this computer",
+    });
+    expect(
+      within(execution).getByRole("radio", { name: "Never allow" }),
+    ).toHaveAccessibleDescription("Atlas runs no commands on this computer.");
+    expect(drawer("Commands")).not.toHaveTextContent(/Mac|sealed|WhatsApp|System Settings/);
+  });
+
+  it("on a PC, Apps that couldn't be switched on says so of this computer, never a Mac", async () => {
+    const computer = aMac();
+    computer.macApps = [{ connector: "mac_apps", on: false, needsPermission: false }];
+    computer.allowAll();
+    const mac = computer.bridge.mac;
+    const { user } = await openMainWindow({
+      computer,
+      platform: "win32",
+      bridge: {
+        mac: {
+          ...mac,
+          switchOn: async () => {
+            throw new Error("main didn't answer");
+          },
+        },
+      },
+    });
+    await railTo(user, /^Connectors/);
+
+    const apps = await connect(user, "Apps");
+    expect(apps).toHaveTextContent("Atlas works in an app on this PC");
+    await user.click(within(apps).getByRole("button", { name: "Turn on Apps" }));
+
+    expect(await within(apps).findByText(/couldn't change that/)).toHaveTextContent(
+      "Atlas couldn't change that on this computer. Try again.",
+    );
+    expect(apps).not.toHaveTextContent(/Mac|macOS/);
   });
 
   it("Apps is off until switched on, and waiting on Accessibility offers System Settings, then reopening Atlas", async () => {

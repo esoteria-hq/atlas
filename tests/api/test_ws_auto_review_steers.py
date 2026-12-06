@@ -1,8 +1,5 @@
-"""Auto Review checks steering a running Subagent and setting a saved routine going again, as
-it reviews helper steers and routine writes, over /ws with a scripted reviewer: a
-`MessageSubagent` is reviewed with its words and a block steers nothing; a routine's resume or
-run now is reviewed and, allowed, goes and leaves a receipt, while pausing one is never reviewed;
-and a blocked run now's retry makes the Auto Review card, whose Allow has the run make it again."""
+"""Auto Review checks steering a running Subagent and setting a saved routine going again, as it
+reviews helper steers and routine writes, over /ws with a scripted reviewer."""
 
 import json
 from typing import Any
@@ -74,7 +71,6 @@ def test_a_steer_is_reviewed_with_its_words_and_a_block_steers_nothing(
     fake_openai.reply(ToolCall("MessageSubagent", steer, call_id="steer-1"), when=_parent)
     fake_openai.reply("I didn't send that on.", when=_parent)
     asked.release()
-    # Atlas is woken once by the Subagent's question; the blocked steer continues nothing.
     rpc.events_until_complete(session_id=session)
 
     steered = [

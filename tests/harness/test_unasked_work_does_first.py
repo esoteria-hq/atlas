@@ -1,7 +1,6 @@
 """Work nobody asked for (a Wake-up, an Open item's check) does what it is allowed to and then
 shows it: it reads its own Autonomy and routines rule, never the chat's "offer and wait for a
-yes", and asks only for what only the user has. The chat and a routine's run, which someone asked
-for, keep the chat's."""
+yes", and asks only for what only the user has."""
 
 import pytest
 

@@ -1,9 +1,4 @@
-// Atlas's own small visual on an answer (FIX-SPEC-PILL P23, as reconciled with the 2026-10-20
-// rulings): the catalog's showing lane, kept in shared code so the capsule and, later, the chat
-// draw one thing from one field. Three shapes, looked at and not worked. Never trusted as it
-// arrives: `answerVisualOf` holds each to its bounds and drops one outside them whole, so the
-// words stand and no broken drawing ever shows. The engine's field (engine ask 43) is not in the
-// contract yet; main reads it through compose/engine-fields.ts.
+// Atlas's own small visual on an answer, in shared code so the capsule and the chat draw one thing.
 
 export type AnswerVisual =
   | {

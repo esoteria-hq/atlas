@@ -1,6 +1,5 @@
-// The fixed JXA scripts Atlas runs in Notes (osascript -l JavaScript). The rep's words reach them
-// only as arguments (`run(argv)`), never in their text, so nothing typed can become code. Each
-// prints one JSON object.
+// The fixed JXA scripts Atlas runs in Notes; the user's words reach them only as `run(argv)`
+// arguments.
 
 /** A note's place and state, shared by every script: folder, account, locked, and shared when the
  * note or any folder it is in is shared, null when Notes won't say. */
@@ -102,7 +101,6 @@ function run(argv) {
 }
 `;
 
-/** A note as the device line names one Atlas wrote to. */
 const REF = `
 function ref(shown) {
   return { id: shown.id, title: shown.title, folder: shown.folder, account: shown.account,
@@ -157,7 +155,7 @@ function run(argv) {
 }
 `;
 
-/** No arguments: touches Notes, so macOS asks the rep to allow Atlas the first time. */
+/** No arguments: touches Notes, so macOS asks the user to allow Atlas the first time. */
 const PROBE = `
 function run() {
   return JSON.stringify({ accounts: Application("Notes").accounts.length });

@@ -1,10 +1,6 @@
-// Everything one command started, found and stopped when its run ends: its process group and every
-// process still descended from it. A child that left the group and lost its parent can't be told
-// apart from the Mac's other processes; it stays sealed in the box, and the CPU time limit each
-// run's processes inherit ends it if it keeps working (`run.ts`).
+// Everything one command started, found and stopped when its run ends.
 import { execFile } from "node:child_process";
 
-/** Stops every process of the run started as `root`. */
 export async function stopFamily(root: number): Promise<void> {
   // Found before any is stopped: a child whose parent is stopped first loses its place in the tree.
   const family = await descendants(root);

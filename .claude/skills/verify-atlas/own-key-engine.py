@@ -6,8 +6,9 @@ stand for a free tier at its limit: Google takes each, then answers every call w
 the day's or the minute's quota, and one for a model too busy: every call answered with Google's
 503 "high demand", each logged as a turn or a side call to `stand-in-gemini-calls.log` in the
 profile's home, so a run can count the tries. Each provider lists its models for the good key as
-its API reference documents (`tests/fakes/provider_model_lists.py`), and Save's try refuses
-`MISSING` as no such model and `TOOLLESS` as taking no tools."""
+its API reference documents (`tests/fakes/provider_model_lists.py`), Gemini's with `NEW_FAMILY`
+added, and Save's try refuses `MISSING` as no such model and `TOOLLESS` and `NEW_FAMILY` as taking
+no tools."""
 
 import argparse
 import json
@@ -28,6 +29,7 @@ from atlas import paths
 from atlas.api.app import create_app
 from atlas.harness import own_model
 from tests.fakes.fake_model_providers import GOOGLE, HIGH_DEMAND, FakeProviders, Quota, ToolUse
+from tests.fakes.provider_model_lists import GEMINI_HOST, GEMINI_LIST
 from tests.fakes.side_calls import is_auto_review_call, is_coordinator_call, is_side_call
 
 # The one key the scripted providers take, for each of them; any other is refused.
@@ -40,6 +42,8 @@ TOO_BUSY = "AIza-verify-model-too-busy"
 # A model name with a typo, which no provider has, and a model that takes no tools.
 MISSING = "claude-sonet-5-5"
 TOOLLESS = "some-lab/roleplay-13b"
+# A Gemini model of a family Atlas's name rules don't know, which takes no tools.
+NEW_FAMILY = "gemini-4-chorus"
 # What the user's own model answers in a chat, and Atlas's own model, so each says whose it is.
 ON_THE_USERS_KEY = "This answer came from your own model key."
 ON_ATLASS_KEY = "This answer came from Atlas's own model."
@@ -110,7 +114,11 @@ def app_factory():
         raise ValueError("This fixture requires a disposable verify-atlas profile.")
     providers = FakeProviders(keys={GOOD_KEY}, fallback=(ON_THE_USERS_KEY,))
     providers.missing.add(MISSING)
-    providers.toolless.add(TOOLLESS)
+    providers.toolless.update({TOOLLESS, NEW_FAMILY})
+    chorus = {**GEMINI_LIST["models"][0], "name": f"models/{NEW_FAMILY}", "baseModelId": NEW_FAMILY}
+    providers.lists[f"{GEMINI_HOST}/v1beta/models"] = {
+        "models": [*GEMINI_LIST["models"], {**chorus, "displayName": "Gemini 4 Chorus"}]
+    }
     own_model.use_http(_Gemini(providers, home / "stand-in-gemini-calls.log"))
     model = scripted_model()
     model.fallback_reply(ON_ATLASS_KEY, when=_a_chats_turn)

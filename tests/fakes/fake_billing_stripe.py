@@ -160,7 +160,7 @@ class FakeBillingStripe:
         return made
 
     def finish_setup(self, setup: str, card: dict[str, str]) -> None:
-        """The rep typed `card` into Stripe's box and Stripe finished `setup` with it."""
+        """The user typed `card` into Stripe's box and Stripe finished `setup` with it."""
         self.setups[setup] |= {
             "status": "succeeded",
             "payment_method": {"id": f"pm_{setup}", "card": card},

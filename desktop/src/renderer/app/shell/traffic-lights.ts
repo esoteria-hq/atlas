@@ -1,5 +1,5 @@
 // Whether a Mac's traffic lights sit over the top of the rail: on a Mac, unless full screen took
-// them away. The rail's brand moves aside for them and their column drags the window.
+// them away.
 import { useEffect, useState } from "react";
 
 export function useTrafficLights(): boolean {
@@ -9,7 +9,6 @@ export function useTrafficLights(): boolean {
   useEffect(() => {
     if (!mac) return;
     let live = true;
-    // A failed ask leaves the lights where a Mac's window has them.
     window.atlas.mainWindow
       .isFullScreen()
       .then((now) => {

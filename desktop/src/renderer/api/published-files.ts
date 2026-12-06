@@ -1,6 +1,4 @@
-// Real published-result sources: retained metadata and bounded bytes, a Drive file's as it is now
-// with how the engine read it and, to download, the name it saves as (the Trail lists them from
-// the engine's `trail.list`).
+// Published files as the engine keeps them: metadata, bounded bytes, and a Drive file as it is now.
 import { answerOf } from "../../shared/engine-client";
 import type { EngineClient } from "../../shared/engine-client";
 import { queryOptions } from "@tanstack/react-query";
@@ -11,7 +9,6 @@ import type { AtlasSources } from "./sources";
 import type { Downloaded, OpenFile } from "./files";
 import { sessionFileOf } from "./session-files";
 
-/** A published file as the file views open it. */
 /** The chat a file belongs to: for a Subagent's file, the chat that started the Subagent. Make's
  * Change and Open the chat go there, and a Canvas's reply. */
 export const chatOf = (file: Pick<ArtifactView, "session_id" | "root_session_id">): string =>
@@ -38,8 +35,6 @@ const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeA
 export function publishedFileSources(
   engine: EngineClient,
 ): Pick<AtlasSources, Exclude<GroupReads["files"], "macFiles" | "filePicture">> {
-  // A Drive file's bytes are the Office file it is now, whose size and digest the first chunk
-  // says; every chunk after is of that same read.
   const download = async (id: string): Promise<Downloaded> => {
     let chunk = await engine.request("artifact.read", { id, offset: 0 });
     const { size, digest, name, drive_state: drive } = chunk;
@@ -100,8 +95,6 @@ export function publishedFileSources(
     deleteFile: async (id) => {
       await engine.once("artifact.delete", { id });
     },
-    // A refusal rejects with its reason ("no_drive", "file_missing", "place_failed"), which the
-    // keys word for the rep.
     saveFileToDrive: async (id) => {
       const { place, refused } = await engine.once("artifact.save_to_drive", { id }).then(answerOf);
       if (!place) throw new Error(refused ?? "place_failed");
@@ -140,9 +133,7 @@ export function publishedFileSources(
   };
 }
 
-/** Every file Atlas published, across chats, and how full its file space is: Make's gallery
- * (FIX-SPEC-R6 S12). `artifact.list` with no session answers every chat's files (S0's probe 1;
- * engine ask 5f asks the engine to say how many it returns at most, V31). */
+/** Every file Atlas published, across chats, and how full its file space is: Make's gallery. */
 export interface AllPublished {
   files: ArtifactView[];
   usedBytes: number;

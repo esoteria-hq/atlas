@@ -1,3 +1,2 @@
-// Where Atlas runs as other pages use it: the connect code's box, which Settings › Where Atlas runs
-// shows too.
+// Where Atlas runs as other pages use it: the connect code's box.
 export { ConnectByCode } from "./ConnectByCode";

@@ -1,7 +1,5 @@
-"""The verify-atlas skill's scripts make the model's calls and record its steps the way the engine
-does now: every tool they name is a registered tool by its name now, never an old name
-(`atlas.tool_names`), and a question in a chat is one SendToUser widget, never `ask_user`'s list
-of questions (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
+"""The verify-atlas skill's scripts name every tool by its name now, and ask a question as one
+SendToUser widget (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md)."""
 
 import ast
 from collections.abc import Iterator
@@ -14,9 +12,6 @@ SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/verify-atlas"
 
 
 def _named_tools(tree: ast.AST) -> Iterator[tuple[int, str]]:
-    """Each tool a script names, with its line: the fake model's `ToolCall(name, …)`, a stored
-    call's `sessions.ToolCall(call_id, name, …)`, a step's `start_step(db, task, call_id, name,
-    …)` and a tool message's `tool_name=`."""
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue

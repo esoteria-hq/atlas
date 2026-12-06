@@ -1,6 +1,4 @@
-// A job's plan in a chat: Atlas keeps its to-do list as its own working state, like its Tool steps,
-// so the chat never shows it as a checklist, nor how much of it is done
-// (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+// A job's plan in a chat (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import { screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -44,7 +42,6 @@ it("a job with a plan shows no checklist, count or plan key in the chat", async 
   await openMainWindow({ engine });
   await openFromRail("Acme");
 
-  // The job that ended short still says so, to carry it on.
   expect(await screen.findByRole("region", { name: "Task progress" })).toHaveTextContent("Stopped");
   expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Show the plan" })).toBeNull();

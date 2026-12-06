@@ -1,9 +1,4 @@
-"""What may count on a routine the user is ending or pausing: the open Open items and the Rolodex
-pages whose words name the routine or, for a one-off, the time and day it was to run, matched in
-code with no model call (ESO-526: a deal's item and its people's pages kept "the user's 9am call
-with Sarah" after the reminder to call her was deleted, and Atlas told the user about the call the
-next day). A recurring routine is matched by its name alone: its hour is no reminder of a meeting
-that shares it."""
+"""What may count on a routine the user is ending or pausing, matched in code."""
 
 import re
 import sqlite3
@@ -15,11 +10,8 @@ from atlas.store.rolodex_page_index import IndexedPage
 
 # The most of each the reply names, so a common time never floods the model's context.
 LISTED = 20
-# The lines of each the reply quotes, and how much of a line.
 _LINES = 3
 _LINE_CHARS = 300
-# What the model is told to do about each item and page the reply names, by whether the routine
-# is gone or only paused.
 _WRITE_EACH = (
     " These open items and Rolodex pages may count on it; each comes with its lines that mention "
     "it. In this turn, change every one that counts on it so it says {state} (never that a call "
@@ -67,22 +59,17 @@ def pages_mentioning(pattern: re.Pattern[str]) -> list[tuple[IndexedPage, list[s
 
 
 def _lines_mentioning(text: str, pattern: re.Pattern[str]) -> list[str]:
-    """The first few lines of `text` that `pattern` finds, each trimmed, so the model sees what to
-    change without reading the whole record."""
     found = [line.strip()[:_LINE_CHARS] for line in text.splitlines() if pattern.search(line)]
     return found[:_LINES]
 
 
 def _day_of(local: datetime) -> str:
-    """The day as people write it: 27 Nov, 27th of November, Nov 27, Sept 9th or 2026-11-27."""
     names = [f"{local:%b}", f"{local:%B}", *(["Sept"] if local.month == 9 else [])]
     day, month = rf"(?<!\d)0?{local.day}(?:st|nd|rd|th)?", rf"\b(?:{'|'.join(names)})\b\.?"
     return rf"{day}\s+(?:of\s+)?{month}|{month}\s+{day}(?!\d)|{local:%Y-%m-%d}"
 
 
 def _time_of(local: datetime) -> str:
-    """The clock time as people write it: 9am, 9.30 pm, 09:00, 21:30 or at 9, never the same
-    digits at another hour or half of the day, nor a price ($9.00)."""
     hour, minutes = local.hour % 12 or 12, f"{local.minute:02d}"
     half, other = ("a", "p") if local.hour < 12 else ("p", "a")
     shown_minutes = "(?:[:.]00)?" if minutes == "00" else f"[:.]{minutes}"

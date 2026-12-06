@@ -1,8 +1,5 @@
-"""Proof suite, the Wake-up's work: what a Wake-up an email started does with Open items and cards,
-end to end (docs/guides/engine/proactive-work.md, docs/adr/2026-11-01-an-open-item-has-one-card.md):
-an item is found before a second is made, a write carries its version, a close says why and a merge
-hands its cards on (docs/adr/2026-11-14-an-open-item-owns-its-works-card-from-the-first-write.md).
-The rows: tests/api/proactive_cases_work_rows.py."""
+"""Proof suite, the Wake-up's work (docs/adr/2026-11-01-an-open-item-has-one-card.md,
+docs/adr/2026-11-14-an-open-item-owns-its-works-card-from-the-first-write.md)."""
 
 import pytest
 from fastapi.testclient import TestClient

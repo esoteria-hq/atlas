@@ -9,9 +9,11 @@ from pydantic import ValidationError
 from atlas.api.contracts.campaigns import CampaignView
 from atlas.api.contracts.computer import HumanControlPurpose, HumanControlRequest
 from atlas.api.contracts.tasks import TaskTodoPageView, TaskView
+from atlas.campaign_types import Campaign
 from atlas.harness import run_admission
 from atlas.store import (
     campaigns,
+    chat_areas,
     chat_questions,
     delegating_calls,
     execution_cards,
@@ -32,6 +34,7 @@ def view(database: sqlite3.Connection, task: tasks.Task) -> TaskView:
     question = chat_questions.pending(database, task)
     return TaskView.model_validate(task).model_copy(
         update={
+            "area": chat_areas.area_of(database, task.session_id),
             "optional_question_id": question.call_id if question else None,
             "human_control": human_control(database, task),
             "held_line": held_line(task),
@@ -42,10 +45,17 @@ def view(database: sqlite3.Connection, task: tasks.Task) -> TaskView:
             else task.result,
             "todos": todo_page(page) if page.total and card is None else None,
             "campaigns": [
-                CampaignView.model_validate(c)
+                campaign_view(database, c)
                 for c in campaigns.list_campaigns(database, task_id=task.id)
             ],
         }
+    )
+
+
+def campaign_view(database: sqlite3.Connection, campaign: Campaign) -> CampaignView:
+    """A campaign with the work area of the chat it was made in."""
+    return CampaignView.model_validate(campaign).model_copy(
+        update={"area": chat_areas.area_of(database, campaign.session_id)}
     )
 
 
@@ -55,9 +65,8 @@ def held_line(task: tasks.Task) -> str | None:
 
 
 def todo_page(page: object) -> TaskTodoPageView:
-    """The checklist as the rep reads it: an item's note keeps only its sentences for the rep, as
-    a step's result does (`shown_summary`); live 2026-10-20 a note named `WriteDocument` and
-    `WriteFile`."""
+    """The checklist as the user reads it: an item's note keeps only its sentences for the user, as
+    a step's result does (`shown_summary`)."""
     view = TaskTodoPageView.model_validate(page)
     return view.model_copy(
         update={
@@ -74,7 +83,6 @@ def private_card(database: sqlite3.Connection, task: tasks.Task) -> execution_ca
     return card if card and card.origin_kind != "routine" else None
 
 
-# Take over's reason as the wire's purpose, which the desktop words the Screen by.
 _PURPOSES: dict[str, HumanControlPurpose] = {
     "auth": "sign-in",
     "captcha": "verification",

@@ -1,9 +1,8 @@
 """The Rolodex notes a reading is handed (`api.rolodex_reading`): the oldest waiting, as its
-message names them, each with who left it. Code, not the reading, tells whether a note from a run
-the user's own words started holds what the user said: the reading never reads the user's chats
-(docs/adr/2026-10-31-each-source-is-read-by-one-job.md). Only words in a message the user wrote in
-the session of the run's root count, never a Subagent's assignment, which its parent's model wrote
-(docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md)."""
+message names them, each with who left it.
+
+See docs/adr/2026-10-31-each-source-is-read-by-one-job.md and
+docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md."""
 
 import json
 import sqlite3

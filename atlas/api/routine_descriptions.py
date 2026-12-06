@@ -1,13 +1,4 @@
-"""A description for the user written once, by the side model as the engine runs (the
-`routine_descriptions` loop), for each routine that has none: those saved before routines had one
-(`202611041200_routine_descriptions.sql`, since no model runs in a migration) and any saved since
-without one, such as an instruction changed by a path that wrote no description. It is what the
-app shows of the routine, apart from the instruction its runs follow, which the app never shows
-(.scratch/verification-2026-11-03/issues/73-routine-cards-in-the-users-words.md). A failed write
-leaves the routine without one, logged, tried again on a later pass up to
-`store.routine_descriptions.MOST_TRIES` times; a pass nobody could call the model on
-(`ModelNotSetUp`: a used-up Model allowance, or on the own-key Plan no working key) isn't
-counted."""
+"""A description for the user, written once by the side model, for each routine with none."""
 
 import asyncio
 import json
@@ -25,9 +16,8 @@ from atlas.strict_json import parsed, strict_object, text
 
 logger = logging.getLogger(__name__)
 
-# Seconds between looks for routines still without a description; tests shorten it.
+# Seconds between looks for routines still without a description.
 LOOK_EVERY = 60.0
-# The most one description may write, its reasoning included.
 _ANSWER_TOKENS = 600
 # The longest description kept: the routine's panel shows it whole.
 MOST_CHARS = 600
@@ -75,8 +65,6 @@ async def _describe(connection: ExecutionConnection, model: SideModel, routine_i
     try:
         description = await _written(connection, model, routine)
     except ModelNotSetUp as error:
-        # Not the routine's try: nobody may call the model now (a used-up Model allowance, or
-        # on the own-key Plan no working key), so a later pass writes it once one can.
         logger.info("describing routine %s waits for the model: %s", routine_id, error)
         return
     except (ModelError, ValueError) as error:
@@ -89,8 +77,6 @@ async def _describe(connection: ExecutionConnection, model: SideModel, routine_i
 async def _written(
     connection: ExecutionConnection, model: SideModel, routine: routines.Routine
 ) -> str:
-    """The routine's description as the model wrote it; ModelError or ValueError when it
-    couldn't."""
     content = {
         "name": routine.name,
         "instruction": routine.instruction,
@@ -109,7 +95,6 @@ async def _written(
     record_usage(
         connection.database,
         None,
-        # Counted with the routine rewrite: both are one-off side calls writing a routine's words.
         task="routine_rewrite",
         model=reply.model,
         usage=reply.usage,

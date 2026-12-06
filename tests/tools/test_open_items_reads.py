@@ -1,6 +1,5 @@
-"""An Open items read (read, search_closed and the older get and search) changes nothing, so it is
-answered under a task without the scope check a change goes through: a refused or changed scope
-never blocks looking at the user's items."""
+"""An Open items read changes nothing, so it is answered under a task without the scope check a
+change goes through."""
 
 import json
 import sqlite3
@@ -37,7 +36,7 @@ async def _answered(name: str, args: JsonObject, context: ToolContext) -> str:
 async def test_a_read_is_answered_whatever_the_scope_says(
     database: sqlite3.Connection, action: str
 ) -> None:
-    later = NOW + 3600  # the asked task's own lease has run out: this run claims it
+    later = NOW + 3600
     task = tasks.claim(
         database, asked(database, "What did I close about Kush?").id, "run", now=later
     )

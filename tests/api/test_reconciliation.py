@@ -1,5 +1,5 @@
 """After a restart, a step left unfinished takes the outcome already recorded for it rather than
-asking the rep: the card it proposed says how it ended."""
+asking the user: the card it proposed says how it ended."""
 
 import asyncio
 import json
@@ -23,7 +23,6 @@ from tests.store.test_financial import NOW, finding, prepare
 
 
 def _interrupted(database: sqlite3.Connection) -> tasks.Task:
-    """A chat task whose email step started, proposed its card, and was cut off by a restart."""
     sessions.create_session(database, "one", source="chat", model="gpt-6-luna", now=1)
     message = sessions.add_message(database, "one", sessions.Message("user", "Email Priya"), now=1)
     task = tasks.begin(
@@ -149,8 +148,6 @@ def test_a_subagent_start_cut_off_while_waited_for_answers_with_the_subagent_it_
 
 
 def _findings_cut_off(database: sqlite3.Connection) -> tuple[str, tasks.Task]:
-    """A money research job whose findings step started and was cut off by a restart: the card
-    it researches and its task."""
     key = prepare(database)
     session = "research"
     assert financial.start(database, key, 1, session, NOW)
@@ -208,7 +205,6 @@ def test_findings_cut_off_by_a_restart_are_recorded_once() -> None:
         financial.submit(database, task.session_id, finding(), NOW)
         assert asyncio.run(reconcile(database, task, None, now=NOW + 1)) is None
 
-        # Submitted again after the restart: the first set already ended the research.
         with pytest.raises(ValueError, match="stale"):
             financial.submit(database, task.session_id, finding(), NOW + 2)
         recovered = financial_recovery.maintain(database, set(), NOW + 3)

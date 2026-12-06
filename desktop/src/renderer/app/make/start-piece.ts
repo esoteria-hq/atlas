@@ -1,8 +1,4 @@
-// Starting a piece (FIX-SPEC-R6 S11; REDESIGN-R6 5.3): a piece is a chat. The ask goes to Atlas in
-// a chat of its own without leaving the page, as `askInBackground` does, with the kind and ratio
-// written into its first words and the reference pictures sent first, as the composer sends them.
-// Unlike `askInBackground` it says nothing in a toast: the making tile is the answer. The make is
-// recorded at once (`made-here`), so its tile leads the grid the moment it starts.
+// Starting a piece: the ask goes to Atlas in a chat of its own without leaving the page.
 import type { QueryClient } from "@tanstack/react-query";
 import type { CanvasSelection } from "../../../contract/generated";
 import { type EngineClient, reason } from "../../api";
@@ -11,13 +7,11 @@ import { submitOnce } from "../../store/sent-once";
 import { askOf, type MakeKind, type Ratio } from "./kinds";
 import { markFailed, placeSession, recordMade } from "./made-here";
 
-/** The same make pressed again this soon is the same press. */
 const ASKED_AGAIN_MS = 5_000;
 
 export interface PieceTo {
   engine: EngineClient;
   queries: QueryClient;
-  /** The rail's chats, read again once the chat exists. */
   refreshChats: () => void;
 }
 
@@ -28,8 +22,9 @@ export interface PieceAsk {
   files: readonly File[];
 }
 
-/** Starts the piece and returns its record's id; null, and nothing sent, while Atlas can't be
- * reached or with no words. The chat's id arrives on the record when the engine makes it. */
+/**
+ * Starts the piece and returns its record's id; null, and nothing sent, offline or with no words.
+ */
 export function startPiece(to: PieceTo, ask: PieceAsk): string | null {
   const { engine, queries } = to;
   const words = ask.words.trim();
@@ -67,14 +62,12 @@ export function startPiece(to: PieceTo, ask: PieceAsk): string | null {
   return id;
 }
 
-/** Words for a piece's own chat, sent there in the background without leaving the page (S13): a
- * change asked of an open piece. False, and nothing sent, while Atlas can't be reached. */
+/** Sends a change to an open piece's chat in the background; false, and nothing sent, offline. */
 export function sendToPiece(
   to: Pick<PieceTo, "engine">,
   session: string,
   text: string,
   onFailed: (why: string) => void,
-  /** The part of the piece's Canvas the user pointed at, sent with the words (S34). */
   selection: CanvasSelection | null = null,
 ): boolean {
   const { engine } = to;
@@ -84,7 +77,6 @@ export function sendToPiece(
       "change a piece",
       { session, text },
       async (key) => {
-        // The engine takes a message only in a chat open on this connection.
         await engine.request("session.resume", { session_id: session });
         await submitOnce(
           engine,

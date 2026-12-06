@@ -1,9 +1,5 @@
 """The rest of Instantly from chat: SearchInstantlyMethods finds a method in the catalogue built
-from Instantly's published API description, and RunInstantlyMethod runs a read at once. Of the
-changes, only editing and pausing a campaign Atlas made, and adding leads to one while it isn't
-sending, run at once (launching one and adding leads while it sends are cards:
-test_ws_instantly_launch.py); any change to a campaign Atlas didn't make is refused. Some things
-Atlas never does: deleting, API keys, sending accounts' settings and warm-up."""
+from Instantly's published API description, and RunInstantlyMethod runs a read at once."""
 
 from contextlib import closing
 from typing import Any
@@ -24,7 +20,6 @@ type Json = dict[str, Any]
 
 @pytest.fixture(autouse=True)
 def acme(fake_instantly: FakeInstantly, rpc: Rpc) -> FakeInstantly:
-    """Priya's Instantly workspace, Acme Outbound, connected."""
     fake_instantly.add_workspace("ws-acme", "Acme Outbound", key=ACME_KEY)
     connect_instantly(rpc, fake_instantly)
     return fake_instantly

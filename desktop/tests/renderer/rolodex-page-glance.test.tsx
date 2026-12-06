@@ -1,9 +1,5 @@
-// A Rolodex page read short first (docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md):
-// "At a glance" says who they are, where things stand marked whose move it is, and the next step;
-// the whole page sits under it as folded rows, each with its preview, opening to that section's own
-// words exactly as the page has them (the user, 2026-11-07: "the actual section, never a summary").
-// Show the full page opens every row and Fold it all closes them; Touches show the newest three;
-// Who owes what the soonest three; a page with no overview yet shows every row open.
+// A Rolodex page read short first
+// (docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -19,7 +15,6 @@ const TOUCHES = [
   "- 2026-09-29 · email · First reply to your intro.",
 ].join("\n");
 
-// Sized as the user asked: four to five lines, never the whole story.
 const OVERVIEW = {
   who:
     "Priya Shah is VP Sales at Northwind and runs the pilot you are selling them; you met her at" +
@@ -124,7 +119,6 @@ it("folds the page into rows with previews, each opening to its section word for
   const { user } = await open(priya());
 
   const page = await screen.findByRole("region", { name: "The page" });
-  // R111: the sections fill the page's width under a drawn label, its fold-all key on that line.
   expect(within(page).getByRole("heading", { level: 2, name: "The page" })).toBeVisible();
   expect(
     within(page).getByRole("heading", { level: 2, name: "The page" }).parentElement,
@@ -156,7 +150,6 @@ it("draws no fold-all key for fewer than three sections, and no line when there 
   await screen.findByRole("region", { name: "The page" });
   expect(screen.queryByRole("button", { name: "Show the full page" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Fold it all" })).toBeNull();
-  // Never in touch, nothing owed: the page says nothing, and the box is the one invitation.
   expect(screen.queryByText("Atlas keeps this page from every touch.")).toBeNull();
   expect(screen.queryByRole("button", { name: /^Fix Priya's page/ })).toBeNull();
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
@@ -215,7 +208,6 @@ it("folds the page's facts into one bar, its line a summary of them, opened by i
     "priya@northwind.com · They wrote last and wait on you · You owe 3 · They owe 1 · Tied to 2 people",
   );
   expect(bar).toHaveTextContent(/Show$/);
-  // Folded, the facts themselves are not on the page.
   expect(screen.queryByRole("region", { name: "Who owes what" })).toBeNull();
   expect(screen.queryByText("Page updated")).toBeNull();
 
@@ -242,7 +234,6 @@ it("lays the sections across the page's whole width, under the facts' bar, never
   const page = await screen.findByRole("region", { name: "The page" });
   const bar = screen.getByRole("button", { name: /^On this page/ });
   expect(bar.compareDocumentPosition(page) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // The glance leads the sections, at the same width.
   const glance = screen.getByRole("region", { name: "At a glance" });
   expect(glance.parentElement).toBe(page.parentElement);
   for (let at: HTMLElement | null = page; at && at.tagName !== "MAIN"; at = at.parentElement)
@@ -293,7 +284,6 @@ it("Who owes what's Show 1 more is a stop of the arrows, and its press keeps the
   bar.focus();
   await user.keyboard("{ArrowDown}");
   expect(document.activeElement).toBe(more);
-  // What it shows holds no stop, so the keyboard goes on to the next one.
   await user.keyboard("{Enter}");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Raj Mehta" }));
 });
@@ -321,7 +311,6 @@ it("a section the user opened stays open when the page is written again", async 
   const { user } = await openIn(engine);
   await user.click(fold("Deals"));
 
-  // Code writes the page's top block again (a Touches refresh): the same words, a new version.
   engine.rolodexPages.add(priya({ version: "v2" }));
   act(() => engine.rolodexChanged());
 

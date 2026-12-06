@@ -1,8 +1,4 @@
-"""Each kind's heading from its card's own fields, for a card Atlas gave none (one made outside a
-tool call, such as a meeting offer's booking) or whose heading was refused (`store.card_headings`):
-what it does, plainly ("Reply to Priya Shah", "Post in #deals"); `kind_views` gives each kind its
-heading and says the summary where it has none (`kind_views.plain_heading`). A card holding one
-action asks instead, naming the app and the change (`permission_title`)."""
+"""Each kind's heading from its card's own fields, for a card Atlas gave none."""
 
 from collections.abc import Callable
 from email.utils import parseaddr
@@ -26,7 +22,7 @@ _ANSWER = {
 }
 
 
-# How the rep knows someone by their address: their name in the Rolodex, else the address.
+# How the user knows someone by their address: their name in the Rolodex, else the address.
 type NameOf = Callable[[str], str]
 # What one kind of card does, from its fields and its people by `NameOf`; None says its summary.
 type Heading = Callable[[ApprovalCard, NameOf], str | None]
@@ -51,10 +47,8 @@ def permission_title(card: ApprovalCard, does: str) -> str:
     elif not does:
         does = "make changes"
     first, _, rest = does.partition(" ")
-    # "Update Acme pilot" reads "update Acme pilot"; a name ("HubSpot", "CRM") keeps its case.
     if first[:1].isupper() and first[1:].islower():
         does = f"{first.lower()} {rest}".strip()
-    # A computer's own word names it however short: "your PC" needs no "in PC".
     computer = app in files_computer.WORDS.values()
     named = app and any(
         word in does.lower() for word in app.lower().split() if computer or len(word) > 2
@@ -63,7 +57,6 @@ def permission_title(card: ApprovalCard, does: str) -> str:
 
 
 def _app_of(card: ApprovalCard) -> str:
-    """The app a held action acts in, as its card names it."""
     if card.tool_action is not None:
         return card.tool_action.app
     if card.crm is not None:
@@ -72,15 +65,12 @@ def _app_of(card: ApprovalCard) -> str:
         return card.app_launch.app
     if card.note is not None:
         return "Notes"
-    # A campaign from the user's Atlas mailboxes names no supplier.
     if card.campaign is not None and not card.campaign.atlas_mailboxes:
         return "Instantly"
     return ""
 
 
 def _launching(launch: AppLaunch) -> str:
-    """What a launch in an app does: adds people to a campaign, starts one by its name, or starts
-    the one its call names."""
     if launch.campaign and launch.people:
         return f"add {people(launch.people)} to “{launch.campaign}”"
     if launch.campaign:
@@ -91,7 +81,6 @@ def _launching(launch: AppLaunch) -> str:
 def request_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
     if not card.request:
         return None
-    # A request card's summary is the model's own words: kept only as a heading would be.
     sent = f"{card.request.url}\n{card.request.body}"
     return card_headings.checked(card.summary, sent) or f"Make a change in {card.account}"
 
@@ -103,8 +92,6 @@ def email_heading(card: ApprovalCard, name_of: NameOf) -> str | None:
     answered = card.email.replying_to
     if answered is None:
         return f"Email {reached}"
-    # A follow-up on the user's own email answers it (`email_original.answered`): it goes to
-    # whom they wrote, never to them.
     if answered.mine:
         return f"Reply to {reached}"
     return f"Reply to {name_in(answered.sender, name_of)}"
@@ -146,7 +133,6 @@ def text_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
         return None
     if not draft.group:
         return f"Text {draft.to}"
-    # An unnamed group's name is its people.
     unnamed = draft.to == ", ".join(draft.people)
     return (
         f"Text the group with {people_words(draft.people)}"
@@ -183,7 +169,6 @@ def purchase_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
 
 
 def rule_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    # "Add rule?": the card's body is the sentence itself.
     return HEADINGS[card.rule.action] if card.rule else None
 
 

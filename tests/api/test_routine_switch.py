@@ -84,8 +84,6 @@ def test_a_one_off_that_ran_is_finished_and_switching_it_on_says_why(
 def test_resuming_an_open_items_check_resumes_tracking_the_item(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """Resume on an Open item's check does what the item's own Resume does: the item is tracked
-    again and its check runs, as its Pause paused both."""
     from tests.api.open_item_steps import perform
 
     session = rpc.call("session.create")["session_id"]
@@ -105,7 +103,6 @@ def test_resuming_an_open_items_check_resumes_tracking_the_item(
         },
     )["item"]
     with closing(connect()) as database, transaction(database):
-        # The item's check routine of the release before, switched off by the upgrade.
         check = routines.save(
             database,
             routine_id=None,

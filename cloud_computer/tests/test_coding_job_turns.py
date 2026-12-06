@@ -1,8 +1,6 @@
 """A coding agent runs at most `MOST_RUNNING` jobs at once on the cloud computer; a start past that
 is taken and waits its turn (`waiting`), first come first served, and starts on its own when a
-running job ends, with nobody asking again. A job stopped while it waits never starts, and one a
-restart finds waiting ends saying it never started (a stand-in for OpenCode's server,
-`tests/fake_opencode.py`)."""
+running job ends, with nobody asking again."""
 
 import os
 import subprocess
@@ -23,7 +21,6 @@ from tests.conftest import KEY
 STAND_IN = Path(__file__).parent / "fake_opencode.py"
 OWNER = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "folder": "chats/Site"}
 RELAY = {"base_url": "https://atlas.example.com/model-relay/dana/v1", "token": "job-token-" * 3}
-# One repository per job, so none switches another's branch.
 REPOSITORIES = ("one", "two", "three", "four")
 
 
@@ -101,7 +98,6 @@ def _cancel(service: TestClient, job_id: str) -> dict[str, Any]:
 
 
 def _running(service: TestClient) -> list[str]:
-    """Start as many slow jobs as run at once, each working; their ids."""
     running = [f"job-{name}" for name in REPOSITORIES[:MOST_RUNNING]]
     for job_id in running:
         _start(service, job_id, job_id.removeprefix("job-"), "SLOW rewrite everything")
@@ -156,7 +152,6 @@ def test_a_job_stopped_while_it_waits_never_starts(service: TestClient) -> None:
     assert (job["state"], job["commits"]) == ("stopped", [])
     transcript = service.post("/coding/transcript", json={**OWNER, "job_id": "job-three"}).json()
     assert [entry for entry in transcript["entries"] if entry["role"] == "assistant"] == []
-    # Its place went to the next start, which runs at once.
     assert _start(service, "job-four", "four", "Fix the footer")["state"] == "starting"
     assert _until(service, "job-four", "done")["state"] == "done"
     _cancel(service, second)

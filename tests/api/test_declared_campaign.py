@@ -20,7 +20,6 @@ from tests.waits import until as wait_for
 
 
 def read_again(body: dict[str, Any]) -> bool:
-    """A run's call carrying the changed source's fresh read; a connection review's is not one."""
     sent = str(body.get("input"))
     return FRESH_READ in sent and "connection.ready" not in sent
 
@@ -129,9 +128,6 @@ def test_campaign_question_resumes_current_owned_reply_after_context_expiry(
     wait_for(lambda: any(card["needs_you"] for card in rpc.call("execution.list")["cards"]))
     [card] = [card for card in rpc.call("execution.list")["cards"] if card["needs_you"]]
     question = rpc.call("task.questions", {"task_id": card["id"]})
-    # A question left in front of the user ends with their working day (`card_expiry`); one they
-    # set aside with Not now comes back the next morning, so it is answered after the reply's
-    # context has expired.
     assert rpc.call(
         "execution.attention",
         {"task_id": card["id"], "action": "not_now", "question_id": question["question_id"]},

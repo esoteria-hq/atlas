@@ -1,6 +1,5 @@
 """A deal page and its entry in its company page's `deals`, the one home of the deal's stage,
-amount and close date: the page writer's check that a deal page names an entry its company holds,
-which links the page back (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
+amount and close date (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
 from collections.abc import Callable, Mapping
 from typing import Any, cast
@@ -13,11 +12,9 @@ def entry_problems(
     text_of: Callable[[str], str | None],
     before_of: Callable[[str], str | None],
 ) -> list[str]:
-    """What is wrong with each deal page in `tops` (the change's pages as it leaves them) that is
-    new or names another entry than it did: its company page, as the change leaves it
-    (`text_of`), has no deal of that name, or that deal doesn't link the page with `page:`. A
-    deal page naming the entry it named before is left as it is, so an entry that went since
-    never blocks a change to its page's words."""
+    """What is wrong with each deal page in `tops` that is new or names another entry than it
+    did: its company page, as the change leaves it, has no deal of that name, or that deal doesn't
+    link the page with `page:`."""
     problems: list[str] = []
     for path, top in tops.items():
         if top is None or top.kind != "deal":
@@ -45,8 +42,8 @@ def entry_problems(
 
 
 def entry_named(company: Mapping[str, Any] | None, deal: str) -> Mapping[str, Any] | None:
-    """The deal named `deal` among the `deals` of a company page's top block fields, its name as
-    written, space aside."""
+    """The deal named `deal` among the `deals` of a company page's top block fields, space
+    aside."""
     if company is None:
         return None
     entries = cast("list[object]", company.get("deals") or [])

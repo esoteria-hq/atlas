@@ -1,6 +1,5 @@
-"""A card's family of tasks (its work, follow-ups and helpers) is found through an index on each
-task's parent, never one SQLite builds for the query: live 2026-10-26 it built one over 4,100
-tasks at every card, twice a card, 1.5 s of each card list."""
+"""A card's family of tasks is found through an index on each task's parent, never one SQLite
+builds for the query."""
 
 from contextlib import closing
 

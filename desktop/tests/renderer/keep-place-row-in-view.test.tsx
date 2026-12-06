@@ -1,9 +1,4 @@
-// A lit row is never off the pane (A-KEYS-16 ruling 1, the verifier's F2): when the row left takes
-// focus itself on a come-back (made with a key, or in a window already led by the keyboard), the
-// scroll place is given back and then the row is brought into view by the app's own least move
-// (`bringIntoView`: 12 px clear of the pane's foot, never under a pinned label); where the two
-// differ, the row in view wins. A come-back with no key in a window the pointer led lights nothing,
-// and its scroll place comes back as it was.
+// A lit row is never off the pane.
 import { useStore } from "@nanostores/react";
 import { act, render, screen } from "@testing-library/react";
 import { atom, type WritableAtom } from "nanostores";
@@ -14,11 +9,9 @@ import { back, navigate, navInit, type NavState } from "../../src/renderer/app/s
 import { ROVING_ROW, useRovingList } from "../../src/renderer/components/use-roving-list";
 import { ROW_CLEAR_PX, UNDER_LABEL_PX } from "../../src/renderer/lib/scroll-into-view";
 
-/** The pane at 840x560: main shows 552 px. A pinned label 30 px tall heads the rows' section. */
 const SEEN = 552;
 const LABEL = 30;
 const ROW = 40;
-/** Where each row sits in main's content, px from its top. */
 const AT: Record<string, number> = {
   "Cash for the next 13 weeks": 40,
   "Payments matched to invoices": 565,
@@ -66,8 +59,6 @@ const root = document.documentElement;
 const box = (top: number, height: number) =>
   ({ top, bottom: top + height, height, left: 0, right: 800, width: 800, x: 0, y: top }) as DOMRect;
 
-/** Lays the page out: main's scroll place is kept, and each row and the label stand where the
- * scroll place puts them. */
 function layOut() {
   const main = screen.getByRole("main");
   let scroll = 0;
@@ -96,8 +87,6 @@ afterEach(() => {
   delete root.dataset.keyboard;
 });
 
-/** Home left on `name` at scroll place `left`, Calendar, then back: by a key, or with none in a
- * window led by the keyboard or by the pointer. */
 async function comeBack(name: string, left: number, how: "key" | "keyboard-led" | "pointer-led") {
   const $nav = atom<NavState>(navInit("home"));
   render(<Window $nav={$nav} />);
@@ -120,7 +109,6 @@ async function comeBack(name: string, left: number, how: "key" | "keyboard-led" 
   return page;
 }
 
-/** The row's box against the pane: whole, 12 px clear of the foot and clear of the pinned label. */
 function inView(name: string, scroll: number) {
   const top = (AT[name] ?? Number.NaN) - scroll;
   return top >= LABEL + UNDER_LABEL_PX - 0.5 && top + ROW + ROW_CLEAR_PX <= SEEN + 0.5;
@@ -129,7 +117,6 @@ function inView(name: string, scroll: number) {
 it.each(["key", "keyboard-led"] as const)(
   "the row left below the pane at its old scroll place (%s): it takes focus and is brought into view",
   async (how) => {
-    // Left at scroll 0, the row 13 px below the pane's foot (the verifier's F2 at 840x560).
     const page = await comeBack("Payments matched to invoices", 0, how);
     expect(document.activeElement).toBe(key("Payments matched to invoices"));
     expect(page.scroll()).toBe(565 + ROW + ROW_CLEAR_PX - SEEN);

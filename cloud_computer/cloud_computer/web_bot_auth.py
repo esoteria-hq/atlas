@@ -1,12 +1,6 @@
 """Web Bot Auth: Chrome's requests signed with Atlas's key (RFC 9421 HTTP message signatures, as
 draft-meunier-webbotauth-httpsig-protocol and Cloudflare's signed agents read them), so sites that
-trust signed agents can tell Atlas's browser from an anonymous bot.
-
-The key and the address of Atlas's key directory come from a file the machine takes from the
-server as it boots (`infra/cloud-computer/take-release.sh`); no file, no signing. Signing happens
-inside Chrome, over its remote-control socket, before the browsing proxy sees the request. Only
-requests to public sites are signed: never one to the machine itself, a private or link-local
-address, or a name that is only the network's own
+trust signed agents can tell Atlas's browser from an anonymous bot
 (docs/adr/2026-10-29-the-cloud-browser-signs-its-requests-with-atlass-key.md).
 """
 
@@ -33,16 +27,12 @@ logger = logging.getLogger(__name__)
 
 _LABEL = "sig1"
 _TAG = "web-bot-auth"
-# Cloudflare: keep expiry short, a minute is often enough; it checks no nonce, so expiry is the
-# replay guard.
+# Cloudflare checks no nonce, so a short expiry (a minute is often enough) is the replay guard.
 _LIFETIME = 60
 _NONCE_BYTES = 64
 _DEFAULT_PORTS = {"http": "80", "https": "443"}
-# The headers the signature owns; a page's own are replaced, never sent beside them.
 _OWNED = frozenset({"signature", "signature-input", "signature-agent"})
-# Page loads and the page's API calls are signed: where sites decide whether to challenge a bot.
-# Images, scripts, styles, fonts and media aren't: each signed request waits on a round trip to
-# the service, and a page loads hundreds of those.
+# Only page loads and API calls: where sites decide whether to challenge a bot.
 _SIGNED_KINDS = ("Document", "XHR", "Fetch")
 _START_SECONDS = 10.0
 
@@ -118,13 +108,8 @@ class Signer:
 
 
 class RequestSigning:
-    """Signs the requests of the Chrome at `browser_socket` while it runs: Chrome pauses each
-    page load and API call and this adds the signature before Chrome sends it.
-
-    It holds its own remote-control connection, browser-wide, so every tab, frame and worker is
-    covered. Should that connection drop, Chrome sends requests on unsigned rather than holding
-    them; a request this can't sign goes on unsigned too. Browsing never waits on signing.
-    """
+    """Signs the requests of the Chrome at `browser_socket` while it runs, over its own
+    browser-wide connection; should that connection drop, Chrome sends requests on unsigned."""
 
     def __init__(self, signer: Signer, browser_socket: str) -> None:
         self._signer = signer
@@ -208,8 +193,6 @@ _LOCAL_NAMES = (".localhost", ".local", ".internal")
 
 
 def _public_host(host: str) -> bool:
-    """A public address, or a dotted name that isn't one a network keeps for itself. A name isn't
-    looked up: one that resolves privately goes through the proxy, which refuses it."""
     host = host.rstrip(".").lower()
     try:
         return is_public(ip_address(host))

@@ -1,13 +1,12 @@
 """The MCP servers and sign-in servers of the apps switched on among the 13 reached through their
 own MCP servers, as `FakeMcpVendor` serves them: where they answer and how their metadata is laid
-out, from each vendor's live metadata (`.scratch/vendor-mcp-apps/research/`, 2026-10-15), and some
+out, from each vendor's live metadata, and some
 of each one's tools, from its documentation there."""
 
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor, Json, McpVendor, VendorUser
 
 
 def _nobody(user: VendorUser, credits: float) -> Json:
-    """The answer of an app with no tool saying who is signed in: never asked for."""
     return {}
 
 
@@ -88,7 +87,7 @@ CLICKUP = McpVendor(
 
 
 def _todoist_user(user: VendorUser, credits: float) -> Json:
-    """As Todoist's `user-info` answers (Doist/todoist-mcp's output schema, 2026-10-15)."""
+    """As Todoist's `user-info` answers (Doist/todoist-mcp's output schema)."""
     return {
         "type": "user_info",
         "userId": f"td-{user.team}",
@@ -249,7 +248,7 @@ def _schema(properties: Json, required: tuple[str, ...] = ()) -> Json:
 
 
 def serve_gamma_tools(fake: FakeMcpVendor) -> None:
-    """Some of Gamma's tools (developers.gamma.app/mcp/mcp-tools-reference.md, 2026-10-15): its
+    """Some of Gamma's tools (developers.gamma.app/mcp/mcp-tools-reference.md): its
     generate, whose `sharingOptions` email the deck to whoever they name, and a read."""
     fake.add_tool(
         "generate",

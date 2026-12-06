@@ -54,10 +54,8 @@ class References:
         secrets: browser_page_view.Secrets,
         mark_new: bool = True,
     ) -> str:
-        """The page view of the tree under `root`, each element numbered by its reference and,
-        with `mark_new`, marked when the last page view marked so didn't show it, each of its
-        `secrets` shown as filled or empty. A view that doesn't mark (a region's) leaves the next
-        one's marks as they were."""
+        """The page view of the tree under `root`, each element numbered by its reference and, with
+        `mark_new`, marked when the last marking view didn't show it."""
         captured = self.capture(nodes)
         aliases = {(node.target_id, node.backend_node_id): ref for ref, node in captured.items()}
         by_sdk = {

@@ -50,6 +50,9 @@ def remember(using: Using, reach: Reach, event: CalendarEvent) -> Meeting:
         "start": event.start.isoformat(),
         "end": event.end.isoformat(),
         "attendees": [a.email for a in event.attendees],
+        # What the calendar calls each guest that it names, by address: Routines' suggestions name
+        # a guest with no Rolodex page by it.
+        "guest_names": {a.email: a.name for a in event.attendees if a.name},
         "organizer": event.organizer,
         "join_url": event.meeting_link or conference_link(event.location, event.description),
         "all_day": event.all_day,
@@ -71,7 +74,7 @@ def remember(using: Using, reach: Reach, event: CalendarEvent) -> Meeting:
 
 def with_recording(using: Using, snapshot: dict[str, object]) -> Meeting:
     snapshot = {**snapshot, "off_calendar": not bool(snapshot.get("connection_id"))}
-    meeting = Meeting.model_validate(snapshot)
+    meeting = Meeting.model_validate({k: v for k, v in snapshot.items() if k != "guest_names"})
     record = meetings.latest_recording(using.database, meeting.id)
     if record:
         meeting.transcript_state = record["state"]
@@ -199,7 +202,6 @@ async def create(using: Using, params: CalendarCreateParams) -> CalendarCreateRe
     if reach is None:
         raise ValueError("Connect Google or Microsoft with Calendar before creating a meeting.")
     request_id = params.request_id.hex
-    # Who decided it isn't what it is: an invite said, then pressed after a failure, is one.
     event_id = calendar_creates.begin(
         using.database, request_id, reach.connection.id, params.model_dump_json(exclude={"by"})
     )

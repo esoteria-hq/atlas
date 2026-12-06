@@ -1,25 +1,11 @@
 """Pipedrive: Atlas's OAuth client (a Marketplace app), Pipedrive's way of signing in and
-refreshing, who signed in (the rep's own Pipedrive user) and in which company account, signing
-out, the API calls reading makes, and those a change the rep approved makes (a deal's or person's
-fields updated with v2, a note made with v1, who owns a record), within Pipedrive's limits.
+refreshing, who signed in and in which company account, signing out, and the API calls Atlas makes,
+within Pipedrive's limits.
 
-Pipedrive's sign-in is at oauth.pipedrive.com, with no PKCE and no scopes in the link (they are
-set on Atlas's app in Pipedrive's Developer Hub: `PIPEDRIVE_SCOPES`); the code exchange, refresh
-and revoke send the client's id and secret by HTTP Basic. An access token lasts an hour, and every
-token answer says where the company's API is (`api_domain`, https://<company>.pipedrive.com),
-which is where who signed in is asked and every later request goes. A refresh may answer a new
-refresh token, which replaces the one it used.
-
-Organizations, persons, deals and activities are read from Pipedrive's v2 lists, which filter by
-owner and by when a record was last updated and page by an opaque cursor; archived deals are
-only in their own list, filtered the same way. Notes are only in v1:
-a first read pages them newest first by offset (`start`, while `more_items_in_collection`), and
-what changed since a time is those updated since it (`updated_since`), oldest first: never v1's
-recents, which keep only the last 30 days. People are found by words
-(a name, an address, a phone) with v2's persons search, and organizations by name with its
-organizations search, for a live lookup. Pipedrive limits each token to a
-burst of requests every two seconds and each company to a daily budget (`LIMITS`, which callers
-keep within before each request).
+Pipedrive's sign-in has no PKCE and no scopes in the link (they are set on Atlas's app in
+Pipedrive's Developer Hub: `PIPEDRIVE_SCOPES`). Every token answer says where the company's API is
+(`api_domain`), where every later request goes. Notes are only in v1, whose recents keep only the
+last 30 days, so what changed is read by `updated_since`.
 """
 
 import re
@@ -84,13 +70,13 @@ PIPEDRIVE_SCOPES: tuple[str, ...] = (
     "goals:read",
 )
 
-# The refusals of a refresh that mean the rep's sign-in is gone (they uninstalled Atlas).
+# The refusals of a refresh that mean the user's sign-in is gone (they uninstalled Atlas).
 _SIGNED_OUT = frozenset({"invalid_grant"})
 # A company's API address as Pipedrive's token answers say it: never another host.
 _API_DOMAIN = re.compile(r"https://[a-z0-9][a-z0-9-]{0,62}\.pipedrive\.com")
 # An API path reading uses: never outside the API.
 _PATH = re.compile(r"/api/v[12]/[a-z]+(/search|/archived)?")
-# A record a change the rep approved names: never outside the API.
+# A record a change the user approved names: never outside the API.
 _RECORD = re.compile(r"/api/v[12]/[a-z]+(/\d+)?")
 
 
@@ -107,7 +93,7 @@ def pipedrive_app(client_id: str, client_secret: str) -> OAuthApp:
 
 
 def consent_url(app: OAuthApp, *, redirect_uri: str, state: str, challenge: str) -> str:
-    """Pipedrive's page, where the rep picks the company account and installs Atlas's app.
+    """Pipedrive's page, where the user picks the company account and installs Atlas's app.
     Pipedrive takes no PKCE and no scopes here, so neither is sent."""
     query = {"client_id": app.client_id, "redirect_uri": redirect_uri, "state": state}
     return f"{app.authorize_url}?{urlencode(query)}"
@@ -122,7 +108,7 @@ async def exchange_code(
     redirect_uri: str,
     now: float,
 ) -> Tokens:
-    """The rep's tokens for the code Pipedrive's page gave, with where the company's API is,
+    """The user's tokens for the code Pipedrive's page gave, with where the company's API is,
     `now` being Unix seconds. Pipedrive takes no PKCE verifier. Raises OAuthError."""
     form = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri}
     response = await http.post(app.token_url, data=form, auth=_basic(app))
@@ -132,7 +118,7 @@ async def exchange_code(
 async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float) -> Tokens:
     """Fresh tokens for `tokens`, `now` being Unix seconds: another hour, and the new refresh
     token when Pipedrive sends one (the one used then stops working). Raises SignedOut when
-    Pipedrive refuses the refresh token (the rep uninstalled Atlas), OAuthError for any other
+    Pipedrive refuses the refresh token (the user uninstalled Atlas), OAuthError for any other
     refusal."""
     form = {"grant_type": "refresh_token", "refresh_token": tokens.refresh_token}
     try:
@@ -146,7 +132,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
 
 async def account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
     """Who signed in and where: the user the token is for, asked at the company's API
-    (`users/me`), with their company account; the user's id is whose records are the rep's.
+    (`users/me`), with their company account; the user's id is whose records are the user's.
     Raises OAuthError."""
     response = await http.get(
         f"{tokens.api_domain}/api/v1/users/me", headers=bearer(tokens.access_token)
@@ -186,8 +172,6 @@ async def check_key(http: httpx.AsyncClient, auth: Auth) -> KeyAccount:
 
 
 def _whose(me: dict[str, Any], api: str) -> Account:
-    """Who `me` (`users/me`'s answer) is, in the company whose API is at `api`. Raises
-    OAuthError."""
     email = str(me.get("email") or "")
     if not email:
         raise OAuthError("no_email", "Pipedrive didn't say the user's email.")
@@ -210,7 +194,7 @@ async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None
 
 
 def products(scopes: tuple[str, ...]) -> list[str]:
-    """None: Pipedrive's page has nothing to tick, so the rep installs Atlas's app whole or not
+    """None: Pipedrive's page has nothing to tick, so the user installs Atlas's app whole or not
     at all."""
     return []
 
@@ -223,10 +207,10 @@ async def call(
     *,
     params: dict[str, str],
 ) -> dict[str, Any]:
-    """Pipedrive's API at `path` on the company's address `api`, as the rep: its answer. Raises
+    """Pipedrive's API at `path` on the company's address `api`, as the user: its answer. Raises
     ProviderError (`token_refused`, a refreshed token may do; `rate_limited`, with how long
     Pipedrive asked Atlas to wait; `not_allowed`, a scope Atlas's app lacks or, in Pipedrive's
-    words, what it doesn't let the rep do; `not_found`; `failed`), httpx errors when Pipedrive
+    words, what it doesn't let the user do; `not_found`; `failed`), httpx errors when Pipedrive
     doesn't answer."""
     if not _API_DOMAIN.fullmatch(api) or not _PATH.fullmatch(path):
         raise ValueError(f"not a Pipedrive API address: {api!r} {path!r}")
@@ -510,7 +494,6 @@ def _words(response: httpx.Response) -> str:
 
 
 def _next_start(answer: dict[str, Any]) -> str | None:
-    """Where v1's next page starts; None after the last."""
     pagination = json_object(json_object(answer.get("additional_data")).get("pagination"))
     next_start = pagination.get("next_start")
     if pagination.get("more_items_in_collection") is not True or next_start is None:

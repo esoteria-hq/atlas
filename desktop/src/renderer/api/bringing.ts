@@ -1,7 +1,4 @@
-// Settings › What Atlas brings you, as the engine serves it (`bringing.read`): the level, the hours
-// and the number a day, the standing checks, the Preferences, what Atlas noticed and this week.
-// Every change goes under a request key (`engine.once`) and answers the whole page as it now
-// reads, which replaces what the window holds; a change Atlas didn't take throws with its words.
+// Settings › What Atlas brings you, as the engine serves it; each change answers the whole page.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlreadyDone, type EngineClient } from "../../shared/engine-client";
 import type { BringingPage, RpcMethods } from "../../contract/generated";
@@ -24,7 +21,6 @@ export function useBringing() {
   return useQuery(bringingQuery(useEngine()));
 }
 
-/** The page's changes, each named by its method. */
 type Change =
   | "bringing.set_level"
   | "bringing.set_writing_first"

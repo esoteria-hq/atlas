@@ -1,8 +1,4 @@
-"""FetchConnectedActivity for the user's Claude Code and Codex: asked in chat, it holds
-on its card ("Allow Atlas to read your Claude Code setup?") and reads nothing; on Allow it asks the
-Mac with Files on (`coding_tools.read`) and gives the model the items it found, an empty result
-saying why. Only a chat has it: no routine, Wake-up, Round or Coordinator is offered it
-(.scratch/coding-agents/issues/25-read-the-user-s-claude-code-and-codex-setup.md)."""
+"""FetchConnectedActivity for the user's Claude Code and Codex."""
 
 import json
 import time
@@ -43,7 +39,6 @@ def the_card(rpc: Rpc) -> Json:
 
 
 def what_it_gave(rpc: Rpc) -> Json:
-    """What the read gave back, as its card keeps it once it ran."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
@@ -74,7 +69,7 @@ def test_the_read_waits_on_the_users_allow_then_gives_what_the_mac_found(
     assert (ask["method"], ask["params"]) == ("coding_tools.read", {"source": "claude_code"})
     assert result["found"] is True
     assert result["session_count"] == 12
-    assert result["mac"] == "Rowan's MacBook Pro"
+    assert result["computer"] == "Rowan's MacBook Pro"
     assert result["items"] == [
         {"kind": "mcp_server", "title": "linear", "excerpt": "http"},
         {"kind": "skill", "title": "deploy"},
@@ -91,8 +86,6 @@ def test_the_read_waits_on_the_users_allow_then_gives_what_the_mac_found(
 def test_a_refused_read_of_the_setup_points_to_the_tool(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # The Mac verify runs: asked how the user uses Claude Code, Atlas read ~/.claude itself, was
-    # refused, and set out to "work around the bits it keeps locked" (ticket 31).
     tries = [
         (path, source, code)
         for path, source in (

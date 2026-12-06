@@ -1,7 +1,4 @@
-// How texts go, as the engine serves them to Settings › Auto-review › Texts (text_sends.read,
-// text_sends.without_asking, text_sends.remove_recipient): Text anyone without asking, off until a
-// test or the user turns it on, and the allowed recipients a test seeds (`allow`), listed by name;
-// removing someone not allowed is refused, as the engine does.
+// How texts go, as the engine serves them to Settings › Auto-review › Texts (text_sends.*).
 import type { AllowedRecipient, RpcMethods, TextSends } from "../../src/contract/generated";
 
 type Method = "text_sends.read" | "text_sends.without_asking" | "text_sends.remove_recipient";

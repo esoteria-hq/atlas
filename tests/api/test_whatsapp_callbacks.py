@@ -26,7 +26,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 
 
 def signed(raw: bytes) -> dict[str, str]:
-    """Apply the provider's external raw-body protocol, independently of the receiver."""
     return {
         "x-hub-signature-256": "sha256="
         + hmac.new(APP_SECRET.encode(), raw, hashlib.sha256).hexdigest()

@@ -1,8 +1,5 @@
-"""A self-hosted Atlas's cloud computer in Docker on the user's own computer
-(`atlas cloud-computer docker`): created and set up once, set up again when this checkout's code
-changes, started when stopped, and on every run given a fresh key that the engine is pointed at
-once the machine answers with it. Docker is a stand-in that keeps the container's state, as
-`docker` would."""
+"""A self-hosted Atlas's cloud computer in Docker on the user's own computer (`atlas
+cloud-computer docker`)."""
 
 import hashlib
 from collections.abc import Sequence
@@ -31,7 +28,6 @@ class FakeDocker:
         self.exists = exists
         self.running = running
         self.published = published if exists else ""
-        # The checkout's digest the machine was set up with; "" when never.
         self.set_up_with = source_digest(paths.checkout()) if set_up else ""
         self.system = system
         self.port_taken = port_taken

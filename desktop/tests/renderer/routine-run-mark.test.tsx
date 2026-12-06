@@ -1,6 +1,4 @@
-// A routine run's mark (Fable 2026-11-13): plum is Atlas working, never a run's state. Waiting on
-// the user is the pause mark, never a dot; a find is a dot in its book's colour when it carries
-// money, else ink; nothing new is the faint dot.
+// A routine run's mark: plum is Atlas working, never a run's state.
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { RunMark } from "../../src/renderer/app/routines/RunMark";

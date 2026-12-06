@@ -1,7 +1,5 @@
 """A guest whose Free week's Model allowance is used up (the builder's line in their config.yaml,
-`config.model_allowance_used_up`): their work waits as it does while the model can't be called,
-with no model call made, the user told in plain words how to carry on, and every held run goes on
-once the builder lifts it."""
+`config.model_allowance_used_up`)."""
 
 from datetime import timedelta
 
@@ -90,7 +88,6 @@ def test_the_builder_writes_and_lifts_it_through_atlas_model_allowance() -> None
 def test_a_chat_held_before_it_was_named_is_named_once_it_carries_on(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    # The title call the hold refused is no try of the chat's: it asks again as the chat goes on.
     config.save_model_allowance(used_up=True)
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Research Acme")

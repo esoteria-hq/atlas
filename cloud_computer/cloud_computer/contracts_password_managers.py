@@ -1,7 +1,6 @@
 """The password managers' status and fill, as the engine asks for them: whether each is installed,
 signed in, unlocked and set to stay unlocked in the task's browser, and which kinds of sign-in
-field a manager's fill left holding a value. Nothing of a manager's contents, and no value, is in
-either."""
+field a manager's fill left holding a value."""
 
 from typing import Literal
 

@@ -1,18 +1,16 @@
-// Show the capsule in recordings: a Settings switch, off by default, kept
-// with this computer's own settings (desktop-state.ts) and told to the capsule window, which then
-// stops hiding from screen recordings, screenshots and screen shares. Compose's picture of the
-// user's window never holds the capsule either way (native/contract.md, `capture`).
+// Show the capsule in recordings: a Settings switch, off by default, told to the capsule window.
 import { answer } from "./answer";
 import { readCapsuleInRecordings, writeCapsuleInRecordings } from "./desktop-state";
 import { capsuleRecordingsEdge } from "../preload/edges/capsule-recordings";
 
 interface Recordings {
-  read(): boolean;
+  read(): Promise<boolean>;
   /** Switches it, and answers whether it is on now: unchanged when it can't be saved. */
   set(on: boolean): boolean;
 }
 
-/** The switch over this computer's settings at `path`; the capsule hears it now and on each change. */
+/** The switch over this computer's settings at `path`; the capsule hears it once the file can be
+ * read, and on each change. */
 export function capsuleRecordings({
   capsule,
   path,
@@ -21,7 +19,7 @@ export function capsuleRecordings({
   path?: string;
 }): Recordings {
   const read = () => readCapsuleInRecordings(path);
-  capsule.setInRecordings(read());
+  void read().then((on) => capsule.setInRecordings(on));
   return {
     read,
     set: (on) => {
@@ -38,7 +36,6 @@ export function capsuleRecordings({
   };
 }
 
-/** window.atlas.capsuleRecordings (preload/edges/capsule-recordings.ts). */
 export function answerCapsuleRecordings(recordings: Recordings): void {
   answer(capsuleRecordingsEdge, {
     read: () => recordings.read(),

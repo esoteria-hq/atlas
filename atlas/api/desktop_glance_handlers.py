@@ -1,11 +1,7 @@
 """Glances sent by the desktop (`desktop.glances`), kept by the user's day, from a Device whose
-Glances switch is on (docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md). A Glance on a
-topic the user forgot is dropped: one taken before the Forget may reach the server after it, from
-the Mac's outbox, and the "don't relearn" marker refuses it as every other writer's
-(docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md). A window can show a
-credential (a terminal's `export`, an editor's config, a notes page of vendor keys), so each
-Glance is kept scrubbed of them and of every key-shaped token: no reader after it, the hourly
-jobs' model calls among them, ever holds one."""
+Glances switch is on (docs/adr/2026-11-05-glances-are-kept-on-the-users-server.md).
+
+See docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md."""
 
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING

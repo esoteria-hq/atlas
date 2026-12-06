@@ -1,5 +1,5 @@
-// Whether the user's server takes this computer's sign-in, and how far Atlas is out of reach, both
-// through main (main/sign-in.ts), which keeps the one connection state the tray reads too.
+// Whether the user's server takes this computer's sign-in, and how far Atlas is out of reach,
+// through main.
 import type {
   AtlasBridge,
   ConnectionState,

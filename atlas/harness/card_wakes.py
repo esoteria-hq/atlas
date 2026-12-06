@@ -11,8 +11,6 @@ from atlas.store.approvals import Card
 from atlas.store.calendar_yes_words import calendar_yes_word_of
 from atlas.tools.registry import SEND_TO_USER
 
-# The reply reminder for a click's wake, with what the reply says first: a wake that wrote its
-# reply as plain words reached nobody (L-03, 2026-11-07).
 REPLY_REMINDER = (
     "This hidden turn is the user's own click on your card, not a background event, so unlike "
     "other hidden wakes it needs a reply: tell the user in a sentence what happened, then carry "
@@ -89,7 +87,6 @@ def after_rule_change(card: Card, *, pressed: str) -> str:
     )
 
 
-# How the user gave the screen back, as the wake after sending it themselves says it.
 _GAVE_IT_BACK = {
     "done": "said they're done",
     "skipped": "skipped it, so they may not have sent it",
@@ -134,8 +131,7 @@ def sent_yourself_too(cards: Sequence[Card]) -> str:
 
 def after_send(card: Card, *, provider: str) -> str:
     """The wake once the chat draft the user pressed Send on has gone or failed: how it went, what
-    went (their edits in it), and the reply reminder. `provider` names who took the send
-    ("Gmail", "Slack")."""
+    went (their edits in it), and the reply reminder."""
     how = "after editing it" if card.edited else "as you wrote it"
     pressed = f"The user {_decided(card)} your {_draft_name(card)} card {how}."
     if card.status != "sent":
@@ -156,8 +152,6 @@ def after_send(card: Card, *, provider: str) -> str:
 
 
 def _draft_name(card: Card) -> str:
-    """The chat draft's name as the wake names it ("email draft"); KeyError for a card that's no
-    draft."""
     name = facts(card.kind).draft_name
     if name is None:
         raise KeyError(card.kind)
@@ -165,8 +159,6 @@ def _draft_name(card: Card) -> str:
 
 
 def _decided(card: Card) -> str:
-    """The user's decision as the card's yes key named it ("pressed Decline on", "said "Accept"
-    to"): a calendar card's own word, a website's button, else Send."""
     if card.kind == "calendar.change":
         word = calendar_yes_word_of(card.payload)
     elif card.kind == "browser.send":
@@ -203,7 +195,6 @@ def carried(card: Card, save: Save | None) -> str:
 
 
 def _said(value: object) -> str:
-    """A list of people as names after names; anything else quoted."""
     if isinstance(value, list):
         return ", ".join(str(each) for each in cast(list[object], value))
     return f'"{value}"'

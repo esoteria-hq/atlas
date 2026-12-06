@@ -34,8 +34,6 @@ def wait_health(rpc: Rpc, product: str, state: str) -> None:
 
 
 def selected_binding(account: str, product: GraphProduct, resource: str) -> None:
-    """The one binding the engine reads, saved whole as the engine saves one: no binding of
-    another product is ever there for a pass in flight to find changed under it."""
     save(
         ROUTE,
         Binding(

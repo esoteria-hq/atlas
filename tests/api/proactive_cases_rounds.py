@@ -146,9 +146,6 @@ def settings(extra: str) -> None:
     paths.config_file().write_text(kept + extra)
 
 
-# The Round's Wake-ups.
-
-
 @dataclass(frozen=True)
 class Start:
     """The round's StartWakeUp for the item labelled `item` (one no item has: unknown)."""
@@ -168,8 +165,6 @@ class SetCheck:
 
 type RoundCall = Start | SetCheck
 
-# What a started Wake-up does: ends quietly, publishes a card, asks the user, or keeps working
-# until the round's answers are read.
 type Does = Literal["quiet", "card", "ask", "hold"]
 
 
@@ -178,26 +173,17 @@ class RoundCase:
     id: str
     items: Mapping[str, str]
     calls: tuple[RoundCall, ...]
-    # Each call's answer: started, waiting, kept (a later check), or words of its refusal.
     answered: tuple[str, ...]
     does: Mapping[str, Does] = field(default_factory=dict[str, Does])
-    # Before the round: items closed, paused or stopped, and the item worked on by an earlier
-    # round's Wake-up still running or waiting on the user's answer.
     changed: Mapping[str, str] = field(default_factory=dict[str, str])
     busy: tuple[str, Literal["running", "asking"]] | None = None
-    # Applied while the round is at work, before its first call: proactivity off or a full queue.
     during: str = ""
     sources: Mapping[str, tuple[Json, ...]] = field(default_factory=dict[str, tuple[Json, ...]])
     wake_ups: int = 0
-    # Items whose Wake-up from this round is held at pickup while the work before it runs.
     held: tuple[str, ...] = ()
-    # Words each item's Wake-up's first message holds.
     told: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
-    # Words the next round's first message holds about each item's Wake-up.
     next_round: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
-    # Cards on Needs you after, by the item each names.
     cards: tuple[str, ...] = ()
-    # While the started Wake-ups still work: an item closed, or proactivity switched off.
     then: tuple[str, str] | None = None
 
 

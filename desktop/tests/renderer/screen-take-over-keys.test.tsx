@@ -1,6 +1,4 @@
-// Taken over, the Screen passes every key to the cloud computer, held ones too, on a Mac and on
-// Windows alike: the fresh-press guard lets keys inside the Screen's view pass (screen-view.ts marks
-// it `data-keys-pass`), so a held Return or Space reaches noVNC as the user holds it.
+// Taken over, the Screen passes every key to the cloud computer, held ones too.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { guardKeys } from "../../src/renderer/components/fresh-press-guard";
@@ -22,7 +20,6 @@ vi.mock("@novnc/novnc", () => ({
     addEventListener() {}
   },
 }));
-// dom-setup.ts stands in for the Screen's view in every renderer test; this one runs the real one.
 vi.unmock("../../src/renderer/app/screen/screen-view");
 const { openScreenView } = await vi.importActual<
   typeof import("../../src/renderer/app/screen/screen-view")
@@ -67,7 +64,6 @@ describe("the Screen taken over, with the fresh-press guard on the window", () =
       expect("keysPass" in target.dataset).toBe(false);
     });
 
-  // F9 (SAFETY-READ-B1): keys pass the guard only while taken over, never in view-only.
   it("lets keys pass only from take-over, and stops at view-only again", () => {
     window.atlas = {
       platform: "darwin",

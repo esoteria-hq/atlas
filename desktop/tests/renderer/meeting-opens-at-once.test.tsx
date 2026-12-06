@@ -1,5 +1,4 @@
-// A meeting's page that opens at once (ESO-484): what was asked on it, its people and the page
-// itself come from what the window already read or the page copy kept, before Atlas answers.
+// A meeting's page that opens at once.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeMeetings } from "./fake-meetings";
@@ -26,8 +25,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("a meeting's page that opens at once", () => {
-  // ESO-484: a page's asks were read again on every visit, the page saying "Opening what you asked
-  // here before…" for 0.3 s first (Arjun Kapoor's page, run 2026-11-25-14-22-47-35).
   it("what was asked here before opens at once on the next visit, before Atlas answers", async () => {
     const asks = keptAsks();
     let answering = true;
@@ -59,8 +56,6 @@ describe("a meeting's page that opens at once", () => {
     expect(screen.queryByText("Opening this meeting's chat…")).toBeNull();
   });
 
-  // ESO-484 (live): an ask whose task failed was drawn from the page copy at the next launch and
-  // gone at the one after, as Atlas keeps no record of it; the page now keeps what Atlas kept.
   it("an ask Atlas kept no record of isn't kept for the next visit", async () => {
     const asks = keptAsks();
     const askAboutPage = async () => ({ text: "Task failed: the model stopped.", looked: [] });
@@ -78,8 +73,6 @@ describe("a meeting's page that opens at once", () => {
     expect(within(chat()).queryByText("Who is Priya?")).toBeNull();
   });
 
-  // ESO-484: a meeting's page read its people under a key of its own that nothing read ahead, so
-  // they came after the page; the Calendar's month read named them already.
   it("names its people at once from the Calendar's month read", async () => {
     let asked = 0;
     const people = async (named: readonly string[]) => {
@@ -105,8 +98,6 @@ describe("a meeting's page that opens at once", () => {
     ).toBeInTheDocument();
   });
 
-  // ESO-484 (run 2026-11-26-06-52-09-35): after a relaunch a meeting's page said "Reading your
-  // calendar." for one round trip: its read was the one the page copy didn't keep.
   it("opens at once at the next launch with what it last showed, before Atlas answers", async () => {
     const shelf = memoryShelf();
     const first = await openMainWindow({ engine: rolodex(), sources: sources(), pageCopy: shelf });

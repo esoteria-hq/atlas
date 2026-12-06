@@ -1,11 +1,5 @@
-"""The move list the engine sends a cloud computer once, so its old folders move into the
-home folder: each task, with its folder's name in `~/earlier/`, and each Project, which moves to
-`~/<project name>/`. Which routines take their one Project's folder, whether a cloud computer
-acknowledged the move, which tasks' old folders it moved, and the folders it moved the Projects
-to (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
-
-The Project tables are read only here; a later release drops them once every cloud computer
-has moved in."""
+"""The move list the engine sends a cloud computer once, so its old folders move into the home
+folder (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md)."""
 
 import hashlib
 import json
@@ -19,15 +13,14 @@ type MoveList = dict[str, list[dict[str, str]]]
 
 
 def move_list(database: sqlite3.Connection) -> MoveList:
-    """Every task and Project the engine knows, as the cloud computer's `/home/move-in` takes
-    them. Every old task gets its own folder (` (1)` and on for a repeated title), so its old
-    paths still identify its own files even when another task wrote the same names."""
+    """Every task and Project the engine knows, as the cloud computer's `/home/move-in` takes them;
+    every old task gets its own folder (` (1)` and on for a repeated title)."""
     return {"tasks": _tasks(database), "projects": _projects(database)}
 
 
 def sole_projects(database: sqlite3.Connection) -> list[tuple[str, str]]:
-    """Each Project/routine pair for a routine attached to exactly one Project. Several routines
-    may take the same Project's moved folder as their task folder."""
+    """Each Project/routine pair for a routine attached to exactly one Project; several routines
+    may share one Project."""
     return database.execute(
         "SELECT MIN(project_id), routine_id FROM routine_projects"
         " GROUP BY routine_id HAVING COUNT(*) = 1"
@@ -35,14 +28,12 @@ def sole_projects(database: sqlite3.Connection) -> list[tuple[str, str]]:
 
 
 def acknowledged(database: sqlite3.Connection, computer: str) -> bool:
-    """Whether the cloud computer at `computer` acknowledged the move list."""
     return _moved_tasks(database, computer) is not None
 
 
 def may_have_moved(database: sqlite3.Connection, computer: str, task_id: str) -> bool:
-    """Whether the task `task_id` may have old `work/` and `downloads/` folders the cloud computer
-    at `computer` moved: always until it acknowledged the move list, and then only for a task its
-    answer named. Any other task's are in its task folder and the home folder's `~/downloads/`."""
+    """Always True until the cloud computer at `computer` acknowledged the move list, then only for
+    a task its answer named."""
     moved = _moved_tasks(database, computer)
     return moved is None or task_id in moved
 
@@ -55,9 +46,6 @@ def acknowledge(
     folders: Collection[str] = (),
     tasks: Collection[str] = (),
 ) -> None:
-    """The cloud computer at `computer` acknowledged the move list, moving the Projects to
-    `folders` at its home folder's top and the old folders of `tasks`, as its answer named
-    them."""
     with transaction(database):
         database.execute(
             "INSERT OR IGNORE INTO home_move_ins"
@@ -67,8 +55,8 @@ def acknowledge(
 
 
 def moved_folders(database: sqlite3.Connection) -> frozenset[str]:
-    """The folders at the home folder's top that old Projects moved to, exactly as the cloud
-    computer named them (`Acme`, `Downloads (1)`); none before it acknowledged the move."""
+    """The folders at the home folder's top that old Projects moved to, as the cloud computer named
+    them; none before it acknowledged the move."""
     return frozenset(
         folder
         for (folders,) in database.execute("SELECT project_folders FROM home_move_ins")
@@ -77,8 +65,6 @@ def moved_folders(database: sqlite3.Connection) -> frozenset[str]:
 
 
 def _moved_tasks(database: sqlite3.Connection, computer: str) -> frozenset[str] | None:
-    """The tasks whose old folders the cloud computer at `computer` moved; None before it
-    acknowledged the move list."""
     row = database.execute(
         "SELECT moved_tasks FROM home_move_ins WHERE computer = ?", (computer,)
     ).fetchone()
@@ -126,7 +112,6 @@ def _projects(database: sqlite3.Connection) -> list[dict[str, str]]:
 
 
 def _root_session(parents: dict[str, tuple[str | None, str]], task_id: str) -> str:
-    """The session of the root task of `task_id`'s family, up its parents."""
     parent_id, session_id = parents[task_id]
     seen = {task_id}
     while parent_id is not None and parent_id in parents and parent_id not in seen:
@@ -136,7 +121,6 @@ def _root_session(parents: dict[str, tuple[str | None, str]], task_id: str) -> s
 
 
 def _free(name: str, taken: set[str]) -> str:
-    """`name`, or the first `name (N)` not taken (ignoring case), now taken."""
     for number in range(100_000):
         named = task_folders.numbered(name, number)
         if named.lower() not in taken:

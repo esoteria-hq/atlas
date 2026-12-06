@@ -1,5 +1,4 @@
-// Coming back online: main hears no event for it, so the network is read on a timer, and each time
-// it comes back the device line is checked.
+// Coming back online: main reads the network on a timer and checks the device line each time.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ONLINE_EVERY_MS, watchOnline } from "../../src/main/device/online";
 

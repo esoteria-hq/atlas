@@ -1,13 +1,5 @@
-// A Project folder job's box on real macOS: in its side copy of the user's project any git command
-// works, so it commits, amends, resets, stashes, tags, makes, moves and deletes branches (the
-// user's among them), rebases and tidies up (gc) in the project's git folder, but it writes none of
-// what would run code or point git elsewhere outside the box, nor what isn't the job's: not the
-// project's git settings, hooks or ignore list (which git outside the box reads), not what names
-// where the side copy and the project's git folder are, not a place to read objects from, not the
-// user's checkout's own HEAD and index or its submodules' git folders, not another worktree's
-// folder, not the git folder itself, and not the user's checkout; git config keeps the job's own
-// settings in a file of the job's, which only git in the box reads. Runs only on a Mac (CI's macos
-// job) (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+// A Project folder job's box on real macOS: any git command works in its side copy
+// (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -22,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { boxEnvironment, jobBoxProfile } from "../../src/main/coding-jobs/box";
+import { projectGit } from "../../src/main/coding-jobs/side-copy";
 
 describe.runIf(process.platform === "darwin")(
   "a Project folder job's box on this Mac",
@@ -77,7 +70,14 @@ describe.runIf(process.platform === "darwin")(
       temp: join(home, "var-folders", "T"),
       ownTemp,
       agent: "atlas",
-      project: { checkout: project, common, admin },
+      project: projectGit({
+        folder: project,
+        name: "billing",
+        common,
+        base: "",
+        into: null,
+        admin,
+      }),
     });
     const env = boxEnvironment(
       { PATH: process.env.PATH, HOME: home },
@@ -140,6 +140,19 @@ describe.runIf(process.platform === "darwin")(
       expect(refs()).not.toContain("refs/heads/old");
       expect(git(project, "rev-parse", "release")).toBe(git(project, "rev-parse", branch));
       expect(git(project, "stash", "list")).toBe("");
+    });
+
+    it("moves neither the user's checked-out branch nor another worktree's, and reads both", () => {
+      const before = ["main", "hotfix"].map((name) => git(project, "rev-parse", name));
+
+      for (const name of ["main", "hotfix"]) {
+        const moved = `git update-ref refs/heads/${name} "$(git commit-tree -m Moved HEAD^{tree})"`;
+        expect(boxed(moved).status, name).not.toBe(0);
+      }
+      const read = boxed("git rev-parse main hotfix");
+
+      expect(read.stdout.trim().split("\n")).toEqual(before);
+      expect(["main", "hotfix"].map((name) => git(project, "rev-parse", name))).toEqual(before);
     });
 
     it("rebases and rewrites its history, then tidies the project's git up", () => {

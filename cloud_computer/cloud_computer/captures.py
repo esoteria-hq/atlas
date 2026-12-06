@@ -1,6 +1,4 @@
-"""Requested guarded Screen deliverables; each frame is fenced and recordings retain partials.
-A request naming its task folder saves into the home folder's downloads, any other into its
-task's old downloads folder."""
+"""Requested guarded Screen deliverables; each frame is fenced and recordings retain partials."""
 
 import asyncio
 import base64
@@ -54,7 +52,6 @@ class Captures:
             async with owner.control.automation(), owner.mutex:
                 self._browsers.leases.validate(task_id, epoch)
                 if whole_page:
-                    # The browser's own picture, beyond the window; it checks the page itself.
                     page = await owner.browser.picture(whole_page=True)
                     picture = base64.b64decode(page.jpeg)
                 else:
@@ -108,7 +105,6 @@ class Captures:
     async def page_pdf(
         self, task_id: str, epoch: int | None, folder: str | None, *, landscape: bool = False
     ) -> CaptureResult:
-        """The page in front of the task's browser, printed to a PDF in its downloads."""
         async with (
             self._browsers.select(task_id, create=False) as owner,
             owner.control.automation(),
@@ -369,7 +365,6 @@ class Captures:
         temporary.replace(path)
 
     def _answer(self, record: dict[str, object]) -> CaptureResult:
-        """A recording's answer, with who holds its task now: a pause gave it to the user."""
         control = self._browsers.control(str(record["task_id"]))
         return CaptureResult.model_validate(
             {

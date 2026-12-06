@@ -1,19 +1,19 @@
 {
-  "sync": "8b298d7baa1f35e46580cce5d020aaf81ecdb13d",
+  "sync": "99fe4e38225b2a8e4827e0488138bc49674f4ebc",
   "skill": "formal-chat-socket",
   "covers": {
     "desktop/src/shared/followed-sessions.ts": {
-      "*": "20384fd0dd023c03"
+      "*": "4d3136426e06cd6d"
     },
     "desktop/src/shared/engine-client.ts": {
       "EngineClient.opened": "4a3923b0010bc0be",
-      "EngineClient.catchUp": "efb579a226bba546",
+      "EngineClient.catchUp": "51da650c53a756ea",
       "EngineClient.replay": "2c23afc683365bf4",
       "EngineClient.follow": "d64a27700a6d2080",
       "EngineClient.dispatch": "8f71ce4e60e89dd3"
     },
     "atlas/api/session_follow.py": {
-      "_session_events_since": "47779b103a56cd21"
+      "_session_events_since": "7865e4e5442f346a"
     },
     "atlas/api/event_buffers.py": {
       "RecentEvents.add": "001f3eeef8cbf59c",

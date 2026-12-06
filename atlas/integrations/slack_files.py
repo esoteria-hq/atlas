@@ -1,5 +1,5 @@
-"""Files posted in Slack, as the rep: what `files.info` says of one, and its bytes, downloaded with
-the rep's token from Slack's own files host only (`https://files.slack.com/`), whatever address
+"""Files posted in Slack, as the user: what `files.info` says of one, and its bytes, downloaded with
+the user's token from Slack's own files host only (`https://files.slack.com/`), whatever address
 an answer names; a file id or link a Slack result gave, read."""
 
 import re
@@ -28,7 +28,7 @@ class SlackFile:
     size: int
     # Where Atlas downloads it from; empty when Slack gives nowhere.
     download_url: str
-    # Where the rep opens it in Slack.
+    # Where the user opens it in Slack.
     link: str
     # Slack holds only a link to a file kept elsewhere (Google Drive, Dropbox, …).
     external: bool
@@ -64,7 +64,7 @@ def slack_file(text: str) -> FileLink | None:
 
 async def file_info(http: httpx.AsyncClient, token: str, file_id: str) -> SlackFile:
     """What Slack says of the file. Raises ProviderError (`not_found` for a file that isn't in
-    the workspace, or the rep can't see)."""
+    the workspace, or the user can't see)."""
     answer = await call(http, token, "files.info", file=file_id)
     found = json_object(answer.get("file"))
     size = found.get("size")
@@ -80,7 +80,7 @@ async def file_info(http: httpx.AsyncClient, token: str, file_id: str) -> SlackF
 
 
 async def download(http: httpx.AsyncClient, token: str, file: SlackFile) -> bytes:
-    """The file's bytes, from Slack's files host with the rep's token. Raises ProviderError:
+    """The file's bytes, from Slack's files host with the user's token. Raises ProviderError:
     `not_allowed` when Slack names another host (the request is never made), `rate_limited`,
     `not_found`, and `failed` when Slack sends anything but the file (a sign-in page for a token
     it won't take, which it answers by redirecting or with a web page)."""
@@ -91,7 +91,7 @@ async def download(http: httpx.AsyncClient, token: str, file: SlackFile) -> byte
             f"Slack gave an address outside {FILES_HOST} for {file.name}, so Atlas didn't"
             " download it.",
         )
-    # Never followed: a redirect could take the rep's token off Slack's files host.
+    # Never followed: a redirect could take the user's token off Slack's files host.
     response = await http.get(
         file.download_url,
         headers={"Authorization": f"Bearer {token}"},

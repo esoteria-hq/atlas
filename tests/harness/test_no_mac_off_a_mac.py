@@ -1,8 +1,5 @@
 """On a Self-hosted Atlas off a Mac with no Mac app, nothing the model reads says the user's
-computer is a Mac: every surface's frozen prompt (the chat's tool catalog with it), the tools it
-pins, and the namespace GetDynamicTools lists the Files tools in. A Mac-only feature may be named
-as such ("on a Mac"), never as the user's own. Live, DeepSeek told a Linux user "your Mac" in 7 of
-8 chats when the tool names and the prompt said Mac (run 2026-12-04-09-20-24-1514939)."""
+computer is a Mac."""
 
 import json
 import re
@@ -22,15 +19,13 @@ from atlas.tools.capabilities import capability_line
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import OnTheMac, ToolContext, definitions, needs_of
 from atlas.tools.toolsets import TOOLSETS, tools_in
+from tests.api.own_coding_agents import switch_on
 from tests.harness.run_kinds import prompt_of
 
-# What tells the model the user's computer is a Mac: a Mac said other than as "a Mac", a Mac
-# tool's name, the Mac's namespace, Spotlight, iCloud or macOS.
 A_MAC_OF_THEIRS = re.compile(
     r".{0,60}(?:(?<!\b[Aa] )\bMac(?:s|'s)?\b|\w*[a-z]Mac[A-Z]\w*|\bMac[A-Z]\w*|id=\"mac\""
     r"|\"namespace\": \"mac\"|Spotlight|iCloud|macOS).{0,40}"
 )
-# Each surface that talks to the user or reads their files: its trigger, toolset and surface.
 SURFACES: dict[str, tuple[Trigger, str, Surface | None]] = {
     "chat": ("chat", "chat", None),
     "compose": ("compose", "compose", None),
@@ -43,7 +38,6 @@ SURFACES: dict[str, tuple[Trigger, str, Surface | None]] = {
 
 
 def _engine_device(database: sqlite3.Connection) -> None:
-    """The engine's own Device as a Linux engine remembers it, with Files on."""
     devices.seen(
         database,
         ENGINE_DEVICE_ID,
@@ -121,8 +115,6 @@ def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> No
 
 
 def _reaches_off_a_mac(name: str) -> bool:
-    """Whether a call of tool `name` can reach anything with no Mac app: it needs no Device, or
-    Files, which the engine's own Device answers."""
     needs = needs_of(name)
     return not isinstance(needs, OnTheMac) or (
         needs.connector == "mac_files" and not needs.macs_only
@@ -148,8 +140,6 @@ def test_off_a_mac_no_tool_a_run_can_reach_says_the_users_computer_is_a_mac(tool
 def test_the_coding_job_and_contacts_cues_name_the_users_computer(
     platform: str | None, computer: str
 ) -> None:
-    # On a Mac the user's "do it on my Mac" and "my Mac's contacts" still steer Atlas (a Mac user
-    # loses nothing); off a Mac the same cue names the computer.
     files_computer.engine_reads_on(platform)
     coding = next(tool for tool in definitions("chat") if tool["name"] == "CodingAgent")
     with closing(connect()) as database:
@@ -157,3 +147,49 @@ def test_the_coding_job_and_contacts_cues_name_the_users_computer(
 
     assert f'("do it on my {computer}":' in coding["description"]
     assert f"unless the user names the {computer}, its Contacts app or" in prompt
+
+
+@pytest.mark.parametrize(
+    ("platform", "beside_a_mac", "computer"),
+    [("windows", False, "PC"), ("linux", True, "Mac")],
+    ids=[
+        "a Windows engine with no app that takes coding jobs",
+        "a Mac's Files beside a Linux engine",
+    ],
+)
+def test_with_no_linux_app_taking_coding_jobs_the_cue_keeps_the_users_own_word(
+    platform: str, beside_a_mac: bool, computer: str
+) -> None:
+    # Only a Linux app with Commands on takes a coding job on Linux: a Linux engine alone is no
+    # place for one, so a Mac user whose Atlas runs on a Linux server keeps their "Mac", and a PC
+    # user the "PC" the cue said before Linux apps took coding jobs.
+    files_computer.engine_reads_on(platform, beside_a_mac=beside_a_mac)
+    coding = next(tool for tool in definitions("chat") if tool["name"] == "CodingAgent")
+
+    assert f'("do it on my {computer}":' in coding["description"]
+    assert files_computer.coding_computer() == "Mac"
+
+
+# Any Mac said: where a Linux app takes coding jobs, even "a Mac" misplaces where one runs.
+ANY_MAC = re.compile(r".{0,60}\bMacs?\b.{0,40}")
+
+
+@pytest.mark.parametrize("engine", [None, "linux"], ids=["on the server", "self-hosted on Linux"])
+@pytest.mark.parametrize(("trigger", "toolset"), [("chat", "chat"), ("job", "routine")])
+def test_beside_a_linux_app_nothing_of_coding_jobs_says_a_mac(
+    engine: str | None, trigger: Trigger, toolset: str
+) -> None:
+    files_computer.engine_reads_on(engine, beside_a_mac=False, linux_commands=True)
+    switch_on()
+    coding = next(tool for tool in definitions(toolset) if tool["name"] == "CodingAgent")
+    with closing(connect()) as database:
+        prompt, _ = prompt_of(database, "linux-app", trigger=trigger, toolset=toolset)
+    code_changes = prompt.split("## Code changes", 1)[1].split("\n#", 1)[0]
+
+    said = {
+        "CodingAgent": ANY_MAC.findall(json.dumps(coding)),
+        "Code changes": ANY_MAC.findall(code_changes),
+    }
+
+    assert {where: hits for where, hits in said.items() if hits} == {}
+    assert '("do it on my computer":' in coding["description"]

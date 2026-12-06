@@ -27,7 +27,6 @@ RETRY_NOW = (
     "the exact same {tool} call again now, with the same arguments; it runs without another "
     "review."
 )
-# How often an allowed card looks again whether the run that made it has ended.
 _WHILE_RUNNING = 0.1
 
 NO_RULE = (
@@ -66,7 +65,6 @@ def save_rule(database: sqlite3.Connection, card: Card, *, now: float) -> None:
 
 
 def _replaced(database: sqlite3.Connection, card: Card) -> auto_review_rules.AutoReviewRule | None:
-    """The user's saved Allow rule `card`'s sentence rewords, while it is still saved."""
     replaces = card.payload.get("replaces")
     kept = auto_review_rules.auto_review_rules(database).allow_automatically
     return next((each for each in kept if each.text == replaces), None)
@@ -95,8 +93,6 @@ def allow_alike(
     caller carries each out."""
     block = auto_review_blocks.of_card(database, card.id)
     if block is None or (works_a_screen(block.tool) and block.site is None):
-        # A screen input whose site couldn't be known (an app's, on the user's computer
-        # always) lets no other card go.
         return []
     allowed: list[Card] = []
     for card_id in auto_review_blocks.alike_waiting(database, card.id):
@@ -144,7 +140,6 @@ async def carry_run_on(
     """The allowed card done, once the run that made it has ended, saying to make the call again
     (`outcome`, else `RETRY_NOW`); publishing it readies the work waiting on it
     (`action_reviews.settle`)."""
-    # The task's status lives in the database, which nothing signals: look again shortly.
     task = action_reviews.task_for(database, card.id)
     while task is not None and task.status == "running":
         await asyncio.sleep(_WHILE_RUNNING)  # noqa: TID251 - polls a state that nothing signals
@@ -152,7 +147,5 @@ async def carry_run_on(
     said = outcome or {"said": RETRY_NOW.format(tool=card.payload["tool"])}
     done = approvals.cards.finish(database, card.id, "sent", outcome=said)
     if task is not None and task.parent_id is not None:
-        # A Subagent's card waits in the user's chat, but only the Subagent makes the call again:
-        # it hears this through its own task, and Atlas's next turn there never does.
         heard(database, card.id, now=time.time())  # noqa: TID251 - written before the clock rule
     return done or card

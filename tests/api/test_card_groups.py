@@ -1,8 +1,7 @@
 """One card for many approvals
 (docs/adr/2026-11-09-one-card-for-many-approvals.md): waiting cards of the same kind of action, in
 the same account, from the same chat or piece of work share a group, which the desktop shows as
-one card; its Send all (or Allow all) decides each with one press, each checked as any yes is. The
-floor keeps its own cards: a send to many people, money and click-only cards never join one."""
+one card; its Send all (or Allow all) decides each with one press, each checked as any yes is."""
 
 import asyncio
 import json
@@ -54,7 +53,6 @@ def follow_up(to: str | list[str]) -> dict[str, Any]:
 def place(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> tuple[str, str]:
-    """A session and a Google connection to put cards in."""
     connection = connect_google(rpc, browser, fake_google, ACCOUNT)
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply("Noted.")
@@ -186,8 +184,6 @@ def test_a_card_with_no_group_first_is_refused_and_changes_nothing(
 
 
 class HoldsTheFirst(Hold):
-    """A hold only the first to reach it waits at."""
-
     def __init__(self) -> None:
         super().__init__()
         self._reached_once = False
@@ -200,7 +196,6 @@ class HoldsTheFirst(Hold):
 
 
 def woken(fake_openai: FakeOpenAI, asked: int) -> list[str]:
-    """What each wake since request `asked` told the model: its request's whole input."""
     return [
         text
         for text in (json.dumps(request["input"]) for request in fake_openai.requests[asked:])
@@ -215,11 +210,7 @@ def test_send_all_in_a_chat_wakes_atlas_once_every_send_has_its_outcome(
     fake_openai: FakeOpenAI,
     waits: Waits,
 ) -> None:
-    """One press, one wake, once every card has its outcome, one Gmail couldn't confirm included,
-    and the wake names each (driven 2026-11-09: three sends woke the chat twice; reviewed: two
-    sent and the third ending unknown woke it never)."""
     ids = [a_card(place, "email.send", follow_up(f"buyer{n}@acme.com")) for n in range(3)]
-    # One send waits out Gmail's rate limit while the other two go.
     fake_google.busy_gmail_sends(ACCOUNT, 1, retry_after=4)
     waits.hold = HoldsTheFirst()
     asked = len(fake_openai.requests)
@@ -231,7 +222,6 @@ def test_send_all_in_a_chat_wakes_atlas_once_every_send_has_its_outcome(
     )
     waits.hold.wait_reached()
     until(lambda: [stored(each).status for each in ids].count("sent") == 2)
-    # Its try goes but Gmail's answer is lost, and Gmail can't say whether it went.
     fake_google.lose_send_response = True
     fake_google.fail_gmail_after(ACCOUNT, 0, 503)
     waits.hold.release()
@@ -253,8 +243,7 @@ def test_try_again_on_a_card_of_a_press_still_sending_wakes_atlas_with_its_new_o
     clock: MovableClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The press waits for a card the user tried again, and wakes Atlas with how its try went,
-    not with the outcome it replaced (formal/card_group_press, NothingLost)."""
+    """Found by formal/card_group_press (NothingLost)."""
     slow, fails = (a_card(place, "email.send", follow_up(f"buyer{n}@acme.com")) for n in range(2))
     failed = asyncio.Event()
     carry_out = carrying_out.execute
@@ -272,7 +261,6 @@ def test_try_again_on_a_card_of_a_press_still_sending_wakes_atlas_with_its_new_o
         return await carry_out(card, *args)
 
     monkeypatch.setattr("atlas.approvals.approvals.execute", first_try_fails)
-    # The slow card waits out Gmail's rate limit while the other fails and is tried again.
     fake_google.busy_gmail_sends(ACCOUNT, 1, retry_after=4)
     waits.hold = HoldsTheFirst()
     asked = len(fake_openai.requests)
@@ -292,7 +280,6 @@ def test_try_again_on_a_card_of_a_press_still_sending_wakes_atlas_with_its_new_o
             "expected_revision": stored(fails).content_revision,
         },
     )
-    # A try again waits, on the engine's clock, until the failed try could no longer land.
     clock.now += timedelta(minutes=10)
     until(lambda: stored(fails).status == "sent")
     waits.hold.release()
@@ -355,7 +342,6 @@ def test_there_is_no_spoken_approve_all(rpc: Rpc, place: tuple[str, str]) -> Non
 
 
 def an_auto_review_card(database: sqlite3.Connection, verdict: dict[str, Any]) -> approvals.Card:
-    """An Auto Review card for a CRM change, kept beside the block that made it."""
     card = approvals.create_card(
         database,
         session_id="session-1",
@@ -389,7 +375,6 @@ def an_auto_review_card(database: sqlite3.Connection, verdict: dict[str, Any]) -
 
 
 def an_answer(database: sqlite3.Connection, response: str) -> approvals.Card:
-    """An answer to a meeting invitation, waiting on its card."""
     return approvals.create_card(
         database,
         session_id="session-1",

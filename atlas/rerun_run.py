@@ -1,14 +1,9 @@
 """Rerun a whole run: today's harness runs it again from the start its Trace
 recorded, on a throwaway copy of the profile, with every tool call answered from the Trace, so an
-Admin sees what a fix would have done.
-
-Each tool call is matched to the first recorded call of the same tool with the same arguments not
-yet used; one with no match ends the Rerun there, saying what it wanted. No tool runs, so nothing
-reaches the rep's apps, and the copy is deleted after: the rep's chats, memory, cards and spending
-are never touched. The model calls are live, on the key given.
+Admin sees what a fix would have done. No tool runs, and the copy is deleted after; the model calls
+are live, on the key given.
 """
 
-import os
 import shutil
 import sqlite3
 from collections.abc import Callable
@@ -19,7 +14,7 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from atlas import config
+from atlas import config, paths
 from atlas.harness import rerun_state, task_authority
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete, ToolComplete, ToolStart
@@ -52,7 +47,7 @@ class WholeRerun:
     recorded_answer: str
     answer: str = ""
     ending: str = ""
-    # What its model calls cost, paid by whoever ran it: never the rep's spending.
+    # What its model calls cost, paid by whoever ran it: never the user's spending.
     cost_usd: float = 0.0
     steps: list[Step] = field(default_factory=list[Step])
     diverged: Step | None = None
@@ -90,24 +85,19 @@ async def whole(
     own = [call for call in traces.calls(source, run_id) if call.kind == "run"]
     result = WholeRerun(own[-1].output.text if own else "")
     _copy(source, home, start.memory, run.session_id, start.state)
-    before = os.environ.get("ATLAS_HOME")
-    os.environ["ATLAS_HOME"] = str(home)
     try:
-        await _again(
-            run,
-            start.message_id,
-            str(asked["content"]),
-            client,
-            _answers(recorded, result),
-            result,
-            start.state,
-            authority,
-        )
+        with paths.profile_at(home):
+            await _again(
+                run,
+                start.message_id,
+                str(asked["content"]),
+                client,
+                _answers(recorded, result),
+                result,
+                start.state,
+                authority,
+            )
     finally:
-        if before is None:
-            os.environ.pop("ATLAS_HOME", None)
-        else:
-            os.environ["ATLAS_HOME"] = before
         shutil.rmtree(home, ignore_errors=True)
     return result
 
@@ -124,7 +114,7 @@ async def _again(
 ) -> None:
     database = db.connect()
     started = datetime.fromtimestamp(run.started_at, UTC)
-    # The copy holds the rep's calls too: the Rerun's are the ones from here on.
+    # The copy holds the user's calls too: the Rerun's are the ones from here on.
     (begun,) = database.execute("SELECT coalesce(max(rowid), 0) FROM trace_calls").fetchone()
     agent = Agent(
         database,
@@ -144,8 +134,6 @@ async def _again(
             trigger=run.trigger,
             toolset=run.toolset,
             parent_id=saved["parent_id"],
-            # Its type and readonly, so it is rebuilt as the kind of run it was (`kind_of`): an
-            # Open item's check, not Atlas's own work.
             subagent_type=saved.get("subagent_type"),
             readonly=bool(saved.get("readonly")),
             owner=agent.owner,
@@ -217,13 +205,10 @@ def _copy(
     session_id: str,
     state: dict[str, Any],
 ) -> None:
-    """The profile's database and its memory as the run began, at `home`; no task is left going
-    in it, so the Rerun is never queued behind one."""
     home.mkdir(parents=True)
     copy = sqlite3.connect(home / "atlas.db")
     try:
         source.backup(copy)
-        # A later Stop in the real family must not cancel its isolated historical replay.
         copy.execute("UPDATE tasks SET stop_requested = 0")
         copy.execute(
             "UPDATE tasks SET status = 'stopped', owner = NULL, lease_until = 0"

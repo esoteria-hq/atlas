@@ -1,5 +1,5 @@
 """The Connectors list on the WebSocket (connector.list): every connector this Atlas knows, and the
-rep's connections under each."""
+user's connections under each."""
 
 from typing import Annotated, Literal
 
@@ -27,18 +27,18 @@ type ConnectorShelf = Literal[
     "projects",
     "code",
 ]
-# How the rep connects it: a sign-in in their browser, a key they paste, or either (Stripe:
+# How the user connects it: a sign-in in their browser, a key they paste, or either (Stripe:
 # an admin installs Esoteria's app, anyone pastes a restricted key).
 type ConnectsBy = Literal["sign_in", "key", "sign_in_or_key"]
 # What a setting takes: one of its choices, words, or a number written as words ("1").
 type SettingKind = Literal["choice", "text", "number"]
 # When the drawer asks it: beside the key, once the key is good, or before a sign-in starts (the
-# address of an app at the rep's own address, which `connection.start` takes).
+# address of an app at the user's own address, which `connection.start` takes).
 type SettingAsked = Literal["with_key", "after_key", "before_sign_in"]
 
 
 class KeyHelp(BaseModel):
-    """Where the rep finds a key connector's key."""
+    """Where the user finds a key connector's key."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -66,7 +66,7 @@ class ConnectorSetting(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    # The question, or the field's label, in the rep's words.
+    # The question, or the field's label, in the user's words.
     label: str
     # What it is for or where to find it, said under it; null when it needs nothing.
     help: str | None
@@ -74,7 +74,7 @@ class ConnectorSetting(BaseModel):
     # A choice's answers, in the order the drawer shows them; empty for words and numbers.
     choices: list[SettingChoice]
     asked: SettingAsked
-    # What the drawer fills in before the rep answers, and what a setting asked with the key
+    # What the drawer fills in before the user answers, and what a setting asked with the key
     # takes when left out; null when none.
     default: str | None
     secret: bool = False
@@ -99,12 +99,12 @@ class _ConnectorTile(BaseModel):
     offered: bool
     # What Atlas reads there, as a phrase: "Gmail, Calendar, Drive".
     reads: str
-    # What Atlas may draft there, each draft waiting for the rep's yes; null when it only reads.
+    # What Atlas may draft there, each draft waiting for the user's yes; null when it only reads.
     may_draft: str | None
-    # Whether the rep can send their admin a link to sign in with instead (connection.invite):
+    # Whether the user can send their admin a link to sign in with instead (connection.invite):
     # where only an admin may connect it, and this server can sign in to it.
     admin_invite: bool
-    # The rep's connections to it, in the order they were first made.
+    # The user's connections to it, in the order they were first made.
     connections: list[ConnectionView]
     # Why it is worth connecting, beside `what`, for an app not connected whose signed-in site the
     # user had in front on their Mac on enough days lately, under its name on the tile: "Open on
@@ -162,6 +162,9 @@ class OwnAppTokenView(BaseModel):
     kind: Literal["token"]
 
 
+type OwnAppOffer = Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")]
+
+
 class SignInConnectorView(_ConnectorTile):
     """A connector the user signs in to, a tile on the Connectors page."""
 
@@ -171,7 +174,7 @@ class SignInConnectorView(_ConnectorTile):
     # hosted app or offers none. `offered` turns true once a client is saved, or at once through
     # Esoteria's desktop app (`built_in`); an app whose token is pasted leaves it false, as each
     # token is a connection of its own.
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
+    own_app: OwnAppOffer | None = None
 
 
 class KeyConnectorView(_ConnectorTile):
@@ -194,7 +197,7 @@ class SignInOrKeyConnectorView(_ConnectorTile):
 
     id: SignInOrKeyProvider
     connects_by: Literal["sign_in_or_key"]
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
+    own_app: OwnAppOffer | None = None
 
 
 # One connector, a tile on the Connectors page: its id is a provider of the kind it connects by.

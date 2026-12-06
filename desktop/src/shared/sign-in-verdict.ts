@@ -1,6 +1,4 @@
-// What the rep's server says of this computer's or browser's sign-in, from its health check's
-// answer: refused (401, 403, or 429, the gateway turning away an address that kept sending a wrong
-// key) is signed out; 402 is signed in but its Account's Plan doesn't let Atlas work, and why
+// What the user's server says of this computer's sign-in, from its health check's answer
 // (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md).
 import type { PlanState } from "../contract/generated";
 import { isRecord } from "./narrow";
@@ -30,8 +28,8 @@ export async function verdictOf(response: Response): Promise<SignInVerdict> {
   return response.ok ? "signed-in" : "unreachable";
 }
 
-/** What the tray's line and Compose's refusal say while a Plan stops Atlas: the capsule's in
- * eight words at most, with `Open Atlas` where opening Atlas is the fix (FIX-SPEC-PILL P8). */
+/** What the tray's line and Compose's refusal say while a Plan stops Atlas: the capsule's in eight
+ * words at most. */
 export const PLAN_WORDS: Record<
   PlanVerdict,
   { tray: string; compose: string; opensAtlas: boolean }

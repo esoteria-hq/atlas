@@ -5,13 +5,16 @@ ADRs and migrations are never numbered in sequence, and every reference to an AD
 batch manifest is the only non-SQL file allowed in migrations. A guide's topic file
 (`docs/guides/`) is named in some guide's map, and every reference to one outside `.scratch/`
 points at a file that exists, so detail moved out of a guide stays reachable from it.
+Each name a topic file puts in backticks is the code's.
 Run with no arguments to check every file git knows about.
 """
 
 import re
 import subprocess
 import sys
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 ADR_DIR = "docs/adr/"
@@ -33,11 +36,72 @@ MISSING_TOPIC = "point it at the topic's new file, or at its guide's map"
 UNCHECKED_REFERENCES = (".claude/", "tests/scripts/")
 # Notes record what was so when written, and a topic file split since then no longer exists.
 UNCHECKED_TOPIC_REFERENCES = (".scratch/",)
+UNKNOWN_NAME = (
+    "is in no code: correct it from the code, or cut the sentence if it only restates the code"
+)
+# What a topic file's names are read against: every file but the docs, notes, the developer's
+# skills, the bundled skills, prose and this checker's tests, which plant names that don't exist.
+NOT_CODE = ("docs/", ".claude/", ".scratch/", "skills/", "tests/scripts/test_check_docs.py")
+# Backticked words in topic files that name no code.
+NOT_NAMES = frozenset(
+    {
+        # Secrets as a user might name them, which a coding job refuses or lets through.
+        "GH_PAT",
+        "DEPLOY_TOKEN",
+        # Keys of the profile's config.yaml, which isn't in the repository.
+        "voice.meeting_transcription",
+        "voice.keyterms",
+        # Fields of the browser tools' results as the model reads them.
+        "control.selected",
+        "control.matches",
+    }
+)
+SPAN = re.compile(r"`([^`\n]+(?:\n[^`\n]+)?)`")
+NAME = re.compile(r"(?<![\w*$.>-])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?![\w*])")
+PATH = re.compile(r"(?<![\w~/.<-])(?:[\w.-]+/)+[\w.-]*")
+WORD = re.compile(r"[A-Za-z_$][\w$]*")
+DOTTED = re.compile(r"(?<![\w$])[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+")
+TYPE = re.compile(r"(?m)^\s*(?:export\s+)?(?:class|interface|type|enum|struct)\s+([A-Z]\w*)")
+CREATE_TABLE = re.compile(
+    r"(?is)CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)\s*"
+    r"(?:USING\s+\w+\s*)?\((.*?)\)\s*;"
+)
+ADD_COLUMN = re.compile(
+    r"(?i)ALTER\s+TABLE\s+(\w+)\s+(?:ADD|RENAME)\s+COLUMN\s+(?:\w+\s+TO\s+)?(\w+)"
+)
+CODE_SUFFIXES = {"py", "ts", "tsx", "mjs", "js", "cjs", "swift", "sh", "sql", "cs", "ps1"}
+FILE_SUFFIXES = CODE_SUFFIXES | {
+    "md", "json", "jsonl", "yaml", "yml", "txt", "plist", "html", "css", "toml", "png", "svg",
+    "pkl", "icns", "lock", "env", "nft",
+}  # fmt: skip
+WEB_SUFFIXES = {"com", "ai", "io", "org", "net"}
+
+
+@dataclass(frozen=True)
+class Code:
+    """The names a topic file's backticked words are found among."""
+
+    names: frozenset[str]
+    # Each run of dotted names in the code, and each shorter run inside it.
+    chains: frozenset[str]
+    # A file's path without its suffix, and each tail of it: the names in each file it may be.
+    modules: dict[str, list[frozenset[str]]]
+    # A class, interface or type: the names in each file that defines one of that name.
+    types: dict[str, list[frozenset[str]]]
+    # A table its migrations make: its columns.
+    columns: dict[str, set[str]]
+    # Each file's and folder's path, and each run of folders in it.
+    paths: frozenset[str]
+    tops: frozenset[str]
 
 
 def problems(root: Path, files: Iterable[Path]) -> list[str]:
     files = list(files)
-    return _file_problems(root, files) + _unnamed_topics(root, files)
+    return (
+        _file_problems(root, files)
+        + _unnamed_topics(root, files)
+        + _topic_problems(root, files, files)
+    )
 
 
 def changed_problems(root: Path, files: Iterable[Path], changed: Iterable[str]) -> list[str]:
@@ -55,7 +119,144 @@ def changed_problems(root: Path, files: Iterable[Path], changed: Iterable[str]) 
         if removed
         else [path for path in files if path.relative_to(root).as_posix() in changed]
     )
-    return _file_problems(root, read) + _unnamed_topics(root, files)
+    topics = [path for path in files if path.relative_to(root).as_posix() in changed]
+    return (
+        _file_problems(root, read)
+        + _unnamed_topics(root, files)
+        + _topic_problems(root, files, topics)
+    )
+
+
+def _topic_problems(root: Path, files: list[Path], read: Iterable[Path]) -> list[str]:
+    """Each name the code doesn't have in the topic files among `read`, the code being what
+    `files` holds."""
+    topics = sorted(
+        path
+        for path in read
+        if path.relative_to(root).as_posix().startswith(TOPICS_DIR) and path.suffix == ".md"
+    )
+    if not topics:
+        return []
+    code = _code(root, files)
+    found: list[str] = []
+    for path in topics:
+        rel = path.relative_to(root).as_posix()
+        found += [
+            f"{rel}:{number}: `{name}` {UNKNOWN_NAME}"
+            for number, name, known in _names(path.read_text(errors="ignore"), code)
+            if not known
+        ]
+    return found
+
+
+def _code(root: Path, files: list[Path]) -> Code:
+    names: set[str] = set()
+    chains: set[str] = set()
+    modules: defaultdict[str, list[frozenset[str]]] = defaultdict(list)
+    types: defaultdict[str, list[frozenset[str]]] = defaultdict(list)
+    columns: defaultdict[str, set[str]] = defaultdict(set)
+    paths: set[str] = set()
+    tops: set[str] = set()
+    for path in files:
+        rel = path.relative_to(root).as_posix()
+        segments = rel.split("/")
+        if len(segments) > 1 and not rel.startswith("."):
+            tops.add(segments[0])
+        for start in range(len(segments)):
+            for end in range(start + 1, len(segments) + 1):
+                paths.add("/".join(segments[start:end]))
+        if rel.startswith(NOT_CODE) or path.suffix == ".md":
+            continue
+        try:
+            text = path.read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        found = frozenset(WORD.findall(text))
+        for run in set(DOTTED.findall(text)):
+            parts = run.split(".")
+            for start in range(len(parts) - 1):
+                for end in range(start + 2, len(parts) + 1):
+                    chains.add(".".join(parts[start:end]))
+        names |= found
+        module = rel.rsplit(".", 1)[0] if "." in segments[-1] else rel
+        tails = module.split("/")
+        for start in range(len(tails)):
+            modules["/".join(tails[start:])].append(found)
+        for defined in set(TYPE.findall(text)):
+            types[defined].append(found)
+        if path.suffix == ".sql":
+            for table, body in CREATE_TABLE.findall(text):
+                columns[table] |= set(WORD.findall(body))
+            for table, column in ADD_COLUMN.findall(text):
+                columns[table].add(column)
+    return Code(
+        frozenset(names),
+        frozenset(chains),
+        dict(modules),
+        dict(types),
+        dict(columns),
+        frozenset(paths),
+        frozenset(tops),
+    )
+
+
+def _names(text: str, code: Code) -> Iterator[tuple[int, str, bool]]:
+    """Each code-looking name in `text`'s backticks: its line, itself and whether the code has
+    it. A path names a file of the repository by its code suffix or its top folder; one of the
+    profile's, a folder or a web address isn't checked."""
+    for span in SPAN.finditer(text):
+        words = span.group(1)
+        number = text.count("\n", 0, span.start()) + 1
+        if words.lstrip().startswith(("/", "~", "http")):
+            continue
+        for path in PATH.findall(words):
+            words = words.replace(path, " ")
+            if "<" not in path and "." not in path.split("/")[0].strip("."):
+                yield number, path, _known_path(path.rstrip(".,;:)"), code)
+        for name in NAME.findall(words):
+            if "." in name or _code_looking(name):
+                yield number, name, _known_name(name, code)
+
+
+def _code_looking(word: str) -> bool:
+    core = word.strip("_")
+    return not word.endswith("_") and (
+        ("_" in core and any(c.isalpha() for c in core))
+        or re.search(r"[a-z][A-Z]", word) is not None
+    )
+
+
+def _known_path(path: str, code: Code) -> bool:
+    stem, dot, suffix = path.rsplit("/", 1)[-1].rpartition(".")
+    if not dot or not stem or path in code.paths:
+        return True
+    if suffix in CODE_SUFFIXES or (suffix in FILE_SUFFIXES and path.split("/")[0] in code.tops):
+        return False
+    module = path.rsplit(".", 1)[0]
+    return (
+        suffix in FILE_SUFFIXES
+        or module not in code.modules
+        or any(suffix in names for names in code.modules[module])
+    )
+
+
+def _known_name(name: str, code: Code) -> bool:
+    parts = name.split(".")
+    if name in NOT_NAMES or name in code.chains or parts[-1] in WEB_SUFFIXES:
+        return True
+    if len(parts) == 1:
+        return name in code.names
+    if parts[-1] in FILE_SUFFIXES:
+        return name in code.paths
+    if len(parts) == 2 and parts[1] in code.columns.get(parts[0], ()):
+        return True
+    if parts[0] in code.types:
+        return any(parts[1] in names for names in code.types[parts[0]])
+    for end in range(len(parts), 0, -1):
+        module = "/".join(parts[:end])
+        if module in code.modules:
+            return end == len(parts) or any(parts[end] in names for names in code.modules[module])
+    return all(part in code.names for part in parts if _code_looking(part) or part[:1].isupper())
 
 
 def _file_problems(root: Path, files: Iterable[Path]) -> list[str]:

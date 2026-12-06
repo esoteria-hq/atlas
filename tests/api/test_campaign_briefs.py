@@ -50,8 +50,8 @@ def test_morning_brief_reads_retained_sales_outcomes_whatever_its_skill_names(
     rpc.call("brief.generate", {"kind": "morning"})
     assert wait_documents(rpc, 1)[0]["kind"] == "morning"
     evidence = tool_output(fake_openai, "evidence")
-    # A personal copy's `sources` says what to read, not which tools the run gets: a brief's run
-    # has a routine run's tools (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
+    # A brief's run has a routine run's tools
+    # (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
     assert evidence.get("campaigns"), evidence
     assert evidence["campaigns"][0]["name"] == "Founder sequence"
     assert evidence["campaigns"][0]["progress"]["sent"] == 1

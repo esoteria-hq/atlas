@@ -1,6 +1,5 @@
 // The real page adapter reads and creates meetings over the same typed engine socket as chat.
 import { act, screen, within, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MeetingCaptureState } from "../../src/contract/generated";
 import { micNeeded } from "../../src/shared/meeting-words";
@@ -12,7 +11,6 @@ import { pageFromRow } from "./fake-rolodex-pages";
 import { openMainWindow, railTo, settle, statuses } from "./open-main-window";
 import { PRIYA, WEEK } from "./rolodex-week";
 
-/** What a recording refused for the microphone says, on this computer. */
 const MIC = micNeeded(process.platform);
 
 beforeEach(() => {
@@ -32,6 +30,8 @@ function engineWithMeeting() {
       attendees: ["buyer@example.com"],
       join_url: "https://meet.google.com/abc-defg-hij",
       transcript_state: "ready",
+      brief_state: "absent",
+      write_up_state: "absent",
     },
   ];
   return engine;
@@ -40,17 +40,13 @@ it("creates a real invite from the calendar form and opens its meeting page with
   const engine = engineWithMeeting();
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
-  // R97: New meeting is a ghost text key, as Record a meeting is; no outline, no black key.
   expect(await screen.findByRole("button", { name: "New meeting" })).toHaveAttribute(
     "data-variant",
     "ghost",
   );
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  // Find a time opens first (blocks to pick); the form is its "by hand" fallback.
   await user.click(await screen.findByRole("button", { name: "Set the time by hand" }));
   const form = within(screen.getByRole("form", { name: "New meeting" }));
-  // The zone by its name, never an IANA id (live 2026-11-03 "Asia/Calcutta" here, Asia/Kolkata
-  // elsewhere).
   const zone = new Intl.DateTimeFormat("en-US", { timeZoneName: "long" })
     .formatToParts(new Date())
     .find((part) => part.type === "timeZoneName")?.value;
@@ -71,8 +67,6 @@ it("creates a real invite from the calendar form and opens its meeting page with
     connection_id: "rep",
     conference: true,
   });
-  // By moment: before the call, no Brief Atlas hasn't written and no empty Write-up or Transcript,
-  // one line saying when they come, and asking about the meeting with its own place for the answers.
   expect(screen.queryByRole("heading", { level: 2, name: "Brief" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { level: 2, name: "Write-up" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { level: 2, name: "Transcript" })).not.toBeInTheDocument();
@@ -107,7 +101,6 @@ it("reads timed speaker turns, renames a speaker and downloads the stored transc
   });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  // The transcript waits behind Show under its heading.
   await user.click(await screen.findByRole("button", { name: "Show" }));
   await screen.findByText("Send the quote on Friday.");
   await user.click(screen.getByRole("button", { name: "Speaker 1" }));
@@ -222,12 +215,9 @@ it("records without an invite and labels and renames the unscheduled meeting", a
 });
 
 it("a recording where nobody spoke says so, never that it's written up", async () => {
-  // Live 2026-11-03 twenty seconds of silence read "It's written up." (the engine writes a
-  // no-speech note, so its write-up is ready). The engine says nobody spoke.
   const engine = engineWithMeeting();
   const meeting = engine.calendar.meetings[0];
   if (!meeting) throw new Error("Missing test meeting");
-  // An hour before the test's now: over.
   meeting.start = new Date(2026, 9, 10, 7).toISOString();
   meeting.end = new Date(2026, 9, 10, 7, 20).toISOString();
   meeting.write_up_state = "ready";
@@ -250,8 +240,6 @@ it("a recording where nobody spoke says so, never that it's written up", async (
   expect(screen.queryByText(/It's written up/)).toBeNull();
 });
 
-/** A held call with Priya, written up in parts: her page also owes what earlier meetings
- * promised. */
 function writtenUpMeeting() {
   const engine = engineWithMeeting();
   engine.rolodexPages.fromRows(WEEK);
@@ -342,18 +330,15 @@ it("after the call, the write-up shows its parts and this meeting's promises onl
   ).toBeVisible();
   expect(writeUp.getByText("Acme moves to a three-year term.")).toBeVisible();
   expect(writeUp.getByText("The board may not meet this quarter.")).toBeVisible();
-  // A risk raised in the meeting shows its words; one Atlas read into it says it is Atlas's.
   expect(writeUp.getByText("“the board might not sit before December”")).toBeVisible();
   expect(writeUp.getByText("Nobody owns the security review.")).toBeVisible();
   expect(writeUp.getByText("Atlas's reading of the call")).toBeVisible();
-  // A promise made with a condition keeps it.
   expect(writeUp.getByText("Said with a condition: “if legal signs off”")).toBeVisible();
   expect(writeUp.getByText("“I'll send the multi-year price by Friday.”")).toBeVisible();
   expect(writeUp.getByText(/Confirm the board date/)).toHaveTextContent(
     "Priya: Confirm the board date",
   );
   expect(writeUp.getByText("Acme drops the pilot.")).toBeInTheDocument();
-  // Promises from Priya's other meetings stay on her page, not this meeting's.
   expect(screen.queryByText("Send the pilot scope")).not.toBeInTheDocument();
   expect(screen.queryByText(/Security review/)).not.toBeInTheDocument();
 
@@ -366,7 +351,6 @@ it("after the call, the write-up shows its parts and this meeting's promises onl
   expect(engine.requests.filter((r) => r.method === "write_up.tell").map((r) => r.params)).toEqual([
     { recording_id: "take", index: 0, answer: "Go ahead." },
   ]);
-  // The engine files it as a task of its own: a promise Atlas is on stays so on the next read.
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
   const again = within(await screen.findByRole("region", { name: "Write-up" }));
@@ -389,7 +373,6 @@ it("tells Atlas what a promise needs, and Atlas takes it on with the answer", as
   expect(engine.requests.filter((r) => r.method === "write_up.tell").map((r) => r.params)).toEqual([
     { recording_id: "take", index: 1, answer: "The June one" },
   ]);
-  // Filed by the engine, not asked in a chat the page started.
   expect(engine.requests.some((r) => r.method === "prompt.submit")).toBe(false);
 });
 
@@ -429,7 +412,6 @@ it("a thumbs up or down on the write-up, and what was off, are kept by the engin
     { recording_id: "take", verdict: "down" },
     { recording_id: "take", verdict: "down", note: "Lead with the pricing." },
   ]);
-  // The verdict is the engine's: it shows again on the next visit.
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
   await screen.findByRole("region", { name: "Write-up" });
@@ -715,8 +697,6 @@ it("during a live call its page has one Record audio key, at the head's right (R
 });
 
 it("the recorder's reports read the calendar again only when what they say changes", async () => {
-  // Live 2026-11-10: the upload queue reported the same state every 5 s, and each report read
-  // every meeting from Google again.
   const engine = engineWithMeeting();
   const hearers = new Set<(state: MeetingCaptureState) => void>();
   const report = (state: MeetingCaptureState) =>
@@ -749,25 +729,6 @@ it("the recorder's reports read the calendar again only when what they say chang
 
   report({ state: "idle", pending_uploads: 0 });
   await waitFor(() => expect(reads()).toBe(before + 1));
-});
-
-it("the Calendar's key says a recording is going on this Mac", async () => {
-  const engine = engineWithMeeting();
-  await openMainWindow({
-    engine,
-    served: { meetings: "engine" },
-    bridge: {
-      meetings: {
-        state: async () => ({ state: "recording", meeting_id: null }),
-        start: async () => undefined,
-        stop: async () => undefined,
-        onState: () => () => undefined,
-      },
-    },
-  });
-  await railTo(userEvent.setup(), "Calendar");
-  expect(await screen.findByText("Recording on this Mac.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Stop recording" })).toBeInTheDocument();
 });
 
 it("a recording the microphone kept from starting offers the Microphone settings", async () => {

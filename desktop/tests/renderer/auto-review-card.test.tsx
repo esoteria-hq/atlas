@@ -1,6 +1,5 @@
-// An Auto Review card (`auto_review.action`), in Atlas's reply as on Approvals: the blocked action
-// line by line, shown at once, with Deny, Always allow and Allow once; Always allow is offered only
-// when the reviewer suggested a rule, and a review that failed says so.
+// An Auto Review card in Atlas's reply and on Approvals: the blocked action, its keys, a failed
+// review.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, AutoReviewBlock } from "../../src/contract/generated";
@@ -49,6 +48,8 @@ const blocked = (block: AutoReviewBlock): ApprovalCard => ({
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Allow once",
+  place: "approvals",
+  category: "answer",
 });
 
 const card = () => screen.getByRole("region", { name: cardOf(blocked(BLOCK).summary) });
@@ -73,8 +74,6 @@ describe("an Auto Review card", () => {
   it("shows the action itself, with no reason or rule box, and Deny, Always allow and Allow once", async () => {
     await proposed();
 
-    // Its lines read plainly, shown at once: where the change lands and what it changes, never
-    // the raw record.
     expect(within(card()).getByText("Acme pilot")).toBeVisible();
     expect(card()).toHaveTextContent("Where Acme pilot");
     expect(card()).toHaveTextContent("Change stage to Contract sent");
@@ -127,7 +126,6 @@ describe("an Auto Review card", () => {
     ).toBeVisible();
   });
 
-  // "Paused by your Ask first rule": the user's own rule stopped it, not the reviewer.
   it("says the user's Ask first rule paused it, naming the rule", async () => {
     const ask = "Always ask before changing a deal stage";
     await proposed(
@@ -157,7 +155,6 @@ describe("an Auto Review card", () => {
     expect(card()).toHaveTextContent("Description Clears last week's files.");
   });
 
-  // With no Always allow beside it, the engine's yes word is Allow (2026-11-02 amendment).
   it("offers no Always allow when the reviewer suggested no rule, says Allow, and says a failed review", async () => {
     const { engine, user } = await proposed(
       { ...BLOCK, rule: null, review_failed: true },

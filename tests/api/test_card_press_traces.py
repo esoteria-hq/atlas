@@ -1,7 +1,4 @@
-"""What a card's press carried out is in the Trace of the run that proposed the card: the send as
-the provider took or refused it, a Deny, when it was decided and when it ended, shown by `atlas
-trace show` and `atlas trace timeline`, and sent to Langfuse once, final, as one more step of that
-run's trace (`.scratch/langfuse-live/issues/19-a-card-press-is-in-its-runs-trace.md`)."""
+"""What a card's press carried out is in the Trace of the run that proposed the card."""
 
 import asyncio
 import json
@@ -53,7 +50,6 @@ def fake_langfuse(monkeypatch: pytest.MonkeyPatch) -> FakeLangfuse:
 
 
 def _drafted(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
-    """A chat turn that drafts the email to Priya and answers; its session and the card."""
     fake_openai.reply(
         ToolCall("SendToUser", {"content": "Here's the reply to Priya."}),
         ToolCall("email_send", TO_PRIYA, call_id="call-1"),
@@ -74,8 +70,6 @@ def _proposing_run(session: str) -> runs.Run:
 def _decided(
     fake_openai: FakeOpenAI, rpc: Rpc, card: Json, decision: str = "approve"
 ) -> list[traces.TracedTool]:
-    """The user's decision on `card` and what the proposing run's Trace then holds of the card,
-    once it holds anything."""
     fake_openai.reply(ToolCall("SendToUser", {"content": "Done.", "end_turn": True}))
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": decision})
     deadline = time.monotonic() + HANG_GUARD
@@ -128,7 +122,6 @@ def test_a_send_that_went_is_one_step_that_worked(
     with closing(db.connect()) as database:
         run = _proposing_run(session)
         assert "tool_failure" not in run_marks.marks_of(database, run.id)
-        # Published again and again as it settles: one step still.
         recorded = [tool for tool in traces.tool_calls(database, run.id) if tool == step]
     assert len(recorded) == 1
 
@@ -201,7 +194,6 @@ def test_the_timeline_says_when_a_card_was_decided_and_when_it_ended_and_why(
 
 
 def _looks(fake_langfuse: FakeLangfuse, clock: MovableClock) -> None:
-    """One look of the worker, which copies the Traces waiting, a day on."""
     later = MovableClock(clock.now + timedelta(days=1))
     copy = trace_copy.copier(http=fake_langfuse.client)
     with closing(db.connect()) as database:
@@ -237,7 +229,6 @@ def test_a_press_after_its_run_reached_langfuse_sends_only_its_own_step(
     said = {each["key"]: next(iter(each["value"].values())) for each in step["attributes"]}
     assert said["langfuse.session.id"] == session and said["langfuse.user.id"] == "dana"
     assert said["langfuse.observation.level"] == "WARNING"
-    # The tool_failure mark it raised reaches Langfuse as a score.
     assert any(
         score["traceId"] == run.id and score["name"] == "tool_failure"
         for score in fake_langfuse.scores
@@ -281,7 +272,6 @@ def test_a_press_whose_chat_was_deleted_sends_nothing(
 
 
 def _press_kept(card: Json, *, final: bool) -> traces.TracedTool:
-    """The press of `card` its proposing run's Trace keeps, once it is `final` (or not)."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         with closing(db.connect()) as database:
@@ -332,7 +322,6 @@ def test_a_send_atlas_cant_tell_went_reaches_langfuse_once_final_after_the_user_
     session, card = _drafted(fake_openai, rpc)
     run = _proposing_run(session)
     fake_google.lose_send_response = True
-    # Nor can Gmail say afterwards whether it went.
     fake_google.fail_gmail_after(ACCOUNT, 0, 503)
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
     _press_kept(card, final=False)

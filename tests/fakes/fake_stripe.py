@@ -487,6 +487,8 @@ def _listed(records: dict[str, Json], query: Json, url: str) -> Json:
     if (created := query.get("created")) and isinstance(created, dict):
         since = int(cast(Json, created).get("gte", 0))
         found = [r for r in found if int(r.get("created") or 0) >= since]
+    if after := query.get("starting_after"):
+        found = found[[r["id"] for r in found].index(after) + 1 :]
     limit = int(query.get("limit") or 10)
     return {"object": "list", "data": found[:limit], "has_more": len(found) > limit, "url": url}
 
@@ -568,7 +570,6 @@ def _nested(params: dict[str, str]) -> Json:
 
 
 def _rows(value: object) -> list[Json]:
-    """A form's numbered rows (`{"0": {...}, "1": {...}}`) in order."""
     if not isinstance(value, dict):
         return []
     rows = cast(Json, value)

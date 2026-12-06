@@ -1,7 +1,5 @@
-"""Microsoft's clients for each kind of work: Outlook mail and calendar (and reading each into the
-Rolodex), OneDrive and SharePoint (and Drive files in the rep's Atlas folder), and the rep's
-people; and the Outlook account's Deleted Items folder, and a OneDrive item's eTag and its content
-replaced only while that is unchanged."""
+"""Microsoft's clients for each kind of work: Outlook mail and calendar, OneDrive and SharePoint,
+and the user's people."""
 
 import asyncio
 import json
@@ -51,24 +49,17 @@ from atlas.integrations.office_outline import Outline
 from atlas.integrations.outlook_reading import FOLDERS
 from atlas.store.drive_files import DriveFileKind
 
-# The first read lists Inbox and Sent Items together a week at a time, so a page holds everything
-# both received that week: reading resumes from a page's oldest message, which must leave nothing
-# newer unread in either folder.
 _WEEK = 7 * 24 * 60 * 60
-# A delta link follows mail received from a little before it was made, in case this server's
-# clock runs ahead of Microsoft's; what it would have missed, the read by date reads.
+# A delta link starts a little early in case this server's clock runs ahead of Microsoft's.
 _CLOCKS_APART = 60 * 60
 
-# The OneDrive folder files Atlas saves for the rep go into.
 SAVED_TO = "Atlas"
 
 
 class _Outlook:
-    """An Outlook "thread" is its conversation; a reply is made with Graph's createReply so it
-    stays in it."""
+    """An Outlook "thread" is its conversation; Graph's createReply keeps a reply in it."""
 
-    # Exchange may hold a send in the Outbox for minutes (its sending limits), and `find_sent`
-    # looks only in Sent Items, where it lands once it has gone.
+    # Exchange may hold a send in the Outbox for minutes; `find_sent` looks only in Sent Items.
     sent_lags_by = timedelta(minutes=8)
 
     async def search(self, line: Line, fields: SearchFields, *, limit: int) -> list[ThreadSummary]:
@@ -116,8 +107,7 @@ class _Outlook:
         draft = await _draft(line, email)
         version = await line.call(lambda token: outlook.draft_version(http, token, draft))
         if old:
-            # Graph can't swap a draft's attachments in one step: the new draft takes the old
-            # one's place, which goes to Deleted Items (gone already: nothing to do).
+            # Graph can't swap a draft's attachments in one step, so a new draft replaces the old.
             try:
                 await line.call(lambda token: outlook.delete_message(http, token, old))
             except ProviderError as error:
@@ -138,22 +128,17 @@ class _Outlook:
         )
 
     async def signature(self, line: Line) -> str:
-        # Outlook keeps signatures in the rep's mail app, where Microsoft Graph can't read them.
+        # Outlook keeps signatures in the user's mail app, where Microsoft Graph can't read them.
         return ""
 
 
 class _OutlookReading:
-    """Outlook's Inbox and Sent Items, read with immutable ids. The marker is a Graph delta link
-    per folder, held together as one JSON object."""
-
     @property
     def per_minute(self) -> int:
-        # Graph allows a mailbox 10,000 requests in 10 minutes; at 100 messages a request this
-        # is a tenth of that, leaving the rest to the rep's chat.
+        # Graph allows a mailbox 10,000 requests in 10 minutes; at 100 messages a request, a tenth.
         return 10_000
 
     async def own_addresses(self, line: Line) -> list[str]:
-        """The account's address and its aliases (Graph's proxyAddresses)."""
         http, account = line.http, line.account
         return await line.call(lambda token: outlook_reading.own_addresses(http, token, account))
 
@@ -164,8 +149,6 @@ class _OutlookReading:
     async def page(
         self, line: Line, *, after: float, before: float | None, cursor: str | None, now: float
     ) -> MailPage:
-        """Everything both folders received in one week, newest first: the week before
-        `cursor` (a page's start), else before `before`, else up to now."""
         if cursor is not None:
             end: int | None = int(cursor)
         else:
@@ -178,9 +161,6 @@ class _OutlookReading:
         return MailPage(messages, str(start) if start > int(after) else None)
 
     async def changes(self, line: Line, marker: str, *, cursor: str | None) -> MailChanges | None:
-        """A page of what Inbox, then Sent Items, received since its delta link. The cursor holds
-        the folder being read, the link its next page is read from, and the new delta links of
-        the folders already read, which the last page gives as the marker."""
         links: dict[str, str] = json.loads(marker)
         at: dict[str, Any] = json.loads(cursor) if cursor is not None else {}
         folder = str(at.get("folder") or FOLDERS[0])
@@ -214,7 +194,6 @@ async def _delta_link(line: Line, folder: str, since: int) -> str:
 async def _received_between(
     line: Line, folder: str, since: int, before: int | None
 ) -> list[MailHeaders]:
-    """Every message the folder received from `since` to before `before`, a page at a time."""
     http = line.http
     found: list[MailHeaders] = []
     link: str | None = None
@@ -286,8 +265,6 @@ class _OutlookCalendar:
     async def cancel(
         self, line: Line, calendar_id: str, event_id: str, *, notify: bool, attendees: list[str]
     ) -> str:
-        """Sent to the guests as a cancellation when there are any besides the rep; declined
-        when someone else organized it."""
         http = line.http
         guests = [a for a in attendees if a.lower() != line.account]
         return await line.call(
@@ -300,9 +277,6 @@ class _OutlookCalendar:
 
 
 class _OutlookCalendarReading:
-    """The rep's Outlook calendar, read with immutable ids. The marker is a calendar view delta
-    link and how far ahead its window reaches, held together as one JSON object."""
-
     async def marker(self, line: Line, *, since: float, until: float) -> str:
         http = line.http
         link: str | None = None
@@ -336,7 +310,6 @@ class _OutlookCalendarReading:
     async def changes(
         self, line: Line, marker: str, *, cursor: str | None, ahead_to: float
     ) -> CalendarChanges | None:
-        """A page of what changed since the delta link; the cursor is the next page's link."""
         held = json.loads(marker)
         until, http, account = float(held["until"]), line.http, line.account
         if until < ahead_to:
@@ -355,9 +328,6 @@ class _OutlookCalendarReading:
 
 
 class _OneDrive:
-    """OneDrive and SharePoint hold only ordinary files, none that only Microsoft's own apps
-    open; Atlas puts files there by saving them, and its Drive files (`_DriveFiles`)."""
-
     async def search(
         self, line: Line, *, words: str | None, name: str | None, kind: str | None, limit: int
     ) -> list[FileItem]:
@@ -398,10 +368,6 @@ class _OneDrive:
 
 
 class _DriveFiles:
-    """Drive files: a workbook, document or deck kept as the Excel, Word or PowerPoint file it
-    is, in the Atlas folder of the rep's OneDrive, which opens it in the app on the web; read as
-    it is now, its pages as Graph converts it to a PDF."""
-
     def kind(self, office: OfficeKind) -> DriveFileKind:
         return _MICROSOFT_KINDS[office]
 
@@ -465,8 +431,7 @@ class _DriveFiles:
         return read.sheets
 
 
-# The biggest file Graph takes in one upload, as Atlas places a Drive file, in bytes
-# (learn.microsoft.com/en-us/graph/api/driveitem-put-content).
+# Graph's one-upload limit: learn.microsoft.com/en-us/graph/api/driveitem-put-content
 _MOST_UPLOADED = 250 * 1024 * 1024
 _MICROSOFT_KINDS: dict[OfficeKind, DriveFileKind] = {
     "spreadsheet": "excel",
@@ -477,7 +442,6 @@ _MICROSOFT_KINDS: dict[OfficeKind, DriveFileKind] = {
 
 class _People:
     async def search(self, line: Line, query: str, *, limit: int) -> PeopleFound:
-        """Microsoft's people for the rep."""
         http = line.http
         return PeopleFound(
             await line.call(lambda token: outlook_people.search(http, token, query, limit=limit))
@@ -485,15 +449,14 @@ class _People:
 
 
 async def etag(line: Line, file_id: str) -> str:
-    """The OneDrive item `file_id`'s eTag now. Raises ProviderError."""
+    """Raises ProviderError."""
     http = line.http
     return await line.call(lambda token: onedrive.etag(http, token, file_id))
 
 
 async def replace_unchanged(line: Line, file_id: str, content: bytes, etag: str) -> FileItem:
-    """`content` as the OneDrive file `file_id`'s new content, keeping its id, link and sharing,
-    only while its eTag (or cTag) is still `etag`. Raises ProviderError (status
-    `onedrive.CHANGED` once it changed)."""
+    """Replaces the content only while its eTag (or cTag) is still `etag`, keeping id, link and
+    sharing. Raises ProviderError (status `onedrive.CHANGED` once it changed)."""
     http = line.http
     return await line.call(
         lambda token: onedrive.replace_unchanged(http, token, file_id, content, etag)
@@ -501,14 +464,12 @@ async def replace_unchanged(line: Line, file_id: str, content: bytes, etag: str)
 
 
 async def deleted_items(line: Line) -> str:
-    """The id of the Outlook account's Deleted Items folder. Raises ProviderError."""
+    """Raises ProviderError."""
     http = line.http
     return await line.call(lambda token: outlook.folder_id(http, token, "deleteditems"))
 
 
 async def _draft(line: Line, email: Outgoing) -> str:
-    """The email as an Outlook draft, made a step at a time (the draft, then each attachment),
-    each tried again on its own, so a busy Graph never leaves a second draft or attachment."""
     http = line.http
     draft = await line.call(lambda token: outlook.create_draft(http, token, email))
     for file in email.attachments:
@@ -517,8 +478,6 @@ async def _draft(line: Line, email: Outgoing) -> str:
 
 
 async def _still_atlas(line: Line, saved: DraftInMail) -> str | None:
-    """The id of Atlas's earlier draft while it is still as Atlas left it, to be replaced; None once
-    it was sent or deleted. Raises DraftChanged when the user changed it since."""
     http = line.http
     try:
         version = await line.call(lambda token: outlook.draft_version(http, token, saved.draft_id))

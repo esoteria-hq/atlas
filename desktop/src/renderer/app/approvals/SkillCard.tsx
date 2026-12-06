@@ -1,7 +1,4 @@
-// A "Save as a skill?" card's body (the weekly skill review): why Atlas offers it, the skill's name
-// and when it is used, and its recipe, folded. Its yes (Save skill, Update skill) is the only thing
-// that saves it; once saved it says so. It takes no edits: a different recipe is asked of Atlas in
-// words.
+// A "Save as a skill?" card's body: why Atlas offers it, the skill's name and use, and its recipe.
 import type { SkillSuggestion } from "../../../contract/generated";
 import { Lines, QUIET } from "./card-parts";
 

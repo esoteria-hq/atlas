@@ -33,8 +33,6 @@ from tests.waits import HANG_GUARD, quiet_for
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds each invitation and comment here on its card, which these tests read
-    (`test_ws_sends_now.py`: one the user asked for goes after review)."""
     hold_what_reaches_people(fake_openai)
 
 
@@ -46,7 +44,6 @@ def pilot_result() -> ToolCall:
             "text": "Friday remains planned.",
             "category": "answer",
             "reason": "The rep tracks the pilot.",
-            # Each run's card on its own item: an item has one card.
             "open_item": an_open_item("pilot-" + uuid.uuid4().hex[:8], "Plan the pilot."),
         },
     )
@@ -132,8 +129,8 @@ def test_change_during_preparation_fences_late_review_and_allows_fresh_recheck(
                 break
             assert time.monotonic() < deadline
             time.sleep(0.02)
-        # The change is admitted at once and its work waits at pickup while the preparation on
-        # its issue runs (docs/adr/2026-11-15-one-run-per-open-item.md).
+        # Its work waits while its issue's run goes on
+        # (docs/adr/2026-11-15-one-run-per-open-item.md).
         late = str(changes[0].task_id)
         assert quiet_for(0.5, lambda: _status(late) != "ready"), _status(late)
         if moment == "ReadRetainedSource":
@@ -150,7 +147,6 @@ def test_change_during_preparation_fences_late_review_and_allows_fresh_recheck(
         fake_openai.reply("The current cancellation reply waits for review.")
         rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "dismiss"})
         assert updates_until_settled(rpc)[-1]["status"] == "dismissed"
-        # The card's work carries on only once the change's run on its issue ends.
         assert quiet_for(0.5, lambda: rpc.call("approval.list")["cards"])
         cancellation.release()
         _owner, fresh = reviewing(rpc)

@@ -1,12 +1,8 @@
-"""Replacing a OneDrive Word or PowerPoint Drive file's content with a follow-up change: Graph can't
-edit those files piecemeal, so `WriteDocument` starts from the file as it is now (its eTag read
-first, then its content) and its new file, once its checks passed and it is published, replaces the
-same item's content only while that eTag still holds, so the file keeps its id, link and sharing
-and OneDrive keeps the old version; a replacement that doesn't happen removes the new file again,
-so the result never names a change the drive doesn't have. Only for a Drive file Atlas made that
-only the rep sees, at the rep's request: any other replacement is refused, and a clash with the
-rep's own edit replaces nothing
-(docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md)."""
+"""Replacing a OneDrive Word or PowerPoint Drive file's content with a follow-up change
+(docs/adr/2026-10-21-office-files-live-in-the-reps-drive.md).
+
+Graph can't edit those files piecemeal, so the whole content is replaced while the file's eTag still
+holds."""
 
 import dataclasses
 from dataclasses import dataclass
@@ -45,7 +41,7 @@ async def current_version(
     context: ToolContext, published: PublishedFile, placed: DriveFile
 ) -> Current | str:
     """The OneDrive Word or PowerPoint Drive file `placed` as a follow-up starts from it, once
-    `before_edit` found it still in the drive, or why Atlas won't replace it: the rep didn't ask
+    `before_edit` found it still in the drive, or why Atlas won't replace it: the user didn't ask
     for this work, or someone else sees the file, or the drive couldn't be read."""
     task, reach = context.task, drive_reach(using(context), placed)
     named = f"the {placed.app} file in {placed.account}'s OneDrive"
@@ -77,11 +73,11 @@ async def replace_published(
     checks: Verification,
     content: bytes,
 ) -> JsonObject:
-    """What `WriteDocument`'s result says of `current`'s Drive file once `file`, the follow-up
-    made from it, is published: the Drive file's content replaced by `content` while its eTag is
-    still the one read, and then `file`'s Drive file too; left as it was when one of `checks`
-    failed, `file` staying a chat file. Raises Unreplaced, `file` removed again: the rep changed
-    the Drive file since (nothing replaced; read it again), or OneDrive refused."""
+    """What `WriteDocument`'s result says of `current`'s Drive file once `file`, the follow-up made
+    from it, is published: the Drive file's content replaced by `content` while its eTag is still
+    the one read, and then `file`'s Drive file too; left as it was when one of `checks` failed,
+    `file` staying a chat file. Raises Unreplaced, `file` removed again: the user changed the Drive
+    file since (nothing replaced; read it again), or OneDrive refused."""
     placed = current.placed
     if placing.unfinished_checks(checks):
         return {
@@ -106,8 +102,6 @@ async def replace_published(
 
 
 async def _replaced(context: ToolContext, current: Current, content: bytes) -> DriveFile:
-    """`current`'s Drive file, its content now `content`, while its eTag is still the one read:
-    found in the drive just now, so not removed. Raises Unreplaced."""
     placed = current.placed
     reach = drive_reach(using(context), placed)
     if reach is None:

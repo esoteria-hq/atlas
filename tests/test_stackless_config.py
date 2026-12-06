@@ -1,4 +1,4 @@
-"""Stackless configuration disables invalid prices and preserves block-form rep settings."""
+"""Stackless configuration disables invalid prices and preserves block-form profile settings."""
 
 import pytest
 import yaml

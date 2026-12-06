@@ -6,13 +6,13 @@ enum WindowText {
     static let maxCharacters = 30_000
     private static let maxVisited = 6000
     private static let maxDepth = 80
-    /// Short, since the helper answers one request at a time: a Compose press waits behind a read.
+    // Short: the helper answers one request at a time, so a Compose press waits behind a read.
     private static let walkTime: TimeInterval = 0.5
     private static let attributes = [
         kAXRoleAttribute, kAXSubroleAttribute, kAXValueAttribute, kAXTitleAttribute,
         kAXDescriptionAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute,
     ] as [String]
-    /// Roles whose title is text on the screen; any other's is a control's name.
+    // Roles whose title is text on the screen; any other's is a control's name.
     private static let titledRoles: Set<String> = ["AXStaticText", "AXHeading", "AXLink"]
 
     /// The app (`pid`, else the front app) and its window's text, or the first refusal in the
@@ -68,8 +68,6 @@ enum WindowText {
         return reply
     }
 
-    /// The window's tree in reading order, an element's text before its children's. An element
-    /// wholly outside the window (scrolled away) is skipped with its children.
     private struct Walk {
         let window: CGRect
         let deadline: Date
@@ -107,7 +105,6 @@ enum WindowText {
             }
         }
 
-        /// One line of text; a repeat of the line before it (a link and its label) is dropped.
         private mutating func add(_ text: String) {
             let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty, line != lines.last else { return }

@@ -87,7 +87,6 @@ def test_search_terms_preserve_source_account_filter_bounds_and_candidate_identi
 ) -> None:
     session = rpc.call("session.create")["session_id"]
     one = perform(fake_openai, rpc, session, pending(clock))["item"]
-    # A second item about the same source names a different thing in its heading.
     shipment = {**pending(clock, goal="ACME-17-shipment"), "text": "Ship the ACME-17 pilot."}
     two = perform(fake_openai, rpc, session, shipment)["item"]
     search = {"action": "search", "query": " ACME-17\tBUYER@ACME.COM\nissue-uuid "}
@@ -122,7 +121,6 @@ def test_search_reads_decoded_people_and_source_values_never_json_keys(
 ) -> None:
     session = rpc.call("session.create")["session_id"]
     item = perform(fake_openai, rpc, session, {**pending(clock), "people": ["José Núñez"]})["item"]
-    # A source is kept as its kind, account and id; its id is searched like the rest.
     for query in ["José", "Núñez issue-uuid"]:
         found = perform(fake_openai, rpc, session, {"action": "search", "query": query})
         assert [candidate["id"] for candidate in found["items"]] == [item["id"]]

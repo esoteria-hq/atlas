@@ -1,11 +1,9 @@
-// The kit's diagram layout, at the size a Canvas over a big export draws: a flow of every step
-// (src/canvas/kit/diagrams.tsx).
+// The kit's diagram layout at the size a Canvas over a big export draws: a flow of every step.
 import { expect, it } from "vitest";
 import { computeDAGLayout } from "../../src/canvas/kit/diagrams";
 
 it("lays out a 2,000-step chain in well under a second", () => {
   const nodes = Array.from({ length: 2_000 }, (_, index) => ({ id: `n${index}` }));
-  // Listed last to first, the order that makes ranking take a pass per step.
   const edges = nodes
     .slice(1)
     .map((node, index) => ({ from: `n${index}`, to: node.id }))

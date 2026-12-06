@@ -1,8 +1,9 @@
 // Connect your mail and calendar (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md):
-// onboarding's offer, on a Self-hosted Atlas that signs in to Google or Microsoft through Esoteria's
-// built-in desktop app, of the one connection most of Atlas's work hangs on. Each row's Connect is
-// the sign-in a chat's Connect card and Connectors start (`useSignInHere`); a connected row says
-// Connected and as whom. Not now and Next both go on, keeping nothing.
+// onboarding's offer, on a Self-hosted Atlas, of the one connection most of Atlas's work hangs on:
+// Google or Microsoft where Esoteria's built-in desktop app signs in to them, or already connected.
+// Each row's Connect is the sign-in a chat's Connect card and Connectors start (`useSignInHere`); a
+// connected row says Connected and as whom, however it was connected. Not now and Next both go on,
+// keeping nothing.
 import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
@@ -12,7 +13,6 @@ import { ChoiceRow } from "../first-launch";
 import { useSignInHere } from "../cards/use-sign-in-here";
 import type { MailOffer, MailProvider } from "./steps";
 
-/** Each provider's name on its row and what connecting it brings. */
 const WORDS: Record<MailProvider, { name: string; brings: string }> = {
   google: { name: "Google", brings: "Gmail and Google Calendar" },
   microsoft: { name: "Microsoft", brings: "Outlook mail and calendar" },
@@ -23,7 +23,6 @@ export function ConnectMailAndCalendar({
   onNext,
 }: {
   offers: readonly MailOffer[];
-  /** Not now and Next: onboarding goes on. */
   onNext: () => void;
 }) {
   const computer = useEngineComputer();
@@ -61,8 +60,6 @@ export function ConnectMailAndCalendar({
   );
 }
 
-/** One provider: what it brings and Connect; while its sign-in is open in the browser, says so
- * with Reopen; once connected, Connected and the account. */
 function MailRow({ offer }: { offer: MailOffer }) {
   const { name, brings } = WORDS[offer.provider];
   const signIn = useSignInHere(offer.provider, name);

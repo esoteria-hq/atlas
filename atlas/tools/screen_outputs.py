@@ -55,8 +55,6 @@ async def _publish(answer: JsonObject, context: ToolContext) -> str:
     )
 
 
-# Screenshot is always sent in a chat, so it stays listed with no cloud computer and says why it
-# can't look (.scratch/atlas-harness-v2/spec.md, Tools).
 NO_SCREEN = (
     "This Atlas has no cloud computer, so there is no Screen to capture. "
     "Answer from the user's connected apps, the web and what they send you instead."
@@ -76,7 +74,6 @@ async def screenshot(args: JsonObject, context: ToolContext) -> str:
         )
         answer["capture_type"] = "full_page_screenshot" if whole_page else "viewport_screenshot"
         if args.get("publish") is False:
-            # A step toward other work (pages into one PDF): kept on the computer, not handed over.
             path = str(answer.get("path") or "")
             if not path:
                 return tool_error(str(answer.get("detail") or "No picture was saved."))
@@ -168,7 +165,6 @@ async def _collect(answer: JsonObject, context: ToolContext, identity: str) -> s
 
 
 async def _finalize(computer: CloudComputer, context: ToolContext, identity: str) -> str:
-    # Stop retains already-guarded frames without capturing again.
     async def finish() -> str:
         assert context.task is not None
         answer = await computer.recordings.retained(
@@ -232,7 +228,6 @@ async def recover(args: JsonObject, context: ToolContext) -> str:
 
 
 def _paused(call: FinishedCall) -> bool:
-    """A recording paused for a sign-in or Take over waits on the user: the run ends there."""
     return call.ok and call.result.get("status") == "paused"
 
 

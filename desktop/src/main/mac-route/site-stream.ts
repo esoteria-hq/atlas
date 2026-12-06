@@ -1,10 +1,6 @@
-// One stream of the Mac's tunnel: a TCP connection from this Mac to a public site on a web port,
-// carried as tunnel frames (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
-// The host is resolved once, the stream refused unless every address it resolves to is public,
-// and each resolved address tried in order, never resolving again. Each direction sends only
-// within the other end's credit: what the site sends waits (its socket paused) for the cloud
-// computer's grants, and the Mac grants back what it has written to the site. A stream nothing
-// crosses for IDLE_MS is closed.
+// One stream of the Mac's tunnel: a TCP connection from this Mac to a public site on a web port
+// (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md). The host is resolved once
+// and refused unless every address is public, never resolving again.
 import type { Socket } from "node:net";
 import { type Frame, INITIAL_CREDIT, MAX_DATA, type Reason } from "./frames";
 import { isPublicAddress } from "./public-address";
@@ -22,7 +18,6 @@ export interface SitePorts {
   connect(address: string, port: number): Socket;
 }
 
-/** The tunnel as one stream sees it. */
 export interface StreamLine {
   say(frame: Frame): void;
   /** `stream` is over: the tunnel forgets it. */
@@ -36,11 +31,8 @@ export class SiteStream {
   private socket: Socket | null = null;
   private opened = false;
   private over = false;
-  /** What this Mac may still send before the cloud computer grants more. */
   private credit = INITIAL_CREDIT;
-  /** What the cloud computer may still send before this Mac grants more. */
   private window = INITIAL_CREDIT;
-  /** The site's bytes waiting for credit. */
   private readonly waiting: Uint8Array[] = [];
   private siteEnded = false;
   private ourClose = false;
@@ -70,7 +62,6 @@ export class SiteStream {
     this.connect(addresses, port, 0);
   }
 
-  /** One frame from the cloud computer on this stream. */
   heard(frame: StreamFrame): void {
     switch (frame.type) {
       case "data":
@@ -107,7 +98,6 @@ export class SiteStream {
     clearTimeout(this.idle);
   }
 
-  /** Connects to `addresses[next]`, falling to the next address while none has connected. */
   private connect(addresses: string[], port: number, next: number): void {
     const socket = this.ports.connect(addresses[next] ?? "", port);
     this.socket = socket;
@@ -175,7 +165,6 @@ export class SiteStream {
     } else if (!this.siteEnded) this.socket?.resume();
   }
 
-  /** Bytes crossed the stream: its idle time starts again. */
   private crossed(): void {
     clearTimeout(this.idle);
     this.idle = setTimeout(() => {

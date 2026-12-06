@@ -1,6 +1,5 @@
 """Going back, forward or refreshing in a task's tab in front, and where that would land, read
-from the tab's own history before it moves: a site the user holds with Take over refuses that
-move like any other page Atlas opens there (`site_holds`)."""
+from the tab's own history before it moves."""
 
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, Protocol, cast

@@ -1,13 +1,10 @@
-// How a coding job on this Mac reaches GitHub: its coding agent sees none of the user's git or
-// GitHub sign-ins, and the desktop pushes the branch the job ended on (its Work branch unless it
-// made or renamed another) with them, from a copy of its own, whatever the branch changes
-// (.github/ too) and however the job rewrote it, but never over a push that wasn't Atlas's own
-// (--force-with-lease on a branch Atlas pushed, a fast-forward on any other), and opens its pull
-// request with the user's gh (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
+// How a coding job on this Mac reaches GitHub
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { collected } from "../../src/main/coding-jobs/push";
 import {
   boxed,
   BRANCH,
@@ -59,7 +56,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     await runner.handlers["coding.start"](START);
     await until(() => ended.length === 1);
     const first = git(github, "rev-parse", `refs/heads/${BRANCH}`);
-    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile", mode: "queue" });
     await until(() => ended.length === 2);
 
     expect(ended[1]).toMatchObject({ state: "done", not_pushed: null });
@@ -78,7 +75,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     git(theirs, "push", "--quiet", "origin", BRANCH);
     const reviewed = git(github, "rev-parse", `refs/heads/${BRANCH}`);
 
-    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+    await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile", mode: "queue" });
     await until(() => ended.length === 2);
 
     expect(ended[1]?.not_pushed).toContain("Nothing was pushed");
@@ -94,12 +91,10 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
     const seen = readFileSync(join(home, "Atlas", "coding-jobs", JOB, "probe.txt"), "utf8");
     expect(seen).not.toMatch(/GH-SECRET|GIT-SECRET|SSH_AUTH_SOCK|helper/);
     expect(seen).not.toContain("password=");
-    // Its commits are still the user's, by the name their git settings give.
     const repository = join(home, "Atlas", "coding-jobs", JOB, "repo");
     expect(git(repository, "log", "-1", "--format=%an <%ae>", BRANCH)).toBe(
       "Dana <dana@example.com>",
     );
-    // The desktop pushed the Work branch with the user's own sign-in.
     expect(ended[0]).toMatchObject({
       state: "done",
       pr_url: "https://github.com/acme/site/pull/7",
@@ -128,9 +123,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's push on this Mac", { timeout
   });
 });
 
-// The job's box on real macOS around the pretend coding agent: its git's origin is a place outside
-// the job's folder, as GitHub is, and a temporary folder of the test's own keeps the test's home
-// from counting as one.
 describe.runIf(process.platform === "darwin")(
   "a coding job in its box on this Mac",
   { timeout: 30_000 },
@@ -276,3 +268,24 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
     });
   },
 );
+
+describe("what a coding job's push hears from git and gh", () => {
+  it("keeps each character whole though its bytes arrive apart", async () => {
+    const printsByteByByte = `
+      const said = [[process.stdout, "Café — 北京 😀\\n"], [process.stderr, "erreur : déjà poussé\\n"]]
+        .flatMap(([stream, text]) => [...Buffer.from(text)].map((byte) => [stream, byte]));
+      const next = () => {
+        const [stream, byte] = said.shift() ?? [];
+        if (stream) stream.write(Buffer.from([byte]), () => setTimeout(next, 5));
+      };
+      next();`;
+
+    const ran = await collected(
+      { program: process.execPath, args: ["-e", printsByteByByte] },
+      process.cwd(),
+      { PATH: process.env["PATH"] },
+    );
+
+    expect(ran).toEqual({ code: 0, output: "Café — 北京 😀\nerreur : déjà poussé\n" });
+  });
+});

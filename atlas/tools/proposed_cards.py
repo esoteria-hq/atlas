@@ -1,11 +1,4 @@
-"""The card a call proposed, as a typed value dispatch reads (`Proposal`): a handler that proposes
-a card for the user, or asks for a waiting draft to go on the user's typed "send it", says so here
-(`proposes`) beside the result the model reads, and dispatch reads it inside the call's capture
-(`capture_proposal`) to apply the action decision on that card (`actions.apply_proposed`). A call
-that proposes nothing has none, whatever its result's words. Code that asks a proposing function
-for a card of its own (a file's save card) captures that proposal itself, so it never becomes the
-running call's. Outside a capture (a handler called directly, a card carried out) `proposes`
-only gives the result back."""
+"""The card a call proposed, as a typed value dispatch reads (`Proposal`)."""
 
 from collections.abc import Generator
 from contextlib import contextmanager

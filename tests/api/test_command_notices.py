@@ -1,6 +1,4 @@
-"""Following background commands (`command_notices.follow`): their receipts are read only while
-the cloud computer is awake, so the engine's upkeep never wakes it or waits on it, and a read that
-fails for one command leaves the others read."""
+"""Following background commands (`command_notices.follow`)."""
 
 import json
 import sqlite3

@@ -1,5 +1,4 @@
-// Whether the keys work, as main says it and each time that changes: Settings › Voice and keys and the
-// window's health line read the one value (P45).
+// Whether the keys work, as main says it and each time that changes.
 import { useEffect, useState } from "react";
 import { HEALTHY, type KeysHealth } from "../../shared/key-health";
 

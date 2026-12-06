@@ -23,7 +23,6 @@ from tests.waits import HANG_GUARD
 
 
 def follow_up(clock: MovableClock, **more: object) -> dict[str, object]:
-    """Atlas's own follow-up of invoice 123, as the `routine` tool takes it."""
     return {
         "name": "Invoice reminder",
         "prompt": "Remind me about invoice 123",
@@ -36,8 +35,6 @@ def follow_up(clock: MovableClock, **more: object) -> dict[str, object]:
 def waiting_to_retry(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, routine_id: str
 ) -> str:
-    """Run the routine and have its read fail for a passing reason, as the engine's own source
-    reads do (`routine_recovery.defer`): the run waits, quietly, to try again later."""
     hold = Hold()
     fake_openai.reply(hold, "The billing app didn't answer.")
     task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
@@ -54,7 +51,6 @@ def waiting_to_retry(
 
 
 def settled(rpc: Rpc, task_id: str) -> dict[str, object]:
-    """Wait for a public terminal task state within the scenario's explicit budget."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         task = next(
@@ -218,8 +214,6 @@ def test_matching_discoveries_reuse_one_routine_and_retain_both_origins(
 def test_a_subagent_cannot_schedule_and_the_routine_run_schedules_itself(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    """Routines change only through the main agent: a helper can't change them."""
-
     def is_child(body: Json) -> bool:
         return "Your assignment:" in prompt_sent(body)
 
@@ -442,7 +436,6 @@ def test_an_expired_goals_unfinished_run_is_a_result_saying_it_ended_not_a_stuck
         time.sleep(0.01)
     [card] = rpc.call("execution.list")["cards"]
     assert card["id"] == task_id
-    # Nothing is left the rep can fix: it reads as a result saying it ended before finishing.
     assert (card["stuck_reason"], card["stuck_fix"], card["needs_you"]) == (None, None, False)
     assert card["communication"].startswith(
         "This work ended before it finished. Its routine's deadline passed."

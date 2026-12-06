@@ -1,7 +1,4 @@
-// The time card's data (FIX-SPEC-PILL P48): times offered on a question, best first, a showing-lane
-// card the chat draws too. The engine's field (the scheduling skill's time options on a question,
-// asked for on ESO-106) is not in the contract yet; until it is, this is the one seam, read
-// from the question with `timeOptionsOf`, held to its bounds, and drawn only when present.
+// The time card's data: times offered on a question, best first, which the chat draws too.
 
 export interface TimeOption {
   /** The words the choice is answered with (the question's own option, when it has one). */
@@ -27,7 +24,7 @@ const when = (value: unknown): string | null =>
   typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
 
 /** The question's time options, best first, at most four; null when it carries none or any is
- * malformed (then the question shows as words and chips, as today). */
+ * malformed. */
 export function timeOptionsOf(question: unknown): TimeOption[] | null {
   const raw = isRecord(question) ? Reflect.get(question, "time_options") : undefined;
   if (!Array.isArray(raw) || raw.length === 0) return null;

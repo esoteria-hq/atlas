@@ -1,19 +1,15 @@
 // `app-list` and `app-resolve`: the user's apps an app-* command can drive, and opening one without activating it.
-//
-// An app is a process with a taskbar button. Its `bundle_id` is its executable's file name
-// ("notepad.exe"); its name is a Store app's Start menu name, else the executable's description
-// ("Notepad"), as `frontmost` gives it. Installed apps are found by name in the Start menu's Apps
-// folder (desktop and Store apps alike), and by executable through App Paths and the search path.
+// An app is a process with a taskbar button; its `bundle_id` is its executable's file name ("notepad.exe").
 using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 internal static class Apps
 {
-    // A Store app's first launch after Windows starts took 4.3-5.6 s to its window on GitHub's ARM
-    // runners, after a lookup of 0.6 s (2026-12-04).
+    // A Store app's first launch after Windows starts took 4.3-5.6 s to its window on GitHub's ARM runners.
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(10);
     private const string AppsFolder = "shell:::{4234d49b-0245-4df3-b780-3893943456e1}";
     private const string AppPaths = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\";
@@ -45,7 +41,6 @@ internal static class Apps
     private static JsonObject Resolved(Process app, bool launched) =>
         new() { ["ok"] = true, ["app"] = AppTarget.Describe(app), ["launched"] = launched };
 
-    /// Every process with a taskbar button, frontmost first.
     private static List<Process> Running()
     {
         var seen = new HashSet<int>();
@@ -108,24 +103,25 @@ internal static class Apps
         return finished ? installed : throw new Refusal("automation_failed");
     }
 
-    /// Opens it without activating it, then waits for its taskbar window: the process it started,
-    /// or a running app that matches the request or the Store app's id.
     private static Process? Open(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
-        // A process started by the front app may take the foreground, and so may whatever it starts:
-        // the helper is Atlas's, so an app it opened came to the front whatever nShow said. The lock
-        // holds while it opens; it only takes when the helper could have handed the front on. It
-        // holds until the app's window shows: let go as ShellExecuteEx returns, or once the new
-        // process is input-idle, System Information and Notepad still came to the front when
-        // their window showed (measured 2026-12-04, a key just pressed in the helper's parent).
+        // The lock holds until the app's window shows: a process the helper starts may take the foreground
+        // whatever nShow says, and let go earlier, apps still came to the front as their window showed.
         AppWin32.LockSetForegroundWindow(AppWin32.LSFW_LOCK);
         try { return Started(installed, name, bundleId, deadline); }
         finally { AppWin32.LockSetForegroundWindow(AppWin32.LSFW_UNLOCK); }
     }
 
     /// An app that is still opening when the time runs out is `automation_failed`: it may yet open.
+    /// A launcher that hands the app to another process and exits (`calc.exe`, "Windows
+    /// Calculator", opens `ms-calculator:`, and Windows starts `CalculatorApp.exe` from sihost)
+    /// opened an app that started while it ran and that its description names: Calculator started
+    /// 44-57 ms into calc.exe's 200-250 ms (12 launches on Windows 11, 2026-12-06). An app that
+    /// started after, as Settings opened a second after `powercfg.exe` ("Power Settings
+    /// Command-Line Tool"), is not the launcher's; nothing else ties them.
     private static Process? Started(Installed installed, string? name, string? bundleId, DateTime deadline)
     {
+        var description = installed.AppId is null ? Description(installed.Open) : null;
         var finished = OnSta(() =>
         {
             var info = new AppWin32.SHELLEXECUTEINFO
@@ -135,22 +131,57 @@ internal static class Apps
                 lpFile = installed.Open,
                 nShow = AppWin32.SW_SHOWNOACTIVATE,
             };
-            if (!AppWin32.ShellExecuteEx(ref info)) return (int?)null;
-            if (info.hProcess == IntPtr.Zero) return 0;
-            var pid = AppWin32.GetProcessId(info.hProcess);
-            Win32.CloseHandle(info.hProcess);
-            return pid;
-        }, deadline - DateTime.UtcNow, out var started);
+            return AppWin32.ShellExecuteEx(ref info) ? info.hProcess : (IntPtr?)null;
+        }, deadline - DateTime.UtcNow, out var launched);
         if (!finished) throw new Refusal("automation_failed");
-        if (started is null) return null;
-        while (DateTime.UtcNow < deadline)
+        if (launched is not { } launcher) return null;
+        try
         {
-            var opened = Running().FirstOrDefault(each => each.Id == started || Matches(each, name, bundleId)
-                || (installed.AppId is { } id && id.Contains('!') && StartMenu.AppId(each) == id));
-            if (opened is not null) return opened;
-            Thread.Sleep(100);
+            var started = launcher == IntPtr.Zero ? 0 : AppWin32.GetProcessId(launcher);
+            while (DateTime.UtcNow < deadline)
+            {
+                var running = Running();
+                var opened = running.FirstOrDefault(each => each.Id == started || Matches(each, name, bundleId)
+                    || (installed.AppId is { } id && id.Contains('!') && StartMenu.AppId(each) == id));
+                if (opened is null && description is not null && Lifetime(launcher) is { } ran)
+                    opened = running.FirstOrDefault(each => Began(each.Id) is { } began
+                        && began >= ran.Began && began <= ran.Ended && Names(description, Front.AppName(each)));
+                if (opened is not null) return opened;
+                Thread.Sleep(100);
+            }
+        }
+        finally
+        {
+            if (launcher != IntPtr.Zero) Win32.CloseHandle(launcher);
         }
         throw new Refusal("automation_failed");
+    }
+
+    private static string? Description(string file)
+    {
+        try { return FileVersionInfo.GetVersionInfo(file).FileDescription?.Trim(); }
+        catch (Exception error) when (error is FileNotFoundException or ArgumentException) { return null; }
+    }
+
+    /// The description holds the app's name as whole words: "Windows Calculator" names "Calculator".
+    private static bool Names(string description, string app) =>
+        Regex.IsMatch(description, $@"(?<!\w){Regex.Escape(app)}(?!\w)", RegexOptions.IgnoreCase);
+
+    /// When the launcher started and exited, as file times, once it has exited.
+    private static (long Began, long Ended)? Lifetime(IntPtr launcher) =>
+        launcher != IntPtr.Zero
+        && AppWin32.WaitForSingleObject(launcher, 0) == AppWin32.WAIT_OBJECT_0
+        && AppWin32.GetProcessTimes(launcher, out var began, out var ended, out _, out _)
+            ? (began, ended)
+            : null;
+
+    /// When the process started, as a file time; null once it is gone.
+    private static long? Began(int pid)
+    {
+        var process = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+        if (process == IntPtr.Zero) return null;
+        try { return AppWin32.GetProcessTimes(process, out var began, out _, out _, out _) ? began : null; }
+        finally { Win32.CloseHandle(process); }
     }
 
     /// The work on its own STA thread, as the shell requires: whether it finished within `timeout`

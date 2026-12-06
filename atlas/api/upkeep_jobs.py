@@ -1,12 +1,6 @@
-"""The hourly memory upkeep (`memory.upkeep`, `harness.memory_upkeep`), the weekly skill review
-(`skill.review`, `api.skill_review`) and the weekly Lessons review (`lessons.review`,
-`api.lessons_review`) as jobs the engine runs: built-in rows in `jobs`, each run
-recorded in `job_runs`, a failed one tried again after its backoff and a day of them the job's
-stuck card, like every job (docs/adr/2026-10-09-jobs-are-rows-not-timers.md). Each runs on a worker
-of its own, of its one kind, so an hour's model call never holds back a purchase or an offer on
-the engine's other jobs' worker (`api.engine_jobs`); the engine's list of its own work
-(`api.own_work`) looks for each every pass (`concern`), so a due pass starts within half a second
-(.scratch/upkeep-job-rows/spec.md)."""
+"""The memory upkeep, the skill review and the Lessons review as jobs the engine runs.
+
+See docs/adr/2026-10-09-jobs-are-rows-not-timers.md."""
 
 from datetime import timedelta
 
@@ -27,8 +21,6 @@ from atlas.store import lessons_review as lessons_records
 from atlas.store import memory_upkeep as upkeep_records
 from atlas.store import skill_review as review_records
 
-# How long a run of either stays held once the engine stops renewing it (it crashed; stopping, it
-# lets go at once), as the engine's other jobs.
 _LEASE = timedelta(minutes=5)
 # The longest a run may honestly take: the upkeep's side calls, each over at most 40,000 characters
 # of the user's words and as much Glance text, never more than its `GLANCE_CALLS_A_RUN` a run, or

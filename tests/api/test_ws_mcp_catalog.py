@@ -9,8 +9,9 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from atlas import paths
+from atlas import paths, work_areas
 from atlas.api.app import create_app
+from atlas.hosted_mcp_catalog import presets
 from atlas.integrations.providers import Providers
 from tests.api.apollo_chat import run_tool
 from tests.api.rep_client import rep_client
@@ -50,6 +51,19 @@ def test_catalog_is_listed_but_switched_off_before_any_vendor_contact(
     assert server.requests == []
 
 
+def test_each_preset_says_its_business_category_as_the_engine_places_its_work(
+    custom_rpc: Rpc,
+) -> None:
+    business = {p["id"]: p["business"] for p in custom_rpc.call("mcp.catalog")["presets"]}
+
+    assert (business["buffer"], business["flexport"], business["sentry"]) == (
+        "marketing",
+        "operations",
+        "engineering",
+    )
+    assert {p.id: work_areas.hosted_category(p) for p in presets()} == business
+
+
 def test_granola_starts_switched_on_and_gong_stays_off_until_an_admin_switches_either(
     custom_rpc: Rpc, server: Server
 ) -> None:
@@ -76,7 +90,6 @@ def test_granola_starts_switched_on_and_gong_stays_off_until_an_admin_switches_e
 def test_the_catalog_says_which_apps_atlas_checks_for_notes_after_meetings(
     custom_rpc: Rpc,
 ) -> None:
-    # The Connect dialog tells the user Atlas checks these after meetings it didn't record.
     catalog = custom_rpc.call("mcp.catalog")["presets"]
     assert {p["id"] for p in catalog if p["checks_meeting_notes"]} == {"granola"}
     assert next(p for p in catalog if p["id"] == "render")["checks_meeting_notes"] is False
@@ -117,7 +130,6 @@ def test_a_local_engine_connects_granola_with_a_client_it_registers_itself(
         )["connection"]
 
     assert (saved["preset_id"], saved["state"]) == ("granola", "connected")
-    # Registered by the engine at its own return address: no client Esoteria's server describes.
     [registered] = vendor.registrations
     assert registered.body["redirect_uris"] == [parse_qs(urlsplit(url).query)["redirect_uri"][0]]
     assert vendor.descriptions_read == []

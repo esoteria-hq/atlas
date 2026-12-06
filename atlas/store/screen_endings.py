@@ -1,8 +1,5 @@
-"""How each step Atlas asked the user for on the cloud computer ended, by its ask (a chat's
-`browser_ask_user` call id, a helper job's task id, or a website card the user chose to send
-themselves) under the chat that shows its card: `done`, `skipped` or `closed`, its three
-endings. A later hand back of the same ask replaces it. Whether a hand back wakes Atlas is the
-chat's hand-over's to say, not these (`api.screen_control.hand_back`)."""
+"""How each step Atlas asked the user for on the cloud computer ended (`done`, `skipped` or
+`closed`), by its ask, under the chat that shows its card."""
 
 import sqlite3
 from dataclasses import dataclass

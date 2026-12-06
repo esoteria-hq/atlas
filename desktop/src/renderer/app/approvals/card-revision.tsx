@@ -1,10 +1,4 @@
-// A waiting card changed in the rep's words (brand v5 ticket 05): "make it shorter" spoken over
-// Atlas, the lit card's hint clicked, or a change typed into "Change it", goes to the engine
-// (approval.revise), which rewrites the card's editable fields and keeps them as an edit, the card
-// still waiting; never a send. The card says what was heard while Atlas works, then shows the new
-// version (it arrives as approval.update) with Undo (approval.revise_undo). The user's unsent edits
-// travel with the change, which is made over them; a newer version arriving over edits it wasn't
-// made over asks which to keep (`NewVersion`).
+// A waiting card changed in the user's words (`approval.revise`): never a send, and it has Undo.
 import { answerOf } from "../../api";
 import { use, useState } from "react";
 import type { ApprovalCard, ApprovalEdits, ApprovalKind } from "../../../contract/generated";
@@ -13,21 +7,15 @@ import { reason } from "../../api";
 import { Button } from "../../components/ui/button";
 
 export interface Revision {
-  /** The change, in the rep's words. */
   words: string;
   /** Said over Atlas, not clicked: the card says it heard it. */
   spoken: boolean;
-  /** Atlas is still rewriting it. */
   working: boolean;
-  /** Why Atlas couldn't change it, or undo the change, in the engine's words. */
   problem: string | null;
   appliedRevision?: number;
 }
 
-/** The change in words under way or made on card `cardId`; `revise` is null where no engine
- * serves the card (it can't be changed in words there). The user's unsent `edits`, when they have
- * some, travel with the change, which is made over them; `onRevised` hears the new version and
- * whether it was made over their edits. */
+/** `revise` is null where no engine serves the card; unsent `edits` travel with the change. */
 export function useRevision(
   cardId: string,
   contentRevision = 1,
@@ -82,7 +70,6 @@ export function useRevision(
   };
 }
 
-/** "Heard “make it shorter”. Changing it…", then the change made with Undo, or why not. */
 export function RevisionBar({ revision, onUndo }: { revision: Revision; onUndo: () => void }) {
   if (revision.problem)
     return (
@@ -110,8 +97,7 @@ export function RevisionBar({ revision, onUndo }: { revision: Revision; onUndo: 
   );
 }
 
-/** A newer version of the card arrived while the user had unsent edits in it (Atlas rewrote it, or
- * another window changed it): their edits stay in the fields until they choose. */
+/** A newer version arrived over unsent edits, which stay in the fields until the user chooses. */
 export function NewVersion({ onKeep, onUse }: { onKeep: () => void; onUse: () => void }) {
   return (
     <div
@@ -130,9 +116,6 @@ export function NewVersion({ onKeep, onUse }: { onKeep: () => void; onUse: () =>
   );
 }
 
-/** Each kind's example in the Change box: a change that kind of card takes, so a quote never
- * suggests a meeting's "Thursday" (verification 2026-11-07). A kind with no one obvious change
- * says how to ask. */
 const ASK_ANY = "Say what to change, as you would to Atlas";
 const CHANGE_EXAMPLE: Record<ApprovalKind, string> = {
   "email.send": "Make it warmer",
@@ -158,8 +141,6 @@ const CHANGE_EXAMPLE: Record<ApprovalKind, string> = {
   "lessons.offer": ASK_ANY,
 };
 
-/** "Change it", clicked: the change typed in the user's own words, as they would say it, with an
- * example that fits the card's `kind`. */
 export function ChangeInWords({
   kind,
   onChange,

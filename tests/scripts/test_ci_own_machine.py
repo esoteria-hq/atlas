@@ -1,7 +1,5 @@
-"""CI's jobs on our own CI machine: each runs there while the machine is up, on GitHub's
-machines when it is down or the routing fails, and skips there what needs root or GitHub's
-caches (scripts/own_runners.py,
-docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md)."""
+"""CI's jobs on our own CI machine, on GitHub's when it is down
+(docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md)."""
 
 import fnmatch
 
@@ -23,8 +21,6 @@ from tests.scripts.test_ci_workflows import (
 
 
 def test_switched_off_or_failing_the_routing_leaves_every_engine_shard_on_github() -> None:
-    # The variable unset, or the step failing, writes no route: `pick`'s plan stands, and a shard
-    # with no `runs-on` of its own runs where every shard ran before (scripts/own_runners.py).
     jobs = ci_jobs()
     steps = jobs["changes"]["steps"]
     route = steps[-1]
@@ -76,8 +72,6 @@ def test_a_failed_where_still_runs_each_job_on_githubs_machines_never_skips_it()
 
 
 def test_a_check_on_our_own_machine_skips_what_needs_root_or_githubs_caches() -> None:
-    # As an engine shard does: no sudo there, and actions/cache reaches GitHub's store, not the
-    # one main keeps on GitHub. The machine has the packages and keeps its caches on its disk.
     for name in ON_OWN:
         for step in ci_jobs()[name]["steps"]:
             uses = str(step.get("uses", ""))
@@ -88,8 +82,6 @@ def test_a_check_on_our_own_machine_skips_what_needs_root_or_githubs_caches() ->
 
 
 def test_a_shard_on_our_own_machine_skips_what_needs_root_or_githubs_caches() -> None:
-    # Its runners have no sudo, and actions/cache there reaches GitHub's store, where main keeps
-    # nothing: the machine has the packages installed and keeps its caches on its own disk.
     steps = ci_jobs()["python-tests"]["steps"]
     hosted_only = [
         step

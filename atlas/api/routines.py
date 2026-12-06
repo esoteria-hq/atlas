@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from atlas import config
 from atlas.api import event_choices, routine_needs
+from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.brief_execution import SKILLS, stop_automatic
 from atlas.api.brief_run_now import run_now
 from atlas.api.contracts.briefs import BriefKind
@@ -67,6 +68,7 @@ from atlas.store import (
     routine_stuck,
     routines,
     tasks,
+    work_area_rules,
 )
 from atlas.store.db import transaction
 from atlas.store.lifecycles import ROUTINE_AUTOMATION
@@ -115,9 +117,7 @@ def view(
 
 
 def settle_memory(connection: sqlite3.Connection, routine: routines.Routine) -> None:
-    """Start or move the routine's memory to its current scope (`routine_memory.ensure`) when it
-    isn't there yet, as reading a routine always has; a routine whose memory is already there
-    writes nothing."""
+    """Start or move the routine's memory to its current scope; one already there writes nothing."""
     scope = routines.memory_scope(connection, routine)
     row = connection.execute(
         "SELECT scope FROM routine_memory WHERE routine_id=?", (routine.id,)
@@ -136,16 +136,14 @@ def shown(
     run_words: RoutineRunWordsShown = "whole",
     benefits: routine_money.RoutinesMoney | None = None,
 ) -> RoutineView:
-    """The routine as Routines shows it, with what its work put in play in the rep's month at
-    `now`; without `run_results`, each run's result is left empty, its words in `run_words`, only
-    each finished run's start when that is "start"; `benefits`, the month's money when a list
-    already worked it out (`month_benefits`). Reads only: the page-change step reads it each
-    second (`page_changes`)."""
+    """The routine as Routines shows it, with what its work put in play in the user's month at
+    `now`; without `run_results`, each run's result is left empty. Reads only."""
     runs = routines.runs(connection, routine.id)
     return RoutineView.model_validate(
         {
             "id": routine.id,
             "name": routine.name,
+            "area": work_area_rules.routine_area(connection, routine.id),
             "instruction": routine.instruction,
             "description": routine.description,
             "trigger": routines.trigger(routine),
@@ -180,19 +178,7 @@ def shown(
             ),
             "built_in": routine.id in {"brief:" + k for k in SKILLS},
             "ended": ended(routine, routine_automation.find(connection, routine.id), now),
-            "cadence": (
-                "Daily at "
-                + config.brief_morning_time()
-                + " ("
-                + str(config.rep_timezone() or "timezone needed")
-                + ")"
-                if routine.id == "brief:morning"
-                else "The day before a first outside meeting, an hour before the rest"
-                if routine.id == "brief:pre"
-                else "When the transcript is ready"
-                if routine.id == "brief:post"
-                else None
-            ),
+            "cadence": built_in_cadence(connection, routine.id),
             "checks": [
                 RoutineCheck.model_validate(c)
                 for c in routine_memory.checks(connection, routine.id)
@@ -242,7 +228,6 @@ def routines_shown(connection: Connection, params: RoutineListParams) -> Routine
 
 
 def _listed(database: sqlite3.Connection, params: RoutineListParams) -> list[routines.Routine]:
-    """The routines Routines lists: the user's and the built-in ones, not an Open item's check."""
     return [
         r
         for r in (
@@ -338,7 +323,6 @@ def save_definition(
         if params.id and previous is None:
             raise ValueError("That routine no longer exists.")
         if previous and "ends_at" not in params.model_fields_set:
-            # An edit that leaves the end date out keeps the routine's.
             params.ends_at = previous.ends_at
         if params.enabled is None:
             params.enabled = bool(previous.enabled) if previous else starts_on(params.trigger)
@@ -399,7 +383,6 @@ async def run(connection: RunConnection, params: RoutineActionParams) -> Routine
     if routine is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "That routine no longer exists.")
     if routine.id in {"brief:" + k for k in SKILLS}:
-        # The switch stops only automatic briefs; Run now is the rep's explicit request.
         if routine.deleted:
             return RoutineRunResult(status="off")
         accounts = connection.accounts
@@ -477,7 +460,7 @@ async def change(
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Resume the originating goal first.")
     now = connection.accounts.clock().timestamp()
     untracked = open_item_checks.untracked_item(connection.database, params.routine_id)
-    if params.enabled and untracked:  # An old check routine: its item resumes, checked now.
+    if params.enabled and untracked:
         next_checks.resume(connection.database, untracked, now)
         return RoutineActionResult(accepted=True)
     if params.enabled and routine and (end := ended(routine, automated, now)):
@@ -510,8 +493,6 @@ async def change(
             (enabled, params.routine_id),
         ).rowcount
         if changed and params.enabled and routine and automated is None:
-            # Switching on undoes a Stop and starts new editions; stopped follow-up goals stay
-            # ended, as their own automation says.
             _start_again(connection, routine)
     if changed and params.enabled is False:
         kind = next((kind for kind in SKILLS if params.routine_id == "brief:" + kind), None)
@@ -555,16 +536,13 @@ async def change(
             connection.accounts.clock().timestamp(),
             keeping=keeping,
         )
-    # Only once every write of the press is done does it wait on the cloud computer, so a press
-    # that comes meanwhile finds the routine as this one left it (formal/routines).
+    # Waits on the cloud computer only after every write of the press (formal/routines).
     await _revoked(connection, stopped)
     await _interrupt_tasks(connection, paused)
     return RoutineActionResult(accepted=bool(changed))
 
 
 def _start_again(connection: Connection, routine: routines.Routine) -> None:
-    """In the caller's transaction: clear the routine's Stop and give a scheduled routine its
-    next run, when the Stop took it away or it has passed."""
     routine_states.switched_on(connection.database, routine.id)
     now = connection.accounts.clock().timestamp()
     if (
@@ -611,7 +589,6 @@ async def delete(
         changed = connection.database.execute(
             "UPDATE routines SET deleted=1,revision=revision+1 WHERE id=?", (params.routine_id,)
         ).rowcount
-        # Its close's runs stop below: the end they would have brought is the user's delete.
         github_events.closes_ended(
             connection.database, params.routine_id, now=connection.accounts.clock().timestamp()
         )
@@ -680,7 +657,6 @@ async def read(connection: Connection, params: RoutineReadParams) -> RoutineRead
             "description": saved.description,
         }
     try:
-        # The Routines page's draft follows the recipe a chat's save does.
         skill = instructions_of(WRITING_ROUTINES)
         reading = at_its_moment(
             await connection.agent.read_routine(params.sentence, skill, editing=editing)
@@ -722,9 +698,6 @@ def _stopped_runs(
     cancel_derived: bool,
     keeping: Collection[str],
 ) -> list[tasks.Task]:
-    """Stop the routine's unfinished runs but those in `keeping` (with `unstarted_only`, only
-    queued ones that haven't worked and no Observation started), in one transaction, awaiting
-    nothing; the stopped tasks, helpers included, for the cloud computer to hear of."""
     now = connection.accounts.clock().timestamp()
     stopped: list[tasks.Task] = []
     with transaction(connection.database):
@@ -749,7 +722,6 @@ def _stopped_runs(
 
 
 async def _revoked(connection: Connection, stopped: list[tasks.Task]) -> None:
-    """Tell the cloud computer of each run `stopped`."""
     computer = connection.accounts.cloud_computer
     if computer is not None:
         for task in stopped:

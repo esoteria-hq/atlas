@@ -31,7 +31,6 @@ type JsonObject = dict[str, Any]
 
 _APP = "Rolodex"
 _WORD = re.compile(r"\w+")
-# The most pages a delete's summary names; the card's Deletes line names every one.
 _NAMED = 5
 
 
@@ -48,9 +47,8 @@ def page_path(given: str) -> str:
 
 def deletes(args: JsonObject) -> bool:
     """Whether an `UpdateRolodex` call with `args` deletes for good, and so waits on its card
-    whoever asked: a forget of whole pages, or a write deleting a page no page it writes takes in.
-    A forget of lines alone is private keeping, which goes at once on the user's ask
-    (`forgets`)."""
+    whoever asked: a forget of whole pages, or a write deleting a page no page it writes takes
+    in."""
     action = args.get("action")
     if action == "forget":
         return bool(_listed(args.get("pages"))) or beyond_the_ask(args)
@@ -124,10 +122,10 @@ def unmerged(changes: list[Change]) -> list[tuple[str, rolodex_forgotten.Forgott
 
 
 def still_tied(changes: list[Change]) -> str | None:
-    """Why `changes` can't go while a page they delete for good (`unmerged`) would stay named on
-    a page tied to it (a deal's people, a group's members, a company, a `[[link]]`): every such
-    page is written in the same change without the tie, so one change, and one undo, holds it
-    all. None when nothing would stay tied."""
+    """Why `changes` can't go while a page they delete for good (`unmerged`) would stay named on a
+    page tied to it (a deal's people, a group's members, a company, a `[[link]]`): every such page
+    is written in the same change without the tie, so one change, and one undo, holds it all. None
+    when nothing would stay tied."""
     written = {change.path: change.text for change in changes}
     tied: list[str] = []
     for path, _mark in unmerged(changes):
@@ -243,7 +241,6 @@ def card(call: Call) -> ActionCard:
             no="Deny",
         )
     if args.get("action") == "undo":
-        # The pages named when the card was made: once the undo is done, none is still there.
         undoes = list(dict.fromkeys(call.names.values())) or undone(args)
         return ActionCard(
             _APP,
@@ -257,7 +254,6 @@ def card(call: Call) -> ActionCard:
     gone = [call.names.get(c.path, c.path) for c in changes if c.text is None]
     notes = len(with_its_notes(changes)) - len(changes)
     also = f" and {counted(notes, 'source note')}" if notes else ""
-    # index.md follows the pages, as code takes a deleted page's line out of it: no line names it.
     kept = [
         page.name if (page := pages.indexed(c.path)) else c.path
         for c in changes
@@ -278,7 +274,6 @@ def card(call: Call) -> ActionCard:
 
 
 def _takes(lines: object) -> str | None:
-    """A forget's Takes line: what its lines would take; none for a forget of pages alone."""
     given = [str(line) for line in _listed(lines)]
     return takes(given) if given else None
 

@@ -1,6 +1,4 @@
-"""`ReadUiMap`, called as a run calls it: a surface's rows, one row by its anchor or label, the
-closest
-row for an item the map doesn't have, and the valid ids for a surface it doesn't have."""
+"""`ReadUiMap`, called as a run calls it."""
 
 import asyncio
 import json

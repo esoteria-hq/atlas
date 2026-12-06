@@ -1,8 +1,6 @@
-// The words of a text from Messages' `attributedBody`, which Messages fills instead of `text` for most
-// texts since macOS 13: an NSAttributedString archived in NeXT's typedstream format, decoded whole
-// (as pytypedstream and imessage-exporter read it): its string, and the handles its runs mention
-// (`__kIMMentionConfirmedMention`). A blob the decoder can't read gives the string found by
-// scanning for it, mentions none, rather than nothing; U+FFFC (where a file sat) is dropped.
+// The words of a text from Messages' `attributedBody`, which Messages fills instead of `text` for
+// most texts since macOS 13: an NSAttributedString in NeXT's typedstream format, decoded whole (as
+// pytypedstream and imessage-exporter read it).
 
 export interface AttributedBody {
   text: string;
@@ -29,8 +27,6 @@ export function readAttributedBody(body: Uint8Array | null | undefined): Attribu
 
 const plain = (text: string) => text.replaceAll("￼", "");
 
-/** An archived object: its class and its superclasses' names, and what it encoded, a group of
- * typed values at a time. */
 interface Archived {
   classes: string[];
   groups: unknown[][];
@@ -60,7 +56,6 @@ class Typedstream {
 
   constructor(private readonly bytes: Buffer) {}
 
-  /** The archive's first value. */
   root(): unknown {
     if (this.integer(this.byte()) !== 4) throw new Error("not a typedstream");
     if (this.unshared().toString("latin1") !== "streamtyped") throw new Error("not a typedstream");
@@ -192,7 +187,6 @@ class Typedstream {
   }
 }
 
-/** Splits "iI" or "{name=ii}@" into one encoding per value. */
 function splitEncodings(encodings: string): string[] {
   const split: string[] = [];
   let at = 0;
@@ -261,7 +255,6 @@ const STRING_MARK = 0x2b;
 /** The "+" comes within a few bytes of the class name (its version and references). */
 const MARK_WITHIN = 8;
 
-/** The string after NSString's "+" and its length, as Atlas read it before decoding whole. */
 function scanForString(bytes: Buffer): string | null {
   const named = bytes.indexOf(NSSTRING);
   if (named < 0) return null;

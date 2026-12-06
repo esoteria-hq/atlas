@@ -1,6 +1,6 @@
 """What an email card carries and reads beyond the card itself: the email as it would go, its
 card files (`CardFile`, as a Slack or text card's are shown too), the email a reply answers and
-that email's thread, read whole for the rep (`approval.thread`, `approval.original`), and a card's
+that email's thread, read whole for the user (`approval.thread`, `approval.original`), and a card's
 files, read to see them before they go (`approval.card_file`, and their words, sheets or a
 picture the desktop can't draw: `approval.card_file_text`, `_sheets`, `_picture`)."""
 
@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.artifacts import DriveState
 
-# Where a card's file comes from (`atlas.connections.file_sources`): the rep's Drive or OneDrive,
-# an email, the cloud computer, a file the rep sent in the chat, a file Atlas made, or a file
+# Where a card's file comes from (`atlas.connections.file_sources`): the user's Drive or OneDrive,
+# an email, the cloud computer, a file the user sent in the chat, a file Atlas made, or a file
 # posted in Slack. Each opens from the card (`approval.card_file`).
 type CardFileSource = Literal[
     "file", "email", "cloud_computer", "message_file", "published", "slack"
@@ -19,7 +19,7 @@ type CardFileSource = Literal[
 
 
 class EmailReplyingTo(BaseModel):
-    """The email a reply answers, as its card shows it before the rep opens it whole."""
+    """The email a reply answers, as its card shows it before the user opens it whole."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -51,9 +51,9 @@ class CardFile(BaseModel):
     # Bytes; null when Atlas doesn't know it until it sends.
     size: int | None
     source: CardFileSource
-    # A file Atlas made that is in the rep's Drive: `current` when it goes as it was there when
+    # A file Atlas made that is in the user's Drive: `current` when it goes as it was there when
     # the card was made, `stale` or `removed` when it goes as the version Atlas made because the
-    # Drive couldn't be read or the rep removed it there. Absent for any other file.
+    # Drive couldn't be read or the user removed it there. Absent for any other file.
     drive_state: DriveState | None = Field(default=None, exclude_if=_no_drive)
 
 
@@ -74,15 +74,15 @@ class EmailDraft(BaseModel):
     attached: list[CardFile] = Field(default_factory=list[CardFile])
     # The email a reply answers; null for a new email, or when it couldn't be read.
     replying_to: EmailReplyingTo | None = None
-    # The words of the rep's own signature, which goes under the body; "" for none.
+    # The words of the user's own signature, which goes under the body; "" for none.
     signature: str = ""
-    # For an email of a campaign Atlas runs, the lines it ends with after the signature (the rep's
+    # For an email of a campaign Atlas runs, the lines it ends with after the signature (the user's
     # business address, then the reply-stop line), which no edit changes; "" for any other email.
     footer: str = ""
 
 
 class EmailEdits(BaseModel):
-    """The rep's changes to an email card; a field left out stays as Atlas wrote it."""
+    """The user's changes to an email card; a field left out stays as Atlas wrote it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -113,14 +113,14 @@ class ThreadMessage(BaseModel):
     date: str
     # Its opening words on one line.
     preview: str
-    # Sent by the rep, from the account the card goes from.
+    # Sent by the user, from the account the card goes from.
     mine: bool
     # The user's unsent draft: nobody has received it.
     draft: bool
 
 
 class ApprovalThreadResult(BaseModel):
-    """A reply card's thread, read from the rep's mailbox, oldest first."""
+    """A reply card's thread, read from the user's mailbox, oldest first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -133,7 +133,7 @@ class ApprovalOriginalParams(BaseModel):
     approval_id: str
     # Which message of its thread (`approval.thread`); null for the one the reply answers.
     message_id: str | None = None
-    # Fetch its pictures from the web (they stay blank until the rep asks: they can tell the
+    # Fetch its pictures from the web (they stay blank until the user asks: they can tell the
     # sender the email was opened).
     pictures: bool = False
     # Keep the earlier mail it quotes, folded away otherwise.

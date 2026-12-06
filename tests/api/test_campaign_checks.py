@@ -345,7 +345,6 @@ def test_failed_mailbox_receipt_replay_keeps_error_and_never_sends_again(
 def _sent_intro_and_prepared_follow_up(
     campaign_id: str, person_id: str, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> str:
-    """The intro sent and seen by a check, the follow-up drafted; the intro's thread."""
     first = request_send(rpc, fake_openai, _step(campaign_id, person_id, "intro"))
     assert first.get("status") == "completed", first
     checked = run_tool(fake_openai, rpc, "CheckCampaignMailbox", {"campaign_id": campaign_id})

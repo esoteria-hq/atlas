@@ -9,8 +9,6 @@ from atlas.store.db import transaction
 
 
 def _waits(database: sqlite3.Connection, card_id: str) -> bool:
-    """Whether the card still waits for the user: pending, or stuck after its yes failed with
-    nothing gone (`failed_cards`), which Home and Needs you set aside alike."""
     row = database.execute("SELECT status FROM approvals WHERE id=?", (card_id,)).fetchone()
     if row is None:
         return False
@@ -18,8 +16,7 @@ def _waits(database: sqlite3.Connection, card_id: str) -> bool:
 
 
 def set_aside(database: sqlite3.Connection, card_id: str, until: float) -> None:
-    """Set the waiting (or stuck) card aside until `until`; the notification its work left for it
-    is settled. ValueError when it no longer waits."""
+    """Settles the notification its work left for it. Raises ValueError when it no longer waits."""
     if not _waits(database, card_id):
         raise ValueError("This card no longer waits for you.")
     with transaction(database):
@@ -34,8 +31,7 @@ def set_aside(database: sqlite3.Connection, card_id: str, until: float) -> None:
 
 
 def back_now(database: sqlite3.Connection, card_id: str, now: float) -> None:
-    """The card the user set aside waits for them again at once, as it was, and comes in front of
-    them now, as at its morning (`wake`). ValueError when it no longer waits."""
+    """Raises ValueError when it no longer waits."""
     if not _waits(database, card_id):
         raise ValueError("This card no longer waits for you.")
     with transaction(database):
@@ -44,9 +40,6 @@ def back_now(database: sqlite3.Connection, card_id: str, now: float) -> None:
 
 
 def owners_aside(database: sqlite3.Connection) -> set[str]:
-    """The Atlas cards owning the work of approval cards set aside, their morning come or not: the
-    user chose Not now, so what such a card waits on doesn't end until it is back (`wake`,
-    `back_now`), its day starting again then (`card_expiry.expire_due`)."""
     owners: set[str] = set()
     for (card_id,) in database.execute("SELECT card_id FROM approval_attention").fetchall():
         if (task := action_reviews.task_for(database, card_id)) and (
@@ -57,7 +50,7 @@ def owners_aside(database: sqlite3.Connection) -> set[str]:
 
 
 def until(database: sqlite3.Connection, card_ids: list[str]) -> dict[str, float]:
-    """When each of these cards set aside comes back; a card not set aside is absent."""
+    """A card not set aside is absent."""
     if not card_ids:
         return {}
     marks = ",".join("?" for _ in card_ids)
@@ -71,11 +64,8 @@ def until(database: sqlite3.Connection, card_ids: list[str]) -> dict[str, float]
 
 
 def wake(database: sqlite3.Connection, now: float) -> list[str]:
-    """The cards whose morning came are back, as they were: they tell the user nothing new. Each
-    came in front of the user now, so the Atlas card owning its work starts its day again, as an
-    Atlas card back from Not now does (`execution_attention.wake`): what it waits on ends at the
-    end of this day (`card_expiry`), not of the day it was set aside in. Their ids, for the caller
-    to show them again."""
+    """Brings back the cards whose morning came, starting their owning Atlas card's day again;
+    returns their ids."""
     rows = database.execute(
         "SELECT card_id FROM approval_attention WHERE until_at<=?", (now,)
     ).fetchall()
@@ -87,8 +77,6 @@ def wake(database: sqlite3.Connection, now: float) -> list[str]:
 
 
 def _came_again(database: sqlite3.Connection, card_id: str, now: float) -> None:
-    """The approval card is back in front of the user now, so the Atlas card owning its work
-    starts its day again."""
     if (task := action_reviews.task_for(database, card_id)) and (
         owner := execution_cards.owning_card(database, task.id)
     ):

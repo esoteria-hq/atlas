@@ -1,8 +1,5 @@
 """Connector custom instructions: the user's standing note for each connector, how they want its
-tools used ("In HubSpot, always set me as the deal owner"), saved by `SetConnectorInstructions`
-and said in the chat prompt's Connector custom instructions. A connector is a connected app, by
-its provider id (hubspot), or one custom connector, by its connection id, the namespace the tool
-catalog names it by."""
+tools used ("In HubSpot, always set me as the deal owner")."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -14,9 +11,7 @@ from atlas.store.db import transaction
 @dataclass(frozen=True)
 class Connector:
     id: str
-    # The name the user knows it by (HubSpot, or the name they gave a custom connector).
     name: str
-    # Whether any of its accounts is connected now.
     connected: bool
 
 
@@ -46,15 +41,13 @@ def save(database: sqlite3.Connection, connector: str, instructions: str, *, now
 
 
 def saved(database: sqlite3.Connection) -> dict[str, str]:
-    """Every connector's note, by connector id."""
     rows = database.execute("SELECT connector, instructions FROM connector_instructions")
     return {connector: instructions for connector, instructions in rows}
 
 
 def prompt_lines(database: sqlite3.Connection) -> list[str]:
-    """One `- name: note` line per connected connector with a note, the
-    note's line breaks made spaces; a connector no longer
-    connected says nothing."""
+    """One `- name: note` line per connected connector with a note, the note's line breaks made
+    spaces; a connector no longer connected says nothing."""
     notes = saved(database)
     return [
         f"- {connector.name}: {' '.join(notes[connector.id].split())}"

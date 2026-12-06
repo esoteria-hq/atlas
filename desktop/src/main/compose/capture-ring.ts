@@ -1,11 +1,5 @@
 // The ring around the window Compose photographed (old Atlas apps/desktop/src/main/dictation/
-// capture-flash.ts, ADR-288): the picture is never taken unseen. Two hairlines round the window at
-// the capture (FIX-SPEC-PILL P12: void outside, chalk inside, no glow) that hold, fade and are
-// gone; the ring marks the photograph, never the run.
-//
-// Its window never shows in a screenshot (content protection, and it is drawn only after the
-// picture), never takes focus and never takes a click; this file is its timing and placement,
-// testable without Electron, and ring-window.ts builds the window.
+// capture-flash.ts): the picture is never taken unseen.
 
 export interface Bounds {
   x: number;
@@ -14,7 +8,6 @@ export interface Bounds {
   height: number;
 }
 
-/** The slice of a BrowserWindow the ring drives. */
 export interface RingWindow {
   setOpacity(value: number): void;
   showInactive(): void;
@@ -22,7 +15,6 @@ export interface RingWindow {
   isDestroyed(): boolean;
 }
 
-/** Outside the window, so the ring rims it instead of covering its edge. */
 const OUTSET = 8;
 /** Drawn, then held this long, then faded over FADE_MS in FADE_STEPS: under a second. */
 export const HOLD_MS = 500;
@@ -86,8 +78,6 @@ export class CaptureRing {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** The ring's page: two hairlines over a fully transparent fill, void outside and chalk inside so
- * it reads on any window, never a glow; drawn in CSS so nothing has to reach it mid-press. */
 export const RING_PAGE = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden}
 .ring{position:fixed;inset:0;border-radius:12px;box-sizing:border-box;border:1px solid rgba(9,9,13,.7);box-shadow:inset 0 0 0 1px #edebf0;animation:ring 800ms linear forwards}

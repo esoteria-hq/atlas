@@ -17,7 +17,7 @@ from atlas.integrations.url_parts import segment
 
 type Json = dict[str, Any]
 
-# The well-known folders reading reads: what the rep received, and what they sent.
+# The well-known folders reading reads: what the user received, and what they sent.
 FOLDERS = ("inbox", "sentitems")
 # What reading takes of a message: who, when, subject, the conversation, the RFC Message-ID, and
 # the internet headers (for those that mark bulk and automatic mail).
@@ -128,7 +128,6 @@ def _headers_of(found: Json) -> list[MailHeaders]:
 
 
 def _headers(message: Json) -> MailHeaders | None:
-    """The message as reading takes it; None for a draft, or one a delta says left the folder."""
     if "@removed" in message or message.get("isDraft"):
         return None
     internet = cast(list[Json], message.get("internetMessageHeaders") or [])

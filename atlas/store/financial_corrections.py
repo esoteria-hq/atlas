@@ -1,11 +1,4 @@
-"""User benefit figures override valuation, preserve research and never realize money.
-
-The user's figure wins: it shows on the card at once, researched or not, stays when research
-returns with no figure or calls the card an Answer, and moves with the card to the benefit
-research links it to, so the deal carries it everywhere (live 2026-11-06 "it's worth 30k" left the
-card on Answer, then its research wiped the Acme pilot's figure). On a card of a deal research has
-already valued, it is that deal's figure, never a second deal beside it (live 2026-11-07), and
-clearing it puts the card back on the benefit its research gave it."""
+"""User benefit figures override valuation, preserve research and never realize money."""
 
 import hashlib
 import sqlite3
@@ -17,7 +10,6 @@ from atlas.store.financial_models import AmountInputs, Assessment, BenefitIdenti
 from atlas.store.financial_words import money_words
 from atlas.store.money_lifecycles import FINANCIAL_CARDS
 
-# Said beside every figure the user gave.
 _USERS = "The user supplied this benefit figure; it is not proof of achievement."
 
 
@@ -49,10 +41,9 @@ def preserve(database: sqlite3.Connection, outcome: str, finding: Assessment) ->
 def carry(
     database: sqlite3.Connection, key: str, before: str | None, outcome: str, identity: str
 ) -> None:
-    """The user's figure on the benefit card `key` was on, carried to the one research now puts it
-    on (`identity`, made here when research found it new), unless the user already gave that one a
-    figure of its own, or other cards stay on the benefit it was on: that deal keeps the figure,
-    and a copy would count it twice."""
+    """The user's figure on `key`'s benefit, carried to the one research now puts it on, unless
+    that one has a figure of the user's or other cards stay on the old benefit (a copy would count
+    it twice)."""
     if not before or before == outcome:
         return
     if database.execute(
@@ -104,7 +95,6 @@ def say(
                 _clear(database, key, found[0], now, only_yours=found[2:4] == (key, None))
             return True
         if (not found or found[4] == "answer") and (deal := _deals_benefit(database, key)):
-            # The figure is the deal's: the card joins it, so the deal counts once.
             database.execute(
                 "UPDATE financial_cards SET outcome_id=? WHERE card_key=?", (deal[0], key)
             )
@@ -129,9 +119,6 @@ def say(
 
 
 def _deals_benefit(database: sqlite3.Connection, key: str) -> tuple[Any, ...] | None:
-    """The benefit research valued for the Rolodex deal approval card `key` is on (the deal the
-    card's own figure was read from, `card_worth`), as another card on that deal links to it; None
-    when the card is on no deal or no card of its deal has a figure."""
     return database.execute(
         "SELECT o.id,o.assessment,o.identity,o.source_session,o.book FROM card_worth mine "
         "JOIN card_worth theirs ON theirs.deal_id=mine.deal_id AND theirs.said_by='atlas' AND "
@@ -146,9 +133,6 @@ def _deals_benefit(database: sqlite3.Connection, key: str) -> tuple[Any, ...] | 
 def _clear(
     database: sqlite3.Connection, key: str, outcome: str, now: float, *, only_yours: bool
 ) -> None:
-    """The latest research back in place of the user's figure; a benefit made only of their
-    figure goes with it, so the card waits for research again, and a card the figure joined to
-    its deal's benefit goes back to its own (`_back_to_its_research`)."""
     prior = database.execute(
         "SELECT original FROM financial_overrides WHERE outcome_id=?", (outcome,)
     ).fetchone()
@@ -164,10 +148,6 @@ def _clear(
 
 
 def _back_to_its_research(database: sqlite3.Connection, key: str, joined: str) -> None:
-    """The card on the benefit its latest research put it on, with that research's reasoning, or
-    on none when research hasn't valued it, when the user's figure had joined it to its deal's
-    (`joined`, `say`): its tag reads as it did before the figure (live 2026-11-07 Priya's
-    security-review card read Answer before "it's worth 30k" and Grow $40,000 after Undo)."""
     researched = database.execute(
         "SELECT outcome_id,assessment FROM financial_assessments WHERE card_key=? AND "
         "session_id IS NOT NULL ORDER BY revision DESC,created_at DESC LIMIT 1",
@@ -185,8 +165,6 @@ def _back_to_its_research(database: sqlite3.Connection, key: str, joined: str) -
 def _currency(
     database: sqlite3.Connection, key: str, currency: str | None, encoded: str | None
 ) -> str:
-    """The figure's currency: as said, else the benefit's, else the deal's the card is on; with
-    none of them, the user is asked which, never given US dollars."""
     known = Assessment.model_validate_json(encoded).amount if encoded else None
     deal = database.execute(
         "SELECT currency FROM card_worth WHERE card_id=? AND said_by='atlas'",
@@ -234,8 +212,6 @@ def _corrected(finding: Assessment, cents: int, currency: str, book: str | None)
 
 
 def _own_benefit(database: sqlite3.Connection, key: str, said: Assessment) -> tuple[str, str]:
-    """A benefit of the card's own holding the user's figure, before research has valued the
-    card: research later keeps it, or carries it to the deal it finds the card is part of."""
     outcome = hashlib.sha256(key.encode()).hexdigest()
     encoded = said.model_dump_json()
     database.execute(
@@ -248,7 +224,6 @@ def _own_benefit(database: sqlite3.Connection, key: str, said: Assessment) -> tu
 
 
 def _said(cents: int, currency: str, book: str | None) -> Assessment:
-    """The user's figure as a finding of its own, for a card research found no money in."""
     said = f"You said it's worth {money_words(Decimal(cents) / 100, currency)}"
     return Assessment(
         category="save" if book == "save" else "grow",
@@ -286,18 +261,13 @@ def _publish(database: sqlite3.Connection, outcome: str, finding: Assessment, no
             outcome,
         ),
     )
-    # A card research has valued keeps its own reasoning, unless it no longer fits the benefit's
-    # category; one research hasn't valued yet stays due for it.
     database.execute(
         "UPDATE financial_cards SET revision=revision+1,assessed_revision=revision+1,"
         "assessment=CASE WHEN json_extract(assessment,'$.category')!=? THEN ? ELSE assessment END,"
         "updated_at=? WHERE outcome_id=? AND assessment IS NOT NULL",
         (finding.category, encoded, now, outcome),
     )
-    # Each of those cards' checks is assessed by the figure, except one stopped with its work or
-    # blocked after six failures, which the declaration lets no move leave: it takes the figure
-    # and stays unfollowed, never queued again by its next change
-    # (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md).
+    # Stopped checks stay: docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md
     for (key,) in database.execute(
         "SELECT card_key FROM financial_cards WHERE outcome_id=? AND assessment IS NOT NULL",
         (outcome,),

@@ -17,7 +17,7 @@ from atlas.integrations.tokens import Tokens
 
 _SCOPE = "https://www.googleapis.com/auth/"
 
-# Each product the rep sees, and the scope that gives Atlas full use of it.
+# Each product the user sees, and the scope that gives Atlas full use of it.
 PRODUCTS: tuple[tuple[str, str], ...] = (
     ("Gmail", f"{_SCOPE}gmail.modify"),
     ("Calendar", f"{_SCOPE}calendar"),

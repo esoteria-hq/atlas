@@ -1,6 +1,5 @@
-// The ring around the window Compose photographed (old Atlas dictation/capture-flash.ts, ADR-288):
-// drawn just outside the window and inside its display, shown without taking focus, a pulse that
-// holds then fades and is gone, and the newest picture's ring the only one.
+// The ring around the window Compose photographed (ported from old Atlas
+// dictation/capture-flash.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CaptureRing, ringFrame } from "../../src/main/compose/capture-ring";
 
@@ -48,7 +47,6 @@ describe("the ring around the photographed window", () => {
 
     captureRing.show({ x: 100, y: 50, width: 800, height: 600 });
     const shown = windows[0]?.shown;
-    // Held 500 ms, then faded over 300 ms (FIX-SPEC-PILL P12).
     await vi.advanceTimersByTimeAsync(499);
     const heldOpacities = [...(windows[0]?.opacities ?? [])];
     await vi.advanceTimersByTimeAsync(400);

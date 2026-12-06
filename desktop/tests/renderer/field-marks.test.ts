@@ -1,6 +1,5 @@
-// R122 (RULINGS-R5-VERDICT, W15, with the steward's change 2): two focus marks by kind. A text
-// field with focus is raised and wears no outline; a key wears the 2 px ink outline; under more
-// contrast and forced colours a focused field takes a real edge.
+// Two focus marks by kind: a focused text field is raised with no outline; a key wears the 2 px ink
+// outline.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

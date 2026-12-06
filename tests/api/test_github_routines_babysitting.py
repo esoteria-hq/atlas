@@ -61,25 +61,21 @@ def test_babysitting_a_pull_request_watches_it_and_ends_once_it_is_merged_or_clo
     deliver(browser, route, "pull_request_review", submitted("approved"), delivery="r-1")
     ran(rpc, routine)
     eventually(lambda: runs_of(rpc, routine)[0]["task"]["status"], lambda s: s == "completed")
-    # Still watching after the review: only merged or closed ends it.
     quiet(rpc, routine)
     assert [r["id"] for r in listed(rpc)] == [routine["id"]]
     fake_openai.reply("The login fix landed; nothing more to watch.")
     deliver(browser, route, "pull_request", closed, delivery="c-1")
-    # The close starts a run of its own, which begins once 5 minutes have passed since the last.
     clock.now += timedelta(minutes=6)
 
     assert "error" not in answered, answered
     assert answered["routine"]["trigger"]["repository_id"] == 1
     eventually(lambda: listed(rpc), lambda found: found == [])
-    # The routine goes as the close's run ends, before the Coordinator shows that run's card.
     runs = ran(rpc, routine, 2)
     assert [run["task"]["result"] for run in runs] == [
         "The login fix landed; nothing more to watch.",
         "Dana approved the login fix.",
     ]
     assert all(run["task"]["status"] == "completed" for run in runs)
-    # Deleted as the Routines page deletes one: brought back from there, it stays.
     assert rpc.call("routine.restore", {"routine_id": routine["id"]})["accepted"] is True
     quiet(rpc, routine)
     assert [r["id"] for r in listed(rpc)] == [routine["id"]]
@@ -88,8 +84,6 @@ def test_babysitting_a_pull_request_watches_it_and_ends_once_it_is_merged_or_clo
 def test_a_pull_request_kept_as_an_open_item_is_still_watched_through_its_github_routine(
     fake_openai: FakeOpenAI, rpc: Rpc, route: str, clock: MovableClock
 ) -> None:
-    # No news reaches an Open item from GitHub's events: only a routine hears them, so the item
-    # the chat keeps for the pull request leaves its babysit routine to be saved.
     from tests.api.open_item_writes import file_call
 
     fake_openai.reply(
@@ -129,8 +123,6 @@ def test_a_pull_request_kept_as_an_open_item_is_still_watched_through_its_github
 def failed_close(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, route: str, clock: MovableClock
 ) -> tuple[Json, Json]:
-    """A babysitting routine whose pull request merged after a review, and the merge's run
-    failed: the routine and that run's card."""
     pack = {"repo": "Acme/Private", "pr": PR, "events": BABYSIT}
     asked(fake_openai, rpc, pack, "Babysit acme/private#12 for me")
     [routine] = listed(rpc)
@@ -157,7 +149,6 @@ def test_a_failed_close_run_waits_on_needs_you_with_try_again_and_ends_the_routi
 ) -> None:
     routine, closing = failed_close(fake_openai, rpc, browser, route, clock)
 
-    # Nothing runs a closed pull request's routine again: its last run's failure is the user's.
     assert closing["task"]["status"] == "failed"
     assert (closing["needs_you"], closing["stuck_fix"]) == (True, "try_again")
     quiet(rpc, routine)
@@ -180,7 +171,6 @@ def test_stopping_a_failed_close_ends_the_routine(
 ) -> None:
     routine, closing = failed_close(fake_openai, rpc, browser, route, clock)
 
-    # The stuck card's Stop is the engine's Dismiss.
     stopped = (
         rpc.call("execution.attention", {"task_id": closing["id"], "action": "dismiss"})
         if stopped_from == "its card"
@@ -213,13 +203,11 @@ def test_a_babysitting_routine_deleted_after_its_close_and_restored_stays(
         deliver(browser, route, "pull_request", merged, delivery="c-1")
         held.wait_reached()
 
-    # Deleted on Routines while its close's run waits on the user or runs, then the toast's Undo.
     assert rpc.call("routine.delete", {"routine_id": routine["id"]})["accepted"] is True
     assert rpc.call("routine.restore", {"routine_id": routine["id"]})["accepted"] is True
     if held is not None:
         held.release()
 
-    # Atlas's GitHub look, which ends a closed pull request's routine, comes every LOOK_EVERY.
     assert quiet_for(
         github_routines.LOOK_EVERY * 3,
         lambda: [r["id"] for r in listed(rpc)] != [routine["id"]],

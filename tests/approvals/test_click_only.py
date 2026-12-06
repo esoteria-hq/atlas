@@ -1,8 +1,5 @@
 """Which cards wait for the user's click and never go by a spoken approve
-(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md): money and spending cards,
-any other card that spends (an app call or a website button that pays) and "Add rule?" cards; a
-spoken approve decides every other card, however many people it reaches.
-Who a card reaches is still counted the same way (`store.card_recipients`)."""
+(docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
 
 from typing import Any
 
@@ -93,7 +90,6 @@ def test_an_email_joining_addresses_with_semicolons_reaches_each_person_in_it() 
 
 
 def test_a_name_that_isnt_an_address_is_reached_as_written() -> None:
-    """The send carries it, so whatever counts or names the people an email reaches sees it."""
     email = {"to": ["dana@x.com", "sales-team"], "cc": [], "bcc": []}
 
     assert recipients("email.send", email) == ["dana@x.com", "sales-team"]

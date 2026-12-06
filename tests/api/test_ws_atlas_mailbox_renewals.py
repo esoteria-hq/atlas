@@ -1,10 +1,5 @@
 """Renewing and ending Atlas mailboxes, at the engine's socket with the fake Instantly and the
-movable clock: a week before a purchase's mailboxes end, Atlas posts one renewal Quote card
-(mailbox lines only, priced from the price list) in the chat that bought them, with a
-notification; paying it charges the months and moves their end date on; left unrenewed, at the
-end date the campaigns sending from them pause and say why, the mailboxes end at Instantly and
-show ended, and nothing sends from them again. A later quote sends from the Atlas mailboxes the
-rep already has, buying none. Instantly is never named to the rep."""
+movable clock."""
 
 import json
 import time
@@ -50,23 +45,19 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent, task_note
 from tests.fakes.side_calls import revised_draft
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
 DOLLAR = 1_000_000
 WEEK = 7 * 24 * 3600.0
-# When a month's Atlas mailboxes bought at the engine's clock (2026-10-09 15:00 UTC) end, and a
-# month after that.
-A_MONTH_ON = 1_794_236_400.0  # 2026-11-09 15:00 UTC
-TWO_MONTHS_ON = 1_796_828_400.0  # 2026-12-09 15:00 UTC
+A_MONTH_ON = 1_794_236_400.0
+TWO_MONTHS_ON = 1_796_828_400.0
 CANCEL = "/api/v2/dfy-email-account-orders/accounts/cancel"
 
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
-    # The engine looks for its due jobs every hundredth of a second; the clock says when.
     return {"run_briefs": False, "look_every": 0.01}
 
 
@@ -74,9 +65,6 @@ def app_options() -> dict[str, Any]:
 def switched_on(
     monkeypatch: pytest.MonkeyPatch, fake_instantly: FakeInstantly, fake_openai: FakeOpenAI
 ) -> None:
-    """The server holds Esoteria's Blitz key and a price list with mailboxes at $10 a month and
-    their domains at $15 a year; the Profile has its Atlas-supplied workspace, where Instantly has
-    pre-warmed domains for sale; code launches what a paid quote covers."""
     monkeypatch.setenv(KEY_NAME, BLITZ_KEY)
     price_list(mailboxes=True)
     give_workspace(fake_instantly)
@@ -85,8 +73,6 @@ def switched_on(
 
 
 def bought(fake_openai: FakeOpenAI, rpc: Rpc, months: int = 1) -> tuple[str, Json]:
-    """The rep buys 6 Atlas mailboxes for `months` in a chat; the chat and its Quote card, once
-    the quote has settled."""
     quote = {**MAILBOXES, "mailboxes": {"count": 6, "months": months}}
     session_id, card = propose(fake_openai, rpc, quote, "Get me 6 mailboxes")
     pay(fake_openai, rpc, session_id, card, "Your mailboxes are on their way.")
@@ -95,8 +81,6 @@ def bought(fake_openai: FakeOpenAI, rpc: Rpc, months: int = 1) -> tuple[str, Jso
 
 
 def moved_to(clock: MovableClock, at: float, *, due: bool = True) -> None:
-    """The clock moves to `at`, and the engine's renewal job has looked since (or, not `due`
-    then, had many chances to)."""
     clock.now = datetime.fromtimestamp(at, UTC)
     if not due:
         time.sleep(0.3)
@@ -118,20 +102,17 @@ def _looked_since(at: float) -> bool:
 
 
 def proposed(rpc: Rpc) -> Json:
-    """The next card proposed to every client."""
     while (event := rpc.event())["type"] != "approval.request":
         pass
     return event["payload"]["card"]
 
 
 def renewals(rpc: Rpc) -> list[Json]:
-    """The renewal Quote cards waiting for the rep."""
     waiting = rpc.call("approval.list")["cards"]
     return [card for card in waiting if card["quote"] and card["quote"]["renewing"]]
 
 
 def notices(rpc: Rpc) -> list[Json]:
-    """The notifications waiting for this Mac, which it has then shown."""
     claimed = rpc.call("notification.claim", {"device_id": "mac"})["notifications"]
     if claimed:
         rpc.call("notification.ack", {"device_id": "mac", "ids": [n["id"] for n in claimed]})
@@ -184,7 +165,6 @@ def test_a_week_before_they_end_atlas_posts_one_renewal_quote_in_the_chat_that_b
 
 
 def costs(card: Json) -> list[tuple[str, int, int]]:
-    """Each line of the card's quote: its step, how many and the most it can cost, in dollars."""
     return [
         (line["step"], line["most"], line["most_cost_micro_usd"] // DOLLAR)
         for line in card["quote"]["lines"]
@@ -194,7 +174,6 @@ def costs(card: Json) -> list[tuple[str, int, int]]:
 def test_the_renewal_is_priced_from_the_price_list_and_its_months_reach_a_new_domain_year(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_instantly: FakeInstantly, clock: MovableClock
 ) -> None:
-    # From November 1 a mailbox month is $11 on the price list.
     newer = "    - dated: 2026-11-01\n      supplier_cost_usd: 11\n      rep_price_usd: 11\n"
     written = paths.config_file().read_text()
     paths.config_file().write_text(
@@ -225,17 +204,15 @@ def test_the_renewal_is_priced_from_the_price_list_and_its_months_reach_a_new_do
     )["card"]
 
     assert costs(renewal) == [("mailboxes", 6, 66)]
-    # Kept 13 months in all, they reach into a second year of their 3 domains.
     assert costs(year) == [("mailboxes", 6, 792), ("domains", 3, 45)]
-    assert year["quote"]["renewing"]["until"] == 1_825_772_400.0  # 2027-11-09 15:00 UTC
+    assert year["quote"]["renewing"]["until"] == 1_825_772_400.0
     assert year["quote"]["maximum_micro_usd"] == 837 * DOLLAR
     assert costs(three) == [("mailboxes", 6, 198)]
-    assert three["quote"]["renewing"]["until"] == 1_802_185_200.0  # 2027-02-09 15:00 UTC
+    assert three["quote"]["renewing"]["until"] == 1_802_185_200.0
     assert three["quote"]["mailboxes"] == {"count": 6, "months": 3}
     assert costs(six) == [("mailboxes", 6, 396)]
     assert six["quote"]["renewing"] == {"ends_at": A_MONTH_ON, "until": 1_809_874_800.0}
     assert (six["status"], six["quote"]["held_back"]) == ("pending", None)
-    # Pricing it asks the supplier nothing; the readiness look may read the accounts meanwhile.
     asked = {(r.method, r.path) for r in fake_instantly.requests}
     assert asked <= {("GET", "/api/v2/accounts")}
 
@@ -270,9 +247,6 @@ def test_paying_the_renewal_charges_the_months_and_moves_the_end_date_on(
 
 
 def card_ended(rpc: Rpc, card_id: str) -> Json:
-    """The card as its next approval.update leaving it no longer pending. A waiting quote is
-    shown again, still pending, when its Pay is held back for a new reason (it went stale as the
-    clock moved on), which can come first; those are passed over."""
     while True:
         event = rpc.event()
         card = event["payload"].get("card") if event["type"] == "approval.update" else None
@@ -281,13 +255,10 @@ def card_ended(rpc: Rpc, card_id: str) -> Json:
 
 
 def states(rpc: Rpc) -> set[str]:
-    """How the rep's Atlas mailboxes stand."""
     return {m["state"] for m in rpc.call("atlas_mailbox.list")["mailboxes"]}
 
 
 def campaigning(fake_openai: FakeOpenAI, rpc: Rpc, fake_blitz: FakeBlitz) -> tuple[str, str]:
-    """With their business address saved, the rep has Atlas find 3 people's emails and email them
-    from 4 Atlas mailboxes it buys for a month; the chat and the campaign, launched."""
     save_address(rpc)
     for n, person in enumerate(PEOPLE, 1):
         fake_blitz.email(str(person["linkedin"]), f"rep{n}@fintech{n}.com")
@@ -325,7 +296,6 @@ def test_at_their_end_unrenewed_the_campaigns_pause_saying_why_and_the_mailboxes
         " them. It paused “Heads of sales”, which sent from them. The replies Atlas already"
         " brought in stay in Atlas."
     )
-    # Nothing waits on the rep: it is said in the chat, never notified.
     assert told == []
     assert "instantly" not in (json.dumps(said) + json.dumps(withdrawn)).lower()
 
@@ -355,7 +325,6 @@ def test_ended_mailboxes_never_send_again_and_a_failed_end_is_tried_again_but_ne
     assert "buy Atlas mailboxes" in output_of(fake_openai, "call-quote")["error"]
 
 
-# A quote finding 3 people's emails and emailing them, naming no mailbox and buying none.
 SENDING_QUOTE: Json = {
     "who": "The 3 heads of sales you listed",
     "lines": [
@@ -449,7 +418,6 @@ def test_only_the_mailboxes_the_supplier_cancelled_end_and_the_rest_are_cancelle
     fake_openai: FakeOpenAI, rpc: Rpc, fake_instantly: FakeInstantly, clock: MovableClock
 ) -> None:
     bought(fake_openai, rpc)
-    # Instantly's cancel leaves one of them ordered the first time.
     fake_instantly.orders.keeps("sam@reachacme.com")
 
     moved_to(clock, A_MONTH_ON)
@@ -468,8 +436,6 @@ def test_only_the_mailboxes_the_supplier_cancelled_end_and_the_rest_are_cancelle
 def asked_to_renew(
     fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, renewing: Json, call_id: str = "renew"
 ) -> Json:
-    """The rep asks in their chat to renew their Atlas mailboxes, and the model asks for a renewal
-    quote (`renewing`, its arguments); what the call gave the model and the events of the run."""
     rpc.settle_review_turns()
     fake_openai.reply(ToolCall("ProposeMailboxRenewal", renewing, call_id=call_id))
     fake_openai.reply("Here's the quote to renew them.")
@@ -519,7 +485,7 @@ def test_a_dismissed_renewal_is_quoted_again_when_the_rep_asks_and_renews_them(
     assert again["quote"]["mailboxes"] == {"count": 6, "months": 3}
     assert costs(again) == [("mailboxes", 6, 180)]
     assert "Pay and renew" in asked["output"]["message"]
-    assert receipt["mailboxes_end_at"] == 1_802_185_200.0  # 2027-02-09 15:00 UTC
+    assert receipt["mailboxes_end_at"] == 1_802_185_200.0
     assert charges(rpc)[-1] == 180 * DOLLAR
 
 

@@ -25,14 +25,12 @@ export const CATEGORY: Record<ProductivityCategory, { word: string; dot: string;
   answer: { word: "Answer", dot: "bg-answer", tone: "text-answer" },
 };
 
-/** What the work behind a card says of its worth: its research, deal, estimate and category. */
 export type WorkWorth = Pick<
   ExecutionCard,
   "worth" | "estimate" | "category" | "financial" | "routine_id"
 >;
 
-/** The book a card of Atlas's work shows: its researched figure's, its deal's, else its category
- * beside Atlas's estimate, else Answer. */
+/** The researched figure's book, else the deal's, else the estimate's category, else Answer. */
 export function shownCategory(work: WorkWorth): ProductivityCategory {
   const money = moneyOf(work);
   if (money.financial && hasFigure(money.financial)) return money.financial.category ?? "answer";
@@ -41,10 +39,8 @@ export function shownCategory(work: WorkWorth): ProductivityCategory {
 }
 
 export interface CategoryOf {
-  /** A row's tag (N2): only a figure is shown; where the tag would say Answer,
-   * nothing. The open card keeps its Answer. */
+  /** A row's tag: only a figure shows; where the tag would say Answer, nothing. */
   figureOnly?: boolean;
-  /** The financial engine's researched figure for the work. */
   financial?: FinancialView | null;
   /** The open deal the work reaches, or the user's own figure. */
   worth?: Worth;
@@ -52,26 +48,19 @@ export interface CategoryOf {
   category?: ProductivityCategory;
 }
 
-/** A figure as the tag shows it. */
 interface Shown {
   book: Book;
   amount: string;
-  /** Whose figure it is when not Atlas's researched one or a deal's. */
   mark?: "Estimate" | "You said";
 }
 
-/** A card's tag for its top line: a label, never a key (how Atlas worked the figure out is the
- * engine's, not the user's: the user, 2026-10-26). */
 export function CategoryTag(of: CategoryOf): ReactNode {
   const shown = shownFigure(of);
   if (!shown) return of.figureOnly ? null : <AnswerTag />;
   const { book, amount, mark } = shown;
-  // On a row (R26): no fill, the dot and book word first and the figure last, right-aligned in
-  // tabular figures, so every row's figure ends on one edge and the eye can run down them.
   if (of.figureOnly)
     return (
       <span data-row-money="" className="inline-flex items-center gap-1.5 text-faint">
-        {/* The dot alone: the book's word is printed beside it, so it is said once. */}
         <span
           aria-hidden="true"
           className={cn("inline-block size-[7px] flex-none rounded-full", BOOK[book].dot)}
@@ -98,14 +87,11 @@ export function CategoryTag(of: CategoryOf): ReactNode {
   );
 }
 
-/** The worth a card's state pill says after its outcome: the figure its tag shows with its book
- * ("$14,000", "Grow"), else Answer. */
 export function pillWorth(of: CategoryOf): PillWorth {
   const shown = shownFigure(of);
   return shown ? { amount: shown.amount, word: BOOK[shown.book].word } : { word: "Answer" };
 }
 
-/** The worth a stuck card of Atlas's work says after Paused. */
 export function workPillWorth(work: WorkWorth): PillWorth {
   const money = moneyOf(work);
   return pillWorth({
@@ -116,8 +102,7 @@ export function workPillWorth(work: WorkWorth): PillWorth {
   });
 }
 
-/** Whether two tags print the same chip (R190, Q-R11): the same amount as drawn, book and mark,
- * or both an Answer. Decided on what is printed, never on ids. */
+/** Whether two tags print the same chip: the same amount, book and mark, or both Answer. */
 export function sameChip(a: CategoryOf, b: CategoryOf): boolean {
   const one = shownFigure(a);
   const other = shownFigure(b);
@@ -125,24 +110,19 @@ export function sameChip(a: CategoryOf, b: CategoryOf): boolean {
   return one.amount === other.amount && one.book === other.book && one.mark === other.mark;
 }
 
-/** The book of the figure a card's tag shows, which its main key's dot follows; null for an
- * Answer. */
+/** The book of the figure a card's tag shows; null for an Answer. */
 export const bookOf = (of: CategoryOf): Book | null => shownFigure(of)?.book ?? null;
 
-/** The book of the figure a card of Atlas's work shows (`WorkCategoryTag`). */
 export function workBookOf(work: WorkWorth | null | undefined): Book | null {
   const category = work ? shownCategory(work) : "answer";
   return category === "answer" ? null : category;
 }
 
-/** The tag of a card the work behind it makes; none with no work behind it, as a card in a chat
- * (a question asked there, a check there) carries none. */
 export function WorkCategoryTag({
   work,
   figureOnly = false,
 }: {
   work: WorkWorth | null | undefined;
-  /** A row's tag: a figure or nothing (N2). */
   figureOnly?: boolean;
 }): ReactNode {
   if (!work) return null;
@@ -158,8 +138,6 @@ export function WorkCategoryTag({
   );
 }
 
-/** A card with no figure: Answer, grey, a label and never a key; no dot, which only Grow and Save
- * wear. */
 function AnswerTag() {
   return (
     <span className="inline-block rounded-full bg-paper px-2 py-0.5 text-faint font-medium text-answer">
@@ -187,19 +165,15 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
 /** The figure a card's tag shows, as the value behind it: the researched one (its `assessment`
  * says how it was worked out), else the deal's, the user's own or Atlas's estimate (its `how` and
  * `source`); null for an Answer. What `FigureSource` reads under Details (R131). */
-export function shownValue(
-  of: CategoryOf,
-): { financial: FinancialView; book: Book } | { worth: Worth } | null {
+export function shownValue(of: CategoryOf): { financial: FinancialView } | { worth: Worth } | null {
   const { financial, worth, estimate, category } = of;
-  if (financial && hasFigure(financial))
-    return { financial, book: financial.category === "save" ? "save" : "grow" };
+  if (financial && hasFigure(financial)) return { financial };
   const value =
     worth ??
     (estimate && category && category !== "answer" ? worthFromEstimate(estimate, category) : null);
   return value ? { worth: value } : null;
 }
 
-/** The money a work card may show, for its tag and its figure's source. */
 export const workMoney = (work: WorkWorth): CategoryOf => {
   const money = moneyOf(work);
   return {
@@ -210,8 +184,6 @@ export const workMoney = (work: WorkWorth): CategoryOf => {
   };
 };
 
-/** The money a card of Atlas's work may show: none for a built-in brief, whatever stale research
- * or deal it once reached. */
 function moneyOf(work: WorkWorth) {
   const brief = !!work.routine_id?.startsWith("brief:");
   return {

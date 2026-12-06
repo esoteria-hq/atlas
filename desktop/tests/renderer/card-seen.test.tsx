@@ -1,6 +1,6 @@
 // Seen: Needs you and Home tell the engine which cards were on screen, a row or an open
 // card at least half in view for a second while the window has focus, each card once, gathered
-// into one `card.seen` (.scratch/proactivity-lessons/spec.md, The Cards log).
+// into one `card.seen`.
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -46,6 +46,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 const RENEWAL: ApprovalCard = {
   ...EMAIL,
@@ -62,7 +64,6 @@ const RENEWAL: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-/** Each element the window watches, with the callback that tells it what is in view. */
 const watched = new Map<Element, IntersectionObserverCallback>();
 let focused = true;
 
@@ -88,7 +89,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** `share` of the element shows in an 800 px page; 0 takes it out of view. */
 async function inView(element: Element, share: number) {
   const callback = watched.get(element);
   expect(callback, "the element is watched").toBeDefined();

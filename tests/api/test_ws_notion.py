@@ -1,4 +1,4 @@
-"""Notion connects through public OAuth and is used only when the rep asks."""
+"""Notion connects through public OAuth and is used only when the user asks."""
 
 import base64
 import json
@@ -31,7 +31,6 @@ class Notion:
         self.refuse_refresh = False
         self.busy = False
         self.failure: int | None = None
-        # Whether a page's own read answers with its title.
         self.titled = True
 
     def answer(self, request: httpx.Request) -> httpx.Response:

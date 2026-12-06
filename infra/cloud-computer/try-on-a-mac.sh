@@ -189,14 +189,8 @@ finish() {
 # Replace the example below. Set TOTAL_STAGES to match the stages you write.
 # ──────────────────────────────────────────────────────────────────────────
 #
-# Tries a Self-hosted Atlas's cloud computer in Docker on a real Mac (ESO-589), the way a user
-# meets it: the real app and engine (a verify-atlas run, the live model), `atlas cloud-computer
-# docker`, then browsing, the Screen, the terminal, files and a restart. Run it from the root of an
-# Atlas checkout on main:
-#
-#   infra/cloud-computer/try-on-a-mac.sh
-#
-# It writes what it saw to .verify/try-on-a-mac-<time>.txt; paste that file back to the developer.
+# Tries a Self-hosted Atlas's cloud computer in Docker on a real Mac, the way a user meets it.
+# Run it from the root of an Atlas checkout on main; paste .verify/try-on-a-mac-<time>.txt back.
 
 cd "$(dirname "$0")/../.."
 V=(node .claude/skills/verify-atlas/atlas-verify.mjs)
@@ -212,8 +206,6 @@ record() { printf '%s\n' "$1" >>"$REPORT"; say "$1"; }
 fail() { record "FAILED: $1"; warn "$1"; warn "What happened so far is in $REPORT"; exit 1; }
 seconds_since() { echo $(($(date +%s) - $1)); }
 
-# Saves the open chat's text as the shot $1 and prints how many messages it holds, the user's and
-# Atlas's.
 messages() {
   "${V[@]}" snapshot "try-on-a-mac/$1" >/dev/null 2>&1 || true
   local count
@@ -221,16 +213,11 @@ messages() {
   echo "${count:-0}"
 }
 
-# Whether the shot $1 shows Atlas's answer to a question asked when the chat held $2 messages, and
-# Atlas done with it: the Stop key stands in for Send until the turn ends. A reply's own keys can't
-# tell, since they hide while the Screen shows.
 answered() {
   [ "$(messages "$1")" -ge $(($2 + 2)) ] \
     && ! grep -qE 'button "(Stop|Stopping)"' ".verify/$RUN/evidence/try-on-a-mac/$1.aria.txt"
 }
 
-# ask "words" "shot name": sends the words in the open chat and waits up to six minutes for the
-# reply, then saves its screenshot and the page's text.
 ask_atlas() {
   local before
   before=$(messages "$2-before")
@@ -251,12 +238,9 @@ new_chat() {
   "${V[@]}" wait textbox "Message Atlas" --timeout 60000 >/dev/null
 }
 
-# Each line as it comes, set in like say's: no buffer holds it back, whatever stdout is.
 indent() { while IFS= read -r line; do printf '  %s\n' "$line"; done; }
 
-# Runs atlas cloud-computer docker for the run's profile: its lines on screen and in the report, and
-# a line every 30 seconds while it works, since the first setup is quiet for minutes. A script's
-# background job ignores Ctrl-C, so the ticker stops itself once the script is gone.
+# A script's background job ignores Ctrl-C, so the ticker stops itself once the script is gone.
 connect() {
   local started ticker
   started=$(date +%s)

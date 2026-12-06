@@ -64,7 +64,6 @@ def test_free_time_keeps_to_the_working_hours_outlook_gives_in_their_zone(
         {"start": "2026-10-09T10:00:00", "end": "2026-10-10T13:00:00", "duration_minutes": 60},
     )
 
-    # Friday 8:00 to 17:00 Pacific; Saturday isn't a working day.
     assert result["free"] == [
         {"start": "2026-10-09T11:00:00-04:00", "end": "2026-10-09T20:00:00-04:00"}
     ]

@@ -14,7 +14,6 @@ def git(root: Path, *args: str) -> None:
 
 
 def clone(tmp_path: Path, hooks_on: bool = True) -> Path:
-    """A clone that carries the pre-push hook, switched on or not."""
     git(tmp_path, "init", "-q", "-b", "main")
     hook = tmp_path / ".githooks/pre-push"
     hook.parent.mkdir()
@@ -75,8 +74,7 @@ def test_a_push_that_keeps_the_checks_goes_ahead(tmp_path: Path, command: str) -
 def test_a_clone_whose_hooks_path_is_its_own_folder_written_whole_still_pushes(
     tmp_path: Path,
 ) -> None:
-    # Claude Code writes the relative `.githooks` out as a full path whenever it makes a worktree
-    # (seen 2026-11-17); the full path to this clone's own `.githooks` runs the same hook.
+    # Claude Code writes the relative `.githooks` out as a full path when it makes a worktree.
     root = clone(tmp_path)
     whole = str((root / ".githooks").resolve())
     git(root, "config", "core.hooksPath", whole)
@@ -111,7 +109,6 @@ def test_a_push_from_a_clone_whose_hooks_are_off_is_refused_with_the_fix(tmp_pat
     ],
 )
 def test_a_stash_push_is_not_a_push(tmp_path: Path, command: str) -> None:
-    # Agents set work aside with `git stash push -u -m <tag>`: no remote, no hook.
     assert run(command, clone(tmp_path, hooks_on=False)).returncode == 0
 
 

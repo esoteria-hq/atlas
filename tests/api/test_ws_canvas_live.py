@@ -1,6 +1,5 @@
 """Live Canvases: a Canvas declares its sources, reads its connectors with the user's own
-connections when it opens and on Refresh, at most every 2 s, and a share shows the kept values
-(.scratch/live-pages/issues/01)."""
+connections when it opens and on Refresh, at most every 2 s, and a share shows the kept values."""
 
 import json
 import shutil
@@ -50,8 +49,6 @@ _LIVE = {
 
 @pytest.fixture
 def crm() -> Iterator[list[JsonObject]]:
-    """A connector's read tool, a read on its Connectors page, answering each call with the next
-    number of open deals."""
     asked: list[JsonObject] = []
 
     def deals(args: JsonObject, _context: ToolContext) -> str:
@@ -136,15 +133,12 @@ def test_a_source_that_fails_keeps_its_last_value_and_says_why(
                 {"one": {"kind": "connector", "tool": tool, "arguments": {}, "snapshot": 0}},
                 "only reads",
             )
-            # A send, a draft (a read on its Connectors page), a memory save, a file kept each
-            # call, and a read that spends credits each time the Canvas would open.
             for tool in (
                 "email_send",
                 "email_save_draft",
                 "memory_you_said",
                 "figma_export",
                 "linkedin_profile",
-                # Paid research reads whose descriptions never said "credits".
                 "reddit_read",
                 "x_official_search",
             )
@@ -197,7 +191,6 @@ def test_a_shared_or_website_page_carries_the_kept_values_and_reads_nothing(
 
 
 def test_a_tool_reviewed_as_it_runs_never_feeds_a_canvas(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`sign_in_code` is a read on its Connectors page, yet it types a code and presses Enter."""
     from atlas.tools import canvas_sources
 
     def configured(_tool: str) -> bool:
@@ -211,7 +204,7 @@ def test_a_tool_reviewed_as_it_runs_never_feeds_a_canvas(monkeypatch: pytest.Mon
 def test_a_source_typed_by_an_interface_compiles(
     fake_openai: FakeOpenAI, rpc: Rpc, crm: list[JsonObject]
 ) -> None:
-    """The canvas skill shows `useSource<Deals>`; an `interface Deals` type-checks like a `type`."""
+    """An `interface Deals` type-checks like a `type`."""
     module = live_module(_LIVE).replace(
         "export default function Pipeline() {\n"
         '  const deals = useSource<{ open: number }>("deals");',

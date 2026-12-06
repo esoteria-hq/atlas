@@ -1,7 +1,5 @@
-// Atlas's questions in a chat answered by voice (spec "Atlas's questions in a chat"): said over
-// Atlas's window, one of a waiting question's options picks it, and any other words are the rep's
-// own answer. Either way the answer waits out one 5-second Undo ("Telling Atlas “Current”") and
-// then goes as a typed one does. A waiting question comes before the open chat.
+// Atlas's questions in a chat answered by voice: an option picks it, any other words are the user's
+// answer.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PromptSubmitParams, TaskView } from "../../src/contract/generated";
@@ -9,7 +7,6 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
-/** Five seconds and a little: a spoken answer's Undo running out. */
 const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
@@ -18,7 +15,6 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
-/** Every message the window sent the engine, as sent. */
 const submitted = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "prompt.submit" ? [request.params as PromptSubmitParams] : [],
@@ -50,7 +46,6 @@ function waiting(
   engine.tasks.set(id, task);
 }
 
-/** The Acme chat, its own task waiting on the rep's answer to one question. */
 async function oneQuestion(engine = new FakeEngine()) {
   waiting(engine, "t1", "acme", null);
   engine.handlers["task.questions"] = (_params, { answer }) =>
@@ -61,6 +56,7 @@ async function oneQuestion(engine = new FakeEngine()) {
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -98,8 +94,6 @@ async function oneQuestion(engine = new FakeEngine()) {
 
 it("a said option waits out one Undo, then answers as the rep's next message, as a press does", async () => {
   const { engine, say, asks } = await oneQuestion();
-  // Lit, the card prints its options as the words to say beside the voice key (FIX-SPEC-R5 R6,
-  // backlog 5); they are heard as before.
   expect(asks.querySelector("[data-card-say]")).toHaveTextContent(/and say.*“Current”/);
 
   expect(await say("current")).toMatchObject({ kind: "acted", notice: "Telling Atlas “Current”." });
@@ -113,7 +107,6 @@ it("a said option waits out one Undo, then answers as the rep's next message, as
       { task_id: "t1", question_id: "q1", text: "Current", by: "spoken" },
     ]),
   );
-  // The user's message is the answer, and the question stays as its settled line.
   await waitFor(() =>
     expect(
       within(sessionLog())
@@ -168,11 +161,11 @@ it("a subagent's question said is answered through its task, said back, and then
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
   const replies: unknown[] = [];
-  // Taken, while the task is read as still waiting: the answer stays said back in its place.
   engine.handlers["task.answer"] = (params, { answer }) => {
     replies.push(params);
     answer({ accepted: true });
@@ -220,11 +213,13 @@ it("several questions: a said option sets that question's choice as a click does
           question: "Which region?",
           options: ["India", "Europe", "Not sure"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
         {
           question: "Which segment?",
           options: ["Enterprise", "Startup", "Not sure"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -235,7 +230,6 @@ it("several questions: a said option sets that question's choice as a click does
   await within(asks).findByText("Which region?");
 
   expect(await say("europe")).toMatchObject({ kind: "acted", notice: "Choosing “Europe”." });
-  // As a pick does, it moves on to the next question.
   expect(within(asks).getByText("2 of 2")).toBeInTheDocument();
   expect(await say("startup")).toMatchObject({ kind: "acted", notice: "Choosing “Startup”." });
 
@@ -267,11 +261,13 @@ it.each(["done", "answer", "send"])(
             question: "Which region?",
             options: ["India", "Europe"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
           {
             question: "Which segment?",
             options: ["Enterprise", "Startup"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });
@@ -280,14 +276,11 @@ it.each(["done", "answer", "send"])(
     await openFromRail("Acme");
     const asks = await screen.findByRole("region", { name: "Which region?" });
     await within(asks).findByText("Which region?");
-    // No line names the words: each question's options, and the send key's once each has one, are
-    // heard all the same.
     expect(within(asks).queryByText("and say")).toBeNull();
     await say("europe");
     await say("startup");
     expect(within(asks).queryByText("and say")).toBeNull();
 
-    // The key says Done; "answer" and "send", what it said before, still send them.
     expect(await say(word)).toMatchObject({ kind: "acted", notice: "Telling Atlas your answers." });
     expect(
       engine.requests
@@ -336,6 +329,7 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   engine.handlers["task.questions"] = (_params, { answer }) =>
     answer({
@@ -345,6 +339,7 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
           question: "Reconnect Maya’s account",
           options: ["I've fixed the access", "Stop this execution"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -357,7 +352,6 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
   await railTo(user, /^Needs you/);
   const card = await screen.findByRole("region", { name: "Reconnect Maya’s account" });
   await within(card).findByRole("button", { name: "Stop this execution" });
-  // Lit on arrival at Needs you (N6), it prints its option as the word to say (R6, backlog 5).
   expect(card.closest("[data-card]")?.querySelector("[data-card-say]")).toHaveTextContent(
     /and say.*“Stop this execution”/,
   );

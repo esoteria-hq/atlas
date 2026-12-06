@@ -1,7 +1,4 @@
-"""One reply card per thread, decided for all of a step's cards before any is withdrawn: a step
-whose replies meet the user's own changed reply on one thread and an older Atlas reply on another
-keeps the user's, withdraws only its own newer reply there, replaces the older one on the other
-thread, and tells the model exactly that."""
+"""One reply card per thread, decided for all of a step's cards before any is withdrawn."""
 
 import json
 import sqlite3
@@ -20,9 +17,6 @@ _GMAIL = "google-1"
 
 
 class _Desk:
-    """The desk as one_reply uses it: withdrawing a card, saying why, telling clients of a card
-    that changed, and the cards open in the user's editors."""
-
     def __init__(self, database: sqlite3.Connection) -> None:
         self.database = database
         self.editing = EditingHolds(lambda: 10.0)

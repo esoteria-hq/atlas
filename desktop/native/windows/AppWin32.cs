@@ -40,6 +40,7 @@ internal static class AppWin32
     public const uint EM_REPLACESEL = 0x00C2;
     public const uint EM_GETSEL = 0x00B0;
     public const uint EM_SETSEL = 0x00B1;
+    public const uint SMTO_NORMAL = 0x0000;
     public const uint SMTO_ABORTIFHUNG = 0x0002;
     public const uint CWP_SKIPINVISIBLE = 0x0001;
     public const uint CWP_SKIPTRANSPARENT = 0x0004;
@@ -175,10 +176,18 @@ internal static class AppWin32
     [DllImport("kernel32.dll")]
     public static extern int GetProcessId(IntPtr process);
 
+    /// Its start and, once it has exited, its exit, as file times.
+    [DllImport("kernel32.dll")]
+    public static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+
+    public const uint WAIT_OBJECT_0 = 0;
+
+    [DllImport("kernel32.dll")]
+    public static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetApplicationUserModelId(IntPtr hProcess, ref uint applicationUserModelIdLength, StringBuilder? applicationUserModelId);
 
-    /// The window's class name ("Edit", "ApplicationFrameWindow").
     public static string ClassOf(IntPtr window)
     {
         var name = new StringBuilder(256);

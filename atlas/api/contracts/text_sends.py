@@ -1,6 +1,6 @@
 """Settings › Auto-review › Texts: which texts from the user's Mac go with no card. The allowed
 recipients (each added by Always allow on a text card, each removable) and Send texts without
-asking, off by default. Auto Review still checks each text that goes with no card."""
+asking, off by default."""
 
 from pydantic import BaseModel, ConfigDict, Field
 

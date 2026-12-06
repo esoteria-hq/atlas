@@ -1,6 +1,4 @@
-// The speech count on this computer (FIX-SPEC-QUEUE Q2, Q-R1, Q-R2, Q-R14): numbers only, by
-// day, in a file the user reads with `cat`. The day function and the path are passed in, so no
-// test depends on this Mac's zone or home folder.
+// The speech count on this computer.
 import * as fs from "node:fs";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +23,6 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 const DAY_MS = 86_400_000;
-/** Day n counts back from 2026-11-12 (day 1). */
 const dayAt = (n: number) => Date.UTC(2026, 10, 12, 12) - (n - 1) * DAY_MS;
 const utcDay = (atMs: number) => new Date(atMs).toISOString().slice(0, 10);
 const TODAY = dayAt(1);
@@ -208,8 +205,6 @@ describe("the speech count", () => {
   });
 });
 
-// Code review of PR #312: the counts are written at most once a second, on a timer that never
-// holds the app open, so a press made in the second before Atlas quit was never written.
 describe("this computer's own counter", () => {
   it("writes what it holds at once when the app quits", () => {
     const home = mkdtempSync(join(tmpdir(), "speech-home-"));

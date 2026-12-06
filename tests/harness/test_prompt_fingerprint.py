@@ -1,6 +1,4 @@
-"""The main instructions' version is a fingerprint of what builds a frozen prompt: a change to any
-of its words or code changes it, layout and comments don't, every module the builders take words
-or code from is fingerprinted, and the same engine always gives the same one."""
+"""The main instructions' version is a fingerprint of what builds a frozen prompt."""
 
 import ast
 import importlib.util
@@ -16,19 +14,12 @@ from atlas.harness.prompt_fingerprint import SOURCES, declarations, digest, fing
 
 @pytest.fixture(autouse=True)
 def _fingerprinted_now() -> None:
-    # The version is worked out once a process; a test run before these that registered a
-    # tool for a while (tests/api/test_ws_canvas_live.py) may have worked it out then.
     fingerprint.cache_clear()
 
 
-# The modules a source imports from that only hand the builders state, never words or rules of
-# their own: what is true when a prompt is frozen reaches it as it is then, and memory, the
-# Rolodex, the profile's connections and config.yaml change without any new engine.
 STATE_ONLY: dict[str, str] = {
     "atlas.config": "config.yaml's settings and the key file",
-    # Its switches are part of the prompt version itself (`prompt.prompt_version`).
     "atlas.config_coding_agents": "config.yaml's switches for the user's own coding agents",
-    # The slim prompt is part of the prompt version itself (`prompt.prompt_version`).
     "atlas.model_providers": "which prompt the user's chat reads on their own model's provider",
     "atlas.paths": "where the profile's files are",
     "atlas.browsing_place": "where config.yaml says Atlas browses",
@@ -40,11 +31,8 @@ STATE_ONLY: dict[str, str] = {
     "atlas.time_zones": "the time zone database",
     "atlas.browser_state": "which browser tools the profile has",
     "atlas.tool_names": "the tools' old names, which a rebuild re-pins on its own",
-    # How a rebuild re-pins a kind's tools (`kind_tools`) is the registry's too: a change to it
-    # alone takes effect at the next rebuild another change brings.
     "atlas.tools.registry": "the tool declarations, fingerprinted as declared",
     "atlas.tools.declarations": "the tool declarations, fingerprinted as declared",
-    # `on_the_line` takes a card's quiet off a run's tools there, never stored.
     "atlas.tools.added_fields": "what each run is offered beyond the declared parameters",
     "atlas.tools.tool_context": "what a tool call is handed",
     "atlas.tools.research_and_lookups": "the research sources and lookups the profile is offered",
@@ -66,7 +54,6 @@ def _text(name: str) -> str:
 
 
 def _words_changed(text: str) -> str:
-    """The module with its first string outside a docstring or an f-string said differently."""
     tree = ast.parse(text)
     skipped = {
         id(node.body[0].value)
@@ -100,7 +87,6 @@ def test_the_version_is_the_fingerprint_of_the_sources_and_the_tools() -> None:
 @pytest.mark.parametrize("name", SOURCES)
 def test_changing_any_words_a_source_says_changes_the_version(name: str) -> None:
     sources = _sources()
-    # Written out again from its syntax, the module is the same to the fingerprint.
     again = {**sources, name: ast.unparse(ast.parse(sources[name]))}
     assert digest(again, declarations()) == fingerprint()
 
@@ -152,7 +138,6 @@ def test_a_fresh_engine_gives_the_same_version() -> None:
 
 
 def _origin(module: str, name: str) -> str:
-    """The module that defines `name` as `module` offers it, following re-exports."""
     if importlib.util.find_spec(f"{module}.{name}") if _is_package(module) else None:
         return f"{module}.{name}"
     tree = ast.parse(_text(module))
@@ -170,8 +155,6 @@ def _is_package(module: str) -> bool:
 
 
 def _absolute(node: ast.ImportFrom, inside: str) -> str | None:
-    """The module `node` imports from, as an absolute name: a relative import (`from .titles
-    import named`) resolved against `inside`'s package."""
     if node.level == 0:
         return node.module
     package = inside if _is_package(inside) else inside.rpartition(".")[0]
@@ -179,8 +162,6 @@ def _absolute(node: ast.ImportFrom, inside: str) -> str | None:
 
 
 def _taken_from(source: str) -> set[str]:
-    """Every module of Atlas's that `source` takes a name from, anywhere in it, relative imports
-    included."""
     taken: set[str] = set()
     for node in ast.walk(ast.parse(_text(source))):
         if isinstance(node, ast.ImportFrom) and (module := _absolute(node, source)):

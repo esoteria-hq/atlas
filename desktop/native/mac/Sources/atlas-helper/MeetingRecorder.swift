@@ -11,8 +11,7 @@ final class MeetingRecorder: NSObject, @unchecked Sendable {
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
     private let outputFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 2, interleaved: true)!
-    /// At 96 kbps the codec's noise leaves room to cancel speaker bleed from the mic; a lower rate
-    /// the encoder takes still records the meeting.
+    // At 96 kbps the codec's noise leaves room to cancel speaker bleed from the mic.
     private let preferredBitRate = 96_000
     private var bitRate = 0
     private var offeredBitRates: [Int] = []
@@ -54,7 +53,7 @@ final class MeetingRecorder: NSObject, @unchecked Sendable {
     private var sessionStarted = false
     private var stopRequested = false
     private var finishing = false
-    private var micFrameArrived = false // set true once any `.microphone` buffer is delivered
+    private var micFrameArrived = false
     private var timer: DispatchSourceTimer?
     private var signalSources: [DispatchSourceSignal] = []
     private var parentWatch: DispatchSourceProcess?
@@ -238,7 +237,7 @@ final class MeetingRecorder: NSObject, @unchecked Sendable {
         }
         var failure: String?
         graphQueue.sync {
-            guard !self.graphStopped else { return } // stopped before it began
+            guard !self.graphStopped else { return }
             failure = self.buildGraph()
             if failure == nil { self.watchDevices() }
         }
@@ -434,9 +433,6 @@ final class MeetingRecorder: NSObject, @unchecked Sendable {
             tapID = AudioObjectID(kAudioObjectUnknown)
         }
     }
-    /// The rates to try, best first: the highest the AAC encoder reports it takes at or below
-    /// `preferredBitRate` (else its highest), then 64 and 48 kbps below that in case the writer
-    /// still refuses it.
     private func encoderBitRates() -> [Int] {
         let aacSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
@@ -452,8 +448,6 @@ final class MeetingRecorder: NSObject, @unchecked Sendable {
             ?? offeredBitRates.max() ?? 48_000
         return [first] + [64_000, 48_000].filter { $0 < first }
     }
-    /// Opens the writer at the first of `untriedBitRates` it takes, noting why each one before it
-    /// was refused.
     private func setupWriter() throws {
         let url = URL(fileURLWithPath: outputPath)
         try? FileManager.default.removeItem(at: url)

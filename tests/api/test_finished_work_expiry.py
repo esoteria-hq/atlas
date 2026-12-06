@@ -1,10 +1,9 @@
-"""Atlas's own finished work expiring in the engine: an expired session goes as the user's Delete
-takes a chat, with its messages, tasks, steps, runs and Trace, while what outlives it (a memory
-line's origin, What Atlas did's Rolodex rows) still reads as before."""
+"""Atlas's own finished work expiring in the engine."""
 
 import sqlite3
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -58,7 +57,6 @@ def _work(
     toolset: str = "wake_up",
     words: str = "Acme's renewal moved to Friday",
 ) -> tuple[str, str, str]:
-    """A session whose task ran once, traced, and ended `ended_days_ago`: (session, task, run)."""
     at = NOW - ended_days_ago * DAY
     session_id = uuid.uuid4().hex
     create_session(database, session_id, source=source, model="gpt-6-luna", now=at)
@@ -149,10 +147,8 @@ async def test_expired_work_goes_with_its_messages_tasks_steps_runs_and_trace(
     assert _count(database, "SELECT count(*) FROM trace_texts WHERE text LIKE '%Priya%'") == 0
     assert _count(database, "SELECT count(*) FROM trace_outbox WHERE run_id = ?", old_run) == 0
     assert _count(database, "SELECT count(*) FROM trace_copies WHERE trace_id = ?", old_run) == 0
-    # Its copy in Langfuse goes too, as a deleted chat's does.
     assert _count(database, "SELECT count(*) FROM trace_outbox WHERE what = 'delete'") == 1
 
-    # The user's chat, however old, keeps its Trace, the text they shared among it.
     assert _count(database, "SELECT count(*) FROM sessions WHERE id = ?", chat) == 1
     call = traces.calls(database, chat_run)[0]
     assert traces.sent(database, call.id)["instructions"] == SHARED
@@ -212,8 +208,6 @@ async def test_what_atlas_did_keeps_the_rolodex_readings_of_expired_work(
 async def test_what_the_first_fill_spent_in_all_outlives_its_readings_tasks(
     engine: tuple[sqlite3.Connection, Agent, LiveSessions],
 ) -> None:
-    """`first_fill_usd` is what the first fill may spend in all: its readings' tasks going after
-    30 days never gives it back."""
     database = engine[0]
     for spent in (1.5, 2.25):
         _, task_id, _ = _work(database, ended_days_ago=45, source="job", toolset="rolodex_reading")
@@ -252,15 +246,18 @@ async def test_what_atlas_did_keeps_a_routines_quiet_runs_that_expired(
 
     assert await _expire(engine) == 1
 
-    assert trail.routine_runs(database) == before
+    # An expired run's session goes with it, and so the work area it read through it; the rest of
+    # what the record says stays.
+    after = trail.routine_runs(database)
+    assert [replace(e, session_id=None) for e in after] == [
+        replace(e, session_id=None) for e in before
+    ]
     assert len(routines.runs(database, routine_id)) == HISTORY_RUNS
 
 
 async def test_a_routines_expired_quiet_run_goes_with_its_cards_progress(
     engine: tuple[sqlite3.Connection, Agent, LiveSessions],
 ) -> None:
-    """A routine run keeps its progress beside its card (`routine_progress`); the run expiring
-    takes both, where the database once refused the delete and every later pass failed on it."""
     database = engine[0]
     routine_id = uuid.uuid4().hex
     database.execute(
@@ -321,8 +318,6 @@ async def test_work_the_database_refuses_to_let_go_is_skipped_and_the_rest_goes(
 async def test_work_the_database_refused_stays_out_of_the_next_passes_way(
     engine: tuple[sqlite3.Connection, Agent, LiveSessions],
 ) -> None:
-    """The oldest work comes first, so work refused once would fill every later pass ahead of
-    the rest; the loop's passes leave it out."""
     database, agent, sessions = engine
     stuck, stuck_task, _ = _work(database, ended_days_ago=50)
     other, _, _ = _work(database, ended_days_ago=45)

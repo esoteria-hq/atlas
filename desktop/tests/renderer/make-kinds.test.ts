@@ -1,5 +1,4 @@
-// Make's kinds and the ask a piece starts with (FIX-SPEC-R6 S11, and S24's make kinds the desktop
-// does not know).
+// Make's kinds and the ask a piece starts with.
 import { describe, expect, it } from "vitest";
 import {
   ANY,
@@ -42,7 +41,7 @@ describe("the kind menu", () => {
   });
 });
 
-describe("the Tool kind (FIX-SPEC-CODING-1 C1-R1; RULINGS-V1-V2 N-5)", () => {
+describe("the Tool kind", () => {
   it("is listed after Canvas and before the coming kinds, only where its skill is offered", () => {
     expect(words(kindsFor(null, true, true))).toEqual([
       "Anything",

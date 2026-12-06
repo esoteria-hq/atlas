@@ -1,5 +1,5 @@
-// The accessibility floor (FIX-SPEC-R5 R28, REDESIGN-R5 13): an open document's own headings sit
-// under the page's one h1; a message's keys are one toolbar, one Tab stop, walked by the arrows.
+// The accessibility floor: a document's headings sit under the page's one h1; a message's keys are
+// one toolbar.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
@@ -53,7 +53,6 @@ it("makes a message's keys one Tab stop the arrows walk", async () => {
   expect(screen.getByRole("button", { name: "Edit message" })).toHaveFocus();
   await user.tab();
   expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
-  // Back in, on the key last used.
   await user.tab({ shift: true });
   expect(screen.getByRole("button", { name: "Edit message" })).toHaveFocus();
 });

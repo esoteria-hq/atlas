@@ -17,7 +17,6 @@ NOW = datetime(2026, 10, 10, 9, 0, tzinfo=UTC)
 
 
 def _look(at: datetime) -> None:
-    """One look of the worker, its Traces' copy after it (no Langfuse: nothing is sent)."""
     with closing(connect()) as database:
         worker = Worker(
             database, Providers(), MovableClock(at), kinds={}, after_look=[trace_copy.copier()]
@@ -51,8 +50,6 @@ def test_a_beat_with_no_session_goes_after_90_days_and_one_with_a_session_stays(
 
 
 def test_a_beat_naming_a_session_that_is_gone_goes_after_90_days_as_one_with_none() -> None:
-    # An error logged while a just-deleted chat was still on screen, or held through an outage
-    # and delivered after its chat was deleted: it can join no run, so it is kept as session-less.
     with closing(connect()) as database:
         create_session(database, "s-kept", source="chat", model="m", now=1.0)
         old = (NOW - timedelta(days=91)).timestamp()

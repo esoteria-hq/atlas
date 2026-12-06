@@ -71,7 +71,6 @@ class RecordingProcessor:
         if not record:
             return
         if not meetings.set_recording(self.database, recording_id, "transcribing"):
-            # Transcribed already, or moved on meanwhile: nothing to transcribe.
             return
         try:
             heard = await self.transcriber.transcribe(
@@ -106,8 +105,6 @@ class RecordingProcessor:
             )
 
     async def _words_of(self, meeting_id: str) -> tuple[str, ...]:
-        """The names said in the meeting (`vocabulary.meeting_words`); none when they can't be
-        read, so the recording is still heard."""
         try:
             meeting = meetings.meeting(self.database, meeting_id) or {}
             return await asyncio.to_thread(meeting_words, meeting)

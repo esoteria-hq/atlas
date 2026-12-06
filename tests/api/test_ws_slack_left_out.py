@@ -1,6 +1,4 @@
-"""Someone Left out on their Rolodex page gets no Slack DM from Atlas: a DM or group DM to them is
-refused before any card, found by the address Slack gives them or by their Slack handle; a post in
-a channel they are in is no message to them."""
+"""Someone Left out on their Rolodex page gets no Slack DM from Atlas."""
 
 from typing import Any
 

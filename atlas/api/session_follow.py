@@ -1,7 +1,5 @@
 """Following a session's events over /ws: session.create, session.resume and, after a reconnect,
-session.events.since. Each session numbers its events in its own epoch, which outlives an engine
-restart (`atlas.store.event_numbers`). A chat's client hears its turn state afresh after each
-resume and catch-up answer (`turn.state`)."""
+session.events.since."""
 
 from __future__ import annotations
 
@@ -40,11 +38,13 @@ async def _session_create(
     connection: RpcConnection, params: SessionCreateParams
 ) -> SessionCreateResult:
     """A new session; under a request key, the chat that key names, the same each time it comes
-    (`request_keys.NAMED_BY_THEIR_KEY`): live, stored, or made again after a restart."""
+    (`request_keys.NAMED_BY_THEIR_KEY`): live, stored, or made again after a restart. The area
+    and starter it was started from are kept with it once its first message stores it."""
     if params.request_key is None:
         session = connection.sessions.create()
     else:
         session = connection.sessions.open(request_keys.chat_named_by(params.request_key))
+    session.area, session.starter = params.area, params.starter
     connection.attach(session)
     return SessionCreateResult(session_id=session.id, epoch=session.epoch)
 
@@ -60,7 +60,6 @@ async def _session_resume(
         and not task.stop_requested
         and not task.superseded
         and (
-            # Held by Forget everything, nothing runs until it ends: its job says so instead.
             (task.status == "ready" and not run_admission.held(task))
             or (task.status == "waiting" and task.wait_reason in waits.RESUMING)
         )
@@ -80,9 +79,6 @@ async def _session_resume(
 
 
 def _as_comeback(connection: RpcConnection, task: tasks.Task, inflight: InflightRun) -> InflightRun:
-    """The run going, said to be a Comeback's when `task` is one, with its item's next check as
-    the history says it: only once its reply shows the user something, else under the Comeback
-    before it, so a window reading both says it once."""
     database, now = connection.database, connection.accounts.clock().timestamp()
     grouped = chat_grouping(database, task.session_id, now=now)
     came = history_comebacks(database, task.session_id, grouped, now=now).get(task.message_id)
@@ -98,7 +94,6 @@ async def _session_events_since(
     connection: RpcConnection, params: SessionEventsSinceParams
 ) -> SessionEventsSinceResult:
     session = observable_session(connection, params.session_id)
-    # Attached in the same step the missed events are read, so the live ones follow them.
     connection.attach(session)
     events = session.events_since(params.last_seen) if params.epoch == session.epoch else None
     _turn_after_answer(session)
@@ -111,9 +106,6 @@ async def _session_events_since(
 
 
 def _turn_after_answer(session: LiveSession) -> None:
-    """The chat's turn state, afresh, once the answer is out: after a catch-up's missed events, so
-    it is the newest the client has. The handler's answer is queued when it returns; this runs on
-    the loop's next turn."""
     asyncio.get_running_loop().call_soon(lambda: session.tell_turn(fresh=True))
 
 

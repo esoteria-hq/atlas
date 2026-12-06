@@ -27,7 +27,6 @@ export const mac = (app: string, bundleId: string | null, title: string): Helper
   truncated: false,
 });
 
-/** A helper whose front window is `front`, and whose Accessibility switch is `accessible`. */
 export class FakeHelper {
   requests: HelperRequest[] = [];
   accessible = true;

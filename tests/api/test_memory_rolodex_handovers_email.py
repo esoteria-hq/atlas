@@ -1,7 +1,4 @@
-"""A lasting fact the user wrote in their own email reaches memory (.scratch/atlas-memory/spec.md,
-The Rolodex and Memory upkeep): the reading writes it as a "you said" line and the next upkeep moves
-it into memory's facts within two hours, naming that email as its source; a chat correction made
-later the same day still wins, and the upkeep is shown the archived line the email is about."""
+"""A lasting fact the user wrote in their own email reaches memory."""
 
 import json
 import time
@@ -64,7 +61,6 @@ def test_a_lasting_fact_in_the_users_own_email_reaches_memory_facts_within_two_h
         "t-pricing-2",
         "our pricing is now $50 a seat",
     )
-    # The reading never writes the files themselves.
     assert lines_on_disk(isolated_home, "MEMORY.md") == []
 
     the_upkeep_moves_pricing_in(fake_openai, clock, isolated_home, handed["id"])
@@ -79,7 +75,6 @@ def test_a_lasting_fact_in_the_users_own_email_reaches_memory_facts_within_two_h
     assert [
         (each["id"], each["where"], each["words"]) for each in sent["from_the_users_own_messages"]
     ] == [(handed["id"], "email", "our pricing is now $50 a seat")]
-    # Moved in once: the next hour has nothing new and makes no call.
     clock.now = at(13, 30)
     until(lambda: checked_at() == at(13, 30).timestamp(), "the next check")
     time.sleep(0.5)
@@ -96,9 +91,6 @@ def test_a_line_moved_in_from_the_users_email_names_that_email_as_its_source(
     clock: MovableClock,
     isolated_home: Path,
 ) -> None:
-    """What Atlas knows shows where the line came from: the user's email, whom it went to and
-    its subject, in Facts and in Recently learned, and What Atlas did names it too; never no
-    source, nor a conversation."""
     mail_connected(rpc, browser, fake_google)
     priya_and_the_users_reply(fake_google, PRICING)
     read_by_the_hourly_reading(
@@ -115,6 +107,7 @@ def test_a_line_moved_in_from_the_users_email_names_that_email_as_its_source(
         "title": "Re: Pricing",
         "to": "Priya Shah",
         "channel": None,
+        "computer": None,
     }
     [fact] = files["business"]["lines"]
     assert (fact["text"], fact["source"]) == ("Pricing is $50 a seat", the_users_email)
@@ -125,7 +118,6 @@ def test_a_line_moved_in_from_the_users_email_names_that_email_as_its_source(
         None,
         "our pricing is now $50 a seat",
     )
-    # What Atlas did names it too.
     records = rpc.call("trail.list", {})["records"]
     [moved_in] = [r for r in records if r["id"].startswith("memory:")]
     assert moved_in["detail"] == "From your email to Priya Shah"
@@ -139,8 +131,6 @@ def test_a_chat_correction_survives_the_users_earlier_email_that_day_handed_over
     clock: MovableClock,
     isolated_home: Path,
 ) -> None:
-    """The user wrote $50 a seat in an email at 10:15 and corrected it to $60 in chat at 11:00;
-    the email reaches the upkeep at 12:15 and changes nothing, its words kept in the daily file."""
     mail_connected(rpc, browser, fake_google)
     priya_and_the_users_reply(fake_google, PRICING)
     read_by_the_hourly_reading(
@@ -201,8 +191,6 @@ def test_the_upkeep_is_shown_the_archived_line_the_users_email_is_about(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    """A fact moved out to Archived memory and then written in the user's own email is updated
-    back, not added twice: the upkeep is shown that archived line even with no chat to match."""
     mail_connected(rpc, browser, fake_google)
     archive.keep([Archived(Line("facts", "Pricing is $40 a seat"), 0, at(3).timestamp())])
     priya_and_the_users_reply(fake_google, PRICING)

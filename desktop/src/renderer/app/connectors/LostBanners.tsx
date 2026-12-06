@@ -1,9 +1,4 @@
-// A lost app's banner, above everything on Connectors (ESO-429): "Slack stopped working. Atlas
-// can't read … until you reconnect it.", with the key that fixes it: Reconnect (the drawer that
-// signs in again), Fix for one on this computer, or a Mac app's own steps (`MacFix`). A custom
-// connection that stopped gets one too, after the built-in apps', whose Reconnect sets it up again.
-// The first banner's key is in ink, and saying its word presses it, as the line's did before it
-// moved here.
+// A lost app's banner, above everything on Connectors, with the key that fixes it.
 import { type ReactNode, useState } from "react";
 import type { McpConnectionView } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
@@ -21,15 +16,12 @@ export function LostBanners({
   onReconnect,
   onReconnectCustom,
 }: {
-  /** The apps that need the user, none held for a disconnect, in the page's order. */
   lost: readonly Connector[];
-  /** The custom connections that stopped. */
   custom: readonly McpConnectionView[];
   offline: boolean;
   onReconnect: (c: Connector) => void;
   onReconnectCustom: (c: McpConnectionView) => void;
 }) {
-  // The Mac apps whose System Settings page the user opened from their banner.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   if (!lost.length && !custom.length) return null;
   return (
@@ -58,7 +50,6 @@ export function LostBanners({
   );
 }
 
-/** A banner's frame: the app's mark, what stopped, and its key. */
 function Banner({
   label,
   title,
@@ -85,7 +76,6 @@ function Banner({
   );
 }
 
-/** Reconnect: in ink on the first banner, said or pressed. */
 function ReconnectKey({
   name,
   label,
@@ -141,9 +131,7 @@ function LostBanner({
   const mac = c.local?.kind === "mac" ? c.local.app : null;
   return (
     <Banner
-      // One on this computer may never have been allowed: it needs the user, not "stopped".
       label={c.local ? `${c.name} needs you` : `${c.name} stopped working`}
-      // The engine's own words for what stopped, under the pointer.
       title={c.note && !c.local ? `${c.name} ${c.note}.` : undefined}
       mark={<ConnectorMark c={c} small />}
       fix={

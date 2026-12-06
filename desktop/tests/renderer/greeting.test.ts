@@ -1,5 +1,4 @@
-// Home's greeting: the lines true of a moment (old Atlas tests/greeting.test.ts) and the name Atlas
-// greets the user by (old Atlas tests/paper_shell_round8.test.tsx).
+// Home's greeting: the lines true of a moment and the name Atlas greets the user by.
 import { describe, expect, it } from "vitest";
 import { firstOf, homeGreeting, homeGreetings } from "../../src/renderer/app/home/greeting";
 
@@ -15,7 +14,6 @@ describe("the name Atlas greets the rep by", () => {
 });
 
 describe("Home's greeting", () => {
-  // 2026-10-13 is a Tuesday.
   const at = (date: number, hour: number) => new Date(2026, 9, date, hour, 0);
   const DANA = "Dana Whitfield";
 
@@ -52,7 +50,6 @@ describe("Home's greeting", () => {
   });
 
   it("welcomes a first visit as one, never as a return", () => {
-    // Live 2026-10-24 a brand-new user's first Home could read a return greeting.
     for (const hour of [1, 9, 13, 19, 23]) {
       expect(homeGreetings(at(13, hour), DANA, true)).toEqual(["Welcome to Atlas, Dana."]);
       expect(homeGreetings(at(13, hour), null, true)).toEqual(["Welcome to Atlas."]);

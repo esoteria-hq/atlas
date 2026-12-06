@@ -27,7 +27,6 @@ async def answer(
         return TaskContinueResult(accepted=False)
     files = await message_files.carried(connection, task.session_id, params.file_ids)
     asked = await questions(connection, TaskContinueParams(task_id=task.id))
-    # Read after the last await, so a stop or a new wait during it is seen.
     current = tasks.current(connection.database, task.session_id)
     session = connection.sessions.open(task.session_id)
     if (
@@ -45,11 +44,9 @@ async def answer(
         claimed = resume_answer(connection, task.session_id)
         if claimed is None:
             return TaskContinueResult(accepted=False)
-        # The answer note: the model reads which question this answer settles.
         note = question_notes.answering(
             question_id, question_notes.asked(connection.database, task)
         )
-        # A widget's pick reads as its option's value; the chat shows the label the user tapped.
         picked = question_notes.picked(connection.database, task, params.text)
         run = connection.agent.run(
             task.session_id,

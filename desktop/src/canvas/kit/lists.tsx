@@ -1,5 +1,4 @@
-// Lists and facts: bullets, numbers, steps, a checklist of recorded status, rows, properties and
-// pros and cons.
+// Lists and facts: bullets, numbers, steps, a checklist, rows, properties, and pros and cons.
 import type { ReactNode } from "react";
 import { placed } from "./place";
 import type { Tone } from "./text";

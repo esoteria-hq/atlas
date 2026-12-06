@@ -1,7 +1,5 @@
-"""Searching the Rolodex's pages through the page store: a page is found however the words are
-typed, a name written in Chinese by any of its characters, a phone with or without its
-punctuation, and a word in another form than the page has it; with no page holding every word,
-the pages holding most of them come back, said to hold only some."""
+"""Searching the Rolodex's pages through the page store: a page is found however its words are
+typed."""
 
 import unicodedata
 

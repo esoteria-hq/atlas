@@ -1,6 +1,4 @@
-"""Recheck admitted routine dependencies without changing that execution's saved authority: work
-that can't go on is a stuck card with a fix the engine carries out, never a question
-(`.scratch/card-system/spec.md` decisions 7 and 17)."""
+"""Recheck admitted routine dependencies without changing that execution's saved authority."""
 
 import json
 import sqlite3
@@ -40,12 +38,10 @@ def ready(connection: ExecutionConnection, task: tasks.Task) -> bool:
     if card is None or card.routine_id is None or card.definition_json == "{}":
         return True
     try:
-        # A run admitted before routines were four fields has no trigger to check.
         definition = RoutineSaveParams.model_validate_json(card.definition_json)
     except ValidationError:
         return True
     try:
-        # A run being admitted is a run of a routine that is on.
         routine_readiness.check(
             connection, definition.model_copy(update={"id": card.routine_id, "enabled": True})
         )
@@ -68,7 +64,6 @@ def stuck(connection: ExecutionConnection, task: tasks.Task, reason: str) -> Non
     with transaction(database):
         if not tasks.owned(database, task):
             return
-        # The accounts it waits on and its wait land together, or neither does.
         if connector and lost_access.wait_for(database, task.id, connector):
             tasks.finish(
                 database, task, "waiting", now=now, wait_reason=lost_access.HELD, result=reason
@@ -93,7 +88,7 @@ def stuck(connection: ExecutionConnection, task: tasks.Task, reason: str) -> Non
 
 
 def ask(connection: ExecutionConnection, task: tasks.Task, question: str) -> None:
-    """Ask the rep for what only they can give (`question`, answered in their own words), on the
+    """Ask the user for what only they can give (`question`, answered in their own words), on the
     owning card's own question version."""
     now = connection.accounts.clock().timestamp()
     with transaction(connection.database):
@@ -113,8 +108,6 @@ def ask(connection: ExecutionConnection, task: tasks.Task, question: str) -> Non
 
 
 def _lost_connector(database: sqlite3.Connection, task: tasks.Task) -> str | None:
-    """The provider of an account the work reads (the one its routine's app event comes from, or
-    its observation's) that isn't connected any more; None when every one is."""
     card_id = execution_cards.owning_card(database, task.id, discussions=False)
     card = execution_cards.find(database, card_id) if card_id else None
     trigger: dict[str, object] = (

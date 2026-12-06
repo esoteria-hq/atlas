@@ -1,6 +1,5 @@
-"""An approval card in a chat: nothing new starts while it waits, and the user's
-Allow once, Always allow or Deny comes back to Atlas as that action's result, which it replies to
-(`.scratch/chat-cards/issues/05-approval-cards-wait-in-place.md`)."""
+"""An approval card in a chat: nothing new starts while it waits, and the user's Allow once,
+Always allow or Deny comes back to Atlas as that action's result, which it replies to."""
 
 import json
 import time
@@ -50,8 +49,6 @@ def hubspot(fake_hubspot: FakeHubSpot) -> str:
 
 
 def _carded(fake_openai: FakeOpenAI, rpc: Rpc, *more: ToolCall) -> tuple[str, Json, list[Json]]:
-    """A chat turn whose CRM change Auto Review blocks and whose retry raises the card, then
-    `more` calls; its session, the card and the turn's events."""
     review(fake_openai, blocked(REASON, RULE))
     fake_openai.reply(ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"))
     fake_openai.reply(
@@ -100,7 +97,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> str:
 
 
 def _says(words: str) -> ToolCall:
-    """The woken run's reply, sent as the wake tells it to: through SendToUser, ending the turn."""
     return ToolCall("SendToUser", {"content": words, "end_turn": True})
 
 
@@ -394,7 +390,6 @@ def test_a_message_the_engine_refuses_leaves_the_chats_approval_card_waiting(
             now=time.time(),
         )
 
-    # The turn waits on "Did this go through?", which a new message can't answer.
     with pytest.raises(RpcError):
         rpc.call("prompt.submit", {"session_id": session, "text": "Set the pilot to $25k."})
 
@@ -409,7 +404,6 @@ def test_a_card_raised_with_nobody_waiting_expires_after_30_minutes(
     fake_google: FakeGoogle,
 ) -> None:
     connect_google(rpc, browser, fake_google, "sam@acmecloud.com")
-    # The user sends a draft; the turn Send wakes is Atlas's own, and its CRM change gets a card.
     fake_openai.reply(
         ToolCall(
             "email_send",
@@ -474,7 +468,6 @@ def test_a_held_action_atlas_proposed_itself_with_nobody_waiting_expires_after_3
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Email Priya the contract.")
     draft = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
-    # The turn Send wakes is Atlas's own: its CRM change waits on a card nobody is waiting on.
     fake_openai.reply(ToolCall("crm_change", AMOUNT, call_id="call-1"))
     fake_openai.reply("Sent. The amount waits for your Allow.")
     rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "approve"})
@@ -512,7 +505,6 @@ def test_atlas_cards_on_approvals_do_not_expire_when_chat_cards_do(
         sessions.create_session(database, chat, source="chat", model="m", now=now)
         sessions.create_session(database, "routine-run", source="job", model="m", now=now)
         for session in (chat, "routine-run"):
-            # Each raised in a turn Atlas started itself, which nobody waits on.
             woke = sessions.add_message(
                 database,
                 session,
@@ -562,7 +554,6 @@ def test_atlas_cards_on_approvals_do_not_expire_when_chat_cards_do(
 
 
 def _held_crm_card(fake_openai: FakeOpenAI, rpc: Rpc, hubspot: str) -> tuple[str, Json]:
-    """A chat turn whose CRM change waits on its card because the user set it to Needs approval."""
     rpc.call(
         "permission_levels.set",
         {"connection_id": hubspot, "action": "EditCrmRecord", "level": "needs_approval"},
@@ -602,12 +593,8 @@ def test_allow_once_on_a_held_crm_change_wakes_atlas_with_what_it_did(
 def test_allow_all_on_held_crm_changes_makes_each_and_wakes_atlas_once_with_both(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot, hubspot: str
 ) -> None:
-    """A card group of held actions (docs/adr/2026-11-09-one-card-for-many-approvals.md): one
-    press of Allow all makes each change, and Atlas wakes once both are done, hearing both
-    (reviewed: it woke on the first to finish)."""
+    """A card group of held actions (docs/adr/2026-11-09-one-card-for-many-approvals.md)."""
     session, held = _held_crm_card(fake_openai, rpc, hubspot)
-    # The same change, waiting beside it: a turn's held call holds the turn, so the second is
-    # made here as another of the chat's runs would leave it.
     with closing(db.connect()) as database:
         first = approvals.find_card(database, held["id"])
         assert first is not None
@@ -636,12 +623,10 @@ def test_allow_all_on_held_crm_changes_makes_each_and_wakes_atlas_once_with_both
     _reply(rpc, session)
 
     assert answer["left"] == []
-    # Made once: the other of the same change found the deal changed under it.
     assert [write.body for write in fake_hubspot.writes] == [{"properties": {"amount": "25000"}}]
     with closing(db.connect()) as database:
         done = [approvals.find_card(database, each) for each in (first.id, second.id)]
     assert sorted(card.status if card else "" for card in done) == ["failed", "sent"]
-    # One wake, naming what became of each.
     told = _woken(fake_openai, asked)
     assert "didn't go through" in told
     assert "confirmed done" in told

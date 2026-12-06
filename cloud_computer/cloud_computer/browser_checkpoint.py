@@ -1,8 +1,4 @@
-"""A disk checkpoint retains a safe address without closing Chrome or promising RAM recovery.
-
-The note is swapped into place whole, so a machine stopping mid-write leaves the old note or the
-new one; a note that still can't be read starts the task's browser on a blank page.
-"""
+"""A disk checkpoint retains a safe address without closing Chrome or promising RAM recovery."""
 
 import json
 import os
@@ -21,7 +17,6 @@ def page_note(data_dir: Path) -> Path:
 def checkpoint(path: Path, url: str | None) -> None:
     if not url:
         return
-    # A fixed name: a copy left by a crash is simply overwritten by the next checkpoint.
     staged = path.with_name(f".{path.name}.tmp")
     descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NOFOLLOW, 0o600)
     try:

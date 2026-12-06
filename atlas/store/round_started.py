@@ -1,22 +1,6 @@
 """Whether work is the hourly Round's, kept as a fact on the work itself as it is admitted and
 carried forward from the work that started it, so it never depends on that work still being kept
-(the Round's session goes 30 days after it ends, its observations after 90;
-docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
-
-Work with the Round's trigger (the Round, the hourly tidy-up, the settle and the one-time items
-cleanup) and its Subagents are the Round's by their root. Any other root task takes its fact from
-what started it as it is admitted (`admitted`): a Wake-up the Round or the tidy-up started for an
-Open item is the Round's unless the item is the user's; a Next check's Wake-up is as its item is; a
-routine's run as its routine is, but a Run now; work carrying on a card (`item_cards.join`), and the
-research on what a card is worth (`research_admitted`, from `api.financial`), as the card's work is.
-An item takes the fact from its first writer (`next_check_authority.keep`) and a routine from the
-work that set it up (`routine_automation`). The user makes it theirs: their direction on a task (an
-answer, a correction, a Continue: `task_directions.add_authority`) and their Try again on its stuck
-card (`task_methods._try_again`) make that work, and the item its card belongs to, theirs; Try
-again, Resume or Bring back on an item's check makes the item theirs (`next_checks`); their edit of
-a routine makes the routine theirs (`routine_edits`), changing nothing else about it. An item is the
-user's, too, when their own work first wrote it (`next_check_authority`, origin
-`task_continuation`)."""
+(docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import sqlite3
 
@@ -34,9 +18,9 @@ def by_the_round(database: sqlite3.Connection, task: tasks.Task) -> bool:
 
 
 def admitted(database: sqlite3.Connection, root_id: str) -> None:
-    """In the caller's transaction, once the root task `root_id` and what started it are written
-    (its Atlas card, its routine's run, the card it carries on): keep whether its work is the
-    Round's."""
+    """Keep whether the root task `root_id`'s work is the Round's; in the caller's transaction, once
+    it and what started it (its Atlas card, its routine's run, the card it carries on) are
+    written."""
     if _started_by_the_round(database, root_id):
         database.execute("UPDATE tasks SET round_work=1 WHERE id=?", (root_id,))
 
@@ -73,13 +57,11 @@ def _started_by_the_round(database: sqlite3.Connection, root_id: str) -> bool:
 
 
 def _the_rounds_item(database: sqlite3.Connection, item_id: str) -> bool:
-    """Whether the Round's work first wrote the item and the user hasn't made it theirs."""
     row = database.execute("SELECT round_work FROM open_items WHERE id=?", (item_id,)).fetchone()
     return bool(row and row[0]) and not _the_users_item(database, item_id)
 
 
 def _the_users_item(database: sqlite3.Connection, item_id: str) -> bool:
-    """Whether the user's own work first wrote the item, or they made it theirs since."""
     row = database.execute(
         "SELECT check_origin,taken_by_the_user FROM open_items WHERE id=?", (item_id,)
     ).fetchone()
@@ -124,6 +106,5 @@ def item_taken(database: sqlite3.Connection, item_id: str) -> None:
 
 def routine_adopted(database: sqlite3.Connection, routine_id: str) -> None:
     """In the caller's transaction: the user saved their own edit of the routine, so its runs are
-    no longer the Round's. Nothing else about it changes: its origin, the task it continues and
-    its Open item stay as Atlas made them."""
+    no longer the Round's; nothing else about it changes."""
     database.execute("UPDATE routines SET round_work=0 WHERE id=?", (routine_id,))

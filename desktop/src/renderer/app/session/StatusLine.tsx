@@ -24,20 +24,17 @@ export function StatusLine({ line, note }: { line: string | null; note: string |
       {note ? (
         <span className="truncate">{note}</span>
       ) : held ? (
-        // Its words, with the dots moving after them in place of a still "…".
         <span className="flex min-w-0 items-baseline">
           <span className="truncate">{shownLine(held).replace(/…$/, "")}</span>
           <WorkingDots />
         </span>
       ) : (
-        // Nothing to say yet: the dots beside the orb, so Atlas at work is never just a still dot.
         <WorkingDots />
       )}
     </div>
   );
 }
 
-/** Three dots pulsing in turn while Atlas works (still, at half strength, for reduced motion). */
 function WorkingDots() {
   return (
     <span
@@ -56,7 +53,6 @@ function WorkingDots() {
   );
 }
 
-/** `line` as it shows, held as `HeldLine` holds it. */
 function useHeld(line: string | null): string | null {
   const [shown, setShown] = useState(line);
   const [held] = useState(() => new HeldLine(line, setShown));

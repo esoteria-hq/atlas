@@ -1,15 +1,9 @@
-"""`CodingAgent`'s reads that ask nothing of a job where it runs, its read-only
-actions: `list` (this chat's jobs, or every job, archived ones only when asked), `find_by_pr` (the
-job whose work went to a pull request, and who started it), `models` (what a coding agent may be
-told to use, only when the user asked for a model), `repositories` (the Repositories the user
-picked, searchable), `places` (where a job can run now: the cloud computer and each of the user's
-Macs with Commands on, awake or not), `projects` (the user's Project folders on their Mac, read
-there with `coding.projects`) and `list_artifacts` (the screenshots and recordings a job saved,
-as last read)."""
+"""`CodingAgent`'s reads that ask nothing of a job where it runs, its read-only actions."""
 
 import json
 
-from atlas.coding_agent_kinds import KINDS, coding_agent
+from atlas import files_computer
+from atlas.coding_agent_kinds import KINDS, MAC, TAKES_CODING_JOBS, coding_agent
 from atlas.connections import github
 from atlas.connections.reach import NotConnected, reachable
 from atlas.devices.devices import Devices
@@ -30,21 +24,16 @@ from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 from atlas.tools.untrusted import FROM_OTHERS
 
-# A list's default and most.
 _LISTED = 20
 _MOST_LISTED = 100
-# The repositories page's size.
 _REPOSITORIES_PAGE = 100
-# How long the Mac has to answer `projects`: its walk of the home folder stops itself at five
-# seconds (desktop/src/main/project-folders/find.ts).
 _PROJECTS_S = 30
 _PROJECTS_NOT_ON_A_MAC = (
-    "Project folders are read only on a Mac, and the user's computer with Commands on is"
-    " {computer}."
+    "Project folders are read only on a Mac or a Linux computer, and the user's computer with"
+    " Commands on is {computer}."
 )
 # The folders of the home folder macOS keeps Atlas out of until the user lets it in.
 _GUARDED = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}
-# A Project folder's origin when it names no GitHub repository.
 _NOT_GITHUB = {"other": "not on GitHub", "none": "none"}
 
 
@@ -152,23 +141,23 @@ def places(_args: JsonObject, context: ToolContext) -> str:
         else set[str]()
     )
     for device in stored_devices.with_connector(context.database, COMMANDS):
-        mac = device.platform == "macos"
+        takes = device.platform in TAKES_CODING_JOBS
         listed.append(
             {
-                "where": "mac" if mac else device.platform,
+                "where": MAC if takes else device.platform,
                 "name": device.name,
                 "device_id": device.id,
-                "ready": mac and device.id in on_line,
+                "ready": takes and device.id in on_line,
                 "why_not": None
-                if mac and device.id in on_line
-                else "Coding jobs run only on a Mac."
-                if not mac
+                if takes and device.id in on_line
+                else "Coding jobs run only on a Mac or a Linux computer."
+                if not takes
                 else "Asleep, or Atlas isn't running on it.",
             }
         )
     said: JsonObject = {"places": listed}
     if not listed:
-        said["message"] = (
+        said["message"] = files_computer.coding_said(
             "No place can run a coding job: this Atlas has no cloud computer and none of the"
             " user's Macs has Commands on."
         )
@@ -237,7 +226,9 @@ def list_artifacts(args: JsonObject, context: ToolContext) -> str:
     if isinstance(job, str):
         return job
     found = job.result.artifacts if job.result else ()
-    where = "the user's Mac" if job.place == "mac" else "the cloud computer"
+    where = (
+        files_computer.coding_said("the user's Mac") if job.place == MAC else "the cloud computer"
+    )
     return json.dumps(
         {
             "job_id": job.job_id,
@@ -250,8 +241,6 @@ def list_artifacts(args: JsonObject, context: ToolContext) -> str:
 
 
 def _started(job: Job, context: ToolContext) -> JsonObject:
-    """Who started the job, as a chat of the user's, a routine, or Atlas's own work, and whether
-    this chat launched it."""
     task = tasks.find(context.database, job.task_id)
     if task is None:
         return {}

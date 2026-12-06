@@ -1,10 +1,6 @@
-"""What chat asks of Files on the rep's Mac over the device line, anywhere on the Mac the rep
+"""What chat asks of Files on the user's Mac over the device line, anywhere on the Mac the user
 asks (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); the LLM wiki's own
-asks, kept to the Wiki folders, are files.changed, files.present and files.fetch in device.py.
-
-A path is `~/…` from the rep's home folder, or absolute (`/Volumes/T7/…`). The Mac follows it to
-where it really is before anything else: where passwords and sign-ins are kept is off-limits
-however it is reached, left out of searches and lists and refused as `off_limits` when named."""
+asks, kept to the Wiki folders, are files.changed, files.present and files.fetch in device.py."""
 
 from typing import Annotated, Literal
 
@@ -107,7 +103,7 @@ class FilesReadParams(BaseModel):
 class FilesReadResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where the file really is, as the rep sees it.
+    # Where the file really is, as the user sees it.
     path: str
     # The bytes, base64.
     data: str
@@ -121,20 +117,23 @@ class FilesReadResult(BaseModel):
     changed: float
 
 
+type OpenWith = Literal["app", "finder"]
+
+
 class FilesOpenParams(BaseModel):
-    """Open a file or folder on the rep's screen: in its own app (`app`), or shown selected in a
+    """Open a file or folder on the user's screen: in its own app (`app`), or shown selected in a
     Finder window (`finder`)."""
 
     model_config = ConfigDict(extra="forbid")
 
     path: str
-    how: Literal["app", "finder"]
+    how: OpenWith
 
 
 class FilesOpenResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where it really is, as the rep sees it.
+    # Where it really is, as the user sees it.
     path: str
 
 
@@ -144,11 +143,12 @@ type MacFileChange = Literal["rename", "move", "copy", "trash", "make_folder"]
 
 
 class FilesChangeParams(BaseModel):
-    """Change one file or folder on the rep's Mac. A name already taken where it would go is
+    """Change one file or folder on the user's Mac. A name already taken where it would go is
     refused as `exists`, unless `replace`, and then what is there goes to the Trash first.
     Refused as `off_limits` where passwords and sign-ins are kept, and `bad_request` inside a
-    connected Obsidian vault (Obsidian's own tools change it) or for the home folder, its own
-    folders (Desktop, Documents, …) and a drive itself."""
+    connected Obsidian vault (Obsidian's own tools change it), for the home folder, its own
+    folders (Desktop, Documents, …) and a drive itself, and for a folder that can't be checked for
+    such a place: over 100,000 files and folders, or it or a folder in it can't be looked inside."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -162,9 +162,9 @@ class FilesChangeParams(BaseModel):
 class FilesChangeResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where it is now, as the rep sees it; for trash, where it was.
+    # Where it is now, as the user sees it; for trash, where it was.
     path: str
-    # What went to the Trash, as the rep saw it: the file trashed, or one replaced.
+    # What went to the Trash, as the user saw it: the file trashed, or one replaced.
     trashed: list[str]
 
 
@@ -191,7 +191,7 @@ class FilesWriteParams(BaseModel):
 class FilesWriteResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where the file is (or, before its last chunk, will be asked to go), as the rep sees it.
+    # Where the file is (or, before its last chunk, will be asked to go), as the user sees it.
     path: str
-    # What a replaced file went to the Trash as, as the rep saw it.
+    # What a replaced file went to the Trash as, as the user saw it.
     trashed: list[str]

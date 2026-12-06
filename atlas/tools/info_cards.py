@@ -101,7 +101,6 @@ class _Shown(BaseModel):
     )
 
 
-# A headline the model wrote itself, which the tool that found the story shows by id instead.
 HEADLINES_BY_ID = (
     "A headline shows by its card id, not here: list the id the tool that found the story gave "
     '(its item\'s "card") in SendToUser cards. ShowInfoCards is for products and shipments. '
@@ -142,8 +141,6 @@ def show_info_cards(args: JsonObject, _context: ToolContext) -> str:
 
 
 def _schema() -> JsonObject:
-    """The arguments' JSON schema, without Pydantic's `discriminator`, which a tool's parameters
-    don't use: each card's `kind` already says which it is."""
     schema = _Shown.model_json_schema()
     schema["properties"]["cards"]["items"].pop("discriminator", None)
     return schema

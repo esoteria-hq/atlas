@@ -1,6 +1,4 @@
-"""Settings › Model through the engine: a key is checked with its provider before it is kept, a
-refused one is said plainly and kept nowhere, the key never comes back in an answer, the chat
-answers on the user's key once saved, and removing it goes back to Atlas's key."""
+"""Settings › Model through the engine."""
 
 import base64
 import json
@@ -41,7 +39,6 @@ def vault_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def app_options(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """The engine looks for routines without a description often."""
     monkeypatch.setattr(routine_descriptions, "LOOK_EVERY", 0.05)
     return {"run_briefs": False}
 
@@ -267,8 +264,6 @@ def _named(session_id: str) -> tuple[str] | None:
 def test_a_chat_held_for_want_of_a_key_is_named_once_its_run_carries_on(
     client: TestClient, rpc: Rpc, providers: FakeProviders, clock: MovableClock
 ) -> None:
-    # The title call the hold refused is no try of the chat's: it asks again as the chat goes on,
-    # as one held on a used-up Model allowance does (test_model_allowance).
     _own_key_plan(client)
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Who renews first?")
@@ -287,9 +282,6 @@ def test_a_chat_held_for_want_of_a_key_is_named_once_its_run_carries_on(
 def test_saving_a_key_ends_the_wait_for_one_at_once(
     monkeypatch: pytest.MonkeyPatch, providers: FakeProviders
 ) -> None:
-    # A Self-hosted Atlas with no AI yet: the key's check is a call that worked, so the line saying
-    # a key is needed goes as it is saved and the held chat answers, with no wait for the model's
-    # next try (ESO-619).
     with keyless_engine(monkeypatch) as rpc:
         session_id = rpc.call("session.create")["session_id"]
         rpc.submit(session_id, "Who renews first?")
@@ -317,8 +309,6 @@ def test_a_guest_held_at_their_allowance_who_pays_for_the_own_key_plan_goes_on_o
     first = rpc.submit(session_id, "Who renews first?")[-1]["payload"]
     held(rpc, session_id)
 
-    # Paid for the Own-key plan: the gateway names it, the builder lifts the line at its next
-    # sweep, and the user saves their key.
     _own_key_plan(client)
     config.save_model_allowance(used_up=False)
     _save(rpc, CLAUDE_KEY)
@@ -336,8 +326,6 @@ def test_a_guest_held_at_their_allowance_who_pays_for_the_own_key_plan_goes_on_o
 def test_calls_on_the_users_key_never_count_toward_a_free_weeks_allowance(
     rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
 ) -> None:
-    # A guest on their free week who saved their own key: their calls cost Esoteria nothing, so
-    # the allowance never holds them and the builder's sum of their spend leaves them out.
     _save(rpc, CLAUDE_KEY)
     config.save_model_allowance(used_up=True)
     providers.reply("Acme renews first.")
@@ -626,8 +614,6 @@ def test_a_plan_named_without_the_token_is_not_the_gateways_word(
 
 
 def _keyless(monkeypatch: pytest.MonkeyPatch, plan: str | None) -> dict[str, Any]:
-    """What Settings › Model, a chat and model.health say on an engine with no model key, reached
-    as the gateway names `plan` (`keyless_engine`)."""
     with keyless_engine(monkeypatch, plan) as rpc:
         done = rpc.submit(rpc.call("session.create")["session_id"], "Who renews first?")[-1]
         return {

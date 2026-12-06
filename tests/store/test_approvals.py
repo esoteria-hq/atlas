@@ -1,9 +1,5 @@
-"""The approvals table once it takes Slack messages, the Mac's cards, CRM changes, launch cards
-for any app, Finance cards and Sales quotes: the cards made before it was rebuilt keep everything
-they had (a spend its outcome, how a card was decided), a Slack card is kept with the link to what
-it posted, and every kind of card fits whichever rebuild ran last. The app launches' rebuild keeps
-every card and what names one in either arrival order, and one that fails leaves every card as it
-was. A card made before its tool was renamed reads with the tool's name now."""
+"""The approvals table across its rebuilds: cards made before each keep everything they had, and
+every kind of card fits the last."""
 
 import json
 import shutil
@@ -108,7 +104,6 @@ def test_mac_cards_made_before_crm_changes_are_kept_and_every_kind_fits(tmp_path
             "INSERT INTO sessions (id, source, model, started_at, last_activity_at)"
             " VALUES ('s1', 'chat', 'gpt-5', 1.0, 1.0)"
         )
-        # Written as that schema's code wrote it: today's reads name columns added later.
         database.execute(
             "INSERT INTO approvals (id, session_id, tool_call_id, connection_id, account, kind,"
             " payload, summary, created_at) VALUES ('note-1', 's1', 'call-1', 'device-1',"
@@ -175,18 +170,15 @@ def test_a_spends_outcome_is_kept_when_the_table_takes_finance_cards(tmp_path: P
 
 CAMPAIGN_CARDS = "202610112352_approvals_take_campaign_cards.sql"
 APP_LAUNCHES = "202610120200_approvals_take_app_launches.sql"
-# Every column the approvals table had once it took the campaign cards, in its order.
 _COLUMNS = (
     "id, session_id, tool_call_id, connection_id, account, kind, payload, proposed_payload,"
     " summary, status, problem, result_id, result_link, created_at, decided_at, reported_at,"
     " reported_in, picture, outcome"
 )
-# The columns before the campaign cards' rebuild added `outcome`.
 _BEFORE_OUTCOME = _COLUMNS.removesuffix(", outcome")
 
 
 def _migrated_before(tmp_path: Path, name: str) -> Path:
-    """A folder of every migration named before `name`."""
     before = tmp_path / name
     before.mkdir()
     for migration in MIGRATIONS.glob("*.sql"):
@@ -196,9 +188,6 @@ def _migrated_before(tmp_path: Path, name: str) -> Path:
 
 
 def _cards_then(database: sqlite3.Connection, *, campaign_cards: bool) -> None:
-    """A card of each kind the table took then, with every column filled as that schema could
-    hold it (a spend's outcome once it took the campaign cards), and the requested action and
-    (once there are researches) the research that name cards."""
     database.execute(
         "INSERT INTO sessions (id, source, model, started_at, last_activity_at)"
         " VALUES ('s1', 'chat', 'gpt-5', 1.0, 1.0)"
@@ -240,8 +229,6 @@ def _every_card(database: sqlite3.Connection, columns: str) -> list[tuple[Any, .
 def test_every_card_is_kept_whole_when_the_table_takes_app_launches(
     tmp_path: Path, arrives_after: str
 ) -> None:
-    """The app launches' rebuild arrives on a profile that took the campaign cards' rebuild
-    already, or in the same catch-up as it."""
     already = arrives_after == APP_LAUNCHES
     with closing(open_database()) as database:
         migrate(database, _migrated_before(tmp_path, arrives_after))
@@ -306,7 +293,6 @@ def test_a_failed_app_launches_rebuild_leaves_every_card_as_it_was(tmp_path: Pat
 
 
 SALES_QUOTES = "202610152000_approvals_take_sales_quotes.sql"
-# Every column the approvals table had before it took Sales quotes, in its order.
 _BEFORE_QUOTES = _COLUMNS + ", decided_by, revised_from, heading"
 
 

@@ -1,6 +1,6 @@
 """Scripted fake of one app's MCP server and its sign-in server, served to the engine's HTTP client
 in-process: any app of the apps table reached through its MCP server, told apart by an `McpVendor`
-saying where it answers and how (`tests/fakes/mcp_vendors.py` has one per app). An app the rep
+saying where it answers and how (`tests/fakes/mcp_vendors.py` has one per app). An app the user
 connects with a key (SignalHire's) takes the keys the test gives (`fake.give_key(key, user)`) as
 its bearer, until it takes one back (`fake.take_back(key)`), and has no sign-in server.
 
@@ -127,7 +127,7 @@ class McpVendor:
     # Whether its registration gives each client a secret, which its token endpoint then asks
     # for in the form (`client_secret_post`: Day.ai's), though the client asked to be public.
     gives_secrets: bool = False
-    # Whether its MCP server takes a key the rep pastes as its bearer, rather than a sign-in's
+    # Whether its MCP server takes a key the user pastes as its bearer, rather than a sign-in's
     # token (SignalHire's).
     takes_keys: bool = False
     # The client Esoteria registered in the vendor's developer console, its id and secret, where
@@ -171,8 +171,6 @@ class _Code:
 
 @dataclass(frozen=True)
 class _Grant:
-    """One sign-in: what every token it gives, refreshed ones too, stands for."""
-
     user: VendorUser
     client_id: str
     scopes: tuple[str, ...]
@@ -241,11 +239,11 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
         self._keys[key] = user
 
     def take_back(self, key: str) -> None:
-        """The server no longer takes `key`, as when the rep deletes it in the app."""
+        """The server no longer takes `key`, as when the user deletes it in the app."""
         self._keys.pop(key, None)
 
     def sign_in(self, consent_url: str, user: VendorUser) -> str:
-        """`user` presses Allow on the page `consent_url` opens: the code the app sends the rep's
+        """`user` presses Allow on the page `consent_url` opens: the code the app sends the user's
         browser back with. Fails the test when the app's page wouldn't take the link."""
         parts = urlsplit(consent_url)
         assert f"{parts.scheme}://{parts.netloc}{parts.path}" == self._at(
@@ -278,8 +276,8 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
 
     def _read(self, client_id: str) -> None:
         """Know the client by the description at `client_id`, as the draft asks: an https address
-        with a path, answering a description that names that address as its id, a name, a public
-        client and its return addresses. Fails the test when it doesn't."""
+        with a path, answering a description that names that address as its id, a name, a
+        public client and its return addresses."""
         parts = urlsplit(client_id)
         assert parts.scheme == "https" and parts.path.strip("/"), "a client id that isn't https"
         assert self._read_description is not None, "the test said nothing of where to read it"
@@ -338,7 +336,7 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
             self._dead |= {t for t, a in self._tokens.items() if a.grant.user.email == email}
 
     def refuse_refreshes(self, email: str) -> None:
-        """The app answers `invalid_grant` to refreshing any of `email`'s tokens so far: the rep
+        """The app answers `invalid_grant` to refreshing any of `email`'s tokens so far: the user
         took Atlas's access away in the app."""
         with self._lock:
             grants = {a.grant for a in self._tokens.values() if a.grant.user.email == email}
@@ -491,7 +489,6 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
         return httpx.Response(200, json=None)
 
     def _issue(self, grant: _Grant) -> Json:
-        """New tokens for `grant`. Called under the lock."""
         serial = next(self._token_ids)
         access = f"{self.vendor.app}-access-{serial}"
         self._tokens[access] = _Access(grant, self._clock() + self.vendor.token_life)
@@ -511,7 +508,7 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
         user = self._bearer(headers.get("authorization", "").removeprefix("Bearer "))
         if user is None:
             metadata = f"{self._origin(self.vendor.mcp_url)}/.well-known/oauth-protected-resource"
-            # As SignalHire's server words it (2026-10-12).
+            # As SignalHire's server words it.
             refused = (
                 {"error": "unauthorized", "error_description": "Invalid API key"}
                 if self.vendor.takes_keys
@@ -543,7 +540,6 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
         return _rpc_error(body.get("id"), {"code": -32601, "message": "Method not found"})
 
     def _bearer(self, token: str) -> VendorUser | None:
-        """The user whose key, or whose access token, still good, `token` is; None for neither."""
         with self._lock:
             if token in self._keys:
                 return self._keys[token]
@@ -554,8 +550,6 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
         return access.grant.user
 
     def _list_page(self, body: Json) -> httpx.Response:
-        """The page of the tool list the request's cursor asks for (`page-N`), and the cursor of
-        the next one while there is one."""
         listed = self._listed()
         size = self.list_page_size or len(listed) or 1
         params: Json = body.get("params") or {}
@@ -670,7 +664,6 @@ class FakeMcpVendor(httpx.AsyncBaseTransport):
 
 
 def _called(body: Json) -> str:
-    """The tool a `tools/call` request calls."""
     params: Json = body.get("params") or {}
     return str(params.get("name", ""))
 

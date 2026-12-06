@@ -1,6 +1,5 @@
-"""Tests give the trace commands a window from their own clock: a relative `--since` ("30d")
-counts back from the real time, which the fixed test clock (2026-10-09) falls out of as real days
-pass. Two tests started failing on every machine on 2026-11-08 at 15:00 UTC that way."""
+"""Tests give the trace commands a window from their own clock, since a relative `--since` counts
+back from the real time."""
 
 import re
 

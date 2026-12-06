@@ -1,6 +1,4 @@
-"""ListCalendarEvents hands the model what an invitation says: its description, cut to a length,
-marked as other people's words, and each guest's name where the calendar gives one, from Google
-and from Outlook alike (a reading can tell who someone it only met is)."""
+"""ListCalendarEvents hands the model what an invitation says."""
 
 from typing import Any
 

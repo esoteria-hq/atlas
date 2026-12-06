@@ -1,7 +1,5 @@
-"""One full answer of each kind the engine reads field by field (`atlas/integrations/
-cloud_computer_types.py` and its neighbours), every field set, so a field renamed or moved here
-fails the engine's parse of it (`tests/integrations/test_cloud_computer_wire.py` in the engine).
-Published in `wire.json`."""
+"""One full answer of each kind the engine reads field by field, every field set, so a field
+renamed or moved here fails the engine's parse of it."""
 
 from pydantic import BaseModel
 

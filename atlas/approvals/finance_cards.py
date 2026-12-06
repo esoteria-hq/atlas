@@ -1,21 +1,5 @@
-"""Finance cards (`finance.write` on the wire): a change in one of the rep's money apps, one action
-of the provider's catalogue, made only on the rep's Approve, inside a task and a routine alike
-(docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md). The card's payload holds
-the provider, the app's name, the action and its arguments exactly as they go, what the card shows
-(its lines, the money involved, warnings: the action's `Shown`) and what of the record must still
-hold (`held`: the action's `holds` fields as its guard read them when Atlas proposed it). Nothing
-on it can be edited: the rep asks Atlas for a new card.
-
-Proposing reads the record the change touches (the action's guard), so the card shows it as it
-stands. Approve reads it again: an app the profile switched off since, a read that fails, a
-record gone, or a held field changed since stops the card without changing anything, saying why.
-Otherwise the change is made once, never
-through the model and never retried, the card's id given to a provider that tells a request sent
-again by it (Stripe's Idempotency-Key): the provider refusing fails the card in its words; a
-request cut off, or the provider failing on its side (a 5xx), ends it `unknown`, since it may have
-made the change; a provider holding it for one of its own approvers (Stripe's approval rules)
-ends it sent, saying so. Its outcome is what the app made, in the action's `made` words.
-"""
+"""Finance cards (`finance.write` on the wire): a change in one of the user's money apps, made only
+on the user's Approve (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md)."""
 
 import logging
 import re
@@ -45,18 +29,15 @@ class NothingToChange(Exception):
 
 @dataclass(frozen=True)
 class Changed:
-    """How a change ended, why when it didn't, and what the app says (`outcome`: `said`)."""
-
     status: Literal["sent", "failed", "unknown"]
     outcome: JsonObject | None = None
     problem: str | None = None
 
 
 async def proposing(reach: Reach, action: FinanceAction, arguments: JsonObject) -> JsonObject:
-    """The payload of a card making `action` with `arguments` (checked against its schema) in
-    `reach`'s account, showing the record its guard reads now. Raises NothingToChange when the
-    guard finds nothing, BadArguments when the change can't be shown as asked (a refund in
-    another currency than its charge), ProviderError and httpx errors when the read fails."""
+    """The payload of a card making `action` with `arguments` in `reach`'s account. Raises
+    NothingToChange when the guard finds nothing, BadArguments when the change can't be shown as
+    asked, ProviderError and httpx errors when the read fails."""
     provider = reach.connection.provider
     current = await reach.finance().current(reach, action.name, arguments)
     app = PROVIDER_NAMES[provider]
@@ -77,13 +58,12 @@ async def proposing(reach: Reach, action: FinanceAction, arguments: JsonObject) 
 
 
 def summary(payload: JsonObject) -> str:
-    """The card's one line."""
     return str(payload["summary"])
 
 
 async def execute(card: Card, reach: Reach, database: sqlite3.Connection) -> Changed:
-    """Read the record again and, while the card holds, make the change once, through `reach`.
-    Never raises for the app's sake."""
+    """Read the record again and, while the card holds, make the change once. Never raises for the
+    app's sake."""
     payload = card.payload
     app, action = str(payload["app"]), str(payload["action"])
     arguments = cast(JsonObject, payload["arguments"])
@@ -117,8 +97,6 @@ async def execute(card: Card, reach: Reach, database: sqlite3.Connection) -> Cha
 
 
 def _no_longer_holds(payload: JsonObject, current: JsonObject, catalogue: Catalogue) -> str | None:
-    """Why the card no longer holds, read from the app now: the record gone, or a field the card
-    shows as it stood changed since. None when it holds."""
     app = str(payload["app"])
     action = catalogue.action(str(payload["action"]))
     if action is not None and action.guard is not None and not current:
@@ -126,8 +104,6 @@ def _no_longer_holds(payload: JsonObject, current: JsonObject, catalogue: Catalo
     held = cast(JsonObject, payload.get("held") or {})
     changed = [field for field, value in held.items() if current.get(field) != value]
     if changed:
-        # A field named in plain words (memo, status) is said; one in the app's API's own names
-        # (SyncToken, amount_due) isn't.
         plain = [field for field in changed if re.fullmatch(r"[a-z]+(?: [a-z]+)*", field)]
         what = f"its {', '.join(plain)}" if plain else "it"
         return (
@@ -142,7 +118,5 @@ def _unknown(app: str) -> str:
 
 
 class _Blank(dict[str, Any]):
-    """Format arguments where one the card's line names but the call left out reads as nothing."""
-
     def __missing__(self, key: str) -> str:
         return ""

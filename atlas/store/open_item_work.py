@@ -1,9 +1,5 @@
-"""The runs that worked on an Open item, newest first, as its block's Work so far line names them
-(.scratch/acts-ahead/issues/03-an-item-points-to-the-work-done-on-it.md): each by its session, for
-a later run to open with ReadTranscript when the detail matters, never a record of what it found.
-A run is a root task, its Subagents folded in, that wrote the item, opened it, owns a card on it,
-carries such a card on, or ran its check, named once per session (a chat's several turns are one
-transcript); one whose session expired is gone from the store, so it is not listed."""
+"""The runs that worked on an Open item, newest first, as its block's Work so far line names
+them."""
 
 import sqlite3
 from collections.abc import Callable
@@ -13,7 +9,6 @@ from atlas import card_kinds
 from atlas.store import run_kind
 from atlas.store.lifecycles import TASKS
 
-# The newest runs the line names; it says how many older ones it left out.
 MOST = 3
 
 # What kind of run each was, in the project's words.
@@ -32,7 +27,6 @@ _KINDS: dict[str, str] = {
     "routine_run": "routine run",
     "brief": "brief",
 }
-# How a finished run came out for the user (`run_outcomes`), in a few words.
 _OUTCOMES = {
     "card shown": "card shown",
     "card held": "card held",
@@ -44,7 +38,6 @@ _OUTCOMES = {
     "failed": "failed",
     "stuck": "stuck",
 }
-# A run with no outcome (the user's chat, Compose, a discussion), by its task's status.
 _STATUSES = {
     "waiting": "waiting",
     "completed": "finished",
@@ -53,8 +46,6 @@ _STATUSES = {
 }
 _DRAFTS = tuple(sorted(card_kinds.in_family("draft")))
 
-# The root tasks of every run on the item: what wrote it (`open_item_history`), what opened it,
-# what owns or carries on a card on it, and its check's runs.
 _ROOTS = """
 WITH RECURSIVE touched(id) AS (
   SELECT task_id FROM open_item_history WHERE item_id=:item AND task_id IS NOT NULL
@@ -82,8 +73,6 @@ _FAMILY = (
 
 @dataclass(frozen=True)
 class Run:
-    """One run on the item: its session, kind, when it started, how it ended and what it left."""
-
     session_id: str
     kind: str
     started_at: float
@@ -104,13 +93,10 @@ class Run:
 
 @dataclass(frozen=True)
 class WorkSoFar:
-    """The newest runs on an item, newest first, and how many older ones are left out."""
-
     runs: tuple[Run, ...]
     older: int
 
     def line(self, when: Callable[[float], str]) -> str:
-        """The Work so far line's value: each run's entry, separated by ;, or none."""
         entries = [run.entry(when) for run in self.runs]
         if self.older:
             entries.append(f"{self.older} older left out")
@@ -118,9 +104,8 @@ class WorkSoFar:
 
 
 def of(database: sqlite3.Connection, item_id: str, *, reader: str | None = None) -> WorkSoFar:
-    """The item's runs as its Work so far line names them, one per session (its newest), without
-    the session of the task `reader`'s root (the run reading the block, a Subagent's being its
-    root's)."""
+    """The item's runs as its Work so far line names them, one per session, without the session
+    of the task `reader`'s root."""
     seen = {_root_session(database, reader) if reader else None}
     rows: list[tuple[str, str, str, str | None, str, float]] = []
     for row in database.execute(_ROOTS, {"item": item_id}).fetchall():

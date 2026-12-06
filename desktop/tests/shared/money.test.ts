@@ -21,8 +21,6 @@ describe("preciseMoney", () => {
   });
 });
 
-// R33: a figure is formatted by its own currency, never a sign written in by hand, and figures in
-// different currencies are never added.
 describe("each figure in its own currency", () => {
   it("USD, EUR and INR take their own sign; a currency with none keeps its code after", () => {
     expect(preciseMoney(50, "USD")).toBe("$0.50");
@@ -53,8 +51,6 @@ describe("each figure in its own currency", () => {
   });
 });
 
-// R90: two or more currencies read as a list, in one order on every page: the profile's own
-// currency first, then the others by code.
 describe("figures in several currencies", () => {
   it("one, two and three currencies", () => {
     expect(figureList(["$5"])).toBe("$5");

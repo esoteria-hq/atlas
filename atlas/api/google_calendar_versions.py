@@ -1,9 +1,5 @@
-"""What a Google Calendar change is, as a person would see it. An event's version is made from
-what a person sees (its time, title, people and their replies, place, notes, link), never from
-what Google rewrites when nothing changed (etag, updated). An occurrence of a repeating meeting
-that keeps its usual time is the series' change, made without its date, so every such occurrence
-shares one version and a change to the series wakes Atlas once (live 2026-10-25: Google touching
-one daily series made 730 Wake-ups, twice). An occurrence moved, or cancelled alone, is its own."""
+"""What a Google Calendar change is, as a person would see it, never what Google rewrites when
+nothing changed (etag, updated)."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -11,7 +7,6 @@ from typing import Any, cast
 
 type Json = dict[str, Any]
 
-# What a person sees of an event, as Google lists it.
 _SEEN = (
     "summary",
     "description",
@@ -67,7 +62,6 @@ def change(calendar: str, item: str, current: Json, *, series_cancelled: bool) -
 
 
 def _keeps_its_place(event: Json, series_cancelled: bool) -> bool:
-    """Whether the occurrence is as its series has it: neither moved nor cancelled alone."""
     if event.get("status") == "cancelled":
         return series_cancelled
     original = cast(Json, event.get("originalStartTime") or {})
@@ -84,7 +78,6 @@ def _instant(written: object) -> datetime | None:
 
 
 def _time_of_day(moment: Json) -> Json:
-    """A start or end without its date: an occurrence's time of day in its time zone."""
     written = moment.get("dateTime")
     if not isinstance(written, str):
         return {"all_day": True}
@@ -116,5 +109,4 @@ def _seen(event: Json) -> Json:
 
 
 def _absence(current: Json) -> Json:
-    """An event Google no longer has is a change of its own."""
     return {"absent": True} if current.get("source_absent") else {}

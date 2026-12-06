@@ -17,12 +17,8 @@ from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 from atlas.store.lifecycles import TASKS
 
-# Why news of a routine's coding job was set aside: the routine is deleted, paused, or can't run
-# now (stuck, or past its end).
 type SetAside = Literal["deleted", "paused", "off"]
 
-# A routine's run a delivery starts is its occurrence `github:<delivery id>`, so a delivery starts
-# a routine once however it is reached.
 OCCURRENCE = "github:"
 
 
@@ -49,16 +45,13 @@ class Receipt:
     pull_request: int | None
     head_sha: str | None
     payload: str
-    # The coding job whose pull request it is on, and the news its run is told; None for both
-    # when it is on no coding job's pull request, or brings it nothing.
     job_id: str | None = None
     news: str | None = None
 
 
 @dataclass(frozen=True)
 class News:
-    """News not yet told, for the job's run: the task to tell it, and whether the user stopped
-    the job (nothing is told of a dropped job)."""
+    """News not yet told for the job's run; nothing is told of a job the user stopped."""
 
     receipt_id: str
     job_id: str
@@ -76,7 +69,6 @@ def routed(
     *,
     now: float,
 ) -> None:
-    """The route broker routed `connection_id`'s installations to `route`."""
     with transaction(database):
         database.execute(
             "INSERT INTO github_event_routes(connection_id,route,installations,user_id,routed_at)"
@@ -92,7 +84,6 @@ def route_of(database: sqlite3.Connection, connection_id: str) -> Route | None:
 
 
 def at(database: sqlite3.Connection, route: str) -> Route | None:
-    """The connection whose route `route` is."""
     return _route(database, "route", route)
 
 
@@ -144,7 +135,6 @@ def receive(database: sqlite3.Connection, receipt: Receipt, *, now: float) -> bo
 
 
 def told_of_commit(database: sqlite3.Connection, job_id: str, head_sha: str) -> bool:
-    """Whether the job's run already has news of a failing check on `head_sha`."""
     return bool(
         database.execute(
             "SELECT 1 FROM github_event_receipts WHERE job_id=? AND head_sha=? "
@@ -168,7 +158,8 @@ def untold(database: sqlite3.Connection) -> list[News]:
 
 
 def tell(database: sqlite3.Connection, receipt_ids: list[str], task_id: str) -> None:
-    """The news of `receipt_ids` is `task_id`'s run's to hear. In the caller's transaction."""
+    """The news of `receipt_ids` is `task_id`'s run's to hear. Run inside the caller's
+    transaction."""
     database.executemany(
         "UPDATE github_event_receipts SET tell_task_id=? WHERE id=? AND told=0",
         [(task_id, receipt) for receipt in receipt_ids],
@@ -178,9 +169,8 @@ def tell(database: sqlite3.Connection, receipt_ids: list[str], task_id: str) -> 
 def set_aside(
     database: sqlite3.Connection, receipt_ids: list[str], because: SetAside | None = None
 ) -> None:
-    """Nobody is told this news (the user stopped the job, or nobody can follow it up); `because`
-    the routine whose run launched the job is deleted, paused or off, kept for the Trail. In the
-    caller's transaction."""
+    """Nobody is told this news; `because` is kept for the Trail. Run inside the caller's
+    transaction."""
     database.executemany(
         "UPDATE github_event_receipts SET told=1, set_aside=? WHERE id=?",
         [(because, r) for r in receipt_ids],
@@ -189,8 +179,6 @@ def set_aside(
 
 @dataclass(frozen=True)
 class SetAsideNews:
-    """News of a routine's coding job nobody was told, as the Trail shows it."""
-
     receipt_id: str
     job_id: str
     because: SetAside
@@ -198,8 +186,7 @@ class SetAsideNews:
 
 
 def set_aside_for_routines(database: sqlite3.Connection) -> list[SetAsideNews]:
-    """Each news set aside because the routine whose run launched its job is deleted, paused or
-    off, oldest first."""
+    """Each news set aside because its job's routine is deleted, paused or off, oldest first."""
     rows = database.execute(
         "SELECT id,job_id,set_aside,received_at FROM github_event_receipts "
         "WHERE set_aside IS NOT NULL AND job_id IS NOT NULL ORDER BY received_at,rowid"
@@ -222,9 +209,8 @@ def take_news(database: sqlite3.Connection, task_id: str) -> list[str]:
 
 
 def woke_atlas(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether GitHub's news of a coding job started or reached `task_id` (a root task), a turn of
-    Atlas's own, so its words are never the user's. A turn the user started that hears the news
-    stays theirs; a routine's run a delivery started is read by its occurrence (`OCCURRENCE`)."""
+    """Whether GitHub's news of a coding job started or reached root task `task_id`, a turn of
+    Atlas's own whose words are never the user's."""
     return (
         database.execute(
             "SELECT 1 FROM github_event_receipts r JOIN tasks t ON t.id=r.tell_task_id"
@@ -273,12 +259,10 @@ def delivered(database: sqlite3.Connection, delivery_id: str) -> Kept | None:
 
 
 def routines_looked_for(database: sqlite3.Connection, receipt_id: str, *, now: float) -> None:
-    """The routines `receipt_id` starts were started. In the caller's transaction."""
+    """The routines `receipt_id` starts were started. Run inside the caller's transaction."""
     database.execute("UPDATE github_event_receipts SET routines_at=? WHERE id=?", (now, receipt_id))
 
 
-# The routine runs a pull request's close started, or joined while they waited: `ended_by`,
-# `closing_run` and `closes_ended` must agree on which runs these are.
 _CLOSE_RUNS = (
     "(SELECT routine_id,task_id,occurrence FROM routine_runs UNION ALL SELECT routine_id,task_id,"
     "occurrence FROM routine_run_changes) run JOIN github_event_receipts g "
@@ -289,9 +273,7 @@ _CLOSE_RUNS = (
 
 def ended_by(database: sqlite3.Connection) -> list[tuple[str, str]]:
     """(routine id, delivery id) for each routine not deleted whose run a pull request's close
-    (merged or not) started, or joined while it waited, once that run has ended and its card
-    isn't stuck, and that the close hasn't ended yet (`ended`). A failed run's stuck card waits
-    for the user: its Try again runs the close again, and its Stop, or the routine's, ends it."""
+    started or joined, once that run ended with no stuck card and the close hasn't ended it yet."""
     rows = database.execute(
         f"SELECT DISTINCT run.routine_id,g.delivery_id FROM {_CLOSE_RUNS} "
         "JOIN tasks t ON t.id=run.task_id WHERE r.deleted=0 "
@@ -304,8 +286,8 @@ def ended_by(database: sqlite3.Connection) -> list[tuple[str, str]]:
 
 
 def closing_run(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether `task_id` is the run a pull request's close started, or joined, on a routine
-    watching that one pull request: its last, which nothing runs again."""
+    """Whether `task_id` is the last run, which nothing runs again, a pull request's close started
+    or joined on a routine watching that one pull request."""
     return (
         database.execute(
             f"SELECT 1 FROM {_CLOSE_RUNS} WHERE run.task_id=? "
@@ -317,8 +299,8 @@ def closing_run(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def ended(database: sqlite3.Connection, routine_id: str, delivery_id: str, *, now: float) -> None:
-    """The close `delivery_id` ended the routine, or was found not to: never looked at again, so
-    a routine the user restores stays."""
+    """The close `delivery_id` ended the routine, or was found not to; never looked at again, so a
+    routine the user restores stays."""
     with transaction(database):
         database.execute(
             "INSERT OR IGNORE INTO github_routine_ends(routine_id,delivery_id,ended_at) "
@@ -328,9 +310,8 @@ def ended(database: sqlite3.Connection, routine_id: str, delivery_id: str, *, no
 
 
 def closes_ended(database: sqlite3.Connection, routine_id: str, *, now: float) -> None:
-    """Each close already delivered to the routine ended it (`ended`): the user deleted it, so
-    a routine they restore stays, whatever its close's run was doing. In the caller's
-    transaction."""
+    """Each close already delivered to the routine counts as having ended it, so a routine the
+    user restores stays. Run inside the caller's transaction."""
     database.execute(
         "INSERT OR IGNORE INTO github_routine_ends(routine_id,delivery_id,ended_at) "
         f"SELECT DISTINCT run.routine_id,g.delivery_id,? FROM {_CLOSE_RUNS} "
@@ -348,8 +329,6 @@ def last_received(database: sqlite3.Connection, connection_id: str) -> float | N
 
 
 def forget_told(database: sqlite3.Connection) -> None:
-    """Forget what each delivery said, but its id, so a replay is still refused; news not yet told
-    keeps its words to tell: the user's Forget everything."""
     with transaction(database):
         database.execute(
             "UPDATE github_event_receipts SET payload='', news=CASE WHEN told=0 THEN news END "

@@ -1,7 +1,4 @@
-"""Copying Traces, as the engine does every few seconds: a finished run's Trace reaches the
-user's Langfuse as one trace named for the user and session, with a generation per model call
-and a span per tool call; while Langfuse is down, Traces wait and arrive later in order; with
-no Langfuse configured nothing is sent."""
+"""Copying Traces, as the engine does every few seconds, to the user's Langfuse."""
 
 import asyncio
 import json
@@ -39,12 +36,10 @@ def fake_langfuse(monkeypatch: pytest.MonkeyPatch) -> FakeLangfuse:
 
 
 def _answer(text: str) -> ToolCall:
-    """A normal chat answer, without the unsent-answer fallback and its diagnostic score."""
     return ToolCall("SendToUser", {"content": text, "end_turn": True})
 
 
 def _looks(fake_langfuse: FakeLangfuse, clock: MovableClock) -> None:
-    """One look of the worker, which copies the Traces waiting once its jobs are done."""
     copy = trace_copy.copier(http=fake_langfuse.client)
     with closing(connect()) as database:
         asyncio.run(Worker(database, Providers(), clock, kinds={}, after_look=[copy]).look())
@@ -132,7 +127,6 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
 def _labels(fake_langfuse: FakeLangfuse) -> set[tuple[str, str]]:
-    """Each span's environment and release, as Langfuse files them."""
     return {
         (said["langfuse.environment"], said["langfuse.release"])
         for spans in fake_langfuse.traces().values()
@@ -290,7 +284,6 @@ def test_without_langfuse_a_fallback_answer_keeps_its_trace_and_diagnostic_score
 
 
 def _copied_chat(fake_openai: FakeOpenAI, fake_langfuse: FakeLangfuse, clock: MovableClock) -> str:
-    """A chat whose one run's Trace has reached Langfuse; returns the session's id."""
     fake_openai.reply(_answer("March."))
     session_id = chat(fake_openai, "When does Acme renew?")
     _looks(fake_langfuse, clock)
@@ -339,7 +332,6 @@ def test_a_copy_is_deleted_from_langfuse_after_90_days_but_its_test_items_stay(
     assert fake_langfuse.deleted == [trace_id]
     assert list(fake_langfuse.datasets["renewals"]) == [f"item-{trace_id}"]
     with closing(connect()) as database:
-        # The Trace in the profile lasts as long as its session.
         assert runs.find(database, trace_id) is not None
 
 
@@ -580,7 +572,6 @@ def test_a_trace_that_cannot_be_built_waits_and_holds_up_none_behind_it(
     chat(fake_openai, "When does Acme renew?", "And Globex?")
     with closing(connect()) as database:
         second, first = runs.recent(database)
-        # What only a fault of Atlas's own leaves: a recorded call nothing can read back.
         kept = dict(
             database.execute("SELECT id, request FROM trace_calls WHERE run_id = ?", (first.id,))
         )
@@ -599,7 +590,6 @@ def test_a_trace_that_cannot_be_built_waits_and_holds_up_none_behind_it(
         for call_id, request in kept.items():
             database.execute("UPDATE trace_calls SET request = ? WHERE id = ?", (request, call_id))
         database.commit()
-    # It waits for its own retry like any failure: not tried again at the very next look.
     _looks(fake_langfuse, clock)
     assert list(fake_langfuse.traces()) == [second.id]
     clock.now = START + timedelta(minutes=2)
@@ -613,7 +603,7 @@ def test_an_answer_that_is_not_langfuses_keeps_traces_waiting(
     fake_openai.reply(_answer("March."))
     chat(fake_openai, "When does Acme renew?")
     clock = MovableClock(START)
-    # Some other web server at the address: a page, answered 200. Langfuse always answers JSON.
+    # Langfuse always answers JSON: a page answered 200 is some other web server.
     fake_langfuse.answer_next = [200]
 
     _looks(fake_langfuse, clock)
@@ -621,7 +611,6 @@ def test_an_answer_that_is_not_langfuses_keeps_traces_waiting(
     with closing(connect()) as database:
         health = trace_outbox.health(database)
     assert (health.waiting, health.refused, health.maybe_missing) == (1, 0, 0)
-    # It waits its turn like Langfuse being away: the very next look doesn't try again.
     _looks(fake_langfuse, clock)
     assert fake_langfuse.traces() == {}
     clock.now = START + timedelta(minutes=2)
@@ -656,8 +645,6 @@ def test_a_job_run_its_worker_was_killed_during_still_reaches_langfuse_once(
                 )
             finally:
                 runs.job.reset(token)
-            # The worker dies here: the run is never recorded as ended, nor queued. The next
-            # worker takes the job once its lease is up, which ends the run it finds going.
             later = now + 3600
             assert jobs.claim_due_job(database, now=later, leases={"reading": 60}) is not None
             return claim.run_id
@@ -668,6 +655,5 @@ def test_a_job_run_its_worker_was_killed_during_still_reaches_langfuse_once(
     _looks(fake_langfuse, clock)
 
     assert list(fake_langfuse.traces()) == [traces.job_trace_id("dana", job_run_id)]
-    # The next worker to start finds it copied and sends nothing again.
     _looks(fake_langfuse, clock)
     assert len(fake_langfuse.exports) == 1

@@ -1,13 +1,6 @@
 """Where a word of Atlas's own work about an Open item goes, answered once for every path that puts
-one there (a result, a question, news joining a card), so no refusal names a move another refuses
-(docs/adr/2026-11-15-one-answer-for-an-items-card.md). An item has one card
-(docs/adr/2026-11-01-an-open-item-has-one-card.md): the word goes on this work's own card when the
-item has no other, when the tidy-up's redo takes that card's place, or when this work's own card
-already waits on the user, since it is in front of them already; else it joins the item's card
-(as a note on a card the user is working on, for the tidy-up's redo of it) when that card can take
-news; else it is recorded on the item and the work ends with no card. A closed item takes no
-more news: the card telling how it ended is the closing work's own
-(docs/adr/2026-11-16-the-card-saying-an-item-is-over-closes-it.md)."""
+one there (docs/adr/2026-11-15-one-answer-for-an-items-card.md); an item has one card
+(docs/adr/2026-11-01-an-open-item-has-one-card.md)."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -24,8 +17,7 @@ class OwnCard:
 
 @dataclass(frozen=True)
 class Join:
-    """The word joins `card`, the Open item `item`'s card; `worked_on` says how the user is working
-    on it when this work is the tidy-up's redo of it, and the word is then a note on it."""
+    """The word joins the Open item `item`'s card `card`, as a note when `worked_on` is set."""
 
     card: str
     item: str
@@ -34,9 +26,7 @@ class Join:
 
 @dataclass(frozen=True)
 class Withdraw:
-    """The Open item `item`'s card `card` waits on the user's decision, and its work would read
-    news only once they decide: the word goes on this work's own card once that card is
-    withdrawn saying what changed, or on the item when the news changes nothing it asks
+    """The item's card `card` waits on the user's decision, so the word waits for it to be withdrawn
     (docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md)."""
 
     card: str
@@ -55,13 +45,12 @@ type Answer = OwnCard | Join | Withdraw | Record
 
 
 def where(database: sqlite3.Connection, own: str, item_id: str, *, now: float) -> Answer:
-    """Where the word of the work owning the card `own` about the Open item `item_id` goes at
-    `now`; read inside the publishing transaction, so two runs finishing at once can't both make
-    the item's card."""
+    """Where the word of the work owning the card `own` about the Open item `item_id` goes; must
+    be read inside the publishing transaction."""
     item_id = surviving(database, item_id)
     waits = execution_cards.waits_on_rep(database, own)
     item = open_items.get(database, item_id)
-    # A closed item takes no more news: the card telling how it ended is this work's own.
+    # docs/adr/2026-11-16-the-card-saying-an-item-is-over-closes-it.md
     open_now = item is not None and item.status == "open"
     held = execution_cards.item_card(database, item_id, besides=own, now=now) if open_now else None
     if held is None or waits or card_redos.replaces(database, own, held):
@@ -75,9 +64,8 @@ def where(database: sqlite3.Connection, own: str, item_id: str, *, now: float) -
 
 
 def takes_a_note(database: sqlite3.Connection, own: str, card_id: str) -> bool:
-    """Whether news of the work owning `own` goes on the card `card_id` as a note after what it
-    says, for the user to read, instead of to its work: the user is working on it, and it is the
-    card the tidy-up started this work to redo, or it waits on their decision."""
+    """Whether news of the work owning `own` goes on the card `card_id` as a note for the user,
+    instead of to the card's work."""
     if card_redos.worked_on(database, card_id) is None:
         return False
     redo = card_redos.of(database, own)
@@ -87,8 +75,7 @@ def takes_a_note(database: sqlite3.Connection, own: str, card_id: str) -> bool:
 
 
 def refusal(answer: Answer) -> str | None:
-    """Why a card of this work's own can't come, saying the move that is taken instead; None when
-    it can."""
+    """Why a card of this work's own can't come, saying the move taken instead; None when it can."""
     match answer:
         case OwnCard():
             return None
@@ -128,8 +115,8 @@ def refusal(answer: Answer) -> str | None:
 def join_refusal(
     database: sqlite3.Connection, own: str, item_id: str, card_id: str, *, now: float
 ) -> str | None:
-    """Why the news of the work owning `own` can't join the card `card_id` of the Open item
-    `item_id`, saying the move that is taken instead (`where`); None when it joins."""
+    """Why the news of the work owning `own` can't join the card `card_id`, saying the move taken
+    instead; None when it joins."""
     answer = where(database, own, item_id, now=now)
     if isinstance(answer, OwnCard) and answer.waits:
         return (
@@ -163,9 +150,8 @@ def takes_news(
     *,
     now: float,
 ) -> str | None:
-    """Why the card named can't take news or be withdrawn from work on the Open item `item_id`:
-    None when it is one of that item's live cards at `now` (or, for an item merged away, the
-    surviving item's) of Atlas's own work, not this work's own (`own`)."""
+    """Why the card can't take news or be withdrawn; None when it is a live card of the item (or of
+    the item it merged into) from Atlas's own work other than `own`."""
     if isinstance(card, str):
         card = execution_cards.find(database, card)
     if card is None or open_items.get(database, item_id) is None:
@@ -193,8 +179,7 @@ def takes_news(
 
 
 def surviving(database: sqlite3.Connection, item_id: str) -> str:
-    """The Open item `item_id` names now: the item it was merged into, followed to the last, else
-    itself, so work naming a merged item reaches the cards it handed on."""
+    """The item `item_id` was last merged into, else itself."""
     seen = {item_id}
     while (item := open_items.get(database, item_id)) and (
         into := open_items_file.merged_into(item.status, item.inactive_reason)

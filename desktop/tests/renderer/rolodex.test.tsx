@@ -1,7 +1,4 @@
-// The Rolodex list on its pages (rolodex.pages; .scratch/rolodex-wiki/spec.md, The app): every
-// page under the tab its top block puts it on, counted; each row a name and a company only, opening
-// the page; Add someone asking Atlas; Find asking the engine; Within reach with who could introduce them; how far
-// the first fill has read while it goes on; and the list read again on rolodex.changed.
+// The Rolodex list on its pages.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -11,7 +8,6 @@ import { NOW } from "./people-fixtures";
 
 const STOPPED =
   "Atlas stopped filling your Rolodex when it lost access to Google. Reconnect Google to bring in the rest.";
-/** The stopped line with its key: the words' own box on the page. */
 async function stoppedLine(): Promise<HTMLElement> {
   const box = (await screen.findByText(STOPPED)).parentElement;
   if (!box) throw new Error("the stopped line has no box");
@@ -40,7 +36,6 @@ const RAJ = entryOf({
   name: "Raj Mehta",
   relationship: "prospect",
   tab: "prospects",
-  // Quiet since mid September: going cold.
   last_touch: "2026-09-15",
 });
 const LEO = entryOf({
@@ -77,7 +72,14 @@ const PILOT = entryOf({
     people: [{ path: PRIYA.path, name: "Priya Shah" }],
     page: "deals/northwind-pilot.md",
   },
-  open_deal: { amount: 48000, currency: "USD" },
+  open_deal: {
+    name: "Northwind pilot",
+    amount: 48000,
+    currency: "USD",
+    stage: "negotiating",
+    close: "2026-10-30",
+    last_touch: null,
+  },
   people: [{ path: PRIYA.path, name: "Priya Shah" }],
 });
 const FUNDRAISE = entryOf({
@@ -116,7 +118,6 @@ describe("the Rolodex on its pages", () => {
     expect(await screen.findByRole("tablist", { name: "Who to show" })).toHaveTextContent(
       "Everyone 3Clients 1Prospects 1",
     );
-    // Four segments at most (R24): the fourth is the menu key holding the rest.
     const pick = async (name: string) => {
       await user.click(screen.getByRole("button", { name: /^More relationships/ }));
       await user.click(
@@ -130,10 +131,8 @@ describe("the Rolodex on its pages", () => {
         .map((item) => item.textContent),
     ).toEqual(["You owe 1", "Going cold 1", "No reply yet 1", "Pitches 1"]);
     await user.keyboard("{Escape}");
-    // Whom the user owes first, then who waits on them, then who has gone quiet.
     expect(rowNames()).toEqual(["Priya Shah", "Leo Park", "Raj Mehta"]);
 
-    // Companies are no relationship: they head the pages beside the people's tabs.
     await user.click(
       within(screen.getByRole("tablist", { name: "Companies, deals and topics" })).getByRole(
         "tab",
@@ -151,7 +150,6 @@ describe("the Rolodex on its pages", () => {
     const engine = engineWith(PRIYA, RAJ);
     const { user } = await openRolodex(engine);
 
-    // What Priya's page says she is, owes and when she was last in touch stays on her page.
     const row = await within(panel()).findByRole("button", { name: /Priya Shah/ });
     expect(row).toHaveTextContent(/^PSPriya ShahNorthwind$/);
     expect(within(panel()).getByRole("button", { name: /Raj Mehta/ })).toHaveTextContent(
@@ -172,7 +170,6 @@ describe("the Rolodex on its pages", () => {
     );
     const pagesTabs = screen.getByRole("tablist", { name: "Companies, deals and topics" });
     expect(pagesTabs).toHaveTextContent("Companies 1Deals 1Topics 1");
-    // Neither is anyone: Everyone holds the people alone.
     expect(rowNames()).toEqual(["Priya Shah", "Raj Mehta"]);
 
     await user.click(within(pagesTabs).getByRole("tab", { name: "Deals 1" }));
@@ -295,7 +292,6 @@ describe("the Rolodex on its pages", () => {
 
     await waitFor(() => expect(engine.requests.map((r) => r.method)).toContain("prompt.submit"));
     await new Promise((resolve) => setTimeout(resolve, 50));
-    // However each press reached the engine, it opened one chat and took one message.
     const chats = new Set(
       engine.requests.flatMap((r) =>
         r.method === "prompt.submit" ? [(r.params as { session_id: string }).session_id] : [],
@@ -320,7 +316,6 @@ describe("the Rolodex on its pages", () => {
       },
     ];
     const { user } = await openRolodex(engine);
-    // The engine makes the chat, then restarts before its answer reaches the window.
     const create = engine.handlers["session.create"];
     engine.handlers["session.create"] = (params, exchange) => {
       engine.handlers["session.create"] = create;
@@ -335,7 +330,6 @@ describe("the Rolodex on its pages", () => {
     const name = "Ask for the intro to Nina Ross, through Priya Shah";
 
     await user.click(await screen.findByRole("button", { name }));
-    // Connected again, the window asks whether the lost ask landed before it is pressed again.
     const [made] = engine.requestKeys.sent.filter(({ method }) => method === "session.create");
     await waitFor(() =>
       expect(
@@ -415,7 +409,6 @@ describe("the Rolodex on its pages", () => {
       stopped_by: null,
     };
     await openRolodex(engine);
-    // One line, the engine's own words of how far it is (R29).
     expect(
       await screen.findByRole("heading", { name: /^Atlas is still filling your Rolodex/ }),
     ).toBeVisible();

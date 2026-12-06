@@ -160,10 +160,7 @@ def _calls(
     calls: list[traces.Call],
     tools_run: dict[str, traces.TracedTool],
 ) -> list[str]:
-    """Each call: what it was sent that the calls before it weren't (instructions an earlier call
-    sent are named, not repeated), its tools by name, and its answer."""
     lines: list[str] = []
-    # Each text of instructions, by the call that first sent it.
     instructions_seen: dict[str, int] = {}
     items_seen: set[str] = set()
     for number, call in enumerate(calls, start=1):
@@ -193,8 +190,6 @@ def _calls(
 
 
 def _pressed(tools: list[traces.TracedTool]) -> list[str]:
-    """What the run's cards' presses carried out after the run, each with when it was decided and
-    when it ended."""
     if not tools:
         return []
     lines = ["", "carried out on its card's press:"]

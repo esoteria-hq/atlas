@@ -1,8 +1,5 @@
 """What an imported skill package must hold, checked against the shared rules in
-`import_rules.json`: its SOURCE.json, no name the mapping table renames left, every "can't do
-this step yet" line naming a known capability and nothing Atlas has, and every link resolving. A
-plugin skill also belongs to a connector, is named for it, and keeps every source file but its
-Markdown byte-identical."""
+`import_rules.json`."""
 
 import hashlib
 import json
@@ -17,26 +14,16 @@ from atlas.skills import catalog
 from atlas.tools.skill_guides import connector_skills
 from tests.outside_words import mapping
 
-# A package's records, not its text; licences are upstream text.
 _PROVENANCE = {"SOURCE.json", "CHANGES.md"}
 _SKILL_LINK = re.compile(r"`([a-z0-9][a-z0-9-]*)` skills?\b")
-# A link's target is a file unless it is an address with a scheme (`https:`, or
-# `sandbox://`), an anchor or a placeholder (`<url>`, `{field}`, a bare word such as `(link)`); a
-# `#section` after the file names a place in it. A bare path starts a word, so a URL's or a longer
-# name's tail isn't one ("transcripts/year", "github.com/.../templates/x"), and one ending in `*`
-# is a pattern.
 _FILE_LINK = re.compile(
     r"\]\(((?![a-z][a-z0-9+.-]*:|#|<|\{)[^)#\s]*[./][^)#\s]*)(?:#[^)\s]*)?\)"
     r"|`?(?<![\w./-])((?:references|scripts|templates|assets)/[\w./-]+\w)(?![\w./-]*\*)"
 )
-# What a source must name: a template skill its template, its name there and every template
-# holding it (a skill merged into another package names the same, with `merged`).
 _SOURCE_KEYS = {
     "template": ("template", "skill", "appearances"),
 }
-# The categories a Template skill's source names, as its templates are filed;
-# Engineering since the Engineering and Product bots' skills came in for coding jobs
-# (docs/specs/2026-11-07-engineering-skills.md).
+# Engineering came with the coding jobs' skills (docs/specs/2026-11-07-engineering-skills.md).
 TEMPLATE_CATEGORIES = (
     "Sales",
     "Marketing",
@@ -47,11 +34,8 @@ TEMPLATE_CATEGORIES = (
     "Personal",
     "Engineering",
 )
-# The origins whose scripts are kept byte for byte and whose source may name a licence:
-# a plugin's and a template's.
 _MARKET_ORIGINS = {"plugin", "template"}
 
-# Atlas's skills that Template skills replaced (template ticket 2), each with its successor.
 REPLACED_BY_TEMPLATE = {
     "copy-editing": "edit-a-draft",
     "copywriting": "draft-for-a-channel",
@@ -106,16 +90,13 @@ def _plugin_sources(folder: Path) -> list[dict[str, Any]]:
 
 
 def _script_sources(folder: Path) -> list[dict[str, Any]]:
-    """The sources whose files other than Markdown are kept byte for byte: a plugin's, and a
-    template skill's, whose helper scripts moved out of its Markdown unchanged."""
     record = json.loads((folder / "SOURCE.json").read_text())
     return [e for e in record.get("sources", []) if e.get("origin") in _MARKET_ORIGINS]
 
 
 def verbatim(folder: Path) -> set[str]:
-    """The files a plugin skill or a Template skill copies byte for byte: every source file
-    but Markdown (`.md`, and `.mdc` rule files, which are Markdown too), so scripts,
-    assets and data stay as the plugin shipped them or as the template's code block held them."""
+    """The files a plugin skill or a Template skill copies byte for byte: every source file but
+    Markdown."""
     return {
         name
         for entry in _script_sources(folder)
@@ -126,7 +107,7 @@ def verbatim(folder: Path) -> set[str]:
 
 def template_script_problems(folder: Path) -> list[str]:
     """A Template skill's helper script without its sha256, or no longer the bytes of the code
-    block it moved from (spec.md, Helper scripts)."""
+    block it moved from."""
     found: list[str] = []
     for entry in _script_sources(folder):
         if entry.get("origin") != "template":
@@ -143,7 +124,6 @@ def template_script_problems(folder: Path) -> list[str]:
 
 
 def _texts(folder: Path) -> list[str]:
-    """The imported files that take the copying rules' text edits."""
     files = imported_files(folder)
     return [name for name in files if name not in verbatim(folder)] if files else []
 
@@ -183,8 +163,6 @@ def problems(folder: Path, skills: set[str]) -> list[str]:
 
 
 def _marker_problems(folder: Path) -> list[str]:
-    """A can't-do line naming something Atlas has (with Atlas's route) or no capability in the
-    fixed list."""
     found: list[str] = []
     for name, capability in markers(folder):
         if has := has_capability(capability):
@@ -250,10 +228,8 @@ def _label(entry: dict[str, Any]) -> str:
 
 
 def plugin_problems(folder: Path, files: list[str]) -> list[str]:
-    """How a plugin skill breaks its own rules: its plugin or its skill there unnamed, no
-    connector listing it (`skill_guides.connector_skills`), a name other than `<app>-<skill>`,
-    a source file without its sha256 or no longer byte-identical, a file the source lacks, or
-    an open licence whose repository THIRD_PARTY_NOTICES.md doesn't name."""
+    """How a plugin skill breaks its own rules: its names, connector, hashes, files and licence
+    notices."""
     sources = _plugin_sources(folder)
     if not sources:
         return []
@@ -302,12 +278,10 @@ def plugin_problems(folder: Path, files: list[str]) -> list[str]:
 
 
 def _repository(entry: dict[str, Any]) -> str:
-    """The `owner/repo` of a plugin's upstream link."""
     return "/".join(str(entry.get("upstream", "")).split("/")[3:5])
 
 
 def _helper_problems(folder: Path, marked: set[str]) -> list[str]:
-    """A plugin script RunSkillHelper won't run, with no can't-do line saying so."""
     if not _plugin_sources(folder) or rules()["refused_helper"] in marked:
         return []
     return [
@@ -319,7 +293,6 @@ def _helper_problems(folder: Path, marked: set[str]) -> list[str]:
 
 
 def _sibling_problems(folder: Path, name: str, text: str) -> list[str]:
-    """A plugin skill naming another of its plugin's skills by the plugin's name for it."""
     plugins = {str(entry.get("plugin")) for entry in _plugin_sources(folder)}
     return [
         f"{name}: names `{original}`, the plugin's name for {atlas}"
@@ -331,8 +304,6 @@ def _sibling_problems(folder: Path, name: str, text: str) -> list[str]:
 
 @cache
 def _plugin_names(root: Path, plugin: str) -> dict[str, str]:
-    """Each skill of `plugin` among the packages in `root`: the plugin's name for it, with its
-    Atlas name."""
     names: dict[str, str] = {}
     for folder in sorted(root.iterdir()):
         if not (folder / "SOURCE.json").is_file() or not (folder / "SKILL.md").is_file():
@@ -347,11 +318,9 @@ def _plugin_names(root: Path, plugin: str) -> dict[str, str]:
 
 def _name_problems(name: str, text: str, marked: set[str]) -> list[str]:
     found: list[str] = []
-    # A name a can't-do line lets stay is not then caught by a shorter mapped name inside it.
     for old in sorted(_kept_names(marked), key=len, reverse=True):
         text = _name_pattern(old).sub(" ", text)
     for entry in rules()["mapping"]:
-        # Plain English that happens to contain a mapped name ("the kit tints the box").
         said = text
         for phrase in entry.get("english", []):
             said = said.replace(phrase, "")
@@ -379,8 +348,6 @@ def _kept_names(marked: set[str]) -> list[str]:
 @cache
 def _name_pattern(name: str) -> re.Pattern[str]:
     start = r"(?<![\w])" if re.match(r"\w", name) else ""
-    # A capital after the name joins it to the next word in code, so only a
-    # lowercase letter, digit or underscore makes it a different word.
     end = r"(?![a-z0-9_])" if name[-1].isalnum() else ""
     return re.compile(start + re.escape(name) + end)
 
@@ -394,7 +361,6 @@ def _link_problems(folder: Path, name: str, text: str, skills: set[str]) -> list
                 name, f"skill {link.group(1)}", link.group(1) in skills, line, link.end(), missing
             )
         for link in _FILE_LINK.finditer(line):
-            # A Markdown link written inside a code span (`[text](url)`) shows the syntax.
             if link.group(1) and line.count("`", 0, link.start()) % 2:
                 continue
             target = link.group(1) or link.group(2)
@@ -404,16 +370,11 @@ def _link_problems(folder: Path, name: str, text: str, skills: set[str]) -> list
 
 
 def _file_exists(folder: Path, name: str, target: str, line: str) -> bool:
-    """Whether a file link from the package's file `name` reaches a file or a folder of the
-    package, from its root or the linking file's folder; or a file of another skill, by
-    `../<skill>/` or named on the same line ("the `x` skill (`references/y.md`)")."""
     path = target.rstrip("/")
     beside = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
     inside = not path.startswith("../")
     if {path, beside} & set(catalog.members(folder)) or (inside and (folder / path).is_dir()):
         return True
-    # A file of another skill: `../<skill>/<file>` from the package's root, or a file of the
-    # `x` skill the same line names.
     candidates = [(other, path) for other in _SKILL_LINK.findall(line) if other != folder.name]
     if beside.startswith("../"):
         other, _, member = beside.removeprefix("../").partition("/")

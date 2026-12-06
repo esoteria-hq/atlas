@@ -1,10 +1,5 @@
-"""Remove and Forget on What Atlas knows over /ws (.scratch/atlas-memory/spec.md, Remove and Forget;
-docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md): Remove takes a line out and
-Undo puts it back exactly; Forget purges the words from every store that holds them, the memory
-log keeping only that something was forgotten, and keeps a "don't relearn" marker the user sees
-and can remove. Neither the memory upkeep nor the `memory` tool learns a marked topic again, an
-upkeep pass under way when the user forgets leaves it forgotten, and a chat that had the line in
-its prompt is told not to use it."""
+"""Remove and Forget on What Atlas knows over /ws
+(docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md)."""
 
 import errno
 import json
@@ -103,9 +98,6 @@ def _chat(fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, text: str) -> None
 
 
 def _stores_holding(home: Path, word: str) -> list[str]:
-    """Every store whose text holds `word`, case aside: the memory files, Archived memory, the
-    daily files, the memory log, the Rolodex's files and every commit of its history, and its
-    notes."""
     found: list[str] = []
     texts = {
         "USER.md": memory_file(home, "USER.md"),
@@ -139,8 +131,6 @@ def _stores_holding(home: Path, word: str) -> list[str]:
 
 
 def _priya_everywhere(rpc: Rpc, home: Path) -> None:
-    """The fact in every store: Facts (said on What Atlas knows, so in the daily file and the
-    log), Archived memory, Heard, a Rolodex page and a Rolodex note."""
     rpc.call("memory.add_line", {"file": "business", "text": LISBON})
     archived = {
         "target": "memory",
@@ -222,7 +212,6 @@ def test_after_forget_the_words_are_in_no_store_and_the_marker_is_shown(
     assert forgot["still_in"] == []
     assert _stores_holding(isolated_home, "Lisbon") == []
     assert heard.waiting() == []
-    # The log keeps every change, those about the line saying only that something was forgotten.
     log_lines = [json.loads(line) for line in paths.memory_log_file().read_text().splitlines()]
     assert len(log_lines) >= logged
     assert "forget" in {line["op"] for line in log_lines}
@@ -232,7 +221,6 @@ def test_after_forget_the_words_are_in_no_store_and_the_marker_is_shown(
 
 
 def test_forget_takes_every_earlier_wording_of_the_line_too(rpc: Rpc, isolated_home: Path) -> None:
-    # More edits than a line's evidence names earlier learnings for (EARLIER_KEPT).
     cities = ["Pune", "Thane", "Nashik", "Nagpur", "Mumbai"]
     rpc.call("memory.add_line", {"file": "about", "text": "Lives in Pune."})
     for was, now in zip(cities, cities[1:], strict=False):
@@ -412,7 +400,6 @@ def test_a_chat_that_had_the_line_loaded_no_longer_reads_it_on_its_next_turn(
 
     assert f"- {LISBON}" in began
     assert "Lisbon" not in after
-    # Its prompt is built again from memory as it is now, and its own messages stay.
     assert "- Acme renews in March." in after and "Who renews in March?" in after
 
 
@@ -433,7 +420,6 @@ def test_a_turn_going_when_the_line_is_forgotten_is_told_and_the_next_turn_no_lo
     told = json.dumps(fake_openai.requests[-1], ensure_ascii=False)
     _chat(fake_openai, rpc, going, "Thanks")
 
-    # The turn finishes on the prompt it began with, told not to use the line.
     assert f"forget what you knew about “{topic}”" in told
     assert LISBON not in json.dumps(fake_openai.requests[-1], ensure_ascii=False)
 
@@ -531,8 +517,6 @@ def test_a_line_with_a_time_in_it_is_forgotten_by_all_its_words(
 def test_forget_takes_the_words_out_of_where_another_learning_came_from(
     rpc: Rpc, isolated_home: Path
 ) -> None:
-    """An email's subject, a window's title and its address are kept with a learning: the words
-    go from them, and the learning stays."""
     rpc.call("memory.add_line", {"file": "business", "text": LISBON})
     at = datetime.now(UTC)
     email = Said(
@@ -665,7 +649,6 @@ def test_forgetting_again_takes_an_earlier_wording_a_store_still_held(
 ) -> None:
     _lived_in(rpc, "Pune", "Mumbai")
     rpc.call("memory.forget", {"text": "Lives in Mumbai."})
-    # What a store the first Forget couldn't rewrite would still hold.
     left = {
         "target": "user",
         "section": "notes",

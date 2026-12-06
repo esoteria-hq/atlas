@@ -1,37 +1,6 @@
 """The broker's requests: root (an admin's profilectl, the builder, the server's conformance)
 creates, deletes, lists and inspects machines, and puts a Locked profile's to sleep; a profile wakes
-its own and nothing else. A request is a JSON object
-with an `op`; the answer is one too, `{"error": …}` when refused.
-
-Waking answers at once, never waiting for a machine: ready when its service answers, starting
-while it boots (the profile asks again), or why it can't wake. Starting a stopped machine is
-logged with why: the label a profile's early wake sent, or a step's own wake.
-
-`watch`, once a minute, counts each machine's awake time by month and puts a machine to sleep
-after the configured idle grace (initially five minutes), only after the service closes admission
-and saves browsers. Wake/stop serialize per Profile; pending stops survive broker restart.
-Unanswered activity never authorizes idle stop. A machine that is on but whose service has
-been silent for five minutes is restarted; still silent five minutes later it is turned off, so
-the next wake starts it fresh; silent after that too, it stays off and the profile hears it is
-given up on for half an hour, after which it may try again. At the monthly ceiling it
-quiesces commands and browsers before stopping, with a bounded forced-stop fallback. Past the
-ceiling it does not wake until the next month or an administrator changes the allowance.
-Each sleep the watch decides (idle, or at the ceiling) and a Locked profile's, the profile's
-engine hears once its stop has gone through: it keeps one `follow` asked, answered with the
-stage a status read then gives (sleeping, or out of hours) and a stamp, and asks again naming
-the stamp, so a stage decided between two asks, or while the engine restarted, is answered at
-once; a wake or status read since says newer, so it stands only until then. A follow whose
-engine hangs up is dropped (`FOLLOWS`), and a profile's newer one replaces it.
-The watch also snapshots each awake machine's data disk on the configured interval (initially
-15 minutes; a refused one is asked for again an interval later) and once when it sees the machine
-stopped. It keeps every snapshot of the last day, then the newest completed one of each UTC day
-up to the retention (initially 7 days), and always the newest completed one, so a machine asleep
-for weeks keeps its last; an errored snapshot is no backup. Since when each disk has
-unsnapshotted changes is kept in the records, so a restarted broker neither waits a fresh
-interval nor misses the snapshot of a machine that stopped while it was down; a wake keeps it, so
-the changes a failed sleep snapshot missed are not left waiting another interval. The machine
-itself holds no credential for this.
-"""
+its own and nothing else."""
 
 import asyncio
 import logging
@@ -59,21 +28,17 @@ logger = logging.getLogger(__name__)
 IDLE_AFTER = 5 * 60.0
 # How long each machine may be awake in a month, unless the settings say otherwise.
 AWAKE_HOURS_A_MONTH = 200
-# A machine that is on but whose service hasn't answered for this long is restarted. Booting,
-# resuming and taking a new release answer well within it (about a minute, seen 2026-10-20).
+# A machine that is on but whose service hasn't answered for this long is restarted.
 SILENT_RESTART_AFTER = 5 * 60.0
-# How long a machine that wouldn't answer even after a fresh start is left off before a wake
-# may try again.
+# How long a machine that wouldn't answer after a fresh start is left off before a wake may try.
 GAVE_UP_FOR = 30 * 60.0
-# How often `watch` runs; awake time between two watches counts up to twice this, so time the
-# broker was down (when nobody saw whether a machine was awake) isn't counted.
+# How often `watch` runs; awake time between two watches counts up to twice this.
 WATCH_EVERY = 60.0
 # How often an awake machine's data disk is snapshotted, unless the settings say otherwise.
 SNAPSHOT_EVERY = 15 * 60.0
 # How long a snapshot is kept, unless the settings say otherwise.
 SNAPSHOT_KEEP = 7 * 24 * 3600.0
-# How long every snapshot is kept before only one a day is, unless the settings say otherwise:
-# thinning keeps a profile's count well under EBS's snapshots-per-Region quota.
+# How long every snapshot is kept before only one a day is; thinning stays under EBS's quota.
 SNAPSHOT_KEEP_ALL = 24 * 3600.0
 
 _PROFILE_ONLY_WAKES = "A profile may only wake its own cloud computer."
@@ -99,9 +64,6 @@ _GIVEN_UP = (
 
 @dataclass
 class _Silence:
-    """Since when a profile's running machine hasn't answered, and how far healing it got:
-    0 nothing yet, 1 restarted, 2 turned off to start fresh, 3 given up on (at `gave_up_at`)."""
-
     since: float
     healed: int = 0
     gave_up_at: float = field(default=0.0)
@@ -136,22 +98,16 @@ class Broker:
         snapshot_keep: float = SNAPSHOT_KEEP,
         snapshot_keep_all: float = SNAPSHOT_KEEP_ALL,
     ) -> None:
-        # Since when each awake machine's disk has changes no snapshot holds: from its start,
-        # or its last snapshot. Absent while it sleeps.
         self._snapshot_every = snapshot_every
         self._snapshot_keep = snapshot_keep
         self._snapshot_keep_all = snapshot_keep_all
-        # When AWS last refused each profile's snapshot (`_refused_lately`); a restart asks at once.
         self._snapshot_refused: dict[str, float] = {}
         self._quiesce = quiesce
         self._idle = idle
         self._locks: dict[str, asyncio.Lock] = {}
         self._silences: dict[str, _Silence] = {}
         self._ceiling_since: dict[str, float] = {}
-        # Each profile's one `follow` waiting for the next stage the broker decides itself.
         self._followers: dict[str, asyncio.Future[Json]] = {}
-        # The last stage the broker decided itself for each profile, with its stamp (this
-        # broker's start and a count), until the profile's next wake or status read.
         self._decisions: dict[str, Json] = {}
         self._started = secrets.token_hex(4)
         self._count = 0
@@ -274,8 +230,7 @@ class Broker:
         return {"deleted": True}
 
     async def _sleep(self, profile: str) -> Json:
-        """A Locked profile's machine stopped now, its disks kept, whatever its use: root's, from
-        the builder
+        """A Locked profile's machine stopped now, its disks kept
         (docs/adr/2026-10-17-the-gateway-checks-plans-and-a-builder-makes-profiles.md)."""
         record = self._records.machine(profile)
         if record is None:
@@ -289,9 +244,6 @@ class Broker:
         return {"asleep": True}
 
     async def _follow(self, profile: str, seen: str) -> Json:
-        """The next stage the broker decides itself for `profile`'s machine (`_decided`) with its
-        stamp: at once when the last one's stamp isn't `seen`, the stamp the engine last heard,
-        else as it is decided, however long that is. A newer follow replaces this one."""
         decision = self._decisions.get(profile)
         if decision is not None and decision["stamp"] != seen:
             return decision
@@ -307,9 +259,6 @@ class Broker:
                 del self._followers[profile]
 
     async def _decided(self, profile: str) -> None:
-        """The broker stopped `profile`'s machine with no profile asking: its follow hears the
-        stage a status read now gives, stamped, kept for the next follow until the profile's
-        next wake or status read."""
         self._count += 1
         decision = {**await self._status(profile), "stamp": f"{self._started}-{self._count}"}
         self._decisions[profile] = decision
@@ -338,7 +287,6 @@ class Broker:
         self._records.observe(profile, now, charged)
         if state in {"stopped", "gone"}:
             self._records.finish_stop(profile)
-        # Its last changes, now that it has stopped writing them.
         if (
             state == "stopped"
             and self._records.unsnapshotted_since(profile) is not None
@@ -353,31 +301,26 @@ class Broker:
             self._records.begin_stop(profile, now)
             await self._stop(profile, record)
             if profile not in self._decisions:
-                # Told once it went through; a stop retried after one was told isn't told again.
                 await self._decided(profile)
 
     async def _snapshot_if_due(self, profile: str, record: MachineRecord, now: float) -> None:
         since = self._records.unsnapshotted_since(profile)
         if since is None:
-            # Awake, but woken while the broker wasn't watching: its changes count from now.
             self._records.changed_since(profile, now)
         elif now - since >= self._snapshot_every and not self._refused_lately(profile, now):
             await self._snapshot(profile, record, now)
 
     def _refused_lately(self, profile: str, now: float) -> bool:
-        """AWS refused the profile's last snapshot less than an interval ago, often as
-        throttling: it is asked again an interval later, not on every watch."""
+        """AWS refused the profile's last snapshot within an interval, often as throttling."""
         refused = self._snapshot_refused.get(profile)
         return refused is not None and now - refused < self._snapshot_every
 
     async def _snapshot(self, profile: str, record: MachineRecord, now: float) -> bool:
-        """Snapshot the machine's data disk and remove the profile's snapshots past keeping
-        (`_remove_old_snapshots`); False when AWS refused."""
         if self._fleet is None:
             return False
         try:
             await self._fleet.snapshot(profile, record.machine_id)
-        except Exception:  # a refused snapshot mustn't stop the watch's sleeping
+        except Exception:
             logger.exception("snapshotting %s's cloud computer failed", profile)
             self._snapshot_refused[profile] = now
             return False
@@ -385,14 +328,11 @@ class Broker:
         self._records.changed_since(profile, now)
         try:
             await self._remove_old_snapshots(profile, now)
-        except Exception:  # removed with the next snapshot instead
+        except Exception:
             logger.exception("removing %s's old snapshots failed", profile)
         return True
 
     async def _remove_old_snapshots(self, profile: str, now: float) -> None:
-        """Keep every completed snapshot of the last `snapshot_keep_all`, then the newest
-        completed one of each UTC day up to `snapshot_keep`, and always the newest completed one;
-        remove the rest and every errored one. One still being made stays."""
         if self._fleet is None:
             return
         snapshots = sorted(
@@ -450,11 +390,7 @@ class Broker:
         if activity.idle_for < self._idle_after or self._idle is None:
             return False
         if activity.sleeping and record.hibernate and not self._records.sleep_operation(profile):
-            # A cold recovery hold belongs to root; wake adopts its operation before idle sleep.
             return False
-        # A hold without an operation on a machine that stops is an idle stop whose preparation
-        # went unanswered (its save outlasted the wait, or failed): the service answers a hold
-        # it has with prepared, so preparing again finishes the stop.
         if record.hibernate:
             identity = self._records.sleep_operation(profile) or secrets.token_hex(16)
             self._records.prepare_hibernation(profile, identity)
@@ -474,9 +410,6 @@ class Broker:
         return _waking("out_of_hours", reason)
 
     async def _wake(self, profile: str, reason: str = "") -> Json:
-        """`reason` is why the profile woke it (its early wake's label), logged as the machine
-        starts so a wrong guess's machine time can be counted; a step's own wake names none. The
-        stage the broker last decided itself is over: this answer says newer."""
         self._decisions.pop(profile, None)
         if self._records.maintenance(profile).get("held"):
             return _waking(
@@ -508,8 +441,6 @@ class Broker:
             case "stopped":
                 self._records.finish_stop(profile)
                 if silence is not None:
-                    # A fresh start gets its own five minutes to answer, however long ago the
-                    # machine was turned off.
                     silence.since = self._clock()
                 await self._fleet.start(record.machine_id)
                 logger.info("starting %s's cloud computer: %s", profile, reason or "a step")
@@ -572,8 +503,6 @@ class Broker:
         return _waking("ready", ready_reason)
 
     async def _silent(self, profile: str, record: MachineRecord, now: float) -> Json:
-        """The machine is on and its service didn't answer: heal it once it has been silent long
-        enough (see the module's docstring), and answer what the profile hears meanwhile."""
         silence = self._silences.setdefault(profile, _Silence(now))
         if silence.healed == 3:
             return _waking("unavailable", _GIVEN_UP)
@@ -584,7 +513,6 @@ class Broker:
         if silence.healed == 1:
             await self._fleet.reboot(record.machine_id)
             return _waking("starting", _RESTARTING)
-        # An ordinary stop, never hibernation: a hung machine's memory isn't worth keeping.
         self._records.begin_stop(profile, now)
         await self._fleet.sleep(record.machine_id)
         if silence.healed == 2:
@@ -593,9 +521,8 @@ class Broker:
         return _waking("unavailable", _GIVEN_UP)
 
     async def _status(self, profile: str) -> Json:
-        """The stage `profile`'s machine is at, starting nothing. Stopped, stopping, or with a
-        stop under way (AWS may still say running), it is asleep: out of hours past the month's
-        hours, as a wake would answer, else sleeping."""
+        """The stage `profile`'s machine is at, starting nothing; with a stop under way AWS may
+        still say running."""
         record = self._records.machine(profile)
         if record is None or self._fleet is None:
             return _waking("unavailable", _NO_MACHINE)
@@ -632,7 +559,6 @@ class Broker:
         }
 
     async def _inspect(self, profile: str) -> Json:
-        """What `profile`'s machine was given that would break its isolation (conformance)."""
         record = self._records.machine(profile)
         if record is None:
             return {"error": f"{profile} has no cloud computer."}
@@ -660,7 +586,6 @@ class Broker:
 
 
 def _wake_reason(request: Json) -> str:
-    """A profile's reason for a wake, bounded and on one line: a profile may send anything."""
     reason = request.get("reason")
     return " ".join(reason.split())[:80] if isinstance(reason, str) else ""
 

@@ -1,6 +1,4 @@
-// The switch and the unknowns (FIX-SPEC-R6 S35): a connection's views switched off draw nothing
-// in any chat while other connections' still show; and whatever a view says that Atlas does not
-// know is answered or ignored, never thrown or drawn as an error.
+// The switch and the unknowns.
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
@@ -35,7 +33,6 @@ async function chatWith(cards: { server: string; page?: boolean }[]) {
         tool_result: {},
       };
       engine.mcpApps.push(card);
-      // A card whose page is absent comes by the list alone, its page read as none.
       if (page) engine.publish(run.sessionId, "mcp_app.card", { card, page: PAGE });
     });
     engine.mcpAppPages.push(PAGE);

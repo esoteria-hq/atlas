@@ -1,6 +1,4 @@
-"""`atlas trace list`'s search, spawned as an Admin runs it: `--grep` over the values a run's Trace
-holds and what the user wrote while it went, job runs and side calls with `--jobs`, a window's
-written UTC offset, `--limit`, and every user's profile with `--all`."""
+"""`atlas trace list`'s search, spawned as an Admin runs it."""
 
 import json
 import sqlite3
@@ -26,7 +24,6 @@ def _at(hour: int, minute: int = 0) -> float:
 def _running(
     database: sqlite3.Connection, session_id: str, at: float, *, ends: float | None
 ) -> Generator[runs.Running]:
-    """A chat run of the session from `at`, ended at `ends` (None: still going)."""
     _chat(database, session_id, at)
     running = runs.begin(
         database,
@@ -54,7 +51,6 @@ def _chat(database: sqlite3.Connection, session_id: str, at: float) -> None:
 
 
 def _answered(database: sqlite3.Connection | None, output: traces.Output, at: float) -> None:
-    """A model call at `at` that answered `output`: the run's, the job run's, or a side call."""
     begun = traces.begin(database, {"model": "gpt-6-luna"}, model="gpt-6-luna", now=at)
     traces.ended(
         begun, status="answered", output=output, usage=Usage(), first_token_at=None, now=at + 1
@@ -81,7 +77,6 @@ def _said(database: sqlite3.Connection, session_id: str, words: str, at: float) 
 
 
 def _listed(printed: str) -> list[str]:
-    """The sessions of the runs listed, in order."""
     return [
         line.split("session ")[1].split()[0] for line in printed.splitlines() if "session " in line
     ]
@@ -109,7 +104,6 @@ def test_grep_finds_what_the_model_said_and_called_never_the_keys_it_is_stored_u
         with _running(database, "plain", _at(15), ends=_at(15, 5)):
             _answered(database, traces.Output(text="Hello."), _at(15, 1))
 
-    # Every stored output is JSON with these keys; none is a value either run holds.
     for key in ("reasoning", "text", "false", "_", "tool_calls"):
         assert _grep(isolated_home, key) == "No runs found.\n", key
     assert _listed(_grep(isolated_home, "contract date")) == ["contract"]
@@ -131,7 +125,6 @@ def test_grep_finds_what_the_user_sent_while_the_run_went(isolated_home: Path) -
     window = ("--since", "2026-11-10T13:00", "--until", "2026-11-10T15:00")
     assert _listed(_grep(isolated_home, "globex", *window)) == ["told"]
     assert _grep(isolated_home, "globex", "--since", "2026-11-10T15:00") == "No runs found.\n"
-    # Written after the run had ended, before any run of the session: no run's.
     assert _grep(isolated_home, "initech") == "No runs found.\n"
     assert _listed(_grep(isolated_home, "emailing hooli")) == ["going"]
 
@@ -141,16 +134,13 @@ def test_grep_finds_accented_words_quotes_and_backslashes_however_they_were_stor
 ) -> None:
     with closing(connect()) as database:
         with _running(database, "raw", _at(14), ends=_at(14, 5)):
-            # Arguments as the model wrote them: raw UTF-8, a quote escaped.
             arguments = json.dumps({"to": 'Ñandú "Le Bon"', "path": "C:\\Temp"}, ensure_ascii=False)
             _tool(database, "SendEmail", arguments, "Sent.", _at(14, 1))
         with _running(database, "escaped", _at(15), ends=_at(15, 5)):
-            # A result stored as JSON with its letters escaped, and the model's own answer.
             result = json.dumps({"said": "Zoë's offer: 50% off_now"})
             _tool(database, "ReadMail", "{}", result, _at(15, 1))
             _answered(database, traces.Output(text='Müller said "no"'), _at(15, 2))
         with _running(database, "near", _at(16), ends=_at(16, 5)):
-            # Each nearly what is searched for below: only a letter, a quote or a % apart.
             near = 'C:Temp holds 50 percent offxnow for Nandu "Le Bon", Zoe\'s, Muller "no"'
             _answered(database, traces.Output(text=near), _at(16, 1))
 
@@ -160,7 +150,6 @@ def test_grep_finds_accented_words_quotes_and_backslashes_however_they_were_stor
     assert _listed(_grep(isolated_home, "ZOË'S")) == ["escaped"]
     assert _listed(_grep(isolated_home, "50% off_now")) == ["escaped"]
     assert _listed(_grep(isolated_home, 'MÜLLER said "No"')) == ["escaped"]
-    # % and _ are only themselves, never any text or any letter.
     assert _grep(isolated_home, "50%offxnow") == "No runs found.\n"
     assert _grep(isolated_home, "off_now", "--since", "2026-11-10T16:00") == "No runs found.\n"
 
@@ -223,8 +212,6 @@ def test_jobs_refuses_session_and_failed_which_find_runs_alone(isolated_home: Pa
 
 @pytest.fixture
 def profiles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, isolated_home: Path) -> Path:
-    """The server's profiles: dana's chat runs at 13:00, 14:30, 15:30 and 16:30 on 2026-11-10 and
-    erin's at 14:45 and 17:00, each in a session named for its time; returns their root."""
     root = tmp_path / "profiles"
     for name, times in (
         ("dana", ((13, 0), (14, 30), (15, 30), (16, 30))),

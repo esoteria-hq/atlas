@@ -23,7 +23,6 @@ class FakeFiles:
     def __init__(self) -> None:
         super().__init__()
         self._files: dict[str, bytes] = {}
-        # Uploads begun, by path, until their last chunk.
         self._uploading: dict[str, bytes] = {}
         # The skill packages moving in finds in the moved Project folders (`/home/move-in`).
         self.moved_skills: list[Json] = []
@@ -46,14 +45,12 @@ class FakeFiles:
         del self._files[path]
 
     def _removed_by(self, command: str) -> None:
-        """Remove the files at or under each path the command's `rm -rf -- <path>` names."""
         for named in re.findall(r"rm -rf -- ('[^']*'|[^\s;]+)", command):
             [target] = shlex.split(named)
             for name in [n for n in self._files if n == target or n.startswith(f"{target}/")]:
                 del self._files[name]
 
     def _file_route(self, path: str, body: Json) -> httpx.Response | None:
-        """The answer to a file request or the move list; None for any other path."""
         match path:
             case "/home/move-in":
                 moved = {p["id"]: p["name"] for p in body["projects"]} | self.moved_folders
@@ -92,7 +89,6 @@ class FakeFiles:
                 return None
 
     def _uploaded(self, name: str, body: Json) -> httpx.Response:
-        """A chunk of a new file, as the service keeps it: never over a file already there."""
         if name in self._files:
             return answer(409, {"error": f"{name} is already there: upload it under another name."})
         staged = self._uploading.get(name, b"") if body["offset"] else b""

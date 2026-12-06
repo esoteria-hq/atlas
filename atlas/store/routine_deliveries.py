@@ -1,6 +1,5 @@
-"""What a routine delivered: its runs' cards that came in front of the user, with their full text.
-A quiet run never came in front of the user, so it delivered nothing. Read by a run through
-UpdateRoutineProgress."""
+"""What a routine delivered: its runs' cards that came in front of the user, with their full
+text."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -9,10 +8,8 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Delivery:
     task_id: str
-    # When its card first came in front of the user.
     delivered_at: float
     title: str
-    # What its card says happened, or, with nothing said there, the run's result.
     text: str
     your_move: str
 

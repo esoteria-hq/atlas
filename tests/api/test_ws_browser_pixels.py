@@ -108,9 +108,6 @@ def test_an_input_before_a_look_is_told_plainly_to_look_first(
     arguments: dict[str, object],
     fix: str,
 ) -> None:
-    """Browser errors name the fix ("Take a fresh browser_snapshot and use a ref from
-    it"); a raw ValueError reached the model as "Tool
-    execution failed: ValueError: Observe this task's browser before applying input."."""
     name_cloud_computer()
     called = run_tool(fake_openai, rpc, name, arguments)
 

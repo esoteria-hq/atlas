@@ -1,8 +1,5 @@
-// Live data (.scratch/live-pages/issues/01): the values of the sources a Canvas declares in its
-// leading `atlas-canvas-sources` block. The page carries the values as it was served, and the
-// window showing it sends newer ones as it reads them (the side pane, on open and on Refresh, and a
-// routine's slot as it is set; `live-store.ts`). `useSource(id)` answers the newest value, the
-// snapshot until one comes, and redraws when it changes; `SourceStamp` says how old it is.
+// Live data: the values of the sources a Canvas declares in its leading `atlas-canvas-sources`
+// block.
 import { type ReactNode, useSyncExternalStore } from "react";
 import { fedSource, subscribe } from "./live-store";
 import { placed } from "./place";
@@ -26,7 +23,7 @@ const asOfWords = (seconds: number) =>
     minute: "2-digit",
   });
 
-/** The source's newest value; `T` names the shape the Canvas reads it as, its snapshot's. */
+/** The source's newest value, its snapshot until one comes; redraws when it changes. */
 export function useSource<T = SourceJson>(id: string): LiveSource<T>;
 export function useSource(id: string): LiveSource {
   const source = useSyncExternalStore(subscribe, () => fedSource(id));

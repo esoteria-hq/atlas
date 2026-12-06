@@ -1,8 +1,6 @@
-"""A chat's approval card nobody answered in time (`chat_approvals.expire`): what it tells the
-model, and Always allow next time on an expired Auto Review card that came with a rule,
-which saves that rule to Allow automatically, runs nothing and wakes nobody
-(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`, amended 2026-11-02). A card
-counts as expired as `store.card_expiries` kept it, never by its words."""
+"""A chat's approval card nobody answered in time, and Always allow next time on one.
+
+See docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md."""
 
 import sqlite3
 from typing import Literal, cast
