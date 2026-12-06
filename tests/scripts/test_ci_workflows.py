@@ -318,9 +318,9 @@ def test_a_suites_paths_are_the_ones_its_own_workflow_runs_on(suite: str) -> Non
 
 
 def test_the_queue_says_which_suites_its_change_reaches() -> None:
-    assert ci_jobs()["changes"]["outputs"]["cloud-computer"] == (
-        "${{ steps.pick.outputs.cloud-computer }}"
-    )
+    outputs = ci_jobs()["changes"]["outputs"]
+    for suite in SUITES:
+        assert outputs[suite] == f"${{{{ steps.pick.outputs.{suite} }}}}"
     pick = next(step for step in ci_jobs()["changes"]["steps"] if step.get("id") == "pick")
     assert pick["env"]["MERGE_BASE"] == "${{ github.event.merge_group.base_sha }}"
 
