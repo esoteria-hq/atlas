@@ -335,6 +335,7 @@ def test_an_add_with_changed_words_saves_them_in_the_suggestions_area(
         },
     )["routine"]
 
+    assert added["area"] == "operations"
     routine = next(r for r in rpc.call("routine.list")["routines"] if r["id"] == added["id"])
     assert (
         routine["name"],
