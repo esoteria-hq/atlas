@@ -162,7 +162,12 @@ async def add(connection: RpcConnection, params: RoutineSuggestionAddParams) -> 
         ),
     )
     routine_suggestions.added(database, template.id, saved.routine.id)
-    return saved
+    routine = routines.find(database, saved.routine.id)
+    assert routine is not None
+    # Viewed again now that it stands for the suggestion, so it says the suggestion's area.
+    return RoutineSaveResult(
+        routine=rpc_routines.view(database, routine, now=connection.accounts.clock().timestamp())
+    )
 
 
 async def dismiss(

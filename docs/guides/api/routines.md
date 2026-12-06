@@ -121,7 +121,8 @@ it saves the template through `routine.save`, with any `name`, `instruction`, `d
 `trigger` the user changed in the composer (checked as `routine.save` checks them; the card's
 description is kept only while the instruction and trigger are, else one is written), and records
 the routine that stands for it, whose runs then take the suggestion's area
-(`work_area_rules.routine_area`) under whatever name. One whose `turns_on` names a built-in
+(`work_area_rules.routine_area`) under whatever name; its answer is viewed after that, so it says
+the area. One whose `turns_on` names a built-in
 (`brief:pre`) switches that on through `brief.configure` instead, and refuses changed words. An
 equivalent routine refuses it. `routine.suggestion_dismiss` and `_restore` hide and bring one
 back.
