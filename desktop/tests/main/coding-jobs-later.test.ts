@@ -95,7 +95,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(existsSync(join(home, "Atlas"))).toBe(false);
     });
 
-    it("refuses to start when git isn't installed, saying so, writing nothing", async () => {
+    it("refuses to start when git isn't installed, in words that name no reader, writing nothing", async () => {
       const { home, runner } = testComputer("commit", { missing: ["git"] });
 
       const starting = runner.handlers["coding.start"](START);
@@ -103,7 +103,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       await expect(starting).rejects.toBeInstanceOf(DeviceRefused);
       await expect(starting).rejects.toMatchObject({
         code: "not_found",
-        message: `git isn't installed on this ${COMPUTER}, so the job didn't start: Atlas works in the repository with the user's own git. Once they install it, the job can start.`,
+        message: `git isn't installed on this ${COMPUTER}, so the job didn't start: Atlas works in the repository with this ${COMPUTER}'s own git. Once git is installed, the job can start.`,
       });
       expect(existsSync(join(home, "Atlas"))).toBe(false);
     });
