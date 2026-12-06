@@ -2,9 +2,10 @@
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
+import { SAY_OUT_OF_REACH_MS } from "../../src/shared/reach";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
-import { openMainWindow, railTo, shownCard, signIn, undoRunsOut } from "./open-main-window";
+import { openMainWindow, railTo, settle, shownCard, signIn, undoRunsOut } from "./open-main-window";
 
 async function asking(question: AskedQuestion) {
   const engine = new FakeEngine();
@@ -165,10 +166,10 @@ it("out of reach for 2 s, its answers and Skip wait; before that they stay", asy
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    await act(() => vi.advanceTimersByTimeAsync(1_900));
+    await act(() => vi.advanceTimersByTimeAsync(SAY_OUT_OF_REACH_MS / 2));
     expect(answers().every((key) => !(key as HTMLButtonElement).disabled)).toBe(true);
     expect(skip()).toBeEnabled();
-    await act(() => vi.advanceTimersByTimeAsync(200));
+    await act(() => vi.advanceTimersByTimeAsync(SAY_OUT_OF_REACH_MS / 2));
     expect(answers().every((key) => (key as HTMLButtonElement).disabled)).toBe(true);
     expect(skip()).toBeDisabled();
     expect(card.queryByText(/could not be read/)).toBeNull();
@@ -183,11 +184,11 @@ it("a held letter's repeats answer nothing; its fresh press answers once", async
   const option = shown.getByRole("button", { name: "Q4 Outbound" });
   option.focus();
   for (let i = 0; i < 5; i++) fireEvent.keyDown(option, { key: "b", repeat: true });
-  await new Promise((done) => setTimeout(done, 100));
+  await settle();
   expect(answers).toEqual([]);
   fireEvent.keyDown(option, { key: "b" });
   for (let i = 0; i < 5; i++) fireEvent.keyDown(option, { key: "b", repeat: true });
   await waitFor(() => expect(answers).toHaveLength(1));
-  await new Promise((done) => setTimeout(done, 100));
+  await settle();
   expect(answers).toHaveLength(1);
 });

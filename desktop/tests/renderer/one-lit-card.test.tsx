@@ -580,12 +580,15 @@ describe("a spoken verb and the lit card it was said to (F1)", () => {
     await waitFor(() => expect($target.get()).toBe(OLDER.id));
     const read = engine.handlers["compose.app_act"];
     let answer: () => void = () => undefined;
-    engine.handlers["compose.app_act"] = (params, exchange) => {
-      answer = () => read(params, exchange);
-    };
+    const asked = new Promise<void>((heard) => {
+      engine.handlers["compose.app_act"] = (params, exchange) => {
+        answer = () => read(params, exchange);
+        heard();
+      };
+    });
     const said = say("send it");
     await waitFor(() => expect(engine.reader.asked).toEqual([]));
-    await new Promise((done) => setTimeout(done, 50));
+    await asked;
     act(() => show(EMAIL.id));
     answer();
     const outcome = await said;

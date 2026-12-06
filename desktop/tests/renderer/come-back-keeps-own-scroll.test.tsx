@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FIND_MS } from "../../src/renderer/app/shell/keep-place";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
 import { openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 
 function fakeMenu() {
   let listener: (cmd: MenuCommand) => void = () => undefined;
@@ -54,8 +55,6 @@ function layOut() {
   };
 }
 
-const lookEnds = () => act(() => vi.advanceTimersByTimeAsync(FIND_MS));
-
 afterEach(() => vi.restoreAllMocks());
 
 describe("a page that sets its own scroll as it comes back (R3)", () => {
@@ -73,11 +72,11 @@ describe("a page that sets its own scroll as it comes back (R3)", () => {
     );
     send("back");
     await screen.findByRole("heading", { level: 1, name: "Settings" });
-    await lookEnds();
+    await wait(FIND_MS);
     const own = page.scroll();
     expect(own).toBe(0);
     page.grow();
-    await lookEnds();
+    await wait(FIND_MS);
     expect(page.scroll()).toBe(own);
   });
 });

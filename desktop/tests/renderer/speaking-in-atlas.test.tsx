@@ -8,7 +8,7 @@ import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
 import { FakeComputer } from "./fake-grants";
-import { openMainWindow, railTo, rowOf, signIn, undoRunsOut } from "./open-main-window";
+import { openMainWindow, railTo, rowOf, settle, signIn, undoRunsOut } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
@@ -192,7 +192,7 @@ describe("a verb heard over Atlas's window", () => {
     });
 
     expect(within(card).getByText("This one needs a click.")).toBeInTheDocument();
-    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    await settle();
     expect(engine.decisions).toMatchObject([]);
   });
 

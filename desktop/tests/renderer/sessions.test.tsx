@@ -349,11 +349,14 @@ describe("session titles", () => {
         act(() => held.forEach((run) => run(performance.now())));
       };
 
-      await user.dblClick(screen.getByRole("button", { name: "Acme" }));
-      if (early) arrive();
-      await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
-      ask.mockRestore();
-      cancel.mockRestore();
+      try {
+        await user.dblClick(screen.getByRole("button", { name: "Acme" }));
+        if (early) arrive();
+        await user.click(await screen.findByRole("menuitem", { name: "Rename" }));
+      } finally {
+        ask.mockRestore();
+        cancel.mockRestore();
+      }
       arrive();
 
       expect(screen.getByRole("textbox", { name: "Rename Acme" })).toHaveFocus();

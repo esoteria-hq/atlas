@@ -15,7 +15,7 @@ import {
   openDeviceLine,
   QUIET_MS,
 } from "../../src/main/device/line";
-import { FIRST_WAIT_MS, LONGEST_WAIT_MS, NETWORK_BACK_MS } from "../../src/shared/redial";
+import { FIRST_WAIT_MS, LONGEST_WAIT_MS, redialWait } from "../../src/shared/redial";
 
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "rep-token" };
 
@@ -286,7 +286,7 @@ describe("the device line", () => {
   it("spreads its redials, so lines dropped together don't all come back at once", () => {
     const { sockets, latest } = line(undefined, { random: () => 0.9 });
     latest().drops();
-    vi.advanceTimersByTime(FIRST_WAIT_MS - (FIRST_WAIT_MS / 2) * 0.9 - 1);
+    vi.advanceTimersByTime(redialWait("failed", 1, () => 0.9, { spread: true }) - 1);
     expect(sockets).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(sockets).toHaveLength(2);
@@ -346,7 +346,7 @@ describe("the device line", () => {
     latest().drops();
     const dials = sockets.length;
     opened.check();
-    vi.advanceTimersByTime(0.9 * NETWORK_BACK_MS - 1);
+    vi.advanceTimersByTime(redialWait("network-returned", 0, () => 0.9) - 1);
     expect(sockets).toHaveLength(dials);
     vi.advanceTimersByTime(1);
     expect(sockets).toHaveLength(dials + 1);
@@ -373,7 +373,7 @@ describe("the device line", () => {
     expect(sockets).toHaveLength(1);
 
     opened.check();
-    vi.advanceTimersByTime(0.9 * NETWORK_BACK_MS);
+    vi.advanceTimersByTime(redialWait("network-returned", 0, () => 0.9));
     expect(sockets).toHaveLength(2);
   });
 

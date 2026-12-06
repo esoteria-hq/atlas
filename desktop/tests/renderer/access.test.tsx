@@ -16,8 +16,8 @@ import {
   statuses,
   windowShown,
 } from "./open-main-window";
+import { wait } from "./open-session";
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const banner = (name: string) => screen.queryByRole("status", { name });
 const BACK_WITHIN_MS = SOON_MS + NETWORK_BACK_MS;
 const LONG_OFFLINE_MS = 5 * LONGEST_WAIT_MS;

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
 import { MARKS_EVERY_MS } from "../../src/renderer/api/chat-extras";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, settle } from "./open-main-window";
 import { openFromRail } from "./open-session";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
@@ -122,7 +122,7 @@ describe("the rail's chats", () => {
     await waitFor(() =>
       expect(engine.requests.some((request) => request.method === "session.marks")).toBe(true),
     );
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await settle();
 
     expect(within(rail()).getByRole("button", { name: /^Needs you$/ })).toBeInTheDocument();
   });

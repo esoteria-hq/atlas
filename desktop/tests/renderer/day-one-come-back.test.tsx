@@ -10,11 +10,11 @@ import { AREAS } from "../../src/renderer/app/work/areas";
 import { FakeEngine } from "./fake-engine";
 import { engineSkill } from "./fake-skills";
 import { openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
-const ARRIVED_MS = 40;
-const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const EARLY_CHECK_MS = 40;
 
 const box = () => screen.getByRole("main").querySelector<HTMLTextAreaElement>("[data-area-box]");
 
@@ -99,8 +99,8 @@ async function backWithTheStartLeftGone(moveFirst: boolean) {
 it("Sales on its day one, come back to after the start left stopped being listed: the box, never the start at the old place", async () => {
   const { at, starts, flagBefore } = await backWithTheStartLeftGone(false);
   const atOldPlace = starts()[at];
-  for (const ms of [ARRIVED_MS, FIND_MS]) {
-    await later(ms);
+  for (const ms of [EARLY_CHECK_MS, FIND_MS]) {
+    await wait(ms);
     expect(document.activeElement).not.toBe(atOldPlace);
     expect(document.activeElement).toBe(box());
   }
@@ -109,7 +109,7 @@ it("Sales on its day one, come back to after the start left stopped being listed
 
 it("the same come-back with focus moved to the rail meanwhile: nothing moves", async () => {
   const { rail } = await backWithTheStartLeftGone(true);
-  await later(ARRIVED_MS + FIND_MS);
+  await wait(EARLY_CHECK_MS + FIND_MS);
   expect(document.activeElement).toBe(rail);
 });
 
@@ -141,6 +141,6 @@ it("back pressed before Calendar arrived, focus still on the rail key that opene
   send("back");
   const again = within(await screen.findByRole("region", { name: "Sales" }));
   await again.findByRole("button", { name: "People to sell to" });
-  await later(ARRIVED_MS + FIND_MS);
+  await wait(EARLY_CHECK_MS + FIND_MS);
   expect(document.activeElement).toBe(box());
 });

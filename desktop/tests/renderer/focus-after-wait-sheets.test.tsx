@@ -9,8 +9,8 @@ import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { FakeSettings } from "./fake-settings";
 import { cardOf, openCard, openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 
-const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
 
 const railKey = (name: string | RegExp) =>
@@ -90,7 +90,7 @@ it("a card a notice opened leaves focus on the rail key the user moved to while 
   const calendar = railKey("Calendar");
   act(() => calendar.focus());
   await screen.findByRole("region", { name: "Atlas can't keep up: second-job" });
-  await later(OPENED_LOOK_MS);
+  await wait(OPENED_LOOK_MS);
   expect(document.activeElement).toBe(calendar);
 });
 
@@ -106,7 +106,7 @@ it("a card on Needs you closed by Escape leaves focus on the rail key moved to b
   const calendar = railKey("Calendar");
   act(() => calendar.focus());
   await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
-  await later(CLOSE_MS + FOCUS_WAIT_MS);
+  await wait(CLOSE_MS + FOCUS_WAIT_MS);
   expect(document.activeElement).toBe(calendar);
 });
 
@@ -121,7 +121,7 @@ it("Escape pressed from the rail closes a card on Needs you and puts focus on it
   act(() => calendar.focus());
   fireEvent.keyDown(calendar, { key: "Escape", code: "Escape" });
   const row = await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
-  await later(CLOSE_MS + FOCUS_WAIT_MS);
+  await wait(CLOSE_MS + FOCUS_WAIT_MS);
   expect(document.activeElement).toBe(row);
 });
 
