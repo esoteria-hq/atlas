@@ -1,13 +1,14 @@
-// A Project folder job's box on real macOS: in its side copy of the user's project any git command
-// works, so it commits, amends, resets, stashes, tags, makes, moves and deletes branches (the
-// user's among them), rebases and tidies up (gc) in the project's git folder, but it writes none of
-// what would run code or point git elsewhere outside the box, nor what isn't the job's: not the
-// project's git settings, hooks or ignore list (which git outside the box reads), not what names
-// where the side copy and the project's git folder are, not a place to read objects from, not the
-// user's checkout's own HEAD and index or its submodules' git folders, not another worktree's
-// folder, not the git folder itself, and not the user's checkout; git config keeps the job's own
-// settings in a file of the job's, which only git in the box reads. Runs only on a Mac (CI's macos
-// job) (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
+// A Project folder job's box on real macOS: in its side copy of the user's project it commits,
+// amends, resets, stashes, tags, makes and moves branches (the user's among them) and rebases in
+// the project's git folder, but it rewrites no packed-refs, so deleting a branch or tag and gc
+// fail, as in a Linux box; and it writes none of what would run code or point git elsewhere outside
+// the box, nor what isn't the job's: not the project's git settings, hooks or ignore list (which
+// git outside the box reads), not what names where the side copy and the project's git folder are,
+// not a place to read objects from, not the user's checkout's own HEAD and index or its submodules'
+// git folders, not another worktree's folder, not the git folder itself, and not the user's
+// checkout; git config keeps the job's own settings in a file of the job's, which only git in the
+// box reads. Runs only on a Mac (CI's macos job)
+// (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -132,30 +133,45 @@ describe.runIf(process.platform === "darwin")(
       expect(git(project, "log", "-1", "--format=%s", branch)).toBe("Packed");
     });
 
-    it("stashes, tags, and makes, moves and deletes branches, the user's among them", () => {
+    it("stashes, tags, and makes and moves branches, the user's among them, but deletes no branch or tag", () => {
       const ran = boxed(
         "echo stashed > stashed.txt && git add stashed.txt && git stash -q && git stash list | grep -q . &&" +
           " git stash pop -q && git reset -q --hard && git clean -qfd &&" +
-          " git tag job-v2 && git tag -a job-v3 -m Annotated && git tag -d v1 &&" +
-          " git branch extra && git branch -f release HEAD && git branch -D old",
+          " git tag job-v2 && git tag -a job-v3 -m Annotated &&" +
+          " git branch extra && git branch -f release HEAD",
       );
 
       expect(ran.status, ran.stderr).toBe(0);
+      for (const deleting of ["git tag -d v1", "git branch -D old", "git branch -D extra"]) {
+        expect(boxed(deleting).status, deleting).not.toBe(0);
+      }
       expect(refs()).toEqual(
-        expect.arrayContaining(["refs/tags/job-v2", "refs/tags/job-v3", "refs/heads/extra"]),
+        expect.arrayContaining([
+          "refs/tags/job-v2",
+          "refs/tags/job-v3",
+          "refs/tags/v1",
+          "refs/heads/extra",
+          "refs/heads/old",
+        ]),
       );
-      expect(refs()).not.toContain("refs/tags/v1");
-      expect(refs()).not.toContain("refs/heads/old");
       expect(git(project, "rev-parse", "release")).toBe(git(project, "rev-parse", branch));
       expect(git(project, "stash", "list")).toBe("");
     });
 
-    it("moves neither the user's checked-out branch nor another worktree's, and reads both", () => {
+    it("moves or drops neither the user's checked-out branch nor another worktree's, both packed, and reads both", () => {
       const before = ["main", "hotfix"].map((name) => git(project, "rev-parse", name));
+      const packed = join(common, "packed-refs");
 
       for (const name of ["main", "hotfix"]) {
         const moved = `git update-ref refs/heads/${name} "$(git commit-tree -m Moved HEAD^{tree})"`;
         expect(boxed(moved).status, name).not.toBe(0);
+        expect(boxed(`git update-ref -d refs/heads/${name}`).status, name).not.toBe(0);
+      }
+      for (const edit of [
+        `grep -v refs/heads/main '${packed}' > edited && mv edited '${packed}'`,
+        `echo "$(git rev-parse HEAD) refs/heads/main" >> '${packed}'`,
+      ]) {
+        expect(boxed(edit).status, edit).not.toBe(0);
       }
       const read = boxed("git rev-parse main hotfix");
 
@@ -163,7 +179,7 @@ describe.runIf(process.platform === "darwin")(
       expect(["main", "hotfix"].map((name) => git(project, "rev-parse", name))).toEqual(before);
     });
 
-    it("rebases and rewrites its history, then tidies the project's git up", () => {
+    it("rebases and rewrites its history, and gc fails, packing no refs", () => {
       const tree = git(project, "rev-parse", "main^{tree}");
       const usersOwn = git(project, "commit-tree", tree, "-p", "main", "-m", "The user's own");
       git(project, "branch", "-f", "release", usersOwn);
@@ -172,11 +188,15 @@ describe.runIf(process.platform === "darwin")(
         "echo one > one.txt && git add one.txt && git commit -qm One &&" +
           " echo two > two.txt && git add two.txt && git commit -qm Two &&" +
           " git rebase -q release && GIT_SEQUENCE_EDITOR=true git rebase -q -i HEAD~2 &&" +
-          " git commit -q --amend -m 'Rewritten' && git gc -q && git gc -q --prune=now &&" +
-          " git commit-graph write --reachable",
+          " git commit -q --amend -m 'Rewritten' && git commit-graph write --reachable",
       );
+      const packed = readFileSync(join(common, "packed-refs"), "utf8");
 
       expect(ran.status, ran.stderr).toBe(0);
+      for (const tidying of ["git gc -q", "git pack-refs --all"]) {
+        expect(boxed(tidying).status, tidying).not.toBe(0);
+      }
+      expect(readFileSync(join(common, "packed-refs"), "utf8")).toBe(packed);
       expect(git(project, "merge-base", "--is-ancestor", usersOwn, branch)).toBe("");
       expect(git(project, "log", "-1", "--format=%s", branch)).toBe("Rewritten");
       expect(existsSync(join(common, "objects", "info", "commit-graph"))).toBe(true);

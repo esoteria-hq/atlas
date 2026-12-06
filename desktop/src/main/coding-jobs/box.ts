@@ -248,26 +248,28 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   ].join("\n");
 }
 
-/** What a job in a side copy of a Project folder may write of the project's git folder (C): all
- * of it, so any git command works there (refs of every kind, `packed-refs`, logs, objects, a
- * stash, a rebase, gc), but for what would run code or point git elsewhere once git outside the
- * box reads it, and what isn't the job's. Denied: C itself, `objects/` and `objects/info/` and
- * `worktrees/` themselves (a folder made elsewhere and moved into one of those places would carry
- * what the rules below refuse); C's `config` and `config.worktree` (settings that run programs),
- * `commondir` (which would point git at another git folder), `hooks/`, `info/` (the shared ignore
- * list and attributes) and `modules/` (the checkout's submodules' git folders, each with its own
- * settings and hooks); `objects/info/alternates` and `http-alternates` (other places to read
- * objects from); the user's checkout's own `HEAD` and `index` (its branch and staged work); each
- * worktree's folder itself and the files naming where it and C are, and its `locked`, which would
- * keep `git worktree prune` from ever clearing the side copy away; every other worktree's
- * `HEAD`, `index` and `modules/` (the user's other checkouts, other jobs' side copies); and the
- * loose ref of each branch one of them has checked out (`held`), so git can't make, replace or
- * remove it, though `packed-refs` stays writable for the rest. gc's reflog expiry still writes
- * their logs and takes their `HEAD.lock`. No link is made anywhere in C: git outside the box
- * appends a reflog through one, so a link to a file of the user's would write it (the app also
- * clears any after each turn, `clearLinks`). The user's checkout is written by
- * nothing. Denied first whatever an earlier rule allowed (a project in a cache folder), since the
- * last rule that matches wins. git's writes in each git command a job runs were measured
+/** What a job in a side copy of a Project folder may write of the project's git folder (C): all of
+ * it, so git works there as anywhere (loose refs, logs, objects, a stash, a rebase), but for what
+ * would run code or point git elsewhere once git outside the box reads it, and what isn't the
+ * job's. Denied: C itself, `objects/` and `objects/info/` and `worktrees/` themselves (a folder
+ * made elsewhere and moved into one of those places would carry what the rules below refuse); C's
+ * `config` and `config.worktree` (settings that run programs), `commondir` (which would point git
+ * at another git folder), `hooks/`, `info/` (the shared ignore list and attributes) and `modules/`
+ * (the checkout's submodules' git folders, each with its own settings and hooks);
+ * `objects/info/alternates` and `http-alternates` (other places to read objects from); the user's
+ * checkout's own `HEAD` and `index` (its branch and staged work); each worktree's folder itself and
+ * the files naming where it and C are, and its `locked`, which would keep `git worktree prune` from
+ * ever clearing the side copy away; every other worktree's `HEAD`, `index` and `modules/` (the
+ * user's other checkouts, other jobs' side copies); and the loose ref of each branch one of them
+ * has checked out (`held`), so git can't make, replace or remove it; and `packed-refs`, so git
+ * can't drop or edit a held branch that is only packed. Its lock stays makeable, since every ref
+ * deletion takes it (a stash dropped, a cherry-pick's state cleared); replacing `packed-refs` with
+ * it fails, so deleting a branch or tag, `git pack-refs` and `git gc` fail, as in a Linux box. No
+ * link is made anywhere in C: git outside the box appends a reflog through one, so a link to a file
+ * of the user's would write it (the app also clears any after each turn, `clearLinks`). The user's
+ * checkout is written by nothing. Denied first whatever an earlier rule allowed (a project in a
+ * cache folder), since the last rule that matches wins. git's writes in each git command a job runs
+ * were measured
  * (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md). */
 function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[] {
   const at = (path: string) => quotedPath(join(common, path));
@@ -282,6 +284,7 @@ function projectGitRules({ checkout, common, admin, held }: ProjectGit): string[
     "objects/info",
     "objects/info/alternates",
     "objects/info/http-alternates",
+    "packed-refs",
     "worktrees",
   ];
   const subpaths = ["hooks", "info", "modules"];
