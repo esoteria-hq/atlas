@@ -209,6 +209,7 @@ describe("the names off-limits on the Mac and on the engine's own Device", () =>
       "/home/dana/.config/keepassxc/keepassxc.ini",
       "/home/dana/.pki/nssdb/key4.db",
       "/home/dana/.local/share/pki/nssdb/key4.db",
+      "/home/dana/.config/mozilla/firefox/abc.default/logins.json",
       "/home/dana/Documents/old-laptop/.local/share/pki/nssdb/key4.db",
       "/home/dana/snap/chromium/common/chromium/Default/Cookies",
       "/home/dana/snap/firefox/common/.mozilla/firefox/abc.default/logins.json",
