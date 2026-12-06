@@ -79,7 +79,7 @@ function ChangeMenu({
       >
         {label}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[300px]">
+      <DropdownMenuContent align="start" className="w-[380px] max-w-[calc(100vw-32px)]">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
