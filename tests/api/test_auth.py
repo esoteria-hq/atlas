@@ -1,3 +1,4 @@
+import logging
 import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -9,6 +10,7 @@ from fastapi.routing import (
     _IncludedRouter,  # pyright: ignore[reportPrivateUsage] - how FastAPI keeps an included router's routes
 )
 from fastapi.testclient import TestClient
+from starlette.applications import Starlette
 from starlette.routing import BaseRoute, Route, WebSocketRoute
 from starlette.testclient import WebSocketDenialResponse
 
@@ -59,6 +61,40 @@ def test_a_new_token_replaces_the_old_one_without_a_restart() -> None:
 
     assert client.get("/health", headers=bearer("old-token")).status_code == 401
     assert client.get("/health", headers=bearer("new-token")).status_code == 200
+
+
+def test_a_refused_request_is_logged_once_with_why_and_never_its_token(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    auth.save_token("rep-token")
+    client = TestClient(create_app())
+
+    with caplog.at_level(logging.WARNING, logger="atlas.api.auth"):
+        client.get("/health?code=one-time", headers=bearer("copied-token-9f2c"))
+
+    said = [record.getMessage() for record in caplog.records if record.name == "atlas.api.auth"]
+    assert len(said) == 1, said
+    assert "GET /health" in said[0] and "testclient" in said[0], said
+    assert "a token that isn't the profile's" in said[0], said
+    assert "copied-token-9f2c" not in caplog.text and "one-time" not in caplog.text
+
+
+def test_a_flood_of_refusals_logs_a_few_lines_and_counts_the_rest(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    moment = [0.0]
+    client = TestClient(auth.RequireProfileToken(Starlette(), clock=lambda: moment[0]))
+
+    with caplog.at_level(logging.WARNING, logger="atlas.api.auth"):
+        for _ in range(100):
+            client.get("/health", headers=bearer("guess"))
+        moment[0] = 61.0
+        client.get("/health")
+
+    said = [record.getMessage() for record in caplog.records if record.name == "atlas.api.auth"]
+    assert len(said) == auth.REFUSALS_LOGGED_A_MINUTE + 2, said
+    assert "90 more" in said[-2], said
+    assert "no token" in said[-1], said
 
 
 def test_signing_out_ends_the_token_until_a_new_one_is_set_up() -> None:
