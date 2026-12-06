@@ -3,6 +3,9 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
+import { HIDDEN_MS, SOON_MS } from "../../src/renderer/store/reach";
+import { LONGEST_WAIT_MS, NETWORK_BACK_MS } from "../../src/shared/redial";
+import { OFFLINE_AFTER_MS, SAY_OUT_OF_REACH_MS } from "../../src/shared/reach";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import {
@@ -13,9 +16,11 @@ import {
   statuses,
   windowShown,
 } from "./open-main-window";
+import { wait } from "./open-session";
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const banner = (name: string) => screen.queryByRole("status", { name });
+const BACK_WITHIN_MS = SOON_MS + NETWORK_BACK_MS;
+const LONG_OFFLINE_MS = 5 * LONGEST_WAIT_MS;
 
 describe("reaching Atlas", () => {
   it("a drop says Reconnecting, Atlas is offline only once it has been out of reach 20 s, and back when it answers", async () => {
@@ -28,13 +33,13 @@ describe("reaching Atlas", () => {
     await act(async () => engine.drop());
     await wait(0);
     expect(banner("Reconnecting")).not.toBeInTheDocument();
-    await wait(2_000);
+    await wait(SAY_OUT_OF_REACH_MS);
     expect(banner("Reconnecting")).toHaveTextContent("Reconnecting to Atlas…");
 
-    await wait(17_000);
+    await wait(OFFLINE_AFTER_MS - SAY_OUT_OF_REACH_MS - 1);
     expect(banner("Reconnecting")).toBeInTheDocument();
     expect(banner("Offline")).not.toBeInTheDocument();
-    await wait(1_000);
+    await wait(1);
     expect(banner("Reconnecting")).not.toBeInTheDocument();
     expect(banner("Offline")).toHaveTextContent(
       "Atlas can't be reached. Showing what it last had.",
@@ -42,7 +47,7 @@ describe("reaching Atlas", () => {
 
     signIn.verdict = "signed-in";
     engine.refusing = false;
-    await wait(1_250);
+    await wait(BACK_WITHIN_MS);
     expect(banner("Offline")).not.toBeInTheDocument();
     expect(statuses()).toContain("Atlas is back.");
   });
@@ -55,13 +60,13 @@ describe("reaching Atlas", () => {
     engine.refusing = true;
 
     await act(async () => engine.drop());
-    await wait(15_000);
+    await wait(OFFLINE_AFTER_MS / 2);
     expect(banner("Reconnecting")).toBeInTheDocument();
     expect(banner("Offline")).not.toBeInTheDocument();
 
     signIn.verdict = "signed-in";
     engine.refusing = false;
-    await wait(2_000);
+    await wait(BACK_WITHIN_MS);
     expect(banner("Reconnecting")).not.toBeInTheDocument();
     expect(statuses()).not.toContain("Atlas is back.");
   });
@@ -75,7 +80,7 @@ describe("reaching Atlas", () => {
     engine.refusing = true;
 
     await act(async () => engine.drop());
-    await wait(5_000);
+    await wait(SAY_OUT_OF_REACH_MS);
     expect(banner("Connecting")).toHaveTextContent("Connecting to Atlas…");
     expect(banner("Reconnecting")).not.toBeInTheDocument();
     expect(main.atlasReach.reach).toBe("open");
@@ -87,31 +92,26 @@ describe("reaching Atlas", () => {
 
   it("when main's own socket is back first, Offline goes at once, the window's socket dials now and Atlas is back once it opens", async () => {
     vi.useFakeTimers();
-    const spread = vi.spyOn(Math, "random").mockReturnValue(0.5);
-    try {
-      const engine = new FakeEngine();
-      await openMainWindow({ engine });
-      composeSocket("open");
-      signIn.verdict = "unreachable";
-      engine.refusing = true;
-      await act(async () => engine.drop());
-      composeSocket("reconnecting");
-      await wait(21_000);
-      expect(banner("Offline")).toBeInTheDocument();
+    const engine = new FakeEngine();
+    await openMainWindow({ engine });
+    composeSocket("open");
+    signIn.verdict = "unreachable";
+    engine.refusing = true;
+    await act(async () => engine.drop());
+    composeSocket("reconnecting");
+    await wait(OFFLINE_AFTER_MS);
+    expect(banner("Offline")).toBeInTheDocument();
 
-      engine.refusing = false;
-      const dials = engine.sockets.length;
-      composeSocket("open");
-      await wait(0);
-      expect(banner("Offline")).not.toBeInTheDocument();
-      expect(banner("Connecting")).toBeInTheDocument();
-      await wait(300);
-      expect(engine.sockets).toHaveLength(dials + 1);
-      expect(banner("Connecting")).not.toBeInTheDocument();
-      expect(statuses()).toContain("Atlas is back.");
-    } finally {
-      spread.mockRestore();
-    }
+    engine.refusing = false;
+    const dials = engine.sockets.length;
+    composeSocket("open");
+    await wait(0);
+    expect(banner("Offline")).not.toBeInTheDocument();
+    expect(banner("Connecting")).toBeInTheDocument();
+    await wait(NETWORK_BACK_MS);
+    expect(engine.sockets).toHaveLength(dials + 1);
+    expect(banner("Connecting")).not.toBeInTheDocument();
+    expect(statuses()).toContain("Atlas is back.");
   });
 
   it("what Atlas couldn't read while it was out reads again when it's back", async () => {
@@ -131,11 +131,11 @@ describe("reaching Atlas", () => {
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    await wait(21_000);
+    await wait(OFFLINE_AFTER_MS);
     documents.failing = false;
     signIn.verdict = "signed-in";
     engine.refusing = false;
-    await wait(1_250);
+    await wait(BACK_WITHIN_MS);
 
     expect(statuses()).toContain("Atlas is back.");
     const written = screen.getByRole("region", { name: "Today" });
@@ -150,7 +150,7 @@ describe("reaching Atlas", () => {
     await openMainWindow({ engine });
 
     await act(async () => engine.drop());
-    await wait(1_000);
+    await wait(BACK_WITHIN_MS);
 
     expect(banner("Reconnecting")).not.toBeInTheDocument();
     expect(statuses()).not.toContain("Atlas is back.");
@@ -163,7 +163,7 @@ describe("reaching Atlas", () => {
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    await wait(305_000);
+    await wait(LONG_OFFLINE_MS);
     expect(banner("Offline")).toBeInTheDocument();
 
     for (const back of [0, 300, 600, 900]) {
@@ -171,7 +171,7 @@ describe("reaching Atlas", () => {
       signIn.verdict = "signed-in";
       engine.refusing = false;
       const dials = engine.sockets.length;
-      await wait(1_250);
+      await wait(BACK_WITHIN_MS);
 
       expect(engine.sockets).toHaveLength(dials + 1);
       expect(banner("Offline")).not.toBeInTheDocument();
@@ -180,7 +180,7 @@ describe("reaching Atlas", () => {
       signIn.verdict = "unreachable";
       engine.refusing = true;
       await act(async () => engine.drop());
-      await wait(305_000);
+      await wait(LONG_OFFLINE_MS);
       expect(banner("Offline")).toBeInTheDocument();
     }
   });
@@ -192,13 +192,13 @@ describe("reaching Atlas", () => {
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    await wait(25_000);
+    await wait(OFFLINE_AFTER_MS);
     expect(banner("Offline")).toBeInTheDocument();
 
     windowShown(false);
-    await wait(10_000);
+    await wait(HIDDEN_MS);
     const asked = signIn.asked;
-    await wait(60_000);
+    await wait(6 * HIDDEN_MS);
     expect(signIn.asked - asked).toBe(6);
 
     signIn.verdict = "signed-in";
@@ -207,7 +207,7 @@ describe("reaching Atlas", () => {
     windowShown(true);
     await wait(0);
     expect(signIn.asked - asked).toBe(7);
-    await wait(250);
+    await wait(NETWORK_BACK_MS);
     expect(engine.sockets).toHaveLength(dials + 1);
     expect(banner("Offline")).not.toBeInTheDocument();
   });
@@ -219,10 +219,10 @@ describe("reaching Atlas", () => {
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    await wait(25_000);
+    await wait(OFFLINE_AFTER_MS);
 
     const asked = signIn.asked;
-    await wait(10_000);
+    await wait(10 * SOON_MS);
     expect(signIn.asked - asked).toBe(10);
   });
 
@@ -233,13 +233,13 @@ describe("reaching Atlas", () => {
     signIn.verdict = "unreachable";
     await openMainWindow({ engine });
 
-    await wait(1_000);
+    await wait(SOON_MS + SAY_OUT_OF_REACH_MS - 1);
     expect(banner("Connecting")).not.toBeInTheDocument();
-    await wait(2_000);
+    await wait(1);
     expect(banner("Connecting")).toBeInTheDocument();
-    await wait(16_000);
+    await wait(OFFLINE_AFTER_MS - SOON_MS - SAY_OUT_OF_REACH_MS - 1);
     expect(banner("Offline")).not.toBeInTheDocument();
-    await wait(1_000);
+    await wait(1);
     expect(banner("Offline")).toHaveTextContent(
       "Atlas can't be reached. Showing what it last had.",
     );
@@ -266,7 +266,7 @@ describe("reaching Atlas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await wait(0);
     expect(screen.getByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
-    await wait(1_000);
+    await wait(BACK_WITHIN_MS);
     expect(statuses()).toContain("Atlas is back.");
   });
 
@@ -277,7 +277,7 @@ describe("reaching Atlas", () => {
     signIn.verdict = "signed-out";
     await openMainWindow({ engine });
 
-    await wait(1_000);
+    await wait(SOON_MS);
     expect(screen.getByRole("heading", { name: "This computer is signed out." })).toBeVisible();
   });
 

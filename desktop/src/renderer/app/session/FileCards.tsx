@@ -215,7 +215,7 @@ function FileLine({
 function MissingCard({ path, waiting }: { path: string; waiting: boolean }) {
   const name = path.split("/").pop() || path;
   return (
-    <div role="group" aria-label={name} className={CARD}>
+    <div role="group" aria-label={name} aria-busy={waiting || undefined} className={CARD}>
       <Tile icon="file" />
       <span className="mr-3.5 flex min-w-0 flex-1 flex-col">
         <b className="truncate text-meta font-medium">{name}</b>

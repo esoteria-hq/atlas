@@ -3,11 +3,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PromptSubmitParams, TaskView } from "../../src/contract/generated";
+import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, statuses } from "./open-main-window";
+import { openMainWindow, railTo, statuses, undoRunsOut } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
-
-const undoRunsOut = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -364,9 +363,9 @@ it("on Approvals, a routine's question said waits out one Undo, then answers its
 
   expect(statuses()).toContain("Telling Atlas “Stop this execution” in 5 sUndo");
   expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
-  await act(() => vi.advanceTimersByTimeAsync(4_000));
+  await act(() => vi.advanceTimersByTimeAsync(UNDO_MS / 2));
   expect(replies).toEqual([]);
-  await act(() => vi.advanceTimersByTimeAsync(1_100));
+  await undoRunsOut();
   await waitFor(() =>
     expect(replies).toEqual([
       { task_id: task.id, text: "Stop this execution", question_id: "readiness:v2", by: "spoken" },

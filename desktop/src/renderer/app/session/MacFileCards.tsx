@@ -19,7 +19,7 @@ import { type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { inHomeFolder } from "../../lib/cloud-path";
-import { deviceWord, onLinux, onMac } from "../../lib/platform";
+import { deviceWord, onLinux, showInFolderWord } from "../../lib/platform";
 import { sizeOf } from "../files/file-words";
 import { PictureViewer } from "../files/PictureViewer";
 import { usePaneToggle } from "../side-pane/pane-toggle";
@@ -117,7 +117,7 @@ export function MacFileCard({
                 className="flex-none"
                 onClick={() => void open("finder")}
               >
-                {onMac() ? "Show in Finder" : "Show in folder"}
+                {showInFolderWord()}
               </Button>
             </>
           ) : (
