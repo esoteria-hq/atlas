@@ -8,6 +8,7 @@ import { watchViewKeys } from "./view-keys";
 import { serveContextMenu } from "./context-menu";
 import { recoverRenderer, recoveryOnThisComputer } from "./renderer-recovery";
 import { keepWindowBounds, savedPlace } from "./window-bounds";
+import { loadAppPage } from "./app-page";
 import { PAPER } from "./paper";
 import type { Event } from "../preload/edge";
 import { alertsEdge } from "../preload/edges/alerts";
@@ -105,10 +106,7 @@ export function createMainWindow({ shown = true }: { shown?: boolean } = {}): Br
     held: () => standIn?.showing() ?? false,
   });
 
-  // electron-vite sets this in dev so the renderer hot-reloads.
-  const devUrl = process.env["ELECTRON_RENDERER_URL"];
-  if (devUrl) void win.loadURL(devUrl);
-  else void win.loadFile(join(__dirname, "../renderer/index.html"));
+  void loadAppPage(win);
   mainWindow = win;
   openChatSession = null;
   return win;

@@ -34,6 +34,7 @@ import { recoverRenderer, recoveryOnThisComputer } from "./renderer-recovery";
 import type { Event } from "../preload/edge";
 import { capsuleEdge } from "../preload/edges/capsule";
 import { tell, type Told } from "./answer";
+import { loadAppPage } from "./app-page";
 
 type Telling = (contents: WebContents) => void;
 const telling =
@@ -244,9 +245,7 @@ export class CapsuleWindow implements ComposeCapsule {
       ...recoveryOnThisComputer("the capsule", "Dictate and Compose keep stopping unexpectedly."),
       gone: () => this.rendererGone(),
     });
-    const devUrl = process.env["ELECTRON_RENDERER_URL"];
-    if (devUrl) void window.loadURL(`${devUrl}#capsule`);
-    else void window.loadFile(join(__dirname, "../renderer/index.html"), { hash: "capsule" });
+    void loadAppPage(window, "capsule");
     if (parksBy(this.platform) === "transparent")
       window.once("ready-to-show", () => window.showInactive());
     return window;

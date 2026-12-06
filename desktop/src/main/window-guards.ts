@@ -1,12 +1,9 @@
 // What every Atlas window's page may do beyond itself: a page loaded in an Atlas window would get
 // `window.atlas`, and the engine's token through it.
 import { app, type Session, shell, type WebContents } from "electron";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { isAppPage } from "./app-page";
 import { isOutsideLink } from "./links";
 import { SEALED_SCHEME } from "./sealed-pages";
-
-const RENDERER_PAGE = pathToFileURL(join(__dirname, "../renderer/index.html")).href;
 
 /** Guard every window made from now on, as Electron makes its page. */
 export function guardEveryWindow(): void {
@@ -15,24 +12,6 @@ export function guardEveryWindow(): void {
     allowOnlyTheMic(contents.session);
   });
 }
-
-function isAppPage(url: string): boolean {
-  const page = parsed(url);
-  if (!page) return false;
-  const devUrl = process.env["ELECTRON_RENDERER_URL"];
-  if (devUrl) return page.origin !== "null" && page.origin === parsed(devUrl)?.origin;
-  page.hash = "";
-  page.search = "";
-  return page.href === RENDERER_PAGE;
-}
-
-const parsed = (url: string): URL | null => {
-  try {
-    return new URL(url);
-  } catch {
-    return null;
-  }
-};
 
 function keepNavigationInside(contents: WebContents): void {
   const openOutside = (url: string) => {

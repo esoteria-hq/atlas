@@ -102,7 +102,8 @@ Every window's page (main window, capsule, ring and any to come) is guarded as E
 `window.atlas` and the engine's token: it opens no window and never navigates, web and mail
 links going to the user's browser; a frame holds only a sealed page; and Electron's permissions
 are refused except the microphone (audio only) and Copy link's clipboard write, both only for
-Atlas's own page (the packaged `index.html`, or the dev server in development).
+Atlas's own page (`main/app-page.ts`: the packaged `index.html`, or the dev server in development;
+a packaged Atlas ignores `ELECTRON_RENDERER_URL`, so it never loads another page as its own).
 
 ## The native helper's commands
 
