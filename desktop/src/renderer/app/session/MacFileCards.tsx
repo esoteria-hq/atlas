@@ -8,8 +8,9 @@
 // that isn't on this computer (it is on another Mac, or gone) says so. At the website it is read
 // from the Mac that has it, through the engine (`sources.macFiles`): Open preview and Download,
 // never Open or Show in Finder, and a Mac out of reach says so; a Linux coding job's file is read
-// from its computer and named as on it, in its job's card and in an answer alike. On Linux main reaches only what a coding job there saved
-// (`main/coding-jobs/saved-files.ts`), and no word names a Mac.
+// from its computer and named as on it, in its job's card and in an answer alike. On Linux main
+// reaches only what a coding job there saved (`main/coding-jobs/saved-files.ts`), and no word
+// names a Mac.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { CodingJobComputer, FilesOpenParams } from "../../../contract/generated";
