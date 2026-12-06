@@ -15,6 +15,9 @@ import type { FilesChangeParams } from "../../src/contract/generated";
 import { TestMac } from "./anywhere-mac";
 import { ON_WINDOWS } from "./posix-only";
 
+// Root reads a folder whatever its permissions say, so a test can't make one unreadable there.
+const AS_ROOT = process.getuid?.() === 0;
+
 const change = (
   params: Partial<FilesChangeParams> & Pick<FilesChangeParams, "action" | "path">,
 ) => ({
@@ -358,16 +361,18 @@ describe("what the review found", () => {
         change({ action: "trash", path: "~/Work/Photos" }),
       );
 
-      expect(refused.message).toBe(
-        "~/Work/Photos holds more than 100,000 files and folders, too many for Atlas to check" +
+      expect({ code: refused.code, message: refused.message }).toEqual({
+        code: "bad_request",
+        message:
+          "~/Work/Photos holds more than 100,000 files and folders, too many for Atlas to check" +
           " for where passwords and sign-ins are kept, so Atlas left it as it was.",
-      );
+      });
       expect(mac.trashed).toEqual([]);
     },
     60_000,
   );
 
-  it.skipIf(ON_WINDOWS)(
+  it.skipIf(ON_WINDOWS || AS_ROOT)(
     "says a folder it can't look inside can't be checked, not that it holds passwords",
     async () => {
       const mac = new TestMac();
@@ -380,13 +385,41 @@ describe("what the review found", () => {
           change({ action: "trash", path: "~/Work/Server" }),
         );
 
-        expect(refused.message).toBe(
-          "~/Work/Server holds a folder Atlas can't look inside, so Atlas can't check it for" +
+        expect({ code: refused.code, message: refused.message }).toEqual({
+          code: "bad_request",
+          message:
+            "~/Work/Server holds a folder Atlas can't look inside, so Atlas can't check it for" +
             " where passwords and sign-ins are kept and left it as it was.",
-        );
+        });
         expect(mac.trashed).toEqual([]);
       } finally {
         chmodSync(mac.at("~/Work/Server/locked"), 0o755);
+      }
+    },
+  );
+
+  it.skipIf(ON_WINDOWS || AS_ROOT)(
+    "says a folder it can't look inside itself can't be checked, not that it holds one",
+    async () => {
+      const mac = new TestMac();
+      mac.put("~/Work/Server/notes.md", "notes");
+      chmodSync(mac.at("~/Work/Server"), 0o000);
+
+      try {
+        const refused = await mac.refusal(
+          "files.change",
+          change({ action: "trash", path: "~/Work/Server" }),
+        );
+
+        expect({ code: refused.code, message: refused.message }).toEqual({
+          code: "bad_request",
+          message:
+            "Atlas can't look inside ~/Work/Server, so Atlas can't check it for where passwords" +
+            " and sign-ins are kept and left it as it was.",
+        });
+        expect(mac.trashed).toEqual([]);
+      } finally {
+        chmodSync(mac.at("~/Work/Server"), 0o755);
       }
     },
   );
