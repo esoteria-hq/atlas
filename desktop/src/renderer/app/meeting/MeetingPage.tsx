@@ -95,7 +95,7 @@ export function MeetingPage() {
       />
     );
   }
-  if (read.isError) {
+  if (read.isError && !view) {
     return (
       <Page title="Meeting" icon="cal" measure="read">
         <ReadFailed
@@ -129,6 +129,8 @@ export function MeetingPage() {
       key={id}
       view={view}
       opened={isTab(named) ? named : null}
+      stale={read.isError}
+      retrying={read.isFetching}
       onChanged={() => void read.refetch()}
     />
   );
@@ -192,10 +194,15 @@ function useMeetingMoves(
 function Meeting({
   view,
   opened,
+  stale,
+  retrying,
   onChanged,
 }: {
   view: MeetingView;
   opened: MeetingTab | null;
+  /** The last read of it failed: the page shows the one before until Try again. */
+  stale: boolean;
+  retrying: boolean;
   onChanged: () => void;
 }) {
   const now = useNow(CLOCK_MS);
@@ -250,6 +257,7 @@ function Meeting({
       line={line ? <Line line={line} onPick={moves.pick} /> : undefined}
     >
       <div className="flex flex-col gap-[18px]">
+        {stale && <ReadFailed refresh what="this meeting" busy={retrying} onRetry={onChanged} />}
         <KeptRecordingIdentity view={view} onChanged={onChanged} />
         {phase === "during" && (
           <p className="m-0 flex items-center gap-2 text-meta font-medium text-ink">
