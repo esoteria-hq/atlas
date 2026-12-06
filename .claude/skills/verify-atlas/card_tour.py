@@ -95,6 +95,7 @@ CHATS = {
     "follow_ups": "Follow up with Priya, Sam and Nina on the proposal",
     "busy": "When does the Globex contract renew?",
     "helper": "Have a helper find when Initech renews",
+    "results": "How did the Acme pilot go?",
 }
 # The `helper` chat's Subagent assignment.
 INITECH_JOB = "Find Initech's renewal date"
@@ -103,8 +104,17 @@ WORKING = Hold()
 # Where the `helper` chat's Subagent holds its answer until `release-helper`, after Atlas's
 # turn has ended: a Subagent that ends first is told in Atlas's next call, with no report turn.
 HELPER = Hold()
+# Where the `results` chat's turn waits, its long answer sent, until `release-results`.
+RESULTS = Hold()
 # The fixture's scenarios that let each go.
-HOLDS = {"release-work": WORKING, "release-helper": HELPER}
+HOLDS = {"release-work": WORKING, "release-helper": HELPER, "release-results": RESULTS}
+# The `results` chat's answer, long enough to wrap across the chat's width.
+PILOT_RESULTS = (
+    "The Acme pilot went well: 41 of the 50 seats were active in the last two weeks, support "
+    "tickets fell by a third against the month before, and Priya said the team wants to keep "
+    "the weekly pipeline review it gave them. The one open point is single sign-on, which their "
+    "security team asked for before they sign the renewal."
+)
 # The chat question's widget: one question, its likely pick primary, and the user's own words
 # allowed (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md).
 RENEWAL_QUESTION: Json = {
@@ -712,6 +722,17 @@ def _talking(model: FakeOpenAI) -> None:
         say("Initech renews on 1 April.", end_turn=True),
         when=lambda body: helper(body) and not _assigned(body) and _told_nobody_saw(body),
     )
+    # A turn that says it is on it, sends a long answer and holds before it ends, so the answer
+    # shows while the turn works and again once it is over (`release-results`); the words it ends
+    # on are the answer's, which the user already has.
+    results = _holding(CHATS["results"])
+    model.reply(
+        say("Checking the results now."),
+        ToolCall("SetStatus", {"status": "is reading the pilot results"}),
+        when=results,
+    )
+    model.reply(say(PILOT_RESULTS), ToolCall("SetStatus", {"status": "is wrapping up"}), when=results)
+    model.reply(RESULTS, PILOT_RESULTS, when=results)
     # A small thanks: a reaction on the user's message is the whole reply.
     model.reply(
         ToolCall(
