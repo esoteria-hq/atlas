@@ -657,8 +657,12 @@ class RoutineTemplateView(BaseModel):
     # The apps it uses in the user's words ("Calendar, Gmail"), each need by the connected app
     # serving it, else by what it is ("CRM"); null when it needs no app.
     uses: str | None = None
-    # Atlas's suggestion of the same id, while its evidence holds.
+    # Atlas's suggestion of the same work (of the same id, or Deals gone cold for Deals gone
+    # quiet), while its evidence holds.
     suggestion: RoutineSuggestionView | None = None
+    # Atlas's own routine that does this work, by its id ("brief:pre" for Meeting prep): while it
+    # is on, the page leaves it out of its ideas.
+    done_by: str | None = None
 
 
 class RoutineTemplatesResult(BaseModel):

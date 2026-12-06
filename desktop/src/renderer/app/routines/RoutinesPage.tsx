@@ -168,7 +168,7 @@ export function RoutinesPage() {
                 />
               </Section>
               <Ideas
-                ideas={ideasFrom(templates, mine ?? [])}
+                ideas={ideasFrom(templates, page.rows ?? [])}
                 all={templates.length}
                 onPick={pick}
                 onAll={() => setMenu(true)}

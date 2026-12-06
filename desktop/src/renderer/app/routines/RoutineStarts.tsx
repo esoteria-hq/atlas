@@ -37,13 +37,21 @@ const MARKS: Readonly<Record<string, IconName>> = {
 const markOf = (t: RoutineTemplate): IconName => MARKS[t.id] ?? "repeat";
 
 /** The templates the page offers as ideas: those whose apps are connected, not already one of
- * the user's routines (by name, which a picked template keeps) nor live as Atlas's suggestion. */
+ * the user's routines (by name, which a picked template keeps), nor live as Atlas's suggestion,
+ * nor done by one of Atlas's own that is on. */
 export function ideasFrom(
   templates: readonly RoutineTemplate[],
-  mine: readonly Pick<Routine, "name">[],
+  routines: readonly Pick<Routine, "id" | "name" | "on" | "builtIn">[],
 ): RoutineTemplate[] {
-  const taken = new Set(mine.map((one) => one.name.toLowerCase()));
-  return templates.filter((t) => t.fits && !t.suggestion && !taken.has(t.name.toLowerCase()));
+  const taken = new Set(routines.filter((r) => !r.builtIn).map((r) => r.name.toLowerCase()));
+  const doing = new Set(routines.filter((r) => r.builtIn && r.on).map((r) => r.id));
+  return templates.filter(
+    (t) =>
+      t.fits &&
+      !t.suggestion &&
+      !(t.doneBy && doing.has(t.doneBy)) &&
+      !taken.has(t.name.toLowerCase()),
+  );
 }
 
 /** The box, its + menu and its chips. `menu` is whether the template menu is open, which the

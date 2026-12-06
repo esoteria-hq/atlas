@@ -1,6 +1,7 @@
 """Routines to start from, on the socket (`store.routine_templates`): each with the apps it needs,
 whether they are connected, in the same words `routine.save` checks a routine's needs by
-(`routine_needs`), and Atlas's suggestion of the same id while its evidence holds."""
+(`routine_needs`), Atlas's suggestion of the same work while its evidence holds, and Atlas's own
+routine that does it."""
 
 from __future__ import annotations
 
@@ -49,6 +50,7 @@ def _view(
         fits=None not in serving.values(),
         uses=", ".join(names) or None,
         suggestion=suggestion,
+        done_by=template.done_by,
     )
 
 
@@ -61,5 +63,7 @@ async def list_templates(
         for each in sorted(list_connections(connection.database), key=lambda c: c.connected_at)
     ]
     return RoutineTemplatesResult(
-        templates=[_view(each, connected, live.get(each.id)) for each in TEMPLATES]
+        templates=[
+            _view(each, connected, live.get(each.suggested_as or each.id)) for each in TEMPLATES
+        ]
     )

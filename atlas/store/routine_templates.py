@@ -23,6 +23,11 @@ class RoutineTemplate:
     schedule: str
     # The instruction the composer opens with.
     instruction: str
+    # Atlas's suggestion of the same work under another id, which stands for it while it holds.
+    suggested_as: str | None = None
+    # Atlas's own routine that does this work, by its id: while it is on, the page offers this
+    # as no idea of its own.
+    done_by: str | None = None
 
 
 def _as_suggested(id_: str, description: str, needs: tuple[str, ...]) -> RoutineTemplate:
@@ -54,6 +59,7 @@ TEMPLATES: tuple[RoutineTemplate, ...] = (
         " who they are, where things stand, what to ask.",
         needs=("calendar", "email"),
         schedule="0 8 * * 1-5",
+        done_by="brief:pre",
         instruction=(
             "Every weekday at 8 am, brief me on each of today's meetings with people outside my"
             " company: who's attending and their role, our recent emails and calls with them, any"
@@ -91,6 +97,7 @@ TEMPLATES: tuple[RoutineTemplate, ...] = (
         " next step and a draft follow-up.",
         needs=("email",),
         schedule="0 16 * * 5",
+        suggested_as="deals-gone-cold",
         instruction=(
             "Every Friday at 4 pm, find my open deals with no email, call or meeting in the last 14"
             " days. For each, give the last contact, the next step we agreed, and the deal's value"

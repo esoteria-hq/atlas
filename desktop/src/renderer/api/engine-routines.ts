@@ -253,6 +253,7 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
         fits: t.fits,
         uses: t.uses ?? null,
         suggestion: t.suggestion ? suggestionOf(t.suggestion) : null,
+        doneBy: t.done_by ?? null,
       })),
     addSuggestion: async (id, changed) => {
       await inWords(

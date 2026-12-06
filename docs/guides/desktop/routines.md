@@ -31,8 +31,9 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   desktop keeps only each one's mark. The lists show each by its short `description`, never its
   sentence, which picking it hands to Atlas; while Atlas suggests it, New routine's Templates tab
   shows that suggestion's evidence in its place. Ideas lists only the templates whose apps are
-  connected (`fits`), not live as a suggestion and not already one of the user's routines by
-  name, each with the apps it `uses`. A picked template keeps its own name (the user's to
+  connected (`fits`), not live as a suggestion, not done by one of Atlas's own that is on
+  (`doneBy`: Meeting prep while the pre-meeting brief is on, which the + menu still lists) and
+  not already one of the user's routines by name, each with the apps it `uses`. A picked template keeps its own name (the user's to
   change), not the reading's: one Atlas also suggests goes by the suggestion's name, so saving it
   hides that suggestion. A suggestion's Change it first opens New routine on its cadence and
   instruction under its name, read as Atlas suggested it (`suggestionReading`), so Create needs no

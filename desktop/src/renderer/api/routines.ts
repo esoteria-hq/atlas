@@ -156,8 +156,11 @@ export interface RoutineTemplate {
   fits: boolean;
   /** The apps it uses in the user's words ("Calendar, Gmail"); null when it needs none. */
   uses: string | null;
-  /** Atlas's suggestion of the same routine, while its evidence holds. */
+  /** Atlas's suggestion of the same work, while its evidence holds. */
   suggestion: RoutineSuggestion | null;
+  /** Atlas's own routine that does this work ("brief:pre"), which while on leaves it out of the
+   * ideas; absent when none does. */
+  doneBy?: string | null;
 }
 
 /** One run to come: whose (a pre-meeting brief by its meeting), and when (ISO). */

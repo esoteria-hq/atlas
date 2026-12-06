@@ -7375,6 +7375,7 @@ export interface RoutineTemplateView {
   fits: boolean;
   uses?: string | null;
   suggestion?: RoutineSuggestionView | null;
+  done_by?: string | null;
 }
 
 export interface RoutineTemplatesResult {
