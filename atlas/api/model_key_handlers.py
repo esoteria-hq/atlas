@@ -52,7 +52,7 @@ from atlas.harness import (
     subscription_choice,
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
-from atlas.harness.model_tries import ModelUnfit, ModelUnreached
+from atlas.harness.model_tries import ModelCantRun, ModelUnfit, ModelUnreached
 from atlas.model_providers import (
     PROVIDERS,
     AddressRefused,
@@ -61,7 +61,7 @@ from atlas.model_providers import (
     provider,
     server_address,
 )
-from atlas.store import model_holds, model_keys
+from atlas.store import model_holds, model_keys, tried_models
 from atlas.store.model_keys import KeyRefused
 from atlas.store.vault import VaultUnavailable
 
@@ -99,7 +99,8 @@ async def models(connection: RpcConnection, params: ModelKeyModelsParams) -> Mod
             address = server_address(params.address or "")
         except AddressRefused:
             return _list_view(model_lists.suggested(chosen))
-    return _list_view(await model_lists.offered(chosen, key, address))
+    tried = tried_models.outcomes(connection.database, chosen.name)
+    return _list_view(await model_lists.offered(chosen, key, address, tried))
 
 
 def _list_view(offered: model_lists.ModelList) -> ModelListView:
@@ -139,7 +140,7 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
         )
     else:
         await _checked_key(chosen, key)
-        await _tried(chosen, model, key)
+        await _tried(connection, chosen, model, key)
     try:
         model_keys.save(
             connection.database,
@@ -175,14 +176,20 @@ async def _checked_key(chosen: Provider, key: SecretStr) -> None:
             pass
 
 
-async def _tried(chosen: Provider, model: str, key: SecretStr) -> None:
-    """Raises RpcError, in the user's words, unless `model` takes a small call with a tool."""
+async def _tried(connection: RpcConnection, chosen: Provider, model: str, key: SecretStr) -> None:
+    """Raises RpcError, in the user's words, unless `model` takes a small call with a tool. What
+    the try found of the model itself is kept for the list (`tried_models`)."""
+    now = connection.accounts.clock().timestamp()
     try:
         await model_tries.try_model(chosen, model, key)
+    except ModelCantRun as error:
+        tried_models.remember(connection.database, chosen.name, model, runs=False, now=now)
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except ModelUnfit as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except ModelUnreached as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from None
+    tried_models.remember(connection.database, chosen.name, model, runs=True, now=now)
 
 
 async def _checked_server(typed: str, model: str, key: SecretStr) -> ServerModel:

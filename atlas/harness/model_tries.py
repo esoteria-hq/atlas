@@ -55,6 +55,13 @@ class ModelUnfit(ValueError):
     do, in the user's words."""
 
 
+class ModelCantRun(ModelUnfit):
+    """The provider said the model itself can't run a chat's call: it takes no tools, or a setting
+    every chat's call sends, or the API Atlas calls on that provider doesn't serve it. Unlike any
+    other refusal, this holds for every key, so Settings › Model's list leaves the model out after
+    (`store.tried_models`)."""
+
+
 class ModelUnreached(ValueError):
     """The provider couldn't be asked, was too busy or failed on its side; the message says to
     try again."""
@@ -133,10 +140,8 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
             f"{chosen.shown} refused that key. Check you copied all of it, or make a new one at"
             f" {chosen.keys_page}."
         )
-    # OpenRouter answers a model with no provider that takes tools with a 404 "No endpoints found
-    # that support tool use"; OpenAI and Google a 400 naming tools or function calling.
-    if status in (400, 404) and ("tool" in lowered or "function" in lowered):
-        return ModelUnfit(
+    if status in (400, 404) and any(each in lowered for each in _NO_TOOLS):
+        return ModelCantRun(
             f"{model} can't call tools, and Atlas needs them to work for you. Choose another model."
         )
     if status == 404 or (status == 400 and any(each in lowered for each in _NO_SUCH)):
@@ -145,6 +150,8 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
             " or check the name."
         )
     words = f" It said: {said[:_MOST_SAID]}" if said else ""
+    if status == 400 and any(each in lowered for each in _MODEL_SAID_NO):
+        return ModelCantRun(f"{chosen.shown} won't run {model} for Atlas.{words}")
     return ModelUnfit(f"{chosen.shown} won't run {model} for Atlas.{words}")
 
 
@@ -152,6 +159,37 @@ def _refusal(chosen: Provider, model: str, status: int, said: str) -> ModelUnfit
 # valid model ID". OpenAI's 400 for a model it has that the Responses API doesn't serve ("is not
 # supported with the Responses API", live 2026-12-05) names the model too, so it isn't one.
 _NO_SUCH = ("not exist", "not a valid model", "not found")
+# How each provider says the model takes no tools. A refusal of the tool Atlas offers ("Invalid
+# schema for function 'Ready'…", OpenAI and DeepSeek live 2026-12-05) is Atlas's, not the model's.
+_NO_TOOLS = (
+    # OpenRouter's 404 for a model none of its providers runs with tools: "No endpoints found that
+    # support tool use" (github.com/continuedev/continue/issues/3849).
+    "support tool use",
+    # Gemini's 400: "Function calling is not enabled for models/gemma-3-27b-it"
+    # (discuss.ai.google.dev/t/gemma-3-missing-features-despite-announcement/71692).
+    "function calling is not enabled",
+    # OpenAI's 400, as it refuses any parameter a model doesn't take: "Unsupported parameter:
+    # 'tools' is not supported with this model." DeepSeek and Kimi answer in OpenAI's shapes;
+    # DeepSeek's models all call tools (api-docs.deepseek.com/quick_start/pricing) and Kimi's
+    # docs name no refusal of them. Every Claude model on Anthropic's API takes tools.
+    "'tools' is not supported",
+)
+# How a 400 says the model itself won't take the call. Every chat's call sends what the try does,
+# so the model can't run any chat. A refusal of the key, the account ("organization must be
+# verified"), the free tier or the moment says nothing of the model and isn't kept.
+_MODEL_SAID_NO = (
+    # OpenAI, for a model it lists that its Responses API doesn't serve (its audio, search,
+    # transcription and realtime families, live 2026-12-05).
+    "not supported with the responses api",
+    # OpenAI, for a setting the model never takes: "Unsupported parameter: 'reasoning.effort' is
+    # not supported with this model." (gpt-4.1 and gpt-4o, live 2026-12-05).
+    "is not supported with this model",
+    # Anthropic: "This model does not support the effort parameter." (claudeissues.com/issue/30010).
+    "this model does not support",
+    # Gemini: "Thinking level MEDIUM is not supported for this model."
+    # (discuss.ai.google.dev/t/112648).
+    "is not supported for this model",
+)
 
 
 def _said(answer: httpx2.Response) -> str:

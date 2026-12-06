@@ -1,8 +1,9 @@
 // Connect your mail and calendar (docs/adr/2026-12-05-welcome-has-one-key-and-onboarding-offers-the-mail.md):
-// onboarding's offer, on a Self-hosted Atlas that signs in to Google or Microsoft through Esoteria's
-// built-in desktop app, of the one connection most of Atlas's work hangs on. Each row's Connect is
-// the sign-in a chat's Connect card and Connectors start (`useSignInHere`); a connected row says
-// Connected and as whom. Not now and Next both go on, keeping nothing.
+// onboarding's offer, on a Self-hosted Atlas, of the one connection most of Atlas's work hangs on:
+// Google or Microsoft where Esoteria's built-in desktop app signs in to them, or already connected.
+// Each row's Connect is the sign-in a chat's Connect card and Connectors start (`useSignInHere`); a
+// connected row says Connected and as whom, however it was connected. Not now and Next both go on,
+// keeping nothing.
 import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
