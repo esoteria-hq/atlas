@@ -70,7 +70,7 @@ type FocusWanted = {
   key: string;
   to: "card" | "row";
   wasAt: number | null;
-  kept?: boolean;
+  scrolledTo?: number;
   placed?: boolean;
   press: PressNote;
 } | null;
@@ -81,6 +81,20 @@ function focusTarget(want: NonNullable<FocusWanted>): HTMLElement | null {
         .querySelector<HTMLElement>(`[data-need="${CSS.escape(want.key)}"]`)
         ?.querySelector<HTMLElement>("section") ?? null)
     : document.querySelector<HTMLElement>(`[data-need-row="${CSS.escape(want.key)}"]`);
+}
+
+/** Holds the row where the closed card's top was for the whole focus wait, not one frame: the card
+ * that rests at the top opens again and settles a frame later. Lets go once the user scrolls. */
+function keepWhereCardWas(want: NonNullable<FocusWanted>, row: HTMLElement): void {
+  const pane = row.closest("main");
+  if (want.to !== "row" || want.wasAt === null || !pane) return;
+  if (want.scrolledTo !== undefined && Math.abs(pane.scrollTop - want.scrolledTo) > 1) {
+    want.wasAt = null;
+    return;
+  }
+  const off = row.getBoundingClientRect().top - want.wasAt;
+  if (Math.abs(off) >= 1) pane.scrollTop += off;
+  want.scrolledTo = pane.scrollTop;
 }
 
 function stillOn(want: NonNullable<FocusWanted>): boolean {
@@ -188,19 +202,17 @@ export function NeedsList({
   const placeFocus = (want: FocusWanted) => {
     if (!want || focusNext.current !== want) return;
     const here = focusTarget(want);
-    if (!here || here.contains(document.activeElement)) return;
-    if (!want.placed && !focusFree(here.closest("main"), want.press)) {
-      focusNext.current = null;
-      return;
+    if (!here) return;
+    if (!here.contains(document.activeElement)) {
+      if (!want.placed && !focusFree(here.closest("main"), want.press)) {
+        focusNext.current = null;
+        return;
+      }
+      if (want.placed && !focusLost() && !stillOn(want)) return;
+      want.placed = true;
+      here.focus({ preventScroll: true });
     }
-    if (want.placed && !focusLost() && !stillOn(want)) return;
-    want.placed = true;
-    here.focus({ preventScroll: true });
-    const pane = here.closest("main");
-    if (want.to === "row" && pane && want.wasAt !== null && !want.kept) {
-      pane.scrollTop += here.getBoundingClientRect().top - want.wasAt;
-      want.kept = true;
-    }
+    keepWhereCardWas(want, here);
   };
   const watchFocus = (want: Omit<NonNullable<FocusWanted>, "press">, press = notePress()) => {
     const wanted = { ...want, press };
