@@ -6,6 +6,7 @@ import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { memoryShelf } from "./memory-shelf";
 import { openMainWindow, railTo, signIn } from "./open-main-window";
+import { engineDoes } from "./open-session";
 
 const PRIYA = pageOf(
   entryOf({ path: "people/priya-shah.md", name: "Priya Shah", tab: "clients" }),
@@ -644,7 +645,7 @@ describe("the page copy in the window", () => {
       signIn.verdict = "signed-in";
     });
     engine.refusing = true;
-    await act(async () => engine.drop());
+    await engineDoes(() => engine.drop());
 
     expect(
       await screen.findByRole("heading", { name: "This computer is signed out." }),

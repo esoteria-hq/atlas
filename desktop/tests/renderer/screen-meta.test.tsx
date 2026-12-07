@@ -11,7 +11,7 @@ import {
 
 it("the shell's Back runs what the page says now, though the crumbs it published are older", () => {
   const closed: string[] = [];
-  let shell: ScreenMeta | null = null;
+  const bar: { meta: ScreenMeta | null } = { meta: null };
   let open: (piece: string) => void = () => undefined;
   function Page() {
     const [piece, setPiece] = useState("Q4 deck");
@@ -20,7 +20,7 @@ it("the shell's Back runs what the page says now, though the crumbs it published
     return null;
   }
   function Bar() {
-    shell = useShellMeta();
+    bar.meta = useShellMeta();
     return null;
   }
   render(
@@ -29,11 +29,11 @@ it("the shell's Back runs what the page says now, though the crumbs it published
       <Bar />
     </ScreenMetaHost>,
   );
-  const published = shell;
+  const published = bar.meta;
 
   act(() => open("Pricing sheet"));
-  expect(shell).toBe(published);
-  act(() => (shell as ScreenMeta | null)?.back?.());
+  expect(bar.meta).toBe(published);
+  act(() => bar.meta?.back?.());
 
   expect(closed).toEqual(["Pricing sheet"]);
 });

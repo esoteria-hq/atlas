@@ -273,22 +273,21 @@ export class FakeEngine extends FakeWorkEngine {
       .filter((method) => !always.includes(method));
   }
 
+  /** The params of every `method` request the desktop sent, in order. */
+  paramsSent<M extends RpcMethod>(method: M): RpcMethods[M]["params"][] {
+    return this.requests
+      .filter((request): request is RpcRequest<M> => request.method === method)
+      .map((request) => request.params);
+  }
+
   /** Every rename the desktop asked for, in order. */
   get renames(): RpcMethods["session.rename"]["params"][] {
-    return this.requests.flatMap((request) =>
-      request.method === "session.rename"
-        ? [request.params as RpcMethods["session.rename"]["params"]]
-        : [],
-    );
+    return this.paramsSent("session.rename");
   }
 
   /** Every search query the desktop sent, in order. */
   get searches(): string[] {
-    return this.requests.flatMap((request) =>
-      request.method === "session.search"
-        ? [(request.params as RpcMethods["session.search"]["params"]).query]
-        : [],
-    );
+    return this.paramsSent("session.search").map(({ query }) => query);
   }
 
   /** The next run a `prompt.submit` starts (or the one already waiting). */

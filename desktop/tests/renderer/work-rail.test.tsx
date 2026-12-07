@@ -645,6 +645,16 @@ it("draws a count whole or not at all: a fading row's count is not drawn", async
 describe("the fold (10.21 G1 to G6)", () => {
   const foldKey = () => rail().querySelector<HTMLElement>("[data-rail-fold-key]");
   const shield = () => document.querySelector("[data-rail-fold-shield]");
+  /** What a press at (x, y) lands on: the shield where it is drawn, fixed over the rail, or else
+   * `below`, the key now drawn there. */
+  const pressedAt = (x: number, y: number, below: HTMLElement): HTMLElement => {
+    const kept = shield();
+    if (!(kept instanceof HTMLElement)) return below;
+    const px = (side: string) => Number.parseFloat(kept.style.getPropertyValue(side));
+    const across = x >= px("left") && x <= px("left") + px("width");
+    const down = y >= px("top") && y <= px("top") + px("height");
+    return across && down ? kept : below;
+  };
 
   it("folded rows carry the open rows' heights", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
@@ -711,16 +721,26 @@ describe("the fold (10.21 G1 to G6)", () => {
     }
   });
 
-  it("a second press in the key's old box presses nothing: the rail stays folded and focus stays", async () => {
+  it("a second press where the key was drawn presses nothing: the rail stays folded, the page and focus stay", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
+    await user.click(within(rail()).getByRole("button", { name: "Routines" }));
+    const key = within(rail()).getByRole("button", { name: "Collapse sidebar" });
+    vi.spyOn(key, "getBoundingClientRect").mockReturnValue(rect(12, 40));
+    await user.click(key);
     const focused = document.activeElement;
-    const kept = shield();
-    expect(kept).not.toBeNull();
+    const atlasHome = within(rail()).getByRole("button", { name: "Atlas home" });
 
-    await user.click(kept as Element);
+    const [x, y] = [32, 26];
+    await user.pointer([
+      { coords: { clientX: x, clientY: y }, target: pressedAt(x, y, atlasHome) },
+      { keys: "[MouseLeft]" },
+    ]);
 
-    expect(within(rail()).getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    expect(foldKey()).toHaveAccessibleName("Expand sidebar");
+    expect(within(rail()).getByRole("button", { name: "Routines" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(document.activeElement).toBe(focused);
   });
 

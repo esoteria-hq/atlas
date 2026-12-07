@@ -1,10 +1,11 @@
 // What Atlas knows read from the engine (memory.overview, memory.files).
-import { act, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import { FakeEngine } from "./fake-engine";
 import { NO_MEMORY_FILES } from "./fake-memory-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
+import { engineDoes } from "./open-session";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 const on = (day: number, hour = 9, minute = 0) =>
@@ -288,8 +289,8 @@ it("reads Memory again once the window's own socket opens again", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Atlas couldn't read Memory.");
   engine.whatAtlasKnows.failing = false;
 
-  await act(async () => engine.drop());
-  act(() => void window.dispatchEvent(new Event("online")));
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
 
   expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeInTheDocument();
   expect(screen.queryByText(/Atlas couldn't read Memory/)).toBeNull();
