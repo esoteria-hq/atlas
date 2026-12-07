@@ -1,15 +1,19 @@
-// `Start something`.
-import { render, screen, waitFor, within } from "@testing-library/react";
+// `Start something`: the order (pinned, new, used, table, one that needs an app last); tabs only
+// for kinds with a listed starter; `P` pins (four at most: work-starts-read); a starter whose skill
+// is absent is nowhere; no skill's name reaches the DOM or a name; one list, a row a start, in the
+// page's right column; over 24 starters the `Find` field, the first 12 and `All N`.
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { AREAS, areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
 import { StartGallery } from "../../src/renderer/app/work/StartGallery";
 import { lastUsedAt, orderStarters, skillOfDoc } from "../../src/renderer/app/work/starter-order";
-import { MOST_PINS, togglePin } from "../../src/renderer/app/work/starter-pins";
 import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
+import { INSTANTLY, STRIPE } from "./fake-catalogue";
 import { engineSkill } from "./fake-skills";
-import { engineWith, open } from "./work-fixtures";
+import { must } from "./board-fixtures";
+import { card, engineWith, open } from "./work-fixtures";
 
 const main = () => screen.getByRole("main");
 const grid = () => within(main()).getByRole("list", { name: "What Atlas does here" });
@@ -31,7 +35,7 @@ const listed = (id: string, extra: Partial<ListedStarter> = {}): ListedStarter =
   ...extra,
 });
 
-describe("the gallery's order (A-R12)", () => {
+describe("the gallery's order", () => {
   it("puts pinned first, then new, then used newest first, then table order; needs-app last", () => {
     const starters = [
       listed("a"),
@@ -50,35 +54,18 @@ describe("the gallery's order (A-R12)", () => {
     expect(ordered.map((one) => one.id)).toEqual(["f", "d", "e", "c", "a", "b"]);
   });
 
-  it("counts a start made here or a document its skill wrote as used, never by title", () => {
+  it("counts a chat started with it or a document its skill wrote as used, never by title", () => {
     const docs = [
       { at: "2026-11-10T10:00:00Z", skillId: "bundled:prospecting" },
       { at: "2026-11-12T10:00:00Z", skillId: "prospecting" },
       { at: "2026-11-13T10:00:00Z", title: "prospecting" },
     ];
     expect(skillOfDoc(docs[0] ?? {})).toBe("prospecting");
-    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, [], docs)).toBe(
+    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, new Map(), docs)).toBe(
       Date.parse("2026-11-12T10:00:00Z"),
     );
-    const here = [
-      {
-        id: "r",
-        area: "sales" as const,
-        starterId: "prospecting",
-        words: "",
-        session: null,
-        at: 9e12,
-      },
-    ];
-    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, here, docs)).toBe(9e12);
-  });
-
-  it("keeps four pins at most: a fifth is refused", () => {
-    let pins = {};
-    for (const id of ["a", "b", "c", "d"]) pins = togglePin(pins, "sales", id);
-    expect(MOST_PINS).toBe(4);
-    expect(togglePin(pins, "sales", "e")).toBe(pins);
-    expect(togglePin(pins, "sales", "a")).toEqual({ sales: ["b", "c", "d"] });
+    const chats = new Map([["prospecting", 9e12]]);
+    expect(lastUsedAt({ id: "prospecting", skill: "prospecting" }, chats, docs)).toBe(9e12);
   });
 });
 
@@ -109,6 +96,10 @@ describe("on the page", () => {
         .map((t) => t.textContent),
     ).toEqual(["All", "People", "Outreach", "Deals", "Calls"]);
     expect(within(main()).queryByRole("button", { name: "More kinds" })).toBeNull();
+    // Snug, so Sales' five fit one line of the 300 px column: 8 px each side of a word and no gap
+    // between segments (14 px and 2 px wrapped Calls and Deals to a second line).
+    expect(tabs).toHaveClass("gap-0");
+    for (const tab of within(tabs).getAllByRole("tab")) expect(tab).toHaveClass("px-2");
   });
 
   it("draws no tabs when the listed starters are of one kind", async () => {
@@ -120,15 +111,38 @@ describe("on the page", () => {
   });
 
   it("pins the focused starter with P and leads with it, its pin mark named", async () => {
-    const { user } = await open(engineWith(), "Operations");
+    const engine = engineWith();
+    const { user } = await open(engine, "Operations");
     const tile = await within(main()).findByRole("button", { name: "Two vendors compared" });
     await user.keyboard("{Tab}");
     tile.focus();
     await user.keyboard("p");
     await waitFor(() => expect(titles()[0]).toBe("Two vendors compared"));
+    expect(engine.starts.pins.get("operations")).toEqual(["vendor-risk"]);
     expect(
       within(grid()).getAllByRole("button")[0]?.querySelector("[aria-label='Pinned']"),
     ).not.toBeNull();
+  });
+
+  it("keeps its kind and its place in the page as day one ends", async () => {
+    const engine = engineWith();
+    const { user } = await open(engine, "Sales");
+    const tabs = await within(main()).findByRole("tablist", { name: "Which starts to show" });
+    await user.click(within(tabs).getByRole("tab", { name: "Calls" }));
+    const gallery = must(main().querySelector("[data-start-gallery]"));
+    expect(main().querySelector("[data-area-side]")).toBeNull();
+
+    const waiting = card("waiting", { area: "sales", proposed_at: Date.now() / 1000 });
+    await act(async () =>
+      engine.publish(waiting.session_id, "approval.request", { card: waiting }),
+    );
+
+    await within(main()).findByRole("region", { name: /^Needs you/ });
+    expect(must(main().querySelector("[data-area-side]")).contains(gallery)).toBe(true);
+    expect(within(main()).getByRole("tab", { name: "Calls" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("names no skill anywhere: not in the DOM, not in any accessible name", async () => {
@@ -142,6 +156,29 @@ describe("on the page", () => {
   });
 });
 
+describe("day one with the area's apps offered but none connected", () => {
+  it.each([
+    ["Marketing", "Channels", INSTANTLY],
+    ["Finance", "Money apps", STRIPE],
+  ])(
+    "%s draws Start something across the page, with no %s beside it and its apps offered in it",
+    async (area, shelf, app) => {
+      const engine = engineWith();
+      engine.connectorEntries.push(app);
+      await open(engine, area);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(main().querySelector("[data-area-box]")),
+      );
+      expect(within(main()).getByText("Atlas has nothing to show here yet.")).toBeVisible();
+      expect(main().querySelector("[data-area-side]")).toBeNull();
+      const wide = must(main().querySelector<HTMLElement>("[data-area-wide]"));
+      expect(wide.contains(main().querySelector("[data-start-gallery]"))).toBe(true);
+      expect(within(main()).queryByRole("region", { name: new RegExp(`^${shelf}`) })).toBeNull();
+      expect(within(wide).getByRole("button", { name: app.name })).toHaveTextContent("Connect");
+    },
+  );
+});
+
 describe("with many starters", () => {
   const shown = (node: ReactNode) =>
     render(<NavigatorContext value={createNavigator()}>{node}</NavigatorContext>);
@@ -151,7 +188,7 @@ describe("with many starters", () => {
     listed(`s${i}`, { title: `Start ${i}`, say: `Find ${i} ` }),
   );
 
-  it("shows the Find field over 24, three rows of tiles and All N", async () => {
+  it("shows the Find field over 24, the first 12 and All N", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -162,7 +199,6 @@ describe("with many starters", () => {
         isNew={() => false}
         loading={false}
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}
@@ -176,7 +212,7 @@ describe("with many starters", () => {
     expect(within(list).getAllByRole("button")).toHaveLength(30);
   });
 
-  it("draws every start as a 144 px key with its glyph at 22 px, never Make's 4:3 cell (7.5)", () => {
+  it("draws every start as a row of one list, its glyph at 22 px in a 34 px seat (the Work redesign)", () => {
     shown(
       <StartGallery
         area={sales}
@@ -187,21 +223,24 @@ describe("with many starters", () => {
         isNew={() => false}
         loading={false}
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}
       />,
     );
+    const list = screen.getByRole("list", { name: "What Atlas does here" });
+    expect(list).toHaveClass("flex-col");
+    expect(list).not.toHaveClass("grid");
     for (const tile of screen.getAllByRole("button", { name: /^Start / })) {
-      expect(tile).toHaveClass("h-36");
-      expect(tile).not.toHaveClass("min-h-[120px]");
-      expect(tile).not.toHaveClass("aspect-[4/3]");
+      // Was a 144 px key in Make's grid; now a 52 px row.
+      expect(tile).toHaveClass("min-h-13", "items-center");
+      expect(tile).not.toHaveClass("h-36");
+      expect(tile.querySelector("[data-key-mark]")).toHaveClass("size-[34px]");
       expect(tile.querySelector("[data-kind-mark] svg")).toHaveAttribute("width", "22");
     }
   });
 
-  it("draws the loading row as four 144 px cells, breathing, with nothing in them (7.2)", async () => {
+  it("draws the loading list as four rows a key's height, breathing, with nothing in them (7.2)", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -212,7 +251,6 @@ describe("with many starters", () => {
         isNew={() => false}
         loading
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}
@@ -220,11 +258,9 @@ describe("with many starters", () => {
     );
     const row = document.querySelector("[data-skeleton]");
     expect(row).toHaveAttribute("aria-busy", "true");
-    expect(row).toHaveClass("h-36", "grid-rows-[144px]", "auto-rows-[0px]", "overflow-hidden");
     await waitFor(() => expect(row?.children).toHaveLength(4));
     for (const cell of row?.querySelectorAll("li > span") ?? []) {
-      expect(cell).toHaveClass("h-36", "bg-paper-3", "animate-skeleton");
-      expect(cell).not.toHaveClass("aspect-[4/3]");
+      expect(cell).toHaveClass("h-13", "bg-paper-3", "animate-skeleton");
       expect(cell.childElementCount).toBe(0);
     }
   });
@@ -240,7 +276,6 @@ describe("with many starters", () => {
         isNew={() => false}
         loading={false}
         waits={false}
-        columns={4}
         onPin={() => undefined}
         onStart={() => undefined}
         onChoose={() => undefined}

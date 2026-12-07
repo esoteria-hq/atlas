@@ -1,4 +1,5 @@
-"""Ramp's changes on Finance cards."""
+"""Ramp's changes on Finance cards
+(docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md)."""
 
 from typing import Any
 

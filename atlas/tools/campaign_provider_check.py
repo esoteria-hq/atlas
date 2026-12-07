@@ -152,6 +152,7 @@ def _excluded_still_queued(
         lead
         for lead in leads
         if (email := str(lead.get("email", "")).casefold()) in expected
+        # Instantly no longer emails a lead with a negative status (bounced, unsubscribed, skipped).
         and not (type(lead.get("status")) is int and lead["status"] < 0)
         and not campaign_events.stopped(context.database, campaign_id, email)
     ]

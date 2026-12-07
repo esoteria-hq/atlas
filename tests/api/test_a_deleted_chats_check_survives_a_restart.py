@@ -1,5 +1,6 @@
 """A chat deleted while its Comeback works hands the item's check back even when the engine stops
-between stopping the Comeback and handing the check back."""
+between stopping the Comeback and handing the check back
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from collections.abc import Generator
 from contextlib import closing, contextmanager

@@ -11,6 +11,7 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode, models_json_schema
 
+from cloud_computer.release_version import VERSION_HEADER
 from cloud_computer.routes import REFUSALS, ROUTES, Route
 from cloud_computer.wire_examples import EXAMPLES
 
@@ -47,6 +48,7 @@ def contract() -> dict[str, Any]:
 
     return {
         "about": _ABOUT,
+        "version_header": VERSION_HEADER,
         "routes": {path: _route(route, ref) for path, route in sorted(ROUTES.items())},
         "refusals": [ref(refusal, "serialization") for refusal in REFUSALS]
         + [f"#/$defs/{_DETAIL}"],

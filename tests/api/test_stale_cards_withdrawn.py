@@ -13,6 +13,7 @@ from atlas.store import stuck_cards
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
 from tests.api.card_drafts import a_card_with_a_draft
+from tests.api.loop_passes import engine_acted
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
 from tests.api.test_atlas_card_contract import refusals
@@ -62,7 +63,7 @@ def test_withdrawing_a_card_stops_its_waiting_work_and_its_pending_review(
     assert withdrawn["withdrawn_reason"] == WHY
     [review] = withdrawn["reviews"]
     assert review["id"] == draft["id"] and review["status"] == "dismissed"
-    time.sleep(0.6)
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == before + 2
 
 

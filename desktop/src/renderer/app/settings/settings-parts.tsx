@@ -61,6 +61,12 @@ const SUBHEAD = "m-0 flex items-baseline gap-2 px-1 text-body font-bold text-ink
 
 export const NOTE = "m-0 px-1 text-faint text-ink-3";
 
+/** The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end. */
+export const FIELD =
+  "w-[260px] max-w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+
+/** The items listed under a row of their kind (the people Atlas texts), set in a little and parted
+ * by hairlines, inside the row's box. */
 export const SAVED =
   "m-0 flex list-none flex-col p-0 pl-4 [&>li+li]:border-t [&>li+li]:border-hair-2";
 

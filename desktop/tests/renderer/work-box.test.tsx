@@ -1,4 +1,7 @@
-// The area box.
+// The area box: each area's grey words word for word; `Anything` sends the words alone; a chosen
+// starter sends its words then the user's; Escape returns the key to `Anything`; out of reach the
+// box waits with its line; the keycaps step aside while a card is lit; a starter that acts in
+// another app fills the box and starts nothing until Return, which sends its sentence once.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { AREAS } from "../../src/renderer/app/work/areas";
@@ -24,6 +27,13 @@ const said = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "prompt.submit" ? [(request.params as { text: string }).text] : [],
   );
+/** Where each chat the window opened said it was started from, without its request key. */
+const created = (engine: FakeEngine) =>
+  engine.requests.flatMap(({ method, params }) => {
+    if (method !== "session.create") return [];
+    const { request_key: _key, ...from } = params as Record<string, unknown>;
+    return [from];
+  });
 
 it("prints each area's grey words, word for word", async () => {
   const engine = engineWith();
@@ -66,6 +76,19 @@ it("sends a chosen starter's words then the user's, and Escape returns the key t
   await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
   await user.type(box(), "CFOs at mid-size manufacturers{Enter}");
   await waitFor(() => expect(said(engine)).toEqual(["Find me CFOs at mid-size manufacturers"]));
+});
+
+it("tells Atlas a chat started here is the area's, with the starter that began it", async () => {
+  const engine = engineWith();
+  const { user } = await open(engine, "Sales");
+  await user.click(box());
+  await user.type(box(), "Who should I call today?{Enter}");
+  await waitFor(() => expect(said(engine)).toHaveLength(1));
+  await railTo(user, "Sales");
+  await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
+  await user.type(box(), "CFOs at mid-size manufacturers{Enter}");
+  await waitFor(() => expect(said(engine)).toHaveLength(2));
+  expect(created(engine)).toEqual([{ area: "sales" }, { area: "sales", starter: "prospecting" }]);
 });
 
 it("chooses an unfinished starter from the start key's menu", async () => {

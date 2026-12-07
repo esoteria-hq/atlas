@@ -1,7 +1,7 @@
 // A card's state once the user has done their part: the pill at the right of its top line and the
 // one line of why under its heading.
 import { cn } from "../lib/utils";
-import { CardDetails } from "./card-details";
+import { CardFolded } from "./card-details";
 import { Icon, type IconName } from "./icon";
 
 /** How a card stands once the user has done their part; `handed` claims neither that it went nor
@@ -37,8 +37,8 @@ export interface PillWorth {
 
 /** What a card's pill says, decided here for every card, its row on Needs you and Home, and the
  * card opened: the one thing the user needs now. A card Atlas
- * works on, or that stopped, failed, paused or closed, says its state alone (live 2026-11-07
- * "Paused · Answer" read as "you must answer"); one that went says its state and its money ("Sent ·
+ * works on, or that stopped, failed, paused or closed, says its state alone ("Paused ·
+ * Answer" reads as "you must answer"); one that went says its state and its money ("Sent ·
  * $14,000 Grow", "Sent · Answer"); one waiting says its tag, Grow or Save beside a figure, else
  * Answer (the user kept Answer, 2026-11-07). */
 export function pillSays(
@@ -99,9 +99,9 @@ export function CardWhy({ state }: { state: CardState | null }) {
         <p className="m-0 text-meta leading-[18px] text-ink-2 [overflow-wrap:anywhere]">{reason}</p>
       )}
       {details && (
-        <CardDetails>
+        <CardFolded>
           <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{details}</p>
-        </CardDetails>
+        </CardFolded>
       )}
     </>
   );

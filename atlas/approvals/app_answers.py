@@ -37,7 +37,7 @@ def kept(
     except OSError:
         logger.exception("couldn't save %s", title)
         return start, None
-    return start, f"saved/{saved.name}.txt"
+    return start, saved_results.saved_path(saved.name)
 
 
 def saved_words(saved_as: str | None) -> str:

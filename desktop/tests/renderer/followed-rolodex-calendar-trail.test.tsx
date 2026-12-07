@@ -1,4 +1,5 @@
-// The Rolodex, the Calendar and What Atlas did are read once, then only when the engine names them.
+// The Rolodex, the Calendar, What Atlas did and Routines' Coming up are read once, then only when
+// the engine names them.
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChangedPage } from "../../src/contract/generated";
@@ -20,6 +21,7 @@ const PAGES = [
   ["rolodex", "Rolodex", "rolodex.pages"],
   ["calendar", "Calendar", "calendar.list"],
   ["trail", "What Atlas did", "trail.list"],
+  ["upcoming", "Routines", "routine.upcoming"],
 ] as const satisfies readonly (readonly [ChangedPage, string, string])[];
 
 async function openOn(engine: FakeEngine, place: string) {

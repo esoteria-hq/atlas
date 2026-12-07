@@ -11,7 +11,7 @@ const ACME = "The user answers Acme's procurement mail the same day.";
 function seeded(): FakeEngine {
   const engine = new FakeEngine();
   Object.assign(engine.bringing.page, {
-    standing_checks: ["Watch for any charge over $100"],
+    standing_checks: [{ check: "Watch for any charge over $100", area: null }],
     preferences: ["You want nothing about newsletters."],
     lessons: [
       {
@@ -174,6 +174,36 @@ describe("Settings › What Atlas brings you", () => {
     ]);
     expect(keysOf(engine, "bringing.add_check")).toHaveLength(1);
     expect(keysOf(engine, "bringing.remove_check")).toHaveLength(1);
+  });
+
+  it("lists an area's check under its area, and Remove takes out that area's", async () => {
+    const engine = seeded();
+    engine.bringing.page.standing_checks.push({
+      check: "Watch Fieldline's pricing page",
+      area: "marketing",
+    });
+    const { user, section } = await openBringing(engine);
+    const checks = part(section, "What Atlas watches for you");
+
+    const row = (await within(checks).findByText("Watch Fieldline's pricing page")).closest("li");
+    expect(row).toHaveTextContent("Marketing");
+    const plain = within(checks).getByText("Watch for any charge over $100").closest("li");
+    expect(plain).not.toHaveTextContent("Marketing");
+    await user.click(
+      within(checks).getByRole("button", {
+        name: "Remove Watch Fieldline's pricing page, in Marketing",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(within(checks).queryByText("Watch Fieldline's pricing page")).toBeNull(),
+    );
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.remove_check",
+        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
+      },
+    ]);
   });
 
   it("shows what Atlas noticed with its record, and Correct sends the user's words", async () => {

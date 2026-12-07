@@ -3,7 +3,6 @@
 import base64
 import json
 import logging
-import threading
 import time
 from contextlib import closing
 from pathlib import Path
@@ -101,7 +100,10 @@ def test_a_login_form_is_checked_shown_and_filled_and_its_values_go_nowhere_else
     fake_cloud_computer: FakeCloudComputer,
     isolated_home: Path,
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # A profile with no Vault key: what is typed can only be used once.
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
     caplog.set_level(logging.DEBUG)
     session, asked = _asked(fake_openai, rpc)
     [opened] = [r for r in fake_cloud_computer.requests if r.path == "/browser/navigate"]
@@ -372,8 +374,6 @@ def test_a_second_submit_while_the_first_fills_types_nothing_and_says_so(
     hold = fake_cloud_computer.private_fill_hold = Hold()
     first = rpc.send("secure_form.submit", answer)
     hold.wait_reached()
-    safety = threading.Timer(10, hold.release)
-    safety.start()
     try:
         with pytest.raises(RpcError, match="already being submitted"):
             rpc.call("secure_form.submit", answer)
@@ -381,7 +381,6 @@ def test_a_second_submit_while_the_first_fills_types_nothing_and_says_so(
             rpc.call("secure_form.dismiss", {"form_id": asked["id"]})
     finally:
         hold.release()
-        safety.cancel()
     filled = rpc.answer(first)["form"]
     rpc.events_until_complete(session_id=session)
 

@@ -59,6 +59,8 @@ from atlas.api.contracts.mac_coding_jobs import (
     CodingDumpParams,
     CodingDumpResult,
     CodingJobOnTheMac,
+    CodingPullRequestParams,
+    CodingPullRequestResult,
     CodingRemoveParams,
     CodingRemoveResult,
     CodingReplyParams,
@@ -190,7 +192,7 @@ class DeviceCodingJobEnded(BaseModel):
 
 
 class DeviceActive(BaseModel):
-    """The rep is using this Device now; Atlas asks the one used last first."""
+    """The user is using this Device now; Atlas asks the one used last first."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -357,7 +359,7 @@ class FilesChangedParams(BaseModel):
 
 
 class MacFile(BaseModel):
-    """A file on the rep's Mac as it is now."""
+    """A file on the user's Mac as it is now."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -496,6 +498,7 @@ type DeviceMethod = Literal[
     "coding.transcript",
     "coding.remove",
     "coding.projects",
+    "coding.pull_request",
     "apps.list",
     "apps.resolve",
     "apps.permissions",
@@ -554,6 +557,7 @@ type DeviceParams = (
     | CodingTranscriptParams
     | CodingRemoveParams
     | CodingProjectsParams
+    | CodingPullRequestParams
     | AppsListParams
     | AppsResolveParams
     | AppsPermissionsParams
@@ -608,6 +612,7 @@ type DeviceResult = (
     | CodingTranscriptResult
     | CodingRemoveResult
     | CodingProjectsResult
+    | CodingPullRequestResult
     | AppsListResult
     | AppsResolveResult
     | AppsPermissionsResult
@@ -653,7 +658,7 @@ type DeviceRefusalCode = Literal[
 
 
 class DeviceRefusal(BaseModel):
-    """The Device didn't do the ask with this id; `message` says why in the rep's words."""
+    """The Device didn't do the ask with this id; `message` says why in the user's words."""
 
     model_config = ConfigDict(extra="forbid")
 

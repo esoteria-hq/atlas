@@ -11,6 +11,7 @@ on:
       - .dockerignore
       - scripts/docker/**
       - scripts/install.sh
+      - scripts/install-unix/**
       - pyproject.toml
       - uv.lock
       - cloud_computer/pyproject.toml

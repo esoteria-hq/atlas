@@ -13,7 +13,11 @@ MODEL_KEYS = ("OPENAI_API_KEY", "MOONSHOT_API_KEY", "DEEPSEEK_API_KEY")
 
 
 def _node(script: str) -> subprocess.CompletedProcess[str]:
-    shell = {name: value for name, value in os.environ.items() if name not in MODEL_KEYS}
+    shell = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in (*MODEL_KEYS, "ATLAS_VAULT_KEY")
+    }
     checked = subprocess.run(
         ["node", "--input-type=module", "-e", f"import * as restart from {MODULE!r};\n{script}"],
         capture_output=True,

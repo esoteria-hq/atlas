@@ -1,16 +1,16 @@
-// The sites scenes (FIX-SPEC-CODING-1): Make's `Sites and apps` and one project's site view, drawn
-// from the typed fixture of twelve projects, because the engine cannot list jobs across chats yet
-// (V79) and no seed for a finished job exists (V40 g). The fake engine keeps each job, its summary
-// and its pictures (D's demo screens of Northwind's pages, demo data), and the jobs across chats are
-// answered from it. Nothing is pressed but the rail's Make and, for the
-// view, the project's tile; Return is never pressed in Make's box.
+// The sites scenes: Make's `Sites and apps` and one project's site view, drawn from the typed
+// fixture of twelve projects, because the engine cannot list jobs across chats yet and no seed for
+// a finished job exists. The fake engine keeps each job, its summary and its pictures (D's demo
+// screens of Northwind's pages, demo data), and the jobs across chats are answered from it. Nothing
+// is pressed but the rail's Make and, for the view, the project's tile; Return is never pressed in
+// Make's box.
 import type { ArtifactView } from "../src/contract/generated";
 import { readCodingJobsAcrossChatsWith } from "../src/renderer/api/coding-jobs";
 import { sitesFixture } from "../src/renderer/app/make/sites/sites-fixture";
 import { sleep } from "../src/renderer/lib/timers";
 import type { FakeEngine } from "../tests/renderer/fake-engine";
 
-/** A demo screen D made for these projects (audit/visual/demo-sites/), as PNG bytes. */
+/** A demo screen D made for these projects, as PNG bytes. */
 async function screenBytes(file: string): Promise<Uint8Array> {
   const answer = await fetch(`/preview/demo-sites/${file}.png`);
   return new Uint8Array(await answer.arrayBuffer());

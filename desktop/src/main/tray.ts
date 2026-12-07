@@ -53,7 +53,6 @@ export function createTray(ports: TrayPorts): Tray {
   const icon = nativeImage.createFromPath(
     join(__dirname, "..", "..", "resources", mac ? "trayIcon.png" : "trayIconWin.png"),
   );
-  if (mac) icon.setTemplateImage(true);
   const tray = new Tray(icon);
   // An icon that didn't load draws an empty item nobody can find: the name stands in for it.
   if (icon.isEmpty()) tray.setTitle("Atlas");

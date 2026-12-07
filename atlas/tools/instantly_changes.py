@@ -169,6 +169,7 @@ def _leads(
     context: ToolContext, method: Method, body: JsonObject
 ) -> tuple[list[JsonObject], list[str]]:
     _takes_only(method, body)
+    # Instantly may read any truthy value ("true", 1) as yes, wherever it is put.
     if _anywhere(body, lambda key, value: key == "verify_leads_on_import" and bool(value)):
         raise Refused(
             "Verifying emails on import spends Instantly credits, which needs the user's yes"

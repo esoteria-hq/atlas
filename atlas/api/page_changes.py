@@ -24,6 +24,7 @@ from atlas.api import (
     financial,
     model_health,
     rolodex_pages,
+    routine_upcoming,
     routines,
 )
 from atlas.api.background_loops import passed
@@ -46,6 +47,7 @@ from atlas.harness.agent import Agent, Clock
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store import briefs, chat_list
+from atlas.store import financial as financial_store
 from atlas.store import rolodex_pages as rolodex_page_store
 from atlas.store.db import open_database
 
@@ -149,6 +151,13 @@ def _routines(looking: _Looking) -> object:
     return routines.routines_shown(looking, RoutineListParams(run_results=False, run_words="start"))
 
 
+def _upcoming(looking: _Looking) -> object:
+    """What routine.upcoming's answer rests on, its calendar's live answer aside: the meetings
+    Atlas keeps for the days ahead, which the calendar's own look keeps up to date, Atlas's
+    brief settings, and the routines' runs to come (`routine_upcoming.rests_on`)."""
+    return routine_upcoming.rests_on(looking.database, looking.accounts.clock())
+
+
 def _connections(looking: _Looking) -> object:
     database, accounts = looking.database, looking.accounts
     now, providers = accounts.clock().timestamp(), accounts.providers
@@ -163,8 +172,16 @@ def _whys(looking: _Looking) -> object:
 
 
 def _money(looking: _Looking) -> object:
+    """This month's figures, as Home's money line and the month's tally read them, and the area
+    each benefit is placed in, which with them gives each area page's: Atlas placing a chat moves
+    an area's money and not the month's. Each area's own figures would take six times as long."""
     month = this_month(None, looking.accounts.clock().timestamp())
-    return (financial.summary_of(looking.database, month), tally_of(looking.database, month))
+    database = looking.database
+    return (
+        financial.summary_of(database, month),
+        tally_of(database, month),
+        financial_store.placed(database),
+    )
 
 
 def _rolodex(looking: _Looking) -> object:
@@ -215,6 +232,7 @@ _LOOKS = (
             _Watched("cards", _Stored(_cards)),
             _Watched("documents", _Stored(_documents, settle=briefs.publish)),
             _Watched("routines", _Stored(_routines), event=RoutinesChangedPayload()),
+            _Watched("upcoming", _Stored(_upcoming)),
             _Watched(
                 "connections",
                 _Served(_connections, ready=_whys),

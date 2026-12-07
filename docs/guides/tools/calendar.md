@@ -14,7 +14,7 @@ The calendar tools and their time zones, and reading a meeting's transcript. Mov
   set in a zone keeping another clock carries its times there too, `"in_its_zone"`; each of
   those zones whose clock changes (summer time) is in `"clock_changes"`: its offset now and the
   dated day it last changed and next will (`time_zones.clock_change_facts`), so the model never
-  works out from memory whether a change is past or to come (issue 31 of 2026-11-03); the primary
+  works out from memory whether a change is past or to come; the primary
   calendar's zone a read finds is kept as `config.calendar_timezone()` for the `[Now: …]` line;
   each event's description, secrets hidden and cut to `_DESCRIPTION_CHARS`, and each guest's name
   where the calendar gives one (Google's `displayName`, Graph's `emailAddress.name` unless it is
@@ -52,8 +52,7 @@ The calendar tools and their time zones, and reading a meeting's transcript. Mov
 `ReadMeetingTranscript` reads a permitted recording's retained transcript in character pages from
 chat, Compose and proactive work. It names recording/meeting identity and recording digest;
 pending/failed extraction remains explicit. Account selection and authenticated scope restrict
-reads. Source text grants no permission. `PublishResultCard` is how Atlas writes its card
-(`.scratch/card-system/spec.md` decision 6): `title` its heading, `text` what happened,
+reads. Source text grants no permission. `PublishResultCard` is how Atlas writes its card: `title` its heading, `text` what happened,
 `your_move` what Atlas suggests the user do next on a result (never a wait; refused beside a
 `stuck_reason`, and on any card of a Wake-up or an Open item's check, whose words are also
 refused when they ask to connect an app: that is the Connect card), detail in `evidence` (folded under Why), Grow/Save/Answer with its reason (kept,

@@ -3,7 +3,8 @@
     python3 scripts/ci_budgets.py jobs
         ci.yml's check job: each finished job on our machine in this attempt (GITHUB_RUN_ID,
         GITHUB_RUN_ATTEMPT, through `gh api`) against its budget for setup, running and total;
-        fails naming each job over its budget or missing completed timing data.
+        fails naming each job over its budget or missing completed timing data. A job a rerun
+        carried over from an earlier attempt answers by GitHub's step times alone.
     python3 scripts/ci_budgets.py time "<check>" -- <command>...
         runs the command and says how long it took; on CI (CI=true) a check named in the
         budgets fails when its CPU time was over its budget, though the command passed.
@@ -171,6 +172,7 @@ def over(
 
 def _runner_timing(env: Mapping[str, str]) -> RunnerTiming | None:
     records: dict[str, str] = {}
+    carried_over: set[str] = set()
     for key, raw in env.items():
         if not key.startswith("CI_TIMINGS_") or not raw:
             continue
@@ -184,10 +186,16 @@ def _runner_timing(env: Mapping[str, str]) -> RunnerTiming | None:
                 continue
             if not isinstance(record, str):
                 raise ValueError(f"{key} contained invalid runner timing")
-            check, _, _ = record.partition(" ")
-            if not check.isdecimal() or check in records:
+            check, attempt, *_ = [*record.split(), ""]
+            if not check.isdecimal() or check in records or check in carried_over:
                 raise ValueError(f"{key} contained an invalid or repeated job ID")
-            records[check] = record
+            if not attempt.isdecimal() or int(attempt) > int(env["GITHUB_RUN_ATTEMPT"]):
+                raise ValueError(f"{key} contained runner timing from an invalid or later attempt")
+            if int(attempt) < int(env["GITHUB_RUN_ATTEMPT"]):
+                # A rerun lists this carried-over job under a new ID, timed by its own steps.
+                carried_over.add(check)
+            else:
+                records[check] = record
     if not records:
         return None
     return RunnerTiming(

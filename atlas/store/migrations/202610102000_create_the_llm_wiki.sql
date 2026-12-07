@@ -1,9 +1,9 @@
--- The LLM wiki: a page for each person and company the rep's documents name with a link to
--- someone or something else, each line naming the file it came from (.scratch/llm-wiki/spec.md,
--- What the wiki holds; docs/adr/2026-10-10-the-llm-wiki-is-people-and-companies-beside-the-rolodex.md).
--- Information about files, never the files. Times are Unix seconds (REAL). Ids are short random
--- strings with a kind prefix (w_ a page, f_ a file); the rest are rowids. The wiki never writes
--- the Rolodex: a page keeps a Rolodex id only as a hint.
+-- The LLM wiki: a page for each person and company the rep's documents name with a link to someone
+-- or something else, each line naming the file it came from
+-- (docs/adr/2026-10-10-the-llm-wiki-is-people-and-companies-beside-the-rolodex.md). Information
+-- about files, never the files. Times are Unix seconds (REAL). Ids are short random strings with a
+-- kind prefix (w_ a page, f_ a file); the rest are rowids. The wiki never writes the Rolodex: a
+-- page keeps a Rolodex id only as a hint.
 
 CREATE TABLE llm_wiki_pages (
     id TEXT PRIMARY KEY,

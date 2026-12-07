@@ -95,7 +95,7 @@
       "skills/README.md",
       "docs/adr/2026-10-12-the-app-never-shows-the-llm-wiki-skills-or-projects.md",
       "docs/adr/2026-10-12-personal-brief-skills-replace-the-default.md",
-      ".scratch/skills-upgrade/issues/01-only-the-users-own-chat-saves-a-skill.md"
+      "atlas/tools/skills.py (UpdateSkill: only the user's own chat saves a skill)"
     ],
     "What Atlas can't do": [
       "the sections above"

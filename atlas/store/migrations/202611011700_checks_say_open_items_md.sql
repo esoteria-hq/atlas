@@ -1,7 +1,6 @@
 -- An Open item's check reads the instruction saved with its routine, rewritten only when its item
--- changes, so checks saved before OPEN_ITEMS.md get its words here (`api/open_item_scope.py`,
--- .scratch/proactivity/spec.md): read the item's block, close it when it's over, and set a Next
--- check only with a reason.
+-- changes, so checks saved before OPEN_ITEMS.md get its words here (`api/open_item_scope.py`): read
+-- the item's block, close it when it's over, and set a Next check only with a reason.
 UPDATE routines SET instruction=replace(replace(replace(replace(instruction,
  'the item (open_items get) for its stage, next step and history.',
  'its block in OPEN_ITEMS.md (open_items read).'),

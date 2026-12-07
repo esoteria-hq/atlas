@@ -92,6 +92,11 @@ def mark(
         "stuck_at=excluded.stuck_at,connector=excluded.connector,said=excluded.said",
         (card_id, by or card_id, reason, fix, now, connector if fix == "connect" else None, said),
     )
+    if fix == "connect" and connector:
+        # Here, not at the top: the rules read the Rolodex and routines, which import this.
+        from atlas.store import work_area_rules
+
+        work_area_rules.stuck_on(database, card_id, connector)
 
 
 def find(database: sqlite3.Connection, card_id: str) -> Stuck | None:

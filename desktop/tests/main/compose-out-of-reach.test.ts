@@ -47,7 +47,7 @@ async function say(compose: Harness, words: string, verb: ComposeAppActResult["v
 const card = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-describe("one phrase for out of reach (P-R202)", () => {
+describe("one phrase for out of reach", () => {
   it("is the window's, once, in shared code", () => {
     expect(OUT_OF_REACH).toBe("Atlas can't be reached.");
     expect(SAY_OUT_OF_REACH_MS).toBe(2_000);
@@ -73,7 +73,7 @@ describe("one phrase for out of reach (P-R202)", () => {
   });
 });
 
-describe("a card's request that never reached Atlas (P-R202)", () => {
+describe("a card's request that never reached Atlas", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -105,7 +105,7 @@ describe("a card's request that never reached Atlas (P-R202)", () => {
   });
 });
 
-describe("a waiting card while Atlas is out of reach (P-R202)", () => {
+describe("a waiting card while Atlas is out of reach", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

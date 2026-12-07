@@ -108,8 +108,8 @@ bash scripts/install.sh --from "$PWD" --ref main
 ```
 
 It installs Atlas's code with its own uv and Python into `~/.local/share/atlas`, makes your profile
-in `~/.atlas` with its own Vault key in `~/.atlas/keys.env` (keep a copy: what the Vault holds
-opens only with it), and runs the engine on `127.0.0.1:8700`, started at login and again if it
+in `~/.atlas` with its own Vault key in `~/.atlas/keys.env`, or on a Mac in your login Keychain
+(keep a copy: what the Vault and your saved sign-ins hold opens only with it), and runs the engine on `127.0.0.1:8700`, started at login and again if it
 stops (a launchd agent on a Mac, a systemd user service on Linux). Running it again updates Atlas
 from the same `--from` and `--ref` and keeps your data; `--uninstall` removes it. Every flag:
 `README.md`, Installing with one line.

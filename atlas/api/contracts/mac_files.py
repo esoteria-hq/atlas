@@ -1,4 +1,4 @@
-"""What chat asks of Files on the rep's Mac over the device line, anywhere on the Mac the rep
+"""What chat asks of Files on the user's Mac over the device line, anywhere on the Mac the user
 asks (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md); the LLM wiki's own
 asks, kept to the Wiki folders, are files.changed, files.present and files.fetch in device.py."""
 
@@ -117,14 +117,17 @@ class FilesReadResult(BaseModel):
     changed: float
 
 
+type OpenWith = Literal["app", "finder"]
+
+
 class FilesOpenParams(BaseModel):
-    """Open a file or folder on the rep's screen: in its own app (`app`), or shown selected in a
+    """Open a file or folder on the user's screen: in its own app (`app`), or shown selected in a
     Finder window (`finder`)."""
 
     model_config = ConfigDict(extra="forbid")
 
     path: str
-    how: Literal["app", "finder"]
+    how: OpenWith
 
 
 class FilesOpenResult(BaseModel):
@@ -140,11 +143,12 @@ type MacFileChange = Literal["rename", "move", "copy", "trash", "make_folder"]
 
 
 class FilesChangeParams(BaseModel):
-    """Change one file or folder on the rep's Mac. A name already taken where it would go is
+    """Change one file or folder on the user's Mac. A name already taken where it would go is
     refused as `exists`, unless `replace`, and then what is there goes to the Trash first.
     Refused as `off_limits` where passwords and sign-ins are kept, and `bad_request` inside a
-    connected Obsidian vault (Obsidian's own tools change it) or for the home folder, its own
-    folders (Desktop, Documents, …) and a drive itself."""
+    connected Obsidian vault (Obsidian's own tools change it), for the home folder, its own
+    folders (Desktop, Documents, …) and a drive itself, and for a folder that can't be checked for
+    such a place: over 100,000 files and folders, or it or a folder in it can't be looked inside."""
 
     model_config = ConfigDict(extra="forbid")
 

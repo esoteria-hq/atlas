@@ -14,6 +14,9 @@ from atlas.store.lifecycles import TASKS, TaskStatus
 from atlas.store.notifications import record as record_notice
 from atlas.tool_names import old_names
 
+LEASE = 60
+"""Seconds a running task stays its owner's; each pass of the engine renews it."""
+
 
 @dataclass(frozen=True)
 class Task:
@@ -128,7 +131,7 @@ def begin(
                 description,
                 readonly,
                 owner,
-                now + 60,
+                now + LEASE,
                 now,
                 now,
             ),
@@ -190,7 +193,7 @@ def claim(database: sqlite3.Connection, task_id: str, owner: str, *, now: float)
             "UPDATE tasks SET status='running',owner=?,epoch=epoch+1,lease_until=?,updated_at=? "
             "WHERE id=? AND stop_requested=0 AND (status='ready' OR "
             "(status='running' AND lease_until<=?))",
-            (owner, now + 60, now, task_id, now),
+            (owner, now + LEASE, now, task_id, now),
         ).rowcount
         if changed:
             database.execute(
@@ -226,7 +229,7 @@ def heartbeat(
         database.executemany(
             "UPDATE tasks SET lease_until=? WHERE id=? AND owner=? AND status='running' "
             "AND lease_until>?",
-            [(now + 60, task_id, owner, now) for task_id in active_ids],
+            [(now + LEASE, task_id, owner, now) for task_id in active_ids],
         )
 
 

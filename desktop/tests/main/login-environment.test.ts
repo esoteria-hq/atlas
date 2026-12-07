@@ -1,7 +1,7 @@
 // A program the app starts finds what the user installed, beyond launchd's short PATH.
 import { describe, expect, it } from "vitest";
 import { loginEnvironment, withFullPath } from "../../src/main/login-environment";
-import { shellOf } from "../../src/main/mac-commands/shell";
+import { boxShellOf, shellOf } from "../../src/main/mac-commands/shell";
 
 describe("the computer's own shell", () => {
   it("is zsh as a login shell on a Mac, PowerShell on Windows", () => {
@@ -22,6 +22,16 @@ describe("the computer's own shell", () => {
         program: "/bin/bash",
         args: ["-l", "-c", "ls"],
       });
+  });
+});
+
+describe("the shell inside a coding job's box", () => {
+  it("reads no startup file: zsh on a Mac, bash on Linux, where zsh is often missing", () => {
+    expect(boxShellOf("darwin")("ls")).toEqual({ program: "/bin/zsh", args: ["-f", "-c", "ls"] });
+    expect(boxShellOf("linux")("ls")).toEqual({
+      program: "/bin/bash",
+      args: ["--noprofile", "--norc", "-c", "ls"],
+    });
   });
 });
 
@@ -53,16 +63,20 @@ describe("the user's environment for a program the app starts", () => {
     );
   });
 
-  it("reads the login shell's environment past what its startup files print", async () => {
-    const shell = (command: string) => ({
-      program: "/bin/sh",
-      args: ["-c", `echo 'welcome to my shell'; export ATLAS_TEST_LOGIN=from-login; ${command}`],
-    });
+  // A login shell is read on a Mac or Linux alone: a Windows app has the user's whole environment.
+  it.skipIf(process.platform === "win32")(
+    "reads the login shell's environment past what its startup files print",
+    async () => {
+      const shell = (command: string) => ({
+        program: "/bin/sh",
+        args: ["-c", `echo 'welcome to my shell'; export ATLAS_TEST_LOGIN=from-login; ${command}`],
+      });
 
-    const env = await loginEnvironment(shell, { PATH: "/usr/bin:/bin" }, "/");
+      const env = await loginEnvironment(shell, { PATH: "/usr/bin:/bin" }, "/");
 
-    expect(env["ATLAS_TEST_LOGIN"]).toBe("from-login");
-  });
+      expect(env["ATLAS_TEST_LOGIN"]).toBe("from-login");
+    },
+  );
 
   it("falls back to the app's own environment when the shell can't say", async () => {
     const fallback = { PATH: "/usr/bin:/bin", ONLY: "app" };

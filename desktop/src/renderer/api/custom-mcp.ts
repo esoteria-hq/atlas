@@ -19,7 +19,6 @@ export const mcpCatalogQuery = (engine: EngineClient) =>
   queryOptions({
     queryKey: MCP_CATALOG_KEY,
     queryFn: () => engine.request("mcp.catalog", {}),
-    refetchInterval: 30_000,
     ...kept,
   });
 

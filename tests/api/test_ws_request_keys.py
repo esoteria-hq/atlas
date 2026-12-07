@@ -1,4 +1,5 @@
-"""A request that changes something runs once under its request key."""
+"""A request that changes something runs once under its request key
+(docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
 
 from collections.abc import Generator
 from contextlib import closing, contextmanager

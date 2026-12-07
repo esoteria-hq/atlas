@@ -3,6 +3,7 @@ that says it, so their copies can't drift apart."""
 
 from collections.abc import Sequence
 
+from atlas import files_computer
 from atlas.coding_agent_kinds import KINDS, USERS, UsersAgent
 
 DRAFT_BY_DEFAULT = (
@@ -276,9 +277,11 @@ JOBS_QUESTION = (
     "the job with their answer."
 )
 PUBLISH_A_NEW_PROJECT = (
-    "- A new_repo job's project stays off GitHub until the user names it and picks private or "
-    "public in one question card (a SendToUser widget, never a question in words); only then "
-    "publish_repository, once, which says what to ask if GitHub isn't connected."
+    "- A new_repo job's project stays off GitHub until the user names it in one question card "
+    "(a SendToUser widget, never a question in words), and is made private; only then "
+    "publish_repository, once, which says what to ask if GitHub isn't connected. Atlas can't "
+    "publish a new_repo job's project on a Mac: it stays in its folder there (its card's Open "
+    "shows it), where the user can publish it with `gh repo create --private --source . --push`."
 )
 NEVER_OPEN_ITS_PULL_REQUEST = (
     "- The job's pull request is opened for it when the coding agent reports done. If the job "
@@ -286,14 +289,17 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
     "GitHub only that way and through publish_repository: never open its pull request, push its "
     "work, or make its repository yourself (`gh`, git, the GitHub tools, or an API), and never "
     "tell the coding agent to. The job commits its work and Atlas pushes it when the job ends, "
-    "so never tell the job not to commit or push."
+    "with a sign-in the job doesn't have, so the job's prompt says nothing of pushing, neither to "
+    "push nor not to, even when the user asks for a push (Atlas's push is that push), and never "
+    "tells it not to commit."
 )
 
 
 def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
     """Code changes for a run nobody watches (a routine's run, a Wake-up and the Coordinator),
-    naming of the user's own coding agents those switched on (`own`)."""
-    return "\n".join(
+    naming of the user's own coding agents those switched on (`own`), and of the computer a
+    coding job of the user's runs on (`files_computer.coding_said`)."""
+    lines = "\n".join(
         [
             CODE_CHANGES_HEADING,
             hand_repository_work_off(own),
@@ -311,6 +317,7 @@ def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
             "can't ask them here.",
         ]
     )
+    return files_computer.coding_said(lines)
 
 
 MISHEARD = (
@@ -343,7 +350,7 @@ FOUND_AT_THEIR_ASK = (
     "What you find yourself at their ask (research, a reading of their mail) goes in without "
     "users_word: it is your work, not their word."
 )
-# "Delete all my contacts" was read as the Mac's Contacts app (live 2026-11-07): the user's
+# "Delete all my contacts" means the Rolodex, not the Mac's Contacts app: the user's
 # contacts are the Rolodex's people. The chat's People and companies
 # (`chat_sections.PEOPLE_AND_COMPANIES`) and the main instructions'
 # (`prompt_text.ROLODEX_USERS_WORD`).

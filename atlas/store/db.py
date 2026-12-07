@@ -35,6 +35,7 @@ def open_database() -> sqlite3.Connection:
     once."""
     path = paths.database()
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Else Python's sqlite3 opens transactions itself that nothing closes, holding the write lock.
     connection = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
     # SQLite takes auto_vacuum only on a database with nothing in it yet.
     (pages,) = connection.execute("PRAGMA page_count").fetchone()

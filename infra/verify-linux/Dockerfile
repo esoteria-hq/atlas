@@ -1,5 +1,7 @@
 # A Linux machine for the verify-atlas skill: the engine and the built desktop app under Xvfb.
-FROM ubuntu:24.04
+# The repo is mounted at /repo; node_modules and the Python environment live in volumes, so the
+# Mac's own (darwin) packages never mix with these. See infra/verify-linux/README.md.
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -14,11 +16,13 @@ RUN apt-get update -q \
     && apt-get install -y -q --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+# Node 24, as CI uses.
+RUN curl -fsSL --proto =https --proto-redir =https https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y -q --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.2 /uv /uvx /usr/local/bin/
+# uv, with Python 3.12 (the repo's .python-version).
+COPY --from=ghcr.io/astral-sh/uv:0.11.2@sha256:c4f5de312ee66d46810635ffc5df34a1973ba753e7241ce3a08ef979ddd7bea5 /uv /uvx /usr/local/bin/
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_PYTHON_INSTALL_DIR=/opt/python \
     UV_LINK_MODE=copy

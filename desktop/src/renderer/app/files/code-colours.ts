@@ -1,5 +1,6 @@
 // Colours for a code preview: Shiki with GitHub's light theme and its JavaScript regex engine.
 import { createHighlighterCore, type HighlighterCore } from "shiki/core";
+// Shiki's JavaScript regex engine, so no WebAssembly loads.
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 export interface Coloured {

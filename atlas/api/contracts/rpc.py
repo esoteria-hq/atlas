@@ -110,7 +110,7 @@ class EventFrame(BaseModel):
 
 
 class ProfileEventParams(BaseModel):
-    """One event about the rep's profile as a whole, not a session (the Rolodex or the LLM wiki
+    """One event about the user's profile as a whole, not a session (the Rolodex or the LLM wiki
     changed): no sequence number, never replayed. A client that missed one reads again when it
     reconnects."""
 

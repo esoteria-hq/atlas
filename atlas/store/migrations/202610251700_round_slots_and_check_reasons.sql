@@ -1,8 +1,7 @@
--- Each Round slot that didn't run, and why: skipped while the slot was
--- current (proactivity off, the last Round still at work, waiting for the morning brief, the queue
--- full) or missed while Atlas wasn't running; a slot that ran is its `rounds` row. And for each
--- Open item check, why it couldn't start and since when, and the work that set it going
--- (a Round's task, when one did) (.scratch/proactivity-explained/spec.md, Round slots and checks).
+-- Each Round slot that didn't run, and why: skipped while the slot was current (proactivity off,
+-- the last Round still at work, waiting for the morning brief, the queue full) or missed while
+-- Atlas wasn't running; a slot that ran is its `rounds` row. And for each Open item check, why it
+-- couldn't start and since when, and the work that set it going (a Round's task, when one did).
 CREATE TABLE round_slots (
     occurrence TEXT PRIMARY KEY,
     slot_at REAL NOT NULL,

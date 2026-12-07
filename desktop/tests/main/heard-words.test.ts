@@ -1,6 +1,6 @@
 // The words a spoken press is answered with are typed once, in shared/heard-words.ts.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CARD_CHANGED, NEEDS_A_CLICK } from "../../src/shared/heard-words";
 
@@ -22,7 +22,7 @@ describe("the words a spoken press is answered with", () => {
           .split("\n")
           .some((line) => !/^\s*(\/\/|\/?\*)/.test(line) && line.includes(`"${words}"`)),
       )
-      .map((path) => relative(SRC, path));
+      .map((path) => relative(SRC, path).split(sep).join("/"));
     expect(typed).toEqual(["shared/heard-words.ts"]);
   });
 });

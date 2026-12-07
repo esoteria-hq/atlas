@@ -61,4 +61,5 @@ register(
     namespace="atlas",
     step=("read", "a saved source"),
     status="reading",
+    from_others=True,
 )
