@@ -89,8 +89,11 @@ describe("a change in words", () => {
     );
     release();
     expect(await within(card).findByText(SHORTER)).toBeInTheDocument();
-    expect(within(card).getByRole("status")).toHaveTextContent("Heard “make it shorter”.");
-    expect(within(card).getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    // The new words come with the card's update, Undo with the answer: either may land first.
+    expect(await within(card).findByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(within(card).getByRole("status")).toHaveTextContent(
+      "Heard “make it shorter”. Changed. It waits for your yes.",
+    );
     expect(engine.revisions.asked).toMatchObject([
       { approval_id: EMAIL.id, words: "make it shorter" },
     ]);
@@ -133,11 +136,11 @@ describe("a change in words", () => {
     await say("make it shorter", "make it shorter");
     await within(card).findByText(SHORTER);
 
-    await user.click(within(card).getByRole("button", { name: "Undo" }));
+    await user.click(await within(card).findByRole("button", { name: "Undo" }));
 
     expect(await within(card).findByText(EMAIL.email?.body as string)).toBeInTheDocument();
     expect(engine.revisions.undone).toEqual([EMAIL.id]);
-    expect(within(card).queryByText(/Heard/)).toBeNull();
+    await waitFor(() => expect(within(card).queryByText(/Heard/)).toBeNull());
     expect(engine.decisions).toMatchObject([]);
   });
 

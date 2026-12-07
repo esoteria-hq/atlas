@@ -185,6 +185,28 @@ describe("the Glance outbox", () => {
     await vi.waitFor(() => expect(line.ids()).toEqual([["a"], ["b"]]));
   });
 
+  it("sends again once a send under way ends, when the engine came back meanwhile", async () => {
+    await outbox().put(glance("a", 1_000));
+    const box = outbox();
+    const once = line.once.bind(line);
+    let lost: () => void = () => undefined;
+    let asked = false;
+    line.once = async () => {
+      line.once = once;
+      asked = true;
+      await new Promise<void>((done) => (lost = done));
+      throw new EngineError(null, "out of reach");
+    };
+    box.start();
+    await vi.waitFor(() => expect(asked).toBe(true));
+
+    line.become("reconnecting");
+    line.become("open");
+    lost();
+
+    await vi.waitFor(() => expect(line.ids()).toEqual([["a"]]));
+  });
+
   it("sends nothing while the Glances switch is off, and keeps what it holds", async () => {
     on = false;
     const box = outbox();
