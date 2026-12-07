@@ -1,17 +1,19 @@
 """Pictures Atlas makes with OpenAI's image model when the user asks for one: published as the
 task's file, shown in the chat, costed as a model call."""
 
+import base64
 import io
 import json
 import logging
 from collections.abc import Iterator
 from contextlib import closing
 
+import httpx2
 import pytest
 from PIL import Image
 
-from atlas import cost_report, log_lines, trace_view
-from atlas.integrations import openai_images
+from atlas import config, cost_report, log_lines, trace_view
+from atlas.integrations import image_providers, openai_images
 from atlas.proactive import run_metrics
 from atlas.store import allowances, model_spend, runs
 from atlas.store.db import connect
@@ -186,6 +188,44 @@ def _costs_of_one_picture(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
     rpc.submit(session, "Make me an icon for my notes app")
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     return rpc.call("cost.read", {"task_id": task["id"]})
+
+
+def test_the_model_picked_in_settings_makes_the_picture_on_the_users_key_at_its_cost(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "xai-the-users-own-key")
+    config.save_value("image_model", "xai-grok-imagine-image-2.0")
+    jpeg = _picture("JPEG")
+    sent: list[httpx2.Request] = []
+
+    def xai(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        picture = {"b64_json": base64.b64encode(jpeg).decode(), "mime_type": "image/jpeg"}
+        return httpx2.Response(
+            200, json={"data": [picture], "usage": {"cost_in_usd_ticks": 400_000_000}}
+        )
+
+    def client(_timeout: float = 0) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(transport=httpx2.MockTransport(xai))
+
+    monkeypatch.setattr(image_providers, "http_client", client)
+    fake_openai.reply(
+        ToolCall("GenerateImage", {"description": ICON, "filename": "fox"}, call_id="call-1"),
+        usage=_NO_TOKENS,
+    )
+    fake_openai.reply("Here it is.", usage=_NO_TOKENS)
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Make me an icon for my notes app")
+
+    [asked] = sent
+    assert str(asked.url) == "https://api.x.ai/v1/images/generations"
+    assert asked.headers["authorization"] == "Bearer xai-the-users-own-key"
+    [shown] = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert (shown["name"], shown["kind"], shown["size"]) == ("fox.jpg", "image", len(jpeg))
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    # 400 million ticks, at xAI's 10 billion to the dollar.
+    assert rpc.call("cost.read", {"task_id": task["id"]})["model_billed_usd"] == pytest.approx(0.04)
 
 
 def test_a_picture_openai_never_answered_stays_uncertain_at_its_most(
