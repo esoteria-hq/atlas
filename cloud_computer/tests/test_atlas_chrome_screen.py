@@ -39,7 +39,7 @@ from cloud_computer.page_screen_frames import (
 )
 from tests.conftest import KEY, local_proxy
 from tests.test_browser_process_recovery import kill_task_chrome
-from tests.test_idle_browsers_close import Checks, Machine, closed, task
+from tests.test_idle_browsers_close import MINUTE, Checks, Machine, closed, task
 from tests.test_private_fill import OWNER, fill, opened
 from tests.test_this_computer import TASK, navigate, on_this_computer
 from tests.test_this_computer_gives_memory_back import on_this_computer as with_runs_ending
@@ -238,6 +238,35 @@ def test_watching_keeps_no_chrome_alive_after_its_run_ends(
 
             assert closed(caplog) == ["done"]
             assert viewer.until(Status).chrome == "closed"
+
+
+def test_the_screen_shows_atlas_tab_in_a_chrome_started_again_on_its_last_page(
+    data_dir: Path, pages: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="cloud_computer.browsers")
+    done, machine, checks = task("done"), Machine(), Checks()
+    with (
+        with_runs_ending(data_dir, machine, checks) as service,
+        watching(service, "done") as viewer,
+    ):
+        red = service.post(
+            "/browser/navigate", json={**done, "url": f"{pages}/painted.html?paint=red"}
+        )
+        assert red.status_code == 200, red.text
+        viewer.painted("red")
+        assert service.post("/browser/release", json=done).status_code == 200
+        machine.now += 10 * MINUTE
+        checks.run()
+        assert closed(caplog) == ["done"]
+        assert viewer.until(Status).chrome == "closed"
+
+        green = service.post(
+            "/browser/navigate", json={**done, "url": f"{pages}/painted.html?paint=green"}
+        )
+
+        assert green.status_code == 200, green.text
+        assert viewer.until(Status).chrome == "live"
+        viewer.painted("green")
 
 
 def test_the_screen_follows_the_tab_atlas_switches_to(data_dir: Path, pages: str) -> None:

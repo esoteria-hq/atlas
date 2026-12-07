@@ -24,12 +24,18 @@ from tests.test_idle_browsers_close import MINUTE, Checks, Machine, closed, task
 
 @contextmanager
 def on_this_computer(
-    data_dir: Path, machine: Machine, checks: Checks, *, holder_quiet_after: float = 120.0
+    data_dir: Path,
+    machine: Machine,
+    checks: Checks,
+    *,
+    holder_quiet_after: float = 120.0,
+    chrome: Path | None = None,
 ) -> Generator[TestClient]:
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),
         this_computer=ThisComputer(),
+        chrome=chrome,
         give_up_after=PRODUCTION_BUDGET,
         browser_proxy=local_proxy(),
         holder_quiet_after=holder_quiet_after,

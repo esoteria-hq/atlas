@@ -33,7 +33,9 @@ from cloud_computer.this_computer import (
 from tests.conftest import local_proxy
 from tests.page_view import ref
 from tests.test_browser_process_recovery import kill_task_chrome
+from tests.test_idle_browsers_close import Checks, Machine, task
 from tests.test_this_computer import TASK, navigate, on_this_computer, page_seen
+from tests.test_this_computer_gives_memory_back import on_this_computer as with_runs_ending
 
 
 def chrome_launches(launches: Path) -> list[str]:
@@ -573,6 +575,38 @@ def test_show_atlas_chrome_puts_the_tasks_tab_in_front(
 
     assert in_front == f"{pages}/pricing.html"
     assert again.json()["url"] == f"{pages}/next.html", "Atlas didn't carry on where the user was."
+
+
+def test_every_start_of_a_tasks_chrome_has_its_page_alone_and_in_front(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+) -> None:
+    done = task("done")
+    url = f"{pages}/painted.html?paint=green"
+
+    def tabs() -> tuple[object, list[str]]:
+        in_front = in_the_page(data_dir, "done", "location.href", visible=True)
+        return in_front, [each["url"] for each in page_targets(data_dir, "done")]
+
+    checks = Checks()
+    with with_runs_ending(data_dir, Machine(), checks, chrome=recording_chrome) as service:
+        assert service.post("/browser/navigate", json={**done, "url": url}).status_code == 200
+        starts = [tabs()]
+        for _ in range(2):
+            assert service.post("/browser/release", json=done).status_code == 200
+            checks.run()
+            assert service.post("/browser/snapshot", json=done).status_code == 200
+            starts.append(tabs())
+        shown = service.post("/screen/take-over", json={"task_id": "done", "window": True})
+        assert shown.status_code == 200, shown.text
+        starts.append(tabs())
+        assert service.post("/screen/hand-back", json={"task_id": "done"}).status_code == 200
+        assert service.post("/browser/snapshot", json=done).status_code == 200
+        starts.append(tabs())
+
+    assert starts == [(url, [url])] * 5
 
 
 def test_a_task_the_user_holds_is_never_closed_to_make_room(data_dir: Path, pages: str) -> None:
