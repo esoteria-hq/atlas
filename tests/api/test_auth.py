@@ -14,7 +14,7 @@ from starlette.applications import Starlette
 from starlette.routing import BaseRoute, Route, WebSocketRoute
 from starlette.testclient import WebSocketDenialResponse
 
-from atlas import source_event_route
+from atlas import config_profile, source_event_route
 from atlas.api import auth
 from atlas.api.app import create_app
 from tests.api.rpc import Rpc
@@ -132,12 +132,15 @@ def test_signing_out_ends_the_token_until_a_new_one_is_set_up() -> None:
     assert client.get("/health", headers=bearer("next-token")).status_code == 200
 
 
-def test_a_sign_out_through_the_gateway_leaves_the_profiles_token() -> None:
+@pytest.mark.parametrize("device", [{}, {"x-atlas-device-kind": "desktop", "x-atlas-device": "d1"}])
+def test_a_sign_out_on_a_profile_the_gateway_serves_leaves_the_profiles_token(
+    device: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config_profile, "_served_as", "dana")
     auth.save_token("user-token")
     client = TestClient(create_app())
-    forwarded = {**bearer("user-token"), "x-atlas-device-kind": "desktop", "x-atlas-device": "d1"}
 
-    answer = client.post("/account/sign-out", headers=forwarded)
+    answer = client.post("/account/sign-out", headers={**bearer("user-token"), **device})
 
     assert answer.status_code == 404
     assert client.get("/health", headers=bearer("user-token")).status_code == 200
