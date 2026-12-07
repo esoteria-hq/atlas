@@ -7,10 +7,10 @@ from atlas.approvals import approvals, checked_sends
 from atlas.authority import AuthorityChanged, guarded
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
-from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store.approvals import Card
 from atlas.tools import action_review
+from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.registry import ToolContext
 
 
@@ -27,9 +27,7 @@ async def execute(card: Card, context: ToolContext, guard: Callable[[], None]) -
             context.clock,
             stopped=context.stopped,
             waiting=context.waiting,
-            cloud_computer=context.cloud_computer
-            if isinstance(context.cloud_computer, CloudComputer)
-            else None,
+            cloud_computer=computer_client(context),
             before_request=guard,
         )
         devices = (

@@ -174,6 +174,7 @@ class Compressor:
                 task="compression_summary",
                 model=reply.model,
                 usage=reply.usage,
+                call_id=reply.call_id,
                 now=now,
             )
             body, sent = _summary_body(session_id, plan, reply)
@@ -413,6 +414,7 @@ class Compressor:
             self._effort,
             SUMMARY_ANSWER_TOKENS,
             cache_scope="compression_summary",
+            runs_own=False,
         )
         return await self._transport.reply(request)
 

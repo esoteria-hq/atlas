@@ -144,6 +144,7 @@ async def _about(using: Using, model: SideModel, about: str, said: _Said) -> Ver
             _ANSWER_TOKENS,
             output=FORMAT,
             cache_scope="routine_about",
+            runs_own=False,
         )
     )
     record_usage(
@@ -152,6 +153,7 @@ async def _about(using: Using, model: SideModel, about: str, said: _Said) -> Ver
         task="routine_filter",
         model=reply.model,
         usage=reply.usage,
+        call_id=reply.call_id,
         now=using.clock().timestamp(),
     )
     verdict = parsed(reply.text).get("verdict")

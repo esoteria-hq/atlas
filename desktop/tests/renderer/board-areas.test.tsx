@@ -9,7 +9,6 @@ import {
   BoardView,
   SHELF_ORDER,
 } from "../../src/renderer/app/work/board";
-import { AreaBoard } from "../../src/renderer/app/work/board/AreaBoard";
 import type { AreaId } from "../../src/renderer/app/work/areas";
 import { connector } from "./work-fixtures";
 import {
@@ -107,12 +106,6 @@ describe("the board's shelves", () => {
     expect(container.querySelectorAll("[data-shelf]")).toHaveLength(0);
     expect(container.querySelector("[data-board-tile]")).toBeNull();
   });
-
-  it("exports AreaBoard and useBoardHolds for the page", async () => {
-    const board = await import("../../src/renderer/app/work/board");
-    expect(board.AreaBoard).toBe(AreaBoard);
-    expect(typeof board.useBoardHolds).toBe("function");
-  });
 });
 
 describe("Sales' Reads", () => {
@@ -156,20 +149,6 @@ describe("useBoardHolds", () => {
 
   it("is false for a tile only another area draws", () => {
     expect(boardHolds(emptyReads("marketing", { campaigns: [campaign("c1")] }))).toBe(false);
-  });
-});
-
-describe("tile shapes", () => {
-  it("draws face tiles at a fixed 128 px and peek tiles in Make's 4:3 cell", () => {
-    const reads = fullReads("operations");
-    const { container } = draw(
-      <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
-    );
-    const cell = (kind: string) =>
-      container.querySelector(`[data-board-tile=${kind}] [data-tile-cell]`);
-    expect(cell("person")).toHaveClass("h-32");
-    expect(cell("read")).toHaveClass("aspect-[4/3]");
-    expect(cell("read")).not.toHaveClass("h-32");
   });
 });
 

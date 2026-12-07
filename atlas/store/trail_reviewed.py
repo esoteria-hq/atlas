@@ -15,7 +15,7 @@ from atlas.store.reviewed_calls import (
     on_the_cloud_computer,
 )
 from atlas.store.skill_review import shown_name
-from atlas.store.trail import By, Entry, Link, place_of_session, places
+from atlas.store.trail import By, Entry, Link, link_of_session, links
 from atlas.tool_names import current_name
 
 REVIEWED = "reviewed:"
@@ -38,7 +38,7 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
     if not calls:
         return []
     sources = dict(database.execute("SELECT id, source FROM sessions").fetchall())
-    pages = places(database)
+    pages = links(database)
     entries: list[Entry] = []
     acting = [call for call in calls if _acts_on_a_site_or_app(call.tool)]
     for (_, let_go), grouped in groupby(
@@ -60,7 +60,7 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
                 text=text,
                 detail=steps,
                 origin="cloud_computer",
-                link=place_of_session(pages, sources.get(first.session_id), first.session_id).link,
+                link=link_of_session(pages, sources.get(first.session_id), first.session_id),
                 out=True,
                 result=_undecided(let_go),
             )
@@ -68,7 +68,7 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
     for call in calls:
         if on_the_cloud_computer(call.tool) or current_name(call.tool) == "CodingAgent":
             continue
-        link = place_of_session(pages, sources.get(call.session_id), call.session_id).link
+        link = link_of_session(pages, sources.get(call.session_id), call.session_id)
         recorded = _recorded(call.tool)
         if recorded in {"UpdateRoutine:create", "routine_schedule"}:
             text = f"Saved the routine “{call.about}”" if call.about else "Saved a routine"

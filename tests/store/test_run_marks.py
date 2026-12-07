@@ -4,9 +4,10 @@ made beside it (a title, Auto Review)."""
 import sqlite3
 from contextlib import closing
 
-from atlas.store import run_marks, runs, traces
+from atlas.store import runs, traces
 from atlas.store.db import connect
 from atlas.store.usage import Usage
+from tests.store.run_traces import call_of, marks_as_it_ends
 from tests.store.test_notifications import card_work
 
 
@@ -33,14 +34,8 @@ def _call(
     runs_own: bool,
     error_code: str | None = None,
 ) -> None:
-    token = runs.current.set(running)
-    try:
-        body: dict[str, object] = {"model": "gpt-6-luna", "input": []}
-        begun = traces.begin(database, body, model="gpt-6-luna", now=11, runs_own=runs_own)
-    finally:
-        runs.current.reset(token)
     traces.ended(
-        begun,
+        call_of(running, runs_own=runs_own, now=11),
         status=status,
         output=traces.Output(),
         usage=Usage(),
@@ -50,23 +45,13 @@ def _call(
     )
 
 
-def _marks_as_it_ends(
-    database: sqlite3.Connection, running: runs.Running, ending: runs.Ending
-) -> dict[str, float]:
-    runs.end(database, running.id, ending=ending, detail=None, usage=Usage(), now=20)
-    run = runs.find(database, running.id)
-    assert run is not None
-    run_marks.flag(database, run, now=20)
-    return run_marks.marks_of(database, run.id)
-
-
 def test_a_side_call_cut_short_does_not_mark_its_run_corrected() -> None:
     with closing(connect()) as database:
         running = _run(database)
         _call(database, running, "answered", runs_own=True)
         _call(database, running, "cut", runs_own=False)
 
-        assert _marks_as_it_ends(database, running, "answered") == {}
+        assert marks_as_it_ends(running, "answered", now=20) == {}
 
 
 def test_a_side_call_that_failed_or_stopped_at_its_length_marks_nothing() -> None:
@@ -78,7 +63,7 @@ def test_a_side_call_that_failed_or_stopped_at_its_length_marks_nothing() -> Non
         )
         _call(database, running, "answered", runs_own=True)
 
-        assert _marks_as_it_ends(database, running, "answered") == {}
+        assert marks_as_it_ends(running, "answered", now=20) == {}
 
 
 def test_the_runs_own_call_that_failed_or_stopped_at_its_length_marks_it() -> None:
@@ -87,4 +72,4 @@ def test_the_runs_own_call_that_failed_or_stopped_at_its_length_marks_it() -> No
         _call(database, running, "failed", runs_own=True)
         _call(database, running, "failed", runs_own=True, error_code="incomplete:max_output_tokens")
 
-        assert _marks_as_it_ends(database, running, "failed") == {"model_error": 1, "length": 1}
+        assert marks_as_it_ends(running, "failed", now=20) == {"model_error": 1, "length": 1}

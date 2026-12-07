@@ -29,7 +29,7 @@ def hand_over(
 ) -> Correction:
     """Hand the run going the user's message, its files prepared (`message_files.carried`):
     named to the model, pictures shown with it, attached as the run stores it. `told` is what the
-    model reads of it, when that isn't the words alone. Called holding `session.arriving`, so
+    model reads of it, when that isn't the words alone. Called holding `session.arrival_order`, so
     messages reach the run in the order their submits came. Raises CorrectionRefused when the
     run is stopping."""
 

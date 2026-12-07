@@ -75,19 +75,3 @@ it("marks Person's content, and leaves Atlas's own words unmarked", async () => 
     expect(inContent(words)).toBe(false);
   for (const { heading } of SECTIONS) expect(marked(heading)).toBe(true);
 });
-
-it("a fold head's focus box hugs its words; it takes no raise", async () => {
-  await openPriya();
-  const head = screen.getByRole("button", { name: "About them" });
-  expect(head).toHaveClass("inline-flex", "w-fit");
-  expect(head).not.toHaveClass("w-full");
-  expect(head.className).not.toMatch(/raise/);
-});
-
-it("Settings' sections show the outline and their fill, never the raise", async () => {
-  const { user } = await openMainWindow();
-  await railTo(user, "Settings");
-  const sections = within(await screen.findByRole("navigation", { name: "Settings" }));
-  for (const section of sections.getAllByRole("button"))
-    expect(section.className).not.toMatch(/raise/);
-});

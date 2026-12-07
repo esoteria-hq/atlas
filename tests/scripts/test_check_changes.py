@@ -74,6 +74,13 @@ def test_a_shell_script_growing_past_800_lines_fails(tmp_path: Path) -> None:
     assert where(problems(tmp_path)) == [["scripts/install-unix/chrome.sh", "1"]]
 
 
+def test_a_page_script_is_held_to_the_size_cap_and_the_old_word(tmp_path: Path) -> None:
+    page_script = "cloud_computer/cloud_computer/in_page/a.js"
+    repo_on_main(tmp_path, {page_script: "x = 1;\n" * 790})
+    write(tmp_path, page_script, "x = 1;\n" * 809 + f"// the {OLD}'s field\n")
+    assert where(problems(tmp_path)) == [[page_script, "1"], [page_script, "810"]]
+
+
 def test_an_already_long_file_may_shrink_but_not_grow(tmp_path: Path) -> None:
     repo_on_main(tmp_path, {"atlas/a.py": lines(900), "atlas/b.py": lines(900)})
     write(tmp_path, "atlas/a.py", lines(850))

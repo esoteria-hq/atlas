@@ -86,7 +86,7 @@
   },
   {
     "name": "a send that settled never wakes Atlas",
-    "code": "ApprovalDesk._execute without `self._wake(done)`: the user's Send goes and Atlas says nothing",
+    "code": "ApprovalDesk._execute without `self._wake_then_publish(done)`'s wake: the user's Send goes and Atlas says nothing",
     "edits": [
       [
         "    THEN NewOutcome(r, FALSE, r # \"unknown\")",
@@ -119,7 +119,7 @@
   },
   {
     "name": "the look at start wakes nothing",
-    "code": "ApprovalDesk._recover_send without `self._wake(looked)`: a send a restart cut off settles and the chat never hears",
+    "code": "ApprovalDesk._recover_send without `self._looked(...)`'s wake: a send a restart cut off settles and the chat never hears",
     "edits": [
       [
         "    /\\ recovering' = recovering - 1\n    /\\ Looked(TRUE)",
@@ -141,7 +141,7 @@
   },
   {
     "name": "a Deny never wakes Atlas",
-    "code": "ApprovalDesk.dismiss without `loop.call_soon(self._wake, card)`: a held action's Deny never reaches the chat",
+    "code": "ApprovalDesk.dismiss without `self._wake_then_publish`'s wake: a held action's Deny never reaches the chat",
     "edits": [
       [
         "    /\\ NewOutcome(\"dismissed\", TRUE, TRUE)",

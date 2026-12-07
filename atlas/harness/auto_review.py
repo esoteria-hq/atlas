@@ -152,6 +152,7 @@ async def check(
         _ANSWER_TOKENS,
         tools=[ANSWER_TOOL],
         cache_scope="auto_review",
+        runs_own=False,
     )
     outcome: Verdict | ReviewFailed = ReviewFailed()
     for _ in range(reviewer.tries):

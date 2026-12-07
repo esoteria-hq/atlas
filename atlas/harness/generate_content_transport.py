@@ -30,6 +30,7 @@ from atlas.harness.model_errors import (
 )
 from atlas.harness.openai_transport import (
     REASONING_HEADROOM_TOKENS,
+    CallTraced,
     ModelReply,
     ModelRequest,
     ReasoningDone,
@@ -277,6 +278,8 @@ class GenerateContentTransport:
         first_token: float | None = None
         ending: traces.CallStatus = "cut"
         try:
+            if traced is not None:
+                yield CallTraced(traced.id)
             async with self._http.stream(
                 "POST", self._address, headers={"x-goog-api-key": self._key}, json=sent
             ) as answer:
@@ -309,7 +312,11 @@ class GenerateContentTransport:
                     raise ModelError(plainly(500), retryable=True)
                 case _:
                     pass
-            reply = replace(reading.reply(self.model), usage=self._usage(reading.used))
+            reply = replace(
+                reading.reply(self.model),
+                usage=self._usage(reading.used),
+                call_id=traced.id if traced else None,
+            )
             ending = "answered"
             allowances.settle(reservation, 0.0)
             yield reply

@@ -26,6 +26,7 @@ from atlas.store import (
 from atlas.store.db import transaction
 from atlas.tools import card_arrival, card_shapes, connect_first, hand_backs, useful_until
 from atlas.tools.card_claims import NO_APPROVAL_CARD, points_at_a_card
+from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.declarations import Effects, cites_an_open_item
 from atlas.tools.open_item_words import KEEPS_ITS_OWN
 from atlas.tools.registry import JsonObject, ToolContext, connectable, register, tool_error
@@ -367,7 +368,7 @@ def _card_refusal(
             card_id,
             args.get("stuck_fix"),
             args.get("connector"),
-            has_computer=context.cloud_computer is not None and cloud_computer_configured(),
+            has_computer=computer_client(context) is not None and cloud_computer_configured(),
         )
         if refused:
             return refused

@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from atlas import config
-from atlas.devices.devices import Devices
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.arguments import text
 from atlas.tools.on_the_mac import ask_mac, on_mac
@@ -40,7 +39,7 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
     if source not in SOURCES:
         return tool_error("source must be claude_code or codex.")
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
     if context.reviewed_card_id is None:
         macs = [d.device_id for d in devices.switched_on(CONNECTOR) if d.platform == "macos"]

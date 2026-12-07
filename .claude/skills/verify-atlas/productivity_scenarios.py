@@ -25,6 +25,7 @@ import quiet_cards  # beside this file, on the script's path
 import quiet_wake  # beside this file, on the script's path
 import send_it_myself  # beside this file, on the script's path
 import stale_drafts  # beside this file, on the script's path
+import tune_round  # beside this file, on the script's path
 
 from atlas import config, paths
 from atlas.api import app as engine_app
@@ -618,6 +619,8 @@ SCENARIOS: dict[str, Scenario] = {
     **{name: _alone(pay) for name, pay in pay_tags.SCENARIOS.items()},
     # Drafts that end with their card, and the tidy-up's choices over them.
     **{name: _alone(drafts) for name, drafts in stale_drafts.SCENARIOS.items()},
+    # An area's Tune check run by a round now, its Wake-up asking the user.
+    **tune_round.SCENARIOS,
     # Forget everything held before its first store step, so a card can be decided while it runs.
     "hold-forget": _alone(_hold_forget),
     "release-forget": _release_forget,

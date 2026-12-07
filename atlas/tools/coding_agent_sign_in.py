@@ -9,7 +9,6 @@ from collections.abc import Mapping
 
 from atlas.coding_agent_kinds import KINDS, users
 from atlas.integrations.cloud_computer import (
-    CloudComputer,
     CloudComputerError,
     NoAnswer,
     cloud_computer_configured,
@@ -17,7 +16,7 @@ from atlas.integrations.cloud_computer import (
 from atlas.integrations.cloud_computer_answers import Unreachable
 from atlas.store import background_commands
 from atlas.tools.arguments import text
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer
+from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer, computer_client
 from atlas.tools.coding_agent_choice import switched_off
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER
 from atlas.tools.on_the_mac import wait_a_while
@@ -26,7 +25,7 @@ from atlas.tools.tool_outcome import tool_error
 
 COMMAND = "codex login --device-auth"
 # Codex's device code lasts 15 minutes, after its first install.
-_SIGN_IN_SECONDS = 30 * 60
+_DEVICE_CODE_WAIT_SECONDS = 30 * 60
 _READ_ALLOWANCE = 300
 WAITS_S = 150.0
 LOOK_AGAIN_S = 1.0
@@ -50,7 +49,7 @@ async def sign_in(args: JsonObject, context: ToolContext) -> str:
     task = context.task
     if task is None:
         return tool_error("A sign-in needs a task to belong to.")
-    if not isinstance(context.cloud_computer, CloudComputer) or not cloud_computer_configured():
+    if computer_client(context) is None or not cloud_computer_configured():
         return tool_error(NO_CLOUD_COMPUTER)
     digest = hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()
     identity = f"codex-sign-in-{digest[:24]}"
@@ -89,7 +88,7 @@ def _followed(identity: str, context: ToolContext, now: float) -> None:
         context.task.id,
         COMMAND,
         None,
-        give_up_at=now + _SIGN_IN_SECONDS + _READ_ALLOWANCE,
+        give_up_at=now + _DEVICE_CODE_WAIT_SECONDS + _READ_ALLOWANCE,
         now=now,
     )
 

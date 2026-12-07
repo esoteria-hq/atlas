@@ -8,7 +8,7 @@ from typing import Any, cast, get_args
 from atlas import config, phone_numbers
 from atlas.approvals import approvals, text_files
 from atlas.connections import file_sources
-from atlas.devices.devices import Answered, Devices, NotAnswered, Refused
+from atlas.devices.devices import Answered, NotAnswered, Refused
 from atlas.store.card_recipients import recipients
 from atlas.store.left_out import left_out_among, refusal
 from atlas.tools import file_shape, step_words, typed_yes
@@ -26,6 +26,7 @@ from atlas.tools.registry import (
     register,
     tool_error,
 )
+from atlas.tools.services import DeviceAnswer
 
 _WITHIN_S = 20
 _WORDS_NOT_ORDERS = (
@@ -178,7 +179,7 @@ async def propose_text(args: JsonObject, context: ToolContext) -> str:
     return proposes(ProposedCard(card.id), json.dumps(result, ensure_ascii=False))
 
 
-def _service(answered: Answered) -> text_files.Service | None:
+def _service(answered: DeviceAnswer) -> text_files.Service | None:
     newest = (answered.result.get("messages") or [None])[0]
     said = answered.result["conversation"].get("service")
     said = said or (newest.get("service") if newest else None)
@@ -190,9 +191,9 @@ _NEWEST = 20
 
 async def _conversation(
     context: ToolContext, chat_id: str | None, person: str | None
-) -> Answered | str:
+) -> DeviceAnswer | str:
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
     params = {
         "chat_id": chat_id,
@@ -220,7 +221,7 @@ async def _conversation(
         return tool_error(str(error), **without_the_mac(error))
 
 
-def _text_payload(answered: Answered, person: str | None, words: str) -> JsonObject:
+def _text_payload(answered: DeviceAnswer, person: str | None, words: str) -> JsonObject:
     conversation: JsonObject = answered.result["conversation"]
     texts = cast(list[JsonObject], answered.result.get("messages") or [])
     newest = texts[0] if texts and texts[0].get("sender") != "me" else None

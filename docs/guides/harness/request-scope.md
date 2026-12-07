@@ -68,7 +68,7 @@ inherits no past permissions. Original restrictions/stops remain, current correc
 omitted histories establish no authority. Scope receives this identical authenticated context.
 Normal cloud tools wake automatically for requested work; an old stopped observation alone is
 not a do-not-wake instruction. Before that, `run_turns` starts an early wake
-(`early_wake.begin`, for a cloud computer that is `early_wake.WakesSoon`) when the run is
+(`early_wake.begin`, for a cloud computer that is `services.CloudComputerAccess`) when the run is
 offered a tool registered to run on the cloud computer (`device="cloud computer"`) and the routine
 saved a need for it, the user's request (a routine's saved instructions) has a link or browsing,
 sign-in, download or command words, or the chat (the routine's earlier runs) used it (a step on

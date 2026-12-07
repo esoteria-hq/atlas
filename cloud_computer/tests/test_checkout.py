@@ -227,6 +227,32 @@ def test_a_declined_card_answers_the_sites_words_and_leaves_no_card_on_the_page(
     assert after.status_code == 200, after.json()
 
 
+def test_a_country_list_is_chosen_and_a_two_digit_year_is_typed_short(
+    service: TestClient, pages: str
+) -> None:
+    page = open_checkout(service, f"{pages}/checkout-lists.html")
+    pay = ref_of(page, "Pay $90.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay))
+
+    assert paid["outcome"] == "confirmed", paid
+    snapshot = str(paid["page"]["snapshot"])
+    assert "Card ending 4242, expiring 04/31, billed in US." in snapshot
+
+
+def test_a_declined_card_is_cleared_from_its_field_and_any_field_the_page_copied_it_into(
+    service: TestClient, pages: str
+) -> None:
+    page = open_checkout(service, f"{pages}/checkout-lists.html")
+    pay = ref_of(page, "Pay $90.00")
+
+    paid = fill_and_pay(service, pay, recorded(service, pay), DECLINED)
+
+    assert paid["outcome"] == "declined", paid
+    snapshot = str(service.post("/browser/snapshot", json=OWNER).json()["snapshot"])
+    assert "Card 0 long, again 0 long, email dana@acme.com" in snapshot
+
+
 def test_a_page_still_holding_a_privately_typed_code_comes_back_without_a_picture(
     service: TestClient, pages: str
 ) -> None:

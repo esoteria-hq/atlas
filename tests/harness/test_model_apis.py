@@ -46,6 +46,7 @@ def _request(
         effort,
         100,
         cache_scope="chat",
+        runs_own=False,
         reasoning_summary="auto" if summary else "none",
     )
 

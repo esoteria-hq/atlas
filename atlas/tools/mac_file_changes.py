@@ -16,7 +16,7 @@ from atlas.store import device_receipts, saved_results
 from atlas.store.saved_results import saved_name
 from atlas.tools.action_cards import APPLY, ActionCard, Call, Line
 from atlas.tools.arguments import exact_text, flag, text
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped
+from atlas.tools.cloud_computer_asks import STOPPED, Stopped, computer_client
 from atlas.tools.cloud_computer_copies import (
     MOST_UPLOADED,
     copy_reachable_file,
@@ -306,7 +306,7 @@ async def copy_to_cloud_computer(args: JsonObject, context: ToolContext) -> str:
             "computer_path is required: the file on the user's computer to copy; or from, for a"
             " file the user sent or one Atlas made."
         )
-    if context.cloud_computer is None:
+    if computer_client(context) is None:
         return tool_error("This profile has no cloud computer to bring the file onto.")
     got = await mac_file_bytes(
         context, path, device_id=text(args, "machineId"), most_bytes=MOST_UPLOADED

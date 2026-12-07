@@ -7,7 +7,6 @@ from typing import cast
 from atlas.approvals import approvals
 from atlas.authority import AuthorityChanged
 from atlas.connections.reach import Using
-from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store import approvals as approvals_store
 from atlas.store import requested_actions, sales_receipts, sends_not_made_again, sessions
@@ -28,6 +27,7 @@ from atlas.tools.action_decision.decision import (
     Withheld,
 )
 from atlas.tools.card_claims import now_a_card
+from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.tool_outcome import tool_error
 
@@ -148,13 +148,12 @@ async def _withdraw(withdrawn: Withdraws, context: ToolContext) -> None:
         return
     dismissed = approvals.dismiss(context.database, withdrawn.card.id, now=now, by=None)
     if isinstance(context.providers, Providers):
-        computer = context.cloud_computer
         await approvals.release(
             dismissed,
             Using(
                 context.database,
                 context.providers,
                 context.clock,
-                cloud_computer=computer if isinstance(computer, CloudComputer) else None,
+                cloud_computer=computer_client(context),
             ),
         )

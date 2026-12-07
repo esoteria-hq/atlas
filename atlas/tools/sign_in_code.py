@@ -5,7 +5,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
-from typing import Annotated, Literal, Self, cast
+from typing import Annotated, Literal, Self
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -34,7 +34,13 @@ from atlas.sign_in_mail import (
     sign_in_link,
     site_domain,
 )
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer, or_stop
+from atlas.tools.cloud_computer_asks import (
+    STOPPED,
+    Stopped,
+    ask_cloud_computer,
+    computer_client,
+    or_stop,
+)
 from atlas.tools.connected import reachable_from
 from atlas.tools.registry import (
     Account,
@@ -165,7 +171,8 @@ async def sign_in_code(args: JsonObject, context: ToolContext) -> str:
 
 def _since(context: ToolContext) -> float:
     now = context.clock().timestamp()
-    computer = cast(CloudComputer, context.cloud_computer)
+    computer = computer_client(context)
+    assert computer is not None
     acted = computer.since_acting(context.session_id)
     started = now - _LOOKED_BACK if acted is None else now - acted - _CLOCKS_APART
     return max(started, now - _LOOKED_BACK)

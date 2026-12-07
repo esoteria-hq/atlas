@@ -131,6 +131,7 @@ def test_a_call_that_asks_for_json_gets_codexs_json(fake_codex: FakeCodex) -> No
         100,
         output=OutputSchema("routine_about", schema),
         cache_scope="routine_about",
+        runs_own=False,
     )
 
     reply = _reply(request)
@@ -160,6 +161,7 @@ def test_auto_reviews_answer_tool_goes_strict_and_comes_back_as_its_call(
         200,
         tools=[ANSWER_TOOL],
         cache_scope="auto_review",
+        runs_own=False,
     )
 
     reply = _reply(request)
@@ -174,7 +176,7 @@ def test_auto_reviews_answer_tool_goes_strict_and_comes_back_as_its_call(
 def test_codex_failing_a_call_fails_it_as_a_model_error(fake_codex: FakeCodex) -> None:
     fake_codex.answer(None)
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelError) as failed:
@@ -186,7 +188,7 @@ def test_codex_failing_a_call_fails_it_as_a_model_error(fake_codex: FakeCodex) -
 def test_a_call_on_codex_signed_out_says_run_codex_login(fake_codex: FakeCodex) -> None:
     fake_codex.account = None
     request = ModelRequest(
-        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title"
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
     )
 
     with pytest.raises(ModelNotSetUp, match="Run `codex login` once") as failed:
@@ -205,6 +207,7 @@ def test_a_look_at_a_picture_still_needs_an_api_key(fake_codex: FakeCodex) -> No
         200,
         picture=Picture("image/png", "iVBORw0KGgo="),
         cache_scope="vision",
+        runs_own=False,
     )
 
     with pytest.raises(ModelNotSetUp, match="this still needs an AI key"):

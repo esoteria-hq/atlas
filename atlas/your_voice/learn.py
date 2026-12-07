@@ -153,6 +153,7 @@ class YourVoice:
                 _ANSWER_TOKENS,
                 output=FORMAT,
                 cache_scope="your_voice",
+                runs_own=False,
             )
             reply = await self._transport.reply(request)
         except (ModelError, ProviderError) as error:
@@ -165,6 +166,7 @@ class YourVoice:
             task="your_voice",
             model=reply.model,
             usage=reply.usage,
+            call_id=reply.call_id,
             now=now,
         )
         try:

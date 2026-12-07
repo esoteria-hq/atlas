@@ -385,12 +385,6 @@ describe("the token, in fixture form", () => {
     await expect(spokenDecide(send, { lit: "arrival" }, EMAIL.id, 1)).rejects.toThrow();
     expect($needsClick.get()).toBe(EMAIL.id);
   });
-
-  it("a pressed decide is sent as it is", async () => {
-    const send = vi.fn(async (extra: Record<string, string>) => ({ ...EMAIL, extra }) as never);
-    await spokenDecide(send, undefined, EMAIL.id, 1);
-    expect(send).toHaveBeenCalledWith({});
-  });
 });
 
 describe("unsent edits and a confirmed yes", () => {

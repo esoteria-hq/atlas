@@ -77,13 +77,17 @@ export function useMeetings(from: number, to: number, enabled = true) {
   return useQuery({ ...meetingsQuery(useSources(), from, to), enabled });
 }
 
-/** Whether `from`–`to` lies in this month, the window whose meetings the engine follows
- * (pages.changed "calendar"): it looks at this month wherever the desktop is. */
+const REACH = 14 * 3_600_000;
+
+/** Whether `from`–`to` lies in this month in any time zone, the window whose meetings the engine
+ * follows (pages.changed "calendar", `_month_anywhere` in atlas/api/page_changes.py). */
 function inThisMonth(from: number, to: number): boolean {
-  const now = new Date();
+  const now = Date.now();
+  const first = new Date(now - REACH);
+  const last = new Date(now + REACH);
   return (
-    from >= new Date(now.getFullYear(), now.getMonth(), 1).getTime() &&
-    to <= new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime()
+    from >= Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1) - REACH &&
+    to <= Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 1) + REACH
   );
 }
 

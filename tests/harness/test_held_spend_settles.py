@@ -21,7 +21,9 @@ def anyio_backend() -> str:
 
 
 def _request() -> ModelRequest:
-    return ModelRequest("Read this.", [Message("user", "The mail")], "low", 100, cache_scope="x")
+    return ModelRequest(
+        "Read this.", [Message("user", "The mail")], "low", 100, cache_scope="x", runs_own=False
+    )
 
 
 def _broken_trace(monkeypatch: pytest.MonkeyPatch) -> None:

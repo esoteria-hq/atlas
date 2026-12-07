@@ -44,21 +44,18 @@ def in_users_chat(context: ToolContext) -> bool:
     return resumed.fetchone() is None
 
 
-_CONTINUED_AT = "SELECT max(created_at) FROM task_authority WHERE task_id=? AND instruction=?"
-
-
 def user_is_there(context: ToolContext) -> bool:
     """True where `in_users_chat` is, and for a login card's own sign-in work once the user
-    pressed Continue on the card (`login_cards.CONTINUED`), with no run of it ended since but on
-    the user (their Secure Form, their Hand back), nor picked up again by Atlas after losing its
-    place: the user started it, so they are there to see what it signs in to."""
+    pressed Continue on the card (`login_cards.mark_continued`), with no run of it ended since but
+    on the user (their Secure Form, their Hand back), nor picked up again by Atlas after losing
+    its place: the user started it, so they are there to see what it signs in to."""
     if in_users_chat(context):
         return True
     task = context.task
     if task is None or task.toolset != login_cards.TOOLSET or task.parent_id is not None:
         return False
     database = context.database
-    pressed = database.execute(_CONTINUED_AT, (task.id, login_cards.CONTINUED)).fetchone()[0]
+    pressed = login_cards.continued_at(database, task.id)
     if pressed is None:
         return False
     if database.execute(_ENDED_SINCE, (task.id, pressed, *_USERS_WAITS)).fetchone():

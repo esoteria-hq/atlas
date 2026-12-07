@@ -116,7 +116,12 @@ def test_a_job_runs_calls_whose_answer_was_lost_are_never_sent_again(
                     fake_openai.client(), model="gpt-6-luna", profile="dana"
                 ).reply(
                     ModelRequest(
-                        "Read this.", [Message("user", "The mail")], "low", 100, cache_scope="r"
+                        "Read this.",
+                        [Message("user", "The mail")],
+                        "low",
+                        100,
+                        cache_scope="r",
+                        runs_own=False,
                     )
                 )
             finally:

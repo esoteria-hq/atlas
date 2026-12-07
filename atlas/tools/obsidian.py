@@ -2,7 +2,7 @@
 
 import json
 
-from atlas.devices.devices import Devices, NotAnswered, Refused
+from atlas.devices.devices import NotAnswered, Refused
 from atlas.store import device_receipts
 from atlas.tools.action_cards import ActionCard, AppCards, Line
 from atlas.tools.arguments import count, exact_text, text
@@ -21,7 +21,7 @@ from atlas.tools.saved import kept
 
 async def operate(args: JsonObject, context: ToolContext, operation: str) -> str:
     devices = context.devices
-    if not isinstance(devices, Devices):
+    if devices is None:
         return tool_error("Atlas can't reach the user's computers right now.")
     device_id, vault_id = text(args, "machineId"), text(args, "vault_id")
     writing = operation in ("create", "append", "edit")
