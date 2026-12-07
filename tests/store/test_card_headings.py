@@ -157,7 +157,13 @@ def test_a_timestamp_is_not_money() -> None:
 
 
 @pytest.mark.parametrize(
-    "result", [{"amount": 2000}, {"amount": "2000"}, {"properties": {"amount": "2000.00"}}]
+    "result",
+    [
+        {"amount": 2000},
+        {"amount": "2000"},
+        {"properties": {"amount": "2000.00"}},
+        {"text": json.dumps({"amount": "2000"})},
+    ],
 )
 def test_an_amount_in_a_tool_result_still_vouches(result: object) -> None:
     source = json.dumps(result)
