@@ -1,4 +1,4 @@
-"""What Atlas knows: the RPC descriptors that read the rep's memory for its page and change it."""
+"""What Atlas knows: the RPC descriptors that read the user's memory for its page and change it."""
 
 from atlas.api.contracts.memory import (
     MemoryFilesParams,

@@ -53,6 +53,7 @@ function acmeAsking(): FakeEngine {
           question: "Which contract version?",
           options: ["Current", "Previous"],
           answer_kind: "choice" as const,
+          presentation: "widget",
         },
       ],
     });

@@ -76,12 +76,14 @@ from atlas.store.sessions import JsonObject, Message, StoredNote, ToolCall
 from atlas.store.usage import Usage
 from atlas.text_security import redact
 from atlas.tool_names import current_call
+from atlas.tools.registry import from_others
 
 if TYPE_CHECKING:
     from atlas.harness.messages_transport import MessagesRelay
 
 logger = logging.getLogger(__name__)
 
+# Reasoning counts against max_output_tokens, so each call gets this room beyond its answer.
 REASONING_HEADROOM_TOKENS = 16_000
 
 
@@ -108,7 +110,6 @@ class ModelRequest:
 
     picture: Picture | None = None
     cache_scope: str = field(kw_only=True)
-    # The run's loop makes it, as against a side call beside the run (a title, Auto Review).
     runs_own: bool = field(default=False, kw_only=True)
     # An API with no way to forbid calls (Kimi's) gets a wrap-up call without its tools.
     calls_allowed: bool = field(default=True, kw_only=True)
@@ -215,6 +216,7 @@ class OpenAITransport:
         self.model = model
         self._api: ModelApi = own.api if own else api_of(model)
         self._database = database
+        self._clock = clock
         self._client = client
         self._price: Price = own.price if own else price_of(model)
         self._budget = own.budget if own else None
@@ -321,12 +323,7 @@ class OpenAITransport:
         read = openai.Timeout(
             limits.longest + policy.model_connect_seconds, connect=policy.model_connect_seconds
         )
-        try:
-            reservation = allowances.reserve(
-                self.estimated_cost(request, tokens), profile=self._database
-            )
-        except allowances.AllowanceExceeded as error:
-            raise ModelError(str(error)) from error
+        reservation = self._reserve(self.estimated_cost(request, tokens))
         actual, sent, traced = None, False, None
         reply = ModelReply(self.model, text="")
         first_token: float | None = None
@@ -406,7 +403,7 @@ class OpenAITransport:
                 output=_traced(reply, streamed, thoughts, unavailable=self._unavailable(request)),
                 usage=reply.usage,
                 first_token_at=first_token,
-                now=time.time(),  # noqa: TID251 - written before the clock rule
+                now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
                 error=failure,
             )
         raise cut_off(failure)
@@ -416,9 +413,19 @@ class OpenAITransport:
             self._database,
             _sent(body),
             model=self.model,
-            now=time.time(),  # noqa: TID251 - written before the clock rule
+            now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
             runs_own=request.runs_own,
         )
+
+    def _reserve(self, cost: float) -> tuple[allowances.ExecutionAllowance, str] | None:
+        """Hold `cost` against the run's allowance, else the profile's, stamped by this transport's
+        clock; a ModelError when the allowance can't take it."""
+        try:
+            return allowances.reserve(
+                cost, profile=allowances.of_profile(self._database, self._clock)
+            )
+        except allowances.AllowanceExceeded as error:
+            raise ModelError(str(error)) from error
 
     def _limits(self, policy: config.ExecutionPolicy) -> Limits:
         return Limits.of(
@@ -590,6 +597,7 @@ def _input_items(
                     "output": tool_result(
                         sent,
                         tool=message.tool_name,
+                        from_others=from_others(message.tool_name),
                         call_id=message.tool_call_id,
                         references=message.source_refs,
                         news=tuple(note.news for note in message.notes if note.news),

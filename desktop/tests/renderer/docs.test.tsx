@@ -1,7 +1,9 @@
-// A Doc in the side pane: its card opens it, Edit turns it into Markdown, and Save keeps the next
-// version.
-import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+// A Doc in the side pane: its card opens it as a page, Edit turns it into its Markdown to change,
+// and Save keeps the user's edit as its next version; a save made after Atlas changed it is
+// refused, the user's words kept in the box.
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { FOLLOW_MS } from "../../src/renderer/app/files/CanvasFrame";
 import type { DocView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
@@ -79,4 +81,27 @@ it("refuses a save made after Atlas changed the Doc, keeping the user's words", 
   expect(within(file).getByRole("textbox", { name: "Acme account plan" })).toHaveValue(
     `${PLAN.body}Atlas's line.\n`,
   );
+});
+
+afterEach(() => vi.useRealTimers());
+
+it("a Doc that can't be read waits for Try again rather than a timer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = engineWithADoc();
+  engine.handlers["doc.get"] = (_params, { refuse }) =>
+    refuse({ code: -32603, message: "Temporary read failure." });
+  const { user, file } = await openTheDoc(engine);
+  const failed = await within(file).findByRole("alert");
+  await waitFor(() => expect(failed).toHaveTextContent("Atlas couldn't read this Doc."));
+  const asked = () => engine.calls.filter((method) => method === "doc.get").length;
+  const before = asked();
+
+  await act(() => vi.advanceTimersByTimeAsync(FOLLOW_MS * 2 + 100));
+  expect(asked()).toBe(before);
+
+  engine.handlers["doc.get"] = (_params, { answer }) => answer({ doc: PLAN });
+  await user.click(within(failed).getByRole("button", { name: "Try again" }));
+  expect(
+    await within(file).findByRole("heading", { name: "Acme account plan" }),
+  ).toBeInTheDocument();
 });

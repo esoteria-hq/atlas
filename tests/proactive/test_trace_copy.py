@@ -307,7 +307,7 @@ def test_deleting_a_chat_deletes_its_copy_and_its_test_items_from_langfuse(
     [trace_id] = fake_langfuse.traces()
     _test_item(fake_langfuse, trace_id)
     with closing(connect()) as database:
-        delete_session(database, session_id)
+        delete_session(database, session_id, now=clock().timestamp())
 
     _looks(fake_langfuse, clock)
 
@@ -342,7 +342,7 @@ def test_a_deletion_asked_while_langfuse_is_down_is_sent_when_it_is_back(
     session_id = _copied_chat(fake_openai, fake_langfuse, clock)
     [trace_id] = fake_langfuse.traces()
     with closing(connect()) as database:
-        delete_session(database, session_id)
+        delete_session(database, session_id, now=clock().timestamp())
     fake_langfuse.down = True
     _looks(fake_langfuse, clock)
 
@@ -484,7 +484,7 @@ def test_a_deletion_langfuse_refuses_is_kept_for_an_admin(
     clock = MovableClock(START)
     session_id = _copied_chat(fake_openai, fake_langfuse, clock)
     with closing(connect()) as database:
-        delete_session(database, session_id)
+        delete_session(database, session_id, now=clock().timestamp())
     fake_langfuse.answer_next = [400]
 
     _looks(fake_langfuse, clock)
@@ -538,7 +538,7 @@ def test_deleting_a_source_chat_also_deletes_its_experiment_trace(
     asyncio.run(saved_then_rerun(fake_langfuse, fake_openai, [run.id]))
     [experiment_id] = fake_langfuse.traces()
     with closing(connect()) as database:
-        delete_session(database, session_id)
+        delete_session(database, session_id, now=START.timestamp())
 
     _looks(fake_langfuse, MovableClock(datetime.now(UTC)))
 

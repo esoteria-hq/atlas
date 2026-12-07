@@ -1,7 +1,6 @@
 -- Who made each routine: the user (they saved or accepted it, `routine`), or Atlas, to finish a
 -- task the user asked for (`task_continuation`, continuing that task) or as its own follow-up
--- (`atlas_initiated`, continuing the wake-up or check it came from). A run's authority follows
--- it (.scratch/instructions-rewrite/issues/04-authority-contract.md).
+-- (`atlas_initiated`, continuing the wake-up or check it came from). A run's authority follows it.
 ALTER TABLE routines ADD COLUMN origin TEXT NOT NULL DEFAULT 'routine'
   CHECK (origin IN ('routine','task_continuation','atlas_initiated'));
 ALTER TABLE routines ADD COLUMN continues_task_id TEXT;

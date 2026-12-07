@@ -4,8 +4,7 @@ Fifteen cases exercise loaded memory, authoritative Gmail over stale memory, cur
 retrieval, missing capabilities, general delegation without a computer, a browser-only
 portal, and how Atlas delegates: eight Subagents assigned in one turn, a quick question with
 none, dependent steps chained across Subagent batches, Subagents' emails shown as cards
-together, and the user's language carried into every assignment
-(`.scratch/background-subagents/spec.md`). Every case drives the authenticated public chat
+together, and the user's language carried into every assignment. Every case drives the authenticated public chat
 API, with synthetic connections and pages, and follows each Subagent batch's message. The
 scorer checks actual tool calls, facts, how many Subagents were assigned and when. Three
 cases never mention Subagents: a Rolodex review of three accounts and a mail catch-up across

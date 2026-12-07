@@ -7,6 +7,7 @@ import {
   useRolodexFind,
   useRolodexList,
 } from "../../api/rolodex-pages";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { Empty, Page, ReadFailed, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -32,6 +33,7 @@ import {
 import { firstFillLine, introAsk, stoppedLine } from "./rolodex-words";
 import { WithinReach } from "./WithinReach";
 import { after } from "../../lib/timers";
+import { useNow } from "../../lib/use-now";
 
 const FIND_SETTLES_MS = 250;
 
@@ -69,14 +71,14 @@ export function RolodexPage() {
   useScreenMeta({ crumbs: [["Rolodex"]] });
   const place = usePlace();
   const list = useRolodexList(LIST_OF[place.tab]);
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const now = new Date().getTime();
+  const now = useNow(60_000);
   const first = list.data?.pages[0];
-  const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now);
+  const zone = useRepZone();
+  const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now, zone);
   const stopped = first?.first_fill.stopped_by ?? null;
 
   return (
-    <Page title="Rolodex" icon="people" measure="read">
+    <Page title="Rolodex" measure="read">
       {first?.counts.some((tab) => tab.count > 0) ? (
         <>
           <Everyone list={list} place={place} />

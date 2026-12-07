@@ -80,8 +80,7 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   card in "draft" mode its `draft_rule` (an Allow automatically sentence for exactly its
   recipients, "Send emails from rep@acme.com to sam@acme.com without a draft card"; null past the <!-- allow-word: rep -->
   floor's 10 people or with no one to name) and `draft_rule_saved`. The desktop's Needs approval
-  menu offers it as Allow these recipients, which rides with the Send
-  (`.scratch/card-parity/issues/07-draft-card.md`): `approval.decide` `approve` with
+  menu offers it as Allow these recipients, which rides with the Send: `approval.decide` `approve` with
   `allow_recipients` keeps the rule for exactly who the send goes to, its edits applied
   (`draft_mode.send_rule_to_carry`, `store.draft_rule_choices`), and adds it to Allow
   automatically (source `draft_card`) only once that send settles `sent`; failed, or unknown once

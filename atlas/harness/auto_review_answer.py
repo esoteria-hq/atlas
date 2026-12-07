@@ -226,6 +226,7 @@ class Verdict:
     proposed_allow_rule_replaces: str | None
     applied_rules: tuple[str, ...]
     paused_by_rule: str | None = None
+    # Whether a blocked send went unasked or its message is the problem decides the user's card.
     send_concern: SendConcern | None = None
 
 

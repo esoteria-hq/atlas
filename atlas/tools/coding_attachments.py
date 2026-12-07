@@ -6,6 +6,7 @@ import base64
 from pathlib import PurePosixPath
 from typing import cast
 
+from atlas import files_computer
 from atlas.connections import file_sources
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_coding import Attachments
@@ -98,7 +99,8 @@ async def for_the_mac(
     if total > MAC_CALL_BYTES:
         return tool_error(
             "These attachments are over 12 MB together, the most one start or follow-up carries"
-            " to the user's Mac: hand the rest over in a follow-up."
+            f" to the user's {files_computer.coding_computer()}: hand the rest over in a"
+            " follow-up."
         )
     return attached
 

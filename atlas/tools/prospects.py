@@ -496,19 +496,23 @@ register(
     status="prospecting",
     effects=Effects(scope_checked=True),
     row=("Find people", "spends"),
+    from_others=True,
 )
 register(
     "ReadProspectList",
     _LIST,
     prospect_list,
+    needs=None,
     namespace="atlas",
     step=("read", "a prospect list"),
     status="reading",
+    from_others=True,
 )
 register(
     "EditProspectList",
     _KEEP,
     prospects_keep,
+    needs=None,
     namespace="atlas",
     step=("keep", "prospects on a list"),
     effects=Effects(acts=True, made_or_sent=True),

@@ -19,6 +19,8 @@ from atlas.integrations.cloud_computer_answers import (
 from atlas.integrations.cloud_computer_rep_zone import name_the_reps_zone
 from atlas.integrations.cloud_computer_timings import phase
 from atlas.integrations.cloud_computer_wake import MachineWake
+from atlas.integrations.cloud_computer_wire import wire
+from atlas.versions import OLDEST_SUPPORTED, older_than
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,7 @@ def http_client(
     async def answered(response: httpx.Response) -> None:
         if not asleep(response):
             machine_answered()
+            refuse_older(response)
 
     return httpx.AsyncClient(
         base_url=address,
@@ -63,6 +66,18 @@ def http_client(
         transport=transport,
         event_hooks={"request": [name_the_reps_zone], "response": [answered]},
     )
+
+
+def refuse_older(response: httpx.Response) -> None:
+    """Raise CloudComputerError for an answer from a cloud computer older than OLDEST_SUPPORTED.
+    One that names no version is 0.1.10 or before, and is let in."""
+    named = response.headers.get(wire()["version_header"])
+    if named is not None and older_than(named, OLDEST_SUPPORTED):
+        raise CloudComputerError(
+            f"This cloud computer runs Atlas {named}, and Atlas works only with cloud computers"
+            f" on {OLDEST_SUPPORTED} or newer. Restart the cloud computer to bring it up to date;"
+            " on a Self-hosted Atlas, run the installer again."
+        )
 
 
 async def send_request(

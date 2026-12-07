@@ -3,7 +3,6 @@ tool says it failed (`tool_error`), refused its arguments or repeated a card (`a
 output read as its outcome (`outcome_of`)."""
 
 import json
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -36,18 +35,6 @@ class ToolOutcome:
     parks: bool = False
     source_refs: tuple[SourceRef, ...] = ()
     recorded_output: str | None = None
-
-
-@dataclass(frozen=True)
-class FinishedCall:
-    """A call that ran, as its tool's `ends_run` reads it to say whether the run ends there."""
-
-    args: dict[str, Any]
-    result: dict[str, Any]
-    ok: bool
-
-
-type EndsRun = bool | Callable[[FinishedCall], bool]
 
 
 def parse_arguments(arguments: str) -> JsonObject | None:

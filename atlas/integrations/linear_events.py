@@ -2,12 +2,11 @@
 admin made for a routine, or the Linear app's own webhook for the user's whole organization
 (`member_id`, the user, whose issues alone are kept; no team)."""
 
-import json
 from dataclasses import dataclass
 from typing import Any, cast
 
 from atlas import paths
-from atlas.integrations.tokens import write_private
+from atlas.integrations.tokens import read_private, write_private
 from atlas.linear_event_route import ROUTE
 
 
@@ -33,7 +32,7 @@ def load(route: str) -> Binding | None:
     if not ROUTE.fullmatch(route):
         return None
     try:
-        raw: object = json.loads(_path(route).read_text())
+        raw: object = read_private(_path(route))
         if not isinstance(raw, dict):
             return None
         value = cast(dict[str, Any], raw)

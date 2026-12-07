@@ -40,7 +40,8 @@ const SHIPMENT: ShipmentCard = {
 };
 const ANSWER = "Acme raised a Series C, and Dana's demo kit arrives today.";
 
-const twoHoursAgo = () => Date.now() / 1000 - 2 * 3600;
+// A label's minute clock lags by under a minute: half an hour more keeps "2 hours ago".
+const twoAndAHalfHoursAgo = () => Date.now() / 1000 - 2.5 * 3600;
 const card = (name: string) => screen.getByRole("region", { name });
 
 function opensInBrowser(link: HTMLElement, page: string) {
@@ -55,7 +56,9 @@ describe("info cards", () => {
     await user.type(messageBox(), "Any news on Acme, and where's Dana's demo kit?{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {
-      run.showInfoCards("show", [headline(twoHoursAgo()), PRODUCT, SHIPMENT], { quiet: true });
+      run.showInfoCards("show", [headline(twoAndAHalfHoursAgo()), PRODUCT, SHIPMENT], {
+        quiet: true,
+      });
       run.complete(ANSWER);
     });
 

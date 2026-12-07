@@ -107,4 +107,4 @@ def run_command(parser: argparse.ArgumentParser) -> None:
 
 async def _saved(database: sqlite3.Connection, key: str) -> Connection:
     async with httpx.AsyncClient(timeout=30) as http:
-        return await save_workspace(database, key, http=http, now=time.time())  # noqa: TID251 - written before the clock rule
+        return await save_workspace(database, key, http=http, now=time.time())  # noqa: TID251 - a developer command, stamped with real time

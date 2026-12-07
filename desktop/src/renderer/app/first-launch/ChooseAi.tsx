@@ -1,13 +1,22 @@
-// Which AI should Atlas use?, onboarding's first screen on a Self-hosted Atlas with no AI yet
-// (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md).
+// Which AI should Atlas use? (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md):
+// onboarding's first screen on a Self-hosted Atlas that has no AI yet (`needs-key`). The user's
+// Claude plan or ChatGPT plan, each row saying whether its program (Claude Code, Codex) is on this
+// computer and signed in, an AI key, or the user's own model on a server they run (Settings ›
+// Model's key form opened on My own model): Settings › Model's own methods, so the choice is the
+// same one (`model_key.use_subscription`, `model_key.save`), and onboarding goes on once the engine
+// says Atlas has an AI. A plan whose program is missing or signed out is set up first
+// (`PlanSetUp`): Atlas installs the program and opens its own sign-in in the browser. With Atlas on
+// another computer, the rows say what its engine finds there (`model_key.programs`) and Set it up
+// shows the commands to run there (`PlanSetUpThere`,
+// docs/adr/2026-12-05-a-plan-for-atlas-on-another-computer-is-set-up-there.md).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { ModelKeyView, ModelProviderName } from "../../../contract/generated";
 import type { PlanName, PlanProgram } from "../../../shared/self-hosting";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
-import { MODEL_KEY } from "../../api/model-key";
-import { useEngineComputer } from "../../api/self-hosted";
+import { MODEL_KEY, programsQuery } from "../../api/model-key";
+import { useEngineComputer, useEngineHere } from "../../api/self-hosted";
 import { planKey, planQuery, selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
 import { TakeoverFrame } from "../../components/takeover";
@@ -17,40 +26,53 @@ import { bringIntoView } from "../../lib/scroll-into-view";
 import { Commands, isModelServer, KeyForm } from "../settings";
 import { ChoiceRow } from "./ChoiceRow";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
+import { PlanSetUpThere } from "./PlanSetUpThere";
 
 export function ChooseAi({ model }: { model: ModelKeyView }) {
   const engine = useEngine();
   const computer = useEngineComputer();
   const queries = useQueryClient();
+  const here = useEngineHere();
+  const programs = useQuery({ ...programsQuery(engine), enabled: here === false });
   const [setting, setSetting] = useState<{ name: PlanName; stage: Stage } | null>(null);
+  // The plan being set up on the other computer Atlas runs on.
+  const [there, setThere] = useState<PlanName | null>(null);
+  // The key form, once a row's button opens it: on the first provider, or on My own model.
   const [form, setForm] = useState<KeyFormOn | null>(null);
   const [using, setUsing] = useState<PlanName | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const run = useRef(0);
+  const currentSetUp = useRef(0);
   const opening = useRef(false);
   const open = (on: KeyFormOn) => {
     opening.current = form !== on;
     setForm(on);
   };
 
-  const use = async (name: PlanName) => {
+  /** Runs the plan's subscription in Atlas: the engine checks the program again, signed in with
+   * Claude's pasted `token` when there is one, and keeps the choice, and onboarding goes on once
+   * it says Atlas has an AI. */
+  const use = async (name: PlanName, token?: string) => {
     setUsing(name);
     setProblem(null);
-    const used = await attempt(engine.once("model_key.use_subscription", { name }));
+    const used = await attempt(
+      engine.once("model_key.use_subscription", { name, ...(token ? { token } : {}) }),
+    );
     if (used.ok) queries.setQueryData(MODEL_KEY, used.value);
     else setProblem(reason(used.error));
     setUsing(null);
   };
 
   const setUp = async (name: PlanName, from: PlanProgram) => {
-    const mine = ++run.current;
+    const mine = ++currentSetUp.current;
+    const stillCurrent = () => currentSetUp.current === mine;
     const show = (stage: Stage) => {
-      if (run.current === mine) setSetting({ name, stage });
+      if (stillCurrent()) setSetting({ name, stage });
     };
     const bridge = selfHosting();
     if (from === "missing") {
       show("installing");
       const installed = await attempt(bridge.installPlan(name));
+      if (!stillCurrent()) return;
       if (!installed.ok || installed.value !== "done") return show("install-failed");
     }
     show("signing-in");
@@ -63,11 +85,30 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
 
   const back = () => {
     if (setting) void attempt(selfHosting().cancelPlanSignIn(setting.name));
-    run.current += 1;
+    currentSetUp.current += 1;
     setSetting(null);
     setProblem(null);
     void queries.invalidateQueries({ queryKey: ["self-hosting", "plan"] });
   };
+
+  if (there)
+    return (
+      <PlanSetUpThere
+        name={there}
+        computer={computer}
+        program={programs.data?.[there]}
+        checking={programs.isFetching}
+        using={using === there}
+        problem={problem}
+        onBack={() => {
+          setThere(null);
+          setProblem(null);
+          void programs.refetch();
+        }}
+        onCheckAgain={() => void programs.refetch()}
+        onUse={(token) => void use(there, token)}
+      />
+    );
 
   if (setting)
     return (
@@ -101,9 +142,10 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             name={name}
             using={using === name}
             onUse={() => void use(name)}
-            onSetUp={(from) => {
+            onSetUp={(found) => {
               setProblem(null);
-              void setUp(name, from);
+              if (found.at === "here") void setUp(name, found.program);
+              else setThere(name);
             }}
           />
         ))}
@@ -160,19 +202,29 @@ function keyWords(model: ModelKeyView): string {
   return `${names}. You pay that provider for what Atlas uses${nothing}.`;
 }
 
-function programSays(name: PlanName, program: PlanProgram | undefined, computer: string): string {
+/** A plan's program on the computer Atlas runs on: this one (`here`), as main finds it, or another
+ * (`there`), as its engine says. */
+interface Found {
+  at: "here" | "there";
+  program: PlanProgram;
+}
+
+/** What a plan's program says on its row, on `computer` the engine runs on: this one, where Atlas
+ * installs it, or another, where the user does; still looking until both are known. */
+function programSays(name: PlanName, found: Found | undefined, computer: string): string {
   const { program: app } = PLAN_WORDS[name];
-  switch (program) {
-    case undefined:
-      return `Looking for ${app} on ${computer}…`;
+  if (!found) return `Looking for ${app} on ${computer}…`;
+  switch (found.program) {
     case "signed-in":
       return `${app} is signed in on ${computer}.`;
     case "signed-out":
       return `${app} is on ${computer} but not signed in to your plan.`;
     case "missing":
-      return `${app} isn't on ${computer} yet. Atlas installs it for you.`;
+      return found.at === "here"
+        ? `${app} isn't on ${computer} yet. Atlas installs it for you.`
+        : `${app} isn't on ${computer} yet. Set it up to see how to install it there.`;
     default: {
-      const _exhaustive: never = program;
+      const _exhaustive: never = found.program;
       return _exhaustive;
     }
   }
@@ -187,24 +239,30 @@ function PlanRow({
   name: PlanName;
   using: boolean;
   onUse: () => void;
-  onSetUp: (from: PlanProgram) => void;
+  onSetUp: (found: Found) => void;
 }) {
-  const program = useQuery(planQuery(name)).data;
+  const engine = useEngine();
+  const here = useEngineHere();
+  const onThis = useQuery({ ...planQuery(name), enabled: here === true }).data;
+  const there = useQuery({ ...programsQuery(engine), enabled: here === false }).data?.[name].state;
+  const at = here === undefined ? undefined : here ? "here" : "there";
+  const program = at === "here" ? onThis : at === "there" ? there : undefined;
+  const found: Found | undefined = at && program ? { at, program } : undefined;
   const computer = useEngineComputer();
   const words = PLAN_WORDS[name];
   return (
     <ChoiceRow
       mark={<span className="text-meta font-bold">{words.letter}</span>}
       title={`My ${words.plan} plan`}
-      says={programSays(name, program, computer)}
-      ready={program === "signed-in"}
+      says={programSays(name, found, computer)}
+      ready={found?.program === "signed-in"}
     >
-      {program === "signed-in" ? (
+      {found?.program === "signed-in" ? (
         <Button variant="primary" disabled={using} onClick={onUse}>
           {using ? `Checking ${words.program}…` : "Use it"}
         </Button>
       ) : (
-        <Button variant="quiet" disabled={!program} onClick={() => program && onSetUp(program)}>
+        <Button variant="quiet" disabled={!found} onClick={() => found && onSetUp(found)}>
           Set it up
         </Button>
       )}

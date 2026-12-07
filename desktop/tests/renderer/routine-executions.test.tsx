@@ -151,11 +151,13 @@ it("collects every answer and addresses the selected execution and question vers
           question: `Which region for ${task_id}?`,
           options: ["India", "Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
         {
           question: "Which segment?",
           options: ["Enterprise", "Startup"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -240,6 +242,7 @@ const readinessQuestion = (engine: FakeEngine) => {
           question: "Reconnect Maya’s account",
           options: ["I've fixed the access", "Stop this execution"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -554,6 +557,7 @@ it("answers a helper's question on its own card without exposing private work", 
                 question: "The proposal is prepared. Which term should it use?",
                 options: ["One year", "Three years"],
                 answer_kind: "choice" as const,
+                presentation: "question",
               },
             ]
           : [],

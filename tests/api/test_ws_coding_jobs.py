@@ -16,6 +16,7 @@ from atlas.store import coding_job_tokens
 from atlas.store.db import connect
 from tests.api import picked_repository
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import cloud_upkeep_passes, engine_acted
 from tests.api.picked_repository import commit, run_git
 from tests.api.rpc import Rpc
 from tests.api.test_automatic_routines import settled
@@ -100,7 +101,9 @@ def test_a_launch_answers_at_once_and_the_jobs_end_wakes_the_run_with_its_result
     rpc: Rpc,
     browser: TestClient,
     fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     fake_openai.reply(coding_agent(LAUNCH))
     fake_openai.reply("I've handed the login fix off; I'll tell you when it's done.")
     session = rpc.call("session.create")["session_id"]
@@ -145,7 +148,8 @@ def test_a_launch_answers_at_once_and_the_jobs_end_wakes_the_run_with_its_result
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["status"] == "completed"
     assert relay_status(browser, body["model_relay"]["token"]) == 401
-    time.sleep(1)
+    upkeep.wait()
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == requests + 1
 
 
@@ -158,8 +162,12 @@ def _launched(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
 
 
 def test_get_list_and_cancel_answer_the_jobs_this_chat_launched(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     session, job_id = _launched(fake_openai, rpc)
 
     fake_openai.reply(
@@ -183,7 +191,8 @@ def test_get_list_and_cancel_answer_the_jobs_this_chat_launched(
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["status"] == "completed"
     requests = len(fake_openai.requests)
-    time.sleep(1.5)
+    upkeep.wait()
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == requests
 
 

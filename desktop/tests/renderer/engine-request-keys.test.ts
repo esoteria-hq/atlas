@@ -12,7 +12,13 @@ import {
   STEP_ANSWER_GONE,
   UNSURE,
 } from "../../src/shared/engine-client";
-import { KEPT_MS, type RequestKey, RequestKeys } from "../../src/shared/request-keys";
+import { FIRST_WAIT_MS } from "../../src/shared/redial";
+import {
+  ASKED_AGAIN_MS,
+  KEPT_MS,
+  type RequestKey,
+  RequestKeys,
+} from "../../src/shared/request-keys";
 import { FakeEngine } from "./fake-engine";
 
 const ROUTINE: Omit<RoutineSaveParams, "request_key"> = {
@@ -25,6 +31,7 @@ let engine: FakeEngine;
 let client: EngineClient;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   engine = new FakeEngine();
   vi.stubGlobal("WebSocket", engine.WebSocket);
   client = new EngineClient({
@@ -40,7 +47,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const opened = () => vi.waitFor(() => expect(client.state).toBe("open"), { timeout: 3_000 });
+const opened = async () => {
+  await vi.advanceTimersByTimeAsync(FIRST_WAIT_MS);
+  await vi.waitFor(() => expect(client.state).toBe("open"));
+};
 const saves = () => engine.requests.filter(({ method }) => method === "routine.save").length;
 const keysOf = (method: string) =>
   engine.requestKeys.sent.filter((sent) => sent.method === method).map(({ key }) => key);
@@ -263,6 +273,21 @@ it("keeps a lost key for the same intent for ten minutes, then lets it go", () =
   expect(keys.keyFor("routine.save", ROUTINE).key.value).toBe(first.key.value);
   now += KEPT_MS + 1;
   expect(keys.keyFor("routine.save", ROUTINE).key.value).not.toBe(first.key.value);
+});
+
+it("holds a start pressed again from its first press, not its latest", () => {
+  let now = 0;
+  const keys = new RequestKeys(null, () => now);
+  const first = keys.keyFor("ask in background", { text: "x" });
+  keys.settled(first, ASKED_AGAIN_MS);
+
+  now += ASKED_AGAIN_MS - 1_000;
+  const again = keys.keyFor("ask in background", { text: "x" });
+  keys.settled(again, ASKED_AGAIN_MS);
+  expect(again.key.value).toBe(first.key.value);
+
+  now += 2_000;
+  expect(keys.keyFor("ask in background", { text: "x" }).key.value).not.toBe(first.key.value);
 });
 
 function restartsBeforeTheAnswer() {

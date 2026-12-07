@@ -1,6 +1,6 @@
 [project]
 name = "atlas"
-version = "0.1.10"
+version = "0.1.11"
 description = "Atlas engine: the proactive sales agent that runs per profile on the server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -22,8 +22,8 @@ dependencies = [
     "openai>=3.26.1,<4",
     "openpyxl>=3.1.5,<4",
     "phonenumbers>=9,<10",
-    "pillow>=12.3.0,<13",
-    "pillow-heif>=1.8.1,<2",
+    "pillow>=13.0.0,<14",
+    "pillow-heif>=1.9.0,<2",
     "publicsuffixlist>=1.1.2,<2",
     "pydantic>=2.14.0,<3",
     "pypdf>=6.20.0,<7",
@@ -234,7 +234,7 @@ layers = [
     # import each other.
     """apps : bringing : browsing_place : business_address : config : connector_lines : \
     hosted_mcp_catalog : langfuse_config : \
-    phone_numbers : rolodex_sources : sales_apps : skills""",
+    phone_numbers : rolodex_sources : sales_apps : skills : work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
@@ -250,20 +250,21 @@ layers = [
     # The base: small modules that import nothing of Atlas outside this layer.
     """apollo_scopes : app_sites : apps_entry : authority : bearer : browser_state : card_kinds : \
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
-    config_profile : config_proactivity : config_text : connection_problems : connector_tiles : credential_shapes : \
-    credential_values : crm_account : desktop_version : document_models : file_kinds : \
+    config_briefs : config_profile : config_proactivity : config_text : connection_problems : connector_tiles : \
+    credential_shapes : \
+    credential_values : crm_account : document_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
-    http_pools : install_git : item_links : \
+    http_pools : install_git : item_links : key_file : \
     linear_event_route : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     one_off_tasks : \
     page_ground : paths : process_families : \
     pictures : \
     reading_settings : \
-    sales_access : server_disk : \
+    sales_access : sealed_commands : server_disk : \
     sign_in_return : slack_event_signing : source_event_route : source_refs : supplier_words : \
-    time_zones : tool_names : units : user_feedback : vault_passwords : web_bot_auth : \
-    web_origins : workspace""",
+    time_zones : tool_names : units : user_feedback : vault_passwords : versions : web_bot_auth : \
+    web_origins : work_areas : workspace""",
 ]
 broken_contract_guidance = """\
 Fix: import only from the layers below. For an import that points up, move the code it needs \
@@ -284,6 +285,19 @@ broken_contract_guidance = """\
 Fix: break the cycle. Move the code one module needs from the other into the module that owns it, \
 or down to a layer both can import, or have the caller hand the value in. Why: \
 docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md"""
+
+# The layers contract can't see a cycle inside a package; these packages may hold none, even one
+# an import inside a function makes.
+[[tool.importlinter.contracts]]
+name = "No cycle between the modules of approvals or of connections"
+type = "acyclic_siblings"
+ancestors = ["atlas.approvals", "atlas.connections"]
+depth = 0
+broken_contract_guidance = """\
+Fix: break the cycle, never by importing inside a function. Move what the lower module needs from \
+the other down into it or into a module both import (as approval_authority holds waiting_card \
+for site_sends), or type it by a Protocol (as github.GitHubLine stands for a Reach). Why: \
+docs/adr/2026-12-07-tool-declarations-and-the-approval-packages-hold-no-import-cycle.md"""
 
 [[tool.importlinter.contracts]]
 name = "Only the CLI imports the API"
@@ -333,6 +347,34 @@ allow_indirect_imports = true
 broken_contract_guidance = """\
 Fix: import it from atlas.tools.registry, re-exporting it there (`from atlas.tools.x import y as \
 y  # for the harness`) when the registry doesn't have it yet."""
+
+# atlas.tools imports declarations before any tool module, so a module it reaches would load (and
+# register its tools) out of name order.
+[[tool.importlinter.contracts]]
+name = "A tool's declarations are a leaf: nothing they import reaches the registry"
+type = "forbidden"
+source_modules = ["atlas.tools.declarations"]
+forbidden_modules = ["atlas.tools.registry"]
+broken_contract_guidance = """\
+Fix: move the shape declarations needs down into declarations (as Effects and InARun are), or into a \
+module that reads no tool's declaration (as tool_context holds Auto Review's ReviewedCall), so \
+declarations reaches neither the registry nor a tool. Why: \
+docs/adr/2026-12-07-tool-declarations-and-the-approval-packages-hold-no-import-cycle.md"""
+
+[[tool.importlinter.contracts]]
+name = "The rules read a tool's declaration from declarations, never the registry"
+type = "forbidden"
+source_modules = [
+    "atlas.tools.acts", "atlas.tools.tool_effects", "atlas.tools.run_counts",
+    "atlas.tools.auto_review_calls", "atlas.tools.step_words", "atlas.tools.action_decision.floor",
+    "atlas.tools.action_decision.edits", "atlas.tools.action_decision.sends",
+]
+forbidden_modules = ["atlas.tools.registry"]
+broken_contract_guidance = """\
+Fix: import the lookup from atlas.tools.declarations (effects, in_a_run, declaration, \
+registered_names, tools_where): the registry imports these modules at its top, so one importing \
+the registry back reads it half loaded. Why: \
+docs/adr/2026-12-07-tool-declarations-and-the-approval-packages-hold-no-import-cycle.md"""
 
 [[tool.importlinter.contracts]]
 name = "The memory store is a leaf: it reads only paths"

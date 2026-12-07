@@ -1,11 +1,16 @@
 // What the user's words, said with the Compose key over Atlas's window, do here
 // (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
 import { CARD_CHANGED, NEEDS_A_CLICK } from "../../../shared/heard-words";
-import type {
-  ComposeAppActParams,
-  ComposeAppActResult,
-  OnScreen,
-  SayPhraseShown,
+import {
+  type ComposeAppActParams,
+  type ComposeAppActResult,
+  LONGEST_CARD_KIND,
+  LONGEST_CARD_SUMMARY,
+  LONGEST_PAGE_NAME,
+  LONGEST_PHRASE,
+  MOST_PHRASES,
+  type OnScreen,
+  type SayPhraseShown,
 } from "../../../contract/generated";
 import type { HeardOutcome, Hearing } from "../../../preload/bridge";
 import { spokenFigure } from "../../../shared/money";
@@ -51,11 +56,6 @@ export const TWO_BY_ONE_NAME = "Two things share that name. Click one.";
 const UNHANDLED: HeardOutcome = { kind: "unhandled" };
 const WITH_UNDO = `in ${UNDO_MS / 1000} seconds. Undo is on the card.`;
 const ON_THE_PAGE = `in ${UNDO_MS / 1000} seconds. Undo is on the page.`;
-const READ_AT_MOST = 60;
-const PHRASE_CHARS = 200;
-const PAGE_CHARS = 200;
-const KIND_CHARS = 60;
-const SUMMARY_CHARS = 300;
 
 export interface HeardIn {
   read(asked: ComposeAppActParams): Promise<ComposeAppActResult>;
@@ -96,7 +96,7 @@ export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<H
   const cardSaid = phrase?.card ?? null;
   const loose = new Map(
     phrasesToRead()
-      .slice(0, READ_AT_MOST)
+      .slice(0, MOST_PHRASES)
       .map((one, i) => [`p${i + 1}`, one]),
   );
   const atKeyDown = onPage.litAtKeyDown?.();
@@ -146,13 +146,13 @@ function onScreenNow(onPage: HeardIn): OnScreen {
   const lit = litForVerbs(onPage);
   const card = lit ? actableCard(lit) : undefined;
   return {
-    page: clipped(onPage.page() || "Atlas", PAGE_CHARS),
+    page: clipped(onPage.page() || "Atlas", LONGEST_PAGE_NAME),
     card:
       lit && card
         ? {
             id: lit,
-            kind: clipped(card.kind, KIND_CHARS),
-            summary: clipped(card.summary || card.kind, SUMMARY_CHARS),
+            kind: clipped(card.kind, LONGEST_CARD_KIND),
+            summary: clipped(card.summary || card.kind, LONGEST_CARD_SUMMARY),
           }
         : null,
   };
@@ -163,7 +163,7 @@ const clipped = (words: string, most: number) =>
 
 const forReader = (id: string, phrase: ShownPhrase): SayPhraseShown => ({
   id,
-  words: (phrase.whole ?? phrase.words).slice(0, PHRASE_CHARS),
+  words: (phrase.whole ?? phrase.words).slice(0, LONGEST_PHRASE),
   sends: phrase.effect === "sends",
 });
 

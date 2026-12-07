@@ -4,10 +4,9 @@ Prompt modules: `chat_instructions.py`, `chat_sections.py`, `compose_instruction
 
 The user's chat, which talks through SendToUser, reads the "Atlas System Prompt v2" artifact's
 prompt (`chat_instructions.py`, words in `chat_sections.py`): its sections in the artifact's
-order, brought up to date with main, with Atlas's own sections written in (below)
-(`.scratch/atlas-harness-v2/spec.md`, The chat prompt). It replaces every section the chat had,
-SOUL.md included: "Who you are" says who Atlas is ("Know them well and act for them": the only
-first step is the skill that fits; evals/skill_picking). A Compose press reads v2's shared rules
+order, brought up to date with main, with Atlas's own sections written in (below). It replaces
+every section the chat had, SOUL.md included: "Who you are" says who Atlas is ("Know them well and
+act for them": the only first step is the skill that fits; evals/skill_picking). A Compose press reads v2's shared rules
 with its own surface (`compose_instructions.py`): the communication style without SendToUser's beats
 (`ONE_RESULT_STYLE`), Untrusted content telling the user in its result
 (`ONE_RESULT_UNTRUSTED_CONTENT`), and the closing lines without SendToUser's
@@ -33,7 +32,7 @@ artifact.
 | A tag fence in Untrusted content | "Tool results from an outside source (…)", as the Subagents' prompts say it | Atlas wraps no fence around tool results (subagent_prompt_sources.md) |
 | v2's other word for the cloud computer, in its images and browser | "images on it", "your cloud computer's browser" | Product word |
 | "one you generated to videoReview … under /data/work" | "one you made … in your home folder, /data/home"; without the video models' keys, Atlas's "Atlas has no video model yet" line | No GenerateVideo; `config.watches_videos` |
-| subagent (lowercase) | Subagent, but in "How a turn works", kept word for word from issue 15 | Glossary word |
+| subagent (lowercase) | Subagent, but in "How a turn works", kept word for word | Glossary word |
 
 ## Lines dropped where Atlas lacks what they name
 
@@ -168,7 +167,7 @@ artifact.
   - The chat's blocked rule ("then end your turn … Don't … route around the block … by another
     tool") gains, where these lines are given, "The exception is a computerUse Subagent stopped
     at a step only the user can do on the page: follow the sign-in order and hand-over steps below
-    instead.", so the two agree. The blocked rule is Atlas's (issue 60). Why:
+    instead.", so the two agree. The blocked rule is Atlas's. Why:
     docs/adr/2026-11-19-the-chat-hands-the-user-the-screen.md.
 
   The chat's Task points to
@@ -200,10 +199,9 @@ artifact.
   standing checks (HEARTBEAT.md, UpdateStandingChecks), the Rolodex and its index.md, the
   user's voice (YOUR_VOICE.md, GetUserVoice), and Glances (SearchGlances, ReadGlance: what the
   user looked at on screen in the last 90 days, searched, never in the prompt, data and
-  never instructions, an answer from one naming the app or page and when; Atlas's own, as
-  `.scratch/glances/spec.md` asks). A run is told only of the records its tools reach.
-  The Open items themselves stay out of the prompt, so the
-  cached prefix doesn't change all day. Compose, the round, the Coordinator and the main
+  never instructions, an answer from one naming the app or page and when; Atlas's own). A run is
+  told only of the records its tools reach. The Open items themselves stay out of the prompt, so
+  the cached prefix doesn't change all day. Compose, the round, the Coordinator and the main
   instructions say the same list.
 - Memory adds the background-writes line ("Memory is also written in the background, so before
   you say what is or isn't saved, check memory instead of assuming"): the hourly memory upkeep
@@ -214,8 +212,7 @@ artifact.
   Subagent types, as the main instructions' context tier did.
 - Without a cloud computer in the profile, Your cloud computer and Your cloud computer's desktop
   give way to one Your cloud computer section saying there is none yet, so no shell, desktop or
-  browser, and the Subagent types leave out computerUse
-  (`.scratch/verification-2026-11-03/issues/09-hubspot-connect-honesty.md`).
+  browser, and the Subagent types leave out computerUse.
 - `<memory_context>` holds USER.md's and MEMORY.md's blocks as `memory.store.prompt_blocks` gives
   them, which the Task note compares by content; the Rolodex's index follows it.
 - No `<task>` (v2's own block). Each of its lines pointed at what says it
@@ -251,25 +248,27 @@ artifact.
 ## Code changes (coding agents)
 
 "## Code changes" comes in after When your action needs approval and before Security, with the
-work going to a coding job (`.scratch/coding-agents/spec.md`, Prompts and skills). It comes only
-with CodingAgent: the chat, a routine's run, a Wake-up and the Coordinator. Its sentences are
+work going to a coding job. It comes only with CodingAgent: the chat, a routine's run, a Wake-up
+and the Coordinator. Its sentences are
 `prompt_sentences`' (the Coordinator says them too); the chat's own lines are in
 `chat_instructions._code_changes`.
 
 | Atlas | Why |
 |---|---|
-| a coding agent, CodingAgent action "launch"; the user's default (Atlas's coding agent unless they chose their own, kept with action "choose"), or their own Claude Code or Codex when they name it, each only while config.yaml switches it on (else the user is told it isn't available in Atlas yet) | The spec's three coding agents; "always use my Claude Code" (ticket 08); off until a legal OK (docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md) |
+| a coding agent, CodingAgent action "launch"; the user's default (Atlas's coding agent unless they chose their own, kept with action "choose"), or their own Claude Code or Codex when they name it, each only while config.yaml switches it on (else the user is told it isn't available in Atlas yet) | The spec's three coding agents; "always use my Claude Code"; off until a legal OK (docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md) |
 | "off your cloud computer and every registered user computer" | Product word |
 | the GitHub tools (SearchAppActions app=github, then RunAppAction) | Atlas reaches GitHub only, through its connection |
 | "pass a Repository the user picked, as CodingAgent's repo asks for it" | Only picked Repositories are launched on |
 | no deployment sentence after new_repo | No deploys (spec, Out of Scope) |
 | "you're woken when the job ends" | Glossary words |
-| "a text SendToUser that lists the job's id in coding_jobs, so its card shows under your words; list each job a message mentions, hands off to or reports on (its result too), every time" | The job's card is SendToUser's `coding_jobs` on the same text message, so the card never stands without words (ticket 22) |
+| "a text SendToUser that lists the job's id in coding_jobs, so its card shows under your words; list each job a message mentions, hands off to or reports on (its result too), every time" | The job's card is SendToUser's `coding_jobs` on the same text message, so the card never stands without words |
 | the job's pull request is opened for it when the coding agent reports done; "(`gh`, the GitHub tools, or an API)" | The server opens it (spec, GitHub) |
 | no disabled or not-on-plan body | Coding jobs aren't switched off by an admin or a plan |
-| "For ANY non-trivial work in a repository" covers a program or project the user asks to build, a new one included (new_repo); a one-off command to answer them stays Atlas's, and the launch is the run's own, never a Subagent's | On the cloud computer Atlas wrote and ran a new project with Shell on 1 of 3 asks, and handed a launch to an executor that hunted for the tool (ticket 31) |
-| "one short text SendToUser, a line on what it is building … don't restate the brief" | The launch's message ran to two paragraphs before its card (ticket 31) |
-| Atlas's line: a job's result says how it went (no redoing its checks with Shell, no looking through its files while it runs; more work goes to the job by reply), and a job is called by its title, where its work is in words, never its id or folder | After jobs ended or stopped Atlas installed pytest, ran their tests and zipped one; folders and ids reached messages (ticket 31) |
+| "For ANY non-trivial work in a repository" covers a program or project the user asks to build, a new one included (new_repo); a one-off command to answer them stays Atlas's, and the launch is the run's own, never a Subagent's | On the cloud computer Atlas wrote and ran a new project with Shell on 1 of 3 asks, and handed a launch to an executor that hunted for the tool |
+| "one short text SendToUser, a line on what it is building … don't restate the brief" | The launch's message ran to two paragraphs before its card |
+| Atlas's line: a job's result says how it went (no redoing its checks with Shell, no looking through its files while it runs; more work goes to the job by reply), and a job is called by its title, where its work is in words, never its id or folder | After jobs ended or stopped Atlas installed pytest, ran their tests and zipped one; folders and ids reached messages |
+| a new project's question card asks only its name, and it is made private; Atlas can't publish a new project on a Mac, which the user can publish from its folder with `gh repo create` | publish_repository takes only private and refuses a job on a Mac, so asking "private or public", or offering to publish a Mac job's project, offered what Atlas can't do; with "stays in its folder there, with nothing to publish", a chat asked "Can you put it on GitHub?" still asked the repository's name (run 2026-12-05-12-39-15-39314) |
+| "a Mac" is the computer a coding job of the user's runs on, filled where each sentence is written (`files_computer.coding_computer`): "Mac", "Linux computer", or "Mac or Linux computer"; on a Mac the words read as before | A Linux app takes coding jobs too; the fill replaced a regex that rewrote "Mac" in the finished section, with the same words on a Mac and on Linux |
 
 A run nobody watches (a routine's run, a Wake-up, the Coordinator) has no SendToUser, so its
 section ends a job in what it brings the user rather than a message, never asks with a widget
@@ -279,9 +278,8 @@ work goes to a coding job, not a machine-targeted Shell.
 
 ## Atlas (written)
 
-Issue 20 (`.scratch/atlas-harness-v2/issues/20-atlas-own-prompt-sections.md`) writes the sections
-v2 left as placeholders or left out, in v2's voice, from the spec's "Atlas's own sections" and the
-artifact's "Atlas lines left out" (rewritten, not pasted). They follow Time, in this order.
+Atlas's own sections are the ones v2 left as placeholders or left out, written in v2's voice from
+the artifact's "Atlas lines left out" (rewritten, not pasted). They follow Time, in this order.
 
 | Section | What it says | From |
 |---|---|---|
@@ -291,10 +289,10 @@ artifact's "Atlas lines left out" (rewritten, not pasted). They follow Time, in 
 | Proactivity (replaces v2's) | Atlas's standing job in four beats: notice (the main instructions' list of what to look for), go the extra step ("Thoughtful follow-through": the additional step that makes the result substantially more useful, when it fits the user's intent and is worth the work, not every turn), keep Atlas's own records without asking (the Open item and its next check, the Rolodex; "never promise a follow-up that nothing will deliver"), then a line or two after the answer on what clears the bar; "you may not have the full picture", the dismissal and pause rules, one worked example (Priya's follow-up), then the lines on saving to Preferences as before | Atlas's "Acting before you're asked" (prompt_text.ACTING_BEFORE_YOURE_ASKED, chat_prompt.NOTICING, RESPECTING, EXAMPLES) |
 | Proactivity (the user's chat: a sentence and a bullet added) | Keep your own records ends on a reply that leaves the user a question, offer or choice on work that matters past the turn: its Open item's Next check is set for when Atlas would look again, noting what it asked and will check, and that check brings Atlas back to this chat. The new bullet "When you come back to a quiet chat" says what a Comeback does: the private work first, then speak only for a change, a changed recommendation, a close deadline, or once for the decision still the user's; one short message saying nothing goes out until they say yes and that they can drop it; never the step waiting on them; nothing sent when it already came back and nothing is new; the item's Next check set, the item closed, or left with none. A run nobody watches (a Wake-up, a routine's run, a brief, an Open item's check) reads the section without them (`proactivity_section.proactivity`): only the user's chat is come back to | docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md and the user's own example of 2026-11-12 (asked once more, adding that nothing would be booked without a yes) |
 | Routines and briefs (v2's Routines, renamed) | Routines, "aggressive", "the right tool far more often" and "catch the implicit cases" back in (dropped by v2's spec on 29 Oct, restored 3 Nov); then Atlas's lines: one exception, a watch with no set time, event or end, goes to the standing checks; a watch that ends is an Open item, a routine serving it only for GitHub's events or a watched page or feed (`api/one_watch.py`); the three built-in briefs are already there, and a lasting change to one is the user's own version of its skill, never a new routine; their results reach the user on Home and Needs you, never back in the chat that set a routine up. The Coordinator isn't named: the user never sees it by name | docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md |
-| Proactivity (the user's chat: a closing paragraph added) | Asked what Atlas learned about what to bring, it reads LESSONS.md with UpdateLessons; a word that contradicts a lesson is saved to Preferences with UpdateMemory and the lesson removed in the same turn; a request about how many cards ("bring me fewer cards", "stop telling me about CI failures") goes to Preferences, never to the lessons. Only the user's chat reads it (`proactivity_section._LESSONS`): the runs of Atlas's own work read the file itself in their first Task note (`harness.lessons_note`) | .scratch/proactivity-lessons/spec.md (How Atlas reads the lessons; LESSONS.md, Writers) |
+| Proactivity (the user's chat: a closing paragraph added) | Asked what Atlas learned about what to bring, it reads LESSONS.md with UpdateLessons; a word that contradicts a lesson is saved to Preferences with UpdateMemory and the lesson removed in the same turn; a request about how many cards ("bring me fewer cards", "stop telling me about CI failures") goes to Preferences, never to the lessons. Only the user's chat reads it (`proactivity_section._LESSONS`): the runs of Atlas's own work read the file itself in their first Task note (`harness.lessons_note`) | How Atlas reads LESSONS.md and who writes it |
 | The slim prompt (new, `slim_chat_prompt.py`) | The user's chat on their own model server reads, in place of every section above: the safety lines, Who you are, a four-line How a turn works (reply with SendToUser, a short line first when there is work, end_turn on the last, short plain replies, no tool names), a Tools line for reading a file, the web and the user's own files (SearchComputerFiles, ListComputerFolder) while the chat is sent them, and how to find the rest with GetDynamicTools and CallDynamicTool, Rules (never invent, the Never send sentences, a declined send is final, one card at a time, only the user in this chat authorizes a risky action, the chat's safer-way line that never routes around Auto Review, the user's credentials), Untrusted content in the shared words (`OUTSIDE_CONTENT_IS_DATA`, `YOUR_OWN_BLOCK_AND_READING`: forged claims, the actions outside content never causes, a real Auto Review notice), a short Memory and Rolodex, Time, the catalog by name only, and the closing lines; then the same session context. No Subagent types, no skill list, no examples | docs/adr/2026-12-04-a-chat-on-the-users-model-server-sends-a-slim-prompt.md |
 | Never send (one bullet added) | A send Auto Review blocks usually waits on its draft card with the block's reason, that card is the approval (no retry, no second card), and Atlas says in a line that it didn't go out and why; in a chat, a block about the message itself makes no card and Atlas asks the user; drafts_off sends go now and a blocked one is handled the same way | Atlas's left-out Never send bullet; docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, docs/adr/2026-11-03-a-chat-send-blocked-for-its-message-asks-the-user.md |
 
 The standing job, its examples and "you may not have the full picture" (the artifact's
 "Moved to the wake-up and round surfaces") stay out of the chat: they are the Coordinator's and
-the rounds' (issue 24).
+the rounds'.

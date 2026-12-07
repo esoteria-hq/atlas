@@ -3,6 +3,7 @@ message that names neither whom nor what is found by what its chat is about."""
 
 import shutil
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -83,7 +84,7 @@ def test_deleting_a_chat_leaves_nothing_of_it_in_the_index() -> None:
         _chat(database, "other", "Globex expansion", "send the deck")
         database.commit()
 
-        sessions.delete_session(database, "acme")
+        sessions.delete_session(database, "acme", now=time.time())
 
         assert _search(database, "acme") == []
         assert database.execute(
@@ -98,7 +99,7 @@ def test_deleting_a_chat_with_no_title_leaves_nothing_of_it_in_the_index() -> No
         sessions.add_message(database, "untitled", sessions.Message("user", "send the deck"), now=1)
         database.commit()
 
-        sessions.delete_session(database, "untitled")
+        sessions.delete_session(database, "untitled", now=time.time())
 
         assert _search(database, "deck") == []
         _index_holds_its_messages(database)
@@ -208,5 +209,5 @@ def test_chats_kept_before_the_upgrade_are_found_by_their_titles(tmp_path: Path)
         assert [hit.session_id for hit in _search(database, "acme")] == ["acme"]
         _index_holds_its_messages(database)
         sessions.set_title(database, "acme", "Globex expansion", source="rep")
-        sessions.delete_session(database, "acme")
+        sessions.delete_session(database, "acme", now=time.time())
         _index_holds_its_messages(database)

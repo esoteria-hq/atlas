@@ -3,7 +3,8 @@ of the user's working day."""
 
 import json
 import sqlite3
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 
 import pytest
@@ -237,6 +238,66 @@ def test_an_expired_question_stops_its_work() -> None:
         assert work is not None and work.status == "stopped"
 
 
+def test_withdrawing_a_card_no_longer_kept_takes_nothing_off_and_stops_nothing() -> None:
+    card, _ = waiting_card("answer")
+    with closing(connect()) as database:
+        database.execute("DELETE FROM execution_cards WHERE task_id=?", (card,))
+
+        assert execution_attention.withdraw(database, card, END, "Its Open item closed.") is None
+        work = tasks.find(database, card)
+        assert work is not None and work.status == "waiting"
+
+
+def deleted_as_withdrawing_begins(
+    monkeypatch: pytest.MonkeyPatch, database: sqlite3.Connection, card: str
+) -> None:
+    """Another writer deletes the card just as withdrawing it takes the write lock."""
+    real = execution_attention.transaction
+    entered: list[bool] = []
+
+    @contextmanager
+    def deleting_first(connection: sqlite3.Connection) -> Generator[None]:
+        if not entered:
+            entered.append(True)
+            database.execute("DELETE FROM execution_cards WHERE task_id=?", (card,))
+        with real(connection):
+            yield
+
+    monkeypatch.setattr(execution_attention, "transaction", deleting_first)
+
+
+def test_a_card_deleted_as_it_is_withdrawn_is_left_as_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card, _ = waiting_card("answer")
+    with closing(connect()) as database:
+        deleted_as_withdrawing_begins(monkeypatch, database, card)
+
+        assert execution_attention.withdraw(database, card, END, "Its Open item closed.") is None
+        work = tasks.find(database, card)
+        assert work is not None and work.status == "waiting"
+
+
+def test_expiry_leaves_the_follow_and_item_of_a_card_deleted_as_it_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card, item = waiting_card("answer")
+    with closing(connect()) as database:
+        database.execute(
+            "UPDATE execution_cards SET origin_kind='follow',origin_id='kush' WHERE task_id=?",
+            (card,),
+        )
+        database.execute("INSERT INTO stopped_checks(key,stopped_at) VALUES('kush',?)", (AT,))
+        database.commit()
+        deleted_as_withdrawing_begins(monkeypatch, database, card)
+
+        assert card_expiry.expire_due(database, END + 60) == []
+        assert database.execute("SELECT key FROM stopped_checks").fetchall() == [("kush",)]
+        assert database.execute(
+            "SELECT not_responded FROM open_item_notes WHERE item_id=?", (item,)
+        ).fetchall() == [(0,)]
+
+
 @pytest.mark.parametrize("waits_on", ["answer", "approval", "blocked"])
 def test_bring_back_on_an_expired_card_runs_its_items_check_now(waits_on: str) -> None:
     card, item = waiting_card(waits_on)
@@ -249,6 +310,17 @@ def test_bring_back_on_an_expired_card_runs_its_items_check_now(waits_on: str) -
         assert due is not None and due.check_at == END + DAY
     block = paths.open_items_file().read_text().split(f"(id: {item})", 1)[1]
     assert '(The user brought back "Reply to Kush?".)' in block
+
+
+def test_bring_back_on_a_stopped_card_its_watch_marked_stuck_again_brings_the_card_back() -> None:
+    card, _ = waiting_card("blocked")
+    with closing(connect()) as database:
+        card_expiry.expire_due(database, END + 60)
+        stuck_cards.mark(database, card, "Atlas can't reach Gmail.", fix="try_again", now=END + 120)
+
+        assert execution_attention.bring_back(database, card, END + DAY).kind == "card"
+        found = execution_cards.find(database, card)
+        assert found is not None and found.visible
 
 
 def test_bring_back_says_why_when_its_item_is_no_longer_followed() -> None:

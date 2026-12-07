@@ -81,6 +81,7 @@ it("a question on Atlas's own card says what happened above it", async () => {
           question: "Which tier should Priya's quote use?",
           options: ["Starter", "Growth"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -126,6 +127,7 @@ function twoQuestions(engine: FakeEngine) {
               : "Which day suits Dana for lunch?",
           options: ["One", "Two"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

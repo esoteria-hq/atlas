@@ -17,7 +17,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.connections.github import available
-from atlas.connections.github import connection as reach_connection
+from atlas.connections.github_work import connection as reach_connection
 from atlas.connections.reach import NotConnected, Using
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import Providers

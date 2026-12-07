@@ -16,7 +16,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   scope checks know where they execute without relying on a model's claim.
 
 - A tool declares the gates a call goes through where it registers, in one value:
-  `register(effects=Effects(scope_checked=True, review="card"))` (`tool_effects.Effects`, one
+  `register(effects=Effects(scope_checked=True, review="card"))` (`declarations.Effects`, one
   field per rule, each with its own docstring: scope checked, reviewed on a card or mixed, tells
   people, makes a card, deletes for good, access change, an input on the user's computer, may run
   on the user's computer, Atlas's own private work and the calls that only read as functions of
@@ -28,14 +28,15 @@ How a tool is registered and what it declares where it registers: the handler, i
   `acts.acts` and `acts.made_or_sent` reading them). The default `Effects()` is a tool that only
   reads. `tool_effects`' rules (`changes_something`, `held_for_review`, `makes_cards`,
   `private_work`, `on_users_computer`, `scope_checked`) and Auto Review's
-  (`auto_review_calls.reviewed`, `only_looks`) read it through `registry.effects(name)`,
-  by the tool's name now (`registry.declared_now`, whose docstring says which facts read which of
-  the registry's two lookups and why; `declaration` also resolves an old name); a reader needing a
-  set asks `registry.tools_where(...)`. A write
+  (`auto_review_calls.reviewed`, `only_looks`) read it through `declarations.effects(name)`,
+  by the tool's name now (`declarations.declared_now`; `declaration` also resolves an old name); a
+  reader needing a set asks `declarations.tools_where(...)`. A rule reads `declarations`, never
+  the registry: `declarations` imports nothing that reads it, so the package imports it first and
+  every rule imports it at the top (`pyproject.toml`'s import contract). A write
   reviewed on a card (`review="card"`) that declares no `card=` fails as it registers.
 
 - A tool declares how a run counts its call where it registers, in one value:
-  `register(in_a_run=InARun(progress=True))` (`run_counts.InARun`, each field with its own
+  `register(in_a_run=InARun(progress=True))` (`declarations.InARun`, each field with its own
   docstring). The harness's loop guardrails (`atlas/harness/loop_guards.py`) count every call by
   its name, arguments and result: a call that acts (`Effects.acts`) or is `progress` (one that
   changes the page, the terminal, the Notepad, memory or the to-do list; a function of the
@@ -56,7 +57,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   a function of the call's arguments for who or what where cheap (the wording helpers are
   `step_words`', such as `step_words.sent_email`), and `atlas_mailboxes`, the words for its step
   in a campaign from Atlas mailboxes. The API puts them on every step the user sees
-  (`step_words.step_words`, which asks `registry.declaration`); a name that is no tool says
+  (`step_words.step_words`, which asks `declarations.declaration`); a name that is no tool says
   "Working on your ask", never its name.
 
 - Quote steps show only that the card is prepared and awaits Pay and start; model guidance
@@ -173,7 +174,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   their app as a prefix: code that picks a tool's app reads its namespace
   (`registry.namespace_of`), and a check over several tools names them in a set.
 
-- Merged and split tools (ticket 09): `WriteDocument` is `document_create` and `document_edit`
+- Merged and split tools: `WriteDocument` is `document_create` and `document_edit`
   (mode edit, or a source that isn't a skill's template with no mode, edits into a new copy;
   `document_edit` stands for mode edit); `UpdateCampaign` is `campaign_plan` and
   `campaign_manage` (action create, revise, pause, resume, stop); `UpdateSkill` is `skill_save`
@@ -209,9 +210,10 @@ How a tool is registered and what it declares where it registers: the handler, i
   (`registry.needs_of`): `GetDynamicTools` marks a tool nothing the user has serves
   `not_connected`, with the accounts or Macs that do, so the model tells the user what to connect
   instead of calling it to find out; the tool stays in the pinned catalog and its handler still
-  refuses for itself. A tool that works with nothing connected (`EditProspectList`, the document
-  tools) declares none; `tests/tools/test_discovery_availability.py` fails for a tool that
-  reaches an account or a Mac and declares neither.
+  refuses for itself. A tool that works with nothing connected though its code reaches an account
+  or a Mac when there is one (`EditProspectList`, the document tools) says `needs=None`, which
+  `needs_of` reads as needing nothing; `tests/tools/test_discovery_availability.py` fails for a
+  tool whose module reaches an account or a Mac and that says none of the three.
 
 - `register(..., spends_credits=True)` marks a tool a call of which can cost money or credits (a
   paid research read through `Reach.research_call`, Atlas's own paid lookups, a Clay or Apollo
@@ -222,7 +224,7 @@ How a tool is registered and what it declares where it registers: the handler, i
 
 - `register(..., ends_run=...)`: whether a call ends the run once the round's calls are done
   (`ToolOutcome.ends_run`), with no further model call: True for every call of the tool that
-  works, or a function of the call and its result (`tool_outcome.FinishedCall`), so each tool
+  works, or a function of the call and its result (`declarations.FinishedCall`), so each tool
   says it in its own registration and `registry._ends_run` names none (SendToUser's `end_turn` or
   widget, a reaction added with `end_turn`, a Connect card made, a recording paused, a campaign
   operation left uncertain, started or waiting). Any result marked `uncertain` ends it too.

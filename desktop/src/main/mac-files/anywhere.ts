@@ -16,6 +16,7 @@ import type {
   MacFolderEntry,
 } from "../../contract/generated";
 import type { MacFileBytes, MacFileHere, MacFolder } from "../../preload/bridge";
+import { MOST_PREVIEWED } from "../../shared/mac-file-kinds";
 import { folderNames } from "../../shared/mac-folders";
 import { errorCode } from "../../shared/narrow";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
@@ -69,7 +70,7 @@ export interface AnywherePorts {
   access(folder: MacFolder): Promise<"allowed" | "needs_permission">;
 }
 
-const CHUNK_BYTES = 1024 * 1024;
+export const CHUNK_BYTES = 1024 * 1024;
 const MOST_LOOKED = 5_000;
 const LOOKED_AT_A_TIME = 256;
 const MOST_WALKED = 20_000;
@@ -144,9 +145,6 @@ export async function hereOnThisMac(
     return null;
   }
 }
-
-/** The most a Mac file card previews: past it, the user opens the file in its own app. */
-export const MOST_PREVIEWED = 25 * 1024 * 1024;
 
 /** The file at `path`, whole, for its preview in the side pane, when it is on this Mac, Atlas may
  * reach it, it is here rather than only in iCloud, and it is no more than `MOST_PREVIEWED`; null

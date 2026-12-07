@@ -1,6 +1,6 @@
-"""A profile upgrading to 202612052100_traced_calls_say_whose_and_redirected.sql knows which calls
+"""A profile upgrading to 202612071200_traced_calls_say_whose_and_redirected.sql knows which calls
 of a run still going were its own, so that run's marks count them when the engine settles it;
-running the upgrade again changes nothing, and the release before still traces calls on it."""
+running the upgrade again changes nothing, and an insert that names neither column still works."""
 
 import sqlite3
 from contextlib import closing
@@ -12,7 +12,7 @@ from atlas.store import runs, sessions
 from atlas.store.db import MIGRATIONS, migrate, open_database
 from atlas.store.usage import Usage
 
-CHANGE = "202612052100_traced_calls_say_whose_and_redirected.sql"
+CHANGE = "202612071200_traced_calls_say_whose_and_redirected.sql"
 
 
 def _run(database: sqlite3.Connection, session_id: str) -> str:
@@ -29,7 +29,7 @@ def _run(database: sqlite3.Connection, session_id: str) -> str:
     ).id
 
 
-def _traced_as_before(
+def _traced_naming_neither(
     database: sqlite3.Connection, call_id: str, run_id: str | None, key: str, value: str
 ) -> None:
     database.execute(
@@ -58,12 +58,12 @@ def test_a_going_runs_own_calls_are_its_own_after_the_upgrade_and_no_other_call_
         sessions.create_session(database, "s-1", source="chat", model="gpt-6-luna", now=1)
         going, ended = _run(database, "s-1"), _run(database, "s-1")
         runs.end(database, ended, ending="answered", detail=None, usage=Usage(), now=12)
-        _traced_as_before(database, "own", going, "prompt_cache_key", "dana:s-1")
-        _traced_as_before(database, "own-video", going, "scope", "dana:s-1")
-        _traced_as_before(database, "title", going, "prompt_cache_key", "dana:title")
-        _traced_as_before(database, "near-miss", going, "prompt_cache_key", "dana:xs-1")
-        _traced_as_before(database, "ended-own", ended, "prompt_cache_key", "dana:s-1")
-        _traced_as_before(database, "outside-any-run", None, "prompt_cache_key", "dana:s-1")
+        _traced_naming_neither(database, "own", going, "prompt_cache_key", "dana:s-1")
+        _traced_naming_neither(database, "own-video", going, "scope", "dana:s-1")
+        _traced_naming_neither(database, "title", going, "prompt_cache_key", "dana:title")
+        _traced_naming_neither(database, "near-miss", going, "prompt_cache_key", "dana:xs-1")
+        _traced_naming_neither(database, "ended-own", ended, "prompt_cache_key", "dana:s-1")
+        _traced_naming_neither(database, "outside-any-run", None, "prompt_cache_key", "dana:s-1")
         database.commit()
 
         assert migrate(database) == [CHANGE]
@@ -82,5 +82,7 @@ def test_a_going_runs_own_calls_are_its_own_after_the_upgrade_and_no_other_call_
         database.execute(written[written.index("UPDATE") :])
         assert _whose(database) == upgraded
 
-        _traced_as_before(database, "by-the-release-before", going, "prompt_cache_key", "dana:s-1")
-        assert _whose(database)["by-the-release-before"] == (0, 0)
+        _traced_naming_neither(
+            database, "naming-neither-column", going, "prompt_cache_key", "dana:s-1"
+        )
+        assert _whose(database)["naming-neither-column"] == (0, 0)

@@ -370,7 +370,7 @@ Atlas's pins, progress panel and cost quote are gone.
   calling a tool never counts, nor a Comeback's words it never sent), even while Atlas still works there; or, where the session's mark says it waits on the user, its question or
   card (`store/seen.ts`, kept on this computer, comparing the engine's own times). Only a chat whose
   mark says Atlas is stopped on the user (`needsYou`) also wears the pause bars and is named
-  "waits on you"; bold alone is something new (ESO-415). The list is read
+  "waits on you"; bold alone is something new. The list is read
   again on every message Atlas sends in the open chat (so one read before the user leaves counts as
   seen), whenever a session's mark changes, every 3 s while any mark says working (so a message
   in another chat shows within seconds), and whenever the engine names `chats` in `pages.changed`

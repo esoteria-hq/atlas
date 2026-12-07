@@ -1,5 +1,5 @@
 """Compress six made-up long sales sessions with a real model and check that each summary keeps
-its planted facts word for word (.scratch/context-and-cache/spec.md, Summary quality evaluation).
+its planted facts word for word.
 
     DEEPSEEK_API_KEY=sk-... PYTHONPATH=. uv run python evals/compression-summaries/run.py \
         [--model M]
@@ -20,6 +20,12 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
+from atlas import paths
+from atlas.harness.compression import Compressor
+from atlas.harness.model_apis import api_of
+from atlas.harness.openai_transport import OpenAITransport, client_from_config
+from atlas.store import frozen_prompts, sessions
+from atlas.store.db import connect
 from evals.runner import models, trial_switches, write_report
 
 HERE = Path(__file__).parent
@@ -37,11 +43,6 @@ def module(name: str) -> ModuleType:
 
 
 async def summary_of(case: Any, model: str, openai: AsyncOpenAI) -> str:
-    from atlas.harness.compression import Compressor
-    from atlas.harness.openai_transport import OpenAITransport
-    from atlas.store import frozen_prompts, sessions
-    from atlas.store.db import connect
-
     connection = connect()
     try:
         session_id = f"eval-{model}-{case.name}"
@@ -83,12 +84,7 @@ def run(model: str, openai: AsyncOpenAI) -> list[Json]:
 def main() -> None:
     os.environ["ATLAS_HOME"] = tempfile.mkdtemp(prefix="atlas-eval-")
     if switches := trial_switches():
-        from atlas import paths
-
         paths.config_file().write_text(switches)
-    from atlas.harness.model_apis import api_of
-    from atlas.harness.openai_transport import client_from_config
-
     for model in models(__doc__):
         openai = client_from_config(model)
         if openai is None:

@@ -2,7 +2,7 @@
 user's Mac (`coding_on_the_mac`): the job followed once launched, found by its id in this chat
 (or, in a routine's run, among the jobs its routine's runs launched), and as the model reads it."""
 
-from atlas.coding_agent_kinds import AGENT_NAMES
+from atlas.coding_agent_kinds import AGENT_NAMES, LONGEST_JOB
 from atlas.coding_job_results import Artifact, Result
 from atlas.integrations.cloud_computer_coding import ReplyMode
 from atlas.store import coding_jobs
@@ -11,7 +11,6 @@ from atlas.tools.arguments import flag, text
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-LONGEST_JOB = 24 * 60 * 60
 READ_ALLOWANCE = 600
 REPLY_MODES: tuple[ReplyMode, ...] = ("queue", "steer", "interrupt")
 SHOW_ITS_CARD = (
@@ -102,18 +101,24 @@ def shown(job: Job, result: Result | None) -> JsonObject:
 def launch_message(title: str, agent: str, where: str, result: Result | None) -> str:
     """What a launch's result says: the job started `where`, or, while the machine there already
     runs as many of its coding agent's jobs as it may, that it waits its turn and starts on its
-    own, so the model neither launches it again nor waits for it."""
+    own, so the model neither launches it again nor waits for it. What the start said up front
+    of its end (`not_pushed`, as gh signed out on the user's computer) is passed on now, while
+    the user can still fix it."""
     if result is not None and result.state == "waiting":
-        return (
+        said = (
             f"Launched the coding job “{title}” with {agent} {where}. It waits its turn: that"
             f" computer already runs as many of {agent}'s jobs as it may, and this one starts on"
             " its own when one of them ends. Don't launch it again or wait for it: you're woken"
             " with its result when it ends."
         )
-    return (
-        f"Started the coding job “{title}” with {agent} {where}. It works on its own: you're woken"
-        " with its result when it ends, so don't poll it with get."
-    )
+    else:
+        said = (
+            f"Started the coding job “{title}” with {agent} {where}. It works on its own: you're"
+            " woken with its result when it ends, so don't poll it with get."
+        )
+    if result is not None and result.not_pushed:
+        said += f" {result.not_pushed} Pass this on to the user in the same message."
+    return said
 
 
 def artifact(each: Artifact) -> JsonObject:

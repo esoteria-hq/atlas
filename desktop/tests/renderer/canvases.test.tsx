@@ -85,6 +85,35 @@ it("follows a Canvas a routine rewrites while it is open", async () => {
   }
 });
 
+it("a Canvas that can't be read waits for Try again rather than a timer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  focusManager.setFocused(true);
+  try {
+    const engine = engineWithACanvas();
+    const canvas = engine.handlers["canvas.get"];
+    engine.handlers["canvas.get"] = (_params, { refuse }) =>
+      refuse({ code: -32603, message: "Temporary read failure." });
+    const { user } = await openMainWindow({ engine });
+    await searchTo(user, "What Atlas did");
+    await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
+    const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
+    const failed = await within(file).findByRole("alert");
+    await waitFor(() => expect(failed).toHaveTextContent("Atlas couldn't read this Canvas."));
+    const asked = () => engine.calls.filter((method) => method === "canvas.get").length;
+    const before = asked();
+
+    await act(() => vi.advanceTimersByTimeAsync(FOLLOW_MS * 2 + 100));
+    expect(asked()).toBe(before);
+
+    engine.handlers["canvas.get"] = canvas;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    expect(await within(file).findByTitle("Q4 pipeline")).toBeInTheDocument();
+  } finally {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
+});
+
 const CANVAS_IN_ACME: ArtifactView = {
   id: "canvas-v1",
   task_id: "task-acme",
@@ -411,8 +440,9 @@ it("shows a Canvas's outline until its frame has drawn", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("hears nothing from a frame that isn't the Canvas's", async () => {
-  const { engine } = await canvasBesideAcme();
+it("hears nothing from a frame that isn't the Canvas's, even right after a click in the Canvas", async () => {
+  const { engine, clickInFrame } = await canvasBesideAcme();
+  await clickInFrame();
 
   act(() => {
     window.dispatchEvent(

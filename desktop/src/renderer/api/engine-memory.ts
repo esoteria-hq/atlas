@@ -32,7 +32,7 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const isoOrNull = (seconds: number | null) => (seconds === null ? null : iso(seconds));
 const markerOf = (marker: WireMarker): MemoryMarker => ({
   id: marker.id,
-  topic: (marker.topics?.length ? marker.topics : [marker.topic]).join(", "),
+  topic: marker.topics.join(", "),
   at: iso(marker.at),
 });
 const lineOf = (line: WireLine): MemoryLine => ({

@@ -1,4 +1,5 @@
-"""The engine starts and stops from its one declaration (`api.own_work.concerns`)."""
+"""The engine starts and stops from its one declaration (`api.own_work.concerns`)
+(docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
 
 from pathlib import Path
 

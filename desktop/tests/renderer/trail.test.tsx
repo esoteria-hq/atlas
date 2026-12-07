@@ -203,7 +203,7 @@ describe("What Atlas did", () => {
     expect(row).toHaveAccessibleDescription(/Grow \$40,000/);
   });
 
-  it("a researched row with no figure ends in its time alone: no Answer on a row (N2), and no line under its title", async () => {
+  it("a researched row with no figure ends in its time alone: no Answer on a row, and no line under its title", async () => {
     const trail = new FakeTrail(
       [
         {
@@ -268,6 +268,27 @@ describe("What Atlas did", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("article")).toBeNull();
     expect(row).toHaveFocus();
+  });
+
+  it("groups and times each row on the user's own clock, not this computer's", async () => {
+    // 9:30 am UTC is 10:30 pm in Auckland: yesterday's evening in UTC is still today there.
+    const { user } = await openTrail(new FakeTrail(RECORDS, NOW), {
+      timeZone: async () => ({ name: "Pacific/Auckland", from: null }),
+    });
+    const row = await screen.findByRole("button", { name: /^Sent Elena the Q1 seat numbers/ });
+    await waitFor(() => expect(row).toHaveTextContent("8:30 pm"));
+    expect(
+      within(list())
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(["Today"]);
+    expect(
+      screen.getByRole("button", { name: /^Sent your team the week's numbers/ }),
+    ).toHaveTextContent("1:30 am");
+    await user.click(row);
+    expect(
+      screen.getByRole("article", { name: "Sent Elena the Q1 seat numbers" }),
+    ).toHaveTextContent("Fri Oct 9, 8:30 pm");
   });
 
   it("with nothing done in your name this month, the line says what today held", async () => {
@@ -428,7 +449,7 @@ describe("What Atlas did", () => {
     ).toBeInTheDocument();
   });
 
-  it("the sidebar's What Atlas did opens the page itself, with no side panel (issue 76)", async () => {
+  it("the sidebar's What Atlas did opens the page itself, with no side panel", async () => {
     const documents = new FakeDocuments([], NOW);
     const { user } = await openMainWindow({
       sources: { ...documents.sources, ...new FakeTrail(RECORDS, NOW).sources },

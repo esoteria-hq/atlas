@@ -143,7 +143,7 @@ describe("a Result opened on Home", () => {
     },
   );
 
-  it("quotes the rule once, in the head line, marked as content (R174)", async () => {
+  it("quotes the rule once, in the head line, marked as content", async () => {
     const engine = new FakeEngine();
     engine.autoReview.seed(RULE, "allow_automatically");
     engine.trail.records = [priya()];

@@ -216,6 +216,24 @@ def test_a_repeat_kept_twice_by_one_run_is_one_and_two_runs_are_two(
     assert _detail() == "Atlas didn't send it again later (2 times)."
 
 
+def test_a_repeat_counts_only_on_the_send_it_repeated(database: sqlite3.Connection) -> None:
+    sam = "+15557654321"
+    first = _sent(database, "imessage.send", TEXT)
+    other = _sent(
+        database,
+        "imessage.send",
+        {**TEXT, "chat_id": "43", "to": sam, "conversation": "Sam Ortiz", "people": [sam]},
+    )
+    context = _context(database, at=NOW)
+    asyncio.run(
+        carry_out(_decide(_proposed(context, "imessage.send", TEXT), context), PROPOSED, context)
+    )
+
+    details = {entry.id: entry.detail for entry in trail_cards.decided_cards(database)}
+    assert details[f"card:{first.id}"] == "Atlas didn't send it again later."
+    assert details[f"card:{other.id}"] is None
+
+
 @pytest.mark.parametrize(
     ("status", "told"),
     [

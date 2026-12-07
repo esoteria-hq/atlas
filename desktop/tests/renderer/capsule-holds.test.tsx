@@ -11,7 +11,7 @@ const css = readFileSync(
   "utf8",
 ).replace(/\/\*[\s\S]*?\*\//g, "");
 
-describe("the window while the capsule holds the words (P-R199 c)", () => {
+describe("the window while the capsule holds the words", () => {
   it("marks the page's root while main says the capsule holds them, and clears it after", () => {
     let tell: (on: boolean) => void = () => undefined;
     const stop = followCapsuleHolds({

@@ -37,6 +37,8 @@ export const PRICING_DRAFT: ApprovalCard = {
   proposed_at: 1800000005,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 /** An event card whose work waits on the pricing email it prepared, as the engine lists it. */

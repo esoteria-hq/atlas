@@ -23,12 +23,13 @@ import { anywherePorts, localApps } from "./local-apps";
 import { localConnectors } from "./local-connectors";
 import { type LineSocket, openDeviceLine, type SocketEvents } from "./line";
 import { watchOnline } from "./online";
-import { macShell, shellOf, stopTree } from "../mac-commands/shell";
-import { hasSandboxExec } from "../mac-commands/run";
-import { jobBoxProfile } from "../coding-jobs/box";
-import { CODING_JOBS_FOLDER, macCodingJobs } from "../coding-jobs/jobs";
+import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
+import { macJobBox } from "../coding-jobs/box";
+import { linuxJobBox } from "../coding-jobs/linux-box";
+import { CODING_JOBS_FOLDER, localCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
-import { installedOpenCode } from "../coding-jobs/opencode-install";
+import { savedFiles } from "../coding-jobs/saved-files";
+import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
 import {
   computerName,
   helloOf,
@@ -97,43 +98,44 @@ export async function startDeviceLine({
     [app.getPath("userData"), atlasHome(), join(home, CODING_JOBS_FOLDER)],
     accountHome,
   );
-  // Each coding job works in an Atlas folder of its own
-  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+  // Coding jobs, on a Mac and on Linux: each one long-running job in an Atlas folder of its own
+  // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
+  // side copy of it.
   const openCodeFolder = join(app.getPath("userData"), "coding-agent");
+  // What a job's box hides and binds back on either system, where each really is.
+  const jobBoxPlaces = {
+    home,
+    accountHome,
+    atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
+    programs: [realOrAsIs(openCodeFolder)],
+  };
   const codingJobs =
-    process.platform === "darwin"
-      ? macCodingJobs({
+    process.platform === "darwin" || process.platform === "linux"
+      ? localCodingJobs({
           home,
           shell: shellOf(process.platform),
-          boxShell: (command) => ({ program: "/bin/zsh", args: ["-f", "-c", command] }),
+          boxShell: boxShellOf(process.platform),
           env: process.env,
           openCode: () =>
             installedOpenCode({
               folder: openCodeFolder,
-              arch: process.arch,
-              fetch: async (url) => new Uint8Array(await (await net.fetch(url)).arrayBuffer()),
+              machine: thisMachine(),
+              fetch: (url) => net.fetch(url),
               untar,
             }),
-          box: (folder, agent, temp, project) =>
-            hasSandboxExec()
-              ? {
-                  program: "/usr/bin/sandbox-exec",
-                  args: [
-                    "-p",
-                    jobBoxProfile({
-                      folder: realpathSync(folder),
-                      home,
-                      accountHome,
-                      atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
-                      programs: [realOrAsIs(openCodeFolder)],
-                      temp: realpathSync(tmpdir()),
-                      ownTemp: temp,
-                      agent,
-                      project,
-                    }),
+          box:
+            process.platform === "linux"
+              ? linuxJobBox({
+                  ...jobBoxPlaces,
+                  // Linux's box binds back no folder that is or holds every job's folder.
+                  atlasFolders: [
+                    ...jobBoxPlaces.atlasFolders,
+                    realOrAsIs(join(home, CODING_JOBS_FOLDER)),
                   ],
-                }
-              : null,
+                  filter: join(app.getPath("userData"), "coding-job-filter"),
+                  arch: process.arch,
+                })
+              : macJobBox({ ...jobBoxPlaces, temp: realpathSync(tmpdir()) }),
           skills: codingSkillsFolder({
             packaged: app.isPackaged,
             resources: process.resourcesPath,
@@ -150,18 +152,25 @@ export async function startDeviceLine({
   clearAway();
   const clearing = codingJobs ? setInterval(clearAway, CLEAR_AWAY_EVERY_MS) : undefined;
   const projects =
-    process.platform === "darwin"
+    process.platform === "darwin" || process.platform === "linux"
       ? projectFolders({
           home,
+          platform: process.platform,
           offLimits: offLimitsToJobs,
-          access: (folder) => folderAccess({ home, folder, mayOpen: foldersOpen }),
+          // Linux keeps none of the home folder's folders from Atlas, as macOS does.
+          access: (folder) =>
+            process.platform === "darwin"
+              ? folderAccess({ home, folder, mayOpen: foldersOpen })
+              : Promise.resolve("allowed"),
           now: () => Date.now(),
         })
       : undefined;
+  const jobsSaved = process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined;
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,
     ...projects,
+    ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
   });
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
@@ -176,6 +185,7 @@ export async function startDeviceLine({
     home,
     anywhere,
     helper,
+    jobsSaved,
   );
   const route = startMacRoute({
     read: () => device.macRoute,

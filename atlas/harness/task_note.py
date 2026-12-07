@@ -62,6 +62,7 @@ def task_note(
             database,
             task,
             {message.tool_call_id for message in history if message.tool_call_id},
+            now=as_of,
             tool_names=capability_names(tools, context.tool_catalog) if context else (),
             context=context,
             evidence=evidence,

@@ -468,7 +468,7 @@ function WaitingKeys({
   onSaveDraft: () => void;
 }) {
   const myself = useSendItMyself(card.id, () => decide("do_it_myself"));
-  const locked = useWaitsOn(card) !== null;
+  const reconnectLocksKeys = useWaitsOn(card) !== null;
   if (card.kind === "auto_review.action" && card.auto_review)
     return (
       <AutoReviewKeys
@@ -489,7 +489,7 @@ function WaitingKeys({
       canChange={(!!face?.editor || !!inPlace) && !card.review_problem}
       shortens={voice.shortens}
       menu={
-        hasApprovalMenu(card) && !locked ? (
+        hasApprovalMenu(card) && !reconnectLocksKeys ? (
           <NeedsApprovalMenu
             card={card}
             deciding={deciding}

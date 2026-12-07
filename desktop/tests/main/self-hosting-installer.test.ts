@@ -1,37 +1,59 @@
-// Setting Atlas up on this computer runs the app's copy of scripts/install.sh and follows its step
-// lines.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+// Setting Atlas up on this computer runs the app's copy of scripts/install.sh with `--no-app
+// --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
+// done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
+// the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
 import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
 
-function standIn({ lines, code, hold = "" }: { lines: string[]; code: number; hold?: string }) {
+const ON_A_PC = process.platform === "win32";
+
+/** A stand-in for this computer's installer (install.sh, or install.ps1 on a PC): it notes its
+ * arguments and environment, prints `lines` (each after a beat, as the real one's steps take time),
+ * waits `hold` seconds, then exits with `code`. */
+function standIn({ lines, code, hold = 0 }: { lines: string[]; code: number; hold?: number }) {
   const folder = mkdtempSync(join(tmpdir(), "atlas-installer-"));
   const said = join(folder, "said");
-  const script = join(folder, "install.sh");
   const printed = join(folder, "lines");
   writeFileSync(printed, lines.map((line) => `${line}\n`).join(""));
+  const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
   writeFileSync(
     script,
-    [
-      `printf '%s\\n' "$*" > '${said}'`,
-      `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
-      `printf 'ATLAS_INSTALL_PARTS=%s\\n' "\${ATLAS_INSTALL_PARTS-unset}" >> '${said}'`,
-      `while IFS= read -r line; do printf '%s\\n' "$line"; sleep 0.02; done < '${printed}'`,
-      hold,
-      `exit ${code}`,
-    ].join("\n"),
+    (ON_A_PC
+      ? [
+          `[IO.File]::WriteAllText('${said}', (@("$args", "PATH=$env:PATH", "ATLAS_HOME=$env:ATLAS_HOME", "ATLAS_INSTALL_PARTS=$(if (Test-Path env:ATLAS_INSTALL_PARTS) { $env:ATLAS_INSTALL_PARTS } else { 'unset' })") -join "\`n") + "\`n")`,
+          `foreach ($line in [IO.File]::ReadAllLines('${printed}')) { [Console]::Out.WriteLine($line); Start-Sleep -Milliseconds 20 }`,
+          `Start-Sleep -Milliseconds ${hold * 1000}`,
+          `exit ${code}`,
+        ]
+      : [
+          `printf '%s\\n' "$*" > '${said}'`,
+          `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
+          `printf 'ATLAS_INSTALL_PARTS=%s\\n' "\${ATLAS_INSTALL_PARTS-unset}" >> '${said}'`,
+          `while IFS= read -r line; do printf '%s\\n' "$line"; sleep 0.02; done < '${printed}'`,
+          `sleep ${hold}`,
+          `exit ${code}`,
+        ]
+    ).join("\n"),
   );
   return { script, said: () => readFileSync(said, "utf8").split("\n") };
 }
 
-const environment = async () => ({
-  PATH: "/home/ada/.local/bin:/usr/bin:/bin",
-  HOME: tmpdir(),
-  ATLAS_HOME: "/home/ada/.atlas",
-});
+/** What the app gives the installer: on a PC its own whole environment, which Windows PowerShell
+ * needs to start; on a Mac or Linux the login shell's, with a full PATH. */
+const GIVEN: Record<string, string | undefined> = ON_A_PC
+  ? { ...process.env, ATLAS_HOME: "C:\\Users\\ada\\.atlas" }
+  : { PATH: "/home/ada/.local/bin:/usr/bin:/bin", HOME: tmpdir(), ATLAS_HOME: "/home/ada/.atlas" };
+const environment = async () => GIVEN;
+const PATH_GIVEN = Object.entries(GIVEN).find(([name]) => name.toUpperCase() === "PATH")?.[1];
+
+/** The app's flags in this computer's installer's spelling (`installerCommand`). */
+const FLAGS = ON_A_PC ? "-NoApp -Machine" : "--no-app --machine";
+const FROM = ON_A_PC ? "-From" : "--from";
+const REF = ON_A_PC ? "-Ref" : "--ref";
 
 const MACHINE_LINES = [
   "step\tuv\tGetting uv 0.11.2",
@@ -67,9 +89,9 @@ describe("setting Atlas up on this computer", () => {
       { phase: "done" },
     ]);
     const [args, path, home] = fake.said();
-    expect(args).toBe("--no-app --machine");
-    expect(path).toBe("PATH=/home/ada/.local/bin:/usr/bin:/bin");
-    expect(home).toBe("ATLAS_HOME=/home/ada/.atlas");
+    expect(args).toBe(FLAGS);
+    expect(path).toBe(`PATH=${PATH_GIVEN}`);
+    expect(home).toBe(`ATLAS_HOME=${GIVEN["ATLAS_HOME"]}`);
   });
 
   it("passes where the code comes from when a developer's run names it", async () => {
@@ -83,10 +105,10 @@ describe("setting Atlas up on this computer", () => {
 
     await setUp.run();
 
-    expect(fake.said()[0]).toBe("--no-app --machine --from /Users/ada/code/atlas");
+    expect(fake.said()[0]).toBe(`${FLAGS} ${FROM} /Users/ada/code/atlas`);
   });
 
-  it("leaves out where install.ps1's own steps come from, so the app always runs the steps it carries", async () => {
+  it("leaves out where the installer's own steps come from, so the app always runs the steps it carries", async () => {
     const fake = standIn({ lines: [], code: 0 });
     const setUp = installer({
       script: () => fake.script,
@@ -113,7 +135,7 @@ describe("setting Atlas up on this computer", () => {
 
     await setUp.run();
 
-    expect(fake.said()[0]).toBe("--no-app --machine --ref refs/tags/desktop-v0.1.10");
+    expect(fake.said()[0]).toBe(`${FLAGS} ${REF} refs/tags/desktop-v0.1.10`);
   });
 
   it.each([
@@ -199,7 +221,7 @@ describe("setting Atlas up on this computer", () => {
   });
 
   it("a second ask while it runs joins the same run, and the app is busy meanwhile", async () => {
-    const fake = standIn({ lines: ["step\tuv\tGetting uv"], code: 0, hold: "sleep 0.3" });
+    const fake = standIn({ lines: ["step\tuv\tGetting uv"], code: 0, hold: 0.3 });
     const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
 
     const first = setUp.run();
@@ -210,8 +232,8 @@ describe("setting Atlas up on this computer", () => {
     expect(setUp.busy()).toBe(false);
   });
 
-  it("quitting stops it, and it ends failed with no code", async () => {
-    const fake = standIn({ lines: ["step\tpackages\tInstalling"], code: 0, hold: "sleep 30" });
+  it("Atlas stopping it (a quit, an update's overdue stop) ends it failed with no code", async () => {
+    const fake = standIn({ lines: ["step\tpackages\tInstalling"], code: 0, hold: 30 });
     const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
     const running = setUp.run();
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -219,6 +241,34 @@ describe("setting Atlas up on this computer", () => {
     setUp.stopAll();
 
     expect(await running).toEqual({ phase: "failed", code: null });
+  });
+
+  // The installer has exited 0 when the stop comes, while a program it started still holds its
+  // output, so the run hasn't ended for the app yet.
+  it("a run that finished as Atlas stopped it ends done", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "atlas-installer-"));
+    const finished = join(folder, "finished");
+    const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
+    writeFileSync(
+      script,
+      ON_A_PC
+        ? [
+            "$holder = New-Object Diagnostics.ProcessStartInfo 'ping.exe', '-n 3 127.0.0.1'",
+            "$holder.UseShellExecute = $false",
+            "[Diagnostics.Process]::Start($holder) | Out-Null",
+            `Set-Content '${finished}' x`,
+            "exit 0",
+          ].join("\n")
+        : `sleep 2 &\nprintf x > '${finished}'\nexit 0\n`,
+    );
+    const setUp = installer({ script: () => script, environment, log: () => undefined });
+    const running = setUp.run();
+    while (!existsSync(finished)) await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    setUp.stopAll();
+
+    expect(await running).toEqual({ phase: "done" });
   });
 
   it.skipIf(process.platform === "win32")(
@@ -322,5 +372,58 @@ describe("the installer the app carries", () => {
     expect(installerPath({ ...app, platform: "darwin", packaged: false })).toBe(
       join("/code/atlas/scripts", "install.sh"),
     );
+  });
+});
+
+describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's resources", () => {
+  const packaging = join(import.meta.dirname, "../../../scripts/package-desktop.mjs");
+  const scripts = dirname(packaging);
+  /** A packaged app's resources holding each installer file scripts/package-desktop.mjs gives
+   * `builder`'s release, or only install.sh. */
+  function resources(builder: "MAC" | "LINUX", only?: "install.sh") {
+    const listed = new RegExp(`builder: Platform\\.${builder}, installer: (\\[[^\\]]*\\])`).exec(
+      readFileSync(packaging, "utf8"),
+    );
+    const names: string[] = only ? [only] : JSON.parse(listed?.[1] ?? "[]");
+    const folder = mkdtempSync(join(tmpdir(), "atlas-resources-"));
+    for (const name of names) cpSync(join(scripts, name), join(folder, name), { recursive: true });
+    return folder;
+  }
+
+  /** Runs the app's copy where `uname` names no system it installs on, so it stops at its first
+   * check, before it changes anything; what it said. */
+  async function runOn(folder: string, platform: "darwin" | "linux") {
+    const bin = mkdtempSync(join(tmpdir(), "atlas-uname-"));
+    writeFileSync(join(bin, "uname"), "#!/bin/sh\necho Plan9\n", { mode: 0o755 });
+    const said: string[] = [];
+    const setUp = installer({
+      script: () =>
+        installerPath({ platform, packaged: true, resources: folder, appPath: "/nowhere" }),
+      environment: async () => ({ ...GIVEN, PATH: `${bin}:/usr/bin:/bin` }),
+      log: (line) => said.push(line),
+      platform,
+    });
+    return { ended: await setUp.run(), said: said.join("\n") };
+  }
+
+  for (const [builder, platform] of [
+    ["MAC", "darwin"],
+    ["LINUX", "linux"],
+  ] as const) {
+    it(`a ${platform} release's copy runs with the steps it carries beside it`, async () => {
+      const { ended, said } = await runOn(resources(builder), platform);
+
+      expect(ended).toEqual({ phase: "failed", code: 4 });
+      expect(said).toContain("Atlas installs on a Mac or on Linux; this is Plan9.");
+    });
+  }
+
+  it("a copy with no steps beside it says so and ends 6", async () => {
+    const folder = resources("MAC", "install.sh");
+
+    const { ended, said } = await runOn(folder, "darwin");
+
+    expect(ended).toEqual({ phase: "failed", code: 6 });
+    expect(said).toContain(`couldn't read its own steps from ${folder}/install-unix (common.sh)`);
   });
 });

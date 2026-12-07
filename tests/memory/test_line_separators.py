@@ -4,7 +4,7 @@ the record stays one record, and Forget still finds it; a memory line can't hold
 from atlas import paths
 from atlas.memory import archive, daily, layout, log
 from atlas.memory.layout import Line
-from tests.memory.test_review_regressions import SAID
+from tests.memory.test_review_regressions import NOW, SAID
 
 PRICING = "Our pricing: Pro is $99 a seat Team is $49\x85billed yearly"
 
@@ -33,7 +33,7 @@ def test_a_set_status_keeps_a_learning_holding_a_line_separator_whole() -> None:
 
 
 def test_a_memory_log_record_holding_a_line_separator_reads_back_and_is_forgotten() -> None:
-    log.append("memory", [("add", PRICING, None)], session_id=None)
+    log.append("memory", [("add", PRICING, None)], session_id=None, at=NOW)
 
     assert [change.text for change in log.read() or []] == [PRICING]
 

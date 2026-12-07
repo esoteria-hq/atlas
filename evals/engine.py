@@ -10,15 +10,19 @@ import os
 import tempfile
 import time
 from collections.abc import Callable, Generator, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from typing import Any
 
 from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
-from atlas.integrations.providers import Provider
-from evals.runner import trial_switches
+from atlas import config, paths
+from atlas.api.app import create_app
+from atlas.integrations.providers import Provider, Providers
+from atlas.memory import your_voice
+from atlas.store.db import connect
+from evals.runner import trial_switches, vault_key
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
@@ -70,10 +74,6 @@ class Press:
 def recorded_steps(session_id: str) -> list[Json]:
     """A session's steps, oldest first, from the run's record: chats and Compose don't send them
     (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
-    from contextlib import closing
-
-    from atlas.store.db import connect
-
     with closing(connect()) as database:
         rows = database.execute(
             "SELECT s.call_id, s.name, s.arguments, s.status, s.output FROM task_steps s"
@@ -103,6 +103,12 @@ def _failed(output: object) -> bool:
     except json.JSONDecodeError:
         return False
     return isinstance(answer, dict) and "error" in answer
+
+
+def routines_off(rpc: Rpc) -> None:
+    for routine in rpc.call("routine.list")["routines"]:
+        if routine["enabled"]:
+            rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
 
 
 @dataclass(frozen=True)
@@ -144,13 +150,9 @@ def engine(
     `openai` stands in for the real OpenAI; left out, every call is billed. `voice` is the user's
     voice as already learned; without it, connecting the mailbox learns one from their mail.
     """
-    from atlas import config, paths
-    from atlas.api.app import create_app
-    from atlas.integrations.providers import Providers
-    from atlas.memory import your_voice
-
     with tempfile.TemporaryDirectory() as home:
         os.environ["ATLAS_HOME"] = home
+        os.environ["ATLAS_VAULT_KEY"] = vault_key()
         if switches := trial_switches() + "".join(app.config for app in apps):
             paths.config_file().write_text(switches)
         if voice:

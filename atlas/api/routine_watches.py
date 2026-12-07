@@ -311,7 +311,9 @@ async def _web_snapshot(reading: Reading, watch: Watch) -> str:
     if monitors is None:
         raise ValueError("Set up web watching before this routine can check the web.")
     source = WebWatch.model_validate(watch)
-    return _sized(await web_watch.snapshot(reading.database, reading.task, monitors, source))
+    return _sized(
+        await web_watch.snapshot(reading.database, reading.task, monitors, source, reading.clock)
+    )
 
 
 def _web_ready(connection: Connection, watch: Watch) -> None:

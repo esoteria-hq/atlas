@@ -58,6 +58,7 @@ _LEVELS: dict[Effort, str] = {
     "xhigh": "high",
     "max": "high",
 }
+# Gemini signs a reply's first function call (else its words) and needs that signature back.
 SIGNATURE = "thought_signature"
 # What Google takes in place of a signature on a call it didn't make.
 _UNSIGNED = "skip_thought_signature_validator"
@@ -260,7 +261,9 @@ class GenerateContentTransport:
         ):
             raise InputTooLarge(_TOO_LONG_FOR_USER)
         limits = Limits.of(config.execution_policy(), quiet_thinking=True)
-        reservation = allowances.reserve(0.0, profile=self._database)
+        reservation = allowances.reserve(
+            0.0, profile=allowances.of_profile(self._database, self._clock)
+        )
         started = time.time()  # noqa: TID251 - a Trace's times are the real clock's
         traced = traces.begin(
             self._database,
@@ -370,15 +373,8 @@ class GenerateContentTransport:
 
     def _limited(self, said: JsonObject) -> ModelError:
         details = _details(said)
-        violations = [
-            violation
-            for detail in details
-            if detail.get("@type") == f"{_RPC}QuotaFailure"
-            for violation in cast(list[JsonObject], detail.get("violations") or [])
-        ]
-        if violations and all(str(v.get("quotaValue") or "0") == "0" for v in violations):
-            # Google answers a model its free tier doesn't include with every quota at once, none
-            # with a value.
+        violations = _violations(said)
+        if _no_allowance(violations):
             return ModelNotSetUp(
                 f"{self._name}'s free tier doesn't include {self.model}. Choose another"
                 f" {self._name} model in Settings › Model, or turn on billing for your key in"
@@ -411,6 +407,27 @@ class GenerateContentTransport:
             retryable=True,
             retry_after=next((_seconds(delay) for delay in delays if _seconds(delay)), None),
         )
+
+
+def _violations(said: JsonObject) -> list[JsonObject]:
+    return [
+        violation
+        for detail in _details(said)
+        if detail.get("@type") == f"{_RPC}QuotaFailure"
+        for violation in cast(list[JsonObject], detail.get("violations") or [])
+    ]
+
+
+def _no_allowance(violations: list[JsonObject]) -> bool:
+    # Google answers a model its free tier doesn't include with every quota at once, none with a
+    # value ("limit: 0"): no wait renews it, so the user must choose.
+    return bool(violations) and all(str(v.get("quotaValue") or "0") == "0" for v in violations)
+
+
+def free_tier_excludes(status: int, content: bytes) -> bool:
+    """Whether Google's answer, `content` with `status`, says the key's free tier doesn't
+    include the model at all, rather than that its allowance for now is used up."""
+    return status == 429 and _no_allowance(_violations(_said(content)))
 
 
 def refuses_key(status: int, content: bytes) -> bool:

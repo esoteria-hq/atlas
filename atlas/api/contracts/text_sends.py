@@ -12,12 +12,15 @@ class AllowedRecipient(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Their phone number or email, as their one-to-one sends to them.
-    handle: str = Field(min_length=1)
-    # Their name, as the text card named the conversation.
-    name: str
-    # When the text whose Always allow added them went, in seconds since the epoch.
-    allowed_at: float
+    handle: str = Field(
+        min_length=1, description="Their phone number or email, as their one-to-one sends to them."
+    )
+    name: str = Field(description="Their name, as the text card named the conversation.")
+    allowed_at: float = Field(
+        description=(
+            "When the text whose Always allow added them went, in seconds since the epoch."
+        )
+    )
 
 
 class TextSends(BaseModel):

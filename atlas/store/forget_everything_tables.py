@@ -24,8 +24,7 @@ _ROUTINES = Kept(
 _MEETINGS = Kept("meetings, their recordings and write-ups, and briefs: the user's own")
 _FILES = Kept("the user's files, documents and pages, which they delete themselves")
 _CAMPAIGNS = Kept(
-    "the user's campaigns, what they sent and the replies, which they stop themselves "
-    "(.scratch/forget-everything/spec.md, Decisions for the user)"
+    "the user's campaigns, what they sent and the replies, which they stop themselves"
 )
 _LISTS = Kept("the user's prospect and company lists, which they delete themselves")
 _SETTINGS = Kept("the user's settings and rules, which they change themselves")
@@ -36,8 +35,7 @@ _MONEY = Kept(
     "(docs/adr/2026-10-31-forget-everything-takes-atlass-wake-ups.md)"
 )
 _WHAT_ATLAS_DID = Kept(
-    "receipts of what Atlas changed in the user's apps, on What Atlas did, so none is replayed "
-    "(.scratch/forget-everything/spec.md, Decisions for the user)"
+    "receipts of what Atlas changed in the user's apps, on What Atlas did, so none is replayed"
 )
 _FIRST_DISCOVERY = Kept(
     "how far first discovery got, so it doesn't read the same mail again "
@@ -47,6 +45,9 @@ _IDS = NoWords("ids, times, counts, cursors and states")
 _SESSION = GoesWith("sessions")
 
 TABLES: dict[str, Fate] = {
+    # The user's sessions and Atlas's own runs' sessions go; what hangs from them goes with them.
+    # A session kept keeps its work area, who chose it and its starter (`area`, `area_from`,
+    # `starter`): names, not words.
     "sessions": Thinned(
         THE_SESSIONS,
         keeps="a brief's, a routine run's and other work's that stays, its prompt built again",
@@ -55,6 +56,7 @@ TABLES: dict[str, Fate] = {
         THE_SESSIONS, keeps="a kept session's files: a session's Delete takes its own"
     ),
     "message_file_transcripts": GoesWith("message_files"),
+    # An FTS5 table's shadow tables follow it, so none of them is listed.
     "chat_messages_fts": GoesWith("messages"),
     "messages_fts": GoesWith("messages"),
     "status_cards": GoesWith("execution_cards"),
@@ -66,6 +68,7 @@ TABLES: dict[str, Fate] = {
     "memory_upkeep_glances": NoWords("how far the memory upkeep read the Glances, a `seq`"),
     "rolodex_glances_read": NoWords("how far the Rolodex reading read the Glances, a `seq`"),
     "expired_sessions": NoWords("an expired session's id and what started it"),
+    "tried_models": NoWords("which providers' models ran Save's try, by the provider's name"),
     "expired_routine_runs": Kept(
         "how an expired routine run of Atlas's own work ended, which What Atlas did reads, as "
         "routines and their history are kept"
@@ -76,6 +79,7 @@ TABLES: dict[str, Fate] = {
         "allowed_recipient_choices",
         "approval_attention",
         "approval_decisions",
+        # A card's own work area (`area`) is a name, not words: it goes with the card.
         "approvals",
         "auto_review_blocks",
         "background_commands",
@@ -475,10 +479,7 @@ TABLES: dict[str, Fate] = {
         "what a kept session resends; Agent.rebuild_prompts builds each again from what is left, "
         "and drops one no session resends"
     ),
-    "task_folders": Kept(
-        "the cloud computer's home folders, named once "
-        "(.scratch/forget-everything/spec.md, Decisions for the user)"
-    ),
+    "task_folders": Kept("the cloud computer's home folders, named once"),
     **_all(
         _IDS,
         "admin_links",
@@ -538,6 +539,9 @@ TABLES: dict[str, Fate] = {
     "coding_job_tokens": NoWords("a coding job's token digests, its job and task ids and times"),
     "owed_mac_coding_stops": NoWords(
         "a Stop owed to a coding job on the user's Mac: ids and a time"
+    ),
+    "mac_pull_request_reads": NoWords(
+        "when a Mac coding job's pull request was read: its address, times and state"
     ),
     "rejected_notices": NoWords("a refused notice's provider, route and reason, never its content"),
 }

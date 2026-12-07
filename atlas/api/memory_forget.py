@@ -33,7 +33,7 @@ from atlas.store import (
     suggestion_events,
 )
 from atlas.store.rolodex_forgotten import Marker, whole_words
-from atlas.store.rolodex_pages import Refused
+from atlas.store.rolodex_pages import Refused, edit_day
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -54,11 +54,17 @@ async def forget(connection: RpcConnection, params: MemoryForgetParams) -> Memor
     forgetting = forgetting.with_topics(marker.topics)
     patterns = [topic.line_pattern() for topic in forgetting.topics]
     try:
-        memory_forget.purge(forgetting)
+        memory_forget.purge(forgetting, now=now)
     except (OSError, RuntimeError) as error:
         logger.warning("Forget: a memory store couldn't be rewritten: %s", error)
     try:
-        rolodex_forget.forget(lines=forgetting.wordings, pages=[], why=_WHY, patterns=patterns)
+        rolodex_forget.forget(
+            lines=forgetting.wordings,
+            pages=[],
+            why=_WHY,
+            today=edit_day(now),
+            patterns=patterns,
+        )
     except (Refused, OSError) as error:
         logger.warning("Forget: the Rolodex couldn't be rewritten: %s", error)
     rolodex_notes.forget_holding(database, forgetting.holds)

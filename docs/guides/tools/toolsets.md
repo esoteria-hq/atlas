@@ -32,7 +32,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   SetStatus, UpdateMemory, RecallMemory, UpdateRoutine, Shell, Read, Skill, Screenshot, Task,
   SearchRolodex, ReadRolodexFile, UpdateRolodex, UpdateOpenItems, SearchEmailThreads,
   ReadEmailThread, ListCalendarEvents, DraftExternalMessage, WebSearch, WebFetch;
-  `.scratch/atlas-harness-v2/spec.md`, Tools; and `discovery.NEWS_TOOLS`, whose stories show as
+  and `discovery.NEWS_TOOLS`, whose stories show as
   headline cards only when the chat calls them itself: SearchHackerNews and ListHackerNewsStories
   while Hacker News is switched on, SearchReddit and ListSubredditPosts while Reddit is connected
   when the chat is pinned (`registry.unserved_sent`; else they stay in the catalog), and ReadFeed; docs/adr/2026-11-07-a-chat-sends-its-news-tools.md); its prompt's `<dynamic_tool_catalog>` names the rest, with a line
@@ -54,7 +54,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   proactive run's `UpdateOpenItems`, `UpdateRoutineProgress`, `PublishResultCard`; a
   round's `UpdateOpenItems`, `UpdateStandingChecks`, `WriteRoundNote` and `StartWakeUp`; a card discussion's `AskUserQuestion`, `UpdateOpenItems`, `PublishResultCard` (a brief's card's discussion adds
   `UpdateBriefNotes`, `UpdateSkill`); a brief's `SetBriefCategory`; a Rolodex reading's whole toolset
-  (`.scratch/instructions-rewrite/design/part1.json`, `tools.pinned`). Everything
+  (`tools.pinned`). Everything
   else in the toolset stays discoverable behind `GetDynamicTools` and `CallDynamicTool`, and a
   narrowed run
   (`narrow_tools`) keeps whichever of its defined tools remain allowed. The two ask tools' names
@@ -101,7 +101,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
 
 - **A run's kind decides its tools and its properties** (`store.run_kind`: `RunKind`, one row of
   `KINDS`, resolved from what its task stores by `kind_of`, read as `context.run.kind` and
-  `Run.root_kind`; .scratch/run-kinds/spec.md). A row names the toolset its tasks store and what
+  `Run.root_kind`). A row names the toolset its tasks store and what
   every run of it is: sealed, the user's own conversation or their chat itself, never asks,
   drives the screen, talks through SendToUser, brings cards, a Round, a Subagent's or a
   background run's and of which type. The offered toolsets (`offered_toolsets.OfferedToolsets`)
@@ -116,7 +116,8 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   the connection tools: email, calendar, files, contacts,
   Slack, any product, the apps' pair (`SearchAppActions`, `RunAppAction`), Apple Notes,
   iMessage and the Mac's files, each always offered whether or not anything is connected; then `WebSearch` and
-  `WebFetch`, offered only when the key file holds a Tavily key; cloud tools only when the
+  `WebFetch`, offered when the key file holds a Tavily key or, with none, when Atlas browses in
+  its own Chrome on the user's computer (`research._offered`); cloud tools only when the
   profile has a computer; file reads always. Chat adds `EditCrmRecord`, the prospect
   list tools, `CreateInstantlyCampaign` and `LaunchInstantlyCampaign`; Compose, proactive and child runs
   use the common toolset with Instantly's reads but not `SearchInstantlyMethods` or
@@ -164,8 +165,9 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   its note for the next round (`store/rounds.py`) and the apps it went over, each by a
   connection_id and product its first message listed (anything else is left out and named in
   the result's `warning`, the note kept), which keep the round's start as their last look
-  (`store/last_looked.py`), and `StartWakeUp`. An item a round adds or revises keeps those
-  tools for its check (`open_items_control._scope`), and a round adds no origin to the item's check
+  (`store/last_looked.py`), and `StartWakeUp`. An item a round adds or revises keeps, like
+  any item, what the work writing it runs with for its Next check
+  (`open_items_control._keep_authority`), and a round adds no origin to the item's check
   routine, as a Wake-up adds none. `StartWakeUp`, offered to a round and the hourly tidy-up
   (`round_wake_ups.starter`; the settle and the one-time cleanup share the tidy-up's tools but are
   refused), starts the same Wake-up an app's change starts for an Open item that needs work now,
@@ -181,7 +183,7 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   offered apps do it (Google and Microsoft for mail) and the user named none, it makes no card
   and answers with them as `options`, for the model to ask which in one question widget;
   any call that made a Connect card waits on the user's
-  answer (`agent._waits_on_the_user`) and is the step the card resumes
+  answer (`task_endings.waits_on_the_user`) and is the step the card resumes
   (`connect_search.ASKS_THE_USER`;
   `docs/adr/2026-11-07-a-draft-through-a-missing-app-asks-with-its-connect-card.md`,
   `docs/adr/2026-11-07-a-draft-asks-which-app-when-several-fit.md`).

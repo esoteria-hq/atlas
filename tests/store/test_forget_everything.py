@@ -16,6 +16,7 @@ from atlas.store import (
     demonstrations,
     linear_events,
     message_files,
+    rolodex_carry_over,
     routine_memory,
     routines,
     secret_requests,
@@ -53,7 +54,7 @@ class Deleting:
 
     async def forget_session(self, session_id: str) -> None:
         self.sessions.append(session_id)
-        stored.delete_session(self._database, session_id)
+        stored.delete_session(self._database, session_id, now=NOW)
         message_files.delete_session(self._database, session_id)
 
     async def delete_routine(self, routine_id: str) -> None:
@@ -215,6 +216,22 @@ def _held(database: sqlite3.Connection, ids: dict[str, str]) -> dict[str, object
             "SELECT task, commitment_id FROM meeting_promises"
         ).fetchall(),
     }
+
+
+def test_who_the_old_rolodex_left_out_is_kept_when_the_carry_overs_log_wont_take_its_mark(
+    database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a_users_work.fill(database)
+
+    def refused(today: datetime.date, written: int) -> bool:
+        return False
+
+    monkeypatch.setattr(rolodex_carry_over, "_mark", refused)
+
+    forgot = forget(database)
+
+    assert forgot.kept_left_out == 2
+    assert [address for address, _ in left_out_among(["tom@fabrikam.com"])] == ["tom@fabrikam.com"]
 
 
 def test_forget_everything_keeps_who_is_left_out_the_brief_switch_and_the_write_up(

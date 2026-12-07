@@ -152,10 +152,8 @@ from cloud_computer.contracts_private_fill import PrivatePreflight as PrivatePre
 from cloud_computer.contracts_private_fill import (
     PrivatePreflightRequest as PrivatePreflightRequest,
 )
-from cloud_computer.contracts_teaching import TeachingActivity as TeachingActivity
 from cloud_computer.contracts_teaching import TeachingCapture as TeachingCapture
 from cloud_computer.contracts_teaching import TeachingDelete as TeachingDelete
-from cloud_computer.contracts_teaching import TeachingFrame as TeachingFrame
 from cloud_computer.contracts_teaching import TeachingRequest as TeachingRequest
 
 type DayCounts = dict[str, dict[str, dict[str, int]]]
@@ -453,7 +451,7 @@ class FileDeleted(_Contract):
 
 
 class FileUploadRequest(SessionRequest):
-    """A chunk of a new file from elsewhere (the rep's Mac), any bytes, all of one file in order:
+    """A chunk of a new file from elsewhere (the user's Mac), any bytes, all of one file in order:
     `offset` 0 starts it, and the chunk that `end`s it puts it in place, never over a file
     already there."""
 
@@ -508,6 +506,14 @@ class FilledFieldsRefusal(Refusal):
     Screen."""
 
     fields: Literal["filled"] = "filled"
+
+
+class NameTakenRefusal(Refusal):
+    """An upload refused because a file already has its path, told apart from the other
+    refusals so the engine can try the next name. An engine on 0.1.10 reads it by its words
+    ("is already there"), which the service keeps."""
+
+    name: Literal["taken"] = "taken"
 
 
 class Busy(Refusal):
