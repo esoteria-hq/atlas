@@ -9,7 +9,7 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.integrations import google_event_bindings, graph_event_bindings, slack_events
+from atlas.integrations import google, google_event_bindings, graph_event_bindings, slack_events
 from atlas.integrations.microsoft import MICROSOFT_SCOPES
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rpc import Rpc
@@ -161,7 +161,7 @@ def test_one_notice_that_wont_stop_leaves_the_others_stopped_on_disconnect(
 
     calendars(fake_google)
     expires = str(int((time.time() + 86400) * 1000))
-    calendar_ids = {"rep@acme.com", "team@group.calendar.google.com"}
+    calendar_ids = {route_broker.mailbox, "team@group.calendar.google.com"}
     for calendar in calendar_ids:
         fake_google.answer(
             "POST",
@@ -178,7 +178,8 @@ def test_one_notice_that_wont_stop_leaves_the_others_stopped_on_disconnect(
         status=500,
     )
     fake_openai.reply("Connected source assessed privately.")
-    account = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    scopes = [scope for product, scope in google.PRODUCTS if product in {"Gmail", "Calendar"}]
+    account = connect_google(rpc, browser, fake_google, route_broker.mailbox, scopes=scopes)
     calendar_route = eventually(
         lambda: [
             r for r, b in google_event_bindings.for_connection(account) if b.product == "calendar"
