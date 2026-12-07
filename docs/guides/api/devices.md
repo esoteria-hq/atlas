@@ -175,8 +175,9 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   one with `heard_ms`, how far it has heard (0 as the take opens). The desktop ends a tapped press
   without words once 4 s past its start tone were heard, by `heard_ms` when the engine sends it
   and by the clock when it doesn't, and 12 s after the tone whatever it says; words count only
-  once the microphone gave speech since the tone (200 ms at 2.5 times the quietest 50 ms chunk
-  since the tone, `listening.heardSpeech`), so a word heard in a quiet room's noise doesn't keep a
+  once the microphone gave speech since the tone (200 ms at 2.5 times the quietest 50 ms chunk,
+  counted from 1 s after the tone so the tone heard through the speakers isn't speech,
+  `listening.heardSpeech`), so a word heard in a quiet room's noise doesn't keep a
   press open. A take longer than 20 s is heard in parts while
   the user speaks, each cut at the quietest 50 ms of its last 4 s and sent as a
   `transcript.partial`, so only its last part is heard once they let go. The part in flight, then

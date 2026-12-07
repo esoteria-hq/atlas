@@ -215,8 +215,10 @@ export function chunkLoudness(pcm: ArrayBuffer): number {
 const NO_SPEECH_MS = 4_000;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
-/** The start tone, which the mic may hear: sound counts from after it. */
-const TONE_MS = 300;
+/** The start tone (about 0.2 s), which the mic may hear through the speakers up to about half a
+ * second late, and a margin: speech counts from after it, or the tone heard as a word ("Full.")
+ * would keep a tapped press open. */
+const TONE_MS = 1_000;
 const STILL_HEARING_MS = 3_000;
 const LONGEST_PRESS_MS = 10 * 60_000;
 /** How long a released press waits for the renderer to flush the mic's last samples. */

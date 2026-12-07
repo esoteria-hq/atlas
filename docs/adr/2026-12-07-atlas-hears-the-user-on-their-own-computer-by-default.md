@@ -64,7 +64,9 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   that takes 2 s a look doesn't cut the user off (it did at 5.4 s in the review's simulation).
   Whatever the engine says, the press ends 12 s after its tone without words. Words count only
   once the microphone gave speech since the tone: 200 ms at 2.5 times the room, the quietest
-  50 ms chunk heard since the tone. In the Linux container a word heard in silence ("F", "Oh.")
+  50 ms chunk heard since the tone, counted from 1 s after the tone starts. The mic can hear the
+  tone itself through the speakers, up to half a second late, and the model heard it as "Full."
+  or "Fool."; counted, it kept a press open about 106 s, 3 times in 3. In the Linux container a word heard in silence ("F", "Oh.")
   kept a press open 65 to 86 s, and a quiet room (about 0.006 RMS) with a word heard in it kept
   one open past 5 minutes when any sound counted. The tone sounds with the microphone's first samples
   and the counts start there, not at the key: in the Linux container the first press after
