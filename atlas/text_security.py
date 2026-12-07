@@ -35,8 +35,9 @@ _VARIABLE = re.compile(
     r"|%[A-Za-z_][A-Za-z0-9_]*%|\$env:[A-Za-z_][A-Za-z0-9_]*|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+"
 )
 
-# Each text's last scrubbing, by the credential values' generation, up to this many characters.
-_redacted: OrderedDict[tuple[int, str], str] = OrderedDict()
+# Each text's last scrubbing, by the credential values' generation, up to this many characters:
+# the texts a run sends, and each string and key inside them, which the next run sends again.
+_redacted: OrderedDict[tuple[int, bool, str], str] = OrderedDict()
 _lock = threading.Lock()
 _KEPT_CHARS = 8_000_000
 _kept_chars = 0
@@ -44,19 +45,23 @@ _kept_chars = 0
 
 def redact(text: str) -> str:
     """Scrub JSON as values, preserving escaped line breaks and neighboring business facts."""
-    key = (generation(), text)
+    return _kept(text, as_json=True)
+
+
+def _kept(text: str, *, as_json: bool) -> str:
+    key = (generation(), as_json, text)
     with _lock:
         if (kept := _redacted.get(key)) is not None:
             _redacted.move_to_end(key)
             return kept
-    scrubbed = _redact(text)
+    scrubbed = _redact(text) if as_json else _plain(text)
     global _kept_chars
     with _lock:
         if key not in _redacted and len(text) <= _KEPT_CHARS:
             _redacted[key] = scrubbed
             _kept_chars += len(text)
             while _kept_chars > _KEPT_CHARS:
-                (_, old), _ = _redacted.popitem(last=False)
+                (_, _, old), _ = _redacted.popitem(last=False)
                 _kept_chars -= len(old)
     return scrubbed
 
@@ -112,12 +117,12 @@ def _redact(text: str) -> str:
 
 def _structured(value: object) -> object:
     if isinstance(value, str):
-        return _redact(value)
+        return _kept(value, as_json=True)
     if isinstance(value, list):
         return [_structured(part) for part in cast(list[object], value)]
     if isinstance(value, dict):
         return {
-            _plain(key): (
+            _kept(key, as_json=False): (
                 "[REDACTED]"
                 if _CREDENTIAL_FIELD.fullmatch(key)
                 and part not in (None, "", False)

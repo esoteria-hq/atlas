@@ -16,6 +16,7 @@ from selected_tests import (
     KNOWN_DYNAMIC,
     READ_AS_TEXT,
     RERUN_EVERYTHING,
+    SHARDS,
     TOOLING,
     Graph,
     dynamic_imports,
@@ -496,7 +497,7 @@ def test_a_shard_lists_each_folders_files_together_its_own_before_its_subfolders
         "tests/test_mid.py": 20.0,
         "tests/api/test_quick.py": 1.0,
     }
-    times |= {f"tests/test_{n}.py": 100.0 for n in range(10)}
+    times |= {f"tests/test_{n}.py": 100.0 for n in range(2 * SHARDS)}
 
     [shard] = plan(frozenset(list(times)[:3]), times)
 
@@ -512,7 +513,9 @@ def test_half_the_suites_time_or_more_runs_every_shard() -> None:
 
     for chosen in (most, None):
         shards = plan(chosen, DURATIONS)
-        assert [entry["tests"] for entry in shards] == [f"--shard={i}/8" for i in range(1, 9)]
+        assert [entry["tests"] for entry in shards] == [
+            f"--shard={i}/{SHARDS}" for i in range(1, SHARDS + 1)
+        ]
 
 
 def test_no_tests_selected_plans_no_shard() -> None:
