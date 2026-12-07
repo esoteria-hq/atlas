@@ -270,22 +270,27 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 );
 
 describe("what a coding job's push hears from git and gh", () => {
-  it("keeps each character whole though its bytes arrive apart", async () => {
-    const printsByteByByte = `
-      const said = [[process.stdout, "Café — 北京 😀\\n"], [process.stderr, "erreur : déjà poussé\\n"]]
-        .flatMap(([stream, text]) => [...Buffer.from(text)].map((byte) => [stream, byte]));
-      const next = () => {
-        const [stream, byte] = said.shift() ?? [];
-        if (stream) stream.write(Buffer.from([byte]), () => setTimeout(next, 5));
-      };
-      next();`;
+  it.each(["stdout", "stderr"])(
+    "keeps each character whole on %s though its bytes arrive apart",
+    async (pipe) => {
+      const message = "Café — 北京 😀\n";
+      const printsByteByByte = `
+      const { setTimeout: pause } = require("node:timers/promises");
+      const [pipe, message] = process.argv.slice(1);
+      (async () => {
+        for (const byte of Buffer.from(message)) {
+          process[pipe].write(Buffer.from([byte]));
+          await pause(5);
+        }
+      })();`;
 
-    const ran = await collected(
-      { program: process.execPath, args: ["-e", printsByteByByte] },
-      process.cwd(),
-      { PATH: process.env["PATH"] },
-    );
+      const ran = await collected(
+        { program: process.execPath, args: ["-e", printsByteByByte, pipe, message] },
+        process.cwd(),
+        { PATH: process.env["PATH"] },
+      );
 
-    expect(ran).toEqual({ code: 0, output: "Café — 北京 😀\nerreur : déjà poussé\n" });
-  });
+      expect(ran).toEqual({ code: 0, output: message });
+    },
+  );
 });
