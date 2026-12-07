@@ -308,11 +308,21 @@ function ScreenKeys() {
       ) : (
         <>
           {words.show && (
-            <Button variant="quiet" size="sm" onClick={() => void screen.showBrowser()}>
+            <Button
+              variant="quiet"
+              size="sm"
+              disabled={state.opening}
+              onClick={() => void screen.showBrowser()}
+            >
               {words.show}
             </Button>
           )}
-          <Button variant="yes" size="sm" onClick={() => void screen.takeOver(asked)}>
+          <Button
+            variant="yes"
+            size="sm"
+            disabled={state.opening}
+            onClick={() => void screen.takeOver(asked)}
+          >
             <Icon name="hand" size="xs" />
             {words.takeOver}
           </Button>

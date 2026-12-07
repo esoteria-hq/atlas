@@ -14,9 +14,11 @@ import {
   type ScreenStateResult,
 } from "../../contract/generated";
 import { type EngineClient, type EventOf, reason } from "../api";
+import { type Cancel, every } from "../lib/timers";
 import { SCREEN_ITEM, type SidePane } from "./side-pane";
 
 const PRESENCE_LASTS_MS = 60_000;
+const WATCHED_READ_MS = 2_000;
 
 export const asksToTakeOver = (tool: string) => tool === SCREEN_STEPS.takeOver;
 
@@ -53,6 +55,8 @@ export interface ScreenState {
   handedBack: boolean;
   /** Atlas's browser was shown in its own window for the user to watch, Atlas still holding it. */
   watching: boolean;
+  /** Show or Take over is waiting for Atlas's browser's window to open; its keys wait too. */
+  opening: boolean;
   /** Why taking over or handing back didn't go through. */
   problem: string | null;
 }
@@ -75,6 +79,7 @@ const EMPTY: ScreenState = {
   ask: null,
   handedBack: false,
   watching: false,
+  opening: false,
   problem: null,
 };
 
@@ -137,7 +142,16 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   const $endings = atom<Readonly<Record<string, HandBackEnding>>>({});
   const shown = (sessionId: string | null) =>
     pane.of(pane.$pane.get(), sessionId).showing?.kind === "screen";
-  const core: ScreenCore = { engine, pane, $screen, $endings, shown, revision: 0, heard: 0 };
+  const core: ScreenCore = {
+    engine,
+    pane,
+    $screen,
+    $endings,
+    shown,
+    revision: 0,
+    heard: 0,
+    opens: 0,
+  };
   const readEndings = (sessionId: string | null) => {
     if (!sessionId) return;
     engine.request("screen.endings", { session_id: sessionId }).then(
@@ -159,6 +173,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   };
   const listen = () => [
     pane.$pane.listen(onPane),
+    readWhileWatching(core),
     engine.onState((state) => {
       if (state !== "open") return;
       readHolderThenEndings($screen.get().paneSessionId);
@@ -269,6 +284,8 @@ interface ScreenCore {
   $endings: ReturnType<typeof atom<Readonly<Record<string, HandBackEnding>>>>;
   shown: (sessionId: string | null) => boolean;
   revision: number;
+  /** Counts the Shows and Take overs begun: only the latest clears `opening` as it answers. */
+  opens: number;
   heard: number;
 }
 
@@ -320,6 +337,25 @@ function readState(core: ScreenCore, sessionId: string | null) {
   );
 }
 
+/** While Atlas's browser is shown for the user to watch, its chat's Screen is read every
+ * `WATCHED_READ_MS`, so the pane hears the user closed the window. */
+function readWhileWatching(core: ScreenCore): Cancel {
+  let reads: Cancel | null = null;
+  const follow = ({ watching }: ScreenState) => {
+    if (watching && !reads)
+      reads = every(WATCHED_READ_MS, () => readState(core, core.$screen.get().sessionId));
+    if (!watching && reads) {
+      reads();
+      reads = null;
+    }
+  };
+  const stop = core.$screen.listen(follow);
+  return () => {
+    stop();
+    reads?.();
+  };
+}
+
 function readPlace(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   core.engine.request("screen.state", { session_id: sessionId }).then(
@@ -333,7 +369,7 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
 function readBack(
   core: ScreenCore,
   sessionId: string,
-  { computer, holder, task_id, card_waiting, ask, browser }: ScreenStateResult,
+  { computer, holder, task_id, card_waiting, ask, browser, shown }: ScreenStateResult,
 ) {
   if (computer) computerUpdated(core, sessionId, computer);
   const now = core.$screen.get();
@@ -342,6 +378,7 @@ function readBack(
     ...now,
     available: now.available || held,
     browser: browser ?? EMPTY.browser,
+    watching: !held && !!shown,
     taskId: task_id ?? now.taskId,
     holder: held ? "user" : now.holder,
     ask: ask ?? now.ask,
@@ -372,9 +409,11 @@ function aim(core: ScreenCore, step?: AskedStep) {
 
 async function showBrowser(core: ScreenCore) {
   const { $screen, engine } = core;
+  if ($screen.get().opening) return;
   const revision = ++core.revision;
+  const opened = ++core.opens;
   const now = $screen.get();
-  $screen.set({ ...now, problem: null });
+  $screen.set({ ...now, problem: null, opening: true });
   try {
     const result = await engine
       .once("screen.show", { session_id: now.sessionId, task_id: now.taskId })
@@ -388,16 +427,25 @@ async function showBrowser(core: ScreenCore) {
   } catch (error) {
     if (revision !== core.revision) return;
     $screen.set({ ...$screen.get(), problem: reason(error) });
+  } finally {
+    doneOpening(core, opened);
   }
+}
+
+function doneOpening(core: ScreenCore, opened: number) {
+  if (core.opens === opened) core.$screen.set({ ...core.$screen.get(), opening: false });
 }
 
 async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   const { $screen, engine, pane } = core;
+  if ($screen.get().opening) return;
   aim(core, step);
   const revision = ++core.revision;
+  const opened = ++core.opens;
   const now = $screen.get();
   pane.open(now.paneSessionId, SCREEN_ITEM);
-  $screen.set({ ...$screen.get(), available: true, problem: null });
+  const opening = now.browser === "atlas_chrome";
+  $screen.set({ ...$screen.get(), available: true, problem: null, opening });
   try {
     const result = await engine
       .once("screen.take_over", {
@@ -416,6 +464,8 @@ async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   } catch (error) {
     if (revision !== core.revision) return;
     $screen.set({ ...$screen.get(), problem: reason(error) });
+  } finally {
+    doneOpening(core, opened);
   }
 }
 

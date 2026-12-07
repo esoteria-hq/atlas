@@ -167,11 +167,21 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
           ) : (
             <>
               {words.show && (
-                <Button type="button" size="sm" onClick={() => void screen.showBrowser()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={state.opening}
+                  onClick={() => void screen.showBrowser()}
+                >
                   {words.show}
                 </Button>
               )}
-              <Button type="button" size="sm" onClick={() => void screen.takeOver(waiting)}>
+              <Button
+                type="button"
+                size="sm"
+                disabled={state.opening}
+                onClick={() => void screen.takeOver(waiting)}
+              >
                 {words.takeOver}
               </Button>
             </>
@@ -193,11 +203,12 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
 }
 
 function hiddenLine(
-  { holder, watching }: Pick<ScreenState, "holder" | "watching">,
+  { holder, watching, opening }: Pick<ScreenState, "holder" | "watching" | "opening">,
   words: PlaceWords,
   trouble: string | null,
 ) {
   if (trouble) return trouble;
+  if (opening && words.opening) return words.opening;
   if (holder === "user") return words.userHolds;
   return (watching && words.watching) || words.atlasHolds;
 }

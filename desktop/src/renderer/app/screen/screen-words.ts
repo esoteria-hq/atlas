@@ -143,6 +143,9 @@ export interface PlaceWords {
   takeOver: string;
   atlasHolds: string | null;
   watching: string | null;
+  /** While Show or Take over waits for the browser's window to open; null where the Screen draws
+   * it. */
+  opening: string | null;
   userHolds: string;
   signIn: string;
   signInHint: string;
@@ -155,6 +158,7 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     takeOver: "Take over",
     atlasHolds: null,
     watching: null,
+    opening: null,
     userHolds: "You're in control. Atlas waits until you hand back.",
     signIn:
       "Atlas needs you to sign in on the cloud computer. Take over, sign in, then hand it back and Atlas carries on.",
@@ -166,7 +170,8 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     takeOver: "Take over",
     atlasHolds: "Atlas's browser runs hidden on this computer.",
     watching:
-      "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first.",
+      "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first. The window closes once Atlas is done with it.",
+    opening: "Opening Atlas's browser…",
     userHolds:
       "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.",
     signIn:
