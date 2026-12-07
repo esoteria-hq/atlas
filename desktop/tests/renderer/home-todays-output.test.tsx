@@ -6,6 +6,7 @@ import { atlasWork, routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { memoryShelf } from "./memory-shelf";
 import { openMainWindow, actOf } from "./open-main-window";
+import { engineDoes } from "./open-session";
 import {
   RULE,
   minutesAgo,
@@ -430,9 +431,7 @@ describe("Home's Today's output", () => {
     await eventually(() =>
       expect(engine.requests.map((request) => request.method)).toContain("document.list"),
     );
-    await act(async () => {
-      await new Promise((settle) => setTimeout(settle, 100));
-    });
+    await engineDoes(() => undefined);
     expect(engine.trail.shown).toEqual([]);
 
     act(() => answer());

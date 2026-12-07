@@ -11,6 +11,7 @@ import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { wireRecord } from "./fake-trail-engine";
 import { openMainWindow, railTo, searchTo, actOf } from "./open-main-window";
+import { engineDoes } from "./open-session";
 import { row as rolodexRow, seconds } from "./rolodex-week";
 
 const DANA = rolodexRow("Dana Kim", "dana@keelmarine.com", {
@@ -377,7 +378,7 @@ describe("What Atlas did, from the engine", () => {
       ];
       engine.pages.changed(["trail"]);
       await within(list()).findByRole("button", { name: new RegExp(`^Emailed ${person}`) });
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await engineDoes(() => undefined);
       expect(within(list()).getByRole("button", { name: unseen })).toBeInTheDocument();
     }
     expect(engine.trail.read).toEqual([]);

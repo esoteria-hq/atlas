@@ -6,6 +6,7 @@ import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { memoryShelf } from "./memory-shelf";
 import { openMainWindow, railTo } from "./open-main-window";
+import { engineDoes } from "./open-session";
 
 const PRIYA = pageOf(
   entryOf({ path: "people/priya-shah.md", name: "Priya Shah", tab: "clients" }),
@@ -64,7 +65,7 @@ describe("reading pages before they open", () => {
     await user.hover(rail().getByRole("button", { name: "Rolodex" }));
     await railTo(user, "Rolodex");
     await user.hover(await screen.findByRole("button", { name: /Priya Shah/ }));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    await engineDoes(() => undefined);
 
     expect(asked(engine, "rolodex.page")).toBe(0);
   });
