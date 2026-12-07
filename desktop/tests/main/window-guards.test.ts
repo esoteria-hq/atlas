@@ -232,6 +232,20 @@ describe("the sockets Atlas's page may open", () => {
     expect(sockets(addedPolicy(page, APP_PAGE, "mainFrame"))).toContain("ws://192.168.1.20:8700");
   });
 
+  it("reach an engine at an IPv6 address, which no CSP source can name, by its scheme", async () => {
+    const page = await guarded();
+    server = "http://[::1]:8700";
+
+    expect(sockets(addedPolicy(page, APP_PAGE, "mainFrame"))).toEqual([
+      "'self'",
+      "ws:",
+      "ws://127.0.0.1:*",
+      "ws://localhost:*",
+    ]);
+    server = "https://[2001:db8::7]";
+    expect(sockets(addedPolicy(page, APP_PAGE, "mainFrame"))).toContain("wss:");
+  });
+
   it("leave every other page's response as it came", async () => {
     const page = await guarded();
 
