@@ -562,10 +562,13 @@ def test_the_rolodexs_readings_show_as_a_run_a_day_and_outcome(rpc: Rpc, databas
 
 
 def test_pages_go_back_newest_first_without_repeating_a_record(rpc: Rpc, database: Any) -> None:
-    session = seed.chat(database, None, now=NOW)
+    # Not NOW: today is the day trail.list reads off the wall clock, which can pass midnight
+    # after this module is imported.
+    now = time.time()
+    session = seed.chat(database, None, now=now)
     cards = [
         seed.decided(
-            database, session, "email.send", {**EMAIL, "subject": f"Note {n}"}, now=NOW - n * HOUR
+            database, session, "email.send", {**EMAIL, "subject": f"Note {n}"}, now=now - n * HOUR
         )
         for n in range(5)
     ]
@@ -584,10 +587,11 @@ def test_pages_go_back_newest_first_without_repeating_a_record(rpc: Rpc, databas
 def test_the_month_line_counts_the_whole_month_whatever_page_or_words_were_read(
     rpc: Rpc, database: Any
 ) -> None:
-    session = seed.chat(database, None, now=NOW)
+    now = time.time()
+    session = seed.chat(database, None, now=now)
     for n in range(3):
-        seed.decided(database, session, "email.send", EMAIL, now=NOW - n)
-    seed.decided(database, session, "email.send", EMAIL, now=NOW - 40 * 24 * HOUR)
+        seed.decided(database, session, "email.send", EMAIL, now=now - n / 1000)
+    seed.decided(database, session, "email.send", EMAIL, now=now - 40 * 24 * HOUR)
 
     first = trail(rpc, limit=1)
     found = trail(rpc, words="nothing matches this")

@@ -32,7 +32,6 @@ const update = (engine: FakeEngine, run: FakeRun, state: ComputerState, text: st
       route: "cloud",
       held_by: "atlas",
       lifecycle: "ready",
-      ...(state === "ready" ? { held_by: "atlas" as const } : {}),
     }),
   );
 
@@ -43,9 +42,9 @@ async function askedFor(prompt: string, reason: string, purpose?: string) {
   await update(engine, run, "ready", "Using the cloud computer");
   await engineDoes(() => run.toolComplete("nav", "OpenUrl", true, "Opened the page"));
   await engineDoes(() =>
-    run.toolStart("ask", "browser_ask_user", purpose ? { reason, purpose } : { reason }),
+    run.toolStart("ask", "RequestTakeOver", purpose ? { reason, purpose } : { reason }),
   );
-  await engineDoes(() => run.toolComplete("ask", "browser_ask_user", true, "Asked you"));
+  await engineDoes(() => run.toolComplete("ask", "RequestTakeOver", true, "Asked you"));
   await engineDoes(() => run.complete());
   return asked;
 }

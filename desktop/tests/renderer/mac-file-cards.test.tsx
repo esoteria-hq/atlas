@@ -213,8 +213,7 @@ describe("a Mac file card", () => {
   });
 
   it("on Linux, shows a coding job's picture and names no Mac or Finder", async () => {
-    // A Linux job's screenshot read "Not on this computer: it's on the Mac Atlas found it on"
-    // (run 2026-12-06-06-54-19-4102965).
+    // Not "Not on this computer: it's on the Mac Atlas found it on".
     const SHOT =
       "~/Atlas/coding-jobs/job-60b7b94cbb72b4fa0089db3f/repo/atlas-artifacts/heading.png";
     const { user, computer, open } = await openAcme(

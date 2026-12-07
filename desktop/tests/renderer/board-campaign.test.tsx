@@ -84,7 +84,7 @@ describe("a campaign tile", () => {
     expect(list.map((c) => c.id)).toEqual(["new", "old"]);
   });
 
-  it("draws a stopped campaign's pause mark at 14 px with its age, in a 20 px meta row (E-4)", () => {
+  it("draws a stopped campaign's pause mark at 14 px with its age, in a 20 px meta row", () => {
     const c = campaign("s", { blockers: ["needs a yes"] });
     const { container } = draw(<CampaignTile campaign={c} now={NOW} onOpen={() => {}} />);
     expect(container.querySelector("[data-campaign-state=stopped] svg")).toHaveClass("size-3.5");

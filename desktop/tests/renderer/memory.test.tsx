@@ -337,7 +337,7 @@ describe("the Memory overview", () => {
     );
   });
 
-  it("an Atlas with nothing behind Memory is one line and the remember field (R102)", async () => {
+  it("an Atlas with nothing behind Memory is one line and the remember field", async () => {
     const { user } = await openMainWindow();
     await searchTo(user, "What Atlas knows");
     expect(await screen.findByText("Atlas hasn't learned anything yet.")).toBeInTheDocument();
@@ -350,7 +350,7 @@ describe("the Memory overview", () => {
     ).toBeInTheDocument();
   });
 
-  it("one memory draws its section, the search field and no empty section (R102)", async () => {
+  it("one memory draws its section, the search field and no empty section", async () => {
     await openMemory();
     expect(
       await screen.findByRole("region", { name: "What Atlas remembers" }),
@@ -362,7 +362,7 @@ describe("the Memory overview", () => {
   });
 });
 
-describe("What Atlas knows, drawn by the same hand (R88)", () => {
+describe("What Atlas knows, drawn by the same hand", () => {
   it("draws its groups as sections on the page: no box, no outline, no select, one field", async () => {
     await openMemory();
     const you = await screen.findByRole("region", { name: "You and how you work" });
@@ -405,7 +405,7 @@ describe("What Atlas knows, drawn by the same hand (R88)", () => {
     expect(document.activeElement).toHaveAttribute("data-roving");
   });
 
-  it("Everything Atlas knows is the one fold row, with its arrow, not an underlined link (R99)", async () => {
+  it("Everything Atlas knows is the one fold row, with its arrow, not an underlined link", async () => {
     await openMemory();
     const key = await screen.findByRole("button", { name: "Everything Atlas knows" });
     expect(key.className).not.toMatch(/underline/);

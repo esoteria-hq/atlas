@@ -1,4 +1,4 @@
-// The order `Start something` lists an area's starts in (A-R12), one rule for the area page and the
+// The order `Start something` lists an area's starts in, one rule for the area page and the
 // Work page's area cards: pinned, new, used, then the table's (starter-order.ts), from the engine's
 // read of the area's starts (area-starts.ts).
 import { useState } from "react";

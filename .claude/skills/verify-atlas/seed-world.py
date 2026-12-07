@@ -189,6 +189,7 @@ WAITING: list[tuple[approvals.CardKind, str | None, str, str, Json]] = [
             "schedule": ["Mon,Tue,Wed,Thu,Fri 09:00-17:00 America/New_York"],
             "daily_limit": 40,
             "stop_on_reply": True,
+            "as_proposed": {},
         },
     ),
     (

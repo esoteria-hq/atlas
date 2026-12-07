@@ -185,7 +185,7 @@ describe("the Compose key gesture", () => {
   });
 });
 
-describe("a key set to tap (old Atlas ADR-2153)", () => {
+describe("a key set to tap", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

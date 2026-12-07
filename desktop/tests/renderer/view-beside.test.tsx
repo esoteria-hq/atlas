@@ -216,7 +216,7 @@ it("lets a newer view of the kind take the older one's place beside; the older i
   expect(within(aside).getByRole("button", { name: "Show the newest" })).toBeTruthy();
 });
 
-describe("touch and say (S31)", () => {
+describe("touch and say", () => {
   it("asks what to change while a view is beside, and goes back when it closes", async () => {
     const { talk, opened } = await chatWithViews();
     await start(talk("app-1").says, ["fullscreen"], 900);

@@ -4,7 +4,7 @@
 // (4, 6, 10, 14, 16, 18), and on a size the theme already names: text-[0.9375rem] is text-row,
 // text-[12px] and text-[0.75rem] are text-faint; and on a literal outline shadow
 // (shadow-[0_0_0_1px...]): surfaces use the theme's shadows (--shadow-raise, --shadow-card,
-// --shadow-line and the rest in app/main-window.css). The shadow tokens are a closed set (R44):
+// --shadow-line and the rest in app/main-window.css). The shadow tokens are a closed set:
 // a --shadow-* defined in app/main-window.css that is not one of SHADOWS fails, and so does any
 // shadow-[...] arbitrary value with a px length that is not inset (an inset hairline is a field's
 // edge, not a surface). Part of `bun run lint`.

@@ -291,8 +291,8 @@ describe.skipIf(ON_WINDOWS)("Filter 1", () => {
 });
 
 describe.skipIf(ON_WINDOWS)("macOS's Full Disk Access", () => {
-  // Live 2026-11-06 Files opened Desktop, Documents and Downloads before Full Disk Access was on,
-  // and macOS asked three times; onboarding asks for Full Disk Access in their place.
+  // Opening Desktop, Documents and Downloads before Full Disk Access is on makes macOS ask three
+  // times; onboarding asks for Full Disk Access in their place.
   it("without it, no folder is opened (each would bring up macOS's prompt): every one waits", async () => {
     const mac = new TestMac();
     mac.put("~/Documents/plan.md", "plan");

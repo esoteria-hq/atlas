@@ -5,6 +5,7 @@ import json
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal, cast
 
 from atlas.store import stuck_cards
@@ -34,7 +35,7 @@ _STUCK_REASONS = {
     " row. It tries again next week; what it learned before stays as it is.",
 }
 _WORKER_STOPPED = "the worker stopped before it finished"
-RESTING = 253402300799.0
+NEVER = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC).timestamp()
 
 
 @dataclass(frozen=True)
@@ -142,7 +143,7 @@ def add_job(
 
 
 def run_at(database: sqlite3.Connection, job_id: str, at: float) -> None:
-    """The job's next run is at `at` (`RESTING`: none), whenever it was due before."""
+    """The job's next run is at `at` (`NEVER`: none), whenever it was due before."""
     with transaction(database):
         database.execute("UPDATE jobs SET next_run_at = ? WHERE id = ?", (at, job_id))
 

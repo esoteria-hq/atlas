@@ -1,4 +1,4 @@
-// V-R10 and V-R13: every brand image the app ships is the brand kit's own file or one
+// Every brand image the app ships is the brand kit's own file or one
 // scripts/make_app_icon.py draws, byte for byte. scripts/brand-kit.json names each one, where it
 // came from and its sha256.
 import { createHash } from "node:crypto";

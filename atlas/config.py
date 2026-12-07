@@ -113,7 +113,6 @@ from atlas.config_text import one_line, replace_setting
 from atlas.config_voice import SpeechToTextConfig as SpeechToTextConfig
 from atlas.config_voice import speech_to_text as speech_to_text
 from atlas.config_voice import voice_keyterms as voice_keyterms
-from atlas.desktop_version import stable_version
 from atlas.file_limits import FileReadingSettings
 from atlas.model_settings import Effort as Effort
 from atlas.model_settings import Efforts as Efforts
@@ -124,6 +123,7 @@ from atlas.model_settings import effort as _effort
 from atlas.model_settings import reasoning_summary as _reasoning_summary
 from atlas.native_connectors import NATIVE_CONNECTORS
 from atlas.reading_settings import RolodexSettings as RolodexSettings
+from atlas.versions import OLDEST_SUPPORTED, stable_version
 
 
 @dataclass(frozen=True)
@@ -364,8 +364,24 @@ def file_reading_settings() -> FileReadingSettings:
 
 
 def minimum_desktop_version() -> str:
-    """The oldest desktop supported by this profile, from config.yaml's desktop.min_version."""
-    value = _section(_load(paths.config_file()), "desktop").get("min_version", "0.0.0")
+    """The oldest desktop this profile serves: config.yaml's desktop.min_version when it is newer
+    than OLDEST_SUPPORTED, else that."""
+    configured = _configured_desktop_floor()
+    if configured is None:
+        return OLDEST_SUPPORTED
+    return max(configured, OLDEST_SUPPORTED, key=stable_version)
+
+
+def desktop_floor_configured() -> bool:
+    """Whether config.yaml names desktop.min_version, which also refuses a client naming no
+    version."""
+    return _configured_desktop_floor() is not None
+
+
+def _configured_desktop_floor() -> str | None:
+    value = _section(_load(paths.config_file()), "desktop").get("min_version")
+    if value is None:
+        return None
     if not isinstance(value, str):
         raise ValueError("config.yaml desktop.min_version must be a stable version, such as 0.5.0")
     stable_version(value)
