@@ -17,7 +17,7 @@ const HELD = "You have Atlas's browser, in its own window. Atlas waits until you
 const SHOW = "Show Atlas's browser";
 const TAKE_OVER = "Take over";
 
-const sidePane = () => screen.getByRole("complementary", { name: "Screen" });
+const sidePane = () => screen.getByRole("complementary", { name: "Atlas's browser" });
 const ticketsAsked = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "screen.open");
 

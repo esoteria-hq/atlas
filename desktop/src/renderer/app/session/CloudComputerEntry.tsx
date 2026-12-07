@@ -1,5 +1,5 @@
 // The chat's entry for where Atlas browses: the cloud computer's stage, lit while Atlas works
-// there; opens the Screen.
+// there; opens the Screen. None when Atlas has no browser.
 // The Screen only watches (docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md).
 import { useStore } from "@nanostores/react";
 import { useEffect, useId, useState } from "react";
@@ -32,7 +32,7 @@ export function CloudComputerEntry({
   const [litHere, setLitHere] = useState(lit);
   if (lit && !litHere) setLitHere(true);
   const used = litHere || (screen.available && screen.paneSessionId === sessionId) || usedInChat;
-  if (!used) return null;
+  if (!used || screen.browser === "none") return null;
   const staged = drawsScreen(screen);
   const name = placeWords(screen.browser).name;
   const busy = `Atlas is using ${staged ? "its cloud computer" : "its browser"} right now`;

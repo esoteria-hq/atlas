@@ -491,7 +491,7 @@ describe("a send on a website", () => {
       expect(within(inmail()).queryByRole("button", { name: "Send it myself" })).toBeNull(),
     );
     expect(inmail()).not.toHaveTextContent("You're sending it yourself");
-    expect(screen.getByRole("complementary", { name: "Screen" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Cloud computer" })).toBeInTheDocument();
     await waitFor(() =>
       expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]),
     );

@@ -19,10 +19,10 @@ export interface PaneFile {
   id: string;
   name: string;
 }
+/** Named by where Atlas browses (`placeWords`), which the pane reads as it draws. */
 export interface PaneScreen {
   kind: "screen";
   id: "screen";
-  name: "Cloud computer";
 }
 export interface PaneCodingJob {
   kind: "coding_job";
@@ -56,7 +56,7 @@ export const codingJobItem = (job: { id: string; title: string }): PaneCodingJob
   jobId: job.id,
 });
 
-export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen", name: "Cloud computer" };
+export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen" };
 
 export interface SessionPane {
   showing: PaneItem | null;
