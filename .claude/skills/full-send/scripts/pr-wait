@@ -13,7 +13,8 @@ Progress and errors that do not end the run go to stderr.
               branch's required checks among them. A workflow runs again on one
               head (the PR turned ready, its description changed), and its newest
               run decides once that run completes; an older run it cancelled no
-              longer counts. A check skipped in that run passes (a path filter
+              longer counts, nor, while a rerun goes, the failures it reruns.
+              A check skipped in that run passes (a path filter
               skipped it), except a required one. A run from while the PR was a
               draft, all of its jobs skipped, waits for the run marking it ready
               starts. A draft is never green: CI skips a draft's jobs
@@ -26,10 +27,11 @@ Exit codes
   1  the condition cannot be met without action: the PR is a draft (`green` and
      `ready` print "draft: CI skips drafts, mark it ready (gh pr ready <pr>)"),
      a check failed, a check was cancelled (the line names the run to rerun),
-     a required check skipped or ended neutral, a run has more jobs than one read
-     returns, the branch conflicts with its base, the PR
-     closed, `ready` is blocked by unresolved threads or a BEHIND branch, or
-     GitHub stayed unreachable
+     a required check skipped or ended neutral, a run failed before creating any
+     job (a broken workflow file), a run has more jobs than one read returns, the
+     branch conflicts with its base, the PR closed, `ready` is blocked by
+     unresolved threads or a BEHIND branch, the base branch's required checks
+     could not be read, or GitHub stayed unreachable
   2  bad arguments, unknown PR, or another pr-wait already watches this PR
 
 Events
@@ -65,7 +67,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
@@ -116,12 +118,12 @@ query($owner: String!, $name: String!, $number: Int!) {
           commit {
             checkSuites(last: 100) {
               nodes {
-                status
+                status conclusion
                 app { slug }
                 workflowRun { databaseId createdAt url workflow { databaseId name } }
                 checkRuns(first: %d, filterBy: {checkType: LATEST}) {
                   totalCount
-                  nodes { name status conclusion title detailsUrl }
+                  nodes { name status conclusion completedAt title detailsUrl }
                 }
               }
             }
@@ -250,6 +252,19 @@ def check_row(check: Json, run: Json | None) -> Json:
         "link": check["detailsUrl"] or "",
         "description": check["title"] or "",
         "run": run["databaseId"] if run else None,
+        "completed_at": check["completedAt"] or "",
+    }
+
+
+def run_row(run: Json, bucket: str, conclusion: str = "") -> Json:
+    """A whole workflow run as one check, for a run with no job to show."""
+    return {
+        "name": f"{run['workflow']['name']} run",
+        "bucket": bucket,
+        "conclusion": conclusion,
+        "link": run["url"],
+        "description": "",
+        "run": run["databaseId"],
     }
 
 
@@ -263,35 +278,44 @@ def ran_as_draft(suite: Json, ready_at: str | None) -> bool:
     )
 
 
-def workflow_rows(suites_oldest_first: list[Json], ready_at: str | None) -> list[Json]:
+def workflow_rows(
+    suites_oldest_first: list[Json], ready_at: str | None, attempt_started: Callable[[int], str]
+) -> list[Json]:
     """One workflow's checks. Its newest run decides, and stays pending until that run completes:
     a job that waits on another isn't created until that one finishes, so an older run cancelled
     by this one may be the only copy of it for a while."""
     counted = [suite for suite in suites_oldest_first if not ran_as_draft(suite, ready_at)]
     if counted and counted[-1]["status"] == "COMPLETED":
-        return counted[-1]["rows"]
+        newest = counted[-1]
+        if not newest["rows"] and newest["conclusion"] in ("FAILURE", "STARTUP_FAILURE"):
+            # A broken workflow file fails its run before the run creates any job.
+            return [run_row(newest["workflowRun"], "fail", newest["conclusion"].lower())]
+        return newest["rows"]
     # Still going, or only draft runs so far (the run marking it ready starts hasn't registered).
     # A skip there doesn't count yet: a run an edit started while it was a draft skips everything.
     newest = (counted or suites_oldest_first)[-1]
+    run = newest["workflowRun"]
+    # A rerun keeps the previous attempt's copy of each job until it creates its own, so a failure
+    # that finished before the latest attempt started is the one being rerun.
+    rerun_from = (
+        attempt_started(run["databaseId"])
+        if counted and any(row["bucket"] in FAILED for row in newest["rows"])
+        else ""
+    )
     rows = [
-        {**row, "bucket": "pending"} if not counted or row["bucket"] == "skipping" else row
+        {**row, "bucket": "pending"}
+        if not counted
+        or row["bucket"] == "skipping"
+        or (row["bucket"] in FAILED and row["completed_at"] < rerun_from)
+        else row
         for row in newest["rows"]
     ]
     if any(row["bucket"] == "pending" for row in rows):
         return rows
-    run = newest["workflowRun"]
-    still_going = {
-        "name": f"{run['workflow']['name']} run",
-        "bucket": "pending",
-        "conclusion": "",
-        "link": run["url"],
-        "description": "",
-        "run": run["databaseId"],
-    }
-    return [*rows, still_going]
+    return [*rows, run_row(run, "pending")]
 
 
-def head_checks(pr: Json) -> dict[str, Json]:
+def head_checks(pr: Json, attempt_started: Callable[[int], str]) -> dict[str, Json]:
     commit = ((pr.get("commits") or {}).get("nodes") or [{}])[-1].get("commit") or {}
     ready = ((pr.get("timelineItems") or {}).get("nodes") or [{}])[-1].get("createdAt")
     ready_at = None if pr.get("isDraft") else ready
@@ -311,7 +335,7 @@ def head_checks(pr: Json) -> dict[str, Json]:
             rows += suite_rows
     for suites in workflows.values():
         suites.sort(key=lambda suite: (suite["workflowRun"]["createdAt"], suite["workflowRun"]["databaseId"]))
-        rows += workflow_rows(suites, ready_at)
+        rows += workflow_rows(suites, ready_at, attempt_started)
     for status in (commit.get("status") or {}).get("contexts") or []:
         rows.append({
             "name": status["context"],
@@ -400,7 +424,7 @@ def required_checks(repo: str, base: str) -> set[str]:
             names.update(gh_lines(["api", path, "--jq", jq]))
         except GhError as error:
             if "HTTP 404" not in str(error):  # 404 means no protection, which is normal
-                log(f"could not read required checks from {path}: {error}")
+                raise GhError(f"could not read required checks from {path}: {error}", error.transient) from error
     return names
 
 
@@ -417,7 +441,7 @@ class Watcher:
         self.printed: set[str] = set()
         self.events = 0
         self.required: set[str] | None = None
-        self.prev_snapshot: list[tuple[str, str]] | None = None
+        self.prev_snapshot: dict[str, tuple[str, str]] = {}
         self.pr_files: dict[str, set[str]] = {}
 
     def load(self) -> Json | None:
@@ -464,6 +488,10 @@ class Watcher:
         pr["viewer"] = data["viewer"]["login"]
         return pr
 
+    def attempt_started(self, run: int) -> str:
+        """When the run's latest attempt started: each rerun starts a new attempt."""
+        return gh(["api", f"repos/{self.repo}/actions/runs/{run}", "--jq", ".run_started_at"]).stdout.strip()
+
     def base_overlap(self, head: str, old: str, new: str) -> list[str]:
         """Files this PR touches that the new base commits also touch."""
         try:
@@ -494,11 +522,13 @@ class Watcher:
 
         base = pr["baseRefName"]
         if self.required is None:
+            # A failed lookup fails the poll, so the next poll tries again: without the required
+            # set, a skipped `check` would pass.
             self.required = required_checks(self.repo, base)
             gate = ", ".join(sorted(self.required)) or "none set, so every CI check gates"
             log(f"watching {self.repo}#{self.pr} until {self.until}; required checks: {gate}")
         try:
-            checks = head_checks(pr)
+            checks = head_checks(pr, self.attempt_started)
         except Unreadable as error:
             self.finish(1, [f"pr-wait stopped: {error}"])
         head = pr["headRefOid"]
@@ -519,13 +549,14 @@ class Watcher:
         # Runs register a few seconds after a push or an edit. Two identical polls in a
         # row guard against calling a half-registered set of checks finished, and
         # against reporting a cancel or a skip that a run about to register replaces.
-        snapshot = sorted((name, c["bucket"]) for name, c in watched.items())
+        snapshot = {name: (c["bucket"], c["link"]) for name, c in watched.items()}
         stable = snapshot == self.prev_snapshot
+        settled = tuple(n for n in ci.cancelled + ci.skipped_required if snapshot.get(n) == self.prev_snapshot.get(n))
         self.prev_snapshot = snapshot
         green = ci.green and stable
 
         fail_lines: list[str] = []
-        for name in ci.failed + ((ci.cancelled + ci.skipped_required) if stable else ()):
+        for name in ci.failed + settled:
             check = checks[name]
             label = "required check" if name in self.required else "check"
             if check["bucket"] == "fail":
