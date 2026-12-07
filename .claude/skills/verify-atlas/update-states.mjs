@@ -73,9 +73,11 @@ export async function appUpdateScene(change, ipcMain, require) {
   if (change.state === null) {
     kept.scene = null;
     handlers.set(CHANNEL, kept.own);
-    // Main answers only Atlas's own page in a window's top frame, so the ask comes from one.
-    const [window] = BrowserWindow.getAllWindows();
-    if (!window) throw new Error("the app has no window to ask its update state from");
+    // Main answers only Atlas's own page in a window's top frame, so the ask comes from one: not
+    // the could-not-start window's or the Compose ring's.
+    const isAppPage = (url) => url.startsWith("file:") && new URL(url).pathname.endsWith("/renderer/index.html");
+    const window = BrowserWindow.getAllWindows().find((each) => isAppPage(each.webContents.mainFrame.url));
+    if (!window) throw new Error("the app has no window showing Atlas's page to ask its update state from");
     const own = await kept.own({ sender: window.webContents, senderFrame: window.webContents.mainFrame });
     for (const send of kept.sends.values()) send(CHANNEL, own);
     return own.phase;
