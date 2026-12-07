@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import Counter
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from typing import Any, cast
 
@@ -137,7 +137,7 @@ class Presses:
         self._under_way: Counter[str | None] = Counter()
 
     @asynccontextmanager
-    async def pressing(self, session_id: str | None) -> AsyncIterator[None]:
+    async def pressing(self, session_id: str | None) -> AsyncGenerator[None]:
         self._started += 1
         self._under_way[session_id] += 1
         try:

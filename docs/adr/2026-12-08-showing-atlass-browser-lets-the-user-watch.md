@@ -5,9 +5,10 @@ Status: accepted (2026-12-08). Amends the Take over bullet of
 
 On a Self-hosted Atlas, "Show Atlas's browser" was Take over under another name: the shown window
 was the user's, and Atlas waited. On 2026-12-07 a developer's Atlas was searching Airbnb; they
-pressed Show only to watch, then minimised Chrome. Atlas's next steps were refused ("The rep has
-control of the cloud computer"), the search waited about 90 seconds and failed as superseded, and
-the chat told them to "hand it back" without saying where. Three hand-overs stayed held for days.
+pressed Show only to watch, then minimised Chrome. Atlas's next steps were refused in the cloud
+computer's words, which name neither Atlas's browser nor Hand back; the search waited about 90
+seconds and failed as superseded, and the chat told them to "hand it back" without saying where.
+Three hand-overs stayed held for days.
 
 ## Decision
 
@@ -45,7 +46,7 @@ the chat told them to "hand it back" without saying where. Three hand-overs stay
   user has it.
 - **The hosted cloud computer is unchanged.** Its Screen draws the computer in the app and is
   already look-only until Take over, so it has no Show (`screen.show` is refused there), and its
-  refusal and stage words still name the cloud computer and the rep.
+  refusal and stage words are as they were.
 
 ## Considered options
 
