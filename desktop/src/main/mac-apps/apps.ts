@@ -89,6 +89,10 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
     "failed",
     "The app didn't answer Atlas in time: it may or may not have done it, so look before trying again.",
   ],
+  app_not_responding: [
+    "failed",
+    "The app isn't answering, so nothing was done: wait a moment and look again, or tell the user it's stuck.",
+  ],
   unknown_command: ["failed", "Atlas on this computer can't drive apps yet."],
   helper_missing: ["failed", "Atlas's helper isn't running on this computer, so nothing was done."],
   helper_exited: [

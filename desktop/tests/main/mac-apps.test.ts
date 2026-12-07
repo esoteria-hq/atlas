@@ -246,6 +246,21 @@ describe("Apps on this computer", () => {
       expect(refused.message).not.toContain("System Settings");
   });
 
+  it("says an app still busy with an earlier request did nothing, unlike one that just ran late", async () => {
+    let failure = "app_not_responding";
+    const { helper } = aHelper(() => ({ ok: false, error: failure }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const busy = await refusedWith(answer(CLICK));
+    failure = "automation_failed";
+    const late = await refusedWith(answer(CLICK));
+
+    expect(busy.code).toBe("failed");
+    expect(busy.message).toContain("nothing was done");
+    expect(busy.message).not.toContain("may or may not");
+    expect(late.message).toContain("may or may not");
+  });
+
   it("says a readback that differs in words that fit a click or a scroll, not only a field", async () => {
     const { helper } = aHelper(() => ({ ok: false, error: "not_confirmed" }));
     const answer = answerer(() => ["mac_apps"], macApps(helper));
