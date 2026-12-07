@@ -2,9 +2,13 @@
 // for scripts/test.mjs to run once more on a Mac. There Bun sometimes never reports that a program
 // a test started has ended: about one start in 5,000, the program gone from the machine three
 // seconds later and Bun still waiting, on every Bun from the last release to today's canary
-// (docs/flaky-tests.md). Any other failure, or an error outside a test, runs nothing again.
+// (https://github.com/oven-sh/bun/issues/45483: under `bun test` on macOS a child's exit and close
+// can come before spawn() returns, so no listener hears them; docs/flaky-tests.md). Any other
+// failure, or an error outside a test, runs nothing again.
 
-const FILE = /^(?:##\[group\])?(tests\/\S+\.tsx?):$/;
+// A file's name, as Bun prints it in GitHub Actions (`::group::`, which the log shows as
+// `##[group]`) or elsewhere.
+const FILE = /^(?:::group::|##\[group\])?(tests\/\S+\.tsx?):$/;
 const FAILED = /^\(fail\) /;
 const TIMED_OUT = /^\s*\^ this test timed out after \d+ms\.$/;
 // Bun lists the failures again under this line, with no file over them.

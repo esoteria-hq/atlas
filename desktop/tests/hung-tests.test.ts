@@ -4,16 +4,16 @@ import { describe, expect, it } from "vitest";
 import { hungFiles } from "../scripts/hung-tests.mjs";
 
 const HUNG = [
-  "##[group]tests/main/self-hosting-esoteria-apps.test.ts:",
+  "::group::tests/main/self-hosting-esoteria-apps.test.ts:",
   "(pass) Esoteria's desktop apps a build carries > give the installer nothing from IDs [48.99ms]",
   "(fail) Esoteria's desktop apps a build carries > give the installer nothing from a build with none [5001.28ms]",
   "  ^ this test timed out after 5000ms.",
-  "##[endgroup]",
+  "::endgroup::",
   "",
-  "##[group]tests/main/coding-jobs-project.test.ts:",
+  "::group::tests/main/coding-jobs-project.test.ts:",
   "(fail) a Project folder job's push on this Mac > pushes the Work branch [30009.19ms]",
   "  ^ this test timed out after 30000ms.",
-  "##[endgroup]",
+  "::endgroup::",
 ];
 
 function run(...body: string[]) {
@@ -56,6 +56,19 @@ describe("the tests a Mac runs once more", () => {
       "tests/main/self-hosting-esoteria-apps.test.ts",
       "tests/main/coding-jobs-project.test.ts",
     ]);
+  });
+
+  it("are found under a file named as a log shows it, or with no group at all", () => {
+    const shown = run(
+      "##[group]tests/main/a.test.ts:",
+      "(fail) a > hangs [5001.00ms]",
+      "  ^ this test timed out after 5000ms.",
+      "tests/main/b.test.ts:",
+      "(fail) b > hangs [5001.00ms]",
+      "  ^ this test timed out after 5000ms.",
+    );
+
+    expect(hungFiles(shown)).toEqual(["tests/main/a.test.ts", "tests/main/b.test.ts"]);
   });
 
   it("are none when any test failed another way", () => {
