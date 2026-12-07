@@ -18,7 +18,9 @@ picture, so its updates offer nothing: there the entry and the pane name `Atlas'
 entry shows no stage (its Chrome starts for a step and closes after the run), and the user opens
 the pane from the entry. The user closing its shown window ends the hand-over in the engine,
 which keeps `closed` for the waiting ask and tells the chat Atlas holds it; the app sends no Hand
-back. Its `showing` follows the pane. A window that
+back. Following a chat reads its Screen before its endings, so a chat opened within the second
+before the engine ends it still hears the user holding it, and re-reads the endings on the update
+that follows. Its `showing` follows the pane. A window that
 follows a chat, or reconnects, hears none of its updates from before, so the store reads the
 chat's Screen (`screen.state`) then too: what the computer last said (the same update `screen.endings` carries), and the
 user's control with its task, and it offers the Screen only while the user holds the computer or a website card waits
@@ -80,7 +82,7 @@ taken over or not; closing the Screen sends `closed`. Each hand back names its a
 ask's call id, or a helper's task id; `ScreenState.ask` is the one being answered, so the Screen's
 own Hand back and Close end it too), and the engine keeps how it ended: the store reads a followed
 chat's endings (`screen.endings`, on follow, on reconnect, and on an update that gives control
-back to Atlas with no Hand back from this window) into `$endings` with those handed back in this
+back to Atlas from the user) into `$endings` with those handed back in this
 window, so after a reload the card still settles to "Cloud
 computer · Done | Skipped | Closed · {instruction}" with Open computer. A helper job's sign-in
 (`SignInCard`) is the same card on that job's computer, under the reply whose Task call started

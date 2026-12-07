@@ -33,6 +33,7 @@ from atlas.api.contracts.registry_screen import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
+from atlas.api.task_views import TAKE_OVER_NAMES
 from atlas.harness import card_wakes
 from atlas.integrations.cloud_computer import CloudComputer, CloudComputerError
 from atlas.integrations.cloud_computer_answers import FilledFields
@@ -46,8 +47,6 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.db import transaction
-from atlas.tool_names import old_names
-from atlas.tools.registry import BROWSER_ASK_USER
 
 if TYPE_CHECKING:
     from atlas.api.approval_cards import ApprovalDesk
@@ -277,12 +276,10 @@ async def hand_back_closed_windows(
         return
     for session_id, handed in holding:
         task = tasks.find(database, handed.task_id) if handed.task_id else None
-        if not await computer.given_back_by_itself(
-            session_id, tasks.browser_owner(database, task).id if task else None
-        ):
-            continue
+        screen = tasks.browser_owner(database, task).id if task else None
+        held = await computer.closed_by_the_user(session_id, screen)
         now_held = screen_hand_overs.of_session(database, session_id)
-        if now_held is None or not now_held.holding:
+        if held is None or now_held is None or not now_held.holding:
             continue
         ask = _open_ask(database, task)
         _handed_back(
@@ -295,15 +292,18 @@ async def hand_back_closed_windows(
             took_it=True,
             now=clock().timestamp(),
         )
+        computer.updates.control_moved(session_id, screen, held)
 
 
 def _open_ask(database: sqlite3.Connection, task: tasks.Task | None) -> str | None:
-    """The Take over call the task waits on the user for, if it does."""
+    """What the app names the step the task waits on the user for, if it does: a helper's task
+    id (its sign-in card), else the Take over call (the card under the chat's reply)."""
     if task is None or task.status != "waiting" or task.wait_reason != "sign-in":
         return None
-    return screen_hand_overs.asked_in(
-        database, task.id, (BROWSER_ASK_USER, *old_names(BROWSER_ASK_USER))
-    )
+    if task.parent_id:
+        return task.id
+    call = screen_hand_overs.asked(database, task.id, TAKE_OVER_NAMES)
+    return call.call_id if call else None
 
 
 def _user_holds(
@@ -356,15 +356,11 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
         screen_hand_overs.of_session(connection.database, session_id)
         or screen_hand_overs.HandOver()
     )
-    held_now = handed.holding
-    if held_now and computer is not None and where_atlas_browses() == "atlas_chrome":
-        task = tasks.find(connection.database, handed.task_id) if handed.task_id else None
-        held_now = await computer.held_by_the_user(_screen_of(connection, task))
     return ScreenStateResult(
         browser=browser_place(),
         computer=computer_update(told) if told else None,
-        holder="rep" if held_now else "atlas",
-        task_id=handed.task_id if held_now else None,
+        holder="rep" if handed.holding else "atlas",
+        task_id=handed.task_id if handed.holding else None,
         card_waiting=bool(
             approvals.waiting_in(connection.database, ["browser.send"], session_id=session_id)
         ),

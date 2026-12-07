@@ -78,26 +78,21 @@ def handed_back(database: sqlite3.Connection, session_id: str) -> HandOver | Non
     return _hand_over(row) if row else None
 
 
-def asked(database: sqlite3.Connection, task_id: str, names: Sequence[str]) -> str | None:
-    """The arguments of `task_id`'s latest completed Take over call, by any of the `names` the
-    tool has had; None for none."""
+@dataclass(frozen=True)
+class TakeOverCall:
+    call_id: str
+    arguments: str
+
+
+def asked(database: sqlite3.Connection, task_id: str, names: Sequence[str]) -> TakeOverCall | None:
+    """`task_id`'s latest completed Take over call, by any of the `names` the tool has had; None
+    for none."""
     row = database.execute(
-        "SELECT arguments FROM task_steps WHERE task_id=? AND status='completed' "
+        "SELECT call_id,arguments FROM task_steps WHERE task_id=? AND status='completed' "
         f"AND name IN ({','.join('?' * len(names))}) ORDER BY rowid DESC LIMIT 1",
         (task_id, *names),
     ).fetchone()
-    return row[0] if row else None
-
-
-def asked_in(database: sqlite3.Connection, task_id: str, names: Sequence[str]) -> str | None:
-    """The call id of `task_id`'s latest completed Take over call, by any of the `names` the tool
-    has had; None for none."""
-    row = database.execute(
-        "SELECT call_id FROM task_steps WHERE task_id=? AND status='completed' "
-        f"AND name IN ({','.join('?' * len(names))}) ORDER BY rowid DESC LIMIT 1",
-        (task_id, *names),
-    ).fetchone()
-    return row[0] if row else None
+    return TakeOverCall(row[0], row[1]) if row else None
 
 
 def _hand_over(row: tuple[int, str | None, str]) -> HandOver:

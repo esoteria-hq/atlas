@@ -56,6 +56,22 @@ describe("the chat's entry, with Atlas's Chrome", () => {
   });
 });
 
+describe("following a chat, with Atlas's Chrome", () => {
+  it("reads who holds its browser before how its asks ended, so an ask the engine ends between the two still settles", async () => {
+    const engine = new FakeEngine();
+    const { run } = await browsing(engine, "atlas_chrome");
+
+    const read = (method: string) =>
+      engine.requests.findIndex(
+        (request) =>
+          request.method === method &&
+          (request.params as { session_id?: string }).session_id === run.sessionId,
+      );
+    expect(read("screen.state")).toBeGreaterThanOrEqual(0);
+    expect(read("screen.state")).toBeLessThan(read("screen.endings"));
+  });
+});
+
 describe("the Screen beside the chat, with Atlas's Chrome", () => {
   it("draws no stream and asks for no ticket: it names the page and says the browser runs hidden", async () => {
     const engine = new FakeEngine();
