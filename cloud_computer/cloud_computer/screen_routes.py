@@ -99,6 +99,12 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
         except BrowserRefusal:
             await viewer.close(code=4404)
 
+    _add_control_routes(app, service)
+
+
+def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
+    """Who holds each task's mouse and keyboard, and the Take over and Hand back that move it."""
+
     @app.get("/screen/control")
     def screen_control(task_id: str | None = None) -> ControlState:
         control = service.browsers.control(task_id)

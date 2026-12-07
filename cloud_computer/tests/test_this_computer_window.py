@@ -1,0 +1,527 @@
+"""Atlas's Chrome on the user's own computer shown to the user: Take over shows the task's Chrome
+in a window of its own, its tabs in a group named Atlas, and Hand back or the user closing that
+window gives it back to Atlas."""
+
+import asyncio
+import contextlib
+import json
+import re
+import shlex
+import sys
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from urllib.request import urlopen
+
+import httpx
+import pytest
+import websockets
+from fastapi.testclient import TestClient
+from httpx2 import Response
+
+from cloud_computer.browsers import Browsers
+from cloud_computer.chrome import ATLAS_TABS, find_chrome
+from cloud_computer.contracts_base import task_digest
+from cloud_computer.this_computer import (
+    NO_SCREEN,
+)
+from tests.conftest import local_proxy
+from tests.test_browser_process_recovery import kill_task_chrome
+from tests.test_this_computer import TASK, navigate, on_this_computer, page_seen
+
+
+@pytest.fixture
+def launches(tmp_path: Path) -> Path:
+    return tmp_path / "chrome-launches.txt"
+
+
+@pytest.fixture
+def recording_chrome(tmp_path: Path, launches: Path) -> Path:
+    wrapper = tmp_path / "recording-chrome"
+    chrome = shlex.quote(str(find_chrome()))
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        f'printf "%s\\n" "$*" >> {shlex.quote(str(launches))}\n'
+        'case " $* " in *" --headless=new "*) ;; *) set -- --headless=new "$@" ;; esac\n'
+        "unset DISPLAY\n"
+        f'exec {chrome} "$@"\n'
+    )
+    wrapper.chmod(0o700)
+    return wrapper
+
+
+@pytest.fixture
+def a_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DISPLAY", ":0")
+
+
+def chrome_launches(launches: Path) -> list[str]:
+    return [line for line in launches.read_text().splitlines() if "--user-data-dir=" in line]
+
+
+def profile_of(arguments: str) -> str:
+    found = re.search(r"--user-data-dir=(\S+)", arguments)
+    assert found, arguments
+    return found.group(1)
+
+
+def forget_seen(pages: str, signal: str) -> None:
+    assert httpx.post(f"{pages}/page-signals/{signal}").status_code == 204
+
+
+def test_take_over_shows_the_tasks_chrome_on_its_page_and_hand_back_hides_it(
+    data_dir: Path,
+    pages: str,
+    page_signal: str,
+    recording_chrome: Path,
+    launches: Path,
+    a_screen: None,
+) -> None:
+    url = f"{pages}/pricing.html?visit_signal={page_signal}"
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, url).status_code == 200
+        [working] = chrome_launches(launches)
+        assert "--headless=new" in working.split()
+        forget_seen(pages, page_signal)
+
+        taken = service.post("/screen/take-over", json={"task_id": "here"})
+
+        assert taken.status_code == 200, taken.text
+        assert taken.json()["holder"] == "rep"
+        shown = chrome_launches(launches)[-1]
+        assert len(chrome_launches(launches)) == 2
+        assert "--headless=new" not in shown.split()
+        assert profile_of(shown) == profile_of(working)
+        assert page_seen(pages, page_signal), "The shown Chrome didn't open the task's page."
+
+        handed = service.post("/screen/hand-back", json={"task_id": "here"})
+
+        assert handed.status_code == 200, handed.text
+        assert handed.json()["holder"] == "atlas"
+        assert not chrome_is_running(data_dir, "here")
+        again = service.post("/browser/snapshot", json=TASK)
+        assert again.status_code == 200, again.text
+        assert again.json()["url"] == url
+        hidden = chrome_launches(launches)[-1]
+        assert len(chrome_launches(launches)) == 3
+        assert "--headless=new" in hidden.split()
+        assert profile_of(hidden) == profile_of(working)
+
+
+def close_the_window_as_the_user_does(data_dir: Path, task_id: str) -> None:
+    port, _ = devtools_port(data_dir, task_id)
+    with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as listed:
+        pages = [each["id"] for each in json.load(listed) if each["type"] == "page"]
+    assert pages, "The shown Chrome had no page to close."
+    for page in pages:
+        with urlopen(f"http://127.0.0.1:{port}/json/close/{page}", timeout=5):
+            pass
+
+
+def quit_chrome_as_its_last_window_closes(data_dir: Path, task_id: str) -> None:
+    """On Linux and Windows, Chrome quits once the user closes its last window."""
+    port, route = devtools_port(data_dir, task_id)
+
+    async def quit_it() -> None:
+        async with websockets.connect(f"ws://127.0.0.1:{port}{route}") as socket:
+            await socket.send(json.dumps({"id": 1, "method": "Browser.close"}))
+            with contextlib.suppress(websockets.ConnectionClosed):
+                await socket.recv()
+
+    asyncio.run(quit_it())
+
+
+@pytest.mark.parametrize(
+    "close_the_window",
+    [close_the_window_as_the_user_does, quit_chrome_as_its_last_window_closes],
+)
+def test_closing_the_shown_window_hands_the_task_back_and_closes_its_chrome(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    launches: Path,
+    a_screen: None,
+    close_the_window: Callable[[Path, str], None],
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+
+        close_the_window(data_dir, "here")
+
+        until(
+            lambda: holder(service, "here") == "atlas" and not chrome_is_running(data_dir, "here")
+        )
+        assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
+            "atlas"
+        ), "Closing the window left the task in the user's hands."
+        assert not chrome_is_running(data_dir, "here"), "The closed window's Chrome kept running."
+        assert len(chrome_launches(launches)) == 2
+
+        handed = service.post("/screen/hand-back", json={"task_id": "here"})
+
+        assert handed.status_code == 200, handed.text
+        assert handed.json()["holder"] == "atlas"
+        assert len(chrome_launches(launches)) == 2, "A Hand back after the close started a Chrome."
+        assert not chrome_is_running(data_dir, "here")
+        again = service.post("/browser/snapshot", json=TASK)
+        assert again.status_code == 200, again.text
+        assert "--headless=new" in chrome_launches(launches)[-1].split()
+
+
+def test_a_closed_window_whose_hand_back_fails_still_leaves_atlas_holding_the_task(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def fails(_browsers: Browsers, _task_id: str | None) -> None:
+        raise RuntimeError("The window wouldn't close.")
+
+    monkeypatch.setattr(Browsers, "hide", fails)
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+
+        quit_chrome_as_its_last_window_closes(data_dir, "here")
+
+        until(lambda: holder(service, "here") == "atlas")
+        assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
+            "atlas"
+        ), "A failed hand back left the task in the user's hands."
+    assert any("The window wouldn't close." in str(each.exc_info) for each in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "close_the_window",
+    [close_the_window_as_the_user_does, quit_chrome_as_its_last_window_closes],
+)
+def test_a_take_over_pressed_while_a_closed_window_is_handed_back_leaves_the_user_holding_one(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    monkeypatch: pytest.MonkeyPatch,
+    close_the_window: Callable[[Path, str], None],
+) -> None:
+    hiding, let_go = threading.Event(), threading.Event()
+    hide = Browsers.hide
+
+    async def held(browsers: Browsers, task_id: str | None) -> None:
+        if not hiding.is_set():
+            hiding.set()
+            await asyncio.to_thread(let_go.wait, 60)
+        await hide(browsers, task_id)
+
+    monkeypatch.setattr(Browsers, "hide", held)
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        close_the_window(data_dir, "here")
+        assert hiding.wait(30), "The closed window was never handed back."
+
+        taken: list[Response] = []
+        again = threading.Thread(
+            target=lambda: taken.append(service.post("/screen/take-over", json={"task_id": "here"}))
+        )
+        again.start()
+        time.sleep(1)
+        let_go.set()
+        again.join(60)
+        time.sleep(1)
+
+        assert taken and taken[0].status_code == 200, taken
+        assert holder(service, "here") == "rep", (
+            "The closed window's hand back undid the Take over."
+        )
+        assert chrome_is_running(data_dir, "here"), "The new Take over shows no window."
+
+
+def test_a_closed_windows_hand_back_heard_after_a_new_take_over_leaves_that_window_alone(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    let_go = threading.Event()
+    when_closed = Browsers._hand_back_when_closed  # pyright: ignore[reportPrivateUsage] - the test holds the closed window's hand back back
+
+    def late(browsers: Browsers, browser: Any, task_id: str | None) -> None:
+        handing = browsers.hand_back_on_close
+        assert handing is not None
+
+        async def after_the_take_over(*heard: Any) -> None:
+            await asyncio.to_thread(let_go.wait, 60)
+            await handing(*heard)
+
+        browsers.hand_back_on_close = after_the_take_over
+        try:
+            when_closed(browsers, browser, task_id)
+        finally:
+            browsers.hand_back_on_close = handing
+
+    monkeypatch.setattr(Browsers, "_hand_back_when_closed", late)
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        quit_chrome_as_its_last_window_closes(data_dir, "here")
+        until(lambda: not chrome_is_running(data_dir, "here"))
+
+        taken = service.post("/screen/take-over", json={"task_id": "here"})
+        let_go.set()
+        time.sleep(2)
+
+        assert taken.status_code == 200, taken.text
+        assert holder(service, "here") == "rep", (
+            "The closed window's hand back undid the Take over."
+        )
+        assert chrome_is_running(data_dir, "here"), (
+            "The closed window's hand back closed the new one."
+        )
+
+
+def until(check: Callable[[], bool], seconds: float = 30) -> None:
+    """Return once `check` holds or `seconds` passed; the caller asserts what it waited for."""
+    deadline = time.monotonic() + seconds
+    while not check() and time.monotonic() < deadline:
+        time.sleep(0.2)
+
+
+def holder(service: TestClient, task_id: str) -> str:
+    """Who holds `task_id`'s mouse and keyboard, as the service says."""
+    return service.get("/screen/control", params={"task_id": task_id}).json()["holder"]
+
+
+def test_atlass_tabs_asks_chrome_for_tab_groups_alone() -> None:
+    manifest = json.loads((ATLAS_TABS / "manifest.json").read_text())
+
+    assert manifest["permissions"] == ["tabGroups"]
+    assert "host_permissions" not in manifest
+
+
+def tab_groups(data_dir: Path, task_id: str, first: str = "") -> list[dict[str, Any]]:
+    """Each tab's window, group and its title and colour, read once every tab is grouped (or 15 s
+    passed) and only through the extension that keeps them, which runs `first` before."""
+    port, route = devtools_port(data_dir, task_id)
+
+    async def read() -> list[dict[str, Any]]:
+        async with websockets.connect(f"ws://127.0.0.1:{port}{route}", max_size=None) as socket:
+            asked = 0
+
+            async def call(
+                method: str, params: dict[str, object], session: str = ""
+            ) -> dict[str, Any]:
+                nonlocal asked
+                asked += 1
+                await socket.send(
+                    json.dumps(
+                        {"id": asked, "method": method, "params": params}
+                        | ({"sessionId": session} if session else {})
+                    )
+                )
+                while (answer := json.loads(await socket.recv())).get("id") != asked:
+                    pass
+                return answer.get("result", {})
+
+            deadline = time.monotonic() + 15
+            workers: list[dict[str, Any]] = []
+            while not workers and time.monotonic() < deadline:
+                targets: list[dict[str, Any]] = (await call("Target.getTargets", {}))["targetInfos"]
+                workers = [
+                    each
+                    for each in targets
+                    if each["type"] == "service_worker" and each["url"].endswith("/background.js")
+                ]
+                await asyncio.sleep(0 if workers else 0.2)
+            assert workers, "No extension marks the shown Chrome's tabs."
+            attached = await call(
+                "Target.attachToTarget", {"targetId": workers[0]["targetId"], "flatten": True}
+            )
+            session: str = attached["sessionId"]
+
+            async def evaluate(expression: str) -> Any:
+                said = await call(
+                    "Runtime.evaluate",
+                    {"expression": expression, "awaitPromise": True, "returnByValue": True},
+                    session,
+                )
+                return said["result"].get("value")
+
+            if first:
+                await evaluate(first)
+            tabs: list[dict[str, Any]] = []
+            while time.monotonic() < deadline:
+                tabs = await evaluate(
+                    "Promise.all([chrome.tabs.query({}), chrome.tabGroups.query({})])"
+                    ".then(([tabs, groups]) => tabs.map((tab) => ({window: tab.windowId, group:"
+                    " tab.groupId, ...(({title, color}) => ({title: title ?? null, color}))"
+                    "(groups.find((g) => g.id === tab.groupId) || {})})))"
+                )
+                if tabs and all(tab["title"] for tab in tabs):
+                    return tabs
+                await asyncio.sleep(0.2)
+            return tabs
+
+    return asyncio.run(read())
+
+
+def test_the_shown_chromes_tabs_sit_in_a_group_named_atlas(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+
+        tabs = tab_groups(data_dir, "here")
+
+    assert tabs, "The shown Chrome has no tab."
+    assert {tab["title"] for tab in tabs} == {"Atlas"}, tabs
+    assert {tab["color"] for tab in tabs} == {"blue"}, tabs
+
+
+def test_two_tabs_opened_at_once_in_the_shown_chrome_share_one_atlas_group(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+
+        tabs = tab_groups(
+            data_dir,
+            "here",
+            first="chrome.windows.create({url: ['about:blank', 'about:blank']}).then(() => 0)",
+        )
+
+    windows = {tab["window"] for tab in tabs}
+    assert len(windows) == 2, tabs
+    assert {tab["title"] for tab in tabs} == {"Atlas"}, tabs
+    for window in windows:
+        assert len({tab["group"] for tab in tabs if tab["window"] == window}) == 1, tabs
+
+
+def test_taking_over_a_task_with_no_chrome_open_shows_one(
+    data_dir: Path, recording_chrome: Path, launches: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        taken = service.post("/screen/take-over", json={"task_id": "here"})
+
+        assert taken.status_code == 200, taken.text
+        [shown] = chrome_launches(launches)
+        assert "--headless=new" not in shown.split()
+
+
+def test_a_sign_in_made_in_the_shown_chrome_reaches_later_headless_ones(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/saved-sign-in.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        users_own_navigation(data_dir, "here", f"{pages}/saved-sign-in.html?sign-in")
+
+        assert service.post("/screen/hand-back", json={"task_id": "here"}).status_code == 200
+        later = navigate(
+            service,
+            f"{pages}/saved-sign-in.html",
+            {"session_id": "later", "task_id": "later", "trigger": "chat"},
+        )
+
+    assert later.status_code == 200, later.text
+    assert "Cookie: signed in as Dana" in later.json()["snapshot"], later.text
+    assert "Token: signed in as Dana" in later.json()["snapshot"], later.text
+
+
+def test_hand_back_after_the_user_closed_the_shown_chrome(
+    data_dir: Path, pages: str, recording_chrome: Path, launches: Path, a_screen: None
+) -> None:
+    url = f"{pages}/pricing.html"
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, url).status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        kill_task_chrome(data_dir, "here")
+
+        handed = service.post("/screen/hand-back", json={"task_id": "here"})
+
+        assert handed.status_code == 200, handed.text
+        assert handed.json()["holder"] == "atlas"
+        again = service.post("/browser/snapshot", json=TASK)
+        assert again.status_code == 200, again.text
+        assert again.json()["url"] == url
+        assert "--headless=new" in chrome_launches(launches)[-1].split()
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="a Mac always has a screen")
+def test_take_over_on_linux_with_no_screen_says_so_and_takes_nothing(
+    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+
+        taken = service.post("/screen/take-over", json={"task_id": "here"})
+
+        assert taken.status_code == 409
+        assert taken.json() == {"error": NO_SCREEN}
+        assert service.get("/screen/control", params={"task_id": "here"}).json()["holder"] == (
+            "atlas"
+        )
+        assert service.post("/browser/snapshot", json=TASK).status_code == 200
+    assert NO_SCREEN == "This computer has no screen to show Atlas's browser on."
+
+
+def chrome_is_running(data_dir: Path, task_id: str) -> bool:
+    if not (profile_folder(data_dir, task_id) / "DevToolsActivePort").is_file():
+        return False
+    port, _ = devtools_port(data_dir, task_id)
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+def profile_folder(data_dir: Path, task_id: str) -> Path:
+    return data_dir / "tasks" / task_digest(task_id) / "browser-profile"
+
+
+def devtools_port(data_dir: Path, task_id: str) -> tuple[str, str]:
+    """The task's Chrome's remote-control port, and its browser-wide socket's path there."""
+    port, route = (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().split()
+    return port, route
+
+
+def users_own_navigation(data_dir: Path, task_id: str, url: str) -> None:
+    port, _ = devtools_port(data_dir, task_id)
+    with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as listed:
+        page = next(each for each in json.load(listed) if each["type"] == "page")
+
+    async def go() -> None:
+        async with websockets.connect(page["webSocketDebuggerUrl"], max_size=None) as socket:
+            await socket.send(
+                json.dumps({"id": 1, "method": "Page.navigate", "params": {"url": url}})
+            )
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                await socket.send(
+                    json.dumps(
+                        {
+                            "id": 2,
+                            "method": "Runtime.evaluate",
+                            "params": {"expression": "document.readyState + ' ' + document.cookie"},
+                        }
+                    )
+                )
+                while (answer := json.loads(await socket.recv())).get("id") != 2:
+                    pass
+                said = str(answer.get("result", {}).get("result", {}).get("value", ""))
+                if said.startswith("complete") and "saved_session=dana" in said:
+                    return
+                await asyncio.sleep(0.1)
+            raise AssertionError("The user's page didn't sign in.")
+
+    asyncio.run(go())
