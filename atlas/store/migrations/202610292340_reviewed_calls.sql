@@ -2,7 +2,7 @@
 -- something, a Subagent launch, a routine or trigger saved, a skill saved) that ran once Auto
 -- Review, one of the user's rules or their Allow on its card let it: its receipt on What Atlas did,
 -- and one of Home's Results when it acted outside or saved a routine or skill with nobody deciding
--- it (.scratch/approvals-auto-review/issues/07; store.reviewed_calls).
+-- it (store.reviewed_calls).
 CREATE TABLE reviewed_calls (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,

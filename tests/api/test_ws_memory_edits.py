@@ -52,11 +52,11 @@ def test_an_edited_point_reads_as_the_rep_corrected_it(rpc: Rpc, isolated_home: 
     assert [(p["text"], p["source"]) for p in points] == [
         (
             "Dana covers the Baltics.",
-            {"kind": "corrected", "title": None, "to": None, "channel": None},
+            {"kind": "corrected", "title": None, "to": None, "channel": None, "computer": None},
         ),
         (
             "Replies under 80 words.",
-            {"kind": "corrected", "title": None, "to": None, "channel": None},
+            {"kind": "corrected", "title": None, "to": None, "channel": None, "computer": None},
         ),
     ]
 
@@ -109,7 +109,13 @@ def test_forget_then_undo_puts_the_line_back_exactly_where_it_stood(
     files = rpc.call("memory.files")
     assert files["business"]["dropped"] == []
     globex = files["business"]["lines"][1]
-    assert globex["source"] == {"kind": "chat", "title": "Accounts", "to": None, "channel": None}
+    assert globex["source"] == {
+        "kind": "chat",
+        "title": "Accounts",
+        "to": None,
+        "channel": None,
+        "computer": None,
+    }
     learned = [line["text"] for line in files["learned"]["lines"]]
     assert learned.count("Globex is a prospect.") == 1
 
@@ -137,6 +143,7 @@ def test_a_line_added_lands_in_the_chosen_section_once(rpc: Rpc, isolated_home: 
         "title": None,
         "to": None,
         "channel": None,
+        "computer": None,
     }
     assert "- **Timezone:** Europe/Oslo\n" in text_on_disk(isolated_home, "USER.md")
     assert (
@@ -291,7 +298,13 @@ def test_a_corrected_business_line_is_dropped_as_corrected_and_atlas_s_own_as_up
     assert business["lines"][0] == {
         "text": "Acme renews in May.",
         "shown": "Acme renews in May.",
-        "source": {"kind": "corrected", "title": None, "to": None, "channel": None},
+        "source": {
+            "kind": "corrected",
+            "title": None,
+            "to": None,
+            "channel": None,
+            "computer": None,
+        },
         "at": business["lines"][0]["at"],
     }
 

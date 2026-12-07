@@ -213,6 +213,7 @@ def catalogue_card(
     )
 
 
+# An action named by its API path (as some of HubSpot's are), which never reads as words.
 _API_PATH = re.compile(r"[/{}]")
 _A_PATH_IN_WORDS = re.compile(r"(?:^|\s)/|[{}]")
 _CLAUSE_END = re.compile(r"[.,;:(]\s|[.;:]$|\s\(")

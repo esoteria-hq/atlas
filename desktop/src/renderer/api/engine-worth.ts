@@ -6,7 +6,7 @@ import type { Reads } from "./source-map";
 import type { Tally, Worth } from "./worth";
 
 export const engineTally = (engine: EngineClient): Reads<"tally"> => ({
-  financial: async () => engine.request("financial.summary", {}),
+  financial: async (area) => engine.request("financial.summary", area ? { area } : {}),
   tally: async () => tallyFrom(await engine.request("worth.tally", {})),
 });
 

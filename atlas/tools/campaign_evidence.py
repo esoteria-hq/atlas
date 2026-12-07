@@ -106,4 +106,5 @@ register(
     namespace="atlas",
     step=("read", "retained sales updates"),
     status="reading",
+    from_others=True,
 )

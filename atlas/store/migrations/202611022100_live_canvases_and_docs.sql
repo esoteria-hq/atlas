@@ -1,6 +1,6 @@
--- Live Canvases (.scratch/live-pages): each source's last value, kept by Canvas and source id
--- across versions; each picture a Canvas holds; and Docs, the Markdown documents the user and
--- Atlas both edit, every save a version.
+-- Live Canvases: each source's last value, kept by Canvas and source id across versions; each
+-- picture a Canvas holds; and Docs, the Markdown documents the user and Atlas both edit, every save
+-- a version.
 CREATE TABLE canvas_source_values (
     canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
     source_id TEXT NOT NULL,

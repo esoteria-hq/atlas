@@ -72,8 +72,8 @@ export function pdfName(title: string): string {
   return `${named.slice(0, 120)}.pdf`;
 }
 
-/** The Canvas drawn as it shows, printed and saved to Downloads as `title`'s PDF; false when it
- * couldn't be. `serve` gives its sealed page's address. */
+/** The Canvas drawn as it shows, printed and saved to Downloads as `title`'s PDF: the path of the
+ * copy, or null when it couldn't be. `serve` gives its sealed page's address. */
 export async function saveCanvasPdf(
   canvas: ShownCanvas & { title: string },
   {
@@ -83,14 +83,14 @@ export async function saveCanvasPdf(
   }: {
     serve: (canvas: ShownCanvas) => string;
     printer: Printer;
-    save: (name: string, bytes: Uint8Array) => Promise<boolean>;
+    save: (name: string, bytes: Uint8Array) => Promise<string | null>;
   },
-): Promise<boolean> {
+): Promise<string | null> {
   try {
     const pdf = await printer.print(serve(canvas));
     return await save(pdfName(canvas.title), pdf);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -112,6 +112,6 @@ export function answerCanvases(pages: SealedPages, downloads: () => string): voi
               save: (name, bytes) => saveToDownloads(downloads(), name, bytes),
             },
           )
-        : false,
+        : null,
   });
 }

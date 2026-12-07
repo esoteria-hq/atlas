@@ -30,7 +30,7 @@ Task costs, the execution quantum, the private checkpoint and the Check-in, prov
   to a minute past it, else a minute doubling to ten, never paused (`transport.md`, the user's
   plan at its usage limit). Automatic wake never clears Stop or progress evidence.
 
-- **Loop guardrails** (`loop_guards.py`) port Hermes's `agent/tool_guardrails.py` and run in every
+- **Loop guardrails** (`loop_guards.py`) port Hermes's tool guardrails and run in every
   run: notes appended to repeated results, refusals past `execution:` limits (recorded as the
   step's result, reading as not run), a `stalled` pause only when Atlas calls a refused call
   again (a sealed run, which no one can Continue, ends failed instead:

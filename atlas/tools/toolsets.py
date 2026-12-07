@@ -338,20 +338,20 @@ _MAC_FILE_CHANGES = (
 # (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
 USERS_APPS = "mac_apps"
 _DRIVES_THE_USERS_COMPUTER = (
-    "ListMacApps",
-    "FindMacApp",
-    "CheckMacAppPermissions",
-    "ReadMacAppState",
-    "LookAtMacApp",
-    "ClickInMacApp",
-    "DragInMacApp",
-    "HoverInMacApp",
-    "ScrollInMacApp",
-    "PressKeyInMacApp",
-    "TypeInMacApp",
-    "SetMacAppValue",
-    "PerformMacAppAction",
-    "WaitForMacApp",
+    "ListComputerApps",
+    "FindComputerApp",
+    "CheckComputerAppPermissions",
+    "ReadComputerAppState",
+    "LookAtComputerApp",
+    "ClickInComputerApp",
+    "DragInComputerApp",
+    "HoverInComputerApp",
+    "ScrollInComputerApp",
+    "PressKeyInComputerApp",
+    "TypeInComputerApp",
+    "SetComputerAppValue",
+    "PerformComputerAppAction",
+    "WaitForComputerApp",
 )
 DRIVES_THE_USERS_COMPUTER = frozenset(_DRIVES_THE_USERS_COMPUTER)
 

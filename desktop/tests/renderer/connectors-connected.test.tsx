@@ -481,6 +481,43 @@ it("shows event setup separately from a connected account", async () => {
   expect(drawer.getByText("Gmail · Needs setup")).toBeInTheDocument();
 });
 
+it("a failed read of an app's monitoring waits for Try again rather than a timer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(NOW);
+  const engine = new FakeEngine();
+  engine.handlers["source.list"] = (_params, { refuse }) =>
+    refuse({ code: -32603, message: "Temporary read failure." });
+  const { user } = await openConnectors(new FakeConnectors([GOOGLE]), {}, engine);
+  await user.click(await screen.findByRole("button", { name: "Manage Google" }));
+  const drawer = within(screen.getByRole("dialog", { name: "Google" }));
+  const failed = (await drawer.findByText(/Atlas couldn.t read the monitoring/)).closest("p");
+  if (!failed) throw new Error("The failure has no line of its own");
+  const asked = () => engine.calls.filter((method) => method === "source.list").length;
+  const before = asked();
+
+  await act(() => vi.advanceTimersByTimeAsync(40_000));
+  expect(asked()).toBe(before);
+
+  engine.handlers["source.list"] = (_params, { answer }) =>
+    answer({
+      catalogue: [],
+      connections: [
+        {
+          connection_id: "google",
+          provider: "google",
+          product: "Gmail",
+          state: "monitoring",
+          reason: "Atlas reads new mail as it comes.",
+          pending: 0,
+        },
+      ],
+    });
+  await user.click(within(failed).getByRole("button", { name: "Try again" }));
+  expect(await drawer.findByText("Gmail · Monitoring")).toBeInTheDocument();
+});
+
+// The line counts what is connected and what needs the user; each lost app says what
+// stopped on its own banner, the engine's words its title.
 describe("the page line and banners for a lost connection", () => {
   it("counts it on the line, and its banner says what Atlas can't read until it is reconnected", async () => {
     await openConnectors();

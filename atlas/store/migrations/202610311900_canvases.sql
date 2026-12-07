@@ -1,7 +1,7 @@
--- Canvases (.scratch/files-and-documents/issues/16): each one's versions that compiled, newest
--- shown, each the source Atlas wrote, the module the compiler made of it and the published file
--- the chat's card shows; and the draft a write or edit that failed to compile left, which the
--- next edit patches while the last version that compiled keeps showing.
+-- Canvases: each one's versions that compiled, newest shown, each the source Atlas wrote, the
+-- module the compiler made of it and the published file the chat's card shows; and the draft a
+-- write or edit that failed to compile left, which the next edit patches while the last version
+-- that compiled keeps showing.
 CREATE TABLE canvases (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,

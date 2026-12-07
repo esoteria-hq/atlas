@@ -1,4 +1,6 @@
-"""The Round beside a Comeback starts nothing twice."""
+"""The Round beside a Comeback starts nothing twice
+(docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md,
+docs/adr/2026-11-05-the-round-starts-wake-ups.md)."""
 
 from typing import Any
 

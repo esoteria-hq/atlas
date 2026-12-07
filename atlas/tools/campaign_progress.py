@@ -74,4 +74,5 @@ register(
     namespace="atlas",
     step=("check", "campaign progress"),
     status="reading",
+    from_others=True,
 )

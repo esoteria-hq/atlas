@@ -1,4 +1,6 @@
-"""The Decision model decides which ambient app changes wake Atlas."""
+"""The Decision model decides which ambient app changes wake Atlas
+(docs/adr/2026-11-11-automated-mail-wakes-atlas-only-when-asked.md,
+docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md)."""
 
 import json
 import time

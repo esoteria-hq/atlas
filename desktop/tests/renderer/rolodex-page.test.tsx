@@ -182,7 +182,14 @@ const PILOT = pageOf(
     company: NORTHWIND_LINK.path,
     company_name: "Northwind",
     deal: PILOT_DEAL,
-    open_deal: { amount: 48000, currency: "USD" },
+    open_deal: {
+      name: "Northwind pilot",
+      amount: 48000,
+      currency: "USD",
+      stage: "negotiating",
+      close: "2026-10-30",
+      last_touch: null,
+    },
     people: [PRIYA_LINK],
   }),
   {
@@ -441,7 +448,7 @@ it("the page's line prints no cue, its key still named Fix: the box at the foot 
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("ESO-177: a step lapsed after weeks of quiet is never pushed: the line offers a check-in", async () => {
+it("a step lapsed after weeks of quiet is never pushed: the line offers a check-in", async () => {
   const engine = engineWithPages();
   engine.rolodexPages.add(
     pageOf(

@@ -36,11 +36,25 @@ WebSearch and WebFetch, the dedicated public research tools, and the label on ev
   bytes, 25 MB at most), which the chat shows
   (`docs/adr/2026-11-04-a-web-picture-is-kept-without-a-cloud-computer.md`).
 
-- `untrusted.py`: what Atlas holds against words others wrote. The web tools and the browser
-  label every result holding a page's text, a picture's answer or tab titles (`FROM_THE_WEB`),
-  and `Read`, `SearchFiles` and `EditFile` every result holding a file's words
-  (`FROM_OTHERS`); an address shaped like it carries a key or token (`carries_a_secret`,
-  Hermes's shapes from `agent/redact.py`, each standing alone, an OpenAI key mixing case and
+- `web_addresses.py`: which lookups meet Auto Review before they run
+  (`AsItRuns.could_carry_out`;
+  `docs/adr/2026-12-04-web-lookups-that-could-carry-data-out-are-reviewed.md`). A WebFetch whose
+  every address is, exactly, one a WebSearch returned (a result's or a picture's own address,
+  never the words searched, which a result echoes) or one the user wrote in this chat (never
+  compression's summary; a Subagent also counts the chat whose work assigned it) goes
+  unreviewed; any other (a query string, a fragment, a page or host the run put together, a
+  backslash or a user name, which Chrome reads otherwise than Python) goes to the reviewer
+  first, which blocks one carrying what the user didn't ask to send. A WebSearch is reviewed
+  only when its words hold such an address. Both read the session's stored history
+  (`store.session_reads`) on every call. Allow once on a fetch's card covers that site for the
+  turn, as for `OpenUrl`.
+
+- `untrusted.py`: what Atlas holds against words others wrote. The evidence wrapper labels every
+  result of a tool whose results hold others' words (`FROM_OTHERS` in `atlas_source`,
+  `registry.from_others`); the web tools and the browser also label a page's text, a picture's
+  answer or tab titles (`FROM_THE_WEB`), and `Read`, `SearchFiles` and `EditFile` a file's words
+  (`FROM_OTHERS`) in the result itself; an address shaped like it carries a key or token (`carries_a_secret`,
+  Hermes's redaction shapes, each standing alone, an OpenAI key mixing case and
   digits and a Slack token holding digits, so neither a word holding "sk-" nor a slug like
   `sk-hynix-earnings` is one) is refused before Tavily or the browser hears of it.
 

@@ -7,8 +7,7 @@ Repeated notices during one read require one later read. Primary approval events
 state by revision; a sending card's retry overlay survives canonical reads at the same revision.
 Peer row words come from the list, without numbered events for every peer.
 
-Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`
-and `.scratch/cloud-computer-reliability/spec.md`. The controlling action policy is
+Current task/approval/computer behavior is defined by `docs/specs/2026-10-10-atlas-task-runtime.md`. The controlling action policy is
 `docs/specs/2026-10-15-requested-work-autonomy.md`. Supported requested reversible edits execute
 within scope and show their verified tool result, without a pending approval card. Outbound
 communication, sharing and campaign sends use their action-specific chat cards; protected
@@ -20,7 +19,7 @@ Routine configuration and execution delivery also follow
 `docs/specs/2026-10-11-routine-chat-and-results.md`, except that routines save with no yes
 (`docs/adr/2026-10-29-routines-save-without-a-yes.md`).
 What a routine or Atlas's own work brings the user arrives as Atlas cards, one thing each (see
-`docs/guides/desktop/atlas-cards.md` and `.scratch/card-system/spec.md`).
+`docs/guides/desktop/atlas-cards.md`).
 
 A card that spends money or credits (its `charge`: shop, amount, payment method, shown with its
 yes and Cancel) is approved with this computer's passkey (`store/card-passkeys.ts`): the
@@ -43,7 +42,7 @@ inside Atlas's last reply: its standing line under what it said (`ChatTaskPlan`:
 checklist, which stays Atlas's own; the cloud computer's hand-over card under it),
 and under its words, above its
 keys, what needs the user (`ChatTaskCards`) with its questions (`AtlasAsks.tsx`, the question card
-`cards/QuestionCard.tsx`, `.scratch/card-parity/issues/08-question-card.md`: each question by its
+`cards/QuestionCard.tsx`: each question by its
 `answer_kind`, options for a `choice`, lettered A, B, C… with "Something else…" after them, which
 opens the user's own words; the user's own words alone for `text`; and for `file` a paperclip
 leading the answer box (`cards/answer-box.tsx`, the pen's place on every other question) whose
@@ -201,8 +200,7 @@ by hand. A yes or no goes at once, with no Undo
 screen is finished through the window's decide (`finishOffScreen`, `setDecideOffScreen`), which
 decides only an approval card; a proposal or suggestion whose card left mid-Undo (a routine
 suggestion's Add, a meeting promise's Do it) is carried out by its own `onVerb`. An email, a
-Slack message or a text is edited in place while it waits (`in-place.tsx`,
-`.scratch/card-parity/issues/07-draft-card.md`): its fields are inputs (an email's To, Cc, Bcc
+Slack message or a text is edited in place while it waits (`in-place.tsx`): its fields are inputs (an email's To, Cc, Bcc
 when it has one, Subject unless it is a reply, and Body: the words as they will arrive, drawn by
 `email-words.tsx` and named Body (`InPlacePreview`), until a click or Enter turns them into text
 to edit, which leaving shows as they will arrive again with the changes kept, the signature under
@@ -267,9 +265,7 @@ once done what the app answered ("What came back") and the balance now, with no 
 "Add rule?" card (`rule.change`, its `rule`): the list (before → after when an update moves it),
 the rule as it stands on an update ("Now"), the exact sentence (struck through on a remove), "Nothing
 is saved until you press it." while it waits and where the rule now is once it went, with no Edit;
-`NeedsApprovalMenu.tsx`: above the keys of any waiting card reaching people, Auto Review's reason
-when a block brought it ("Auto Review held it: …", `auto_review_reason`; unsaid on a card the
-user's own rule paused, whose rule box says it, `HeldReason`); and on an email or Slack draft card
+`NeedsApprovalMenu.tsx`: on an email or Slack draft card
 (`draft_mode`) no Ask first rule paused, an approval menu at the left of its keys, its
 trigger reading the choice ("Needs approval ▾"), its choices ticked: Allow these recipients (only
 while the engine offers `draft_rule` and it isn't saved), Needs approval (the default), Send
@@ -318,8 +314,7 @@ engine's (`yes_words.py`: Pay and start, Pay and renew), counting down as "Payin
 its task ends it shows the receipt: each step's found (Atlas mailboxes and their domains: bought)
 of quoted and what it charged, how many weren't found (free), when the Atlas mailboxes end ("Your
 Atlas mailboxes are yours until November 9, 2026."), Charged, Returned and the Atlas balance now.
-No status line (no "Paid", no "Done."): a settled Quote card leaves Home
-(.scratch/card-system/spec.md decision 5); `LaunchCard.tsx`: a launch card, the
+No status line (no "Paid", no "Done."): a settled Quote card leaves Home; `LaunchCard.tsx`: a launch card, the
 campaign to launch (or the people to add to one that is sending, getting its emails at once, and
 who was left out), the workspace, how many people, the sending accounts, who every email is copied
 and blind copied to, when it sends (with the days it starts and ends), the daily limit and
@@ -376,7 +371,7 @@ which wins when both cannot fit: `useChatArrivesLit`, `arrivalTarget`): each wai
 it shows, with what a spoken verb needs to know of it (`store/voice.ts` `$actable` and `Actable`:
 a draft, click-only, what its yes does; Home's rows too, by the open card's rule
 (`card-voice.ts` `takesVoice`: waiting and not set aside, so a paused line never registers alone and
-the light never falls between two paused cards, issue 08 of home-today-output); a card shown twice answers as the
+the light never falls between two paused cards); a card shown twice answers as the
 showing still on screen, `addActable` giving each showing its own drop), and the lit one is the one the user
 aimed at, else the newest. Exactly one card on a screen is lit, in a chat with several waiting
 cards too: every card asks `store/lit-card.ts` `useLitCard()` (`litNow(drafts)`, the card a
@@ -398,7 +393,7 @@ clicked) goes to
 `approval.revise` (`app/approvals/card-revision.tsx`), carrying the user's unsent edits when they
 have some (the change is made over them): the card says "Heard “…”. Changing it…",
 then shows the new version, still waiting, with Undo (`approval.revise_undo`), or the engine's
-reason it couldn't; nothing is decided by a change in words; a figure waits for `approval.value` (ticket 08); with no
+reason it couldn't; nothing is decided by a change in words; a figure waits for `approval.value`; with no
 card on screen nothing is decided and the capsule says so. Every "hold … and say" hint names the user's
 own Compose key and Hold or Tap (`lib/compose-key.ts`, `components/say.tsx` `SayHint`,
 `ComposeKeycaps`), kept current as Settings changes them.
@@ -424,7 +419,7 @@ Approval authority comes only from the displayed review snapshot, never a shared
 buttons read Send while retaining action-specific yes words for other cards.
 Required and optional chat question answers both use exact task/question identities through
 `task.answer`; Not now, Bring back and Dismiss bind the same ask. The card frame and category
-pill retain the GitHub main design. See `.scratch/card-reliability/spec.md`.
+pill retain the GitHub main design.
 
 Reviewed Twilio and WhatsApp sends retain the provider's message ID as their receipt. The card's
 line under its heading (its receipt line's on Action updates), and the settled line's detail, say

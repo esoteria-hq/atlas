@@ -1,7 +1,7 @@
-"""Seed a verify-atlas run with what ESO-163's user saw on Make: yesterday's picture, made in a chat
+"""Seed a verify-atlas run with what a user saw on Make: yesterday's picture, made in a chat
 of its own ("Deer"), and today a chat ("Referral program") that saved the same Word document four
 times over two asks, with a sheet beside it. Each save is a file of its own, as Atlas publishes
-one each time it writes a file again under its name. And what ESO-437's user saw: a chat ("Fabrikam
+one each time it writes a file again under its name. And what another user saw: a chat ("Fabrikam
 kickoff") whose deck its storyboard Subagent, the chat itself and its build Subagent each saved,
 each Subagent in a session of its own. No model key needed.
 
@@ -95,7 +95,7 @@ def _task(database, session: str, asked: str, at: float, parent: tasks.Task | No
 
 def _deck_with_subagents(database, at: float) -> None:
     """Chat `Fabrikam kickoff`: its storyboard Subagent saves the deck, then the chat, then its
-    build Subagent twice, then the chat again, as ESO-437's run did."""
+    build Subagent twice, then the chat again, as that user's run did."""
     session = uuid.uuid4().hex
     model = config.language_model().model
     sessions.create_session(database, session, source="chat", model=model, now=at)

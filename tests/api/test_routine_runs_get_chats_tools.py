@@ -1,7 +1,9 @@
 """A saved routine's run gets chat's tools, loaded the same way, minus the ones that need the
 user there at that moment, proposing a rule, reading a chat's work to repeat it and changing
 Rolodex pages, plus its own run controls; no routine is narrowed to the tools or accounts it
-listed when it was saved."""
+listed when it was saved
+(docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md,
+docs/adr/2026-10-29-routine-runs-get-chats-tools.md)."""
 
 from contextlib import closing
 from typing import Any
@@ -94,7 +96,10 @@ def test_a_routine_run_gets_chats_tools_but_those_that_need_the_user_there(
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Everything chat may be offered: the cloud computer's tools and Atlas's paid service. The
+    # Vault's tools are left out of the comparison: a profile without a Vault key offers none.
     monkeypatch.setenv(KEY_NAME, KEY)
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
     price_list()
     name_cloud_computer()
     chat = chat_offers(rpc, fake_openai)

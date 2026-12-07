@@ -42,6 +42,7 @@ it.each([false, true])("submits a question file after reload=%s", async (reloade
           question: "Can you provide the pilot pricing file?",
           options: [],
           answer_kind: "file" as const,
+          presentation: "question",
         },
       ],
     });
@@ -108,6 +109,7 @@ it("takes a file back from a card question before the answer goes", async () => 
           question: "Can you provide the pilot pricing file?",
           options: [],
           answer_kind: "file" as const,
+          presentation: "question",
         },
       ],
     });
@@ -152,6 +154,7 @@ it("a card question Atlas asks as a choice offers no files: only one asked for a
           question: "Keep the tester channel by upgrading Slack?",
           options: ["Yes, I'll upgrade", "No, leave it"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -182,6 +185,7 @@ it("files already attached show with Remove on a choice question, with no picker
           question: "Use the pricing file you sent?",
           options: ["Yes", "No"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });

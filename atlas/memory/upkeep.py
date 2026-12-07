@@ -1,5 +1,6 @@
 """What the memory upkeep learned from the user's own words (`atlas.harness.memory_upkeep`), applied
-through the one memory writer (docs/adr/2026-10-30-who-may-change-memory.md).
+through the one memory writer (docs/adr/2026-10-30-who-may-change-memory.md,
+docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
 """
 
 import logging

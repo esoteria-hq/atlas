@@ -7,11 +7,11 @@ from typing import Literal, cast
 
 from atlas.api import auto_review_cards, draft_mode, held_actions
 from atlas.approvals import approvals
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import action_permissions, auto_review_rules, card_expiries, sessions
 from atlas.store.approvals import Card
 from atlas.store.mac_app_grants import MAC_APP_CARD
 from atlas.tool_names import current_arguments, current_name
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
 from atlas.tools.tool_effects import on_users_computer
 
 EXPIRED = "Error: {tool} did not run: its approval card expired before anyone answered it."

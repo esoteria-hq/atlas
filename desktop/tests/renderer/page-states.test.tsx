@@ -40,7 +40,7 @@ describe("the pieces", () => {
 
   it("an empty state is its line and one key, with no icon", () => {
     render(
-      <Empty icon="people" title="Atlas adds people as you work with them.">
+      <Empty title="Atlas adds people as you work with them.">
         <button type="button">Add someone</button>
       </Empty>,
     );

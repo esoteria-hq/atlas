@@ -1,4 +1,4 @@
-"""A file on the rep's Mac read through the engine: the RPC descriptor."""
+"""A file on the user's Mac read through the engine: the RPC descriptor."""
 
 from atlas.api.contracts.mac_file_reads import MacFileReadParams, MacFileReadResult
 from atlas.api.contracts.registry_types import MethodContract

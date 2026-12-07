@@ -1,7 +1,7 @@
 // The user's own environment, as their login shell sets it up: an app opened from the Dock or
 // Finder gets launchd's short PATH, without Homebrew's tools or `~/.local/bin`.
 import { spawn } from "node:child_process";
-import { join } from "node:path";
+import { posix } from "node:path";
 
 export type Environment = Record<string, string | undefined>;
 
@@ -47,7 +47,7 @@ export function loginEnvironment(
  * the PATH already holds keeps its place. */
 export function withFullPath(env: Environment, home: string): Environment {
   const extra = [
-    join(home, ".local", "bin"),
+    posix.join(home, ".local", "bin"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
     "/usr/bin",
