@@ -275,13 +275,11 @@ def first_fill(database: sqlite3.Connection, devices: Devices | None) -> rolodex
     )
 
 
+_Due = tuple[ReadingKind, str, tuple[tuple[str, int], ...], list[Person], list[str] | None]
+
+
 @dataclass(frozen=True)
 class _Standing:
-    """What a tick that may start a reading found: the sources owed a first fill (those it reads
-    back itself in `read_by_it`), the connections the Rolodex reads, what is left of the first
-    fill's limit and the day's, whether the first fill's limit pays for a reading (`filling`) and
-    whether its next may start now with the batch it is handed (`fill_next`)."""
-
     now: float
     local: datetime
     day: str
@@ -298,8 +296,6 @@ class _Standing:
 
     @property
     def hour_carries_fill(self) -> bool:
-        """The first fill's limit can't pay for a reading while a source read from its envelopes
-        still owes one, so the hour's reading reads whoever waits."""
         return not self.filling and any(each.from_envelopes for each in self.owed)
 
     @property
@@ -321,20 +317,22 @@ class RolodexReadings:
         self._documents_changed = False
 
     def tick(self, now: float) -> None:
-        """Start the reading that is due, if any and none is at work: the stages in this order,
-        until one says the tick stops."""
+        """Start the reading that is due, if any and none is at work."""
         local = datetime.fromtimestamp(now, ZoneInfo(clock_zone(None)))
         self._carry_over_once(local)
-        if not self._land_ended_readings(local):
+        waiting = self._land_ended_readings(local)
+        if waiting or rolodex_readings.at_work(self._database):
             return
         self._refresh_touches(now)
         standing = self._standing(now, local)
         self._ask_documents_changed(local, standing.fill_owes_documents)
-        if not self._start_daily(standing):
-            return
-        if not self._start_first_fill(standing):
-            return
-        self._start_glances(standing)
+        due = self._daily_due(standing)
+        if due is not None and self._day_pays(standing):
+            self._start_daily(standing, due)
+        elif standing.fill_next:
+            self._start_first_fill(standing)
+        else:
+            self._start_glances(standing)
 
     def _carry_over_once(self, local: datetime) -> None:
         if self._carried:
@@ -346,16 +344,13 @@ class RolodexReadings:
             self._carried = True
 
     def _land_ended_readings(self, local: datetime) -> bool:
-        """Land each ended reading's changes once its check allows, say in log.md how each one
-        that stopped short ended, and settle the batches of those that landed. Whether the tick
-        goes on: not while a reading waits on its check or one is at work."""
         waiting = self._checks.tick(local)
         held = self._checks.held()
         self._note_stopped(local, held)
         if batches.settle_ended(self._database, held, self._checks.clashed):
             self._touches_owed = True
         self._checks.settled()
-        return not waiting and not rolodex_readings.at_work(self._database)
+        return waiting
 
     def _standing(self, now: float, local: datetime) -> _Standing:
         database = self._database
@@ -403,29 +398,22 @@ class RolodexReadings:
             batch=batch,
         )
 
-    def _start_daily(self, standing: _Standing) -> bool:
-        """Start the first reading due of those the day's limit pays for. Whether the tick goes
-        on: only when none is due or the day's limit can't pay for it."""
-        database = self._database
-        due = self._daily_due(standing)
-        left, day = standing.day_left, standing.day
-        if due is None or not rolodex_readings.pays(
-            database, left, standing.least, *DAILY, day=day
-        ):
-            return True
+    def _day_pays(self, standing: _Standing) -> bool:
+        return rolodex_readings.pays(
+            self._database, standing.day_left, standing.least, *DAILY, day=standing.day
+        )
+
+    def _start_daily(self, standing: _Standing, due: _Due) -> None:
         kind, words, uploads, batch, folders = due
-        reading = self._start(kind, left, words, day, standing.now, uploads, folders=folders)
+        reading = self._start(
+            kind, standing.day_left, words, standing.day, standing.now, uploads, folders=folders
+        )
         if reading is not None:
-            batches.give(database, reading, batch)
+            batches.give(self._database, reading, batch)
             if kind == "documents":
                 self._documents_changed = False
-        return False
 
-    def _start_first_fill(self, standing: _Standing) -> bool:
-        """Start the first fill's next reading, on its own limit. Whether the tick goes on: only
-        when it may not start now."""
-        if not standing.fill_next:
-            return True
+    def _start_first_fill(self, standing: _Standing) -> None:
         database = self._database
         words = _first_fill_words(
             standing.local.date(),
@@ -446,11 +434,8 @@ class RolodexReadings:
         )
         if reading is not None:
             batches.give(database, reading, standing.batch)
-        return False
 
     def _start_glances(self, standing: _Standing) -> None:
-        """Start a reading of Glances, which no limit caps, so it comes after every reading a limit
-        pays for and a backlog of Glances holds none of them up."""
         local = standing.local
         new = when_due.glances_due(self._database, local)
         if new is not None:
@@ -486,13 +471,7 @@ class RolodexReadings:
                     write([Change(LOG, log.text + heading, log.version)], by="atlas", why=said)
                     rolodex_readings.noted(self._database, reading)
 
-    def _daily_due(
-        self, standing: _Standing
-    ) -> (
-        tuple[ReadingKind, str, tuple[tuple[str, int], ...], list[Person], list[str] | None] | None
-    ):
-        """The first due of the hour's reading, one of files handed in and one of the documents,
-        with the people and the folders it is handed."""
+    def _daily_due(self, standing: _Standing) -> _Due | None:
         database = self._database
         local, reading_time, read = standing.local, standing.reading_time, standing.read
         hourly = when_due.hour_due(
