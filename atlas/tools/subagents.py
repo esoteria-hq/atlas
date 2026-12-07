@@ -24,9 +24,6 @@ from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.message_files import transcript
 from atlas.tools.registry import (
     COUNTED_AS_A_REPORT,
-    ONLY_READS,
-    AsItRuns,
-    Effects,
     InARun,
     JsonObject,
     StatusKind,
@@ -355,7 +352,6 @@ def _register(
     *,
     step: Words,
     status: StatusKind | None = None,
-    effects: Effects = ONLY_READS,
     in_a_run: InARun = COUNTED_AS_A_REPORT,
     from_others: bool | None = None,
 ) -> None:
@@ -369,7 +365,6 @@ def _register(
         namespace="atlas",
         step=step,
         status=status,
-        effects=effects,
         in_a_run=in_a_run,
         from_others=from_others,
     )
@@ -486,7 +481,6 @@ register(
     namespace="atlas",
     step=("hand", "part of this to another Atlas"),
     status=_started_status,
-    effects=Effects(auto_review=AsItRuns("launches a Subagent")),
     in_a_run=InARun(progress=True),
     hands_on=("file_attachments",),
     from_others=True,
@@ -543,7 +537,6 @@ _register(
     ["subagent_id", "message"],
     step=("update", "the instructions for part of this"),
     status="waiting",
-    effects=Effects(auto_review=AsItRuns("steers a Subagent")),
     in_a_run=InARun(progress=True),
     from_others=True,
 )

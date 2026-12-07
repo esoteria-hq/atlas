@@ -234,7 +234,7 @@ def _parent(body: Json) -> bool:
 def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_subagent(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, allowed(), blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}
     spawn = {"subagent_type": "executor", "description": "Subagent", "prompt": "Share leads.csv"}
@@ -263,10 +263,7 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
     decide(rpc, card, "approve")
     _until(lambda: _commands(fake_cloud_computer) == [UPLOAD])
 
-    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
-        "Task",
-        "Shell",
-    ]
+    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == ["Shell"]
     assert any(
         "allowed this exact Shell call" in json.dumps(body)
         for body in fake_openai.requests
@@ -333,7 +330,7 @@ def test_allow_once_on_a_subagents_command_covers_its_next_command_that_turn(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     cleanup = "rm -rf exports"
-    review(fake_openai, allowed(), blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     fake_cloud_computer.command(cleanup, exit_code=0, output="")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}
