@@ -72,7 +72,14 @@ const PILOT = entryOf({
     people: [{ path: PRIYA.path, name: "Priya Shah" }],
     page: "deals/northwind-pilot.md",
   },
-  open_deal: { amount: 48000, currency: "USD" },
+  open_deal: {
+    name: "Northwind pilot",
+    amount: 48000,
+    currency: "USD",
+    stage: "negotiating",
+    close: "2026-10-30",
+    last_touch: null,
+  },
   people: [{ path: PRIYA.path, name: "Priya Shah" }],
 });
 const FUNDRAISE = entryOf({
@@ -181,7 +188,7 @@ describe("the Rolodex on its pages", () => {
     expect(engine.rolodexPages.opened).toEqual(["deals/northwind-pilot.md"]);
   });
 
-  it("R106: sits in the reading column, as the pages beside it in the rail do", async () => {
+  it("sits in the reading column, as the pages beside it in the rail do", async () => {
     await openRolodex(engineWith(PRIYA, RAJ));
     expect(document.querySelector("main [data-page-column]")).toHaveAttribute(
       "data-page-column",

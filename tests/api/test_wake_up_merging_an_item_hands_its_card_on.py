@@ -1,5 +1,6 @@
 """A Wake-up that closes an Open item, merging it into another, hands the merged item's card to
-the kept item in code."""
+the kept item in code
+(docs/adr/2026-11-14-an-open-item-owns-its-works-card-from-the-first-write.md)."""
 
 import time
 from contextlib import closing

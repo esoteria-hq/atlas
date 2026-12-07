@@ -171,7 +171,7 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   commit with the decision, before its send starts; `lit` and `confirm_id` are no part of the
   decision's identity. `spoken_confirm` on a card is set while its next spoken yes will ask.
   A spoken approve or dismiss with no `lit`, as an older desktop sends it, is refused with
-  `NEEDS_A_CLICK` and changes nothing (`spoken_approval.SPOKEN_NEEDS_LIT`, on since V7b,
+  `NEEDS_A_CLICK` and changes nothing (since V7b,
   `docs/adr/2026-11-16-a-spoken-yes-needs-a-lit-card-and-first-three-confirmation.md`).
   A card that spends money or credits (`finance.buy`, `credits.spend`, `sales.quote`, a Finance
   change that moves money, an app or MCP call whose effect check read it as spending, a website
@@ -191,8 +191,7 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   `passkey.register {device_id, public_key, algorithm}` keeps one per computer, once (es256, a
   Mac's Secure Enclave P-256 key; rs256, Windows Hello's RSA key, verified but not yet made by a
   desktop), refusing a second or a key that isn't one of its algorithm. The first registration is
-  trusted as the signed-in user's
-  (`.scratch/approvals-auto-review/issues/11-purchases-need-a-passkey.md`).
+  trusted as the signed-in user's.
   Allow once or Always allow on the Auto Review card of a call only Atlas's run can make
   (`Task`, `MessageSubagent`, `routine_schedule`, `routine_manage`, `UpdateSkill`:
   `auto_review_blocks.RETRIED_IN_ITS_RUN`; or any call of a Subagent's, `payload.in_run`, whose
@@ -241,8 +240,7 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   Supported requested ordinary edits execute with internal `requested_actions` receipts,
   hidden from approval lists/history and attributed in the activity trail to what let them go
   (`store.requested_actions`: a rule's sentence, the account's Always allow, Auto Review, or the
-  request, `asked`) and marked `went_without_card` for Home's Results
-  (.scratch/approvals-auto-review/issues/07), while Needs approval cards stay visible. Scoped sales preparation uses the
+  request, `asked`) and marked `went_without_card` for Home's Results, while Needs approval cards stay visible. Scoped sales preparation uses the
   same internal marker. In-progress tool preparation is also hidden until the step records
   its outcome, so a scope check cannot briefly expose an ordinary receipt as a pending review.
   A recovered task waiting for approval still shows its pending card even if interruption left
@@ -303,7 +301,7 @@ meaningful settled outcomes clear their report marker and reach the model again;
 withdrawal is distinguished from user dismissal. Preserved new-email drafts still deduplicate
 across chats and repeated work; a changed proposal in a later user turn in the same chat can
 replace an earlier one through the existing desk, unless the earlier draft belongs to the user's
-edits or open editor. See `.scratch/card-reliability/spec.md` for limits and proof.
+edits or open editor.
 
 `ApprovalCard.provider_accepted` names a messaging provider only after its reviewed send response
 was validated. It pairs with the stored `result_id`; it records acceptance, not delivery.

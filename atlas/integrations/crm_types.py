@@ -4,7 +4,9 @@ asks which CRM it is; and a person or deal as a change the user asked for reads 
 (`CrmEditable`). Also where a CRM's deal stage sits on Atlas's ladder."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
 from atlas.integrations.mail_types import MailAddress
@@ -78,11 +80,10 @@ class CrmDeal:
     # Where the CRM's stage sits on Atlas's ladder (`ladder_stage`), and the CRM's own label.
     stage: LadderStage
     stage_label: str
-    # Its amount as decimal text ("20000.50"; "" when none) and ISO currency ("" when none).
-    amount: str
+    amount: Decimal | None
+    # ISO currency ("" when none).
     currency: str
-    # YYYY-MM-DD; "" when none.
-    close_date: str
+    close_date: date | None
     # The CRM ids of the people and companies on it.
     people: tuple[str, ...]
     companies: tuple[str, ...]
@@ -170,6 +171,42 @@ class ReadIn:
 
     people: tuple[str, ...] = ()
     deals: tuple[str, ...] = ()
+
+
+def amount_of(value: object) -> Decimal | None:
+    """A CRM's amount, written as a number or its text; None for none or what isn't one."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str) or value == "":
+        return None
+    try:
+        amount = Decimal(str(value).strip())
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() else None
+
+
+def day_of(value: str) -> date | None:
+    """The day a CRM's date or time starting year first falls on, as written; None for none."""
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def amount_text(amount: Decimal | None) -> str:
+    """As a change shows and a CRM takes it: "20000.50", "" for none."""
+    return "" if amount is None else format(amount, "f")
+
+
+def day_text(day: date | None) -> str:
+    return "" if day is None else day.isoformat()
+
+
+def as_json(record: CrmRecord) -> dict[str, Any]:
+    """`record`'s fields as JSON takes them: a deal's amount and close date as their text."""
+    fields = asdict(record)
+    if isinstance(record, CrmDeal):
+        fields |= {"amount": amount_text(record.amount), "close_date": day_text(record.close_date)}
+    return fields
 
 
 _NEGOTIATING = re.compile(r"contract|proposal|negotiat|quote|commit", re.IGNORECASE)

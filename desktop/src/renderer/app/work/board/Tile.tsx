@@ -10,9 +10,6 @@ export const FACE_CELL = "h-32 w-full overflow-hidden rounded-[10px]";
 export const PEEK_INSET =
   "mt-3 -mb-2 flex min-h-[72px] flex-1 flex-col overflow-hidden rounded-t-md bg-paper shadow-(--shadow-line)";
 
-export const BOARD_GRID =
-  "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-0";
-
 export function BoardTile({
   tile,
   id,

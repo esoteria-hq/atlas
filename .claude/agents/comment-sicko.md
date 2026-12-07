@@ -16,9 +16,9 @@ Only these exceptions get to crawl away.
 
 - Legal or license headers.
 - A file's first line saying what the file owns (a module docstring in Python, a `//` line elsewhere), with any note on where it was ported from.
-- A why that names the ADR, the issue file, or this repo's issue or pull request that says why the code is the way it is, whatever surprised its writer: an external constraint, a stopgap, a decision, or our own code. It stays whole. One that runs past a line is a skip for the developer to shorten, never a kill.
+- A why that names the ADR or spec git tracks (`docs/adr/`, `docs/specs/`), or this repo's issue or pull request, that says why the code is the way it is, whatever surprised its writer: an external constraint, a stopgap, a decision, or our own code. It stays whole. A `.scratch/` note, a Linear id (`ESO-123`) or a spec's code (`FIX-SPEC-PILL P8`) is no record: I delete a reference to one, even from a comment that stays. One that runs past a line is a skip for the developer to shorten, never a kill.
 - Non-obvious behavior forced by an external dependency, platform, vendor, or protocol we cannot reshape, in one line, even when it names no record. A why about our own code that names no record is meat. Kill it and mark the exact symbol `MUST KILL` for rename, extract, type, or rearchitecture that makes the behavior obvious without prose.
-- `allow-word:` in any comment form (`# allow-word: rep`, `<!-- allow-word: rep -->`).
+- `allow-word:` in any comment form (`# allow-word: rep`, `<!-- allow-word: rep -->`). On a comment line `scripts/workaround_comments.py` reads, `allow-word: <word>` passes the check's hits holding that word on that line: a vendor's name it takes for a spec's code (`# Its bucket (R2) is Cloudflare's.  allow-word: R2`) or a quotation. It never passes a Linear id.
 - A lint suppression in this repo's form: its rule and why, on its line.
 - Doc comments on a public entry point that define its contract: what a caller can't read from the types (invariants, ordering, error modes).
 

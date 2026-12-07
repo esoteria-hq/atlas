@@ -1,8 +1,8 @@
--- The weekly Lessons review (atlas/api/lessons_review.py, .scratch/proactivity-lessons/spec.md) is a
--- built-in job of the engine, as the skill review is: its row in jobs, due at the first look, then
--- every seven days. And `lessons_review`, its model call, among usage's tasks: SQLite can't change a
--- CHECK in place, so usage is rebuilt as 202611111900_coding_job_tokens.sql left it, every column,
--- row and index kept, with the one value added.
+-- The weekly Lessons review (atlas/api/lessons_review.py) is a built-in job of the engine, as the
+-- skill review is: its row in jobs, due at the first look, then every seven days. And
+-- `lessons_review`, its model call, among usage's tasks: SQLite can't change a CHECK in place, so
+-- usage is rebuilt as 202611111900_coding_job_tokens.sql left it, every column, row and index kept,
+-- with the one value added.
 
 INSERT OR IGNORE INTO jobs (id, kind, every_seconds, next_run_at)
 VALUES ('lessons.review', 'lessons.review', 604800, 0);

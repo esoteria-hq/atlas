@@ -1,7 +1,7 @@
-"""ESO-177's precondition: three Rolodex pages through the engine's own writer. Jai, a vendor last
-in touch 32 weeks ago who wrote last, with the user's step and an overview naming it as next (the
-reported page); Dana, a client in touch 6 days ago owing the same kind of step; Omar, as quiet as
-Jai with a step due in 13 days. Dates count from today. Run with ATLAS_HOME set to the run's
+"""A lapsed step's precondition: three Rolodex pages through the engine's own writer. Jai, a vendor
+last in touch 32 weeks ago who wrote last, with the user's step and an overview naming it as next
+(the reported page); Dana, a client in touch 6 days ago owing the same kind of step; Omar, as quiet
+as Jai with a step due in 13 days. Dates count from today. Run with ATLAS_HOME set to the run's
 home."""
 
 import datetime

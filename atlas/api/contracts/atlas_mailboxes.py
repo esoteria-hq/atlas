@@ -1,4 +1,4 @@
-"""Atlas mailboxes on the wire: the rep's Atlas mailboxes as Settings → Account lists them
+"""Atlas mailboxes on the wire: the user's Atlas mailboxes as Settings → Account lists them
 (`atlas_mailbox.list`), and the months a waiting Quote card keeps its Atlas mailboxes for
 (`approval.quote_months`, the card's 1, 3 and 12 buttons)."""
 
@@ -33,7 +33,7 @@ class AtlasMailbox(BaseModel):
 
 
 class AtlasMailboxList(BaseModel):
-    """Every Atlas mailbox of the rep's, the soonest to end first."""
+    """Every Atlas mailbox of the user's, the soonest to end first."""
 
     model_config = ConfigDict(extra="forbid")
     mailboxes: list[AtlasMailbox]

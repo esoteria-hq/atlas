@@ -1,11 +1,12 @@
 // Changing a draft in words.
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import { $heard, $target } from "../../src/renderer/store/voice";
+import { $heard, $target, UNDO_MS } from "../../src/renderer/store/voice";
 import { WAITING } from "../../preview/world-cards";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
 const SHORTER = "Hi Sam, Thursday at 2 works. Rowan";
@@ -44,6 +45,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const byId = (id: string) => WAITING.find((card) => card.id === id) as ApprovalCard;
@@ -68,6 +71,7 @@ const shorterEmail = (card: ApprovalCard): ApprovalCard => ({
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   $target.set(null);
   $heard.set({});
 });
@@ -94,7 +98,24 @@ describe("a change in words", () => {
     expect(engine.cards.get(EMAIL.id)?.status).toBe("pending");
   });
 
+  it("a spoken yes while Atlas changes it waits for the change, deciding nothing meanwhile", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine, say, compose, card } = await openWith([EMAIL]);
+    engine.revisions.rewrite = shorterEmail;
+    const release = engine.revisions.holdNext();
+    await say("make it shorter", "make it shorter");
+    await within(card).findByText(/Changing it…/);
+
+    await act(async () => void (await compose.say("send it", {})));
+
+    expect(await within(card).findByText("Wait for the change first.")).toBeInTheDocument();
+    await wait(UNDO_MS);
+    expect(engine.decisions).toEqual([]);
+    release();
+  });
+
   it("a spoken yes said while Atlas changes it never goes by itself once the change lands", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { engine, say, compose, card } = await openWith([EMAIL]);
     engine.revisions.rewrite = shorterEmail;
     const release = engine.revisions.holdNext();
@@ -107,7 +128,7 @@ describe("a change in words", () => {
 
     expect(await within(card).findByText(SHORTER)).toBeInTheDocument();
     expect(await within(card).findByText("Changed. It waits for your yes.")).toBeInTheDocument();
-    await new Promise((done) => setTimeout(done, 200));
+    await wait(UNDO_MS);
     expect(engine.decisions).toEqual([]);
     expect(within(card).queryByText(/Nothing was sent/)).toBeNull();
     expect(within(card).queryByText("Wait for the change first.")).toBeNull();

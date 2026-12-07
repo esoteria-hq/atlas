@@ -5,6 +5,7 @@ import { ScreenPane } from "../screen";
 import "../screen/screen.css";
 import { useQuery } from "@tanstack/react-query";
 import { useEngine } from "../../api/engine-context";
+import { ReadFailed } from "../../components/page";
 import { DurableTaskPanel } from "../session";
 
 export function MeetingTaskProgress({ meetingId }: { meetingId: string }) {
@@ -13,7 +14,7 @@ export function MeetingTaskProgress({ meetingId }: { meetingId: string }) {
   const history = useQuery({
     queryKey: ["meeting-task", meetingId],
     queryFn: () => engine.request("meeting.history", { meeting_id: meetingId }),
-    refetchInterval: 1000,
+    refetchInterval: (query) => (query.state.status === "error" ? false : 1000),
   });
   const sessionId = history.data?.session_id ?? null;
   useEffect(() => {
@@ -22,9 +23,13 @@ export function MeetingTaskProgress({ meetingId }: { meetingId: string }) {
   }, [screen, sessionId]);
   if (history.isError)
     return (
-      <p id="meeting-task" role="status">
-        Task progress could not be read. Reconnecting will try again.
-      </p>
+      <div id="meeting-task">
+        <ReadFailed
+          what="the meeting's task progress"
+          onRetry={() => void history.refetch()}
+          busy={history.isFetching}
+        />
+      </div>
     );
   return (
     <div

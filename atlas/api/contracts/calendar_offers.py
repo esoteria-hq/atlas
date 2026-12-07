@@ -71,7 +71,7 @@ class CalendarOfferResult(Wire):
 
 
 class CalendarSendLinkParams(Keyed, Wire):
-    """The meeting's join link to at most ten people, with the rep's own `note` when given."""
+    """The meeting's join link to at most ten people, with the user's own `note` when given."""
 
     meeting_id: str = Field(min_length=1, max_length=100)
     people: list[str] = Field(min_length=1, max_length=10)

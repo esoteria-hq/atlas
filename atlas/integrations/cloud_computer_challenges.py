@@ -33,11 +33,8 @@ async def challenge_counts(computer: CloudComputer) -> list[ChallengeCount]:
     for this."""
     response = await computer.wake_recovery.read_awake("/challenges")
     answer = answered(response, response_object(response))
-    routes: dict[str, Any] = answer.get("routes") or {}
-    if not routes and answer.get("days"):
-        routes = {"cloud": answer["days"]}
-    outcomes = _rows(answer.get("outcomes") or {})
-    met = _rows(routes)
+    outcomes = _rows(answer["outcomes"])
+    met = _rows(answer["routes"])
     return [
         ChallengeCount(
             *key,

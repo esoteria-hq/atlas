@@ -89,31 +89,48 @@ function Get-ChromeForTesting([string]$Folder) {
   return $kept
 }
 
-# What port $Port's /activity answers this profile's key: 200 from its own Atlas's Chrome, another
-# code from anything else there (another user's Atlas's Chrome refuses it), 0 with nothing there.
-function Get-ChromeAnswer([int]$Port) {
+# Whether a program takes connections on 127.0.0.1:$Port. Windows takes about 2 s to refuse one
+# where nothing listens, so a second's wait without a connection means nothing is there.
+function Test-Listening([int]$Port) {
+  $client = New-Object Net.Sockets.TcpClient
+  try { return $client.ConnectAsync("127.0.0.1", $Port).Wait(1000) } catch { return $false } finally { $client.Close() }
+}
+
+# What answers on 127.0.0.1:$Port, as install.sh's chrome_at: "ours" when this profile's own
+# Atlas's Chrome does, "none" with nothing listening there, else "other". Ours has this profile's
+# key and its /activity answers 200 to that key and 401 to no key and to a wrong one, as every
+# Atlas's Chrome refuses a caller without its key. Another user's Atlas's Chrome refuses this key, a
+# program that answers every request with 200 gives no 401, one that takes any key takes the wrong
+# one, and one that answers no HTTP within 5 s gives neither.
+function Get-ChromeAt([int]$Port) {
+  if (-not (Test-Listening $Port)) { return "none" }
   $key = Get-Content -Raw "$($script:AtlasHome)\credentials\atlas-chrome.key" -ErrorAction SilentlyContinue
   if ($key) { $key = $key.Trim() }
-  return Get-Status "http://127.0.0.1:$Port/activity" $key
+  $url = "http://127.0.0.1:$Port/activity"
+  if ($key -and (Get-Status $url $key) -eq 200 -and (Get-Status $url "") -eq 401 -and
+    (Get-Status $url "not-$key") -eq 401) { return "ours" }
+  return "other"
 }
 
 # Sets ChromePort as install.sh's choose_chrome_port does: this install's port from before, else
-# 8791, or while that is the engine's port or something but this profile's own Chrome answers
+# 8791, or while that is the engine's port or any program but this profile's own Chrome listens
 # there, the next one.
 function Select-ChromePort {
   $wanted = $DefaultChromePort
   if ($script:SavedChromePort) { $wanted = [int]$script:SavedChromePort }
   $engine = [int]$script:Port
   $port = $wanted
-  while ($port -lt $wanted + 100 -and ($port -eq $engine -or (Get-ChromeAnswer $port) -notin @(0, 200))) { $port++ }
+  while ($port -lt $wanted + 100 -and ($port -eq $engine -or (Get-ChromeAt $port) -eq "other")) { $port++ }
   $script:ChromePort = $port
   if ($wanted -eq $engine) { Say-Note "Atlas's engine has port $wanted, so Atlas's Chrome listens on $port." }
-  elseif ($port -ne $wanted) { Say-Note "Another Atlas on this computer has port $wanted, so this one's Chrome listens on $port." }
+  elseif ($port -ne $wanted) { Say-Note "Another program on this computer has port $wanted, so Atlas's Chrome listens on $port." }
 }
 
+# Up once this profile's own Atlas's Chrome answers on its port (Get-ChromeAt), so a program that
+# took the port first never passes for it.
 function Wait-Chrome {
   for ($try = 0; $try -lt 30; $try++) {
-    if ((Get-ChromeAnswer $script:ChromePort) -eq 200) { return $true }
+    if ((Get-ChromeAt $script:ChromePort) -eq "ours") { return $true }
     Start-Sleep 1
   }
   Add-ServiceLog "chrome"

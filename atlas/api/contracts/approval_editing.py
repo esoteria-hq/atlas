@@ -10,10 +10,17 @@ class ApprovalEditingParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     approval_id: str
-    # The app's own name for one open editor, so two windows editing one card each keep theirs.
-    editor: str = Field(min_length=1, max_length=100)
-    # True while the editor is open (sent again to renew), false once it closes.
-    editing: bool
+    editor: str = Field(
+        min_length=1,
+        max_length=100,
+        description=(
+            "The app's own name for one open editor, so two windows editing one card each "
+            "keep theirs."
+        ),
+    )
+    editing: bool = Field(
+        description="True while the editor is open (sent again to renew), false once it closes."
+    )
 
 
 class ApprovalEditingResult(BaseModel):

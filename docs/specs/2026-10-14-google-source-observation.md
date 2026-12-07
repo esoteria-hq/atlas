@@ -78,12 +78,18 @@ existing preparation and pending outcomes rather than counting an invite as a co
 The automatic whole-Drive binding covers exact file selectors in change routines. A notice's
 changed file is reread under that binding; it need not equal the whole-Drive resource marker.
 The change feed and its watch include the user's shared drives (`supportsAllDrives`,
-`includeItemsFromAllDrives`); a shared drive's own change names no file and is skipped.
+`includeItemsFromAllDrives`); a shared drive's own change names no file and is skipped. Since
+2026-12-04 Atlas holds `drive.file`, so Google reports changes only to the files Atlas made; the
+user's other files never reach the feed, and nothing about them fails
+(`docs/adr/2026-12-04-google-drive-is-the-files-atlas-makes-and-atlas-leaves-google-chat.md`). An
+account connected earlier with all of Drive keeps reporting every file until it reconnects.
 
 Use product `drive` and exact selected file IDs. Changes-page tokens and watch channels are
 independent of other consumers. A page may identify other files, but only selected IDs are read
 and admitted. Each selected source loads actual current metadata and text through existing
-Drive extraction, including Docs, Sheets and Slides. Unreadable formats retain metadata and an
+Drive extraction, including Docs, Sheets and Slides (a Doc, Sheet or Slides file Drive no longer
+shows Atlas is read through its own app; another such file reads as absent). Unreadable formats
+retain metadata and an
 explicit incomplete read. Truncated exports remain incomplete. Deleted/inaccessible files do not
 prove that an obligation was fulfilled. An expired changes cursor seeds a new marker and rereads
 only selected files; unchanged current-state fingerprints do not repeat work. File metadata and

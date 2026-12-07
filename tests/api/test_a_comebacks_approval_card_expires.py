@@ -1,5 +1,5 @@
 """A Comeback's approval card that nobody answers expires as the card of any turn Atlas started
-itself does."""
+itself does (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from typing import Any
 

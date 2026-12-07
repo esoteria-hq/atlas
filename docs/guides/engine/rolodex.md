@@ -2,8 +2,8 @@
 
 The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolodex_pages.write` and its refusals, overviews, History and undo, the index, the user's own addresses, readings, uploads, forgetting, envelopes and Touches, carry-over, Worth and the month's worth, the Trail's reads, side calls and CRM changes kept on pages; and the two retired reading flows. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
-- The Rolodex (`.scratch/rolodex-wiki/spec.md`,
-  `docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`) is a git repo of
+- The Rolodex
+  (`docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md`) is a git repo of
   markdown files at `paths.rolodex_dir()` (`$ATLAS_HOME/rolodex/`): `RULES.md` (first written from
   `store/rolodex_rules.md`, `rolodex_pages.first_rules`), `index.md`, `log.md`,
   `people/<slug>.md`, `companies/<slug>.md`, `groups/<slug>.md` (a Group page: a team or a
@@ -89,7 +89,7 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   once per version of the words in the process, whether or not the call worked (an answer over a
   limit is asked again once, naming it, and a preview still over is left out; a point or section
   that isn't an object, or whose lines aren't text, is left out, as DeepSeek, which doesn't keep
-  to strict mode, once sent one (ESO-359); the call is given
+  to strict mode, once sent one; the call is given
   the page's heading, name, title and company as `rolodex.page` shows them, to say what it
   doesn't; an answer saying nothing at all, no `who`, standing, next or sections, means the page
   says nothing more, and is saved with its `of`, so no later start asks about those words
@@ -99,7 +99,7 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   saves on the page as it is then while its words are still the ones the overview was written from
   (`write(base=)`); a stale one is never sent. `rolodex.page` marks each `owes` item `lapsed`
   after 21 days since the page's last touch unless its due date is still ahead, and then sends
-  the overview's `next` as none unless something owed is still due ahead (ESO-177): an overview is written when the words change, not as time passes, so the page read
+  the overview's `next` as none unless something owed is still due ahead: an overview is written when the words change, not as time passes, so the page read
   is where time is counted. `store/rolodex_sections.py` folds the body
   into the sections `rolodex.page` sends, word for word. `write(from_code=True)` skips those two:
   pages code makes from what it verified (`crm_person`, a new Left out page, carry-over) and an
@@ -277,7 +277,7 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   are made afresh), and marks log.md so (`carried_over`). Those tables (`OLD_TABLES`) stay in
   the database, unread otherwise, until a later migration drops them; Forget everything empties
   them (`forget_old_tables`) after carrying them over, so whom they left out stays Left out.
-  Legacy deal stakes (compatibility evidence, not canonical financial value) use `store.worth` (.scratch/brand-v5/spec.md, Worth),
+  Legacy deal stakes (compatibility evidence, not canonical financial value) use `store.worth`,
   read from the deals on the Rolodex's company pages (`rolodex_people.deals`/`deals_of`), never the
   old tables: `book_of` (Save for a deal whose name or CRM stage says renewal, expansion, upsell
   and the like, or one whose company page has a won deal; Grow otherwise), `worth_of_people`
@@ -330,8 +330,8 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
 ## Reliable newest-first reading (2026-10-19, retired)
 
 Retired 2026-10-23 with the move to Rolodex pages: the old Rolodex's mail, calendar and CRM
-reading and the LLM wiki's document reading that `.scratch/reading-improvements/spec.md` and
-`docs/adr/2026-10-19-reading-uses-one-newest-first-flow.md` describe are gone. A Rolodex reading
+reading and the LLM wiki's document reading that
+`docs/adr/2026-10-19-reading-uses-one-newest-first-flow.md` describes are gone. A Rolodex reading
 is a run of Atlas's own that reads newest first with its own tools (`api.rolodex_reading`).
 `atlas.reading_settings` now holds only `RolodexSettings`.
 

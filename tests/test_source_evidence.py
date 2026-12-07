@@ -20,10 +20,14 @@ def _scrubs(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def test_the_same_result_sent_again_is_scrubbed_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    first = source_evidence.tool_result('{"rows": 3}', tool="crm_search", call_id="call-1")
+    first = source_evidence.tool_result(
+        '{"rows": 3}', tool="crm_search", call_id="call-1", from_others=True
+    )
     scrubs = _scrubs(monkeypatch)
 
-    again = source_evidence.tool_result('{"rows": 3}', tool="crm_search", call_id="call-1")
+    again = source_evidence.tool_result(
+        '{"rows": 3}', tool="crm_search", call_id="call-1", from_others=True
+    )
 
     assert (again, scrubs) == (first, [])
 
@@ -31,8 +35,12 @@ def test_the_same_result_sent_again_is_scrubbed_once(monkeypatch: pytest.MonkeyP
 def test_a_secret_learned_since_is_scrubbed_from_a_result_sent_again() -> None:
     secret = "sk-learned-after-the-first-send"
     content = f"The key is {secret}."
-    assert secret in source_evidence.tool_result(content, tool="notes", call_id="call-1")
+    assert secret in source_evidence.tool_result(
+        content, tool="notes", call_id="call-1", from_others=False
+    )
 
     remember(secret)
 
-    assert secret not in source_evidence.tool_result(content, tool="notes", call_id="call-1")
+    assert secret not in source_evidence.tool_result(
+        content, tool="notes", call_id="call-1", from_others=False
+    )

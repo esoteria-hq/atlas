@@ -271,6 +271,7 @@ register(
     namespace="atlas",
     step=("find", "companies"),
     status="prospecting",
+    from_others=True,
 )
 register(
     "FindProspects",
@@ -281,4 +282,5 @@ register(
     namespace="atlas",
     step=("find", "people at them"),
     status="prospecting",
+    from_others=True,
 )

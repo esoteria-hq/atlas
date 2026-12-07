@@ -62,6 +62,8 @@ const LAUNCH: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Launch",
+  place: "approvals",
+  category: "answer",
 };
 
 const ADDING: ApprovalCard = {
@@ -169,6 +171,23 @@ describe("the launch card", () => {
     expect(card()).toHaveTextContent(
       "raj@werk9.de is in it, but you left them out: its yes sends nothing while they are.",
     );
+    expect(card()).not.toHaveTextContent(/instantly/i);
+  });
+
+  it("for a campaign from the user's Atlas mailboxes, names no supplier once it went either", async () => {
+    const engine = new FakeEngine();
+    const mailboxes: ApprovalCard = { ...LAUNCH, campaign: { ...GERMANY, atlas_mailboxes: true } };
+    const { user } = await proposed(engine, mailboxes);
+    expect(card()).toHaveTextContent(/^Campaign/);
+
+    await user.click(within(card()).getByRole("button", { name: "Launch" }));
+    await waitFor(() => expect(engine.decisions).toHaveLength(1));
+    await engineDoes(() =>
+      engine.settleCampaign("card-1", "sent", "Sending: “Atlas: Germany” is active."),
+    );
+    expect(card()).toHaveTextContent(/Launched|Sent|Sending/);
+    expect(card()).not.toHaveTextContent(/instantly/i);
+    await openSettled(card());
     expect(card()).not.toHaveTextContent(/instantly/i);
   });
 

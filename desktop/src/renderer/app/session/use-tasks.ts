@@ -12,12 +12,14 @@ import type { TaskListResult, TaskView } from "../../../contract/generated";
 import { MARKS_KEY, type SessionMark } from "../../api/chat-extras";
 import { useEngine } from "../../api/engine-context";
 import { keepNow, kept } from "../../api/page-copy";
+import { useOutOfDate } from "../../components/out-of-date";
 import { isRecord } from "../../../shared/narrow";
 import { useEachEnding } from "../../store/screen";
 import { needsTheRep, WORKING_WAITS } from "../../lib/wait-words";
 
 const LIVE = new Set(["ready", "running"]);
-const LIVE_EVERY_MS = 1_000;
+/** How often a chat reads its tasks again while one is live. */
+export const LIVE_EVERY_MS = 1_000;
 const QUIET_EVERY_MS = 15_000;
 
 const isLive = (task: TaskView) =>
@@ -187,6 +189,8 @@ export interface ChatJob {
   /** Work can still be stopped while held back, or while a cloud effect awaits reconciliation. */
   canStop: boolean;
   unreadable: boolean;
+  /** Its reads have kept failing, so what the chat shows of it may be out of date. */
+  outOfDate: boolean;
   refresh: () => void;
 }
 
@@ -198,6 +202,7 @@ export function useChatJob({
   running: boolean;
 }): ChatJob {
   const read = useTasks({ sessionId, running });
+  const outOfDate = useOutOfDate([read]);
   const { refetch } = read;
   const refresh = () => void refetch();
   const tasks = read.data?.tasks ?? [];
@@ -218,6 +223,7 @@ export function useChatJob({
         task.wait_reason === "reconciliation" &&
         !task.superseded),
     unreadable: read.isError,
+    outOfDate,
     refresh,
   };
 }

@@ -76,6 +76,15 @@ def retries_due(database: sqlite3.Connection, now: float) -> list[str]:
     return [row[0] for row in database.execute(f"SELECT id FROM tasks WHERE {_RETRY_DUE}", (now,))]
 
 
+def _fence_then_fail(
+    database: sqlite3.Connection, routine_id: str, runs: list[str], now: float
+) -> None:
+    routine_states.fence(database, routine_id, "stopped")
+    for run in runs:
+        tasks.queue_revocation(database, run)
+        tasks.fail(database, run, _DEADLINE_PASSED, now=now)
+
+
 def expire(database: sqlite3.Connection, now: float) -> None:
     """End routines whose end date has come, as their goal's deadline: unfinished occurrences
     deliver a meaningful deadline failure, and a stuck card of the routine ends so too
@@ -95,9 +104,6 @@ def expire(database: sqlite3.Connection, now: float) -> None:
                 f"AND t.status IN {TASKS.sql('unfinished')}",
                 (row[0],),
             ).fetchall()
-            routine_states.fence(database, row[0], "stopped")
-            for item in active:
-                tasks.queue_revocation(database, item[0])
-                tasks.fail(database, item[0], _DEADLINE_PASSED, now=now)
+            _fence_then_fail(database, row[0], [item[0] for item in active], now)
             routine_automation.stop_tree(database, row[0], now, why=_DEADLINE_PASSED)
             routine_states.expired(database, row[0])

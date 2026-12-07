@@ -1,4 +1,9 @@
-// An area's account: Atlas's line with up to two sentences, then the area's money.
+// An area's account: Atlas's line, with no orb, with up to two sentences, then the area's money:
+// each book's dot, word and figure as Home's money line draws them, then the basis words Home uses,
+// lower case. With a sentence of the area's own, the cue follows (`Hold ⌥ Space and ask “…”`):
+// hidden while a card is lit, and moved whole to a line of its own when it does not fit beside the
+// words, never cut short. With anything drawn below the box, the line that says there is nothing
+// here is not drawn; the money stands alone, or with no money the whole line is not drawn.
 import { Fragment } from "react";
 import { financialWords } from "../../api/financial";
 import { useModelOff } from "../../api/health";
@@ -29,7 +34,11 @@ export function WorkLine({
   const ask = area.ask;
   const example =
     ask && !modelOff
-      ? { words: ask, run: () => void startSession(chat, navigator, ask) }
+      ? {
+          words: ask,
+          run: () =>
+            void startSession(chat, navigator, ask, { from: { area: area.id, starter: null } }),
+        }
       : undefined;
   const books = money
     ? (["grow", "save"] as const).filter((book) => money.figures.some((f) => f.book === book))

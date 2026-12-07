@@ -10,21 +10,24 @@ function Show-Usage {
 Installs Atlas's engine on this PC and keeps it running.
 
   install.ps1 [-From <GitHub address or folder>] [-Ref <branch, tag or commit>] [-Port <n>]
-              [-NoBrowser | -Browser] [-NoApp] [-Machine]
+              [-NoBrowser | -Browser] [-Listen <address> | -NoListen] [-NoApp] [-Machine]
   install.ps1 -Uninstall [-RemoveData] [-Machine]
 
   -From        where to get Atlas's code (default: $DefaultSource)
   -Ref         which version of it (default: that source's own)
   -Port        the engine's port on 127.0.0.1 (default: $DefaultPort)
   -NoBrowser   don't give Atlas its own Chrome on this PC (remembered; -Browser undoes it)
+  -Listen      let the Atlas app on your other computers reach this engine at <address>, this PC's
+               address on your network or Tailscale (such as 192.168.1.20), and print the
+               connect code they take (remembered; -NoListen undoes it)
   -NoApp       don't say where to get the Atlas app (the app passes it)
   -Machine     tab-separated progress lines, for a program to read
   -Uninstall   remove the engine's tasks and code; your data stays
   -RemoveData  with -Uninstall, delete your Atlas data too
 
-install.sh's spellings (--no-browser) work too. ATLAS_HOME names the data's folder (default:
-~\.atlas), ATLAS_INSTALL_DIR the code's (default: %LOCALAPPDATA%\atlas), ATLAS_INSTALL_UV a uv to
-use instead of downloading one, ATLAS_INSTALL_PARTS the folder or https:// address of this
+install.sh's spellings (--no-browser, --listen) work too. ATLAS_HOME names the data's folder
+(default: ~\.atlas), ATLAS_INSTALL_DIR the code's (default: %LOCALAPPDATA%\atlas), ATLAS_INSTALL_UV
+a uv to use instead of downloading one, ATLAS_INSTALL_PARTS the folder or https:// address of this
 installer's own steps (default: install-windows beside it, or pasted, GitHub's at main's commit).
 "@
 }
@@ -47,11 +50,13 @@ function Show-NextSteps {
     return
   }
   if (-not $script:Machine) { Write-Host "`nAtlas is running on this computer at http://127.0.0.1:$port.`n`nNext:" }
-  if (-not $script:NoApp) {
-    Say-Next "The Atlas app for Windows isn't out yet. Once you have it, it connects to this engine with no sign-in."
+  if (-not $script:NoApp -and -not $script:AppOnAnother) {
+    $elsewhere = ""
+    if (-not $script:Listen) { $elsewhere = " For the app on another computer instead, run this command again with -Listen and this PC's address on your network (-Listen 192.168.1.20)." }
+    Say-Next "The Atlas app for Windows isn't out yet. Once you have it, it connects to this engine with no sign-in.$elsewhere"
   }
   if ($script:AppElsewhere) {
-    Say-Next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run in PowerShell: `$env:ATLAS_HOME='$($script:AtlasHome)'; & '$($script:Atlas)' setup --address http://127.0.0.1:$port (a token from before stops working)."
+    Say-Next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run in PowerShell: `$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); & $(Get-Quoted $script:Atlas) setup --address http://127.0.0.1:$port (a token from before stops working)."
   }
   if ($script:AtlasHome -ne "$env:USERPROFILE\.atlas") {
     Say-Next "Your data is in $($script:AtlasHome), so start the app with ATLAS_HOME=$($script:AtlasHome) for it to find this engine."
@@ -63,6 +68,55 @@ function Show-NextSteps {
   }
   Say-Next "Or your ChatGPT plan: install Codex $CodexVersion, run codex login, then Settings $Arrow Model $Arrow Use my ChatGPT subscription."
   Say-Next "Run this command again any time to update Atlas; your data stays."
+}
+
+function Get-Quoted([string]$Text) { return "'" + $Text.Replace("'", "''") + "'" }
+
+# The Python the engine runs on, which its environment names; a Python update moves it.
+function Get-EnginePython {
+  $config = Get-Content -LiteralPath "$($script:Code)\.venv\pyvenv.cfg" | Where-Object { $_ -match '^home\s*=' }
+  return (($config -split "=", 2)[1].Trim()) + "\python.exe"
+}
+
+# The administrator's commands for Windows Firewall, which this installer has no rights to change:
+# letting other computers reach the engine, and taking that back. Why the first removes Windows's
+# own blocks, and why the rule allows private and work networks alone, is in
+# docs/adr/2026-12-05-the-app-connects-to-atlas-on-another-computer-by-a-connect-code.md.
+function Get-FirewallCommand {
+  $rule = Get-Quoted (Get-TaskName "engine")
+  $programs = Get-Quoted ([WildcardPattern]::Escape($script:InstallDir) + "\*")
+  return "Get-NetFirewallApplicationFilter | Where-Object Program -like $programs | " +
+    "Get-NetFirewallRule | Where-Object Action -eq Block | Remove-NetFirewallRule; " +
+    "Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue; " +
+    "New-NetFirewallRule -Name $rule -DisplayName $rule -Direction Inbound -Program $(Get-Quoted (Get-EnginePython)) " +
+    "-Protocol TCP -LocalPort $($script:Port) -Profile Private,Domain -Action Allow"
+}
+
+function Get-FirewallRemoval { return "Remove-NetFirewallRule -Name $(Get-Quoted (Get-TaskName "engine"))" }
+
+function Say-FirewallRemoval {
+  Say-Next "If an administrator let other computers reach this engine through Windows Firewall, take that back by running this in PowerShell as administrator: $(Get-FirewallRemoval)"
+}
+
+# With -Listen, the connect code the Atlas app on another computer takes (atlas connect). It is the
+# key to this Atlas, so it goes to the terminal alone, never to install.log; a program reading
+# -Machine lines is given the command instead. Every run with -Listen ends with the firewall
+# command, as an update can move the Python it names.
+function Show-ConnectCode {
+  if (-not $script:Listen) { return }
+  $port = $script:Port
+  $reached = "http://$($script:Listen):$port"
+  $how = "& $(Get-Quoted $script:Atlas) connect --address $reached"
+  if ($script:AtlasHome -ne "$env:USERPROFILE\.atlas") { $how = "`$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); $how" }
+  if ($script:Machine) {
+    Say-Next "For the Atlas app on another computer, run in PowerShell: $how and paste its code in that app."
+  } else {
+    Write-Host ""
+    $said = Invoke-Atlas @("connect", "--address", $reached) -Secret
+    if ($said.Code -eq 0) { Write-Host $said.Out.TrimEnd() }
+    else { Say-Next "The connect code for your other computers waits until the app on this computer connects to this engine. Then run in PowerShell: $how" }
+  }
+  Say-Next "Windows Firewall keeps other computers out until an administrator lets them in: press Allow where Windows asks about Python, or run this in PowerShell as administrator: $(Get-FirewallCommand)"
 }
 
 function Install-Atlas {
@@ -90,6 +144,11 @@ function Install-Atlas {
   $script:Browser = $script:BrowserFlag
   if (-not $script:Browser) { $script:Browser = $script:SavedBrowser }
   if (-not $script:Browser) { $script:Browser = "yes" }
+  switch ($script:ListenGiven) {
+    "yes" { $script:Listen = $script:ListenFlag }
+    "no" { $script:Listen = "" }
+    default { $script:Listen = $script:SavedListen }
+  }
   $script:ChromePort = $script:SavedChromePort
   $script:Code = "$($script:InstallDir)\code"
   $script:Client = "$($script:AtlasHome)\client.json"
@@ -104,8 +163,14 @@ function Install-Atlas {
   if ($script:Browser -eq "yes") { Start-AtlasChrome } else { Stop-AtlasChrome }
   Start-Engine
   Wait-Engine
-  Say-Note "The engine answers on 127.0.0.1:$($script:Port)."
+  if ($script:Listen) {
+    Say-Note "The engine answers on $($script:Listen):$($script:Port), and on this computer at 127.0.0.1:$($script:Port)."
+  } else {
+    Say-Note "The engine answers on 127.0.0.1:$($script:Port)."
+  }
   Show-NextSteps
+  Show-ConnectCode
+  if ($script:ListenGiven -eq "no") { Say-FirewallRemoval }
   Release-Lock
   if ($script:ChromeFailed) { Exit-ChromeFailed }
   if ($script:Machine) { Write-Line "done`thttp://127.0.0.1:$($script:Port)" }
@@ -115,6 +180,7 @@ function Install-Atlas {
 function Uninstall-Atlas {
   Test-System
   $dir = $script:InstallDir
+  Read-Settings
   Say-Step service "Stopping the engine and removing its tasks"
   foreach ($service in @("engine", "chrome")) {
     if (Test-Task $service) {
@@ -147,18 +213,20 @@ function Uninstall-Atlas {
   } elseif (Test-Path $home_) {
     Say-Note "Your data stays in $home_. Run with -Uninstall -RemoveData to delete it."
   }
+  if ($script:SavedListen) { Say-FirewallRemoval }
   if ($script:Machine) { Write-Line "done`tuninstalled" }
   Stop-Install 0
 }
 
 function Read-Flags([object[]]$Arguments) {
   $script:From = ""; $script:RefFlag = ""; $script:PortFlag = ""; $script:BrowserFlag = ""
+  $script:ListenFlag = ""; $script:ListenGiven = ""
   $script:NoApp = $false; $script:Machine = $false; $script:Uninstall = $false; $script:RemoveData = $false
   $cloudComputer = ""
   for ($i = 0; $i -lt $Arguments.Count; $i++) {
     $flag = ([string]$Arguments[$i] -replace '^--?', '' -replace '-', '').ToLowerInvariant()
     if (-not ([string]$Arguments[$i]).StartsWith("-")) { $flag = "" }
-    if ($flag -in @("from", "ref", "port", "cloudcomputer")) {
+    if ($flag -in @("from", "ref", "port", "cloudcomputer", "listen")) {
       if ($i + 1 -ge $Arguments.Count) { [Console]::Error.WriteLine((Show-Usage)); Stop-Install 2 }
       $i++
       $value = [string]$Arguments[$i]
@@ -167,6 +235,7 @@ function Read-Flags([object[]]$Arguments) {
         "ref" { $script:RefFlag = $value }
         "port" { $script:PortFlag = $value }
         "cloudcomputer" { $cloudComputer = $value }
+        "listen" { $script:ListenFlag = $value; $script:ListenGiven = "yes" }
       }
       continue
     }
@@ -174,6 +243,7 @@ function Read-Flags([object[]]$Arguments) {
       "noapp" { $script:NoApp = $true }
       "nobrowser" { $script:BrowserFlag = "no" }
       "browser" { $script:BrowserFlag = "yes" }
+      "nolisten" { $script:ListenGiven = "no" }
       "machine" { $script:Machine = $true }
       "uninstall" { $script:Uninstall = $true }
       "removedata" { $script:RemoveData = $true }
@@ -187,6 +257,10 @@ function Read-Flags([object[]]$Arguments) {
   }
   if ($script:PortFlag -and $script:PortFlag -notmatch '^[1-9][0-9]{0,4}$') {
     [Console]::Error.WriteLine("Atlas install: -Port takes a number."); Stop-Install 2
+  }
+  if ($script:ListenGiven -eq "yes" -and $script:ListenFlag -cnotmatch '^[A-Za-z0-9][A-Za-z0-9.-]*\z') {
+    [Console]::Error.WriteLine("Atlas install: -Listen takes this PC's address on your network or Tailscale, such as 192.168.1.20 or a host name, with no http:// or port.")
+    Stop-Install 2
   }
   if ($cloudComputer -and $cloudComputer -ne "docker") {
     [Console]::Error.WriteLine("Atlas install: -CloudComputer takes docker."); Stop-Install 2
@@ -208,7 +282,8 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
   $script:LockDir = $null
   $script:Stopped = @()
   $script:Utf8 = New-Object Text.UTF8Encoding $false
-  $script:AppElsewhere = $false; $script:ChromeFailed = $false; $script:ChromeBlocked = $false
+  $script:AppElsewhere = $false; $script:AppOnAnother = $false; $script:EngineClient = ""
+  $script:ChromeFailed = $false; $script:ChromeBlocked = $false
   $script:ChromeSaid = ""; $script:Chrome = ""; $script:ChromePort = ""
   try {
     Read-Flags $Arguments

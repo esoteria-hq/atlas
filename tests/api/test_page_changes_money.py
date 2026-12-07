@@ -4,6 +4,7 @@ from contextlib import closing
 
 import pytest
 
+from atlas.store import chat_areas
 from atlas.store.db import connect, transaction
 from tests.api.document_records import routine, run_of
 from tests.api.money_findings import assessment, money_findings
@@ -52,6 +53,25 @@ def test_a_findings_money_changing_names_money_and_routines(rpc: Rpc, findings: 
         )
 
     assert both_named(rpc)
+
+
+def test_atlas_placing_a_chat_whose_money_is_counted_names_money(
+    rpc: Rpc, findings: list[str]
+) -> None:
+    assert rpc.call("financial.summary", {"area": "sales"})["in_play"] == []
+    rpc.event()
+    settled(rpc)
+
+    with closing(connect()) as database:
+        [session] = database.execute(
+            "SELECT t.session_id FROM financial_cards f JOIN tasks t"
+            " ON f.card_key = 'execution:' || t.id WHERE f.outcome_id = ?",
+            (findings[1],),
+        ).fetchone()
+        chat_areas.place(database, session, "sales")
+
+    assert rpc.call("financial.summary", {"area": "sales"})["in_play"] != []
+    assert until(lambda: "money" in pages_told(rpc)()), "the area's money moved unannounced"
 
 
 def test_a_findings_goal_reworded_names_money_and_routines(rpc: Rpc, findings: list[str]) -> None:

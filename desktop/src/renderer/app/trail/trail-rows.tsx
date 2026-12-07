@@ -7,7 +7,8 @@ import { Icon, type IconName } from "../../components/icon";
 import { ListItem, listKey } from "../../components/long-list";
 import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
-import { clockOf } from "../../lib/time";
+import { useRepZone } from "../../api/settings";
+import { clockIn } from "../../lib/time";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { behindSaid, byAtlasItself, byWords, dayOf, iconOf, isQuiet } from "./trail-words";
@@ -29,10 +30,14 @@ export const FLAT_ROWS = cn(
   "[&>li+li]:relative [&>li+li]:pt-px [&>li+li]:before:pointer-events-none [&>li+li]:before:absolute [&>li+li]:before:top-0 [&>li+li]:before:right-4 [&>li+li]:before:left-14 [&>li+li]:before:border-t [&>li+li]:before:border-hair-2",
 );
 
-export function daysOf(records: readonly TrailRecord[], now: Date): Day[] {
+export function daysOf(
+  records: readonly TrailRecord[],
+  now: Date,
+  zone: string | undefined,
+): Day[] {
   const days: Day[] = [];
   for (const record of records) {
-    const day = dayOf(record.live ? now.toISOString() : record.at, now);
+    const day = dayOf(record.live ? now.toISOString() : record.at, now, zone);
     let last = days.at(-1);
     if (last?.day !== day) {
       last = { day, acted: [], wrote: [], quiet: [] };
@@ -122,7 +127,8 @@ export function Row({
   const money = moneyWords(record);
   const run = record.inboxRun !== undefined;
   const button = useRef<HTMLButtonElement>(null);
-  const when = record.live ? "now" : record.at ? clockOf(new Date(record.at)) : "";
+  const zone = useRepZone();
+  const when = record.live ? "now" : record.at ? clockIn(new Date(record.at), zone) : "";
   const describedBy = [unsaid || sub, money, when].filter(Boolean).join(", ");
   const quiet = weight === "quiet";
   const line = weight !== "acted";

@@ -1,14 +1,13 @@
--- The Rolodex says "user" where it said "rep" for its people and facts too
--- (.scratch/instructions-rewrite/spec.md, 3): how someone came in (`people.came_in`, added by the
--- user's hand), who says what they are (`people.relationship_by`), who left them out of every
--- draft (`people.left_out_by`) and a fact's rank (`facts.rank`, the user's word). Old values are
--- migrated, never read both ways. SQLite changes a CHECK only by rebuilding, and `people` can't be
--- rebuilt under another name and renamed back: the view `rolodex_search_source` and the search
--- triggers on handles, labels, companies, company domains and touch people name it, and a rename
--- re-checks them while it is missing. So each table's rows are copied aside, the table is made
--- again under its own name with every column and rowid (the search index is keyed by people's
--- rowids), and its indexes and triggers (202610101701) are made again. Migrations run with
--- foreign keys off, so the rows naming them stay.
+-- The Rolodex says "user" where it said "rep" for its people and facts too: how someone came in
+-- (`people.came_in`, added by the user's hand), who says what they are (`people.relationship_by`),
+-- who left them out of every draft (`people.left_out_by`) and a fact's rank (`facts.rank`, the
+-- user's word). Old values are migrated, never read both ways. SQLite changes a CHECK only by
+-- rebuilding, and `people` can't be rebuilt under another name and renamed back: the view
+-- `rolodex_search_source` and the search triggers on handles, labels, companies, company domains
+-- and touch people name it, and a rename re-checks them while it is missing. So each table's rows
+-- are copied aside, the table is made again under its own name with every column and rowid (the
+-- search index is keyed by people's rowids), and its indexes and triggers (202610101701) are made
+-- again. Migrations run with foreign keys off, so the rows naming them stay.
 
 CREATE TABLE people_kept AS SELECT rowid AS kept_rowid, * FROM people;
 

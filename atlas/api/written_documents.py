@@ -12,6 +12,7 @@ from atlas.store import (
     brief_sources,
     briefs,
     canvases,
+    chat_areas,
     coordinator_reports,
     docs,
     document_reads,
@@ -186,6 +187,7 @@ def _document(
             "file_id": file.id,
             "routine_id": made.routine_id,
             "session_id": made.session_id,
+            "area": chat_areas.area_of(database, made.session_id),
         }
     )
 

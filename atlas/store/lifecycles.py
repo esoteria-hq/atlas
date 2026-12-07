@@ -9,7 +9,13 @@ from atlas.store.campaign_lifecycles import (
     CAMPAIGN_OPERATIONS,
     CAMPAIGNS,
 )
-from atlas.store.chat_lifecycles import COMPACTION_ATTEMPTS, DEMONSTRATIONS, SECRET_REQUESTS
+from atlas.store.chat_lifecycles import (
+    CARD_WORK_AREAS,
+    COMPACTION_ATTEMPTS,
+    DEMONSTRATIONS,
+    SECRET_REQUESTS,
+    WORK_AREAS,
+)
 from atlas.store.lifecycle import Lifecycle
 from atlas.store.money_lifecycles import FINANCIAL_CARDS
 from atlas.store.proactive_lifecycles import FAILED_YESES, WAKE_UPS
@@ -110,8 +116,9 @@ APPROVALS = Lifecycle[CardStatus, CardGroup](
         # How the send ended (`approvals.finish`); a send a restart cut off
         # (`approvals.settle_interrupted`, `purchases.settle_left_paying`,
         # `email_draft_saves.settle_interrupted`); a save to Drafts refused, saved or not known
-        # (`email_draft_saves.finish`: waiting again, dismissed, unknown); a send its lost
-        # connection turned back, waiting again (`approvals.wait_again`, `returned_cards`).
+        # (`email_draft_saves.finish`: waiting again or unknown; `email_draft_saves.saved`:
+        # dismissed); a send its lost connection turned back, waiting again
+        # (`approvals.wait_again`, `returned_cards`).
         "sending": ("sent", "failed", "unknown", "pending", "dismissed"),
         "sent": (),
         # Try again (`failed_cards.try_again`, fenced on the card being shown and its revision).
@@ -707,6 +714,8 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     FINANCIAL_CARDS,
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
+    WORK_AREAS,
+    CARD_WORK_AREAS,
     WAKE_UPS,
     FAILED_YESES,
 )
