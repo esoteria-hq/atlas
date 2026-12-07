@@ -18,6 +18,7 @@ from collections.abc import Generator, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import cache
 from typing import cast
 
 import yaml
@@ -132,11 +133,32 @@ def dump(kind: str, user: SampleUser, *, now: datetime) -> Dump:
     return Dump(prompt, tools)
 
 
+@cache
+def _migrated() -> bytes:
+    """A database with every migration applied, made once a process and copied into each
+    throwaway home: applying the migrations was three quarters of a dump's time."""
+    kept = os.environ.get("ATLAS_HOME")
+    with tempfile.TemporaryDirectory(prefix="atlas-prompt-database-") as home:
+        os.environ["ATLAS_HOME"] = home
+        try:
+            # The last close folds the WAL into the file, so its bytes are the whole database.
+            connect().close()
+            return paths.database().read_bytes()
+        finally:
+            if kept is None:
+                os.environ.pop("ATLAS_HOME", None)
+            else:
+                os.environ["ATLAS_HOME"] = kept
+
+
 @contextmanager
 def _throwaway_home(user: SampleUser) -> Generator[None]:
     kept = {name: os.environ.get(name) for name in ("ATLAS_HOME", SEARCH_KEY, "ATLAS_VAULT_KEY")}
+    migrated = _migrated()
     with tempfile.TemporaryDirectory(prefix="atlas-prompt-") as home:
         os.environ["ATLAS_HOME"] = home
+        paths.database().parent.mkdir(parents=True, exist_ok=True)
+        paths.database().write_bytes(migrated)
         os.environ["ATLAS_VAULT_KEY"] = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
         if user.search_key:
             os.environ[SEARCH_KEY] = "sample-search-key"  # never sent: nothing here searches
