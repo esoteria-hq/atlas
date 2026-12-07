@@ -22,8 +22,8 @@ from atlas.store.trail import (
     Sent,
     Undo,
     atlas_tasks,
-    place_of_session,
-    places,
+    link_of_session,
+    links,
     routine_tasks,
 )
 
@@ -55,7 +55,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
         if str(task) in routines
     }
     worths = card_worth.worth_of_cards(database, [str(row[0]) for row in rows])
-    pages = places(database)
+    pages = links(database)
     names = rolodex_people.names_of(
         each
         for _, _, kind, payload, *_, account, _, _, _, _, _, _, _, _ in rows
@@ -89,7 +89,7 @@ def decided_cards(database: sqlite3.Connection) -> list[Entry]:
                 if went
                 else _why(status, problem),
                 origin=facts(kind).trail_origin,
-                link=place_of_session(pages, source, session_id),
+                link=link_of_session(pages, source, session_id),
                 out=out,
                 by=By("own")
                 if _saved_by_atlas(kind, payload)

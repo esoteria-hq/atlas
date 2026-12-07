@@ -30,17 +30,22 @@ _LISTED_SOURCES = 3
 
 def listed(database: sqlite3.Connection, today: date, zone: tzinfo | None) -> list[DocumentSummary]:
     """Every document Documents lists on the user's `today`, newest first."""
+    docs = [
+        doc
+        for doc in briefs.documents(database)
+        if _brief_listed(doc, today, zone) and not _kept_back(database, doc)
+    ]
+    named = briefs.meeting_titles(database, [doc["id"] for doc in docs])
     written = [
         DocumentSummary.model_validate(
             {
                 **(summary := briefs.summary(doc)),
-                "title": _brief_heading(database, doc),
+                "title": _brief_heading(named, doc),
                 "preview": document_words.card_line(summary["preview"]),
                 **_sources(database, doc, zone, most=_LISTED_SOURCES),
             }
         )
-        for doc in briefs.documents(database)
-        if _brief_listed(doc, today, zone) and not _kept_back(database, doc)
+        for doc in docs
     ]
     made = [
         doc
@@ -56,7 +61,11 @@ def find(database: sqlite3.Connection, identity: str, zone: tzinfo | None) -> Do
     if doc:
         return (
             Document.model_validate(
-                {**doc, "title": _brief_heading(database, doc), **_sources(database, doc, zone)}
+                {
+                    **doc,
+                    "title": _brief_heading(briefs.meeting_titles(database, [identity]), doc),
+                    **_sources(database, doc, zone),
+                }
             )
             if doc["body"]
             else None
@@ -93,8 +102,8 @@ def _sources(
     }
 
 
-def _brief_heading(database: sqlite3.Connection, doc: dict[str, Any]) -> str:
-    return briefs.meeting_title(database, doc["id"]) or str(doc["title"])
+def _brief_heading(named: dict[str, str], doc: dict[str, Any]) -> str:
+    return named.get(doc["id"], "").lstrip(" :") or str(doc["title"])
 
 
 def _kept_back(database: sqlite3.Connection, doc: dict[str, Any]) -> bool:

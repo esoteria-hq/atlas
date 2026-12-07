@@ -25,7 +25,6 @@ from atlas.store import (
     watched_stuck_cards,
     write_ups,
 )
-from atlas.store.brief_titles import TITLES
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 from atlas.tools import write_up_crm
@@ -61,7 +60,7 @@ def ensure(database: sqlite3.Connection, now: float) -> None:
         routines.save(
             database,
             routine_id=identity,
-            name=TITLES[kind],
+            name=brief_titles.TITLES[kind],
             instruction=instruction,
             schedule=routine.schedule if routine else None,
             timezone=routine.timezone if routine else str(config.rep_timezone() or "UTC"),
@@ -162,7 +161,7 @@ def admit(
             # An automatic brief reports to the Coordinator
             # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
             subagent_type="brief",
-            description=TITLES[kind],
+            description=brief_titles.TITLES[kind],
             allowed_tools=tools,
         )
         task = tasks.current(database, session_id)
@@ -392,13 +391,16 @@ def _unspoken(
     source = "event" if automatic else "chat"
     sessions.create_session(database, session_id, source=source, model="", now=now.timestamp())
     message_id = sessions.add_message(
-        database, session_id, sessions.Message("user", TITLES["post"]), now=now.timestamp()
+        database,
+        session_id,
+        sessions.Message("user", brief_titles.TITLES["post"]),
+        now=now.timestamp(),
     )
     task = tasks.written(
         database,
         session_id,
         message_id,
-        instruction=TITLES["post"],
+        instruction=brief_titles.TITLES["post"],
         trigger=source,
         toolset="brief",
         result=NO_SPEECH,
@@ -483,7 +485,7 @@ def reject(
         session_id = uuid.uuid4().hex
         agent.run(
             session_id,
-            TITLES[kind],
+            brief_titles.TITLES[kind],
             trigger="event",
             toolset="proactive",
             allowed_tools=frozenset(),

@@ -46,9 +46,9 @@ def in_users_chat(context: ToolContext) -> bool:
 
 def user_is_there(context: ToolContext) -> bool:
     """True where `in_users_chat` is, and for a login card's own sign-in work once the user
-    pressed Continue on the card (`login_cards.continued`), with no run of it ended since but on
-    the user (their Secure Form, their Hand back), nor picked up again by Atlas after losing its
-    place: the user started it, so they are there to see what it signs in to."""
+    pressed Continue on the card (`login_cards.mark_continued`), with no run of it ended since but
+    on the user (their Secure Form, their Hand back), nor picked up again by Atlas after losing
+    its place: the user started it, so they are there to see what it signs in to."""
     if in_users_chat(context):
         return True
     task = context.task

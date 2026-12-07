@@ -59,7 +59,7 @@ changes. A new card's own work is a task (trigger `event`, toolset `sign_in`: th
 `ListVaultEntries`, `FillVaultLogin`, `RequestUserForm`, `RemapSecureFormFields`,
 `RequestTakeOver` and `ReportSignedIn`, all defined up front) waiting
 `login-card` (a stuck wait) until the user's Continue on the card, which `task.continue` keeps on
-the card (`login_cards.continued`) and gives the work as its direction (`CONTINUED`); it then opens the page (the address's plain form,
+the card (`login_cards.mark_continued`) and gives the work as its direction (`CONTINUED`); it then opens the page (the address's plain form,
 `web_origins.web_address`: origin and path only), fills the login the Vault holds for the site
 (`FillVaultLogin` goes ahead only after that Continue: `users_chat.user_is_there`; a page the login
 isn't saved for gets nothing typed and points at the Secure Form), else asks for the login with

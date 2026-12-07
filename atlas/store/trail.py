@@ -157,7 +157,7 @@ def atlas_tasks(database: sqlite3.Connection) -> set[str]:
     return {str(task) for (task,) in rows}
 
 
-def places(database: sqlite3.Connection) -> dict[str, Link | None]:
+def links(database: sqlite3.Connection) -> dict[str, Link | None]:
     """Where each hidden session a page's ask box keeps opens, by session id."""
     found: dict[str, Link | None] = {}
     for meeting_id, session_id in database.execute(
@@ -176,12 +176,12 @@ def places(database: sqlite3.Connection) -> dict[str, Link | None]:
     return found
 
 
-def place_of_session(
-    places: dict[str, Link | None], source: str | None, session_id: str
+def link_of_session(
+    links: dict[str, Link | None], source: str | None, session_id: str
 ) -> Link | None:
     """Where a session's work opens; Compose and Atlas's own sessions open nowhere."""
-    if session_id in places:
-        return places[session_id]
+    if session_id in links:
+        return links[session_id]
     return Link("session", session_id) if source == "chat" else None
 
 

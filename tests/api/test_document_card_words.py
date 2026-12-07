@@ -149,3 +149,12 @@ def test_a_briefs_heading_drops_the_kind_its_top_line_already_says(
     )
     assert shown[morning]["title"] == "Morning brief"
     assert rpc.call("document.get", {"id": after})["document"]["title"] == "Globex renewal call"
+
+
+def test_a_briefs_heading_leaves_out_the_spaces_its_meetings_name_starts_with(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = MADE
+    spaced = brief("pre", for_date="2026-11-04", at=MADE, meeting_title="  Initech kickoff")
+    assert listed(rpc)[spaced]["title"] == "Initech kickoff"
+    assert rpc.call("document.get", {"id": spaced})["document"]["title"] == "Initech kickoff"

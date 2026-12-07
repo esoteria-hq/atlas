@@ -4,6 +4,7 @@ rewrites set aside when they fail."""
 import json
 import re
 import sqlite3
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Literal, cast
 
@@ -44,11 +45,15 @@ def kind_of_run(database: sqlite3.Connection, task_id: str) -> str | None:
     return str(row[0]) if row else None
 
 
-def meeting_title(database: sqlite3.Connection, identity: str) -> str | None:
-    """The name of the meeting the brief is about, as its title gives it; None for a morning brief
-    and one written without a meeting."""
-    row = database.execute("SELECT meeting_title FROM briefs WHERE id=?", (identity,)).fetchone()
-    return row[0] if row else None
+def meeting_titles(database: sqlite3.Connection, identities: Sequence[str]) -> dict[str, str]:
+    """The name of the meeting each brief is about, as its title gives it, by brief id; none for a
+    morning brief and one written without a meeting."""
+    marks = ",".join("?" * len(identities))
+    rows = database.execute(
+        f"SELECT id, meeting_title FROM briefs WHERE id IN ({marks}) AND meeting_title IS NOT NULL",
+        tuple(identities),
+    )
+    return {str(identity): str(title) for identity, title in rows}
 
 
 def title_by_headline(database: sqlite3.Connection, task_id: str, headline: str) -> None:
