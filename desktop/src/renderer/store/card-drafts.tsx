@@ -214,7 +214,6 @@ export function saveDraftFiles({
   saveTakingOver(id, draft, snapshot);
   return { editor: draft.editor, snapshot };
 }
-/** The fields of `to` that differ from `from`; any of `together` changed carries all of them. */
 function changedFrom({
   from,
   to,
