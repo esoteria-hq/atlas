@@ -1,6 +1,8 @@
 # A run waits for our own CI machine
 
-Status: accepted (2026-11-28). Replaces "a run must not wait for it" in
+Status: accepted (2026-11-28), replaced on 2026-12-07 by
+`2026-12-07-ci-runs-on-githubs-machines-unless-ours-has-room-for-the-whole-run.md`. It replaced
+"a run must not wait for it" in
 `2026-11-27-the-engine-test-shards-run-on-our-own-machine-when-it-has-room.md`; the rest of that
 record stands (the slots, the budgets, the kept times, the token, the runners' safety).
 

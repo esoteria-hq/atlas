@@ -1,5 +1,6 @@
-"""Where a run's Linux checks run: on our own CI machine while it is up, however long its line,
-else on GitHub-hosted runners (docs/adr/2026-11-28-a-run-waits-for-our-own-ci-machine.md,
+"""Where a run's Linux checks run: on our own CI machine while its free slots hold every one of
+them, else on GitHub-hosted runners
+(docs/adr/2026-12-07-ci-runs-on-githubs-machines-unless-ours-has-room-for-the-whole-run.md,
 docs/adr/2026-11-30-cis-other-linux-checks-run-on-our-own-ci-machine-too.md).
 
 python3 scripts/own_runners.py    reads SHARDS (the plan), GH_TOKEN, RUNNERS_TOKEN,
@@ -26,6 +27,9 @@ LABEL = "atlas-ci"
 OWN = " own"
 OWN_SHARD = "own-"
 STUCK = 30.0
+# ci.yml's other Linux checks a run sends the machine with its shards: python-static, the six
+# desktop jobs, real-app and formal, at most.
+OTHER_CHECKS = 9
 DEADLINE = 12.0
 REQUEST_SECONDS = 3.0
 RETRY_PAUSE = 0.5
@@ -51,9 +55,10 @@ def _runner_counts(runners: list[Json]) -> tuple[int, int, int]:
     return len(ours), len(online), sum(1 for runner in online if runner["busy"])
 
 
-def up(runners: list[Json], jobs: list[Json], now: datetime) -> tuple[bool, str]:
-    """Whether the machine takes this run's shards, and why: `runners` as GitHub lists them,
-    `jobs` those of every other ci.yml run."""
+def up(runners: list[Json], jobs: list[Json], now: datetime, needed: int) -> tuple[bool, str]:
+    """Whether the machine takes this run's `needed` jobs, and why: `runners` as GitHub lists
+    them, `jobs` those of every other ci.yml run. It takes them only when its free slots hold them
+    all, so no job of the run waits behind another run's."""
     total, online, busy = _runner_counts(runners)
     if not online:
         return False, f"none of its {total} runners is online"
@@ -65,7 +70,11 @@ def up(runners: list[Json], jobs: list[Json], now: datetime) -> tuple[bool, str]
     waited = max(((now - _time(job["created_at"])).total_seconds() for job in waiting), default=0)
     if waited > STUCK and not busy:
         return False, f"a job has waited {waited:.0f} s for it while nothing runs on it: it is down"
-    return True, f"{online} of {total} runners online, {busy} busy, {len(waiting)} jobs waiting"
+    free = online - busy - len(waiting)
+    why = f"{online} of {total} runners online, {busy} busy, {len(waiting)} jobs waiting"
+    if free < needed:
+        return False, f"{why}: no room for the run's {needed} jobs"
+    return True, why
 
 
 def routed(shards: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -118,8 +127,10 @@ def _line(
     return [job for answer in _asked(pool, get, paths, until).values() for job in answer["jobs"]]
 
 
-def choose(get: Get, tokens: Mapping[str, str], repo: str, run: int) -> tuple[bool, str]:
-    """Read the runner roster, then check for stuck jobs only if its online slots look idle."""
+def choose(
+    get: Get, tokens: Mapping[str, str], repo: str, run: int, needed: int
+) -> tuple[bool, str]:
+    """Read the runner roster, then the line of jobs only if its idle slots could hold the run."""
     if not tokens["runners"]:
         raise ValueError("no OWN_RUNNERS_TOKEN secret to read the runners with")
     until = time.monotonic() + DEADLINE
@@ -132,16 +143,16 @@ def choose(get: Get, tokens: Mapping[str, str], repo: str, run: int) -> tuple[bo
         total, online, busy = _runner_counts(runners)
         if not online:
             return False, f"none of its {total} runners is online"
-        if busy:
-            return True, f"{online} of {total} runners online, {busy} busy"
+        if online - busy < needed:
+            return False, f"{online} of {total} runners online, {busy} busy: no room for {needed}"
         try:
             others = _line(pool, patient, tokens["actions"], repo, run, until)
         except (OSError, ValueError, KeyError, TypeError) as error:
-            taken, why = up(runners, [], datetime.now(UTC))
+            taken, why = up(runners, [], datetime.now(UTC), needed)
             return taken, f"{why}; the line of jobs went unread ({error or type(error).__name__})"
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
-    return up(runners, others, datetime.now(UTC))
+    return up(runners, others, datetime.now(UTC), needed)
 
 
 def _get(path: str, token: str) -> Json:
@@ -166,7 +177,13 @@ def main(get: Get = _get) -> int:
         return 0
     tokens = {"runners": env.get("RUNNERS_TOKEN", ""), "actions": env.get("GH_TOKEN", "")}
     try:
-        takes, why = choose(get, tokens, env["GITHUB_REPOSITORY"], int(env["GITHUB_RUN_ID"]))
+        takes, why = choose(
+            get,
+            tokens,
+            env["GITHUB_REPOSITORY"],
+            int(env["GITHUB_RUN_ID"]),
+            len(shards) + OTHER_CHECKS,
+        )
     except (OSError, ValueError, KeyError, TypeError) as error:
         # urllib's errors and TimeoutError are OSErrors; a JSON one is a ValueError.
         print(f"::warning title=Own runners::{error}; every job runs on GitHub-hosted runners")

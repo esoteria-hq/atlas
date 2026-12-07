@@ -1,5 +1,5 @@
-"""A run gives our CI machine the engine test shards and ci.yml's other Linux checks while it is
-up, and GitHub's runners otherwise."""
+"""A run gives our CI machine the engine test shards and ci.yml's other Linux checks while its
+free slots hold every one of them, and GitHub's runners otherwise."""
 
 import json
 import time
@@ -35,23 +35,35 @@ def shard(status: str, created_ago: float = 5, label: str = LABEL) -> dict[str, 
     }
 
 
-def takes(runners: list[dict[str, Any]], jobs: list[dict[str, Any]] | None = None) -> bool:
-    return up(runners, jobs or [], NOW)[0]
+def takes(
+    runners: list[dict[str, Any]], jobs: list[dict[str, Any]] | None = None, needed: int = 1
+) -> bool:
+    return up(runners, jobs or [], NOW, needed)[0]
 
 
-def test_the_machine_takes_the_shards_while_one_of_its_runners_is_online() -> None:
+def test_a_free_runner_takes_a_run_of_one_job() -> None:
     assert takes([runner(), runner(busy=True), runner(status="offline")])
-    assert takes([runner(status="offline"), runner(busy=True)])
+    assert not takes([runner(status="offline"), runner(busy=True)])
 
 
-def test_a_full_machine_with_a_long_line_still_takes_the_shards() -> None:
+def test_a_run_takes_the_machine_only_when_its_free_slots_hold_every_job() -> None:
+    # A shard waiting for a slot made a run on the machine slower than one on GitHub's machines.
+    assert takes([runner()] * 8, needed=8)
+    assert not takes([runner()] * 8, needed=9)
+    assert not takes([runner()] * 8, [shard("queued")], needed=8)
+
+
+def test_a_full_machine_with_a_long_line_leaves_the_run_to_github() -> None:
     line = [shard("in_progress")] * 8 + [shard("queued", created_ago=LONG)] * 16
 
-    assert takes([runner(busy=True)] * 8, line)
+    taken, why = up([runner(busy=True)] * 8, line, NOW, 1)
+
+    assert not taken
+    assert "no room" in why
 
 
 def test_the_machine_is_down_when_none_of_its_runners_is_online() -> None:
-    taken, why = up([runner(status="offline")] * 8, [], NOW)
+    taken, why = up([runner(status="offline")] * 8, [], NOW, 1)
 
     assert not taken
     assert "none of its 8 runners is online" in why
@@ -63,7 +75,7 @@ def test_runners_without_the_machines_label_are_not_the_machine() -> None:
 
 def test_a_job_waiting_while_nothing_runs_on_the_machine_means_it_is_down() -> None:
     # Its runners can still show online a while after it went down.
-    taken, why = up([runner()] * 8, [shard("queued", created_ago=own_runners.STUCK + 1)], NOW)
+    taken, why = up([runner()] * 8, [shard("queued", created_ago=own_runners.STUCK + 1)], NOW, 1)
 
     assert not taken
     assert "down" in why
@@ -125,12 +137,13 @@ def api(answers: dict[str, Any], asked: list[tuple[str, str]], delay: float = 0.
     return get
 
 
+# Room for the plan's shards and the other checks, with another run's jobs running elsewhere.
 GITHUB: dict[str, Any] = {
-    "/actions/runners": {"runners": [runner(busy=True)] * 8},
+    "/actions/runners": {"runners": [runner()] * 20},
     "status=in_progress": {"workflow_runs": [{"id": ME}, {"id": 400}]},
     "status=queued": {"workflow_runs": [{"id": 401}]},
-    "runs/400/jobs": {"jobs": [shard("in_progress")] * 8},
-    "runs/401/jobs": {"jobs": [shard("queued", created_ago=10**8)] * 8},
+    "runs/400/jobs": {"jobs": [shard("in_progress", label="ubuntu-24.04")] * 8},
+    "runs/401/jobs": {"jobs": []},
 }
 
 
@@ -157,20 +170,27 @@ def written(output: Path) -> list[dict[str, str]]:
     return json.loads(outputs(output)["shards"])
 
 
-def test_a_busy_machine_takes_every_shard_without_reading_its_job_list(ci: Path) -> None:
-    asked: list[tuple[str, str]] = []
+def test_a_machine_with_room_takes_every_shard_and_the_other_checks(ci: Path) -> None:
+    assert own_runners.main(api(GITHUB, [])) == 0
 
-    assert own_runners.main(api(GITHUB, asked)) == 0
-
-    assert asked == [("repos/esoteria-hq/atlas/actions/runners?per_page=100", "runners-token")]
     assert [shard.get("runs-on") for shard in written(ci)] == [LABEL] * len(PLAN)
     assert outputs(ci)["machine"] == LABEL
 
 
+def test_a_busy_machine_leaves_the_run_to_github_without_reading_its_job_list(ci: Path) -> None:
+    busy = GITHUB | {"/actions/runners": {"runners": [runner(busy=True)] * 8 + [runner()] * 8}}
+    asked: list[tuple[str, str]] = []
+
+    assert own_runners.main(api(busy, asked)) == 0
+
+    assert asked == [("repos/esoteria-hq/atlas/actions/runners?per_page=100", "runners-token")]
+    assert outputs(ci) == {"shards": json.dumps(PLAN)}
+
+
 def test_an_online_idle_machine_checks_if_its_jobs_are_stuck(ci: Path) -> None:
     idle: dict[str, Any] = GITHUB | {
-        "/actions/runners": {"runners": [runner()] * 8},
         "runs/400/jobs": {"jobs": []},
+        "runs/401/jobs": {"jobs": [shard("queued", created_ago=10**8)] * 8},
     }
     asked: list[tuple[str, str]] = []
 
@@ -295,10 +315,7 @@ def test_a_wrong_token_is_not_asked_again(ci: Path) -> None:
 def test_a_line_that_cant_be_read_leaves_the_runners_answer_standing(
     ci: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    unread = GITHUB | {
-        "/actions/runners": {"runners": [runner()] * 8},
-        "runs/400/jobs": forbidden(),
-    }
+    unread = GITHUB | {"runs/400/jobs": forbidden()}
 
     assert own_runners.main(api(unread, [])) == 0
 
