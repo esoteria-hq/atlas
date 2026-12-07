@@ -52,7 +52,7 @@ from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
 from atlas.compose.compose import Composer
-from atlas.config_voice import speech_model
+from atlas.config_voice import meeting_speech_model, speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
@@ -209,7 +209,7 @@ def create_app(
 
 
 def _meetings(models: LocalModels) -> MeetingTranscriber:
-    chosen = speech_model()
+    chosen = meeting_speech_model()
     if not isinstance(chosen, LocalModel):
         return DeepgramMeetings()
     return ParakeetMeetings(chosen, lambda: models.fetch(chosen, SPEAKER_LABELS))

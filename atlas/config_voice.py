@@ -38,19 +38,30 @@ def voice_keyterms() -> tuple[str, ...]:
 
 
 def speech_model() -> SpeechModel:
-    """The model Atlas hears the user with, in Dictate, Compose, chat and meetings: `voice:`'s
-    `speech_model` by its id (`speech_models.CHOICES`). With none, a profile that already used
-    Deepgram keeps it, so no setting switches where its audio goes nor starts a large download:
-    its meetings went there (`meeting_transcription: deepgram`), or the engine has a Deepgram key
-    and nothing says otherwise. Every other profile hears the user on this computer."""
-    voice = _voice()
-    chosen = voice.get("speech_model")
+    """The model Atlas hears the user with in Dictate, Compose and chat recordings: `voice:`'s
+    `speech_model` by its id (`speech_models.CHOICES`). With none, an engine with a Deepgram key
+    keeps Deepgram, which these used before Atlas could hear on this computer, so no setting
+    switches where their audio goes nor starts a large download. Every other profile hears the
+    user on this computer."""
+    keyed = bool(os.environ.get(speech_models.DEEPGRAM_NOVA_3.key))
+    return _chosen() or (speech_models.DEEPGRAM_NOVA_3 if keyed else speech_models.DEFAULT)
+
+
+def meeting_speech_model() -> SpeechModel:
+    """The model Atlas hears meetings with: `speech_model` when chosen; otherwise Deepgram only
+    when the profile chose it for meetings (`meeting_transcription: deepgram`), never for a key
+    alone, so meeting audio stays on this computer unless the profile says otherwise."""
+    if (chosen := _chosen()) is not None:
+        return chosen
+    if _voice().get("meeting_transcription") == "deepgram":
+        return speech_models.DEEPGRAM_NOVA_3
+    return speech_models.DEFAULT
+
+
+def _chosen() -> SpeechModel | None:
+    chosen = _voice().get("speech_model")
     if chosen is None:
-        meetings = voice.get("meeting_transcription")
-        keyed = meetings is None and bool(os.environ.get(speech_models.DEEPGRAM_NOVA_3.key))
-        if meetings == "deepgram" or keyed:
-            return speech_models.DEEPGRAM_NOVA_3
-        return speech_models.DEFAULT
+        return None
     model = speech_models.choice(str(chosen))
     if model is None:
         logger.warning("voice.speech_model %r is no model Atlas knows; listening locally", chosen)

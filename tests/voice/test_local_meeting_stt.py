@@ -14,6 +14,8 @@ from atlas.speech_models import DEEPGRAM_NOVA_3, PARAKEET_V3, LocalModel, Pinned
 from atlas.voice.local_meeting_stt import ParakeetMeetings
 from atlas.voice.meeting_stt import DeepgramMeetings
 
+_meetings = app._meetings  # pyright: ignore[reportPrivateUsage] - what the engine hears meetings with
+
 
 def test_with_no_choice_a_deepgram_key_keeps_dictation_on_deepgram_and_meetings_stay_here(
     monkeypatch: pytest.MonkeyPatch,
@@ -23,14 +25,14 @@ def test_with_no_choice_a_deepgram_key_keeps_dictation_on_deepgram_and_meetings_
 
     monkeypatch.setenv("DEEPGRAM_API_KEY", "configured-voice-key")
     assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, PARAKEET_V3)
-    assert isinstance(app._meetings(LocalModels()), ParakeetMeetings)
+    assert isinstance(_meetings(LocalModels()), ParakeetMeetings)
 
     paths.config_file().write_text("voice:\n  meeting_transcription: local\n")
     assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, PARAKEET_V3)
 
     paths.config_file().write_text("voice:\n  meeting_transcription: deepgram\n")
     assert (speech_model(), meeting_speech_model()) == (DEEPGRAM_NOVA_3, DEEPGRAM_NOVA_3)
-    assert isinstance(app._meetings(LocalModels()), DeepgramMeetings)
+    assert isinstance(_meetings(LocalModels()), DeepgramMeetings)
 
     paths.config_file().write_text("voice:\n  speech_model: parakeet-tdt-0.6b-v3\n")
     assert (speech_model(), meeting_speech_model()) == (PARAKEET_V3, PARAKEET_V3)

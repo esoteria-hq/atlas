@@ -177,6 +177,26 @@ const SILENT_SHARE = 0.9;
 /** PCM16 mono at 16 kHz. */
 const PCM16_BYTES_PER_MS = 32;
 
+/** Speech is this many times louder than the room: its quietest chunk heard since the tone. */
+const SPEECH_OVER_ROOM = 2.5;
+/** ...held this long without a break, so a click or a knock isn't speech. */
+const SPEECH_HELD_MS = 200;
+
+/** Whether `heard` (each chunk's loudness and length since the tone) holds speech: a quiet room
+ * reads about 0.006 to 0.04 on a Mac, so sound alone isn't. Silent chunks (a mic giving nothing)
+ * say nothing of the room. */
+export function heardSpeech(heard: readonly { loudness: number; ms: number }[]): boolean {
+  let room = Number.POSITIVE_INFINITY;
+  for (const chunk of heard)
+    if (chunk.loudness >= SILENT_RMS) room = Math.min(room, chunk.loudness);
+  let held = 0;
+  for (const chunk of heard) {
+    held = chunk.loudness >= room * SPEECH_OVER_ROOM ? held + chunk.ms : 0;
+    if (held >= SPEECH_HELD_MS) return true;
+  }
+  return false;
+}
+
 function silentTake(press: { micLive: boolean; chunks: number; silentChunks: number }): boolean {
   return press.micLive && press.chunks > 0 && press.silentChunks >= press.chunks * SILENT_SHARE;
 }
@@ -220,10 +240,11 @@ interface Press<Voice> {
   toneAtMs: number;
   /** How far the engine has heard with no words, when it says. */
   engineHeardMs?: number;
-  /** A tapped press waiting for its words; they count once heard and the mic gave sound. */
+  /** A tapped press waiting for its words; they count once heard and the mic gave speech. */
   awaitingSpeech: boolean;
   wordsHeard: boolean;
-  soundSinceTone: boolean;
+  /** Each chunk's loudness and length since the tone, while the press awaits speech. */
+  sinceTone: { loudness: number; ms: number }[];
   started: boolean;
   latched: boolean;
   teach?: boolean;
@@ -303,11 +324,13 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       if (press.audioClosed) return;
       press.audio?.append(event.pcm);
       press.chunks += 1;
-      press.audioMs += event.pcm.byteLength / PCM16_BYTES_PER_MS;
-      if (chunkLoudness(event.pcm) < SILENT_RMS) press.silentChunks += 1;
-      else if (press.started && press.audioMs - press.toneAtMs >= TONE_MS) {
-        press.soundSinceTone = true;
-        this.maybeSpoke(press);
+      const ms = event.pcm.byteLength / PCM16_BYTES_PER_MS;
+      const loudness = chunkLoudness(event.pcm);
+      press.audioMs += ms;
+      if (loudness < SILENT_RMS) press.silentChunks += 1;
+      if (press.awaitingSpeech && press.audioMs - press.toneAtMs >= TONE_MS) {
+        press.sinceTone.push({ loudness, ms });
+        if (press.wordsHeard) this.maybeSpoke(press);
       }
       if (press.phase === "recovering") return;
       if (press.voice) press.voice.sendAudio(event.pcm);
@@ -343,7 +366,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       toneAtMs: 0,
       awaitingSpeech: false,
       wordsHeard: false,
-      soundSinceTone: false,
+      sinceTone: [],
       started: false,
       latched: false,
     };
@@ -433,11 +456,12 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.ports.capsule.announce?.("Listening");
   }
 
-  /** A tapped press's words count once the mic gave sound since the tone: a word heard in
-   * silence (the tone, a blip) doesn't keep it open. */
+  /** A tapped press's words count once the mic gave speech since the tone: a word heard in a
+   * quiet room's noise, the tone or a click doesn't keep it open. */
   private maybeSpoke(press: Press<Voice>): void {
-    if (!press.awaitingSpeech || !press.wordsHeard || !press.soundSinceTone) return;
+    if (!press.awaitingSpeech || !press.wordsHeard || !heardSpeech(press.sinceTone)) return;
     press.awaitingSpeech = false;
+    press.sinceTone = [];
     clearTimeout(press.noSpeechTimer);
     clearTimeout(press.noSpeechCapTimer);
   }

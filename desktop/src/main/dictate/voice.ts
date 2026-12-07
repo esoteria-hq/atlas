@@ -31,6 +31,8 @@ class SocketVoiceTake implements VoiceTake {
   private awaitingFinal:
     { resolve: (text: string) => void; reject: (error: Error) => void } | undefined;
   private finalText: string | undefined;
+  /** Gives up on the final text: restarted by each word of progress the engine sends meanwhile. */
+  private finalDue: ReturnType<typeof setTimeout> | undefined;
   private done = false;
 
   constructor(
@@ -63,7 +65,7 @@ class SocketVoiceTake implements VoiceTake {
     if (this.finalText !== undefined) return Promise.resolve(this.finalText);
     return new Promise<string>((resolve, reject) => {
       this.awaitingFinal = { resolve, reject };
-      setTimeout(() => reject(new Error("no final text in time")), FINAL_TEXT_WITHIN_MS);
+      this.waitForFinal();
       this.frame({ type: "stop" });
     });
   }
@@ -80,7 +82,17 @@ class SocketVoiceTake implements VoiceTake {
     this.frame({ type: "outcome", outcome });
   }
 
+  /** The engine says each part it hears, so a long take (a Retry) waits per part, not in all. */
+  private waitForFinal(): void {
+    clearTimeout(this.finalDue);
+    this.finalDue = setTimeout(
+      () => this.awaitingFinal?.reject(new Error("no final text in time")),
+      FINAL_TEXT_WITHIN_MS,
+    );
+  }
+
   private event(event: VoiceEvent): void {
+    if (this.awaitingFinal && event.type === "transcript.partial") this.waitForFinal();
     if (event.type === "transcript.partial") {
       if (typeof event.heard_ms === "number" && !event.text)
         this.handlers.onHeard?.(event.heard_ms);

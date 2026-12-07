@@ -45,21 +45,21 @@ class LocalStt:
         take_id: str | None = None,
     ) -> "LocalStream":
         """The take, opened at once when the model is on disk. Otherwise it leaves its line and
-        raises SpeechToTextPreparing while the model is missing, downloading or failed (asking
-        for it: the engine's next look, within seconds, downloads it again), or
-        SpeechToTextUnavailable when this computer can't run it."""
+        raises SpeechToTextPreparing while the model is downloading or this press starts its
+        download (the engine's next look, within seconds, fetches it, even after a failure), or
+        SpeechToTextUnavailable when its download failed and its retry waits, or this computer
+        can't run it."""
         installed = on_disk(self._model)
         if installed is not None:
             return LocalStream(
                 installed, self._model, on_partial, on_checked, kind=kind, take_id=take_id
             )
         state = self._models.state(self._model)
-        if state in ("missing", "failed"):
-            self._models.want(self._model)
+        asked = state in ("missing", "failed") and self._models.want(self._model)
         log_listened(
             Listened("Parakeet", kind, take_id, 0.0, 0, 0.0, f"not ready: model {state}", True, 0)
         )
-        if state != "unsupported":
+        if state == "downloading" or asked:
             raise SpeechToTextPreparing(f"{self._model.name} is still downloading")
         raise SpeechToTextUnavailable(f"{self._model.name} is {state}")
 
@@ -103,14 +103,19 @@ class LocalStream:
         self._more.set()
 
     async def finish(self) -> str:
-        """The whole take's text, its part in flight and its last part heard within
-        `FINISH_WITHIN` seconds. Raises SpeechToTextUnavailable when one stalled or failed:
-        never the words of the parts before it as if they were the take."""
+        """The whole take's text: its part in flight, then what is left in parts, each heard
+        within `FINISH_WITHIN` seconds and said as it is (a Retry sends a long take at once).
+        Raises SpeechToTextUnavailable when one stalled or failed: never the words of the parts
+        before it as if they were the take."""
         finished = time.monotonic()  # real clock: measures how long the finish took
         try:
             try:
                 async with asyncio.timeout(FINISH_WITHIN):
                     await self._stop_listening(drop_a_part=False)
+                while not self._problem and len(self._audio) - self._heard_to > PART:
+                    async with asyncio.timeout(FINISH_WITHIN):
+                        await self._hear_a_part()
+                async with asyncio.timeout(FINISH_WITHIN):
                     rest = bytes(self._audio[self._heard_to :])
                     last = await self._hear(rest) if any(rest) and not self._problem else ""
             except TimeoutError:
@@ -177,6 +182,8 @@ class LocalStream:
         self._heard_to = cut
         if self._on_partial and self._parts:
             await self._on_partial(self._text())
+        elif self._on_checked:
+            await self._on_checked(cut * 1000 // A_SECOND)
 
     async def _stop_listening(self, *, drop_a_part: bool) -> None:
         """A look in flight is dropped; a part in flight is waited for unless `drop_a_part`."""
