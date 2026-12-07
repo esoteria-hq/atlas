@@ -159,7 +159,11 @@ def forget(session_id: str) -> None:
 
 
 def _folder(session_id: str) -> Path:
-    return paths.saved_dir() / hashlib.sha256(session_id.encode()).hexdigest()[:32]
+    return paths.saved_dir() / _safe_folder_name(session_id)
+
+
+def _safe_folder_name(session_id: str) -> str:
+    return hashlib.sha256(session_id.encode()).hexdigest()[:32]
 
 
 def _name(title: str, text: str) -> str:

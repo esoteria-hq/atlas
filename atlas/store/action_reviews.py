@@ -215,8 +215,7 @@ def settle(database: sqlite3.Connection, card_id: str, *, now: float) -> None:
     ).fetchone()
     checked = checked_tries.checking(database, [card_id])
     if task and card and card[1] == "unknown" and card_id not in checked:
-        current = tasks.current(database, task.session_id)
-        asks = task.status != "completed" or (current is not None and current.id == task.id)
+        asks = _waits_again(database, task)
         with transaction(database):
             database.execute(
                 "UPDATE task_steps SET status='uncertain',output=? WHERE task_id=? AND call_id=?",
@@ -258,6 +257,13 @@ def settle(database: sqlite3.Connection, card_id: str, *, now: float) -> None:
             ),
         )
         notifications.record(database, task.id, now)
+
+
+def _waits_again(database: sqlite3.Connection, task: tasks.Task) -> bool:
+    if task.status != "completed":
+        return True
+    current = tasks.current(database, task.session_id)
+    return current is not None and current.id == task.id
 
 
 def resolve(
