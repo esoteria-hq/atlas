@@ -32,10 +32,13 @@ def test_a_file_no_model_here_can_look_at_is_finished_saying_why_it_wasnt_looked
     async def look_at(_picture: Picture, _words: str, **_: object) -> str:
         raise LookUnavailable("On your Claude subscription this still needs an AI key.")
 
-    result = Generated(content="", verification=Verification(), images=["cGFnZQ=="])
+    # As the document worker hands it over: drawn, its look still to come.
+    drawn = Verification(layout="unavailable", pages=1)
+    result = Generated(content="", verification=drawn, images=["cGFnZQ=="])
     context = cast(ToolContext, SimpleNamespace(look_at=look_at))
     asyncio.run(inspect_images(result, context, "Pitch.pptx"))
 
+    # Not sent marked Unfinished either (2026-12-07's run on a Claude plan with no key).
     assert result.verification.outcome == "passed"
     assert result.verification.warnings == [
         "Visual inspection is unavailable: On your Claude subscription this still needs an AI key."
