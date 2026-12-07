@@ -242,8 +242,8 @@ async def hand_back_what_no_window_shows(service: ScreenService) -> None:
 SHOWN_ON_THE_SCREEN = "This cloud computer is shown on the Screen in the app."
 KEEPS_WHAT_ATLAS_TYPED = (
     "Atlas's browser can't be shown yet: its page holds something Atlas filled in that's waiting "
-    "for you, and opening the window reloads the page. Answer Atlas's card first, or press Take "
-    "over to do it yourself."
+    "for you, and opening the window reloads the page. Answer Atlas's card first. Take over "
+    "reloads it too: what Atlas filled in is dropped, and you do that step yourself."
 )
 UNCHECKED_ON_HAND_BACK = (
     "Atlas couldn't check the page before taking the browser back. You still have control; "

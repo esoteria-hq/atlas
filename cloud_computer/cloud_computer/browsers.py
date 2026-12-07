@@ -63,6 +63,7 @@ class OwnedBrowser:
     frozen: bool = False
     freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     shown: bool = False
+    shown_with_no_run: bool = False
     closed_by_the_user: bool = False
     form_waits_until: float = 0.0
 
@@ -213,6 +214,7 @@ class Browsers:
             entry.used = self._clock()
             if create and entry.turns.starts_run(session_id):
                 entry.form_waits_until = 0.0
+                entry.shown_with_no_run = False
         if create:
             try:
                 await entry.wait_unfrozen()
@@ -300,7 +302,8 @@ class Browsers:
                 raise BrowserRefusal("This task was deleted; its display cannot be recreated.")
             if entry is None:
                 await self._room()
-                self._owned[task_id] = await self._new(task_id, shown=True)
+                entry = self._owned[task_id] = await self._new(task_id, shown=True)
+                entry.shown_with_no_run = True
                 return
             if entry.shown and entry.browser.running and not entry.closed_by_the_user:
                 return
@@ -308,6 +311,7 @@ class Browsers:
             await self._close_on_its_page(entry, task_id)
             entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
             entry.shown, entry.frozen, entry.closed_by_the_user = True, False, False
+            entry.used, entry.shown_with_no_run = self._clock(), not entry.turns.run_going()
             try:
                 await self._start(entry.browser)
                 entry.browser.invalidate()
@@ -380,15 +384,17 @@ class Browsers:
 
     async def close_idle(self) -> None:
         """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
-        `when_its_run_ends`, oldest-idle first and at most `at_most` a check; its next request
-        reopens it on its last page."""
+        `when_its_run_ends` (a window shown once its run had ended waits for a later run's end or
+        the idle time), oldest-idle first and at most `at_most` a check; its next request reopens
+        it on its last page."""
         rule = self._idle_closing
         low = rule.memory_low()
         after = rule.after_when_low if low else rule.after
         now = self._clock()
 
         def used_before(entry: OwnedBrowser) -> float:
-            return now if rule.when_its_run_ends and not entry.turns.run_going() else now - after
+            ended = not entry.turns.run_going() and not entry.shown_with_no_run
+            return now if rule.when_its_run_ends and ended else now - after
 
         oldest_first = sorted(
             (e for e in self._owned.values() if e.task_id and e.used <= used_before(e)),
