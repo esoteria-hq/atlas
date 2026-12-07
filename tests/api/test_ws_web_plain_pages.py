@@ -3,6 +3,9 @@ first, as a person's browser would ask for it but naming Atlas, and opens it in 
 when the page needs a browser: robots.txt keeps Atlas out, the site blocks the request or asks for
 a sign-in, or what came back is too short to be the page."""
 
+import asyncio
+import time
+
 import httpx
 import pytest
 
@@ -158,3 +161,35 @@ def test_pages_read_at_once_keep_their_order_and_only_the_one_needing_it_opens_t
     assert (plain["url"], plain["provider"]) == (PRICING, "a plain web request")
     navigate, _ = fake_cloud_computer.asked()
     assert navigate.body["url"] == "https://acme.test/app"
+
+
+def test_a_long_page_slow_to_turn_into_markdown_is_still_read_plainly(
+    monkeypatch: pytest.MonkeyPatch, plain_web: PlainWeb
+) -> None:
+    plain_web.page(PRICING, ARTICLE)
+    monkeypatch.setattr(plain_pages, "_SECONDS", 0.2)
+
+    def slowly(body: bytes, charset: str | None) -> str:
+        time.sleep(0.4)
+        return "The Team plan costs $40 a seat a month. " * 30
+
+    monkeypatch.setattr(plain_pages, "_markdown", slowly)
+
+    read = asyncio.run(plain_pages.read(PRICING))
+
+    assert isinstance(read, plain_pages.Read)
+
+
+def test_a_site_too_slow_to_answer_says_so_and_goes_to_the_browser(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def never(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(1)
+        return httpx.Response(200, text=ARTICLE)
+
+    monkeypatch.setattr(plain_pages, "transport", lambda: httpx.MockTransport(never))
+    monkeypatch.setattr(plain_pages, "_SECONDS", 0.1)
+
+    read = asyncio.run(plain_pages.read(PRICING))
+
+    assert read == plain_pages.NeedsBrowser(PRICING, "the site took more than 0.1 s to answer")

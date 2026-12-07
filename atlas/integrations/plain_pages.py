@@ -88,7 +88,8 @@ def transport() -> httpx.AsyncBaseTransport:
 
 async def read(url: str) -> PlainRead:
     """The page at `url`, read with a plain request; NeedsBrowser when only a browser would get
-    it, Missing when the site says there's no such page."""
+    it, Missing when the site says there's no such page. The time limit is the site's: turning a
+    long page into Markdown afterwards doesn't count against it."""
     if urlsplit(url).scheme != "https":
         return NeedsBrowser(url, "plain requests go to https pages only")
     try:
@@ -105,12 +106,23 @@ async def read(url: str) -> PlainRead:
         ):
             if not await _allowed(http, url):
                 return NeedsBrowser(url, "robots.txt keeps Atlas out")
-            return await _page(http, url)
-    except (httpx.HTTPError, TimeoutError) as error:
-        return NeedsBrowser(url, f"the request failed: {error or type(error).__name__}")
+            fetched = await _fetched(http, url)
+    except (httpx.TimeoutException, TimeoutError):
+        return NeedsBrowser(url, f"the site took more than {_SECONDS:g} s to answer")
+    except httpx.HTTPError as error:
+        return NeedsBrowser(url, f"the request failed: {str(error) or type(error).__name__}")
+    return await _read(url, fetched) if isinstance(fetched, _Fetched) else fetched
 
 
-async def _page(http: httpx.AsyncClient, url: str) -> PlainRead:
+@dataclass(frozen=True)
+class _Fetched:
+    ended: str
+    kind: str
+    body: bytes
+    charset: str | None
+
+
+async def _fetched(http: httpx.AsyncClient, url: str) -> _Fetched | Missing | NeedsBrowser:
     headers = {"Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1"}
     async with http.stream("GET", url, headers=headers) as answer:
         if answer.status_code in (404, 410):
@@ -125,23 +137,25 @@ async def _page(http: httpx.AsyncClient, url: str) -> PlainRead:
             body += chunk
             if len(body) > _MOST_BYTES:
                 return NeedsBrowser(url, "the page is too big to read plainly")
-        ended = str(answer.url)
-        charset = answer.charset_encoding
-    if _SIGN_IN.search(urlsplit(ended).path):
+        return _Fetched(str(answer.url), kind, bytes(body), answer.charset_encoding)
+
+
+async def _read(url: str, fetched: _Fetched) -> PlainRead:
+    if _SIGN_IN.search(urlsplit(fetched.ended).path):
         return NeedsBrowser(url, "it sent Atlas to a sign-in")
     text = (
-        await asyncio.to_thread(_markdown, bytes(body), charset)
-        if kind in _HTML
-        else bytes(body).decode(charset or "utf-8", errors="replace")
+        await asyncio.to_thread(_markdown, fetched.body, fetched.charset)
+        if fetched.kind in _HTML
+        else fetched.body.decode(fetched.charset or "utf-8", errors="replace")
     ).strip()
     if len(text) < _SHORT_CHARS:
         if _CHECK.search(text):
             return NeedsBrowser(url, "the site asked for a check")
-        if _PASSWORD.search(body):
+        if _PASSWORD.search(fetched.body):
             return NeedsBrowser(url, "the page asks to sign in")
     if len(text) < _LEAST_CHARS:
         return NeedsBrowser(url, f"only {len(text)} characters came back")
-    return Read(ended, text)
+    return Read(fetched.ended, text)
 
 
 def _markdown(body: bytes, charset: str | None) -> str:
