@@ -43,6 +43,7 @@ SUITES = {
         "desktop/src/main/mac-files/off-limits.ts",
         "atlas/devices/off_limits.json",
         "desktop/src/main/device/asks.ts",
+        "desktop/src/shared/narrow.ts",
         "desktop/tests/main/mac-commands-box.test.ts",
         "desktop/tests/main/coding-jobs-box.test.ts",
         "desktop/tests/main/coding-jobs-box-project.test.ts",
