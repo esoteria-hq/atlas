@@ -135,6 +135,33 @@ def test_every_text_has_the_secret_in_an_admin_link_share_or_event_route_masked(
     assert "https://atlas.example/shared/[REDACTED]\n" in desktop_log
 
 
+def test_a_route_or_link_secret_an_older_log_line_named_is_masked_by_its_shape(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    assert at.service_logs is not None
+    admin, route = "acme." + "ab" * 32, "ef" * 16
+    (at.service_logs / "engine.log").write_text(
+        f"google notice on route {route} left for Pub/Sub to deliver again: timeout\n"
+        f"github notice refused on route={route}: bad signature\n"
+        f"made the link {admin} for slack\n"
+        f"google notice on route {route[:4]}… left for Pub/Sub to deliver again: timeout\n"
+        f"read message {'0' * 32} for a wake\n"
+    )
+
+    engine = opened(debug_report.built(made=MADE, chat=None, desktop_log=None, places=at))[
+        "engine.log"
+    ].decode()
+
+    for secret in (admin, route):
+        assert secret not in engine, secret
+    assert "google notice on route [REDACTED] left for Pub/Sub" in engine
+    assert "github notice refused on route=[REDACTED]: bad" in engine
+    assert "made the link acme.[REDACTED] for slack" in engine
+    assert f"google notice on route {route[:4]}… left" in engine
+    assert f"read message {'0' * 32} for a wake" in engine, "a hex id that names no route stays"
+
+
 def test_crash_reports_stay_on_the_mac_and_readme_says_how_many_and_when(tmp_path: Path) -> None:
     at = places(tmp_path)
     at.crashes.mkdir()
