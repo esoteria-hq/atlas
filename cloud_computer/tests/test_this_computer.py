@@ -8,6 +8,7 @@ import json
 import re
 import shlex
 import sys
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -510,6 +511,95 @@ def test_a_closed_window_whose_hand_back_fails_still_leaves_atlas_holding_the_ta
             "atlas"
         ), "A failed hand back left the task in the user's hands."
     assert any("The window wouldn't close." in str(each.exc_info) for each in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "close_the_window",
+    [close_the_window_as_the_user_does, quit_chrome_as_its_last_window_closes],
+)
+def test_a_take_over_pressed_while_a_closed_window_is_handed_back_leaves_the_user_holding_one(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    monkeypatch: pytest.MonkeyPatch,
+    close_the_window: Callable[[Path, str], None],
+) -> None:
+    hiding, let_go = threading.Event(), threading.Event()
+    hide = Browsers.hide
+
+    async def held(browsers: Browsers, task_id: str | None) -> None:
+        if not hiding.is_set():
+            hiding.set()
+            await asyncio.to_thread(let_go.wait, 60)
+        await hide(browsers, task_id)
+
+    monkeypatch.setattr(Browsers, "hide", held)
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        close_the_window(data_dir, "here")
+        assert hiding.wait(30), "The closed window was never handed back."
+
+        taken: list[Response] = []
+        again = threading.Thread(
+            target=lambda: taken.append(service.post("/screen/take-over", json={"task_id": "here"}))
+        )
+        again.start()
+        time.sleep(1)
+        let_go.set()
+        again.join(60)
+        time.sleep(1)
+
+        assert taken and taken[0].status_code == 200, taken
+        assert holder(service, "here") == "rep", (
+            "The closed window's hand back undid the Take over."
+        )
+        assert chrome_is_running(data_dir, "here"), "The new Take over shows no window."
+
+
+def test_a_closed_windows_hand_back_heard_after_a_new_take_over_leaves_that_window_alone(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    a_screen: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    let_go = threading.Event()
+    when_closed = Browsers._hand_back_when_closed  # pyright: ignore[reportPrivateUsage] - the test holds the closed window's hand back back
+
+    def late(browsers: Browsers, browser: Any, task_id: str | None) -> None:
+        handing = browsers.hand_back_on_close
+        assert handing is not None
+
+        async def after_the_take_over(*heard: Any) -> None:
+            await asyncio.to_thread(let_go.wait, 60)
+            await handing(*heard)
+
+        browsers.hand_back_on_close = after_the_take_over
+        try:
+            when_closed(browsers, browser, task_id)
+        finally:
+            browsers.hand_back_on_close = handing
+
+    monkeypatch.setattr(Browsers, "_hand_back_when_closed", late)
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        quit_chrome_as_its_last_window_closes(data_dir, "here")
+        until(lambda: not chrome_is_running(data_dir, "here"))
+
+        taken = service.post("/screen/take-over", json={"task_id": "here"})
+        let_go.set()
+        time.sleep(2)
+
+        assert taken.status_code == 200, taken.text
+        assert holder(service, "here") == "rep", (
+            "The closed window's hand back undid the Take over."
+        )
+        assert chrome_is_running(data_dir, "here"), (
+            "The closed window's hand back closed the new one."
+        )
 
 
 def until(check: Callable[[], bool], seconds: float = 30) -> None:

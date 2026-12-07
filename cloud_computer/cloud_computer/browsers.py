@@ -125,7 +125,7 @@ class Browsers:
         self._legacy_screen = screen_socket
         self._desktop = desktop
         self.launcher: Callable[[str, DockApp], Awaitable[None]] | None = None
-        self.hand_back_on_close: Callable[[str | None], Awaitable[None]] | None = None
+        self.hand_back_on_close: Callable[[str | None, Browser], Awaitable[None]] | None = None
         self._handing_back: set[asyncio.Task[None]] = set()
         self._controls: dict[str | None, Control] = {}
         self._downloads: dict[str | None, tuple[Path, str]] = {}
@@ -291,7 +291,7 @@ class Browsers:
 
         async def hand_back() -> None:
             try:
-                await handing_back(task_id)
+                await handing_back(task_id, browser)
             except Exception:  # noqa: BLE001 - Atlas holds the task again all the same
                 _LOG.warning("Handing %s back as its window closed failed", task_id, exc_info=True)
 
@@ -474,6 +474,12 @@ class Browsers:
         if task_id not in self._controls:
             self._controls[task_id] = Control(state_file=self.root(task_id) / "control.json")
         return self._controls[task_id]
+
+    def showing(self, task_id: str | None, browser: Browser) -> bool:
+        """Whether the task's Chrome is still shown in `browser`: no Take over since started
+        another in its place."""
+        entry = self._owned.get(task_id)
+        return entry is not None and entry.shown and entry.browser is browser
 
     def running(self, task_id: str | None) -> bool:
         """Whether the task's Chrome is running now; never starts one."""
