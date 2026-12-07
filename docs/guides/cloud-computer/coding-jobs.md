@@ -61,7 +61,8 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   transcript, JSONL at `~/coding-jobs/<job id>.transcript.jsonl`, written
   at every end (its path in the receipt's `transcript`) and by `/coding/dump`. A restart watches working jobs again; one whose server went meanwhile ends `unknown`,
   and a task's Stop or deletion stops its server like any command (the job ends `stopped`). At
-  most two run at once. Each job ends once: one lock per job holds a follow-up, a cancel and the
+  most two run at once. Each job ends once: one lock per job (`coding_receipts.JobLocks`; a step
+  that needs it takes the `Held` lock as an argument) holds a follow-up, a cancel and the
   watch's last look and end apart, so a follow-up told as the turn settles is in the turn the
   watch then sees running or is told after the end, and a cancel that waited on an end answers
   it; a watch that breaks on any error ends the job `failed` (`coding_receipts.UNEXPECTED`), and
