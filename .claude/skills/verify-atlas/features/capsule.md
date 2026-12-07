@@ -96,6 +96,21 @@ lead-in of silence let the tapped press end before its first words). The clipboa
 sentence 9 to 10 s after the tap; with the desktop's old 4 s wait it held the first look's guess
 (`Four people for the first time.`) while the `takes` row kept the whole sentence.
 
+A slow computer, Esc and a hung last part (run `2026-12-07-21-55-33-35`): install the model in the
+container (`uv run python -c "...local_models.install(PARAKEET_V3)"`; the productivity fixture runs
+no download loop), then put the runtime behind a script that sleeps 1.5 s before each `transcribe`
+while `/tmp/slow-all` exists and 35 s more while `/tmp/slow-final` exists. A tapped press with a
+second of silence before a 4 s sentence, every look about 2.5 s, still listened 4.8 s after the tap
+and left the whole sentence on the clipboard. Holding the last part, the capsule said "Still hearing
+you" with the esc keycap at 4 s, and Esc closed it with nothing copied or saved; past 30 s the engine
+gave up (`stalled: no text within 30 s of finishing`) and the capsule kept the first look's guess
+with "Some words may be missing", the clipboard untouched. A desktop change needs
+`bun run --cwd desktop build` in the container before `restart app`. For the Deepgram key, restart
+the engine from inside the container with the key in the driver's environment
+(`verify exec bash -c 'cd /repo && ATLAS_VERIFY_SHARED=/verify-shared DEEPGRAM_API_KEY=… node
+.claude/skills/verify-atlas/atlas-verify.mjs restart engine'`): a stand-in key's press goes to
+Deepgram, which refuses it, and no `models/` folder appears.
+
 ## Gotchas
 
 - The window opens on the developer's screen like the main window; a view shown stays until hidden or replaced (a notice hides itself after a few seconds).
