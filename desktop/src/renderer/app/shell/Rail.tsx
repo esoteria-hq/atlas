@@ -84,7 +84,7 @@ export function Rail({
     );
     if (here) bringClear(box, here);
   }, [lit, fold.folded]);
-  const [shield, setShield] = useState<DOMRect | null>(null);
+  const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
   const [tellingUs, setTellingUs] = useState(false);
   const selfHosted = useSelfHosted();
   const [foldSeen, setFoldSeen] = useState({ folded: fold.folded, held: false });
@@ -108,7 +108,7 @@ export function Rail({
       aria-label={fold.folded ? "Expand sidebar" : "Collapse sidebar"}
       title={fold.folded ? "Expand sidebar" : "Collapse sidebar"}
       onClick={(event) => {
-        if (event.detail > 0) setShield(event.currentTarget.getBoundingClientRect());
+        if (event.detail > 0) setFoldPressShield(event.currentTarget.getBoundingClientRect());
         fold.toggle();
       }}
     >
@@ -224,16 +224,21 @@ export function Rail({
           connectors={lost.length - lostOnNeeds}
         />
       </div>
-      {shield && (
+      {foldPressShield && (
         <div
           data-rail-fold-shield=""
           aria-hidden="true"
           ref={() => {
-            const drop = () => setShield(null);
+            const drop = () => setFoldPressShield(null);
             // A pointer that left before the shield was drawn gets no leave event: a move outside
             // ends it.
             const away = ({ clientX: x, clientY: y }: PointerEvent) => {
-              if (x < shield.left || x > shield.right || y < shield.top || y > shield.bottom)
+              if (
+                x < foldPressShield.left ||
+                x > foldPressShield.right ||
+                y < foldPressShield.top ||
+                y > foldPressShield.bottom
+              )
                 drop();
             };
             window.addEventListener("keydown", drop);
@@ -248,8 +253,13 @@ export function Rail({
             };
           }}
           className="no-drag fixed z-60"
-          style={{ left: shield.left, top: shield.top, width: shield.width, height: shield.height }}
-          onPointerLeave={() => setShield(null)}
+          style={{
+            left: foldPressShield.left,
+            top: foldPressShield.top,
+            width: foldPressShield.width,
+            height: foldPressShield.height,
+          }}
+          onPointerLeave={() => setFoldPressShield(null)}
           onPointerDown={(event) => event.preventDefault()}
         />
       )}

@@ -10,6 +10,7 @@ import {
 import { useEffect } from "react";
 import type { TaskListResult, TaskView } from "../../../contract/generated";
 import { MARKS_KEY, type SessionMark } from "../../api/chat-extras";
+import { ANSWERED_QUESTIONS } from "../../api/chat-pages";
 import { useEngine } from "../../api/engine-context";
 import { keepNow, kept } from "../../api/page-copy";
 import { useOutOfDate } from "../../components/out-of-date";
@@ -107,7 +108,7 @@ export async function answeredNow(queries: QueryClient, session: string, task: s
   const reread = (query: Query) => {
     const [kind, owner] = query.queryKey;
     if (kind === "task-questions") return owner === task;
-    if (kind === "answered-questions") return owner === session;
+    if (kind === ANSWERED_QUESTIONS) return owner === session;
     return tasksOf(query) || marks(query);
   };
   await queries.invalidateQueries({ predicate: reread });

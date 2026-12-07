@@ -34,8 +34,8 @@ export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boo
   const ask = askIn(reply);
   const ended = ask ? endings[ask.callId] : undefined;
   const inControl = state.holder === "user" && (state.asked || state.ask === ask?.callId);
-  const waiting = live && waitsForRep(state, reply);
-  if (ask && (ended || (newest && (inControl || waiting)))) {
+  const liveAndWaiting = live && waitsForRep(state, reply);
+  if (ask && (ended || (newest && (inControl || liveAndWaiting)))) {
     const step: AskedStep = { key: ask.callId };
     return (
       <AskCard
