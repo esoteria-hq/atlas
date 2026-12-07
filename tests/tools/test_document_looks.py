@@ -8,7 +8,7 @@ from typing import cast
 from atlas.document_models import Generated, Verification
 from atlas.pictures import Picture
 from atlas.tools.document_looks import inspect_images
-from atlas.tools.registry import LookFailed, ToolContext
+from atlas.tools.registry import LookFailed, LookUnavailable, ToolContext
 
 
 def looked(question: str, name: str) -> list[str]:
@@ -23,6 +23,22 @@ def looked(question: str, name: str) -> list[str]:
     asyncio.run(inspect_images(result, context, name, question))
     assert result.verification.layout == "passed"
     return asked
+
+
+def test_a_file_no_model_here_can_look_at_is_finished_saying_why_it_wasnt_looked_at() -> None:
+    # On the user's Claude plan with no key, each deck's look failed, so it was "Not finished"
+    # and Claude wrote it again, four times in one run (2026-12-07's engine log).
+    async def look_at(_picture: Picture, _words: str, **_: object) -> str:
+        raise LookUnavailable("On your Claude subscription this still needs an AI key.")
+
+    result = Generated(content="", verification=Verification(), images=["cGFnZQ=="])
+    context = cast(ToolContext, SimpleNamespace(look_at=look_at))
+    asyncio.run(inspect_images(result, context, "Pitch.pptx"))
+
+    assert result.verification.outcome == "passed"
+    assert result.verification.warnings == [
+        "Visual inspection is unavailable: On your Claude subscription this still needs an AI key."
+    ]
 
 
 def test_a_workbooks_page_is_looked_at_as_its_print_render() -> None:

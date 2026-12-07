@@ -7,8 +7,13 @@ from typing import Any
 
 import pytest
 
+from atlas import config
 from atlas.harness.budget import GRACE_REQUEST, SUBAGENT_LIMIT_REQUEST
+from atlas.harness.claude_subscription import NEEDS_A_KEY
+from atlas.harness.model_apis import api_of
+from tests.api.message_uploads import PIXEL, upload
 from tests.api.rpc import Rpc
+from tests.api.test_ws_message_files import send
 from tests.fakes.fake_claude import FakeClaude, Session, Step, Use
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.side_calls import is_side_call
@@ -181,3 +186,32 @@ def test_a_compose_press_on_claude_says_its_kind_and_never_shows_its_tag_line(
     assert events[-1]["payload"]["to_type"] is True
     [press] = fake_claude.sessions
     assert "reply saying Thursday works" in press.prompt
+
+
+@pytest.fixture
+def no_key(fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A self-hosted Atlas whose key file has no key for the model models.yaml names."""
+    fake_openai.client = lambda: None  # type: ignore[method-assign]
+    monkeypatch.delenv(api_of(config.language_model().model).key_name, raising=False)
+
+
+def test_a_picture_read_on_the_plan_with_no_key_tries_no_key_and_says_why(
+    fake_claude: FakeClaude, no_key: None, rpc: Rpc, caplog: pytest.LogCaptureFixture
+) -> None:
+    # On the user's Claude plan with no key, each look at a picture (a deck's slides, a page, a
+    # photo) went to models.yaml's model and failed on its missing key: 35 times in 21 runs of
+    # 2026-12-07's engine log.
+    session = rpc.call("session.create")["session_id"]
+    card = upload(rpc, session, "card.png", PIXEL, "image/png")
+    read = {"namespace": "atlas", "toolName": "ReadMessageFile", "arguments": {"file_id": card}}
+    fake_claude.turn(
+        Step(_atlas("CallDynamicTool", read, "toolu_read")),
+        Step(_said("I can't see it on your plan yet.")),
+    )
+
+    send(rpc, session, "What does this card say?", [card])
+
+    [chat] = fake_claude.sessions
+    assert NEEDS_A_KEY in chat.answers["toolu_read"]
+    tried = [r.getMessage() for r in caplog.records if "no model key" in r.getMessage()]
+    assert tried == [], "a look nothing here can make tries no key"
