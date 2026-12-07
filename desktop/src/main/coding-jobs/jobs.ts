@@ -315,11 +315,19 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
 
   /** Removes the locks the job's turn left in its project (`turn_locks`), then forgets the turn's,
    * unless a later turn noted its own meanwhile; while something works in the project, tries again
-   * later (`sweepLater`). Running again ends the same. */
+   * later (`sweepLater`). A failure is only logged, as a job never waits on it; its next turn's end
+   * or Atlas starting again tries again. Running again ends the same. */
   const clearTurnLocks = async (kept: Kept) => {
     const before = kept.turn_locks;
     if (!kept.project || !before) return;
-    if (!(await clearLocksLeft(kept.project, before))) return sweepLater(kept.job_id);
+    try {
+      if (!(await clearLocksLeft(kept.project, before))) return sweepLater(kept.job_id);
+    } catch (error) {
+      console.warn(
+        `[coding-jobs] ${kept.job_id}: clearing the locks it left failed: ${String(error)}`,
+      );
+      return;
+    }
     sweeps.delete(kept.job_id);
     const now = live.get(kept.job_id)?.kept ?? read(kept.job_id);
     if (now && JSON.stringify(now.turn_locks) === JSON.stringify(before)) {
@@ -337,13 +345,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       () => {
         const kept = read(jobId);
         if (live.has(jobId)) sweepLater(jobId);
-        else if (kept) {
-          clearTurnLocks(kept).catch((error: unknown) => {
-            console.warn(
-              `[coding-jobs] ${jobId}: clearing the locks it left failed: ${String(error)}`,
-            );
-          });
-        }
+        else if (kept) void clearTurnLocks(kept);
       },
       Math.min(SWEEP_AGAIN_MS * 2 ** tries, SWEEP_AT_MOST_MS),
     );
@@ -612,11 +614,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         if (kept.project) clearLinks(kept.project);
         finish(kept, { state: "failed", error: QUIT }, false);
       }
-      clearTurnLocks(kept).catch((error: unknown) => {
-        console.warn(
-          `[coding-jobs] ${name}: clearing the ref locks it left failed: ${String(error)}`,
-        );
-      });
+      void clearTurnLocks(kept);
     }
   }
 
