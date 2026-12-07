@@ -65,7 +65,8 @@ def test_slack_refusals_are_kept_with_why_and_never_what_the_message_said(
     ]
     assert kept_now[1].detail == "reaction_added"
     assert "callback preview is obsolete" not in str(kept_now)
-    assert "slack notice refused on route" in caplog.text
+    assert f"slack notice refused on route {ROUTE[:4]}…" in caplog.text
+    assert ROUTE not in caplog.text, "a route is the address anyone can post to"
     assert "callback preview is obsolete" not in caplog.text
     answer = atlas(isolated_home, "trace", "why", "--source", "slack")
     assert (

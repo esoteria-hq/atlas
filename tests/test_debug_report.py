@@ -116,6 +116,8 @@ def test_every_text_has_the_secret_in_an_admin_link_share_or_event_route_masked(
         "Refused HEAD /connect/… from 1.2.3.4: no token\n"
         f"Refused GET /events/google/{route}?x=1 from 1.2.3.4: no token\n"
         "Read /calendars/primary/events/abc123 for a wake\n"
+        f"slack notice refused on route {route}: unknown binding\n"
+        f"slack notice refused on route {route[:4]}…: unknown binding\n"
     )
     desktop = f"opened https://atlas.example/shared/{share}\n"
 
@@ -128,6 +130,8 @@ def test_every_text_has_the_secret_in_an_admin_link_share_or_event_route_masked(
     assert "HEAD /connect/… from" in engine
     assert "GET /events/google/[REDACTED]?x=1" in engine
     assert "/calendars/primary/events/abc123" in engine
+    assert "slack notice refused on route [REDACTED]: unknown" in engine
+    assert f"slack notice refused on route {route[:4]}…: unknown" in engine
     assert "https://atlas.example/shared/[REDACTED]\n" in desktop_log
 
 
