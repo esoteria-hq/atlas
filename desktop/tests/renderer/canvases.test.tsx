@@ -8,7 +8,7 @@ import { KEEP_MS, MOST_KEPT, SETTLE_MS } from "../../src/renderer/app/files/kept
 import type { ArtifactView, PromptSubmitParams } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, searchTo } from "./open-main-window";
-import { messageBox, openFromRail, sessionLog } from "./open-session";
+import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 
 const MODULE = 'const canvas_1 = require("atlas/canvas");';
 
@@ -217,6 +217,23 @@ it("puts the part the user points at on their next message", async () => {
     }),
   );
   expect(screen.queryByText(/About this part of the Canvas/)).not.toBeInTheDocument();
+});
+
+it("drops the part pointed at when the open chat is deleted elsewhere", async () => {
+  const { user, engine, frameSays } = await canvasBesideAcme();
+  await user.click(screen.getByRole("button", { name: "Point at a part" }));
+  frameSays({ kind: "selection", at: "14:9", block: "Bars", row: 0, text: "Acme $120,000" });
+  await screen.findByText(/About this part of the Canvas/);
+
+  engine.discard("acme");
+  await engineDoes(() => engine.drop());
+  await engineDoes(() => window.dispatchEvent(new Event("online")));
+  await screen.findByText("Atlas no longer has this session. Send again to start a new one.");
+  expect(screen.queryByText(/About this part of the Canvas/)).not.toBeInTheDocument();
+
+  await user.type(messageBox(), "Anything new?{Enter}");
+  await waitFor(() => expect(submitted(engine)).toHaveLength(1));
+  expect(submitted(engine)[0]?.canvas_selection).toBeUndefined();
 });
 
 it("never puts a part pointed at in one chat on another chat's message", async () => {
