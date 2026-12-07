@@ -1,15 +1,24 @@
 // Commands that may change this computer, run as the user.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { setTimeout as pause } from "node:timers/promises";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
 import { macShell, type MacShell, shellOf, stopTree } from "../../src/main/mac-commands/shell";
 
 // Real processes: through /bin/sh, as CI's Linux runs them (the app uses zsh on a Mac), and
 // through PowerShell on Windows, as the app runs them there.
 const WINDOWS = process.platform === "win32";
-const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-shell-home-")));
+let home: string;
 const shells: MacShell[] = [];
 
 /** The test's commands in the computer's shell. */
@@ -20,7 +29,10 @@ const say = WINDOWS
       text: (words: string) => `Write-Output ${words}`,
       wait: (seconds: number) => `Start-Sleep ${seconds}`,
       madeAndRead: "Set-Content made.txt made; Get-Content made.txt",
-      pidTo: (file: string) => `Set-Content -Encoding ascii '${file}' $PID`,
+      pidTo: (file: string) =>
+        `Set-Content -Encoding ascii '${file}.tmp' $PID; Move-Item -LiteralPath '${file}.tmp' '${file}'`,
+      waitForFile: (file: string) =>
+        `while (-not (Test-Path -LiteralPath '${file}')) { Start-Sleep -Milliseconds 50 }`,
     }
   : {
       folder: "pwd",
@@ -28,10 +40,10 @@ const say = WINDOWS
       text: (words: string) => `echo ${words}`,
       wait: (seconds: number) => `sleep ${seconds}`,
       madeAndRead: "echo made > made.txt; cat made.txt",
-      pidTo: (file: string) => `echo $$ > ${file}`,
+      pidTo: (file: string) => `echo $$ > ${file}.tmp; mv ${file}.tmp ${file}`,
+      waitForFile: (file: string) => `while [ ! -f ${file} ]; do sleep 0.05; done`,
     };
-/** PowerShell takes a moment to start where sh doesn't. */
-const STARTS_SECONDS = WINDOWS ? 5 : 1;
+const PROCESS_SECONDS = 60;
 
 function shell(): MacShell {
   const made = macShell({
@@ -51,56 +63,37 @@ function shell(): MacShell {
 /** What a command printed, its lines ended as on a Mac. */
 const printed = (output: string) => output.replaceAll("\r\n", "\n");
 
-// A busy runner's first PowerShell can take over 15 s to start, so no test's limit pays for it.
-beforeAll(async () => {
-  if (!WINDOWS) return;
-  const first = await shell().handlers["commands.shell"]({
-    command: `${say.folder}; ${say.user}; ${say.madeAndRead}; ${say.text("ready")}`,
-    seconds: 80,
-    background: false,
-    cwd: null,
-  });
-  if (first.exit_code !== 0 || !printed(first.output).includes("ready")) {
-    throw new Error(
-      `PowerShell's first start failed (exit code ${first.exit_code}, timed out ${first.timed_out}). It printed:\n${first.output}`,
-    );
-  }
-}, 90_000);
-
-afterEach(() => {
-  for (const each of shells.splice(0)) each.stopAll();
+beforeEach(() => {
+  home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-shell-home-")));
 });
 
-function pidWritten(file: string): Promise<number> {
-  return vi.waitFor(
-    () => {
-      const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
-      if (!(pid > 0)) throw new Error(`No process id in ${file} after 5 s.`);
-      return pid;
-    },
-    { timeout: 5_000 },
-  );
-}
+afterEach(() => {
+  vi.useRealTimers();
+  for (const each of shells.splice(0)) each.stopAll();
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
 
-async function aliveAfterAMoment(pid: number): Promise<boolean> {
-  for (let tries = 0; tries < 20; tries += 1) {
-    try {
-      process.kill(pid, 0);
-    } catch {
-      return false;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+async function pidWritten(file: string): Promise<number> {
+  const until = performance.now() + PROCESS_SECONDS * 1000;
+  while (performance.now() < until) {
+    const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
+    if (pid > 0) return pid;
+    await pause(50);
   }
-  return true;
+  throw new Error(`No process id in ${file} after ${PROCESS_SECONDS} s.`);
 }
 
-describe("commands that change the computer", { timeout: 20_000 }, () => {
+function expectGone(pid: number) {
+  expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
+}
+
+describe("commands that change the computer", { timeout: 90_000 }, () => {
   it("runs in the home folder with the user's environment and answers what it printed", async () => {
     const { handlers } = shell();
 
     const ran = await handlers["commands.shell"]({
       command: `${say.folder}; ${say.user}; ${say.madeAndRead}`,
-      seconds: 10,
+      seconds: PROCESS_SECONDS,
       background: false,
       cwd: null,
     });
@@ -109,41 +102,48 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
     expect(printed(ran.output)).toBe(`${home}\nrowan\nmade\n`);
   });
 
-  it("runs in the folder it names, and is stopped when its seconds pass", async () => {
+  it("runs in the folder it names", async () => {
     const { handlers } = shell();
-    const folder = realpathSync(mkdtempSync(join(tmpdir(), "atlas-shell-cwd-")));
+    const folder = mkdtempSync(join(home, "cwd-"));
 
     const here = await handlers["commands.shell"]({
       command: say.folder,
-      seconds: 10,
+      seconds: PROCESS_SECONDS,
       background: false,
       cwd: folder,
     });
-    const slow = await handlers["commands.shell"]({
-      command: `${say.text("started")}; ${say.wait(30)}`,
-      seconds: STARTS_SECONDS,
-      background: false,
-      cwd: null,
-    });
-
     expect(printed(here.output)).toBe(`${folder}\n`);
     const inHome = await handlers["commands.shell"]({
       command: say.folder,
-      seconds: 10,
+      seconds: PROCESS_SECONDS,
       background: false,
       cwd: "~",
     });
     expect(printed(inHome.output)).toBe(`${home}\n`);
-    expect(slow).toMatchObject({ exit_code: null, timed_out: true });
-    expect(printed(slow.output)).toBe("started\n");
+  });
+
+  it("stops a foreground command when its seconds pass", async () => {
+    const { handlers } = shell();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const ran = handlers["commands.shell"]({
+      command: `${say.pidTo("pid")}; ${say.wait(120)}`,
+      seconds: 1,
+      background: false,
+      cwd: null,
+    });
+    const pid = await pidWritten(join(home, "pid"));
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(await ran).toMatchObject({ exit_code: null, timed_out: true, running: false });
+    expectGone(pid);
   });
 
   it("keeps a background job running, and a check waits for what it is looking for", async () => {
     const { handlers, busy } = shell();
 
     const started = await handlers["commands.shell"]({
-      command: `${say.text("building")}; ${say.wait(1)}; ${say.text("built")}`,
-      seconds: 0,
+      command: `${say.text("building")}; ${say.waitForFile("build")}; ${say.text("built")}; ${say.waitForFile("finish")}`,
+      seconds: PROCESS_SECONDS,
       background: true,
       cwd: null,
     });
@@ -151,17 +151,21 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
     expect(started.job_id).toEqual(expect.any(String));
     expect(busy()).toBe(true);
 
-    const checked = await handlers["commands.check"]({
+    const checked = handlers["commands.check"]({
       job_id: started.job_id ?? "",
-      seconds: 10,
+      seconds: PROCESS_SECONDS,
       pattern: "built",
     });
 
-    // PowerShell writes a line and its end apart, and the check takes the line as it comes.
-    expect(printed(checked.output)).toContain("building\nbuilt");
+    writeFileSync(join(home, "build"), "");
+    const matched = await checked;
+    expect(printed(matched.output)).toContain("building\nbuilt");
+    expect(matched.running).toBe(true);
+
+    writeFileSync(join(home, "finish"), "");
     const ended = await handlers["commands.check"]({
       job_id: started.job_id ?? "",
-      seconds: 10,
+      seconds: PROCESS_SECONDS,
       pattern: null,
     });
     expect(ended).toMatchObject({ running: false, exit_code: 0 });
@@ -170,42 +174,48 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
 
   it("returns a background start at its first output, not its seconds", async () => {
     const { handlers } = shell();
-    const began = Date.now();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
     const started = await handlers["commands.shell"]({
-      command: `${say.text("listening")}; ${say.wait(30)}`,
+      command: `${say.text("x")}; ${say.waitForFile("finish")}`,
       seconds: 20,
       background: true,
       cwd: null,
     });
 
     expect(started.running).toBe(true);
-    expect(printed(started.output).trimEnd()).toBe("listening");
-    expect(Date.now() - began).toBeLessThan(5_000);
+    expect(printed(started.output).trimEnd()).toBe("x");
   });
 
   it("kills every command at once when Atlas quits, one in the foreground too", async () => {
     const { handlers, stopAll } = shell();
-    const folder = realpathSync(mkdtempSync(join(tmpdir(), "atlas-shell-quit-")));
-    void handlers["commands.shell"]({
-      command: `${say.pidTo(join(folder, "fore"))}; ${say.wait(30)}`,
-      seconds: 60,
+    const foreground = handlers["commands.shell"]({
+      command: `${say.pidTo("fore")}; ${say.wait(120)}`,
+      seconds: PROCESS_SECONDS,
       background: false,
       cwd: null,
     });
     await handlers["commands.shell"]({
-      command: `${say.pidTo(join(folder, "back"))}; ${say.text("started")}; ${say.wait(30)}`,
-      seconds: 5,
+      command: `${say.pidTo("back")}; ${say.text("started")}; ${say.wait(120)}`,
+      seconds: PROCESS_SECONDS,
       background: true,
       cwd: null,
     });
-    const fore = await pidWritten(join(folder, "fore"));
-    const back = await pidWritten(join(folder, "back"));
+    const fore = await pidWritten(join(home, "fore"));
+    const back = await pidWritten(join(home, "back"));
+    expect(process.kill(fore, 0)).toBe(true);
+    expect(process.kill(back, 0)).toBe(true);
 
     stopAll();
 
-    expect(await aliveAfterAMoment(fore)).toBe(false);
-    expect(await aliveAfterAMoment(back)).toBe(false);
+    await vi.waitFor(
+      () => {
+        expectGone(fore);
+        expectGone(back);
+      },
+      { timeout: PROCESS_SECONDS * 1000 },
+    );
+    await foreground;
   });
 
   it("reads a folder relative to home, and refuses one that doesn't exist", async () => {
@@ -214,13 +224,13 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
 
     const relative = await handlers["commands.shell"]({
       command: say.folder,
-      seconds: 10,
+      seconds: PROCESS_SECONDS,
       background: false,
       cwd: "Projects/site",
     });
     const windowsStyle = await handlers["commands.shell"]({
       command: say.folder,
-      seconds: 10,
+      seconds: PROCESS_SECONDS,
       background: false,
       cwd: "~\\Projects",
     });
@@ -230,7 +240,7 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
     await expect(
       handlers["commands.shell"]({
         command: say.folder,
-        seconds: 10,
+        seconds: PROCESS_SECONDS,
         background: false,
         cwd: "~/no-such-folder",
       }),
@@ -257,8 +267,7 @@ describe("commands that change the computer", { timeout: 20_000 }, () => {
     expect(busy()).toBe(true);
 
     stopAll();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(busy()).toBe(false);
+    await vi.waitFor(() => expect(busy()).toBe(false), { timeout: PROCESS_SECONDS * 1000 });
   });
 
   it("refuses a job this computer doesn't have", async () => {
