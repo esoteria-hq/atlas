@@ -1,5 +1,5 @@
-"""The cloud computer's updates as the user sees them: `computer.update` events, worded, and
-where the browser they are about is."""
+"""Updates from where Atlas browses as the user sees them: `computer.update` events, worded by
+that place's name, and where the browser they are about is."""
 
 from atlas.api.contracts.computer import BrowserPlace, ComputerState, ComputerUpdatePayload
 from atlas.browsing_place import where_atlas_browses
