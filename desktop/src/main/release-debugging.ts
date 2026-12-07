@@ -19,12 +19,14 @@ export function refuseDebugging(): boolean {
   return true;
 }
 
-/** A packaged Atlas is a release unless its stamp says it is a smoke build. */
+/** A packaged Atlas is a release unless the file scripts/package-desktop.mjs packs inside its
+ * app.asar says it is a smoke build: the asar's digest covers it, where the stamp in resources/
+ * is a file the user can edit on Windows. */
 function isRelease(): boolean {
   if (!app.isPackaged) return false;
   try {
-    const stamp = readJson(readFileSync(join(process.resourcesPath, "atlas-release.json"), "utf8"));
-    return !(isRecord(stamp) && stamp["release"] === false);
+    const build = readJson(readFileSync(join(app.getAppPath(), "out", "build.json"), "utf8"));
+    return !(isRecord(build) && build["release"] === false);
   } catch {
     return true;
   }

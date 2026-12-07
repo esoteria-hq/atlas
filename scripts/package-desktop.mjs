@@ -68,6 +68,9 @@ const notes = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, "utf8")
 const identity = desktopIdentity(!smoke);
 const stamp = { version, commit, platform, arch, release: !smoke, signed: signing.signed, builtAt: new Date().toISOString(), notes, appId: identity.appId };
 writeFileSync(join(resources, "atlas-release.json"), JSON.stringify(stamp));
+// Inside app.asar, whose digest covers it, so only the build decides whether it is a smoke build that
+// opens the debugging port verify-atlas drives (src/main/release-debugging.ts).
+writeFileSync(join(desktop, "out", "build.json"), JSON.stringify({ release: !smoke }));
 writeFileSync(join(resources, "esoteria-apps.json"), JSON.stringify(esoteriaApps(process.env)));
 const nsisInclude = join(resources, "installer.nsh");
 writeFileSync(nsisInclude, installerInclude({ version, commit }));
