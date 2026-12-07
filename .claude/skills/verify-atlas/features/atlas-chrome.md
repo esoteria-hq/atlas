@@ -56,15 +56,43 @@ key, WebSearch and WebFetch go through it.
   and `2026-12-07-19-16-27-2518195`; on main, run `2026-12-07-19-17-32-2526009` read
   `complementary "Screen"` and `On its cloud computer`. The working line shows only while Atlas
   sets no status of its own, so the prompt asks it not to.
-- `chrome-live`: opened from the entry, the pane draws the task's page live (a canvas under the
-  page line), view-only. A press on it, or `Take over`, makes it the user's with no restart: the
-  page is laid out at the pane's size, the header key reads `Hand back`, the foot `You have
-  Atlas's browser. Atlas waits until you press Hand back.`, and presses, keys, typed and composed text, paste
-  and copy reach the page (copy lands on the system clipboard). A press while Atlas is browsing
-  takes nothing and says `Atlas is browsing. Press Take over to use the page.` `Hand back` gives
-  Atlas the same page and tab. While the pane watches, the task's Chrome stays up to 10 idle
-  minutes after its run ends; when it closes the pane keeps the last picture and says `Atlas's
-  browser is closed. It opens again when Atlas browses.`
+- `chrome-live`: opened from the entry, the pane is a plain browser on the task's page, live:
+  `toolbar "Browser"` with `Back`, `Forward`, `Reload` (disabled) and `textbox "Address"` (the
+  shown tab's address, read-only), the page filling the pane to its foot at a readable size (laid
+  out at the pane's size between Atlas's steps), and the foot `Click the page to take over` with
+  `Open in a window`. A press on it, or `Take over`, makes it the user's with no restart: the
+  header key reads `Hand back`, the foot `Atlas waits until you hand back`, the bar's keys work
+  (`click button Back --exact --in toolbar:Browser`, since the page has a `Back` of its own; `fill
+  textbox Address <host/path>`, then `press Enter`), and presses, keys, typed and composed text,
+  paste and copy reach the page (copy lands on the system clipboard). A press while Atlas is
+  browsing takes nothing and says `Atlas is browsing. Press Take over to use the page.` `Hand back`
+  gives Atlas the same page and tab. While the pane watches, the task's Chrome stays up to 10 idle
+  minutes after its run ends. Opened after the Chrome closed, the pane starts it again on its last
+  page and form; only a Chrome with nothing to reopen says `Atlas's browser is closed. It opens
+  again when Atlas browses.`, and one a running task hasn't started yet says `Opening Atlas's
+  browser…`.
+- `chrome-browser`: the plain-browser look. Driven 2026-12-07 on a Linux host's virtual screen
+  (`Xvfb :183`), live model, the service started by hand as below. Before, on #262's head
+  `e875167dd`, run `2026-12-07-21-19-28-376429`: the page small in a black letterbox with `Show
+  Atlas's browser`, and a minute after the answer a black box saying it is closed. After, run
+  `2026-12-07-21-37-15-803814`: watching fills the pane; with the pane open Atlas clicked
+  `Checkboxes` on `the-internet.herokuapp.com` and read the heading, the address following; held,
+  `Back` and `Forward` moved between the two pages, a typed `httpbin.org/forms/post` opened it, a
+  number typed in the picture was read back by Atlas after `Hand back`; `Open in a window` opened
+  `httpbin.org/forms/post - Google Chrome for Testing` (`xwininfo`), gone after `Hand back`; the
+  pane closed, the task's Chrome closed 65 s later, and the pane reopened on the page with the
+  typed number. The `Opening Atlas's browser…` state wasn't caught: the entry showed only once
+  that Chrome was up.
+- `chrome-show`: at the foot's end, `Open in a window` (its reason, `For dropdowns, autofill or
+  file pickers`, as its title);
+  pressed, it takes over and a visible Chrome window opens on the task's page alone, in front,
+  with what its form held and where it was scrolled, with no Chrome warning bar ("unsupported
+  command-line flag") above it and its tabs in a blue tab group named `Atlas`. `Hand back` with
+  the window open closes it, and the pane draws the page again at once, with what the user typed
+  in the window. The user closing the window hands back instead: on
+  Linux and Windows that Chrome exits; on a Mac the driver opens a tab in a minimised window and
+  the service closes that Chrome; either way no new window shows and no Chrome is left for the
+  task (a Hand back with the closed ending).
 - `chrome-rerun`: running the installer again keeps `atlas-chrome/` (its sign-ins) and its key.
 - `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
   closes (after 10 idle minutes instead while the Screen watches that task), any other after 10
@@ -101,7 +129,7 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   `keyboard.type`), type a number in Telephone, `click button "Hand back" --exact`; Atlas answers
   with the number exactly. Paste: put text on the clipboard (`xclip -selection clipboard`), press
   a field, `Control+V`. Copy: `Control+A`, `Control+C`, then `xclip -o -selection clipboard`.
-- Show: `click button "Show Atlas's browser" --exact`, then `DISPLAY=<the screen> xwininfo -root
+- Show: `click button "Open in a window" --exact`, then `DISPLAY=<the screen> xwininfo -root
   -tree` lists `<page> - Google Chrome…` whose class names the task's profile under
   `atlas-chrome/tasks/`; `ffmpeg -f x11grab` in the container pictures it with the page as its
   only tab, and the pane says the watching line with `Take over` still offered. `click button
@@ -128,7 +156,7 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   `2026-12-07-17-10-55-600891` and `2026-12-07-17-15-39-659045` (both fields empty). After:
   runs `2026-12-07-17-25-36-912030` and `2026-12-07-17-28-21-948640` (11 Chrome processes, then
   none, then both values read back).
-- Closed window: with Atlas's form open in a window from `Show Atlas's browser` and taken over
+- Closed window: with Atlas's form open in a window from `Open in a window` and taken over
   there (`Take over`), the user closes it (`xdotool windowactivate`, then `ctrl+shift+w`). Within
   6 s the pane says `Atlas's browser is closed. It opens again when Atlas browses.` with `Take
   over`, `rpc screen.state` reads `held_by` `atlas`, and no Chrome runs on that task's profile then
