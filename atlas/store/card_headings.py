@@ -73,7 +73,7 @@ _YEAR_ENDS = re.compile(
 _LABEL_REACH = 30
 _JSON = json.JSONDecoder()
 _JSON_LINE = re.compile(r"\s*(?=[\[{])")
-_JSON_TEXT = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
+_CUT_JSON = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
 _ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
 _ESCAPED = {"n": "\n", "r": "\r", "t": "\t", "b": " ", "f": " "}
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
@@ -147,7 +147,7 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 
 def _figures(source: str, named: list[tuple[float, float]]) -> list[float]:
-    read = _tables(_decoded(source))
+    read = _money_columns_labelled(_json_laid_out(source))
     text = _YEAR_SPAN.sub(" ", _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", read))))
     figures: list[float] = []
     for found in _FIGURE.finditer(text):
@@ -177,18 +177,18 @@ def _labelled(found: re.Match[str], text: str) -> bool:
     return bool(labelled) and bool(_YEAR_ENDS.match(text, end))
 
 
-def _decoded(text: str) -> str:
-    return "\n".join(_line_decoded(line) for line in text.split("\n"))
+def _json_laid_out(text: str) -> str:
+    return "\n".join(_json_line_laid_out(line) for line in text.split("\n"))
 
 
-def _line_decoded(line: str) -> str:
+def _json_line_laid_out(line: str) -> str:
     start = _JSON_LINE.match(line)
     if not start:
         return line
     try:
         value, end = _JSON.raw_decode(line, start.end())
     except (ValueError, RecursionError):
-        return _ESCAPE.sub(_unescaped, line) if _JSON_TEXT.match(line, start.end()) else line
+        return _ESCAPE.sub(_unescaped, line) if _CUT_JSON.match(line, start.end()) else line
     return "\n".join([*_laid_out(value), line[end:]])
 
 
@@ -210,13 +210,13 @@ def _laid_out(value: object, key: str = "", in_rows: bool = False) -> Iterator[s
             for item in items:
                 yield from _laid_out(item, key, in_rows=True)
     elif isinstance(value, str):
-        words = _decoded(value)
+        words = _json_laid_out(value)
         yield f"{key}:\n{words}" if key and "\n" in words else named + words
     elif isinstance(value, int | float) and not isinstance(value, bool):
         yield f"{named}{value}"
 
 
-def _tables(text: str) -> str:
+def _money_columns_labelled(text: str) -> str:
     lines: list[str] = []
     header: list[str] = []
     for line in text.split("\n"):
