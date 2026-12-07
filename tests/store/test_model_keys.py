@@ -282,8 +282,9 @@ def test_saving_a_key_switches_the_chats_back_from_chatgpt_too(
     assert model_keys.subscription(database) is None
 
 
-# How the release before this column chose a subscription, word for word: it never names it.
-_THE_RELEASE_BEFORES_CHOICE = (
+# How a release without `atlas_sign_in` chooses a subscription, word for word: it never names the
+# column, and must still run on the migrated database (docs/guides/engine/store.md).
+_A_RELEASE_WITHOUT_THE_COLUMN = (
     "INSERT INTO model_subscription (id, name, chosen_at, token, version)"
     " VALUES (1, ?, ?, ?, ?)"
     " ON CONFLICT (id) DO UPDATE SET name = excluded.name,"
@@ -293,14 +294,15 @@ _THE_RELEASE_BEFORES_CHOICE = (
 )
 
 
-def test_the_release_before_still_saves_a_token_over_an_account_for_atlas_alone(
+def test_a_release_without_the_column_still_saves_a_token_over_an_account_for_atlas_alone(
     database: sqlite3.Connection,
 ) -> None:
-    """Rolled back, the release before must still run on the migrated database: a token it saves
-    over an account for Atlas alone signs Claude in, as it does there."""
+    """A release without the column, run on the migrated database
+    (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md): a token it saves over an
+    account for Atlas alone signs Claude in, as it does there."""
     model_keys.choose_subscription(database, "claude", sign_in="atlas", now=NOW)
 
-    database.execute(_THE_RELEASE_BEFORES_CHOICE, ("claude", NOW + 5, b"sealed", None))
+    database.execute(_A_RELEASE_WITHOUT_THE_COLUMN, ("claude", NOW + 5, b"sealed", None))
 
     assert model_keys.subscription(database) == model_keys.Subscription(
         "claude", NOW + 5, sign_in="token"
