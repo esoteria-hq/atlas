@@ -149,7 +149,6 @@ export function noticeView(text: string, act?: NoticeAct): CapsuleView {
   return act ? { kind: "notice", text, act } : { kind: "notice", text };
 }
 
-/** One of `NOTICES`, with its key when it has one. */
 const noticeOf = (text: string): CapsuleView =>
   noticeView(
     text,

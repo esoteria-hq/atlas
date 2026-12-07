@@ -153,7 +153,6 @@ function glide(pane: HTMLElement, top: number, ends: number): void {
   stop = nextFrame(step);
 }
 
-/** Stops the pane's glide, if one runs, and gives it back. */
 function stopGlide(pane: HTMLElement): Glide | undefined {
   const running = glides.get(pane);
   running?.stop();
@@ -161,7 +160,6 @@ function stopGlide(pane: HTMLElement): Glide | undefined {
   return running;
 }
 
-/** Puts the pane at `top` at once, ending any glide. */
 function jumpTo(pane: HTMLElement, top: number): void {
   stopGlide(pane);
   place(pane, top);
