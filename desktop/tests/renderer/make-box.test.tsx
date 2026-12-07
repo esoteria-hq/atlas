@@ -1,9 +1,11 @@
 // Make's box: it holds focus on arrival and its kind key keeps one width.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { ASKED_AGAIN_MS } from "../../src/renderer/app/make/start-piece";
 import { FakeEngine } from "./fake-engine";
 import { engineSkill } from "./fake-skills";
 import { openMainWindow, railTo } from "./open-main-window";
+import { wait } from "./open-session";
 import { goOffline } from "./routines-world";
 
 afterEach(() => vi.useRealTimers());
@@ -112,10 +114,10 @@ it("the same make pressed again within 5 s starts nothing more; after that it ma
   await waitFor(() => expect(said(engine)).toEqual(["the Acme renewal"]));
 
   await user.type(box(), "the Acme renewal{Enter}");
-  await act(() => vi.advanceTimersByTimeAsync(500));
+  await wait(500);
   expect([chats(), messages(), tiles()]).toEqual([1, 1, 1]);
 
-  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await wait(ASKED_AGAIN_MS);
   await user.type(box(), "the Acme renewal{Enter}");
   await waitFor(() => expect([chats(), messages(), tiles()]).toEqual([2, 2, 2]));
 });

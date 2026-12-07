@@ -7,7 +7,7 @@ import { submitOnce } from "../../store/sent-once";
 import { askOf, type MakeKind, type Ratio } from "./kinds";
 import { markFailed, placeSession, recordMade } from "./made-here";
 
-const ASKED_AGAIN_MS = 5_000;
+export const ASKED_AGAIN_MS = 5_000;
 
 export interface PieceTo {
   engine: EngineClient;
