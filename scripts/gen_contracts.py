@@ -4,7 +4,8 @@ Walks each contracts module's models and `type` aliases in definition order and 
 small subset of Python types the wire uses: str, int, float, bool, None, Literal, unions,
 list, dict[str, X] (as an index signature), Annotated (metadata dropped) and other contract
 models or aliases by name. A model named `_X` is its module's base for models sharing its fields,
-written only as part of each of them.
+written only as part of each of them. Each module's own int and str constants (`MOST_PAGE_LINES`)
+are written too, with the comment above them; two modules with a constant of the same name raise.
 Anything else raises, so an unsupported annotation is fixed at the model, never in the output.
 Then it writes the WebSocket JSON-RPC surface from contracts/registry.py: the method, session
 event and profile event maps, the device line's method map (what the engine asks a Device) and

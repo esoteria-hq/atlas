@@ -30,6 +30,9 @@ await new Promise((resolve) => {
     waiting.delete(reply.id);
   });
 });
+const missing = ["pace", "stdio_bytes"].filter((name) => call[name] == null);
+if (missing.length)
+  throw new Error(`browser_run_code's call has no ${missing.join(" or ")}: the service must send it.`);
 
 const ask = (question) =>
   new Promise((resolve) => {

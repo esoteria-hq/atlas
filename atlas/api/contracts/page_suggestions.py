@@ -9,8 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
 
-# The page-ask icons a suggestion may lead with: the store's `ICONS` (tests/api/
-# test_page_suggestions.py holds the two to one list).
 # The most lines a page sends for its suggestions, and the longest its title, a suggestion's label
 # and the ask it picked may be: the window cuts what it sends to these.
 MOST_PAGE_LINES = 80
@@ -18,6 +16,8 @@ LONGEST_PAGE_TITLE = 300
 LONGEST_SUGGESTION_LABEL = 80
 LONGEST_SUGGESTION_ASK = 500
 
+# The page-ask icons a suggestion may lead with: the store's `ICONS` (tests/api/
+# test_page_suggestions.py holds the two to one list).
 type SuggestionIcon = Literal[
     "chat",
     "mail",

@@ -247,6 +247,7 @@ export interface SlackDestination {
    * Lee).
    */
   label: string;
+  /** A public or private channel, a DM with one person, or a group DM. */
   kind: SlackDestinationKind;
   /** Shared with another company: people outside the user's company read it. */
   shared: boolean;
@@ -8763,10 +8764,8 @@ export interface PagesChangedPayload {
 // of them, by the place they were shown in (`suggestion.shown`, `suggestion.picked`).
 
 /**
- * The page-ask icons a suggestion may lead with: the store's `ICONS` (tests/api/
- * test_page_suggestions.py holds the two to one list). The most lines a page sends for its
- * suggestions, and the longest its title, a suggestion's label and the ask it picked may be: the
- * window cuts what it sends to these.
+ * The most lines a page sends for its suggestions, and the longest its title, a suggestion's label
+ * and the ask it picked may be: the window cuts what it sends to these.
  */
 export const MOST_PAGE_LINES = 80;
 

@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from atlas.api.contracts.approval_email import CardFile
 
 type CalendarAction = Literal["create", "update", "cancel", "respond"]
-# Where a Slack message goes: a public or private channel, a DM with one person, or a group DM.
 type SlackDestinationKind = Literal["channel", "private_channel", "dm", "group_dm"]
 type CrmField = Literal["stage", "amount", "close_date", "next_step", "title", "phone", "company"]
 type CrmRecordKind = Literal["deal", "person"]
@@ -141,7 +140,9 @@ class SlackDestination(BaseModel):
             "people (Priya Rao, Sam Lee)."
         )
     )
-    kind: SlackDestinationKind
+    kind: SlackDestinationKind = Field(
+        description="A public or private channel, a DM with one person, or a group DM."
+    )
     shared: bool = Field(
         description="Shared with another company: people outside the user's company read it."
     )
