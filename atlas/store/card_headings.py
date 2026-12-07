@@ -22,12 +22,15 @@ _FIGURE = re.compile(
 )
 _SCALE = {"k": 1_000, "m": 1_000_000, "b": 1_000_000_000}
 _DATE = re.compile(
-    r"\b(?:\d{1,2}\s)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?"
-    r"|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
-    r"(?:\s\d{1,2},?)?\s\d{4}\b|\b\d{4}-\d{2}-\d{2}",
+    r"\b(?:\d{1,2}(?:st|nd|rd|th)?\s)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may"
+    r"|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+    r"(?:\s\d{1,2}(?:st|nd|rd|th)?,?)?\s\d{4}\b"
+    r"|\b\d{4}[-/]\d{1,2}[-/]\d{1,2}|\b\d{1,2}/\d{1,2}/\d{4}\b",
     re.IGNORECASE,
 )
-_ID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[a-z]+-\d+", re.IGNORECASE)
+_ID = re.compile(
+    r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[a-z][a-z0-9]*-\d+|#\d+", re.IGNORECASE
+)
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
