@@ -86,5 +86,10 @@ window, for what a picture can't show.
 - **A pane left open keeps the task's Chrome** for 10 idle minutes after its run ends, and so
   that Chrome's memory; then the picture stays at its last frame, and the pane says that Chrome
   is closed until Atlas browses again.
+- **The Screen names the Chrome's task.** On Atlas's Chrome a chat's later messages browse in the
+  Chrome its earlier message used
+  (`docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md`), so Take over and Hand
+  back name that task, and a Hand back naming it carries on the chat's newest message waiting
+  there.
 - **A field a private fill typed shows in the pictures**, as on a cloud computer's Screen; only
   copied text hides it.

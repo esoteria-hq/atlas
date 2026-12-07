@@ -200,6 +200,11 @@ chat's side pane shows Atlas's browser from a container too, and you take it
 over there. Only Show Atlas's browser, which opens it in a window of its own,
 needs a screen, and a container has none.
 
+Each new message in a chat carries on in the same Atlas's Chrome, on the page
+the last one left: fill in a form on the Screen, hand it back, and ask Atlas to
+submit it. With the Screen closed, Atlas's Chrome closes about a minute after
+Atlas finishes; the next message reopens the page but not what you typed.
+
 On Linux and on a Windows PC, Atlas reads the documents in your Desktop,
 Documents and Downloads folders for its Rolodex and for chat; on Windows, where
 Windows keeps them, OneDrive's included. In Docker, mount your documents at
