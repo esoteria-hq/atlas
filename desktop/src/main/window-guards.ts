@@ -17,15 +17,19 @@ export function guardEveryWindow(server: () => string): void {
 
 /** index.html lets the page open a socket to any host, since the user chooses the engine's address.
  * As the page loads, main narrows that to the engine `server` names and this computer's, where a
- * first launch sets one up while the page is open; a header's policy and the page's both hold. */
+ * first launch sets one up while the page is open; a header's policy and the page's both hold. A
+ * policy can't name an IPv6 address, so main also refuses each socket the page opens to any other
+ * host, which holds an engine at one as tightly as the rest. */
 function limitSockets(session: Session, server: () => string): void {
   session.webRequest.onHeadersReceived((details, callback) => {
     if (details.resourceType !== "mainFrame" || !isAppPage(details.url)) {
       callback({});
       return;
     }
-    const engine = socketOrigin(server());
-    const sockets = ["'self'", ...(engine ? [engine] : []), "ws://127.0.0.1:*", "ws://localhost:*"];
+    const engine = engineSocket(server());
+    // A CSP source can't name an IPv6 address, so an engine at one is allowed by its scheme alone.
+    const named = engine && (engine.hostname.startsWith("[") ? engine.protocol : engine.origin);
+    const sockets = ["'self'", ...(named ? [named] : []), "ws://127.0.0.1:*", "ws://localhost:*"];
     callback({
       responseHeaders: {
         ...details.responseHeaders,
@@ -33,19 +37,34 @@ function limitSockets(session: Session, server: () => string): void {
       },
     });
   });
+  // A request whose frame is gone counts as the page's.
+  session.webRequest.onBeforeRequest({ urls: ["ws://*/*", "wss://*/*"] }, (details, callback) => {
+    const from = details.frame?.url;
+    const mine = from === undefined || isAppPage(from);
+    callback({ cancel: mine && !reachable(details.url, server()) });
+  });
 }
 
-/** The ws: or wss: origin of the engine at the http: or https: address `server`. */
-function socketOrigin(server: string): string | null {
+/** The ws: or wss: address of the engine at the http: or https: address `server`. */
+function engineSocket(server: string): URL | null {
   try {
     const url = new URL(server);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    const scheme = url.protocol === "https:" ? "wss:" : "ws:";
-    // A CSP source can't name an IPv6 address, so an engine at one is allowed by its scheme alone.
-    if (url.hostname.startsWith("[")) return scheme;
-    return `${scheme}//${url.host}`;
+    return new URL(`${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`);
   } catch {
     return null;
+  }
+}
+
+/** Whether Atlas's page may open a socket to `url`: the engine `server` names, or this
+ * computer's. */
+function reachable(url: string, server: string): boolean {
+  try {
+    const socket = new URL(url);
+    if (socket.origin === engineSocket(server)?.origin) return true;
+    return socket.hostname === "127.0.0.1" || socket.hostname === "localhost";
+  } catch {
+    return false;
   }
 }
 
