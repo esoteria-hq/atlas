@@ -174,14 +174,14 @@ type StreamPart = (
 @dataclass(frozen=True)
 class ModelReply:
     """The finished reply of `model`: its text, the encrypted reasoning items to store with it,
-    the function calls it made, in order, and its usage."""
+    the function calls it made, in order, its usage, and the traced call that made it (`call_id`,
+    which recording its usage names; None when nothing traced it)."""
 
     model: str
     text: str
     reasoning_items: list[JsonObject] = field(default_factory=list[JsonObject])
     tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
     usage: Usage = Usage()
-    # The traced call that made it, which recording its usage names; None when nothing traced it.
     call_id: str | None = None
 
     def message(self) -> Message:
