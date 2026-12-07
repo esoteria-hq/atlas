@@ -109,6 +109,7 @@ export function ApprovalsPage() {
             items={shown}
             grouped
             picked={cardKey ?? pickedBy(shown, selected, openedCard)}
+            exactPick={cardKey !== null}
           />
         )}
       </section>
