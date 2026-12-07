@@ -23,6 +23,7 @@ import {
   useEveryAreaStarts,
   useStartStarter,
 } from "../work";
+import { useMinute } from "../../lib/use-now";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
@@ -119,8 +120,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
 const PEOPLE_FOUND = 20;
 
 function useMeetingRows(): PaletteRow[] {
-  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
-  const [from, to] = dayWindow(new Date());
+  const [from, to] = dayWindow(useMinute());
   const meetings = useMeetings(from, to).data?.meetings ?? [];
   return meetings.map((m) => ({
     key: `meeting:${m.id}`,

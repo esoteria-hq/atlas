@@ -1,13 +1,13 @@
 // Today's completed activity, read across Trail pages for Needs you's daily count (Done today).
 import { useEffect } from "react";
 import { isQuiet } from "../app/trail/trail-words";
+import { useMinute } from "../lib/use-now";
 import { useTrail } from "./trail";
 
 export function useTodayActivity() {
   const trail = useTrail();
   const pages = trail.data?.pages ?? [];
-  // eslint-disable-next-line react/purity -- a clock read in render
-  const now = new Date();
+  const now = useMinute();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const last = pages.at(-1);
   const oldest = last?.records.filter((record) => !record.live && record.at).at(-1)?.at;
