@@ -22,8 +22,7 @@ export const ARTIFACTS = "atlas-artifacts";
 /** git's own name for a tree with nothing in it, which a repository with no commit yet started at. */
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const MOST_ARTIFACTS = 12;
-const EACH_BYTES = 25_000_000;
-const VIDEO_BYTES = 15_000_000;
+export const MOST_BYTES = { image: 25_000_000, video: 15_000_000 } as const;
 export const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 export const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
 
@@ -92,7 +91,7 @@ export function savedArtifacts(
     const kind = IMAGES.has(suffix) ? "image" : VIDEOS.has(suffix) ? "video" : null;
     const file = lstatOrNull(join(folder, name));
     if (kind === null || !file?.isFile()) continue;
-    if (file.size > (kind === "video" ? VIDEO_BYTES : EACH_BYTES)) continue;
+    if (file.size > MOST_BYTES[kind]) continue;
     saved.push({ path: shown(join(folder, name)), kind, bytes: file.size });
   }
   return saved.slice(0, MOST_ARTIFACTS);

@@ -115,12 +115,14 @@ class Result:
 
 
 _ON_THE_MAC = {
-    "not_installed": "{agent} isn't installed on the user's Mac",
+    "not_installed": "{agent} isn't installed on the user's {computer}",
     "not_signed_in": (
-        "{agent} isn't signed in on the user's Mac (the user signs it in once there, running"
-        " `{sign_in}` in Terminal)"
+        "{agent} isn't signed in on the user's {computer} (the user signs it in once there,"
+        " running `{sign_in}` in Terminal)"
     ),
-    "bad_key": "{agent}'s API key was refused on the user's Mac (the key in their own shell there)",
+    "bad_key": (
+        "{agent}'s API key was refused on the user's {computer} (the key in their own shell there)"
+    ),
 }
 # The command that signs each of the user's own coding agents in on a Mac.
 _SIGN_IN = {"claude_code": "claude", "codex": "codex login"}
@@ -139,8 +141,10 @@ def from_the_mac(agent: str, said: Mapping[str, Any], *, cloud_computer: bool) -
     if isinstance(trouble, str) and trouble in _ON_THE_MAC:
         name = AGENT_NAMES.get(agent, "The coding agent")
         why = f" It said: {error}" if error else ""
-        told = files_computer.coding_said(_ON_THE_MAC[trouble]).format(
-            agent=name, sign_in=_SIGN_IN.get(agent, agent)
+        told = _ON_THE_MAC[trouble].format(
+            agent=name,
+            sign_in=_SIGN_IN.get(agent, agent),
+            computer=files_computer.coding_computer(),
         )
         offer = (_ON_THE_CLOUD_COMPUTER if cloud_computer else "") + _TO_ATLAS
         error = told + _TELL + offer + "." + why

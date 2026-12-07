@@ -98,10 +98,9 @@ async def for_the_mac(
         return tool_error(STOPPED)
     if total > MAC_CALL_BYTES:
         return tool_error(
-            files_computer.coding_said(
-                "These attachments are over 12 MB together, the most one start or follow-up"
-                " carries to the user's Mac: hand the rest over in a follow-up."
-            )
+            "These attachments are over 12 MB together, the most one start or follow-up carries"
+            f" to the user's {files_computer.coding_computer()}: hand the rest over in a"
+            " follow-up."
         )
     return attached
 

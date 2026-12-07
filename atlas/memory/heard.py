@@ -64,9 +64,9 @@ def waiting(limit: int | None = None) -> list[Learned]:
     return found
 
 
-def keep(learning_id: str, *, kept_out: KeptOut) -> None:
+def keep(learning_id: str, *, now: float, kept_out: KeptOut) -> None:
     """The user's Keep: the heard learning `learning_id` enters its file and section, its evidence
-    the day it was heard, where, who said it and its message, logged as `kept`. Raises
+    the day it was heard, where, who said it and its message, logged as `kept` at `now`. Raises
     MemoryRefused("changed") when it is no longer waiting, or the writer's refusal (full, …)
     having changed nothing."""
 
@@ -97,19 +97,21 @@ def keep(learning_id: str, *, kept_out: KeptOut) -> None:
         change,
         source="kept",
         kept_out=kept_out,
+        now=now,
         then=lambda: daily.set_status(_waiting(learning_id), "kept"),
     )
 
 
-def dismiss(learning_id: str) -> None:
-    """The user's Dismiss: the heard learning `learning_id` leaves Heard, not yet kept, logged
-    as `dismissed`. Raises MemoryRefused("changed") when it is no longer waiting."""
+def dismiss(learning_id: str, *, now: float) -> None:
+    """The user's Dismiss at `now`: the heard learning `learning_id` leaves Heard, not yet kept,
+    logged as `dismissed`. Raises MemoryRefused("changed") when it is no longer waiting."""
     with file_lock(snapshot_lock()):
         heard = _waiting(learning_id)
         daily.set_status(heard, "dismissed")
         log.append(
             heard.target,
             [("dismiss", heard.learning, None)],
+            at=now,
             session_id=None,
             source="dismissed",
             learnings={heard.learning: heard.id},

@@ -70,7 +70,7 @@ export interface AnywherePorts {
   access(folder: MacFolder): Promise<"allowed" | "needs_permission">;
 }
 
-const CHUNK_BYTES = 1024 * 1024;
+export const CHUNK_BYTES = 1024 * 1024;
 const MOST_LOOKED = 5_000;
 const LOOKED_AT_A_TIME = 256;
 const MOST_WALKED = 20_000;

@@ -21,6 +21,7 @@ on:
       - "desktop/src/main/device/asks.ts"
       - "desktop/tests/main/mac-commands-box.test.ts"
       - "desktop/tests/main/coding-jobs-box.test.ts"
+      - "desktop/tests/main/coding-jobs-box-project.test.ts"
       - "desktop/tests/main/coding-jobs-mac.ts"
       - "desktop/tests/main/processes.ts"
       - ".github/workflows/mac-commands.yml"
@@ -44,6 +45,6 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/desktop-packages
-      - run: bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts
+      - run: bun run test tests/main/mac-commands-box.test.ts tests/main/coding-jobs-box.test.ts tests/main/coding-jobs-box-project.test.ts
         id: tested
         working-directory: desktop

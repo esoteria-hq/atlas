@@ -316,7 +316,7 @@ export class EngineClient {
    * same
    * key; once connected again the Client asks whether a lost one landed (`request.status`) instead
    * of
-   * sending it again. `repeatMs`: a press again that soon after its answer is the same intent.
+   * sending it again. `repeatMs`: a press again that soon after the first is the same intent.
    *
    * Done before a restart with its answer gone, it answers `ALREADY_DONE`; cut off by a restart, it
    * rejects `UNSURE`. Either way the key stays for its hold, so pressing again never runs it again.

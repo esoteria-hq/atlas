@@ -10,9 +10,7 @@ import type {
 import { isRecord, readJson } from "../../shared/narrow";
 import { boxShellOf } from "../mac-commands/shell";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
-import { computerWordOf } from "../../shared/computer-word";
-
-const COMPUTER = computerWordOf(process.platform);
+import { COMPUTER } from "../computer-word";
 
 export type Line = Record<string, unknown>;
 

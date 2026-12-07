@@ -11,7 +11,7 @@ from atlas.store import card_worth, financial_corrections, payment_tags, rolodex
 from atlas.store.approvals import Card, find_card
 from atlas.store.card_recipients import recipients
 from atlas.store.db import transaction
-from atlas.store.rolodex_pages import Refused
+from atlas.store.rolodex_pages import Refused, edit_day
 from atlas.store.rolodex_people import Deal
 from atlas.store.worth import (
     Book,
@@ -90,6 +90,7 @@ def onto_the_deal(figure: Worth, *, now: float) -> None:
         rolodex_people.update_deal(
             figure.deal_id,
             why=f"The user said the {figure.deal_id.partition('#')[2]} is worth {said}",
+            today=edit_day(now),
             by="user",
             amount=figure.amount_cents / 100 if cents else whole,
             currency=figure.currency,

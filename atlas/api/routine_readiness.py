@@ -1,6 +1,5 @@
 """Bounded non-mutating checks that a routine's trigger can start it."""
 
-import time
 from contextlib import suppress
 from uuid import UUID
 
@@ -53,7 +52,7 @@ def check(connection: Connection, definition: RoutineSaveParams) -> list[str]:
             _check_event(connection, trigger, enabled=enabled)
     elif trigger.kind == "schedule":
         _check_watches(connection, trigger)
-        _check_polling(trigger)
+        _check_polling(trigger, connection.accounts.clock().timestamp())
     elif trigger.kind == "github":
         _check_github(connection, trigger)
     return checks
@@ -146,9 +145,9 @@ def _check_watches(connection: Connection, trigger: ScheduleTrigger) -> None:
         WATCH_KINDS[watch.kind].ready(connection, watch.model_dump())
 
 
-def _check_polling(trigger: ScheduleTrigger) -> None:
+def _check_polling(trigger: ScheduleTrigger, now: float) -> None:
     zone = clock_zone(trigger.timezone)
-    previous = next_run(trigger.cron, zone, time.time())  # noqa: TID251 - written before the clock rule
+    previous = next_run(trigger.cron, zone, now)
     for _ in range(64):
         following = next_run(trigger.cron, zone, previous)
         if following - previous < RUNS_APART_SECONDS:

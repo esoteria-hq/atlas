@@ -1,5 +1,6 @@
 """The Rolodex's folder: a git repo of markdown pages Atlas writes, and the only way into it."""
 
+import datetime
 import hashlib
 import os
 import re
@@ -93,6 +94,12 @@ class Refused(Exception):
     def __init__(self, why: str, *, to_user: str | None = None) -> None:
         super().__init__(why)
         self.to_user = to_user
+
+
+def edit_day(now: float) -> datetime.date:
+    """The day `now` falls on in this computer's time zone, which dates an edited page's
+    `updated`."""
+    return datetime.datetime.fromtimestamp(now).date()
 
 
 def ensure_folder() -> Path:

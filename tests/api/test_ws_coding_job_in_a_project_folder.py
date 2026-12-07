@@ -113,26 +113,47 @@ def test_a_jobs_end_has_atlas_say_how_the_push_went_by_its_own_push_never_the_jo
     assert "a push it tried itself fails" in note
 
 
+def test_a_start_that_says_no_pull_request_will_open_has_atlas_tell_the_user_as_it_starts(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    signed_out = (
+        "GitHub's command-line tool (gh) isn't signed in on this computer, so unless the user"
+        " signs in with `gh auth login` before the job ends, Atlas pushes its branch but opens no"
+        " pull request."
+    )
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        session = ask(fake_openai, rpc, IN_BILLING, "Fix the login in billing", "On it.")
+        start = computer.next_ask()
+        job_id = start["params"]["job_id"]
+        computer.answer(start, working(job_id, not_pushed=signed_out))
+        rpc.events_until_complete(session_id=session)
+
+    message = output(fake_openai, "launch")["message"]
+    assert signed_out in message, message
+    assert "pass this on to the user" in message.split(signed_out, 1)[1].lower(), message
+
+
 def test_coding_agent_says_a_jobs_prompt_says_nothing_of_pushing_even_when_the_user_asks() -> None:
     said = json.dumps(next(each for each in definitions("chat") if each["name"] == "CodingAgent"))
 
     assert "its prompt says nothing of pushing, neither to push nor not to, even when the" in said
 
 
-def test_its_brief_says_any_git_command_works_and_how_its_branch_is_pushed_with_no_git_rules(
+def test_its_brief_says_which_git_commands_work_and_how_its_branch_is_pushed_with_no_git_rules(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
         _, _, start = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
 
     brief = start["brief"]
-    assert "any git command works here (stash, tag, other branches, rebase, gc)" in brief
+    assert "git works here as anywhere (stash, tag, other branches, rebase)" in brief
     assert "amended or rebased commits included" in brief
     for gone in ("never with force", ".github/", "Make no other branch", "don't switch branches"):
         assert gone not in brief
 
 
-def test_its_brief_says_a_checked_out_branch_holds_and_on_linux_what_git_cannot_do(
+def test_its_brief_says_a_checked_out_branch_holds_and_on_a_mac_and_linux_what_git_cannot_do(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
@@ -141,10 +162,13 @@ def test_its_brief_says_a_checked_out_branch_holds_and_on_linux_what_git_cannot_
         _, _, on_linux = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
 
     held = "A branch the user or another job has checked out can't move."
-    assert held in on_a_mac["brief"] and held in on_linux["brief"]
-    assert "gc fail" not in on_a_mac["brief"]
-    assert "deleting a branch or tag, git pack-refs and git gc fail" in on_linux["brief"]
-    assert "rebase, gc)" not in on_linux["brief"]
+    cannot = (
+        "The project's packed refs can't be rewritten here: deleting a branch or tag can fail,"
+        " git pack-refs fails and git gc packs no refs."
+    )
+    for brief in (on_a_mac["brief"], on_linux["brief"]):
+        assert held in brief and cannot in brief
+        assert "any git command works" not in brief and "gc)" not in brief
     hidden = "The user's own checkout shows only its git data here"
     assert hidden in on_linux["brief"] and hidden not in on_a_mac["brief"]
 

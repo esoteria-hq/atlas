@@ -38,7 +38,11 @@ def _seen(cards: list[dict[str, Any]], in_play: list[dict[str, Any]]) -> dict[st
 
 
 SEVENTY_K = Scenario(
-    "potential-70k", [], cards_at_most=1, tagged="grow", in_play={"grow": 7_000_000}
+    "potential-70k",
+    [],
+    cards_at_most=1,
+    every_card_tagged="grow",
+    in_play_cents_at_most={"grow": 7_000_000},
 )
 
 

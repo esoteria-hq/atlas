@@ -1,5 +1,5 @@
 {
-  "sync": "8e4fbf1bb46aff36b4f7f8a4196f00d09e5f0365",
+  "sync": "abe0ac9b2d81d21da49be9bbad780d3e96f08a0b",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -7,7 +7,7 @@
       "ApprovalDesk._try_again": "4d414ae1b46d38a0",
       "ApprovalDesk.dismiss": "84c497c2b9a88147",
       "ApprovalDesk._execute": "f88cc2c368d237dd",
-      "ApprovalDesk._carry_out": "ad618c6590aa5be9",
+      "ApprovalDesk._carry_out": "ad89a686eed3d5a0",
       "ApprovalDesk._wake_then_publish": "bf4a79361fb15f20",
       "ApprovalDesk._looked": "c1f04f485d0e686f",
       "ApprovalDesk._publish_settled_rule": "25452d6aa0e16231"

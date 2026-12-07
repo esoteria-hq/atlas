@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
-import { boxed as boxedJob, JOB, mac, START, stopRunners, until } from "./coding-jobs-mac";
+import { boxed as boxedJob, JOB, START, testComputer, stopRunners, until } from "./coding-jobs-mac";
 
 describe.runIf(process.platform === "darwin")(
   "a coding job's box on this Mac",
@@ -642,7 +642,7 @@ describe.runIf(process.platform === "darwin")(
     afterEach(stopRunners);
 
     it("starts Python's multiprocessing Manager, whose Unix socket macOS caps at 104 bytes, in the job's own temporary folder", async () => {
-      const { home, runner, ended } = mac("manager", { box: boxedJob });
+      const { home, runner, ended } = testComputer("manager", { box: boxedJob });
 
       await runner.handlers["coding.start"](START);
       await until(() => ended.length === 1);

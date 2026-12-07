@@ -1,7 +1,21 @@
 // A coding job's screenshots and recordings on a computer whose window has no Files anywhere
-// (Linux): its file cards read and open what the job saved in its repository's atlas-artifacts/,
-// and nothing else in the home folder, the job's own record and a link the job made included.
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+// (Linux): its file cards, and the engine's ask for the website's (`coding.artifact`), read and
+// open what the job saved in its repository's atlas-artifacts/, and nothing else in the home
+// folder, the job's own record and a link the job made included.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  constants,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +25,8 @@ import { ON_WINDOWS } from "./posix-only";
 const JOB = "job-60b7b94cbb72b4fa0089db3f";
 const SAVED = `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/heading.png`;
 const PICTURE = Buffer.from("\x89PNG\r\n\x1a\nheading");
+const FIRST = { fingerprint: null, offset: 0 };
+const NOT_FOUND = { code: "not_found", message: expect.not.stringMatching(/Mac/) };
 
 function computer() {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-home-")));
@@ -25,6 +41,17 @@ function computer() {
     opened.push([real, how]);
   });
   return { home, put, files, opened };
+}
+
+/** Lets go of every open of `pipe` still waiting for a writer, so a failing test ends. */
+function letGo(pipe: string) {
+  for (let tries = 0; tries < 8; tries += 1) {
+    try {
+      closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK));
+    } catch {
+      return;
+    }
+  }
 }
 
 describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Files", () => {
@@ -50,6 +77,72 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
     ]);
   });
 
+  it("answers the engine's ask for a picture the job saved, a chunk at a time", async () => {
+    const { put, files } = computer();
+    const big = Buffer.concat([PICTURE, Buffer.alloc(1_500_000, 7)]);
+    put(SAVED, big);
+    const fingerprint = createHash("sha256").update(big).digest("hex");
+
+    const first = await files.chunk({ path: SAVED, ...FIRST });
+    const second = await files.chunk({ path: SAVED, fingerprint, offset: 1_048_576 });
+
+    expect(first).toMatchObject({ path: SAVED, size: big.length, end: false, fingerprint });
+    expect(second).toMatchObject({ path: SAVED, size: big.length, end: true, fingerprint });
+    const read = Buffer.concat(
+      [first.data, second.data].map((data) => Buffer.from(data, "base64")),
+    );
+    expect(read.equals(big)).toBe(true);
+  });
+
+  it.runIf(process.platform === "linux")(
+    "reads a picture sent a chunk at a time through about once",
+    async () => {
+      const { put, files } = computer();
+      const big = Buffer.alloc(4 * 1_048_576, 7);
+      put(SAVED, big);
+      const readSoFar = () =>
+        Number(/^rchar: (\d+)$/m.exec(readFileSync("/proc/self/io", "utf8"))?.[1]);
+
+      const before = readSoFar();
+      let fingerprint: string | null = null;
+      for (let offset = 0; offset < big.length; offset += 1_048_576)
+        ({ fingerprint } = await files.chunk({ path: SAVED, fingerprint, offset }));
+      const read = readSoFar() - before;
+
+      expect(read / big.length).toBeLessThan(2.5);
+    },
+  );
+
+  it("refuses plainly a picture or a recording bigger than a job's may be", async () => {
+    const { home, files } = computer();
+    const artifacts = join(home, `Atlas/coding-jobs/${JOB}/repo/atlas-artifacts`);
+    mkdirSync(artifacts, { recursive: true });
+    for (const [name, bytes] of [
+      ["huge.png", 25_000_001],
+      ["long.mp4", 15_000_001],
+    ] as const) {
+      writeFileSync(join(artifacts, name), "");
+      truncateSync(join(artifacts, name), bytes);
+      const path = `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/${name}`;
+
+      await expect(files.chunk({ path, ...FIRST })).rejects.toMatchObject({
+        code: "bad_request",
+        message: expect.stringContaining(`${name} is bigger than`),
+      });
+    }
+  });
+
+  it("refuses a later chunk of a picture changed since the first", async () => {
+    const { put, files } = computer();
+    put(SAVED, PICTURE);
+    const { fingerprint } = await files.chunk({ path: SAVED, ...FIRST });
+    put(SAVED, Buffer.concat([PICTURE, PICTURE]));
+
+    await expect(files.chunk({ path: SAVED, fingerprint, offset: 0 })).rejects.toMatchObject({
+      code: "changed",
+    });
+  });
+
   it("reaches nothing else in the home folder or the job's folder", async () => {
     const { put, files, opened } = computer();
     const elsewhere = [
@@ -67,6 +160,7 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
       expect(await files.here(path)).toBeNull();
       expect(await files.read(path)).toBeNull();
       expect(await files.open(path, "app")).toBe(false);
+      await expect(files.chunk({ path, ...FIRST })).rejects.toMatchObject(NOT_FOUND);
     }
     expect(opened).toEqual([]);
   });
@@ -88,6 +182,32 @@ describe.skipIf(ON_WINDOWS)("a coding job's saved files on a computer with no Fi
       expect(await files.here(path)).toBeNull();
       expect(await files.read(path)).toBeNull();
       expect(await files.open(path, "app")).toBe(false);
+      await expect(files.chunk({ path, ...FIRST })).rejects.toMatchObject(NOT_FOUND);
+    }
+  });
+
+  it("refuses a named pipe the job saved as a picture at once, never waiting on it", async () => {
+    const { home, files } = computer();
+    const artifacts = join(home, `Atlas/coding-jobs/${JOB}/repo/atlas-artifacts`);
+    mkdirSync(artifacts, { recursive: true });
+    const pipe = join(artifacts, "x.png");
+    execFileSync("mkfifo", [pipe]);
+    const path = `~/Atlas/coding-jobs/${JOB}/repo/atlas-artifacts/x.png`;
+
+    try {
+      const answered = await Promise.race([
+        Promise.all([
+          files.here(path),
+          files.read(path),
+          files.open(path, "app"),
+          files.chunk({ path, ...FIRST }).catch((error: unknown) => error),
+        ]),
+        new Promise((resolve) => setTimeout(() => resolve("still waiting after 2s"), 2_000)),
+      ]);
+
+      expect(answered).toEqual([null, null, false, expect.objectContaining(NOT_FOUND)]);
+    } finally {
+      letGo(pipe);
     }
   });
 });

@@ -621,6 +621,7 @@ def test_the_queue_calls_the_mac_commands_workflow() -> None:
     assert set(test["run"].split()[3:]) == {
         "tests/main/mac-commands-box.test.ts",
         "tests/main/coding-jobs-box.test.ts",
+        "tests/main/coding-jobs-box-project.test.ts",
     }
 
 

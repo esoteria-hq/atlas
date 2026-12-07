@@ -77,6 +77,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const [words, setWords] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [again, setAgain] = useState<string | null>(null);
   const references = referencesOf(files, setFiles, refusal, setRefusal);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -179,7 +180,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     }
     const made = startPiece(
       { engine, queries, refreshChats: () => void sessions.refresh() },
-      { kind, ratio, words, files: kind.id === "picture" ? files : [] },
+      { kind, ratio, words, files: kind.id === "picture" ? files : [], after: again ?? undefined },
     );
     if (!made) return;
     setWords("");
@@ -243,6 +244,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const tryAgain = (made: MadeHere) => {
+    setAgain(made.id);
     setKind(kindById(made.kind, kinds));
     setRatio(RATIOS.find((one) => one === made.ratio) ?? DEFAULT_RATIO);
     setWords(made.words);

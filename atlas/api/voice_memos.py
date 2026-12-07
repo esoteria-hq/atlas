@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import re
-import time
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -92,7 +91,7 @@ async def memo_audio(
         audio = voice_memo_audio.kept(database, *key)
         if audio is None:
             audio = await _speak(database, cut[params.segment], voice, connection.accounts.clock)
-            voice_memo_audio.keep(database, *key, audio, now=time.time())  # noqa: TID251 - written before the clock rule
+            voice_memo_audio.keep(database, *key, audio, now=connection.now())
     _making.pop(key, None)
     return VoiceMemoAudioResult(
         data=base64.b64encode(audio).decode(), media_type=deepgram_speak.MEDIA_TYPE
@@ -103,7 +102,9 @@ async def _speak(
     database: sqlite3.Connection, text: str, voice: str, clock: Callable[[], datetime]
 ) -> bytes:
     try:
-        reservation = allowances.reserve(deepgram_speak.cost(text), profile=database)
+        reservation = allowances.reserve(
+            deepgram_speak.cost(text), profile=allowances.of_profile(database, clock)
+        )
     except allowances.AllowanceExceeded as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     traced = paid_calls.begin(

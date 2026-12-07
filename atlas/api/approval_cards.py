@@ -604,7 +604,9 @@ class ApprovalDesk:
         if auto_review_cards.retried_in_its_run(card):
             database = self._using.database
             said = mac_app_cards.allowed(database, card)
-            return await auto_review_cards.carry_run_on(database, card, said)
+            return await auto_review_cards.carry_run_on(
+                database, card, said, clock=self._using.clock
+            )
         if view_of(card.kind).run_by_tools and self._execute_action:
             return await self._written(card, self._execute_action)
         return await approvals.execute(
