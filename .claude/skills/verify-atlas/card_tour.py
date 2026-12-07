@@ -104,6 +104,7 @@ WORKING = Hold()
 # Where the `helper` chat's Subagent holds its answer until `release-helper`, after Atlas's
 # turn has ended: a Subagent that ends first is told in Atlas's next call, with no report turn.
 HELPER = Hold()
+# Where the `results` chat's turn waits, its long answer showing, until `release-results`.
 RESULTS = Hold()
 # The fixture's scenarios that let each go.
 HOLDS = {"release-work": WORKING, "release-helper": HELPER, "release-results": RESULTS}

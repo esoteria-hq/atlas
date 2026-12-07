@@ -29,7 +29,7 @@ import { InfoCards } from "../cards/InfoCards";
 import { askIn } from "../screen";
 import { useChatStores } from "./chat-context";
 import { worthOf } from "../../api/worth";
-import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
+import { type AskAgain, AnswerKeys, type Rating, WIDEST_KEYS } from "./AnswerKeys";
 import { Bubble, ReactionPill } from "./bubble";
 import { ComebackHead, NextLook } from "./Comeback";
 import { CloudComputerCard } from "./CloudComputerCard";
@@ -157,6 +157,7 @@ function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
   );
 }
 
+/** The reply's parts in order, a card group made in it drawn once, where its first card was. */
 function ReplyParts({
   litGroup,
   onGroup,
@@ -251,8 +252,6 @@ function sentPaths(reply: Reply): string[] {
       : [],
   );
 }
-
-const WIDEST_KEYS = "w-[118px]";
 
 function SentMessageView({
   message,
