@@ -57,7 +57,8 @@ def database() -> Iterator[sqlite3.Connection]:
 def _state(
     database: sqlite3.Connection, task: tasks.Task, tools: Collection[str] = ()
 ) -> dict[str, Any]:
-    note = instructions(database, task, tool_names=tools, context=_context(database, task))
+    context = _context(database, task)
+    note = instructions(database, task, now=context.clock(), tool_names=tools, context=context)
     framed = note.split(TASK_CONTEXT_MARKER, 1)[1]
     state, _ = json.JSONDecoder().raw_decode(framed[framed.index("{") :])
     return state
@@ -82,7 +83,8 @@ def test_the_note_says_whose_words_direct_a_chat_and_what_is_current_now(
     request = asked(database, "Draft a renewal note to Acme")
     task_directions.add_authority(database, request.id, "Keep it under 100 words", now=NOW + 30)
 
-    note = instructions(database, request, context=_context(database, request))
+    context = _context(database, request)
+    note = instructions(database, request, now=context.clock(), context=context)
     state = _state(database, request)
 
     assert note.startswith("\n\n[CURRENT TASK]\nKeep working on this task until it is done")
@@ -198,7 +200,9 @@ def test_the_note_carries_the_live_capability_line_for_the_runs_tools(
     request = asked(database, "Find Dana's last email")
     context = _context(database, request)
 
-    note = instructions(database, request, tool_names={"SearchEmailThreads"}, context=context)
+    note = instructions(
+        database, request, now=context.clock(), tool_names={"SearchEmailThreads"}, context=context
+    )
 
     assert capability_line({"SearchEmailThreads"}, context) in note
 

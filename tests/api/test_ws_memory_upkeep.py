@@ -588,6 +588,7 @@ def test_a_line_the_user_removed_is_not_learned_again_from_what_they_said_before
     fake_openai.reply("Remembered.")
     rpc.submit(chat, "By the way, I live in Pune now")
     assert entries_on_disk(isolated_home, "USER.md") == ["Lives in Pune"]
+    clock.now += timedelta(minutes=5)
     rpc.call("memory.remove_line", {"file": "about", "text": "Lives in Pune"})
     fake_openai.reply(
         {"learnings": [answered_learning("I live in Pune now", "Now lives in Pune")]},
@@ -600,3 +601,26 @@ def test_a_line_the_user_removed_is_not_learned_again_from_what_they_said_before
     assert len(upkeep_calls(fake_openai)) == 1
     assert entries_on_disk(isolated_home, "USER.md") == []
     assert [day["learning"] for day in _daily(isolated_home)] == ["Lives in Pune"]
+
+
+def test_a_line_the_user_removed_is_learned_again_from_what_they_say_after_removing_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, isolated_home: Path
+) -> None:
+    upkeep_checked(clock)
+    chat = rpc.call("session.create")["session_id"]
+    save = {"action": "write", "section": "Notes", "fact": "Lives in Pune"}
+    fake_openai.reply(ToolCall("UpdateMemory", save))
+    fake_openai.reply("Remembered.")
+    rpc.submit(chat, "By the way, I live in Pune now")
+    rpc.call("memory.remove_line", {"file": "about", "text": "Lives in Pune"})
+    clock.now += timedelta(minutes=5)
+    user_says(fake_openai, rpc, chat, "Sorry, I do live in Pune")
+    fake_openai.reply(
+        {"learnings": [answered_learning("Sorry, I do live in Pune", "Lives in Pune")]},
+        when=is_memory_upkeep_call,
+    )
+
+    clock.now += timedelta(hours=1)
+    wait_until(lambda: _read_through(chat), "the upkeep's pass")
+
+    assert entries_on_disk(isolated_home, "USER.md") == ["Lives in Pune"]

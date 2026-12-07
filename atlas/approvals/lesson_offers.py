@@ -111,12 +111,12 @@ def carry(card: Card, using: Using) -> Card:
             except auto_review_rules.RulesFull as full:
                 return _finish(card, using, "failed", problem=str(full))
         case "still_want":
-            if not _take_out_line(database, cast(OfferChanges, payload["changes"]), change):
+            if not _take_out_line(database, cast(OfferChanges, payload["changes"]), change, at):
                 return _finish(card, using, "failed", problem=GONE)
         case "set_eager":
             bringing.save_level("eager")
             for line in how_much_moved.asking_for_more():
-                _take_out_line(database, "preferences", line)
+                _take_out_line(database, "preferences", line, at)
     return _finish(card, using, "sent")
 
 
@@ -145,7 +145,9 @@ def _take_out_lesson(words: str, at: datetime) -> None:
         return
 
 
-def _take_out_line(database: sqlite3.Connection, where: OfferChanges, line: str) -> bool:
+def _take_out_line(
+    database: sqlite3.Connection, where: OfferChanges, line: str, at: datetime
+) -> bool:
     if where == "standing_checks":
         wanted = " ".join(line.split()).casefold()
         if wanted not in {check.casefold() for check in heartbeat_file.checks()}:
@@ -153,7 +155,8 @@ def _take_out_line(database: sqlite3.Connection, where: OfferChanges, line: str)
         heartbeat_file.remove(line)
         return True
     try:
-        return rep_word.remove_line("preferences", line, kept_out=_kept_out(database)) is not None
+        taken = rep_word.remove_line("preferences", line, at=at, kept_out=_kept_out(database))
+        return taken is not None
     except MemoryRefused:
         return False
 

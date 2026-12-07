@@ -170,7 +170,7 @@ def test_a_deletion_whose_answer_was_lost_goes_again(
     _looks(fake_langfuse, START)
     with closing(connect()) as database:
         [run] = runs.recent(database)
-        delete_session(database, session)
+        delete_session(database, session, now=START.timestamp())
     fake_langfuse.lose_answer_next = 1
 
     _looks(fake_langfuse, START)

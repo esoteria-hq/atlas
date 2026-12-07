@@ -186,7 +186,7 @@ class _Relay:
         self, held: Holder, estimate: float
     ) -> tuple[allowances.ExecutionAllowance, str] | None | Response:
         scope = allowances.execution_allowance.set(
-            allowances.ExecutionAllowance(self._database, held.task_id)
+            allowances.ExecutionAllowance(self._database, held.task_id, self._clock)
         )
         try:
             return allowances.reserve(estimate)

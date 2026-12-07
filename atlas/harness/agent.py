@@ -133,7 +133,9 @@ class Agent:
         self.one_offs = one_offs or OneOffTasks()
         self._own_one_offs = one_offs is None
         self._messages = RunMessages(connection, self.owner)
-        self._reviews = RunReviews(connection, auto_review.reviewer(reviewer_openai, connection))
+        self._reviews = RunReviews(
+            connection, auto_review.reviewer(reviewer_openai, connection, clock=clock)
+        )
         self._controls: dict[str, RunControl] = {}
         self._restarting = False
         self._delegations = Delegations(
@@ -507,6 +509,7 @@ class Agent:
             MemoryStore(
                 session_id=task.session_id,
                 said=memory_said.said_in_task(self._connection, task, self._clock),
+                clock=self._clock,
             ),
             self._connection,
             providers=self._providers,
@@ -574,7 +577,8 @@ class Agent:
             control.yield_for_restart()
         waiting = None
         history_token = model_task_context.set(task.id)
-        allowance_token = execution_allowance.set(ExecutionAllowance(self._connection, task.id))
+        allowance = ExecutionAllowance(self._connection, task.id, self._clock)
+        allowance_token = execution_allowance.set(allowance)
         running = None
         run_token = runs.current.set(None)
         last: MessageComplete | None = None
@@ -737,7 +741,11 @@ class Agent:
             if api_of(model) is GEMINI:
                 key = secret(GEMINI.key_name)
                 self._transports[model] = GeminiTransport(
-                    key, model=model, profile=self._profile, database=self._connection
+                    key,
+                    model=model,
+                    profile=self._profile,
+                    database=self._connection,
+                    clock=self._clock,
                 )
             else:
                 client = client_from_config(model) or self._openai

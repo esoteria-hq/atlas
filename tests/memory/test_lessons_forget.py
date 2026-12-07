@@ -33,7 +33,7 @@ def test_forget_takes_the_words_out_of_the_lessons_their_log_and_copies() -> Non
     forgetting = forget.of_line(CI)
     assert "LESSONS.md" in forget.still_holding(forgetting)
 
-    forget.purge(forgetting)
+    forget.purge(forgetting, now=NOW.timestamp())
 
     assert forget.still_holding(forgetting) == []
     assert [line.words for line in lessons.read().lines] == [ACME]
@@ -47,10 +47,10 @@ def test_forget_takes_the_words_out_of_the_lessons_their_log_and_copies() -> Non
 def test_forget_run_again_ends_the_same() -> None:
     written()
     forgetting = forget.of_line(CI)
-    forget.purge(forgetting)
+    forget.purge(forgetting, now=NOW.timestamp())
     once = (paths.lessons_file().read_text(), paths.lessons_log_file().read_text())
 
-    forget.purge(forgetting)
+    forget.purge(forgetting, now=NOW.timestamp())
 
     assert (paths.lessons_file().read_text(), paths.lessons_log_file().read_text()) == once
 

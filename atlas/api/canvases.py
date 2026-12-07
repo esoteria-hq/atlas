@@ -97,7 +97,7 @@ async def refresh(connection: Reading, params: CanvasParams) -> CanvasRefreshRes
     clock = connection.accounts.clock
     reading = registry.ToolContext(
         session_id="",
-        memory=MemoryStore(),
+        memory=MemoryStore(clock=clock),
         database=connection.database,
         providers=connection.accounts.providers,
         devices=connection.devices,

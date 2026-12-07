@@ -139,17 +139,19 @@ def leave_out(
     by: LeftOutBy,
     why: str,
     source: str,
+    today: datetime.date,
     name: str | None = None,
     users_word: str | None = None,
 ) -> str:
-    """Leave the person at `address` out now, making their page when they have none; their page's
-    path. Someone already Left out stays as they are. `users_word` is needed for `by="user"`."""
+    """Leave the person at `address` out `today`, making their page when they have none; their
+    page's path. Someone already Left out stays as they are. `users_word` is needed for
+    `by="user"`."""
     for _ in range(3):
         holder = pages.page_for_handle(address)
         try:
             if holder is None:
-                return _new_left_out(address, by, why, source, name, users_word)
-            return _set_left_out(holder, by, why, source, users_word)
+                return _new_left_out(address, by, why, source, name, users_word, today)
+            return _set_left_out(holder, by, why, source, users_word, today)
         except Refused as refused:
             if "changed since" not in str(refused) and "already exists" not in str(refused):
                 raise
@@ -263,22 +265,25 @@ def crm_links_in(accounts: Collection[str]) -> list[CrmLink]:
     ]
 
 
-def link_crm(path: str, crm: Mapping[str, str], *, why: str) -> bool:
-    """Write `crm` ({account, record, owner}) as the page's CRM link; whether the page changed."""
+def link_crm(path: str, crm: Mapping[str, str], *, why: str, today: datetime.date) -> bool:
+    """Write `crm` ({account, record, owner}) as the page's CRM link `today`; whether the page
+    changed."""
 
     def linked(fields: dict[str, Any]) -> None:
         fields["crm"] = dict(crm)
 
-    return _rewrite(path, linked, why=why)
+    return _rewrite(path, linked, why=why, today=today)
 
 
-def crm_person(address: str, *, name: str, crm: Mapping[str, str], why: str) -> str:
+def crm_person(
+    address: str, *, name: str, crm: Mapping[str, str], why: str, today: datetime.date
+) -> str:
     """Link the page holding `address` to `crm`, making a page with only their name, the address
     and the link when none holds it; the page's path."""
     for _ in range(2):
         holder = pages.page_for_handle(address)
         if holder is not None:
-            link_crm(holder, crm, why=why)
+            link_crm(holder, crm, why=why, today=today)
             return holder
         shown = name.strip() or address.split("@")[0]
         fields: dict[str, Any] = {
@@ -286,7 +291,7 @@ def crm_person(address: str, *, name: str, crm: Mapping[str, str], why: str) -> 
             "name": shown,
             "handles": [address],
             "crm": dict(crm),
-            "updated": datetime.date.today(),  # noqa: TID251 - written before the clock rule
+            "updated": today,
         }
         path = f"people/{free_slug(_slug(shown) or 'someone')}.md"
         try:
@@ -304,11 +309,13 @@ def crm_person(address: str, *, name: str, crm: Mapping[str, str], why: str) -> 
     raise Refused(f"couldn't link {address}'s page: the Rolodex kept changing")
 
 
-def update_deal(key: str, *, why: str, by: str = "atlas", **fields: object) -> bool:
+def update_deal(
+    key: str, *, why: str, today: datetime.date, by: str = "atlas", **fields: object
+) -> bool:
     """Set these fields of the deal `key` names (None removes one), keeping the rest, as one History
-    change by `by`; whether the page changed. A new amount is said again in the words of its pages
-    and the index in the same change, unless another deal shares the old amount. Raises Refused when
-    the page has no such deal."""
+    change by `by` written `today`; whether the page changed. A new amount is said again in the
+    words of its pages and the index in the same change, unless another deal shares the old amount.
+    Raises Refused when the page has no such deal."""
     path, _, name = key.partition("#")
     replaced: list[tuple[object, object, str | None]] = []
     people: list[str] = []
@@ -351,7 +358,7 @@ def update_deal(key: str, *, why: str, by: str = "atlas", **fields: object) -> b
             moved = str(currency) if currency and currency != was_currency else None
             replaced.append((was, deal["amount"], moved))
 
-    return _rewrite(path, updated, why=why, by=by, reword=reworded, more=repeated)
+    return _rewrite(path, updated, why=why, today=today, by=by, reword=reworded, more=repeated)
 
 
 def _amount_shared(
@@ -487,6 +494,7 @@ def _rewrite(
     edit: Callable[[dict[str, Any]], None],
     *,
     why: str,
+    today: datetime.date,
     by: str = "atlas",
     again: bool = True,
     reword: Callable[[str], str] | None = None,
@@ -501,7 +509,7 @@ def _rewrite(
     edit(fields)
     if fields == before:
         return False
-    fields["updated"] = datetime.date.today()  # noqa: TID251 - written before the clock rule
+    fields["updated"] = today
     body = reword(body) if reword else body
     try:
         written = Change(path, with_top_block(fields, body), page.version)
@@ -509,7 +517,9 @@ def _rewrite(
     except Refused as refused:
         if not (again and _stale(refused)):
             raise
-        return _rewrite(path, edit, why=why, by=by, again=False, reword=reword, more=more)
+        return _rewrite(
+            path, edit, why=why, today=today, by=by, again=False, reword=reword, more=more
+        )
     return True
 
 
@@ -517,7 +527,14 @@ def _stale(refused: Refused) -> bool:
     return any(words in str(refused) for words in ("changed since", "already exists"))
 
 
-def _set_left_out(path: str, by: LeftOutBy, why: str, source: str, users_word: str | None) -> str:
+def _set_left_out(
+    path: str,
+    by: LeftOutBy,
+    why: str,
+    source: str,
+    users_word: str | None,
+    today: datetime.date,
+) -> str:
     page = pages.read(path)
     if page is None or page.top is None:
         raise Refused(f"{path} is gone")
@@ -526,7 +543,7 @@ def _set_left_out(path: str, by: LeftOutBy, why: str, source: str, users_word: s
     raw, body = split_page(page.text)
     fields = cast("dict[str, Any]", top_fields(raw or "") or {})
     fields["left_out"] = {"by": by, "source": source, "why": why}
-    fields["updated"] = datetime.date.today()  # noqa: TID251 - written before the clock rule
+    fields["updated"] = today
     text = with_top_block(fields, body)
     pages.write(
         [Change(path, text, page.version)],
@@ -544,6 +561,7 @@ def _new_left_out(
     source: str,
     name: str | None,
     users_word: str | None,
+    today: datetime.date,
 ) -> str:
     left_out = {"by": by, "source": source, "why": why}
     shown = name or address.split("@")[0]
@@ -552,14 +570,14 @@ def _new_left_out(
         "name": shown,
         "handles": [address],
         "left_out": left_out,
-        "updated": datetime.date.today(),  # noqa: TID251 - written before the clock rule
+        "updated": today,
     }
     path = f"people/{free_slug(_slug(shown) or 'someone')}.md"
     text = with_top_block(fields, f"\n# {shown}\n\nLeft out: {why}\n")
     if _brings_back(address, path, text):
         # An opt-out is never refused (docs/adr/2026-10-25-a-forgotten-person-stays-forgotten.md).
         path = f"people/{free_slug(_slug(address) or 'someone')}.md"
-        text = rolodex_forgotten.left_out_record([address], left_out)
+        text = rolodex_forgotten.left_out_record([address], left_out, today)
     pages.write(
         [Change(path, text)],
         by="atlas" if by == "them" else "user",

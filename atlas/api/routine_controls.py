@@ -32,7 +32,9 @@ async def invoke(
 async def _connector_status(
     agent: Agent, accounts: Accounts, tool: str, args: JsonObject, context: ToolContext
 ) -> str:
-    inventory = source_handlers.describe(context.database, context.devices)
+    inventory = source_handlers.describe(
+        context.database, context.devices, context.clock().timestamp()
+    )
     provider = args.get("server_id")
     return json.dumps(
         {

@@ -132,7 +132,7 @@ def create_app(
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
     providers = providers or providers_from_config()
     cloud_computer = cloud_computer or cloud_computer_from_config()
-    paid = (_web(web, connection), blitz or blitz_from_config())
+    paid = (_web(web, connection, clock), blitz or blitz_from_config())
     sessions = _live_sessions(connection, clock, event_buffers)
     devices = Devices(connection, clock)
     loops = BackgroundLoops()
@@ -147,7 +147,7 @@ def create_app(
     def wake(cards: list[Card]) -> None:
         chat_wakes.wake(agent, connection, cards, now=clock().timestamp())
 
-    clients, language_model, transport = _model(openai, language_model, profile, connection)
+    clients, language_model, transport = _model(openai, language_model, profile, connection, clock)
     desk = _desk(using, sessions, devices, followers, routine_control, wake, one_offs, transport)
     agent = _agent(
         using,
@@ -362,6 +362,7 @@ def _model(
     language_model: config.LanguageModelConfig | None,
     profile: str,
     connection: sqlite3.Connection,
+    clock: Clock,
 ) -> tuple[
     tuple[AsyncOpenAI | None, AsyncOpenAI | None],
     config.LanguageModelConfig,
@@ -371,15 +372,15 @@ def _model(
     language_model = language_model or config.language_model()
     openai = openai or openai_transport.client_from_config(language_model.model)
     transport = openai_transport.OpenAITransport(
-        openai, model=language_model.model, profile=profile, database=connection
+        openai, model=language_model.model, profile=profile, database=connection, clock=clock
     )
     return (openai, reviewer), language_model, transport
 
 
-def _web(web: Tavily | None, connection: sqlite3.Connection) -> Tavily | None:
+def _web(web: Tavily | None, connection: sqlite3.Connection, clock: Clock) -> Tavily | None:
     web = web or tavily_from_config()
     if web:
-        account_web(web, connection)
+        account_web(web, connection, clock)
     return web
 
 
@@ -395,7 +396,7 @@ def _desk(
 ) -> ApprovalDesk:
     review_context = ToolContext(
         session_id="",
-        memory=MemoryStore(),
+        memory=MemoryStore(clock=using.clock),
         database=using.database,
         providers=using.providers,
         devices=devices,
@@ -453,7 +454,7 @@ def _background(
 ) -> tuple[YourVoice, TeachingProcessor]:
     connection, providers, clock = using.database, using.providers, using.clock
     cloud_computer, effort = using.cloud_computer, language_model.effort
-    _listen_cloud(connection, sessions, cloud_computer)
+    _listen_cloud(connection, sessions, cloud_computer, clock)
     voice = YourVoice(
         Using(connection, providers, clock),
         transport,
@@ -492,10 +493,13 @@ def _lifetime(work: EngineWork):
 
 
 def _listen_cloud(
-    connection: sqlite3.Connection, sessions: LiveSessions, cloud_computer: CloudComputer | None
+    connection: sqlite3.Connection,
+    sessions: LiveSessions,
+    cloud_computer: CloudComputer | None,
+    clock: Clock,
 ) -> None:
     if cloud_computer is not None:
-        cloud_computer.account(lambda usage: computer_costs.admit(connection, usage))
+        cloud_computer.account(lambda usage: computer_costs.admit(connection, usage, clock))
 
         def publish_update(session_id: str, update: ComputerUpdate) -> None:
             if update.state in {"waiting_for_turn", "ready"}:
