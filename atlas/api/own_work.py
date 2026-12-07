@@ -64,7 +64,7 @@ from atlas.config_voice import speech_model
 from atlas.connections import campaign_opt_outs
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
-from atlas.devices.devices import Devices
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
 from atlas.harness.agent import Agent
 from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.harness.openai_transport import OpenAITransport
@@ -569,7 +569,9 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     async def look() -> None:
         nonlocal warmed
         await local_models.ENGINE.keep_ready(
-            chosen, desktop_on_line=bool(devices.on_line()), now=clock().timestamp()
+            chosen,
+            desktop_on_line=bool(devices.on_line() - {ENGINE_DEVICE_ID}),
+            now=clock().timestamp(),
         )
         if not warmed and local_models.on_disk(chosen) is not None:
             warmed = True
@@ -583,7 +585,6 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
                 look,
                 failed="keeping the local speech model ready failed; the next look tries again",
                 stalls_after=LOCAL_MODEL_DOWNLOAD_STALLS,
-                pauses=False,
             ),
         )
     ]
