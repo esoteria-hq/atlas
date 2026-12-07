@@ -91,6 +91,7 @@ def _tune_round(fixture: Round, given: dict[str, Any]) -> dict[str, object]:
                 "open_item": item,
                 "why": f"Their {name} area's check found Fieldline cut its Pro price.",
                 "sources": [],
+                "area": area,
             },
         ),
         when=_is_round,
