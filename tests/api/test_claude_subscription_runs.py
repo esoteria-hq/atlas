@@ -215,3 +215,32 @@ def test_a_picture_read_on_the_plan_with_no_key_tries_no_key_and_says_why(
     assert NEEDS_A_KEY in chat.answers["toolu_read"]
     tried = [r.getMessage() for r in caplog.records if "no model key" in r.getMessage()]
     assert tried == [], "a look nothing here can make tries no key"
+
+
+def test_a_turn_that_works_on_the_plan_lets_work_held_for_the_model_go_on(
+    fake_claude: FakeClaude, no_key: None, rpc: Rpc
+) -> None:
+    # Chosen in config.yaml, the way in without the app, the plan's working turns never told the
+    # held work: it went on one a minute, and the health line still said there was no AI.
+    config.save_line("model", "null")
+    fake_claude.turn(Step(_said("Done on the plan.")))
+    fake_claude.turn(Step(_said("The held one, on the plan.")))
+    rpc.submit(rpc.call("session.create")["session_id"], "Before any model is chosen")
+    [held] = rpc.call("task.list")["tasks"]
+    assert (held["status"], held["wait_reason"]) == ("waiting", "model")
+
+    config.save_line("model", "claude-subscription")
+    rpc.submit(rpc.call("session.create")["session_id"], "On the plan")
+
+    assert _went_on(rpc, held["id"]) == "completed", "held work waits on a plan that works"
+    assert rpc.call("model.health")["problem"] is None
+
+
+def _went_on(rpc: Rpc, task_id: str) -> str:
+    deadline = time.monotonic() + HANG_GUARD
+    while time.monotonic() < deadline:
+        status = rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"]
+        if status not in {"waiting", "ready", "running"}:
+            return status
+        time.sleep(0.02)
+    return "waiting"
