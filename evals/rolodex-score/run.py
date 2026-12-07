@@ -26,7 +26,7 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from evals.engine import recorded_steps
+from evals.engine import recorded_steps, routines_off
 from evals.runner import trial_switches, vault_key, write_report
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
@@ -285,9 +285,7 @@ def profile(
             browser_beside(client) as browser,
         ):
             rpc = Rpc(socket)
-            for routine in rpc.call("routine.list")["routines"]:
-                if routine["enabled"]:
-                    rpc.call("routine.set", {"routine_id": routine["id"], "enabled": False})
+            routines_off(rpc)
             if connect_as:
                 address, name = connect_as
                 connect_google(rpc, browser, google, address, name=name)
