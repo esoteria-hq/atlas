@@ -43,6 +43,7 @@ def needs(outcome: str, **others: str) -> dict[str, Any]:
         "mac-commands": {"result": "skipped", "outputs": {}},
         "native-helpers": {"result": "skipped", "outputs": {}},
         "windows-desktop": {"result": "skipped", "outputs": {}},
+        "mac-desktop": {"result": "skipped", "outputs": {}},
     }
     for job in JOBS:
         results[job] = {"result": others.get(job.replace("-", "_"), outcome), "outputs": {}}

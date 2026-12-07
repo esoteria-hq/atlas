@@ -2,7 +2,6 @@
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Fragment,
   type ReactNode,
   useEffect,
   useEffectEvent,
@@ -90,6 +89,10 @@ function stillOn(want: NonNullable<FocusWanted>): boolean {
   return want.to === "card"
     ? !!active?.closest(`[data-need-row="${key}"]`)
     : !!active?.closest(`[data-need="${key}"]`);
+}
+
+function rowWithFocus(): string | undefined {
+  return document.activeElement?.closest<HTMLElement>("[data-need-row]")?.dataset.needRow;
 }
 
 function focusLost(): boolean {
@@ -241,7 +244,15 @@ export function NeedsList({
     lighted.current = true;
   });
   useEffect(() => lightAtRest(), [restingKey, elsewhere]);
-  useEffect(() => leave, []);
+  // A list taken away also stops its focus wait, so it never takes focus to a row another list
+  // draws.
+  useEffect(
+    () => () => {
+      leave();
+      focusNext.current = null;
+    },
+    [],
+  );
   const openCardId = open?.from === "approval" ? open.part.card.id : null;
   useEffect(() => {
     $openNeed.set(openCardId);
@@ -282,10 +293,18 @@ export function NeedsList({
     const restsOn = items.find((one) => one.key === pickedFromOutside) ?? items[0];
     const card = document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
     const wasAt = card?.getBoundingClientRect().top ?? null;
-    watchFocus({ key: need.key, to: "row", wasAt }, closedBy.current ?? notePress());
+    const press = closedBy.current ?? notePress();
     closedBy.current = null;
-    if (startShut || need.key === restsOn?.key)
-      setShut({ moved: latestMove(), picked: pickedFromOutside });
+    const stays = startShut || need.key === restsOn?.key;
+    const movedTo = document.activeElement !== press.held ? rowWithFocus() : undefined;
+    if (!movedTo) watchFocus({ key: need.key, to: "row", wasAt }, press);
+    else
+      watchFocus({
+        key: movedTo,
+        to: !stays && movedTo === restsOn?.key ? "card" : "row",
+        wasAt: document.activeElement?.getBoundingClientRect().top ?? null,
+      });
+    if (stays) setShut({ moved: latestMove(), picked: pickedFromOutside });
     else {
       setShut(null);
       setMine(null);
@@ -410,22 +429,14 @@ function NeedGroups({
         if (!group.length) return null;
         if (folded && when !== "now") return null;
         const at = open ? group.indexOf(open) : -1;
-        const order: (Need | Need[])[] =
-          at < 0 || !open ? [group] : [group.slice(0, at), open, group.slice(at + 1)];
+        const above = group.slice(0, Math.max(at, 0));
+        const below = group.slice(at + 1);
         return (
           <section key={when} aria-label={WHEN_WORDS[when].label} className="flex flex-col gap-3">
             <GroupHead when={when} count={needCounts(group).all} taste={t1 === "d" ? "a" : t1} />
-            {order.map((piece, i) =>
-              Array.isArray(piece) ? (
-                piece.length ? (
-                  <HomeRows key={i}>{piece.map(rowOf)}</HomeRows>
-                ) : (
-                  <Fragment key={i} />
-                )
-              ) : (
-                opened(piece)
-              ),
-            )}
+            {above.length > 0 && <HomeRows>{above.map(rowOf)}</HomeRows>}
+            {open && at >= 0 && opened(open)}
+            {below.length > 0 && <HomeRows>{below.map(rowOf)}</HomeRows>}
           </section>
         );
       })}

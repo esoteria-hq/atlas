@@ -3,7 +3,7 @@ the readers' lookups of it, `declared_now` by the name a tool has now and `decla
 name too (`atlas.tool_names`)."""
 
 import inspect
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -674,3 +674,18 @@ def tool_configured(name: str) -> bool:
     """Current configuration, checked separately from the pinned catalog and task authority."""
     tool = declaration(name)
     return tool is not None and (tool.check_fn is None or tool.check_fn())
+
+
+def configured_names(names: Iterable[str]) -> frozenset[str]:
+    """The `names` whose tools `tool_configured` holds, each check asked once: a dozen of the
+    Vault's and the browser's tools share one, which opens the database."""
+    answers: dict[CheckFn, bool] = {}
+    configured: set[str] = set()
+    for name in names:
+        if (tool := declaration(name)) is None:
+            continue
+        if (check := tool.check_fn) is not None and check not in answers:
+            answers[check] = check()
+        if check is None or answers[check]:
+            configured.add(name)
+    return frozenset(configured)

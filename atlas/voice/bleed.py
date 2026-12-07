@@ -7,7 +7,6 @@ from itertools import chain
 from pathlib import Path
 from typing import Any
 
-import av
 import numpy as np
 import numpy.typing as npt
 
@@ -49,6 +48,8 @@ def cancel_bleed(source: Path, target: Path) -> float | None:
     recorded when it heard none. Every sample keeps its time. Returns how many seconds late the
     bleed came, or None when there was none. Raises ValueError for a recording that isn't stereo,
     and av's own error for audio it can't read; `target` is then incomplete."""
+    import av
+
     late = _bleed_delay(stereo_samples(source))
     with av.open(str(target), "w", format="flac") as written:
         # av's stubs leave its encoders' packets untyped.
@@ -77,6 +78,8 @@ def cancel_bleed(source: Path, target: Path) -> float | None:
 
 def stereo_samples(source: Path) -> Iterator[Stereo]:
     """`source` as 16 kHz 16-bit stereo, a piece at a time: (samples, 2) arrays."""
+    import av
+
     with av.open(str(source)) as recording:
         heard = recording.streams.audio[0]
         if heard.channels != 2:

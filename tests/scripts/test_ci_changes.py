@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from ci_changes import SUITES, main, suites_for
 from ci_jobs import JOBS, jobs_for
+from selected_tests import SHARDS
 
 EVERY_JOB = dict.fromkeys(JOBS, True)
 EVERY_TEST_JOB = EVERY_JOB | {"formal": False}
@@ -235,7 +236,7 @@ def shards(path: Path) -> list[str]:
     return [shard["tests"] for shard in json.loads(outputs(path)["python-tests-shards"])]
 
 
-EVERY_SHARD = [f"--shard={i}/8" for i in range(1, 9)]
+EVERY_SHARD = [f"--shard={i}/{SHARDS}" for i in range(1, SHARDS + 1)]
 
 
 def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
@@ -256,6 +257,7 @@ def test_a_pull_request_writes_each_jobs_answer_for_its_jobs_to_read(
         "cloud-computer": "false",
         "mac-commands": "false",
         "windows-desktop": "false",
+        "mac-desktop": "false",
         "python-tests-shards": "[]",
     }
 
@@ -333,6 +335,7 @@ def test_a_merge_candidate_runs_the_cloud_computer_suite_only_for_a_change_to_it
         "cloud-computer": True,
         "mac-commands": False,
         "windows-desktop": False,
+        "mac-desktop": False,
     }
     assert suites_for(["infra/cloud-computer/provision.sh"])["cloud-computer"]
     assert suites_for(["scripts/check"])["cloud-computer"]
@@ -344,6 +347,7 @@ def test_a_merge_candidate_runs_the_mac_commands_check_only_for_a_change_to_them
         "cloud-computer": False,
         "mac-commands": True,
         "windows-desktop": True,
+        "mac-desktop": True,
     }
     assert suites_for(["desktop/tests/main/processes.ts"])["mac-commands"]
 
@@ -370,12 +374,35 @@ def test_a_merge_candidate_runs_the_desktops_tests_on_windows_for_a_file_they_re
 
 
 @pytest.mark.parametrize(
+    "path",
+    [
+        "desktop/src/renderer/app/Home.tsx",
+        "atlas/harness/codex_program.py",
+        "tests/api/card_outcome_examples.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/mac-desktop.yml",
+        "scripts/install-unix/main.sh",
+    ],
+)
+def test_a_merge_candidate_runs_the_desktops_tests_on_a_mac_for_a_file_they_read(
+    path: str,
+) -> None:
+    assert suites_for([path])["mac-desktop"]
+
+
+def test_a_pcs_line_endings_run_the_desktops_tests_on_a_pc_alone() -> None:
+    found = suites_for([".gitattributes"])
+    assert (found["windows-desktop"], found["mac-desktop"]) == (True, False)
+
+
+@pytest.mark.parametrize(
     "path", ["atlas/harness/agent.py", "tests/test_config.py", "scripts/check_docs.py"]
 )
 def test_a_merge_candidate_skips_the_desktops_tests_on_windows_for_the_engine_alone(
     path: str,
 ) -> None:
     assert not suites_for([path])["windows-desktop"]
+    assert not suites_for([path])["mac-desktop"]
 
 
 def test_a_change_to_none_runs_no_suite() -> None:

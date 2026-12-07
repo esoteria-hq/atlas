@@ -32,6 +32,18 @@ export const offered = (form: ReturnType<typeof within>) =>
     .getAllByRole("option")
     .map((each) => each.textContent);
 
+/** `key` pasted into its provider's key box, as a user brings a key from the provider's page, not
+ * typed a character at a time (each one draws the whole Settings page again). */
+export async function pasteKey(
+  user: UserEvent,
+  form: ReturnType<typeof within>,
+  provider: string,
+  key: string,
+) {
+  await user.click(form.getByLabelText(`${provider} key`));
+  await user.paste(key);
+}
+
 /** Another model…, then `name` typed in its box. */
 export async function typeModel(user: UserEvent, form: ReturnType<typeof within>, name: string) {
   await user.selectOptions(form.getByRole("combobox", { name: "Model" }), "Another model…");

@@ -67,11 +67,24 @@ beforeEach(() => {
   home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-shell-home-")));
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-  for (const each of shells.splice(0)) each.stopAll();
-  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-});
+afterEach(
+  async () => {
+    vi.useRealTimers();
+    const stopping = shells.splice(0);
+    for (const each of stopping) each.stopAll();
+    // Windows keeps a folder that is a process's working folder until that process has ended,
+    // and a killed PowerShell can take seconds to end on a busy runner: the home folder goes
+    // after it has.
+    await vi.waitFor(
+      () => {
+        for (const each of stopping) expect(each.busy()).toBe(false);
+      },
+      { timeout: PROCESS_SECONDS * 1000, interval: 50 },
+    );
+    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  },
+  PROCESS_SECONDS * 1000 + 10_000,
+);
 
 async function pidWritten(file: string): Promise<number> {
   const until = performance.now() + PROCESS_SECONDS * 1000;

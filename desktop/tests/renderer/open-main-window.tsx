@@ -136,6 +136,15 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
   return { user: userEvent.setup(), engine, computer, openSignIn, compose, say };
 }
 
+/**
+ * A user whose every click and key moves a fake clock on, rather than waiting for its next real
+ * 20 ms step (`shouldAdvanceTime`, several times that on a busy runner). Only for a file that
+ * leaves going back to real timers to dom-setup's clean-up: switched back in the file's own
+ * afterEach, before the clean-up's one fake frame, jsdom's frame timer stays on the fake clock and
+ * the real-timer tests after it in the window get no animation frame.
+ */
+export const userOnTheClock = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
 function served({ sources = {}, served }: MainWindowOptions): Served {
   return {
     ...(sources.routines ? { routines: "empty" } : {}),

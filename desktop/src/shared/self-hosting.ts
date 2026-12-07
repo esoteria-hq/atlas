@@ -32,12 +32,13 @@ export function cantRunHere(reason: string | undefined): CantRunHere | undefined
 }
 
 /** How far setting Atlas up here got: not started; running, at the installer's last step (its
- * `--machine` step id, null before the first); done, with why Atlas can't browse when its own
- * Chrome didn't start; or failed with the installer's exit code (null when it didn't start or was
- * stopped), and on an exit 4 why Atlas can't run here when the installer said. */
+ * `--machine` step id, null before the first) and the MB that step has downloaded so far once its
+ * `progress` lines say; done, with why Atlas can't browse when its own Chrome didn't start; or
+ * failed with the installer's exit code (null when it didn't start or was stopped), and on an
+ * exit 4 why Atlas can't run here when the installer said. */
 export type SetUp =
   | { readonly phase: "idle" }
-  | { readonly phase: "running"; readonly step: string | null }
+  | { readonly phase: "running"; readonly step: string | null; readonly downloaded?: number }
   | { readonly phase: "done"; readonly browser?: NoBrowser }
   | { readonly phase: "failed"; readonly code: number | null; readonly reason?: CantRunHere };
 

@@ -54,6 +54,7 @@ jobs:
       cloud-computer: ${{ steps.pick.outputs.cloud-computer }}
       mac-commands: ${{ steps.pick.outputs.mac-commands }}
       windows-desktop: ${{ steps.pick.outputs.windows-desktop }}
+      mac-desktop: ${{ steps.pick.outputs.mac-desktop }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
@@ -161,7 +162,7 @@ jobs:
     timeout-minutes: 25
     env:
       PYTEST_ADDOPTS: "-o faulthandler_timeout=300"
-    # The shards `changes` planned (scripts/selected_tests.py `plan`): every file in eight, or on
+    # The shards `changes` planned (scripts/selected_tests.py `plan`): every file in 32, or on
     # a pull request the files its change reaches, in as few as fit half a full shard's time each.
     strategy:
       fail-fast: false
@@ -180,6 +181,30 @@ jobs:
       timing-6: ${{ strategy.job-index == 5 && steps.timing_after.outputs.record || '' }}
       timing-7: ${{ strategy.job-index == 6 && steps.timing_after.outputs.record || '' }}
       timing-8: ${{ strategy.job-index == 7 && steps.timing_after.outputs.record || '' }}
+      timing-9: ${{ strategy.job-index == 8 && steps.timing_after.outputs.record || '' }}
+      timing-10: ${{ strategy.job-index == 9 && steps.timing_after.outputs.record || '' }}
+      timing-11: ${{ strategy.job-index == 10 && steps.timing_after.outputs.record || '' }}
+      timing-12: ${{ strategy.job-index == 11 && steps.timing_after.outputs.record || '' }}
+      timing-13: ${{ strategy.job-index == 12 && steps.timing_after.outputs.record || '' }}
+      timing-14: ${{ strategy.job-index == 13 && steps.timing_after.outputs.record || '' }}
+      timing-15: ${{ strategy.job-index == 14 && steps.timing_after.outputs.record || '' }}
+      timing-16: ${{ strategy.job-index == 15 && steps.timing_after.outputs.record || '' }}
+      timing-17: ${{ strategy.job-index == 16 && steps.timing_after.outputs.record || '' }}
+      timing-18: ${{ strategy.job-index == 17 && steps.timing_after.outputs.record || '' }}
+      timing-19: ${{ strategy.job-index == 18 && steps.timing_after.outputs.record || '' }}
+      timing-20: ${{ strategy.job-index == 19 && steps.timing_after.outputs.record || '' }}
+      timing-21: ${{ strategy.job-index == 20 && steps.timing_after.outputs.record || '' }}
+      timing-22: ${{ strategy.job-index == 21 && steps.timing_after.outputs.record || '' }}
+      timing-23: ${{ strategy.job-index == 22 && steps.timing_after.outputs.record || '' }}
+      timing-24: ${{ strategy.job-index == 23 && steps.timing_after.outputs.record || '' }}
+      timing-25: ${{ strategy.job-index == 24 && steps.timing_after.outputs.record || '' }}
+      timing-26: ${{ strategy.job-index == 25 && steps.timing_after.outputs.record || '' }}
+      timing-27: ${{ strategy.job-index == 26 && steps.timing_after.outputs.record || '' }}
+      timing-28: ${{ strategy.job-index == 27 && steps.timing_after.outputs.record || '' }}
+      timing-29: ${{ strategy.job-index == 28 && steps.timing_after.outputs.record || '' }}
+      timing-30: ${{ strategy.job-index == 29 && steps.timing_after.outputs.record || '' }}
+      timing-31: ${{ strategy.job-index == 30 && steps.timing_after.outputs.record || '' }}
+      timing-32: ${{ strategy.job-index == 31 && steps.timing_after.outputs.record || '' }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
@@ -197,17 +222,25 @@ jobs:
           path: ~/apt-archives
           key: apt-ubuntu-2404-${{ runner.arch }}-libreoffice-poppler-fonts-${{ github.run_id }}
           restore-keys: apt-ubuntu-2404-${{ runner.arch }}-libreoffice-poppler-fonts-
+      # The install runs beside the setup below and the shard waits for it just before its tests:
+      # unpacking LibreOffice took 25 to 45 s, as long as the rest of the setup together.
       - if: ${{ !matrix.runs-on }}
         name: install document rendering dependencies
         run: |
           mkdir -p ~/apt-archives/partial ~/apt-archives/lists/partial
+          # The man page index, fsync after each file and needrestart's scan of every process.
+          sudo rm -f /var/lib/man-db/auto-update /etc/apt/apt.conf.d/99needrestart
+          echo force-unsafe-io | sudo tee /etc/dpkg/dpkg.cfg.d/ci-unsafe-io > /dev/null
           kept=(-o Dir::Cache::Archives="$HOME/apt-archives" -o Dir::State::Lists="$HOME/apt-archives/lists" -o Acquire::GzipIndexes=true -o APT::Keep-Downloaded-Packages=true)
           packages=(libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils fonts-dejavu fonts-liberation ffmpeg)
-          if ! sudo apt-get install -y --no-download "${kept[@]}" "${packages[@]}"; then
-            sudo apt-get update "${kept[@]}"
-            sudo apt-get install -y "${kept[@]}" "${packages[@]}"
-          fi
-          sudo chown -R "$USER" ~/apt-archives
+          install() {
+            if ! sudo apt-get install -y --no-download --no-install-recommends "${kept[@]}" "${packages[@]}"; then
+              sudo apt-get update "${kept[@]}" || return
+              sudo apt-get install -y --no-install-recommends "${kept[@]}" "${packages[@]}" || return
+            fi
+            sudo chown -R "$USER" ~/apt-archives
+          }
+          (set +e; install > "$RUNNER_TEMP/apt.log" 2>&1; echo $? > "$RUNNER_TEMP/apt.status") &
       # The Canvas compiler the engine runs is Node with the desktop's pinned TypeScript and its
       # kit's sources (docs/adr/2026-10-31-canvases-compile-on-the-server.md).
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -232,13 +265,19 @@ jobs:
           restore-keys: skill-admissions-
       - if: ${{ matrix.runs-on }}
         run: mkdir -p ~/.cache/skill-admissions .pytest_cache/d && ln -sfn ~/.cache/skill-admissions .pytest_cache/d/skill-admissions
+      - if: ${{ !matrix.runs-on }}
+        name: wait for the document rendering dependencies
+        run: |
+          until [ -f "$RUNNER_TEMP/apt.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/apt.log"
+          exit "$(cat "$RUNNER_TEMP/apt.status")"
       # The times `changes` dealt the shards by, so this shard's parts are dealt by them too.
       - run: python3 scripts/shard_times.py use
         env:
           SHARD_TIMES: ${{ needs.changes.outputs.shard-times }}
       # Each shard records its files' times and keeps them; on a merge-queue run, main keeps the
       # shards' times for the next runs to deal by (test-times.yml, scripts/durations_from_ci.py).
-      # `--shard=i/8`, or a selected shard's test files.
+      # `--shard=i/32`, or a selected shard's test files.
       - *timing-before
       - run: scripts/check python-tests --record-durations $TESTS
         id: timing_test
@@ -476,12 +515,21 @@ jobs:
     permissions:
       contents: read
 
+  # The desktop's tests on a Mac, about 7.5 minutes beside the Linux jobs, so the desktop release,
+  # which runs no tests, builds a commit the Mac suite passed on.
+  mac-desktop:
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.mac-desktop == 'true' }}
+    uses: ./.github/workflows/mac-desktop.yml
+    permissions:
+      contents: read
+
   # One check that stands for this workflow: it passes only when every job above passed, or was
   # skipped on PR feedback by the selector. The standalone workflows check affected PRs. A
   # merge candidate requires each suite's result for its own commit.
   check:
     if: ${{ always() && !github.event.pull_request.draft }}
-    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands, native-helpers, windows-desktop]
+    needs: [changes, python-static, python-tests, desktop, real-app, formal, cloud-computer, mac-commands, native-helpers, windows-desktop, mac-desktop]
     # Report the finished checks without waiting behind another run's tests.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -501,7 +549,8 @@ jobs:
               (.value.result == "skipped" and
                 ($runs[.key] == "false" or ($event == "pull_request" and
                   (.key == "cloud-computer" or .key == "mac-commands" or
-                    .key == "native-helpers" or .key == "windows-desktop")))))' > /dev/null
+                    .key == "native-helpers" or .key == "windows-desktop" or
+                    .key == "mac-desktop")))))' > /dev/null
       - id: gate_files
         if: ${{ !cancelled() }}
         uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
@@ -561,6 +610,7 @@ jobs:
             passed_outputs("cloud-computer") as $cloud | passed_outputs("mac-commands") as $mac |
             passed_outputs("native-helpers") as $native |
             passed_outputs("windows-desktop") as $windows_desktop |
+            passed_outputs("mac-desktop") as $mac_desktop |
             {
               "cloud-computer / service (1/3)": $cloud["service-1"],
               "cloud-computer / service (2/3)": $cloud["service-2"],
@@ -570,7 +620,8 @@ jobs:
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
               "native-helpers / windows": $native.windows,
-              "windows-desktop / tests": $windows_desktop.tests
+              "windows-desktop / tests": $windows_desktop.tests,
+              "mac-desktop / tests": $mac_desktop.tests
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |
               select(.value != $sha) |
               "ci: \(.key) has no passing test result for \($sha)"] | join("\n")' <<< "$RESULTS")

@@ -131,7 +131,10 @@ def test_a_first_install_says_each_step_and_ends_done_at_the_engines_address(pc:
     assert client["server_url"] == f"http://127.0.0.1:{pc.engine_port}"
     assert len(pc.vault_keys()) == 1
     assert (pc.install_dir / "code" / "VERSION").read_text() == "first\n"
-    assert "uv sync --locked --no-dev --extra claude UV_PYTHON_INSTALL_REGISTRY=0" in pc.log()
+    assert (
+        "uv sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk"
+        " UV_PYTHON_INSTALL_REGISTRY=0" in pc.log()
+    )
     assert ARM_NOTE not in installed.stdout
     setup = f"atlas setup --address http://127.0.0.1:{pc.engine_port} ATLAS_HOME={pc.atlas_home}"
     assert f"{setup} PYTHONUTF8=1" in pc.log()

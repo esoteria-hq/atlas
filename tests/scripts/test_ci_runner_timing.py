@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 import yaml
 from ci_budgets import main
+from selected_tests import SHARDS
 
 SECOND = 10**9
 SHA = "23cfb2344dd9c213e2e4da58df4d70a5dd7814bc"
@@ -278,7 +279,7 @@ def test_the_workflows_record_each_owned_check_before_and_after_the_test_step() 
             for name, value in owner["outputs"].items()
             if name.startswith("timing")
         )
-    assert len(ci["python-tests"]["outputs"]) == 8
+    assert len(ci["python-tests"]["outputs"]) == SHARDS
     assert len(ci["desktop"]["outputs"]) == len(ci["desktop"]["strategy"]["matrix"]["include"]) == 6
     for index in (1, 2, 3):
         assert (
