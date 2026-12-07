@@ -19,6 +19,7 @@ from atlas.harness import run_record
 from atlas.store import allowances, computer_costs, paid_calls, run_marks, runs, tasks, traces
 from atlas.store.db import connect
 from atlas.store.usage import Usage
+from tests.store.run_traces import call_of
 from tests.store.test_notifications import card_work
 
 RESTARTED = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
@@ -58,11 +59,7 @@ def test_a_run_the_engine_was_killed_during_is_not_shown_running_after_it_starts
     with closing(connect()) as database:
         task = card_work(database)
         running = _running(database, task, now=10)
-        token = runs.current.set(running)
-        try:
-            traces.begin(database, {"model": "gpt-6-luna", "input": []}, model="gpt-6-luna", now=12)
-        finally:
-            runs.current.reset(token)
+        call_of(running, runs_own=False, now=12)
         finished = _running(database, task, now=5)
         runs.end(database, finished.id, ending="answered", detail=None, usage=Usage(), now=6)
 
@@ -141,10 +138,8 @@ def _spent_then(database: sqlite3.Connection, task: tasks.Task, *, now: float) -
     running = _running(database, task, now=now)
     token = runs.current.set(running)
     try:
-        body: dict[str, object] = {"model": "gpt-6-luna", "input": []}
-        begun = traces.begin(database, body, model="gpt-6-luna", now=now + 1, runs_own=True)
         traces.ended(
-            begun,
+            call_of(running, runs_own=True, now=now + 1),
             status="failed",
             output=traces.Output(),
             usage=SPENT,
@@ -255,12 +250,7 @@ def test_a_run_the_engine_was_killed_during_mid_call_is_not_marked_corrected() -
     with closing(connect()) as database:
         task = card_work(database)
         running = _running(database, task, now=10)
-        token = runs.current.set(running)
-        try:
-            body: dict[str, object] = {"model": "gpt-6-luna", "input": []}
-            traces.begin(database, body, model="gpt-6-luna", now=12, runs_own=True)
-        finally:
-            runs.current.reset(token)
+        call_of(running, runs_own=True, now=12)
 
         _engine_starts_again()
 
