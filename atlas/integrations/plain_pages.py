@@ -171,7 +171,7 @@ async def _allowed(http: httpx.AsyncClient, url: str) -> bool:
     allows everything; one that can't be read (5xx, no answer) allows nothing, as RFC 9309 says."""
     parts = urlsplit(url)
     site = f"{parts.scheme}://{parts.netloc}"
-    now = time.monotonic()
+    now = time.monotonic()  # real clock: a cache's freshness
     kept = _robots.get(site)
     if kept is None or now - kept[0] > _ROBOTS_FOR:
         try:

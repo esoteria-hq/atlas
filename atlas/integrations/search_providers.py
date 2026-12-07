@@ -142,7 +142,7 @@ async def read(provider: WebProvider, key: str, urls: list[str], *, now: datetim
 async def check(provider: WebProvider, key: str, *, now: datetime) -> Checked:
     """The Test of a key: one free or cheapest request the provider documents (its usage where it
     has one, else a one-result search), timed."""
-    start = time.perf_counter()
+    start = time.perf_counter()  # real clock: a measured duration
     try:
         match provider.id:
             case "free":
@@ -154,7 +154,7 @@ async def check(provider: WebProvider, key: str, *, now: datetime) -> Checked:
             case "perplexity" | "exa" | "brave":
                 await search(provider, key, "Atlas", limit=1, time_range=None, now=now)
     except WebError as error:
-        took = time.perf_counter() - start
+        took = time.perf_counter() - start  # real clock: a measured duration
         if error.status in (401, 403):
             words = f"{provider.name} refused this key. Copy it again from {provider.key_page}."
         elif error.status in (402, 432, 433):
@@ -162,7 +162,7 @@ async def check(provider: WebProvider, key: str, *, now: datetime) -> Checked:
         else:
             words = f"{provider.name} couldn't be checked: {error}"
         return Checked(False, words, round(took, 2))
-    took = round(time.perf_counter() - start, 2)
+    took = round(time.perf_counter() - start, 2)  # real clock: a measured duration
     return Checked(True, f"{provider.name} answered in {took:.1f} s.", took)
 
 
