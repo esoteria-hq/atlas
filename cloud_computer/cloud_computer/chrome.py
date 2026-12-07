@@ -58,8 +58,6 @@ _FLAGS = (
     # HTTPS-first fails through the browsing proxy; Chrome keeps only the last --disable-features.
     "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
 )
-# Chrome stops drawing a minimised or covered window's pages and slows their timers, which would
-# stall Atlas's steps in a window the user watches.
 _KEEPS_RENDERING = (
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
@@ -404,6 +402,31 @@ class Chrome:
             await asyncio.sleep(0.05)
         process.kill()
         raise ChromeError(f"Chrome didn't start listening within {_START_SECONDS:.0f} seconds.")
+
+
+async def close_left_over(profile: Path) -> None:
+    """A Chrome an earlier service left running on `profile` quits, and has once this returns."""
+    lines = await asyncio.to_thread(_lines_of, profile / "DevToolsActivePort")
+    if len(lines) < 2:
+        return
+    try:
+        async with websockets.connect(
+            f"ws://127.0.0.1:{lines[0]}{lines[1]}", open_timeout=2
+        ) as left:
+            await left.send(json.dumps({"id": 1, "method": "Browser.close"}))
+            with contextlib.suppress(websockets.ConnectionClosed, TimeoutError):
+                await asyncio.wait_for(left.wait_closed(), _START_SECONDS)
+    except (OSError, TimeoutError, websockets.InvalidHandshake, websockets.InvalidURI):
+        return
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _START_SECONDS
+    while loop.time() < deadline:
+        try:
+            _, writer = await asyncio.open_connection("127.0.0.1", int(lines[0]))
+        except OSError:
+            return
+        writer.close()
+        await asyncio.sleep(0.1)
 
 
 def _lines_of(path: Path) -> list[str]:

@@ -65,6 +65,13 @@ class ControlState(Contract):
     epoch: int
 
 
+class ScreenControl(ControlState):
+    """Who holds the task's mouse and keyboard, and on the user's own computer whether its Chrome
+    is shown in a window now: false once the user closed it."""
+
+    shown: bool = False
+
+
 class SessionRequest(Contract):
     """Who is asking: the engine's session and what started its run."""
 

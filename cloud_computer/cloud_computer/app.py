@@ -15,7 +15,7 @@ from cloud_computer.activity import Activity
 from cloud_computer.answer_hiding import hide_held_fills
 from cloud_computer.browser import BrowserRefusal, NotAllowed
 from cloud_computer.browser_downloads import recover_downloads
-from cloud_computer.browser_errors import BrowserSurface
+from cloud_computer.browser_errors import TOOK_OVER, BrowserSurface
 from cloud_computer.browser_proxy import BrowserProxy
 from cloud_computer.browser_routes import add_browser_routes
 from cloud_computer.browsers import Browsers
@@ -56,7 +56,13 @@ from cloud_computer.feed_network import FeedNetwork
 from cloud_computer.feed_routes import add_feed_routes
 from cloud_computer.file_holds import FileHolds
 from cloud_computer.files import FileRefusal, NameTaken
-from cloud_computer.guard import BUSY, add_guard, refusal_of, refusal_while_the_user_holds
+from cloud_computer.guard import (
+    BUSY,
+    add_guard,
+    refusal_of,
+    refusal_while_the_user_holds,
+    took_over_while_acting,
+)
 from cloud_computer.idle_closing import ON_THIS_COMPUTER, IdleClosing
 from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
 from cloud_computer.linkedin import LinkedInPace
@@ -248,7 +254,7 @@ async def _lifespan(
     service: _Service, data_dir: Path, coding: CodingAgents
 ) -> AsyncGenerator[None]:
     if service.this_computer:
-        hand_back_what_no_window_shows(service)
+        await hand_back_what_no_window_shows(service)
     await asyncio.to_thread(drop_all_caches, data_dir)
     await asyncio.to_thread(recover_downloads, data_dir)
     await asyncio.to_thread(service.workspaces.empty_trash)
@@ -334,6 +340,8 @@ def _error_handlers(app: FastAPI, service: _Service) -> None:
         refusal = (
             BrowserSurfaceRefusal(error=str(error))
             if isinstance(error, BrowserSurface)
+            else Refusal(error=took_over_while_acting(service))
+            if str(error) == TOOK_OVER
             else refusal_of(error)
         )
         return JSONResponse(refusal.model_dump(), status_code=error.status)

@@ -17,6 +17,7 @@ from cloud_computer.contracts import (
     ControlState,
     HandBack,
     Refusal,
+    ScreenControl,
     ScreenTicket,
     ScreenTicketRequest,
     TaskSelection,
@@ -107,9 +108,13 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
     """Who holds each task's mouse and keyboard, and the Take over and Hand back that move it."""
 
     @app.get("/screen/control")
-    def screen_control(task_id: str | None = None) -> ControlState:
+    def screen_control(task_id: str | None = None) -> ScreenControl:
         control = service.browsers.control(task_id)
-        return ControlState(holder=control.holder, epoch=control.epoch)
+        return ScreenControl(
+            holder=control.holder,
+            epoch=control.epoch,
+            shown=service.browsers.window_open(task_id),
+        )
 
     one_move_at_a_time: defaultdict[str | None, asyncio.Lock] = defaultdict(asyncio.Lock)
 
@@ -123,6 +128,9 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
             return JSONResponse(refusal.model_dump(), status_code=409)
         async with one_move_at_a_time[task_id]:
             service.this_computer.check_screen()
+            if service.browsers.keeps_what_atlas_typed(task_id):
+                refusal = Refusal(error=KEEPS_WHAT_ATLAS_TYPED)
+                return JSONResponse(refusal.model_dump(), status_code=409)
             await service.browsers.show(task_id)
             control = service.browsers.control(task_id)
             return JSONResponse(
@@ -223,7 +231,8 @@ def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> b
     return service.this_computer is not None and service.browsers.window_closed(task_id)
 
 
-def hand_back_what_no_window_shows(service: ScreenService) -> None:
+async def hand_back_what_no_window_shows(service: ScreenService) -> None:
+    await service.browsers.close_left_over()
     for task_id in service.browsers.held_by_the_user_on_disk():
         control = service.browsers.control(task_id)
         control.hand_back_if_unchanged(control.epoch)
@@ -231,6 +240,11 @@ def hand_back_what_no_window_shows(service: ScreenService) -> None:
 
 
 SHOWN_ON_THE_SCREEN = "This cloud computer is shown on the Screen in the app."
+KEEPS_WHAT_ATLAS_TYPED = (
+    "Atlas's browser can't be shown yet: its page holds something Atlas filled in that's waiting "
+    "for you, and opening the window reloads the page. Answer Atlas's card first, or press Take "
+    "over to do it yourself."
+)
 UNCHECKED_ON_HAND_BACK = (
     "Atlas couldn't check the page before taking the browser back. You still have control; "
     "let the page finish loading, then hand it back again."

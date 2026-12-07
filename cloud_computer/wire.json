@@ -7177,6 +7177,35 @@
       "title": "RunRequest",
       "type": "object"
     },
+    "ScreenControl": {
+      "additionalProperties": false,
+      "description": "Who holds the task's mouse and keyboard, and on the user's own computer whether its Chrome\nis shown in a window now: false once the user closed it.",
+      "properties": {
+        "epoch": {
+          "title": "Epoch",
+          "type": "integer"
+        },
+        "holder": {
+          "enum": [
+            "atlas",
+            "rep"
+          ],
+          "title": "Holder",
+          "type": "string"
+        },
+        "shown": {
+          "default": false,
+          "title": "Shown",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "holder",
+        "epoch"
+      ],
+      "title": "ScreenControl",
+      "type": "object"
+    },
     "ScreenTicket": {
       "additionalProperties": false,
       "description": "Opens the Screen's socket once, for a short while.",
@@ -10961,7 +10990,7 @@
     },
     "/screen/control": {
       "answers": [
-        "#/$defs/ControlState"
+        "#/$defs/ScreenControl"
       ],
       "method": "GET",
       "properties": {

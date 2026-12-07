@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from cloud_computer import keys
 from cloud_computer.activity import SleepHeld
 from cloud_computer.browser import BrowserRefusal
-from cloud_computer.browser_errors import FilledFields
+from cloud_computer.browser_errors import TOOK_OVER, FilledFields
 from cloud_computer.contracts import (
     Asker,
     Busy,
@@ -41,13 +41,23 @@ REP_HAS_CONTROL = (
 )
 USER_HAS_ATLAS_BROWSER = (
     "The user has taken over Atlas's browser, which is open in its own window on their computer, "
-    "so Atlas can't use it now. Tell them to press Hand back in Atlas's browser pane in this "
-    "chat when they're done there, and wait for that before using the browser again."
+    "so Atlas can't use it now. Tell them to press Hand back in Atlas's browser pane when "
+    "they're done there, and wait for that before using the browser again."
+)
+
+USER_TOOK_ATLAS_BROWSER = (
+    "The user took over Atlas's browser while Atlas was acting, so Atlas dropped what it was "
+    "doing. Tell them to press Hand back in Atlas's browser pane when they're done there, and "
+    "read the page again once they have."
 )
 
 
 def refusal_while_the_user_holds(service: Service) -> str:
     return USER_HAS_ATLAS_BROWSER if service.this_computer else REP_HAS_CONTROL
+
+
+def took_over_while_acting(service: Service) -> str:
+    return USER_TOOK_ATLAS_BROWSER if service.this_computer else TOOK_OVER
 
 
 type Next = Callable[[Request], Awaitable[Response]]
@@ -229,14 +239,7 @@ async def _controlled(
                     status_code=503,
                 )
             if service.control.epoch != epoch:
-                return JSONResponse(
-                    {
-                        "error": "The rep took over while Atlas was acting, "  # allow-word: rep
-                        "so Atlas dropped what it was doing: "
-                        "read the page again once they hand it back."
-                    },
-                    status_code=409,
-                )
+                return JSONResponse({"error": took_over_while_acting(service)}, status_code=409)
             return response
     except ControlHeld:
         if approved_send:
