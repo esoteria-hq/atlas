@@ -43,7 +43,7 @@ const view = (times: unknown): CapsuleView => ({
   line: null,
 });
 
-describe("the time card's data (P48)", () => {
+describe("the time card's data", () => {
   it("keeps up to four well-formed options and drops a malformed set whole", () => {
     expect(timeOptionsOf({ time_options: options })).toHaveLength(3);
     expect(timeOptionsOf({ time_options: [{ label: "x" }] })).toBeNull();
@@ -51,7 +51,7 @@ describe("the time card's data (P48)", () => {
   });
 });
 
-describe("the time card (P48)", () => {
+describe("the time card", () => {
   it("draws the rows best first, each dot saying its state in words too", () => {
     openCapsule().view(view(options));
     const rows = document.querySelectorAll(".time-card-row");
@@ -82,7 +82,7 @@ describe("the time card (P48)", () => {
   });
 });
 
-describe("the time card's foot is one row (REVIEW-FINAL section 6)", () => {
+describe("the time card's foot is one row", () => {
   it("puts the close key on the invitation's row before a time is chosen", () => {
     openCapsule().view(view(options));
     const close = screen.getByRole("button", { name: "Close" });

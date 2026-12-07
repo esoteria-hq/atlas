@@ -288,18 +288,16 @@ describe("Connectors → signing in", () => {
     );
   });
 
-  it("a sign-in Atlas couldn't start says why", async () => {
+  it("a sign-in Atlas couldn't start says why in its drawer", async () => {
     const engine = new FakeEngine();
     const { user } = await openConnectors(engine);
     await user.click(await within(addMore()).findByRole("button", { name: "Connect Google" }));
-    engine.providers = [];
+    engine.startRefusal = "Google's sign-in page is on an address Atlas won't open.";
 
     await user.click(screen.getByRole("button", { name: "Connect Google" }));
 
-    await waitFor(() =>
-      expect(statuses()).toContain(
-        "Atlas couldn't start connecting. Google isn't set up on this Atlas server yet.",
-      ),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Atlas couldn't start connecting. Google's sign-in page is on an address Atlas won't open.",
     );
   });
 });

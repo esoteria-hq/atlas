@@ -4,7 +4,6 @@ Admin sees what a fix would have done. No tool runs, and the copy is deleted aft
 are live, on the key given.
 """
 
-import os
 import shutil
 import sqlite3
 from collections.abc import Callable
@@ -15,7 +14,7 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from atlas import config
+from atlas import config, paths
 from atlas.harness import rerun_state, task_authority
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete, ToolComplete, ToolStart
@@ -86,24 +85,19 @@ async def whole(
     own = [call for call in traces.calls(source, run_id) if call.kind == "run"]
     result = WholeRerun(own[-1].output.text if own else "")
     _copy(source, home, start.memory, run.session_id, start.state)
-    before = os.environ.get("ATLAS_HOME")
-    os.environ["ATLAS_HOME"] = str(home)
     try:
-        await _again(
-            run,
-            start.message_id,
-            str(asked["content"]),
-            client,
-            _answers(recorded, result),
-            result,
-            start.state,
-            authority,
-        )
+        with paths.profile_at(home):
+            await _again(
+                run,
+                start.message_id,
+                str(asked["content"]),
+                client,
+                _answers(recorded, result),
+                result,
+                start.state,
+                authority,
+            )
     finally:
-        if before is None:
-            os.environ.pop("ATLAS_HOME", None)
-        else:
-            os.environ["ATLAS_HOME"] = before
         shutil.rmtree(home, ignore_errors=True)
     return result
 

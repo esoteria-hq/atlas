@@ -12,7 +12,7 @@ from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, conversation
 from tests.fakes.fake_tavily import KEY, FakeTavily
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def completed(rpc: Rpc, task_id: str) -> Json:
@@ -209,16 +209,11 @@ def test_a_run_reads_each_earlier_failure_with_its_reason_and_when_it_ran(
         clock.now += timedelta(hours=1)
     fake_tavily.page(url, "Acme raised a Series B.")
     fake_openai.reply("Acme raised a Series B.")
-    deadline = time.monotonic() + HANG_GUARD
-    while not rpc.call("routine.list")["routines"][0]["stuck"]:
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    until(lambda: rpc.call("routine.list")["routines"][0]["stuck"])
 
     assert rpc.call("routine.fix", {"routine_id": routine["id"]})["accepted"] is True
 
-    while len(rpc.call("routine.list")["routines"][0]["runs"]) < 4:
-        assert time.monotonic() < deadline + 10
-        time.sleep(0.05)
+    until(lambda: len(rpc.call("routine.list")["routines"][0]["runs"]) >= 4)
     newest = max(rpc.call("routine.list")["routines"][0]["runs"], key=lambda r: r["created_at"])
     completed(rpc, newest["id"])
     unfinished = earlier_runs(fake_openai.requests[-1])["unfinished"]

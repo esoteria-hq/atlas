@@ -17,9 +17,9 @@ from cloud_computer.contracts_base import EARLIER, HOME_FOLDERS, task_digest
 
 BEFORE_TASKS = f"{EARLIER}/before-tasks"
 SKILL_ROOTS = ("skills", ".atlas/skills", ".agents/skills")
-_SKILL_FILES = 256
-_SKILL_FILE_BYTES = 512 * 1024
-_SKILL_BYTES = 8 * 1024 * 1024
+SKILL_FILES = 256
+SKILL_FILE_BYTES = 512 * 1024
+SKILL_BYTES = 8 * 1024 * 1024
 _MOST_SKILLS = 256
 
 _LEFT_TRIES = 3
@@ -275,7 +275,7 @@ def _package(package: Path) -> dict[str, str] | None:
             continue
         size = path.stat().st_size
         total += size
-        if len(files) >= _SKILL_FILES or size > _SKILL_FILE_BYTES or total > _SKILL_BYTES:
+        if len(files) >= SKILL_FILES or size > SKILL_FILE_BYTES or total > SKILL_BYTES:
             return None
         files[path.relative_to(package).as_posix()] = base64.b64encode(path.read_bytes()).decode()
     return files

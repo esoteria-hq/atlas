@@ -7,7 +7,7 @@ import { REVEAL_MOST_MS, revealMs } from "../../src/shared/capsule-pace";
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
 
-describe("the answer lands in 600 ms (P25)", () => {
+describe("the answer lands in 600 ms", () => {
   it("pays short answers out a word at a time, and a long one whole by 600 ms", () => {
     expect(REVEAL_MOST_MS).toBe(600);
     expect(revealMs(words(5))).toBe(225);
@@ -17,7 +17,7 @@ describe("the answer lands in 600 ms (P25)", () => {
   });
 });
 
-describe("no invented progress (P25)", () => {
+describe("no invented progress", () => {
   it("a working view from main/compose prints only its allowed lines", () => {
     const dir = join(__dirname, "../../src/main/compose");
     const text = ["controller.ts", "controller-base.ts", "press-phase.ts"]

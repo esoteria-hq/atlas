@@ -79,7 +79,7 @@ describe("a shelf", () => {
     expect(tracksOf("none")).toBe(0);
   });
 
-  it("folds to its label and count from the label, kept per area (A-R64)", async () => {
+  it("folds to its label and count from the label, kept per area", async () => {
     const user = userEvent.setup();
     const inArea = (area: string) => <BoardAreaContext value={area}>{shelf(3)}</BoardAreaContext>;
     const { redraw, client } = draw(inArea("sales"));

@@ -1,6 +1,6 @@
 // Every call in the renderer that sets a scroll, named with when it runs.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../src/renderer");
@@ -24,7 +24,10 @@ const SETS_SCROLL =
 
 function calls(): string[] {
   return sources(ROOT)
-    .map((path) => ({ name: relative(ROOT, path), text: readFileSync(path, "utf8") }))
+    .map((path) => ({
+      name: relative(ROOT, path).split(sep).join("/"),
+      text: readFileSync(path, "utf8"),
+    }))
     .filter(({ name }) => name !== RULE_MODULE)
     .flatMap(({ name, text }) =>
       code(text)
@@ -141,7 +144,6 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     "if (frame && page && !wholeInView(frame)) bringIntoView(page, { smooth: true });",
     WITHIN,
   ],
-  ["app/work/WorkPage.tsx", "if (gallery) bringIntoView(gallery, { smooth: true });", WITHIN],
   ["components/card-details.tsx", "bringOpenedIntoView(() =>", WITHIN],
   ["components/fade-scroll.tsx", "box.scrollTop = end - to < FADE_LENGTH ? end : to;", OTHER_PANE],
   ["components/fade-scroll.tsx", "box.scrollTop = to < FADE_LENGTH ? 0 : to;", OTHER_PANE],
@@ -159,7 +161,7 @@ it("every call that sets a scroll is named, with when it runs", () => {
   expect(calls()).toEqual(NAMED.map(([file, line]) => `${file}: ${line}`).sort());
 });
 
-it("the calls a page makes as it arrives are the ones R3 keeps, unchanged", () => {
+it("the calls a page makes as it arrives are the ones that stand, unchanged", () => {
   expect(
     NAMED.filter(([, , kind]) => kind === ARRIVAL)
       .map(([file]) => file)

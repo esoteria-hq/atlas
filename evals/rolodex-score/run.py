@@ -27,7 +27,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from evals.engine import recorded_steps, routines_off
-from evals.runner import trial_switches, write_report
+from evals.runner import trial_switches, vault_key, write_report
 from tests.api.google_accounts import connect_google
 from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Rpc
@@ -197,7 +197,7 @@ def chats_written(home: Path, user: Json, model: str, now: datetime) -> None:
     from atlas.store import sessions
     from atlas.store.db import connect
 
-    with _home(home), closing(connect()) as database:
+    with in_profile(home), closing(connect()) as database:
         for chat in user.get("chats", ()):
             session = chat_session(user, chat["id"])
             began = (now - timedelta(days=chat["days_ago"])).timestamp()
@@ -221,16 +221,37 @@ def google_of(user: Json, now: datetime) -> FakeGoogle:
 
 
 @contextmanager
-def _home(home: Path) -> Generator[None]:
-    previous = os.environ.get("ATLAS_HOME")
+def in_profile(home: Path) -> Generator[None]:
+    """The engine's environment for the profile at `home` for the block: its ATLAS_HOME, and the
+    Vault key its sign-ins are sealed with."""
+    previous = {name: os.environ.get(name) for name in ("ATLAS_HOME", "ATLAS_VAULT_KEY")}
     os.environ["ATLAS_HOME"] = str(home)
+    os.environ["ATLAS_VAULT_KEY"] = _vault_key(home)
     try:
         yield
     finally:
-        if previous is None:
-            os.environ.pop("ATLAS_HOME", None)
-        else:
-            os.environ["ATLAS_HOME"] = previous
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+def _vault_key(home: Path) -> str:
+    """The profile's Vault key, kept in its keys.env as the installer keeps it, so a kept profile's
+    sign-ins open again on a later run (`--filled`)."""
+    from atlas import paths
+
+    kept = paths.key_file(home)
+    for line in kept.read_text().splitlines() if kept.is_file() else []:
+        if line.startswith("ATLAS_VAULT_KEY="):
+            return line.removeprefix("ATLAS_VAULT_KEY=")
+    key = vault_key()
+    home.mkdir(parents=True, exist_ok=True)
+    kept.touch(mode=0o600)
+    with kept.open("a") as file:
+        file.write(f"ATLAS_VAULT_KEY={key}\n")
+    return key
 
 
 @contextmanager
@@ -247,7 +268,7 @@ def profile(
     from atlas.api.app import create_app
     from atlas.integrations.providers import Providers
 
-    with _home(home):
+    with in_profile(home):
         if not paths.config_file().exists():
             paths.config_file().write_text(LIMITS + trial_switches())
         app = create_app(
@@ -395,7 +416,7 @@ def ask(
     scoring = _scoring()
     results: list[Json] = []
     chats = {chat["id"]: chat_session(user, chat["id"]) for chat in user.get("chats", ())}
-    with _home(home):
+    with in_profile(home):
         pages = subject_pages(user)
     for question in user["questions"]:
         if only and question["id"] not in only:
@@ -494,10 +515,15 @@ def _report_path(name: str) -> Path:
 
 
 def signed_in_again(home: Path, google: FakeGoogle, address: str) -> None:
-    for saved in (home / "credentials").glob("*.json"):
-        refresh = json.loads(saved.read_text()).get("refresh_token", "")
-        if refresh.startswith("google-refresh-"):
-            google.keep_signed_in(refresh, address)
+    """The fake Google of this run accepts the Google sign-ins a kept profile at `home` holds, so
+    its chats can read the mail as the run that filled it could."""
+    from atlas.integrations.tokens import read_private
+
+    with in_profile(home):
+        for saved in (home / "credentials").glob("*.json"):
+            refresh = read_private(saved).get("refresh_token", "")
+            if refresh.startswith("google-refresh-"):
+                google.keep_signed_in(refresh, address)
 
 
 def pages_checked(

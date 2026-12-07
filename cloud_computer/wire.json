@@ -3744,7 +3744,7 @@
     },
     "FileUploadRequest": {
       "additionalProperties": false,
-      "description": "A chunk of a new file from elsewhere (the rep's Mac), any bytes, all of one file in order:\n`offset` 0 starts it, and the chunk that `end`s it puts it in place, never over a file\nalready there.",
+      "description": "A chunk of a new file from elsewhere (the user's Mac), any bytes, all of one file in order:\n`offset` 0 starts it, and the chunk that `end`s it puts it in place, never over a file\nalready there.",
       "properties": {
         "content_base64": {
           "maxLength": 6000000,
@@ -4911,6 +4911,27 @@
       "title": "MovingTask",
       "type": "object"
     },
+    "NameTakenRefusal": {
+      "additionalProperties": false,
+      "description": "An upload refused because a file already has its path, told apart from the other\nrefusals so the engine can try the next name. An engine on 0.1.10 reads it by its words\n(\"is already there\"), which the service keeps.",
+      "properties": {
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "name": {
+          "const": "taken",
+          "default": "taken",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "NameTakenRefusal",
+      "type": "object"
+    },
     "NativeApp": {
       "enum": [
         "terminal",
@@ -5380,7 +5401,7 @@
     },
     "Parked": {
       "additionalProperties": false,
-      "description": "A page held still with its words, waiting for the rep's yes to click `button`.",
+      "description": "A page held still with its words, waiting for the user's yes to click `button`.",
       "properties": {
         "button": {
           "title": "Button",
@@ -7612,7 +7633,7 @@
     },
     "SendParkedRequest": {
       "additionalProperties": false,
-      "description": "Send a parked page, typing the rep's `edits` (field label -> words) in first.",
+      "description": "Send a parked page, typing the user's `edits` (field label -> words) in first.",
       "properties": {
         "edits": {
           "additionalProperties": {
@@ -8098,39 +8119,9 @@
       "title": "TaskSelection",
       "type": "object"
     },
-    "TeachingActivity": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "maximum": 600,
-          "minimum": 0,
-          "title": "At",
-          "type": "number"
-        },
-        "kind": {
-          "const": "input",
-          "title": "Kind",
-          "type": "string"
-        }
-      },
-      "required": [
-        "at",
-        "kind"
-      ],
-      "title": "TeachingActivity",
-      "type": "object"
-    },
     "TeachingCapture": {
       "additionalProperties": false,
       "properties": {
-        "activity": {
-          "items": {
-            "$ref": "#/$defs/TeachingActivity"
-          },
-          "maxItems": 2000,
-          "title": "Activity",
-          "type": "array"
-        },
         "control": {
           "anyOf": [
             {
@@ -8152,14 +8143,6 @@
             }
           ],
           "title": "Detail"
-        },
-        "frames": {
-          "items": {
-            "$ref": "#/$defs/TeachingFrame"
-          },
-          "maxItems": 40,
-          "title": "Frames",
-          "type": "array"
         },
         "partial": {
           "title": "Partial",
@@ -8236,28 +8219,6 @@
         "epoch"
       ],
       "title": "TeachingDelete",
-      "type": "object"
-    },
-    "TeachingFrame": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "maximum": 600,
-          "minimum": 0,
-          "title": "At",
-          "type": "number"
-        },
-        "jpeg": {
-          "maxLength": 700000,
-          "title": "Jpeg",
-          "type": "string"
-        }
-      },
-      "required": [
-        "at",
-        "jpeg"
-      ],
-      "title": "TeachingFrame",
       "type": "object"
     },
     "TeachingRequest": {
@@ -9053,6 +9014,7 @@
     "#/$defs/Busy",
     "#/$defs/BrowserSurfaceRefusal",
     "#/$defs/FilledFieldsRefusal",
+    "#/$defs/NameTakenRefusal",
     "#/$defs/FastAPIDetail"
   ],
   "routes": {
@@ -11429,5 +11391,6 @@
       },
       "request": "#/$defs/TerminalStopRequest"
     }
-  }
+  },
+  "version_header": "x-atlas-cloud-computer-version"
 }

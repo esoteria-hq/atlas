@@ -43,6 +43,8 @@ export const INVITE: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Book",
+  place: "approvals",
+  category: "answer",
 };
 
 export const EMAIL: ApprovalCard = {

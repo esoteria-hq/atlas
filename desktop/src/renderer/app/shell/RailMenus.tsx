@@ -1,6 +1,8 @@
-// The rail's two menus: the Work row's, with the five areas, and the account row's at the foot.
+// The account row's menu at the rail's foot, opening upward, which keeps the rail's rows few so the
+// chats under them have its room: the account line, a ready update the card isn't showing, What
+// Atlas did, Connectors and Settings.
 import { useStore } from "@nanostores/react";
-import { type ComponentProps, useId, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { useMailAccount } from "../../api/mail";
 import { useRep } from "../../api/rep"; // allow-word: rep - the existing hook keeps its name
 import {
@@ -15,10 +17,9 @@ import { useNavigator } from "../../store/nav";
 import { needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { companyLine, initials } from "../rolodex/people-words";
-import { isAreaId, useStoppedIn } from "../work";
-import { ACCOUNT_MENU, type Section, WORK } from "./nav";
-import { RailIcon, StoppedMark } from "./RailIcon";
-import { RailButton, RailCount, railPlace } from "./RailRow";
+import { ACCOUNT_MENU } from "./nav";
+import { RailIcon } from "./RailIcon";
+import { RailCount, railPlace } from "./RailRow";
 import { UPDATING, useInstallUpdate, useUpdateFoot } from "./use-update";
 
 class MenuChoice {
@@ -43,101 +44,12 @@ class MenuChoice {
   };
 }
 
-function useStoppedInArea(): (section: Section) => boolean {
-  const stoppedIn = useStoppedIn();
-  return (section) => isAreaId(section) && stoppedIn(section) > 0;
-}
-
-export function WorkMenu({
-  here,
-  folded,
-}: {
-  /** The window is on one of the areas' pages. */
-  here: boolean;
-  folded: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [{ keyRef, choose, onCloseAutoFocus }] = useState(() => new MenuChoice());
-  const stoppedInArea = useStoppedInArea();
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <RailButton
-          ref={keyRef}
-          label="Work"
-          here={here}
-          folded={folded}
-          stopped={WORK.some(({ section }) => stoppedInArea(section))}
-          end={
-            <RailIcon
-              name="chev"
-              size="xs"
-              className="size-3.5 flex-none text-ink-3 [stroke-width:2]"
-            />
-          }
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowRight") return;
-            event.preventDefault();
-            setOpen(true);
-          }}
-        >
-          <RailIcon name="work" />
-        </RailButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        look="rail"
-        side="right"
-        align="start"
-        aria-label="Work"
-        className="w-[220px]"
-        onCloseAutoFocus={onCloseAutoFocus}
-      >
-        <div aria-hidden="true" className="label px-2.5 pt-1.5 pb-1">
-          Work
-        </div>
-        <WorkItems choose={choose} stoppedInArea={stoppedInArea} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function WorkItems({
-  choose,
-  stoppedInArea,
-}: {
-  choose: (go: () => void) => void;
-  stoppedInArea: (section: Section) => boolean;
-}) {
-  const navigator = useNavigator();
-  const { lit } = railPlace(useStore(navigator.$nav));
-  const readAhead = useReadPageAhead();
-  const stoppedId = useId();
-  return (
-    <>
-      {WORK.map((area) => {
-        const stopped = stoppedInArea(area.section);
-        return (
-          <DropdownMenuItem
-            key={area.section}
-            aria-current={area.section === lit ? "page" : undefined}
-            aria-describedby={stopped ? stoppedId : undefined}
-            onPointerEnter={() => readAhead(area.section)}
-            onFocus={() => readAhead(area.section)}
-            onSelect={() => choose(() => navigator.go(area.section))}
-          >
-            <RailIcon name={area.icon} size="s" />
-            <span className="min-w-0 flex-1 truncate">{area.label}</span>
-            {stopped && <StoppedMark />}
-          </DropdownMenuItem>
-        );
-      })}
-      <span id={stoppedId} hidden>
-        Atlas is stopped on something here
-      </span>
-    </>
-  );
-}
-
+/** The account row at the rail's foot: the user's initials, their name and, under it, their
+ * company's domain, or "Connectors need a look" with an ink dot on the initials while a connector
+ * is lost, so the warning is never hidden in the menu; its name says it too. Its menu opens upward
+ * (folded, beside the rail), by a click, Return or the Up arrow: the account line, which opens
+ * Settings' Account, then What Atlas did, Connectors with the count of lost connectors, and
+ * Settings. */
 export function AccountMenu({
   folded,
   here,

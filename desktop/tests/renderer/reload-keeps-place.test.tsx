@@ -1,16 +1,13 @@
 // A reload (⌘R, or a page process that died) opens the window where it was, not on Home.
 import { act, cleanup, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
+import { atMidday } from "./midday";
 import { openMainWindow, railTo } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 11, 4, 12));
-});
-afterEach(() => vi.useRealTimers());
+atMidday();
 
 function seeded() {
   const engine = new FakeEngine();

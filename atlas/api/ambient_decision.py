@@ -53,13 +53,11 @@ DECIDED = frozenset(
         "mail.changed",
         "graph.mail",
         "slack.thread",
-        "google.chat",
         "graph.teams",
         "google.calendar",
         "graph.calendar",
         "google.drive",
         "graph.drive",
-        "google.meet",
         "graph.transcripts",
         "linear.issue",
         "business.changed",
@@ -70,9 +68,10 @@ DECIDED = frozenset(
         "device.obsidian",
     }
 )
-# The changes someone sends the user as a message: the only ones asked whether a person wrote them
-# (`automated`).
-MESSAGES = frozenset({"mail.changed", "graph.mail", "slack.thread", "google.chat", "graph.teams"})
+# The changes someone sends the user as a message: the only ones asked whether a person wrote
+# them (`automated`), so a calendar, document, issue or record change, a transcript, a file or a
+# text is never held by that stop.
+MESSAGES = frozenset({"mail.changed", "graph.mail", "slack.thread", "graph.teams"})
 # The changes that are email, whose header can say it is an automatic reply.
 EMAIL = frozenset({"mail.changed", "graph.mail"})
 # The questions asked of some changes only, by the changes they are asked of; the rest are asked
@@ -289,7 +288,7 @@ async def _decide(using: Using, decider: Decider, observation: observations.Obse
     asked = questions(observation.source, items)
     try:
         answers = await decider.decide(
-            setting.model, state(database, observation, items), asked, within=setting.within
+            setting.model, state(using, observation, items), asked, within=setting.within
         )
     except Exception:
         logger.warning("The Decision model couldn't decide a change; it wakes Atlas", exc_info=True)
@@ -379,14 +378,11 @@ def left_asleep_unwritten(database: sqlite3.Connection, refs: list[dict[str, str
     return sorted({subject for found, subject in held.items() if found not in woken})
 
 
-def state(
-    database: sqlite3.Connection,
-    observation: observations.Observation,
-    items: list[open_items.Item],
-) -> str:
+def state(using: Using, observation: observations.Observation, items: list[open_items.Item]) -> str:
     """What the Decision model reads: the change, the marks a list or a machine left on it
     (`marks`) and its words (`words`), one line per open item, the user's rules and their
     standing checks."""
+    database = using.database
     change = event_messages.noticed(
         observation,
         event_messages.account(database, observation.connection_id),

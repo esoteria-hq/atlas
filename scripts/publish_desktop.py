@@ -38,7 +38,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from atlas.desktop_version import stable_version
+from atlas.versions import stable_version
 
 # The public keys a Linux feed's signature must verify against, which the app and installer carry.
 KEYS_FILE = Path(__file__).resolve().parent.parent / "desktop/build/linux-update-keys.pem"

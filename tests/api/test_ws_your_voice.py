@@ -24,7 +24,7 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.google_data import Mail
 from tests.fakes.side_calls import is_your_voice_call, your_voice_reply
-from tests.waits import HANG_GUARD, quiet_for
+from tests.waits import HANG_GUARD, quiet_for, until
 
 ACCOUNT = "rowan@example.com"
 OTHER = "rowan@side-project.io"
@@ -49,22 +49,17 @@ def learns_your_voice() -> bool:
 
 
 def _voice_learned(fake_openai: FakeOpenAI, calls: int = 1) -> str:
-    deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline:
+    def learned() -> str | None:
         made = [r for r in fake_openai.side_requests if is_your_voice_call(r)]
-        if len(made) >= calls and paths.your_voice_file().exists():
-            text = paths.your_voice_file().read_text()
-            if len(made) == calls:
-                return text
-        time.sleep(0.01)
-    raise AssertionError("Atlas never learned the user's voice")
+        if len(made) == calls and paths.your_voice_file().exists():
+            return paths.your_voice_file().read_text()
+        return None
+
+    return until(learned)
 
 
 def _voice_relearned(fake_openai: FakeOpenAI, reads: str, calls: int = 2) -> None:
-    deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline and _voice_learned(fake_openai, calls) != reads:
-        time.sleep(0.01)
-    assert _voice_learned(fake_openai, calls) == reads
+    until(lambda: _voice_learned(fake_openai, calls) == reads)
 
 
 def _press(rpc: Rpc, fake_openai: FakeOpenAI, instruction: str) -> None:

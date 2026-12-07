@@ -1,4 +1,4 @@
-"""Seed for a babysat pull request that merged (ESO-550): a "Babysit the login fix" routine
+"""Seed for a babysat pull request that merged: a "Babysit the login fix" routine
 watching acme/private#12, then GitHub's delivery saying it merged, as the GitHub App's webhook
 keeps one. The engine's own look starts the close's run within a second. Run on a scripted
 fixture after `fixture model-fails '{"status":400,"words":"Keep the login redirect a 302"}'` to

@@ -1,5 +1,5 @@
 """Compress six made-up long sales sessions with a real model and check that each summary keeps
-its planted facts word for word (.scratch/context-and-cache/spec.md, Summary quality evaluation).
+its planted facts word for word.
 
     DEEPSEEK_API_KEY=sk-... PYTHONPATH=. uv run python evals/compression-summaries/run.py \
         [--model M]

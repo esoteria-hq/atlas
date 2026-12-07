@@ -1,8 +1,10 @@
 // A chat's approval card notifies like any other, except while that chat is on screen in a focused
 // window.
+import { act } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { eventually } from "./eventually";
 import type { TaskNotification } from "../../src/contract/generated";
+import { CLAIM_EVERY_MS } from "../../src/renderer/app/task-notifications";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 import { openFromRail } from "./open-session";
@@ -20,6 +22,7 @@ const NOTICE: TaskNotification = {
 };
 
 async function bannersFor(focused: boolean, onTheChat: boolean) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.spyOn(document, "hasFocus").mockReturnValue(focused);
   const engine = new FakeEngine();
   engine.seed("acme", [["rep", "Email Priya the contract"]], "Acme contract");
@@ -40,21 +43,18 @@ async function bannersFor(focused: boolean, onTheChat: boolean) {
   if (onTheChat) await openFromRail("Acme contract");
   else await railTo(user, /^Needs you/);
   engine.notices.push(structuredClone(NOTICE));
-  await eventually(() => expect(engine.notices).toEqual([]), { timeout: 8000 });
+  await act(() => vi.advanceTimersByTimeAsync(CLAIM_EVERY_MS));
+  await eventually(() => expect(engine.notices).toEqual([]));
   return shown;
 }
 
 it("skips a chat approval's banner while that chat is on screen in a focused window", async () => {
   expect(await bannersFor(true, true)).toEqual([]);
-}, 15_000);
+});
 
 it.each([
   ["the window isn't focused", false, true],
   ["another page is on screen", true, false],
-])(
-  "shows a chat approval's banner when %s",
-  async (_case, focused, onTheChat) => {
-    expect((await bannersFor(focused, onTheChat)).map((notice) => notice.id)).toEqual(["notice-1"]);
-  },
-  15_000,
-);
+])("shows a chat approval's banner when %s", async (_case, focused, onTheChat) => {
+  expect((await bannersFor(focused, onTheChat)).map((notice) => notice.id)).toEqual(["notice-1"]);
+});

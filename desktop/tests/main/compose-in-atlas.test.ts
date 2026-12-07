@@ -58,7 +58,7 @@ describe("a Compose press over Atlas's own window", () => {
     expect(compose.engine.presses).toEqual([]);
   });
 
-  it("two phrases that fit are said in the capsule's seven words, with the plain sound (P34)", async () => {
+  it("two phrases that fit are said in the capsule's seven words, with the plain sound", async () => {
     const compose = composeHarness();
     compose.atlasInFront(true);
     compose.atlasWindow.answer = { kind: "which", phrases: ["Merge them", "Draft a check-in"] };
@@ -334,7 +334,7 @@ describe("the capsule first: while it still shows an answer or questions, the wo
     return compose;
   }
 
-  it("an answer alone does not hold the key: with Atlas in front the page takes it (P-R199 b)", async () => {
+  it("an answer alone does not hold the key: with Atlas in front the page takes it", async () => {
     const compose = await answered("Hi Marcus, Thursday works.");
     compose.atlasInFront(true);
     compose.atlasWindow.answer = { kind: "acted", notice: "Changing it.", short: "Changing it." };
@@ -352,7 +352,12 @@ describe("the capsule first: while it still shows an answer or questions, the wo
     await press(compose, "book the Acme call");
     compose.engine.send("questions.asked", {
       questions: [
-        { question: "Which day?", options: ["Thursday", "Friday"], answer_kind: "choice" },
+        {
+          question: "Which day?",
+          options: ["Thursday", "Friday"],
+          answer_kind: "choice",
+          presentation: "question",
+        },
       ],
       tool_call_id: "ask-1",
     });
@@ -374,7 +379,7 @@ describe("the capsule first: while it still shows an answer or questions, the wo
     ]);
   });
 
-  it("verify-atlas's say, with the page taking the key, goes to the page over an answer alone (P-R199 b)", async () => {
+  it("verify-atlas's say, with the page taking the key, goes to the page over an answer alone", async () => {
     const compose = await answered("Hi Marcus, Thursday works.");
     compose.atlasWindow.answer = { kind: "acted", notice: "Changing it.", short: "Changing it." };
 

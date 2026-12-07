@@ -8,6 +8,9 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
+import { computerWordOf } from "../../shared/computer-word";
+
+const COMPUTER = computerWordOf(process.platform);
 
 export type Run = (
   command: string,
@@ -57,8 +60,8 @@ export function collected(
       windowsHide: true,
     });
     let output = "";
-    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stdout.setEncoding("utf8").on("data", (text: string) => (output += text));
+    child.stderr.setEncoding("utf8").on("data", (text: string) => (output += text));
     child.on("error", (error) => resolve({ code: null, output: error.message }));
     child.on("close", (code) => resolve({ code, output }));
   });
@@ -160,14 +163,14 @@ async function pushFrom(
   if (signedIn.code !== 0) {
     return {
       pr_url: null,
-      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their Mac, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
+      not_pushed: `Atlas pushed ${work.branch} to ${pr.repo} with the user's GitHub sign-in on their ${COMPUTER}, but opened no pull request: GitHub's command-line tool (gh) isn't installed or signed in there. The user can open it from the branch on GitHub.`,
       pushed: at,
     };
   }
   const body = join(copy, "pull-request.md");
   writeFileSync(
     body,
-    `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's Mac.\n`,
+    `${summary}${RUNS_IN_CI}\n\n---\nMade by a coding job Atlas ran on the user's ${COMPUTER}.\n`,
   );
   const into = pr.into ? ` --base ${quoted(pr.into)}` : "";
   const opened = await run(

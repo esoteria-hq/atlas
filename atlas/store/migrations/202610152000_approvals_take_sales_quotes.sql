@@ -1,8 +1,7 @@
 -- Approval cards take Sales quotes (`sales.quote`): Atlas's own paid work, which the rep accepts
--- with Pay and start (.scratch/stackless/spec.md). SQLite changes a CHECK only by rebuilding the
--- table; every column and CHECK value the migrations before gave it is kept, and every row with
--- its rowid, so what names a card (action_reviews, requested_actions, researches, offers)
--- still names it.
+-- with Pay and start. SQLite changes a CHECK only by rebuilding the table; every column and CHECK
+-- value the migrations before gave it is kept, and every row with its rowid, so what names a card
+-- (action_reviews, requested_actions, researches, offers) still names it.
 CREATE TABLE approvals_rebuilt (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,

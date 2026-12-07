@@ -9,6 +9,7 @@ import pytest
 
 from atlas import config, paths
 from atlas.store import heartbeat_file
+from tests.api.loop_passes import engine_passes
 from tests.api.open_item_writes import to_the_minute
 from tests.api.proactive_cases_rounds import (
     HUBSPOT_DEAL,
@@ -251,6 +252,10 @@ def round_cases() -> list[RoundCase]:
     return starting_cases() + busy_cases() + check_and_next_round_cases()
 
 
+def _status_of(rpc: Rpc, task_id: str) -> str:
+    return str(rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"])
+
+
 def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock) -> None:
     """One row of the Round's tables, through the whole engine on a moved clock."""
     config.save_rep_timezone("UTC")
@@ -312,7 +317,10 @@ def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: Mo
         else:
             assert wanted in str(answer.get("error", "")), (wanted, answer)
     if case.then is not None and case.then[1] == "off":
-        assert quiet_for(0.5, lambda: len(wake_up_runs()) >= case.wake_ups), wake_up_runs()
+        until(lambda: not any(t["status"] == "running" for t in rpc.call("task.list")["tasks"]))
+        engine_passes(fake_openai)
+        statuses = [_status_of(rpc, task) for task in held]
+        assert statuses == ["ready"] * len(held), statuses
         text = paths.config_file().read_text()
         paths.config_file().write_text(text.replace("proactivity:\n  enabled: false\n", ""))
     until(lambda: nothing_running(rpc) and len(wake_up_runs()) >= case.wake_ups)

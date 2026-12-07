@@ -7,6 +7,22 @@ from typing import Any, cast
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
+from atlas.api.contracts.approval_actions import (
+    ApiRequest,
+    BrowserSend,
+    CalendarBefore,
+    CalendarChange,
+    CalendarDayEvent,
+    CrmChange,
+    CrmFieldChange,
+    NoteAddition,
+    PageField,
+    SlackDestination,
+    SlackMessage,
+    SlackThread,
+    TextDraft,
+    TextReply,
+)
 from atlas.api.contracts.approval_email import (
     CardFile,
     EmailDraft,
@@ -29,24 +45,7 @@ from atlas.api.contracts.approval_money import (
     SequenceEmail,
     SpendOutcome,
 )
-from atlas.api.contracts.approvals import (
-    ApiRequest,
-    BrowserSend,
-    CalendarBefore,
-    CalendarChange,
-    CalendarDayEvent,
-    CrmChange,
-    CrmFieldChange,
-    NoteAddition,
-    PageField,
-    RuleBefore,
-    RuleChange,
-    SlackDestination,
-    SlackMessage,
-    SlackThread,
-    TextDraft,
-    TextReply,
-)
+from atlas.api.contracts.approvals import RuleBefore, RuleChange
 from atlas.approvals import (
     card_files,
     cost_cards,

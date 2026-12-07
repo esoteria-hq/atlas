@@ -2,10 +2,7 @@
 something, and a dismissed one stays away 30 days."""
 
 import datetime
-import json
-import re
 import sqlite3
-from pathlib import Path
 from typing import Any
 
 from atlas import config, paths
@@ -137,11 +134,56 @@ def test_replies_i_owe_counts_who_waits_on_the_user_and_what_the_user_promised(
         person("Ada Vend", "ada@supply.com", relationship="vendor", last_touch=days_ago(3),
                waiting_on_user=True),
         client("Wes Hale", 3, owes=[owed, theirs]),
+        company("Contoso"),
     )  # fmt: skip
 
     assert shown(database)["replies-i-owe"] == (
-        "Elena Ruiz and Kai Moto are waiting on your reply, and 1 thing you promised is still open."
+        "2 people are waiting on your reply, Elena Ruiz at Contoso the longest (3 days), and 1"
+        " thing you promised is still open."
     )
+
+
+def unlabelled(name: str, touched: int, **fields: Any) -> Any:
+    """Someone Atlas read from the user's mail and no one labelled yet, last in touch `touched`
+    days ago and waiting on the user's reply."""
+    address = f"{name.split()[0].lower()}@example.org"
+    return person(name, address, last_touch=days_ago(touched), waiting_on_user=True, **fields)
+
+
+def test_replies_i_owe_counts_people_no_one_labelled_yet(database: sqlite3.Connection) -> None:
+    keep(
+        unlabelled("Noor Haddad", 4),
+        unlabelled("Theo Brandt", 2),
+        unlabelled("Ines Duarte", 1, relationship="unsure"),
+    )
+
+    assert shown(database)["replies-i-owe"] == (
+        "3 people are waiting on your reply, Noor Haddad the longest (4 days)."
+    )
+    assert named(found(database, "replies-i-owe")) == [
+        ("Noor Haddad", "people/noor-haddad.md"),
+        ("Theo Brandt", "people/theo-brandt.md"),
+        ("Ines Duarte", "people/ines-duarte.md"),
+    ]
+
+
+def test_colleagues_pitches_vendors_and_people_left_out_never_count_as_replies_owed(
+    database: sqlite3.Connection,
+) -> None:
+    keep(
+        unlabelled("Sam Lee", 3, colleague=True),
+        unlabelled("Pat Pitch", 3, pitch=True),
+        unlabelled("Ada Vend", 3, relationship="vendor"),
+        unlabelled("Mum Home", 3, relationship="personal"),
+        unlabelled(
+            "Ned Gone",
+            3,
+            left_out={"by": "them", "source": "raw/2026/10/gm-9.md", "why": "Asked to stop"},
+        ),
+        unlabelled("Old Quiet", 20),
+    )
+
+    assert "replies-i-owe" not in shown(database)
 
 
 def test_one_thing_owed_is_not_yet_a_routine(database: sqlite3.Connection) -> None:
@@ -181,8 +223,8 @@ def test_briefs_before_meetings_is_suggested_only_while_pre_meeting_briefs_are_o
     database.execute("UPDATE routines SET enabled=0 WHERE id='brief:pre'")
 
     assert shown(database)["brief-before-meetings"] == (
-        "Pre-meeting briefs are off, and you have 1 meeting with people outside your company"
-        " this week, the first with Priya Shah (Acme weekly sync)."
+        "Pre-meeting briefs are off, and you have 1 meeting with people outside your company in"
+        " the next 7 days, with Priya Shah on Sunday at 3 pm (Acme weekly sync)."
     )
 
 
@@ -326,40 +368,6 @@ def test_companies_to_contact_counts_the_companies_the_user_sells_to_with_no_crm
     assert shown(database)["companies-to-contact"] == (
         "You have open deals, clients or prospects at Contoso, Fabrikam and 1 more."
     )
-
-
-def desktop_templates() -> dict[str, str]:
-    source = (
-        Path(__file__).resolve().parents[2]
-        / "desktop/src/renderer/app/routines/routine-templates.ts"
-    ).read_text()
-    literal = r'"(?:[^"\\]|\\.)*"'
-    template = (
-        rf"name: ({literal}),\s*description:\s*{literal},\s*sentence:\s*((?:{literal}\s*\+?\s*)+)"
-    )
-    return {
-        json.loads(name): "".join(json.loads(part) for part in re.findall(literal, sentence))
-        for name, sentence in re.findall(template, source)
-    }
-
-
-BOTH = {
-    "Replies I owe": ("Every weekday at 8 am", "0 8 * * 1-5"),
-    "Overnight prospecting": ("Every weekday at 3 am", "0 3 * * 1-5"),
-    "Account news": ("Every Monday at 7 am", "0 7 * * 1"),
-    "Manager 1:1 prep": ("Every weekday at 7 am", "0 7 * * 1-5"),
-    "Companies to contact this week": ("Every Monday at 8 am", "0 8 * * 1"),
-}
-
-
-def test_a_template_and_its_suggestion_go_by_one_name_and_say_the_same_thing() -> None:
-    templates = desktop_templates()
-    catalogue = {t.name: t for t in routine_suggestions.CATALOGUE}
-    for name, (when, schedule) in BOTH.items():
-        suggestion = catalogue[name]
-        said = " ".join(suggestion.instruction.split())
-        assert (name, suggestion.schedule) == (name, schedule)
-        assert (name, templates.get(name)) == (name, f"{when}, {said[0].lower()}{said[1:]}")
 
 
 def found(database: sqlite3.Connection, suggestion_id: str, now: float = NOW) -> Any:

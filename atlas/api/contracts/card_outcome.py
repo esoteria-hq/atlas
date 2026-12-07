@@ -31,13 +31,18 @@ class YesForms(BaseModel):
     """The card's yes in each form, from its yes word ("Book")."""
 
     model_config = ConfigDict(extra="forbid")
-    # Under way: "Booking", as its countdown's "Booking in 5 s".
-    under_way: str
-    # Gone through: "Booked"; "Sent" for any message, "Posted" in a Slack channel.
-    went: str
-    # Not gone through: "Didn't book"; "Didn't send" for a message, "Failed" for an action Atlas
-    # held.
-    not_went: str
+    under_way: str = Field(
+        description='Under way: "Booking", as its countdown\'s "Booking in 5 s".'
+    )
+    went: str = Field(
+        description='Gone through: "Booked"; "Sent" for any message, "Posted" in a Slack channel.'
+    )
+    not_went: str = Field(
+        description=(
+            'Not gone through: "Didn\'t book"; "Didn\'t send" for a message, "Failed" for '
+            "an action Atlas held."
+        )
+    )
 
 
 class OutcomeExpired(BaseModel):
@@ -45,8 +50,12 @@ class OutcomeExpired(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     kind: Literal["expired"]
-    # How long it waited, in seconds; null for a card an older engine expired, which kept none.
-    waited: float | None
+    waited: float | None = Field(
+        description=(
+            "How long it waited, in seconds; null for a card an older engine expired, "
+            "which kept none."
+        )
+    )
 
 
 class OutcomeCancelled(BaseModel):
@@ -77,8 +86,9 @@ class OutcomeRateLimited(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["rate_limited"]
     provider: str
-    # When Atlas tries again, in Unix seconds, which the pill counts down to.
-    retry_at: float
+    retry_at: float = Field(
+        description="When Atlas tries again, in Unix seconds, which the pill counts down to."
+    )
 
 
 type CardOutcomeReason = Annotated[
@@ -96,15 +106,26 @@ class CardOutcome(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     state: CardOutcomeState
-    # What its pill says, and its settled line's word once it settled: "Sending…", "Checking…",
-    # "Sent", "Booked", "Didn't send", "Allowed once", "Denied", "Expired"; null while it waits,
-    # and while a rate limit holds it (the pill counts down to the reason's `retry_at`).
-    word: str | None
-    # The line under its pill's word: why it failed, what Atlas is checking, who accepted it;
-    # null when there is nothing more to say.
-    why: str | None
-    # Its settled line's detail once it settled ("No answer in 30 minutes, so Atlas didn't do
-    # this", "In your Outlook Drafts."); null while it waits or goes, and with nothing to say.
-    detail: str | None
+    word: str | None = Field(
+        description=(
+            'What its pill says, and its settled line\'s word once it settled: "Sending…", '
+            '"Checking…", "Sent", "Booked", "Didn\'t send", "Allowed once", "Denied", '
+            '"Expired"; null while it waits, and while a rate limit holds it (the pill '
+            "counts down to the reason's `retry_at`)."
+        )
+    )
+    why: str | None = Field(
+        description=(
+            "The line under its pill's word: why it failed, what Atlas is checking, who "
+            "accepted it; null when there is nothing more to say."
+        )
+    )
+    detail: str | None = Field(
+        description=(
+            "Its settled line's detail once it settled (\"No answer in 30 minutes, so "
+            'Atlas didn\'t do this", "In your Outlook Drafts."); null while it waits or '
+            "goes, and with nothing to say."
+        )
+    )
     yes: YesForms
     reason: CardOutcomeReason | None

@@ -151,11 +151,10 @@ it("Answer waits, unpressable, until something is picked", async () => {
   expect(within(card).getByRole("button", { name: "Answer" })).toBeEnabled();
 });
 
-it("a legacy question still waits for Answer after one pick", async () => {
+it("an AskUserQuestion question answers on one pick, as a widget does", async () => {
   const { card, engine, user } = await asked({ ...WHO_FIRST, presentation: "question" });
+  expect(within(card).queryByRole("button", { name: "Answer" })).toBeNull();
   await user.click(within(card).getByRole("button", { name: "Founders" }));
-  expect(engine.calls).not.toContain("task.answer");
-  await user.click(within(card).getByRole("button", { name: "Answer" }));
   const run = await engine.nextRun();
   expect(run.prompt).toBe("Founders");
 });

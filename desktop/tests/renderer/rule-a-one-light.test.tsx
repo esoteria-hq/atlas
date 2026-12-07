@@ -63,7 +63,7 @@ const stopping = () => screen.findByRole("region", { name: "Stopping Atlas" });
 const finding = () =>
   screen.findByRole("button", { name: actOf("Wingtip is hiring 40 sales reps") }); // allow-word: rep
 
-it("W1: a short Home's list, shut by Escape, stays shut when a Today row is opened", async () => {
+it("a short Home's list, shut by Escape, stays shut when a Today row is opened", async () => {
   windowOf(800);
   const engine = new FakeEngine();
   world(engine);
@@ -84,7 +84,7 @@ it("W1: a short Home's list, shut by Escape, stays shut when a Today row is open
   expect(held.querySelector("[data-need]")).toBeNull();
 });
 
-it("W1: a short Home never opens its list when the light moves to a Today row before any close", async () => {
+it("a short Home never opens its list when the light moves to a Today row before any close", async () => {
   windowOf(800);
   const engine = new FakeEngine();
   world(engine);
@@ -96,7 +96,7 @@ it("W1: a short Home never opens its list when the light moves to a Today row be
   expect(held.querySelector("[data-need]")).toBeNull();
 });
 
-it("W3: closing a Today card on Needs you redraws the arrival card, lit, focus on the closed row", async () => {
+it("closing a Today card on Needs you redraws the arrival card, lit, focus on the closed row", async () => {
   windowOf(900);
   const engine = new FakeEngine();
   world(engine, { invite: true });

@@ -43,7 +43,7 @@ describe("the desktop's Atlas home", () => {
     const { readDesktopState, writeDesktopState } = await import("../../src/main/desktop-state");
     writeDesktopState({ onboarded: true, grantsSeen: [] });
     expect(existsSync(join(home, "desktop-state.json"))).toBe(true);
-    expect(readDesktopState().onboarded).toBe(true);
+    expect((await readDesktopState()).onboarded).toBe(true);
   });
 
   it("keeps this device's switches in that profile", async () => {

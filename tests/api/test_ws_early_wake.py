@@ -2,9 +2,6 @@
 words, a chat that used it already) starts its wake before the model's first step, so most of the
 wake is hidden; a question only email or calendar answers leaves it asleep."""
 
-import time
-from collections.abc import Callable
-
 import pytest
 
 from atlas.integrations.machine_broker import ComputerUsage, UsageUnavailable
@@ -15,22 +12,13 @@ from tests.api.tool_runs import Json, browse, in_computer_use
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 
 @pytest.fixture(autouse=True)
 def named(fake_cloud_computer: FakeCloudComputer) -> None:
     name_cloud_computer()
     fake_cloud_computer.page(PRICING, title="Acme pricing", snapshot=PRICING_SNAPSHOT)
-
-
-def eventually(check: Callable[[], bool]) -> bool:
-    deadline = time.monotonic() + HANG_GUARD
-    while not check():
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.01)
-    return True
 
 
 def held_at_first_call(fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, text: str) -> Hold:
@@ -76,7 +64,7 @@ def test_a_browsing_request_starts_the_wake_before_the_first_browser_step(
 
     hold = held_at_first_call(fake_openai, rpc, session_id, f"Open {PRICING} and read the plans")
 
-    assert eventually(lambda: fake_cloud_computer.broker.wakes == 1)
+    until(lambda: fake_cloud_computer.broker.wakes == 1)
     assert fake_cloud_computer.paths() == []
     assert fake_cloud_computer.broker.reasons == ["a link in the request"]
     events = finish(hold, rpc, session_id)
@@ -110,7 +98,7 @@ def test_a_chat_that_browsed_earlier_wakes_it_on_its_next_message(
 
     hold = held_at_first_call(fake_openai, rpc, session_id, "Which plan is cheapest?")
 
-    assert eventually(lambda: fake_cloud_computer.broker.wakes == 2)
+    until(lambda: fake_cloud_computer.broker.wakes == 2)
     assert fake_cloud_computer.broker.reasons[1] == "the chat used the cloud computer"
     assert fake_cloud_computer.paths() == ["/browser/navigate"]
     finish(hold, rpc, session_id)

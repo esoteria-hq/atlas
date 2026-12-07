@@ -5,7 +5,8 @@ import json
 import sqlite3
 from typing import cast
 
-from atlas.api.contracts.approvals import AppItem, CardAbout
+from atlas.api.contracts.approval_actions import AppItem
+from atlas.api.contracts.approvals import CardAbout
 from atlas.store import app_items, connections, execution_cards, observations, routines
 
 

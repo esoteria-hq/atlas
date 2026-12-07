@@ -34,7 +34,7 @@ const complete = (openable: boolean) =>
 const answer = (compose: Harness) =>
   compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined;
 
-describe("the door (P47)", () => {
+describe("the door", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

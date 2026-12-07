@@ -61,6 +61,13 @@ class Conflict(FileRefusal):
     status = 409
 
 
+class NameTaken(Conflict):
+    """A file already has the path an upload names."""
+
+    def __init__(self, named: str) -> None:
+        super().__init__(f"{named} is already there: upload it under another name.")
+
+
 @dataclass(frozen=True)
 class _Path:
     folder: str
@@ -337,7 +344,7 @@ class Files:
         try:
             with self._folder(where.folder, where.parts[:-1], make=True) as folder:
                 if _kind(folder, name) is not None:
-                    raise Conflict(f"{where.named} is already there: upload it under another name.")
+                    raise NameTaken(where.named)
                 if offset == 0:
                     with suppress(FileNotFoundError):
                         os.unlink(staged, dir_fd=folder)
@@ -358,9 +365,7 @@ class Files:
                     try:
                         os.link(staged, name, src_dir_fd=folder, dst_dir_fd=folder)
                     except FileExistsError:
-                        raise Conflict(
-                            f"{where.named} is already there: upload it under another name."
-                        ) from None
+                        raise NameTaken(where.named) from None
                     finally:
                         with suppress(FileNotFoundError):
                             os.unlink(staged, dir_fd=folder)

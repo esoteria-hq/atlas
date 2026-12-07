@@ -180,7 +180,7 @@ describe("a Slack message", () => {
   });
 });
 
-describe("what a spend or booking card may fold (R198)", () => {
+describe("what a spend or booking card may fold", () => {
   const SPEND = {
     app: "Apollo",
     action: "Get work emails",

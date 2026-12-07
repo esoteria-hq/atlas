@@ -8,6 +8,7 @@ import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useLitCard } from "../../store/lit-card";
 import { StatusLine } from "./StatusLine";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 
 export const stoppedOn = (n: number) => `Atlas is stopped on ${n} ${n === 1 ? "thing" : "things"}.`;
 
@@ -60,7 +61,7 @@ export function FullBox({
             ref={row}
             role="group"
             tabIndex={0}
-            data-acts-on-return=""
+            {...actsOnReturn}
             aria-label={stoppedOn(waiting)}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.target !== event.currentTarget) return;

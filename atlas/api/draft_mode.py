@@ -3,6 +3,7 @@
 import sqlite3
 from typing import Literal
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import (
     auto_review_blocks,
     auto_review_rules,
@@ -18,7 +19,6 @@ from atlas.store.lifecycles import APPROVALS
 from atlas.tools.action_decision.floor import MANY_PEOPLE
 from atlas.tools.action_decision.send_rules import conversation, send_rule, slack_place
 from atlas.tools.action_decision.sends import draft_sends
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
 
 type DraftMode = Literal["draft", "send"]
 

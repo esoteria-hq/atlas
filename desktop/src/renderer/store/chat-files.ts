@@ -1,6 +1,6 @@
 // The files on the user's message, sent to the engine in chunks before its words.
 import { answerOf } from "../api";
-import type { MessageFileView } from "../../contract/generated";
+import { MESSAGE_FILES, type MessageFileView } from "../../contract/generated";
 import { type EngineClient, EngineError } from "../api";
 import { mostBytesOf } from "../app/session/extras-words";
 import { sleep } from "../lib/timers";
@@ -19,7 +19,6 @@ export interface SentFiles {
   files: MessageFile[];
 }
 
-const CHUNK_BYTES = 1024 * 1024;
 const RESUME_TRIES = 30;
 const RESUME_WAIT_MS = 2_000;
 
@@ -78,7 +77,7 @@ async function sendChunk(
 ): Promise<number> {
   for (let tries = 1; ; tries += 1) {
     try {
-      const data = base64(bytes.subarray(offset, offset + CHUNK_BYTES));
+      const data = base64(bytes.subarray(offset, offset + MESSAGE_FILES.chunkBytes));
       return (await engine.once("message_file.write", { file_id, offset, data }).then(answerOf))
         .received;
     } catch (error) {

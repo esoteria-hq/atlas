@@ -48,7 +48,9 @@ end. Its runner was then killed for memory when it kept that prompt's state for 
 - **Every other provider sends exactly what it did.** `tests/harness/test_own_model_prompt.py`
   compares each provider's chat with Atlas's own, byte for byte, and each other kind of run (a
   routine's run, a Wake-up, a brief, a Subagent, Compose, the Round) on a key and on a model server, and holds the slim chat to a
-  budget of 10,000 estimated tokens (`prompt_command.tokens`) for the heaviest sample user.
+  budget of 10,200 estimated tokens (`prompt_command.tokens`) for the heaviest sample user
+  (10,000 until WebSearch and WebFetch met Auto Review, in
+  docs/adr/2026-12-04-web-lookups-that-could-carry-data-out-are-reviewed.md).
   `atlas prompt --own-model model-server` prints it.
 
 ## Consequences

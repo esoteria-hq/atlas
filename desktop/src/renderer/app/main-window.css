@@ -56,7 +56,7 @@
   --color-warn: #b4361f;
   --color-warn-soft: rgba(180, 54, 31, 0.08);
   /* A settled card's pill when it went; denied or failed is warn.
-     R105: the brand retires green (esoteria-brand v5); done is ink on chalk, as the brand's done
+     The brand retires green (esoteria-brand v5); done is ink on chalk, as the brand's done
      glow is chalk. One token, so another colour is a one-line change. */
   --color-done: var(--color-ink);
   --color-done-soft: var(--color-paper);

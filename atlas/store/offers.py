@@ -8,9 +8,9 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from atlas.store.db import transaction
+from atlas.store.jobs import NEVER
 
 JOB = "calendar.offers"
-RESTING = 253402300799.0
 FOLLOWED_FOR = timedelta(days=14)
 
 type Ended = Literal["picked", "expired", "not_sent"]
@@ -158,7 +158,7 @@ def rest_while_idle(database: sqlite3.Connection) -> None:
         database.execute(
             "UPDATE jobs SET next_run_at = ? WHERE id = ?"
             " AND NOT EXISTS (SELECT 1 FROM offers WHERE ended IS NULL)",
-            (RESTING, JOB),
+            (NEVER, JOB),
         )
 
 

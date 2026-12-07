@@ -9,6 +9,7 @@ from contextlib import closing
 import pytest
 
 from atlas.store import (
+    connect_cards,
     connections,
     custom_mcp,
     execution_cards,
@@ -171,6 +172,39 @@ def test_a_chats_connect_card_is_told_as_stuck_by_its_own_heading() -> None:
         )
         tasks.finish(database, asking, "waiting", now=2, wait_reason="answer")
         assert _told(database, 3) == [("stuck", "Connect HubSpot")]
+
+
+def test_a_question_asked_after_a_connect_card_is_told_as_the_question() -> None:
+    with closing(connect()) as database:
+        asking = card_work(database, card=False)
+        database.execute(
+            "INSERT INTO task_steps VALUES(?,?,'AskToConnect',?,'completed','{}')",
+            (asking.id, uuid.uuid4().hex, json.dumps({"connector": "hubspot", "why": "a deal"})),
+        )
+        _ask(database, asking.id, "Should I include last quarter?")
+        tasks.finish(database, asking, "waiting", now=2, wait_reason="answer")
+        assert _told(database, 3) == [("question", "Should I include last quarter?")]
+
+
+def test_a_document_that_put_up_a_connect_card_is_told_as_stuck_by_the_cards_heading() -> None:
+    with closing(connect()) as database:
+        asking = card_work(database, card=False)
+        call = uuid.uuid4().hex
+        database.execute(
+            "INSERT INTO task_steps VALUES(?,?,'WriteDocument','{}','completed','{}')",
+            (asking.id, call),
+        )
+        connect_cards.ask(
+            database,
+            session_id=asking.session_id,
+            tool_call_id=call,
+            connector="google",
+            why="to put the plan in your drive",
+            now=2,
+            task_id=asking.id,
+        )
+        tasks.finish(database, asking, "waiting", now=2, wait_reason="answer")
+        assert _told(database, 3) == [("stuck", "Connect Google")]
 
 
 def test_a_connect_card_for_a_lost_custom_connection_is_told_by_its_own_name() -> None:

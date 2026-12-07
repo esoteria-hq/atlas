@@ -1,9 +1,9 @@
 // Fault switches (`fault <name>`): a throwaway run's app or engine misbehaves on purpose, so a
-// recipe can show what the user sees when a Stop is refused, an answer comes late, a passkey or a
-// sign-in fails, or a card is withdrawn with no reason; and so a recipe can reach a first run's
-// screens: a computer never signed in (`never-signed-in`) and a just-paid Atlas still being built
-// (`setting-up`, then `built`), each by rewriting the run's own sign-in file and reopening the
-// app. Never on a kept profile.
+// recipe can show what the user sees when a Stop is refused, an answer comes late, a passkey, a
+// sign-in or Atlas opening again fails, or a card is withdrawn with no reason; and so a recipe can
+// reach a first run's screens: a computer never signed in (`never-signed-in`) and a just-paid
+// Atlas still being built (`setting-up`, then `built`), each by rewriting the run's own sign-in
+// file and reopening the app. Never on a kept profile.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
@@ -18,6 +18,7 @@ const LATE_SECONDS = 40;
 const FAILING_CHANNELS = {
   "passkey-fails": "atlas:passkey-create",
   "sign-in-fails": "atlas:sign-in-start",
+  "reopen-fails": "atlas:reopen",
 };
 
 /** Every switch as `fault` takes it: the one list `help` and `fault`'s refusal print. */
@@ -28,6 +29,7 @@ export const FAULT_NAMES = [
   "drop",
   "passkey-fails",
   "sign-in-fails",
+  "reopen-fails",
   "never-signed-in",
   "setting-up",
   "built",

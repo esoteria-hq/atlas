@@ -15,6 +15,9 @@ class DiscoveryParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+type FindingKind = Literal["request", "promise", "stalled"]
+
+
 class DiscoveryFinding(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -22,7 +25,7 @@ class DiscoveryFinding(BaseModel):
     connection_id: str
     thread_id: str
     message_id: str
-    kind: Literal["request", "promise", "stalled"]
+    kind: FindingKind
     quote: str
     published_at: float
     seen_at: float | None

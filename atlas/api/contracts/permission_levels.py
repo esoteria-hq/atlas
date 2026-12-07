@@ -9,7 +9,7 @@ recipients."""
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.approval_email import EmailEdits
 from atlas.api.contracts.approvals import ApprovalCard
@@ -24,21 +24,29 @@ type ActionEffect = Literal["reads", "drafts", "changes", "sends", "spends"]
 
 class ConnectorActionView(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Atlas's tool name, or the app's or MCP server's own action id.
-    id: str
+    id: str = Field(description="Atlas's tool name, or the app's or MCP server's own action id.")
     label: str
-    # The app's or server's own words for it; empty for Atlas's own.
-    about: str
+    about: str = Field(description="The app's or server's own words for it; empty for Atlas's own.")
     effect: ActionEffect
     enabled: bool
     level: PermissionLevelChoice
-    # False for an action that only reads or keeps a private draft, which never waits for review,
-    # and for one that always asks: either has only its toggle.
-    leveled: bool
-    # Every call brings the user a card whatever the level (a purchase, a change in a money app).
-    always_asks: bool
-    # Gmail's and Outlook's Send email, Slack's Send messages: the row offers Drafts off.
-    makes_drafts: bool
+    leveled: bool = Field(
+        description=(
+            "False for an action that only reads or keeps a private draft, which never "
+            "waits for review, and for one that always asks: either has only its toggle."
+        )
+    )
+    always_asks: bool = Field(
+        description=(
+            "Every call brings the user a card whatever the level (a purchase, a change "
+            "in a money app)."
+        )
+    )
+    makes_drafts: bool = Field(
+        description=(
+            "Gmail's and Outlook's Send email, Slack's Send messages: the row offers Drafts off."
+        )
+    )
     drafts_off: bool
 
 
@@ -48,9 +56,13 @@ class PermissionLevelsView(BaseModel):
     model_config = ConfigDict(extra="forbid")
     connection_id: str
     actions: list[ConnectorActionView]
-    # A custom or hosted MCP connection's tool revision, which switching a tool on must name;
-    # None for any other connection.
-    revision: int | None = None
+    revision: int | None = Field(
+        default=None,
+        description=(
+            "A custom or hosted MCP connection's tool revision, which switching a tool on "
+            "must name; None for any other connection."
+        ),
+    )
 
 
 class PermissionLevelsReadParams(BaseModel):
@@ -67,9 +79,13 @@ class PermissionLevelSetParams(Keyed):
     enabled: bool | None = None
     level: PermissionLevelChoice | None = None
     drafts_off: bool | None = None
-    # Switching a custom MCP tool on: the revision the page showed, so a tool whose definition
-    # changed since is never switched on unseen.
-    expected_revision: int | None = None
+    expected_revision: int | None = Field(
+        default=None,
+        description=(
+            "Switching a custom MCP tool on: the revision the page showed, so a tool "
+            "whose definition changed since is never switched on unseen."
+        ),
+    )
 
 
 class ApprovalDraftsOffParams(Keyed):
@@ -99,8 +115,12 @@ class ApprovalSaveSendRuleResult(BaseModel):
 class ApprovalSendRuleParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     approval_id: str
-    # The recipients the user typed on the waiting card; null reads the card as it is.
-    edits: EmailEdits | None = None
+    edits: EmailEdits | None = Field(
+        default=None,
+        description=(
+            "The recipients the user typed on the waiting card; null reads the card as it is."
+        ),
+    )
 
 
 class ApprovalSendRuleResult(BaseModel):
@@ -109,6 +129,11 @@ class ApprovalSendRuleResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     rule: str | None
-    # Why `rule` is null for the recipients typed, in a few of the user's words ("more than 10
-    # people", "no one to name"); null when there is a rule, or Drafts off is why.
-    why_not: str | None = None
+    why_not: str | None = Field(
+        default=None,
+        description=(
+            "Why `rule` is null for the recipients typed, in a few of the user's words "
+            '("more than 10 people", "no one to name"); null when there is a rule, or '
+            "Drafts off is why."
+        ),
+    )

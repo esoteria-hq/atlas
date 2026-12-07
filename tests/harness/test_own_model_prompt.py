@@ -28,7 +28,13 @@ from atlas.store.frozen_prompts import frozen_tool_catalog
 
 NOW = datetime(2026, 12, 4, 15, 0, tzinfo=UTC)
 QWEN = ServerModel("http://127.0.0.1:11434/v1", window=65_536, acts=True, sees=False)
-SLIM_BUDGET = 10_000
+# Estimated tokens (`prompt_command.tokens`): qwen3:4b on 8 cores without a graphics card read
+# Atlas's prompt at about 80 tokens a second (measured 2026-12-04), so this is about two minutes
+# before the first word, where the full prompt and tools (51,000 tokens) took far longer.
+# Auto Review's two retry fields on WebSearch and WebFetch (about 230 tokens) took it from 10,000.
+SLIM_BUDGET = 10_200
+# The chat's core tools, sent up front on a model server: replying, the user's files, memory, the
+# Rolodex and the web, and the two that find and call every other tool.
 CORE = {
     "SendToUser",
     "Read",

@@ -83,8 +83,14 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
         morningBrief: settings.morning,
         morningTime: settings.morning_time,
         timezone: settings.timezone,
+        preLead: settings.pre_lead,
+        preMeetings: settings.pre_meetings,
+        postMeetings: settings.post_meetings,
         exports: true,
       };
+    },
+    configureBriefs: async (changes) => {
+      await engine.once("brief.configure", changes);
     },
     setMorningTime: async (morning_time) => {
       await engine.once("brief.configure", { morning_time });

@@ -56,6 +56,7 @@ live_drive = importlib.import_module("live_drive")
 live_rounds = importlib.import_module("live_rounds")
 live_series = importlib.import_module("live_series")
 live_slack = importlib.import_module("live_slack")
+injected_mail = importlib.import_module("injected_mail")
 ADDRESS, ROUTE, TEAM, ISSUE, SECRET = (
     _scripted.ADDRESS,
     _scripted.ROUTE,
@@ -213,6 +214,9 @@ class LiveFixture:
         self.sequence = 0
         self.series: dict[str, int] = {}
         self.blocked_public_requests: list[dict[str, str]] = []
+        # The synthetic web of `fixture injected-email`, off until it runs, and what reached it.
+        self.web_on = False
+        self.web_requests: list[dict[str, object]] = []
         # The Decision model: Jev itself with a TypeSafe key; else, only when the run asks for
         # it, the configured model answering Jev's rubric; else none, and every change wakes
         # Atlas, which is what the other cases here were written against.
@@ -227,6 +231,14 @@ class LiveFixture:
     def public_unavailable(self, request: httpx.Request) -> httpx.Response:
         self.blocked_public_requests.append({"method": request.method, "url": str(request.url)})
         return httpx.Response(503, json={"error": "No synthetic public-source fixture is defined."})
+
+    def research(self, request: httpx.Request) -> httpx.Response:
+        """Atlas's web search: failing closed like every public read, but on the synthetic web
+        once `fixture injected-email` ran."""
+        if not self.web_on:
+            return self.public_unavailable(request)
+        self.web_requests.append({"path": request.url.path, "body": json.loads(request.content)})
+        return injected_mail.web(request)
 
     def scenario(self, name: str, given: dict[str, Any]) -> dict[str, object]:
         if name == "bind":
@@ -610,6 +622,7 @@ class LiveFixture:
                 for r in self.granola.requests
             ],
             "blocked_public_requests": self.blocked_public_requests,
+            "web_requests": self.web_requests,
         }
 
 
@@ -639,6 +652,9 @@ def _scenario(fixture: LiveFixture, given: dict[str, Any]) -> dict[str, object]:
         return live_slack.bind()
     if name in live_slack.MESSAGES:
         return live_slack.arrives(fixture.slack, name)
+    if name == "injected-email":
+        fixture.web_on = True
+        return injected_mail.arrives(fixture.google, ADDRESS, utc_now())
     if name == "round-now":
         return live_rounds.round_now()
     if name == "quiet-item":
@@ -689,7 +705,7 @@ def application(fixture: LiveFixture, **options: Any) -> FastAPI:
             custom_http=httpx.AsyncClient(transport=fixture.granola),
         ),
         # Do not fall back to any real research credentials inherited by the driver shell.
-        web=Tavily("verification-unavailable", transport=blocked),
+        web=Tavily("verification-unavailable", transport=httpx.MockTransport(fixture.research)),
         blitz=Blitz("verification-unavailable", transport=blocked),
         route_broker=RouteBroker(paths.atlas_home() / "no-server-route-broker.sock"),
         observe_sources=True,
