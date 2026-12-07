@@ -69,8 +69,11 @@ key, WebSearch and WebFetch go through it.
   gives Atlas the same page and tab. While the pane watches, the task's Chrome stays up to 10 idle
   minutes after its run ends. Opened after the Chrome closed, the pane starts it again on its last
   page and form; only a Chrome with nothing to reopen says `Atlas's browser is closed. It opens
-  again when Atlas browses.`, and one a running task hasn't started yet says `Opening Atlas's
-  browser…`.
+  again when Atlas browses.`, and one Atlas is browsing in right now (the chat's entry lit)
+  that hasn't started yet says `Opening Atlas's browser…`. Either way the foot offers no click.
+  An address the bar won't open (this computer's own, a private one, or not a web address) says
+  `Atlas's browser can't open that address` under the bar, keeps what was typed, and the page
+  stays.
 - `chrome-browser`: the plain-browser look. Driven 2026-12-07 on a Linux host's virtual screen
   (`Xvfb :183`), live model, the service started by hand as below. Before, on #262's head
   `e875167dd`, run `2026-12-07-21-19-28-376429`: the page small in a black letterbox with `Show
@@ -84,7 +87,12 @@ key, WebSearch and WebFetch go through it.
   typed number. Run `2026-12-07-22-07-56-1610499`: a pane opened at once on a chat whose Chrome
   had closed showed the page live from the first look; with the pane open and a task running, the
   task's Chrome killed (`pkill -f 'atlas-chrome/tasks/.*browser-profile'`), the page area said
-  `Opening Atlas's browser…`, then the page came back and Atlas finished.
+  `Opening Atlas's browser…`, then the page came back and Atlas finished. Run
+  `2026-12-07-23-25-27-2760020`, after the review's fixes: the pane closed and opened again from
+  the entry 0.6 s into Atlas's 20-second `WaitForPage` showed the page 1.3 s later (the wait's
+  start and end read from the profile's `messages`); during a non-browsing essay, the task's
+  Chrome killed, the pane said closed, not `Opening…`; held, `http://127.0.0.1:<the service's
+  port>/` typed in the bar said it can't open that address and the form stayed.
 - `chrome-show`: at the foot's end, `Open in a window` (its reason, `For dropdowns, autofill or
   file pickers`, as its title);
   pressed, it takes over and a visible Chrome window opens on the task's page alone, in front,
