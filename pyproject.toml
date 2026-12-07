@@ -286,7 +286,8 @@ Fix: break the cycle. Move the code one module needs from the other into the mod
 or down to a layer both can import, or have the caller hand the value in. Why: \
 docs/adr/2026-11-08-every-engine-module-sits-in-an-import-layer.md"""
 
-# A cycle inside a package was hidden by importing inside a function; these packages have none.
+# The layers contract can't see a cycle inside a package; these packages may hold none, even one
+# an import inside a function makes.
 [[tool.importlinter.contracts]]
 name = "No cycle between the modules of approvals or of connections"
 type = "acyclic_siblings"
