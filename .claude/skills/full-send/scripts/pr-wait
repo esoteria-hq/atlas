@@ -11,11 +11,12 @@ Progress and errors that do not end the run go to stderr.
 --until
   green       every check on the current head finished and passed, the base
               branch's required checks among them. A workflow runs again on one
-              head (the PR turned ready, its description changed, a newer run
-              cancelled it), and its newest run that was not skipped decides. A
-              check skipped in that run passes (a path filter skipped it); one a
-              ready PR's workflow skipped in every run waits for the run that
-              counts. A draft is never green: CI skips a draft's jobs
+              head (the PR turned ready, its description changed), and its newest
+              run decides once that run completes; an older run it cancelled no
+              longer counts. A check skipped in that run passes (a path filter
+              skipped it), except a required one. A run from while the PR was a
+              draft, all of its jobs skipped, waits for the run marking it ready
+              starts. A draft is never green: CI skips a draft's jobs
   ready      green, Greptile or Macroscope reviewed the current head, and no
               review thread is unresolved (default)
   any-change  stop after the first poll that prints an event, draft or not
@@ -25,7 +26,8 @@ Exit codes
   1  the condition cannot be met without action: the PR is a draft (`green` and
      `ready` print "draft: CI skips drafts, mark it ready (gh pr ready <pr>)"),
      a check failed, a check was cancelled (the line names the run to rerun),
-     the branch conflicts with its base, the PR
+     a required check skipped or ended neutral, a run has more jobs than one read
+     returns, the branch conflicts with its base, the PR
      closed, `ready` is blocked by unresolved threads or a BEHIND branch, or
      GitHub stayed unreachable
   2  bad arguments, unknown PR, or another pr-wait already watches this PR
@@ -83,6 +85,7 @@ TRANSIENT = re.compile(
     re.IGNORECASE,
 )
 FAILED = ("fail", "cancel")
+MAX_JOBS = 100
 SEVERITY = {"fail": 4, "cancel": 3, "pending": 2, "pass": 1, "skipping": 0}
 CONCLUSIONS = {"SUCCESS": "pass", "SKIPPED": "skipping", "NEUTRAL": "skipping", "CANCELLED": "cancel"}
 STATUSES = {"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}
@@ -105,14 +108,19 @@ query($owner: String!, $name: String!, $number: Int!) {
           comments(first: 100) { nodes { id url body author { login __typename } } }
         }
       }
+      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) {
+        nodes { ... on ReadyForReviewEvent { createdAt } }
+      }
       commits(last: 1) {
         nodes {
           commit {
-            checkSuites(first: 100) {
+            checkSuites(last: 100) {
               nodes {
+                status
                 app { slug }
-                workflowRun { databaseId createdAt workflow { name } }
-                checkRuns(first: 100, filterBy: {checkType: LATEST}) {
+                workflowRun { databaseId createdAt url workflow { databaseId name } }
+                checkRuns(first: %d, filterBy: {checkType: LATEST}) {
+                  totalCount
                   nodes { name status conclusion title detailsUrl }
                 }
               }
@@ -124,7 +132,7 @@ query($owner: String!, $name: String!, $number: Int!) {
     }
   }
 }
-"""
+""" % MAX_JOBS
 
 Json = dict[str, Any]
 
@@ -229,60 +237,94 @@ def parse_target(raw: str | None, repo: str | None) -> tuple[str, int]:
     return repo, pr
 
 
-def head_runs(pr: Json) -> dict[str, list[list[Json]]]:
-    commit = ((pr.get("commits") or {}).get("nodes") or [{}])[-1].get("commit") or {}
-    groups: dict[str, list[tuple[tuple[str, int], list[Json]]]] = {}
-    for suite in (commit.get("checkSuites") or {}).get("nodes") or []:
-        run = suite.get("workflowRun")
-        rows = [
-            {
-                "name": check["name"],
-                "bucket": CONCLUSIONS.get(check["conclusion"], "fail") if check["status"] == "COMPLETED" else "pending",
-                "link": check["detailsUrl"] or "",
-                "description": check["title"] or "",
-                "run": run["databaseId"] if run else None,
-            }
-            for check in suite["checkRuns"]["nodes"]
-        ]
-        if rows:
-            group = f"workflow {run['workflow']['name']}" if run else f"app {(suite.get('app') or {}).get('slug')}"
-            order = (run["createdAt"], run["databaseId"]) if run else ("", 0)
-            groups.setdefault(group, []).append((order, rows))
-    for status in (commit.get("status") or {}).get("contexts") or []:
-        row = {
-            "name": status["context"],
-            "bucket": STATUSES.get(status["state"], "fail"),
-            "link": status["targetUrl"] or "",
-            "description": status["description"] or "",
-            "run": None,
-        }
-        groups.setdefault(f"status {status['context']}", []).append((("", 0), [row]))
-    return {group: [rows for _, rows in sorted(runs, key=lambda run: run[0])] for group, runs in groups.items()}
+class Unreadable(Exception):
+    """The head has more checks than one read returns, so any verdict would be a guess."""
 
 
-def newest_that_ran(runs_oldest_first: list[list[Json]]) -> dict[str, Json]:
-    latest: dict[str, Json] = {}
-    for rows in runs_oldest_first:
-        for row in rows:
-            prev = latest.get(row["name"])
-            if prev is None or (
-                prev["bucket"] != "pending" and (row["bucket"] != "skipping" or prev["bucket"] == "skipping")
-            ):
-                latest[row["name"]] = row
-    return latest
+def check_row(check: Json, run: Json | None) -> Json:
+    done = check["status"] == "COMPLETED"
+    return {
+        "name": check["name"],
+        "bucket": CONCLUSIONS.get(check["conclusion"], "fail") if done else "pending",
+        "conclusion": (check["conclusion"] or "").lower() if done else "",
+        "link": check["detailsUrl"] or "",
+        "description": check["title"] or "",
+        "run": run["databaseId"] if run else None,
+    }
+
+
+def ran_as_draft(suite: Json, ready_at: str | None) -> bool:
+    """A run from before the PR was last marked ready that skipped every job: CI skips drafts."""
+    return (
+        bool(ready_at)
+        and suite["workflowRun"]["createdAt"] < ready_at
+        and suite["status"] == "COMPLETED"
+        and all(row["conclusion"] == "skipped" for row in suite["rows"])
+    )
+
+
+def workflow_rows(suites_oldest_first: list[Json], ready_at: str | None) -> list[Json]:
+    """One workflow's checks. Its newest run decides, and stays pending until that run completes:
+    a job that waits on another isn't created until that one finishes, so an older run cancelled
+    by this one may be the only copy of it for a while."""
+    counted = [suite for suite in suites_oldest_first if not ran_as_draft(suite, ready_at)]
+    if counted and counted[-1]["status"] == "COMPLETED":
+        return counted[-1]["rows"]
+    # Still going, or only draft runs so far (the run marking it ready starts hasn't registered).
+    # A skip there doesn't count yet: a run an edit started while it was a draft skips everything.
+    newest = (counted or suites_oldest_first)[-1]
+    rows = [
+        {**row, "bucket": "pending"} if not counted or row["bucket"] == "skipping" else row
+        for row in newest["rows"]
+    ]
+    if any(row["bucket"] == "pending" for row in rows):
+        return rows
+    run = newest["workflowRun"]
+    still_going = {
+        "name": f"{run['workflow']['name']} run",
+        "bucket": "pending",
+        "conclusion": "",
+        "link": run["url"],
+        "description": "",
+        "run": run["databaseId"],
+    }
+    return [*rows, still_going]
 
 
 def head_checks(pr: Json) -> dict[str, Json]:
+    commit = ((pr.get("commits") or {}).get("nodes") or [{}])[-1].get("commit") or {}
+    ready = ((pr.get("timelineItems") or {}).get("nodes") or [{}])[-1].get("createdAt")
+    ready_at = None if pr.get("isDraft") else ready
+    rows: list[Json] = []
+    workflows: dict[int, list[Json]] = {}
+    for suite in (commit.get("checkSuites") or {}).get("nodes") or []:
+        run = suite.get("workflowRun")
+        jobs = suite["checkRuns"]
+        if jobs["totalCount"] > len(jobs["nodes"]):
+            where = run["url"] if run else (suite.get("app") or {}).get("slug")
+            raise Unreadable(f"run {where} has {jobs['totalCount']} jobs and pr-wait reads {MAX_JOBS} at most")
+        suite_rows = [check_row(check, run) for check in jobs["nodes"]]
+        if run:
+            workflows.setdefault(run["workflow"]["databaseId"], []).append({**suite, "rows": suite_rows})
+        else:
+            # An app's own checks. An app that never posts one (Greptile, Cursor) sits QUEUED forever.
+            rows += suite_rows
+    for suites in workflows.values():
+        suites.sort(key=lambda suite: (suite["workflowRun"]["createdAt"], suite["workflowRun"]["databaseId"]))
+        rows += workflow_rows(suites, ready_at)
+    for status in (commit.get("status") or {}).get("contexts") or []:
+        rows.append({
+            "name": status["context"],
+            "bucket": STATUSES.get(status["state"], "fail"),
+            "conclusion": status["state"].lower(),
+            "link": status["targetUrl"] or "",
+            "description": status["description"] or "",
+            "run": None,
+        })
     checks: dict[str, Json] = {}
-    for group, runs in head_runs(pr).items():
-        latest = newest_that_ran(runs)
-        # A PR turning ready runs each workflow again; until that run registers, only the draft run's skipped jobs show.
-        draft_run_only = group.startswith("workflow ") and all(row["bucket"] == "skipping" for row in latest.values())
-        if draft_run_only and not pr.get("isDraft"):
-            latest = {name: {**row, "bucket": "pending"} for name, row in latest.items()}
-        for name, row in latest.items():
-            if name not in checks or SEVERITY[row["bucket"]] > SEVERITY[checks[name]["bucket"]]:
-                checks[name] = row
+    for row in rows:
+        if row["name"] not in checks or SEVERITY[row["bucket"]] > SEVERITY[checks[row["name"]]["bucket"]]:
+            checks[row["name"]] = row
     return checks
 
 
@@ -316,7 +358,8 @@ def ci_verdict(pr: Json, checks: dict[str, Json], required: set[str]) -> CiVerdi
         failed=names("fail"),
         cancelled=names("cancel"),
         pending=names("pending"),
-        skipped_required=tuple(name for name in names("skipping") if name in required),
+        # A draft's runs skip every job, the required ones among them.
+        skipped_required=() if pr.get("isDraft") else tuple(n for n in names("skipping") if n in required),
     )
 
 
@@ -454,7 +497,10 @@ class Watcher:
             self.required = required_checks(self.repo, base)
             gate = ", ".join(sorted(self.required)) or "none set, so every CI check gates"
             log(f"watching {self.repo}#{self.pr} until {self.until}; required checks: {gate}")
-        checks = head_checks(pr)
+        try:
+            checks = head_checks(pr)
+        except Unreadable as error:
+            self.finish(1, [f"pr-wait stopped: {error}"])
         head = pr["headRefOid"]
         short = head[:7]
         mine = {who(pr)[0], pr["viewer"]}
@@ -468,26 +514,30 @@ class Watcher:
         def bucket(name: str) -> str:
             return checks[name]["bucket"] if name in checks else "pending"
 
+        watched = {name: c for name, c in checks.items() if bot_name(name) not in ADVISORY_BOTS}
+        all_done = bool(ci.gate) and not ci.pending and all(c["bucket"] != "pending" for c in watched.values())
+        # Runs register a few seconds after a push or an edit. Two identical polls in a
+        # row guard against calling a half-registered set of checks finished, and
+        # against reporting a cancel or a skip that a run about to register replaces.
+        snapshot = sorted((name, c["bucket"]) for name, c in watched.items())
+        stable = snapshot == self.prev_snapshot
+        self.prev_snapshot = snapshot
+        green = ci.green and stable
+
         fail_lines: list[str] = []
-        for name in ci.failed + ci.cancelled:
+        for name in ci.failed + ((ci.cancelled + ci.skipped_required) if stable else ()):
             check = checks[name]
             label = "required check" if name in self.required else "check"
             if check["bucket"] == "fail":
                 line = f"{label} failed: {name} {check['link']}"
+            elif check["bucket"] == "skipping":
+                line = f"{label} {check['conclusion']}: {name} {check['link']}; green needs it to pass"
             elif check["run"]:
                 line = f"{label} cancelled: {name} {check['link']}; rerun it: gh run rerun {check['run']} -R {self.repo}"
             else:
                 line = f"{label} cancelled: {name} {check['link']}; rerun it from that page"
             fail_lines.append(line)
             self.emit(f"fail:{head}:{name}:{check['link']}", line)
-        watched = {name: c for name, c in checks.items() if bot_name(name) not in ADVISORY_BOTS}
-        all_done = bool(ci.gate) and not ci.pending and all(c["bucket"] != "pending" for c in watched.values())
-        # Checks appear a few seconds after a push. Two identical polls in a row
-        # guard against calling a half-registered set of checks finished.
-        snapshot = sorted((name, c["bucket"]) for name, c in watched.items())
-        stable = snapshot == self.prev_snapshot
-        self.prev_snapshot = snapshot
-        green = ci.green and stable
 
         # People and bots talking. Edits are never events.
         for comment in comments:

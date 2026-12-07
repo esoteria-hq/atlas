@@ -315,6 +315,16 @@ def test_a_pr_just_marked_ready_waits_for_its_ready_runs(
     assert capsys.readouterr().out == ""
 
 
+def test_a_required_check_skipped_in_a_run_still_going_waits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # PR 247: a run an edit started while it was a draft was still going when it was marked ready.
+    runs = DRAFT_RUNS + WITHOUT_READY_EVIDENCE
+
+    assert watch(runs, "green", monkeypatch, tmp_path, running=frozenset({47868903206})) is None
+    assert capsys.readouterr().out == ""
+
+
 def test_a_ready_run_whose_jobs_all_skip_is_green(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
