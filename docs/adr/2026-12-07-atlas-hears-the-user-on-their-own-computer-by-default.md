@@ -36,13 +36,14 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   engine's own Device on a Linux or Docker engine doesn't count) or a press asked for it. Each
   engine keeps its own record of what it is downloading; nothing of it is shared by the module. The first launch's app connects only after its setup
   screen's Next, so the download never slows that screen. A failed download is tried again after
-  5 minutes, or at the next press. Once the model is there the loop hears half a second of
+  30 s, or at the next press (review round, 2026-12-08: it was 5 minutes, and a press that asked
+  for the retry was told speech was down). Only a download that fetches something logs it. Once the model is there the loop hears half a second of
   silence with it, once per engine: the first run after the download took about 5 s, later ones
   about 0.5 s.
-- **A press says what is true while the model isn't there.** Missing or downloading: the new
-  error code `stt_preparing`, which the desktop says as "Speech is still downloading. Try again
-  soon." Failed, or a computer with no pinned runtime (Windows): `stt_unavailable`, "Speech is
-  down. Try again in a moment.", and the press asks for another try.
+- **A press says what is true while the model isn't there.** Missing, downloading, or failed
+  (the press asks for another try, which starts within 5 s): the new error code `stt_preparing`,
+  which the desktop says as "Speech is still downloading. Try again soon." A computer with no
+  pinned runtime (Windows): `stt_unavailable`, "Speech is down. Try again in a moment."
 - **A take is heard as it is spoken.** The runtime hears a WAV in a few hundred milliseconds on
   an idle Mac (5.6 s of speech in 0.25 to 0.5 s, about 1 s cold), so no resident server. Until its
   first words the take is looked at about every second, each look hearing only what came since

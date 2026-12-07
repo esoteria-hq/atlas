@@ -45,9 +45,9 @@ class LocalStt:
         take_id: str | None = None,
     ) -> "LocalStream":
         """The take, opened at once when the model is on disk. Otherwise it leaves its line and
-        raises SpeechToTextPreparing while the model is missing or downloading (asking for it),
-        SpeechToTextUnavailable when its download failed (asking again) or this computer can't
-        run it."""
+        raises SpeechToTextPreparing while the model is missing, downloading or failed (asking
+        for it: the engine's next look, within seconds, downloads it again), or
+        SpeechToTextUnavailable when this computer can't run it."""
         installed = on_disk(self._model)
         if installed is not None:
             return LocalStream(
@@ -59,7 +59,7 @@ class LocalStt:
         log_listened(
             Listened("Parakeet", kind, take_id, 0.0, 0, 0.0, f"not ready: model {state}", True, 0)
         )
-        if state in ("missing", "downloading"):
+        if state != "unsupported":
             raise SpeechToTextPreparing(f"{self._model.name} is still downloading")
         raise SpeechToTextUnavailable(f"{self._model.name} is {state}")
 

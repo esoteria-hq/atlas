@@ -24,7 +24,7 @@ from atlas.speech_models import RUNTIME_VERSION, RUNTIMES, LocalModel, Pinned
 
 logger = logging.getLogger(__name__)
 
-RETRY_AFTER = 300.0
+RETRY_AFTER = 30.0
 
 type ModelState = Literal["installed", "downloading", "missing", "failed", "unsupported"]
 
@@ -102,12 +102,15 @@ async def install(*models: LocalModel, http: httpx.AsyncClient | None = None) ->
                 if not _present(model.weights, installed.weights(model))
             ]
             if needs_runtime or missing:
+                names = [archive.name] * needs_runtime + [pinned.name for pinned, _ in missing]
+                logger.info("Downloading the local speech files %s", ", ".join(names))
                 client = nullcontext(http) if http is not None else _network()
                 async with client as fetcher:
                     if needs_runtime:
                         await _install_runtime(fetcher, archive, runtime)
                     for pinned, target in missing:
                         await _download(fetcher, pinned, target)
+                logger.info("Downloaded the local speech files %s", ", ".join(names))
     except (OSError, httpx.HTTPError, tarfile.TarError):
         raise LocalModelsUnavailable(
             "Atlas couldn't download its speech model. "
@@ -166,14 +169,11 @@ class LocalModels:
         if not wanted and now < self._next_try.get(model.id, now):
             return
         self._wanted.discard(model.id)
-        logger.info("Downloading the local speech model %s", model.id)
         try:
             await self.fetch(model)
         except LocalModelsUnavailable as unavailable:
             self._next_try[model.id] = now + RETRY_AFTER
             logger.warning("Local speech model %s didn't download: %s", model.id, unavailable)
-            return
-        logger.info("Local speech model %s is ready", model.id)
 
 
 def _network() -> httpx.AsyncClient:

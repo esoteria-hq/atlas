@@ -15,7 +15,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from atlas import local_models
 from atlas.api.app import create_app
-from atlas.speech_models import PARAKEET_V3
+from atlas.speech_models import PARAKEET_V3, LocalModel
 from atlas.store import db, takes
 from atlas.voice import local_stt
 from atlas.voice.local_stt import LocalStt
@@ -190,7 +190,11 @@ def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloa
     with pytest.raises(local_models.LocalModelsUnavailable):
         asyncio.run(models.fetch(PARAKEET_V3))
     tried: list[float] = []
-    monkeypatch.setattr(models, "fetch", lambda *_: tried.append(1) or asyncio.sleep(0))
+
+    async def fetch(*asked: LocalModel) -> None:
+        tried.append(1)
+
+    monkeypatch.setattr(models, "fetch", fetch)
 
     with pytest.raises(SpeechToTextPreparing):
         asyncio.run(LocalStt(PARAKEET_V3, models).open())

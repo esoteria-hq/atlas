@@ -182,11 +182,11 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   take in `stt_unavailable`, never in the parts before it. A `cancel` while they are heard drops
   the take (the desktop's Esc). The desktop waits 10 s longer for `transcript.final`
   (`FINAL_TEXT_WITHIN_MS`) before it falls back to the words heard so far. While the model isn't on disk a press is refused with
-  `stt_preparing` when it is missing or downloading (the desktop's "Speech is still downloading. Try again soon.") and
-  `stt_unavailable` when its download failed or this computer has no runtime (Windows); a refused
+  `stt_preparing` when it is missing, downloading or its download failed (the desktop's "Speech is still downloading. Try again soon.") and
+  `stt_unavailable` when this computer has no runtime (Windows); a refused
   press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every
   5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so never
-  behind the first launch's setup screen; a failed download is tried again after 5 minutes, or at
+  behind the first launch's setup screen; a failed download is tried again after 30 s, or at
   the next press; once the model is on disk the loop hears it once (`local_stt.warm_up`), so the
   first press doesn't pay for loading it; it downloads the speaker labels model for chat
   recordings and meetings the same way. Each engine keeps its own `LocalModels`
