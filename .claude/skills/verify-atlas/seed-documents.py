@@ -237,9 +237,9 @@ def main() -> None:
         with db.transaction(database):
             database.execute(
                 "INSERT INTO briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,"
-                "created_at,task_id,skill_id,skill_version,body) VALUES(?,'post',?,'seed-globex',"
-                "?,?,'Post-meeting brief: Globex renewal call',?,?,'bundled:post-meeting-brief',"
-                "'seed',?)",
+                "meeting_title,created_at,task_id,skill_id,skill_version,body)"
+                " VALUES(?,'post',?,'seed-globex',?,?,'Post-meeting brief: Globex renewal call',"
+                "'Globex renewal call',?,?,'bundled:post-meeting-brief','seed',?)",
                 (post, post, f"{today}T09:00:00+00:00", today, now - 60, post_task.id, WRITE_UP),
             )
         brief_run(database, post_task, "brief:post", "Post-meeting brief", post, now - 60)

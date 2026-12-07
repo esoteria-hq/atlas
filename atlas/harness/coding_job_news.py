@@ -5,7 +5,7 @@ screenshots and recordings its summary names and its coding agent's summary."""
 import sqlite3
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import AGENT_NAMES, MAC
+from atlas.coding_agent_kinds import MAC
 from atlas.coding_job_results import Result
 from atlas.store import coding_jobs, tasks
 from atlas.store.coding_jobs import Job
@@ -84,9 +84,7 @@ def take(connection: sqlite3.Connection, task_id: str) -> list[str]:
     task = tasks.find(connection, task_id)
     watched = coding_jobs.take_watched(connection, task.session_id) if task else []
     return [
-        f"{coding_jobs.NEWS_LEAD}{job.title}” {coding_jobs.news_names(job.job_id)}"
-        f" {AGENT_NAMES.get(job.agent, job.agent)})"
-        f" {_ended(job, job.result, watched=job in watched)}{_LIST_IT}]"
+        coding_jobs.news_line(job, _ended(job, job.result, watched=job in watched) + _LIST_IT)
         for job in [*own, *watched]
         if job.result is not None
     ]

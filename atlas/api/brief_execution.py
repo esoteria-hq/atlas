@@ -15,6 +15,7 @@ from atlas.harness.agent import Agent
 from atlas.skills.catalog import load
 from atlas.store import (
     brief_notes,
+    brief_titles,
     briefs,
     meetings,
     rolodex_people,
@@ -34,7 +35,6 @@ SKILLS: dict[BriefKind, str] = {
     "pre": "meeting-brief",
     "post": "meeting-write-up",
 }
-TITLES = {"morning": "Morning brief", "pre": "Pre-meeting brief", "post": "Post-meeting brief"}
 NO_SPEECH = "No speech was captured in this recording, so there is nothing to write up."
 
 
@@ -60,7 +60,7 @@ def ensure(database: sqlite3.Connection, now: float) -> None:
         routines.save(
             database,
             routine_id=identity,
-            name=TITLES[kind],
+            name=brief_titles.TITLES[kind],
             instruction=instruction,
             schedule=routine.schedule if routine else None,
             timezone=routine.timezone if routine else str(config.rep_timezone() or "UTC"),
@@ -161,7 +161,7 @@ def admit(
             # An automatic brief reports to the Coordinator
             # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
             subagent_type="brief",
-            description=TITLES[kind],
+            description=brief_titles.TITLES[kind],
             allowed_tools=tools,
         )
         task = tasks.current(database, session_id)
@@ -391,13 +391,16 @@ def _unspoken(
     source = "event" if automatic else "chat"
     sessions.create_session(database, session_id, source=source, model="", now=now.timestamp())
     message_id = sessions.add_message(
-        database, session_id, sessions.Message("user", TITLES["post"]), now=now.timestamp()
+        database,
+        session_id,
+        sessions.Message("user", brief_titles.TITLES["post"]),
+        now=now.timestamp(),
     )
     task = tasks.written(
         database,
         session_id,
         message_id,
-        instruction=TITLES["post"],
+        instruction=brief_titles.TITLES["post"],
         trigger=source,
         toolset="brief",
         result=NO_SPEECH,
@@ -423,12 +426,13 @@ def retain(
     skill: dict[str, Any],
 ) -> BriefRunResult:
     identity = uuid.uuid4().hex
-    title = TITLES[kind] + (": " + meeting["title"] if meeting else "")
+    meeting_title = meeting["title"] if meeting else None
+    title = brief_titles.title(kind, meeting_title)
     database.execute(
         (
             "INSERT INTO "
-            "briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,created_at,task_id,skill_id,skill_version)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+            "briefs(id,kind,occurrence,meeting_id,starts_at,for_date,title,meeting_title,"
+            "created_at,task_id,skill_id,skill_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
         ),
         (
             identity,
@@ -438,6 +442,7 @@ def retain(
             meeting.get("start") if meeting else None,
             day,
             title,
+            meeting_title,
             now.timestamp(),
             task.id,
             skill["id"],
@@ -480,7 +485,7 @@ def reject(
         session_id = uuid.uuid4().hex
         agent.run(
             session_id,
-            TITLES[kind],
+            brief_titles.TITLES[kind],
             trigger="event",
             toolset="proactive",
             allowed_tools=frozenset(),
@@ -541,7 +546,7 @@ def context(
             if d["skill_id"] == skill["id"] and d["skill_version"] == skill["version"]
         ],
     }
-    title = TITLES[kind] + (": " + meeting["title"] if meeting else "")
+    title = brief_titles.title(kind, meeting["title"] if meeting else None)
     instruction = (
         BRIEF_INSTRUCTIONS
         + (MORNING_HEADLINE if kind == "morning" else "")

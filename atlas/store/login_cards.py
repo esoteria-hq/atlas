@@ -8,15 +8,14 @@ for Atlas's own work, and the site's origin); a later run while it is open reuse
 user's Dismiss holds off a new one, and only for `DISMISS_HOLDS` or until the routine changes; its
 work stopped any other way (the user's Stop, Atlas withdrawing it) leaves a new card next time.
 Dismissing the card's Secure Form is the card's Dismiss too.
-The card's own work is a sign-in run (toolset `sign_in`) on the cloud computer. It waits on the
-user (`waits.LOGIN_CARD`) and starts only when they act on the card (its Continue, kept as the
-run's direction `CONTINUED`), so the page it opens and the Secure Form's fields it checks are the
-live ones; with the user there, it fills a login the Vault holds for the site first,
-then asks for the login with the Secure Form, or hands them
-the Screen (docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md). Once the
-page shows the site signed in, the run says so (`ReportSignedIn`, kept by `mark_signed_in`); only
-when that work then finishes does the card leave Approvals (`signed_in`), and the routine's next
-run starts signed in through saved sign-ins.
+The card's own work is a sign-in run (toolset `sign_in`) on the cloud computer. It waits on the user
+(`waits.LOGIN_CARD`) and starts only when they act on the card (its Continue, `mark_continued`), so
+the page it opens and the Secure Form's fields it checks are the live ones; with the user there, it
+fills a login the Vault holds for the site first, then asks for the login with the Secure Form, or
+hands them the Screen (docs/adr/2026-11-15-a-login-cards-sign-in-fills-the-saved-login-first.md).
+Once the page shows the site signed in, the run says so (`ReportSignedIn`, kept by
+`mark_signed_in`); only when that work then finishes does the card leave Approvals (`signed_in`),
+and the routine's next run starts signed in through saved sign-ins.
 A sign-in run that finishes without saying so leaves its card, its result saying why."""
 
 import sqlite3
@@ -25,7 +24,15 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlsplit
 
-from atlas.store import execution_cards, notifications, routines, sessions, tasks, waits
+from atlas.store import (
+    execution_cards,
+    notifications,
+    routines,
+    sessions,
+    task_directions,
+    tasks,
+    waits,
+)
 from atlas.store.db import transaction
 from atlas.web_origins import web_address, web_origin
 
@@ -81,6 +88,22 @@ def leave(database: sqlite3.Connection, work: tasks.Task, address: str, *, now: 
                 return LoginCard(last, "open", origin)
         left = _left(database, routine, revision, origin, address, now)
         return LoginCard(left, "left", origin)
+
+
+def mark_continued(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
+    """The user pressed Continue on the card whose work is `task_id`: they are there to sign in
+    (`continued_at`), and its sign-in work is told so in its directions (`CONTINUED`)."""
+    with transaction(database):
+        database.execute("UPDATE login_cards SET continued_at=? WHERE task_id=?", (now, task_id))
+        task_directions.add_authority(database, task_id, CONTINUED, now=now)
+
+
+def continued_at(database: sqlite3.Connection, task_id: str) -> float | None:
+    """When the user last pressed Continue on the card whose work is `task_id`; None if never."""
+    row = database.execute(
+        "SELECT continued_at FROM login_cards WHERE task_id=?", (task_id,)
+    ).fetchone()
+    return row[0] if row else None
 
 
 def mark_signed_in(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
