@@ -283,16 +283,17 @@ def check_sealing() -> None:
     _sealing_key()
 
 
-def holds_sealed() -> bool:
-    """Whether the credentials folder holds a sealed file, which only the Vault key opens. Only
-    reads; a file that can't be read or isn't JSON counts as none."""
+def sealed_files() -> list[Path]:
+    """The credentials folder's sealed files, which only the Vault key opens. Only reads; a file
+    that can't be read or isn't JSON counts as none."""
+    sealed: list[Path] = []
     for path in paths.credentials_dir().glob("*.json"):
         try:
             if _is_sealed(json.loads(path.read_text())):
-                return True
+                sealed.append(path)
         except (OSError, ValueError):
             continue
-    return False
+    return sealed
 
 
 def _opens_if_sealed(path: Path) -> None:
@@ -311,17 +312,37 @@ def _is_sealed(stored: object) -> bool:
 def _opened(path: Path, envelope: dict[str, object]) -> object:
     if envelope.get("v") != _SEALED_FORM:
         raise CredentialsShut(f"{path.name} is sealed in a form this Atlas doesn't know")
-    key = _sealing_key()
-    try:
-        sealed = base64.urlsafe_b64decode(str(envelope.get("sealed", "")))
-        plain = AESGCM(key).decrypt(sealed[:_NONCE], sealed[_NONCE:], _bound_to(path))
-    except (binascii.Error, InvalidTag, ValueError):
+    plain = _unsealed(_sealing_key(), path, envelope)
+    if plain is None:
         raise CredentialsShut(
             f"{path.name} won't open with {VAULT_KEY_NAME}: sealed with another key or under "
             "another name",
             said=_ANOTHER_KEY,
-        ) from None
+        )
     return json.loads(plain)
+
+
+def _unsealed(key: bytes, path: Path, envelope: dict[str, object]) -> bytes | None:
+    try:
+        sealed = base64.urlsafe_b64decode(str(envelope.get("sealed", "")))
+        return AESGCM(key).decrypt(sealed[:_NONCE], sealed[_NONCE:], _bound_to(path))
+    except (binascii.Error, InvalidTag, ValueError):
+        return None
+
+
+def opens_with(path: Path, server_key: bytes) -> bool:
+    """Whether the sealed file at `path` opens with the Vault's key `server_key`, as
+    `read_private` would open it with that key. Only reads, and logs nothing."""
+    try:
+        stored: object = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    if not _is_sealed(stored):
+        return False
+    envelope = cast(dict[str, object], stored)
+    if envelope.get("v") != _SEALED_FORM:
+        return False
+    return _unsealed(_credentials_key(server_key), path, envelope) is not None
 
 
 def _bound_to(path: Path) -> bytes:
@@ -349,6 +370,10 @@ def _sealing_key() -> bytes:
     server_key = vault_key_bytes(text)
     if server_key is None:
         raise CredentialsShut(f"{VAULT_KEY_NAME} in the key file isn't a 32-byte key")
+    return _credentials_key(server_key)
+
+
+def _credentials_key(server_key: bytes) -> bytes:
     derive = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"atlas credentials")
     return derive.derive(server_key)
 

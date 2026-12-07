@@ -1,10 +1,10 @@
 """An engine on a profile that holds something sealed with the Vault key, ATLAS_VAULT_KEY (a
-sign-in in the credentials folder, `tokens.holds_sealed`, or a row the Vault sealed,
+sign-in in the credentials folder, `tokens.sealed_files`, or a row the Vault sealed,
 `vault.holds_sealed`, as the installers ask before making a key), stops as it starts when it has
-no key: it would otherwise start and fail every sign-in, refresh and Vault use quietly. A profile
-with nothing sealed starts without one, as a fresh install does. An engine whose key isn't one (not
-32 bytes in URL-safe base64) stops whatever the profile holds, as it could neither seal nor open
-anything; a well-formed key that isn't the profile's isn't caught here.
+no key, or one that opens none of it: it would otherwise start and fail every sign-in, refresh and
+Vault use quietly, and seal what it kept with the wrong key. A profile with nothing sealed starts
+without one, as a fresh install does. An engine whose key isn't one (not 32 bytes in URL-safe
+base64) stops whatever the profile holds, as it could neither seal nor open anything.
 
 The engine (`api.app`, as `atlas serve` or any other process makes it) and `atlas worker` call
 `refuse_without_vault_key` first, before anything reads or refreshes a credential. It says why
@@ -14,7 +14,6 @@ reach the engine to ask; an engine that starts takes them away. It changes nothi
 the same words each time, so a supervisor starting it again ends where the first start did until
 the key is back."""
 
-import os
 import sqlite3
 import sys
 from contextlib import closing, suppress
@@ -31,7 +30,7 @@ KEYCHAIN_SERVICE = "ai.esoteria.atlas"
 
 def refuse_without_vault_key() -> None:
     """Exits with NO_VAULT_KEY when the profile holds something sealed and this engine has no
-    Vault key, or when it has one that isn't a key."""
+    Vault key, or one that opens none of it, or when it has one that isn't a key."""
     note = paths.engine_cant_start()
     said = _why_not()
     if said is None:
@@ -47,26 +46,43 @@ def refuse_without_vault_key() -> None:
 
 def _why_not() -> str | None:
     key = config.secret(tokens.VAULT_KEY_NAME)
-    if not key:
-        return _no_key() if _holds_sealed() else None
-    return _not_a_key() if tokens.vault_key_bytes(key) is None else None
+    server_key = tokens.vault_key_bytes(key) if key else None
+    if key and server_key is None:
+        return _not_a_key()
+    opens = _a_sign_in_opens(server_key)
+    if opens is None:
+        opens = _vault_opens(server_key)
+    if opens is not False:
+        return None
+    return _another_key() if key else _no_key()
 
 
-def _holds_sealed() -> bool:
-    """A database it can't read counts as holding nothing: one a killed write left unfinished
-    outside WAL (a hot journal, which only a connection that may write rolls back) or another
-    process locks. The engine then starts and `db.connect` recovers it, as before this check, and
-    the check itself never writes, so a refusal leaves the profile as it was."""
-    if tokens.holds_sealed():
-        return True
+def _vault_opens(server_key: bytes | None) -> bool | None:
+    """Whether the key (none opens nothing) opens what the Vault sealed, by the Vault's own key
+    check; None when it holds nothing sealed or its database can't be read: one a killed write
+    left unfinished outside WAL (a hot journal, which only a connection that may write rolls back)
+    or another process locks. The engine then starts and `db.connect` recovers it, as before this
+    check, and the check itself never writes, so a refusal leaves the profile as it was."""
     database = paths.database()
     if not database.exists():
-        return False
+        return None
     try:
         with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
-            return vault.holds_sealed(connection)
+            if not vault.holds_sealed(connection):
+                return None
+            return server_key is not None and vault.opens_with(connection, server_key)
     except sqlite3.Error:
-        return False
+        return None
+
+
+def _a_sign_in_opens(server_key: bytes | None) -> bool | None:
+    """Whether the key opens one of the credentials folder's sealed sign-ins; None when it holds
+    none. One is enough: a file copied in under another name opens with no key, which says
+    nothing of the key."""
+    sealed = tokens.sealed_files()
+    if not sealed:
+        return None
+    return server_key is not None and any(tokens.opens_with(path, server_key) for path in sealed)
 
 
 def _no_key() -> str:
@@ -87,6 +103,16 @@ def _no_key() -> str:
     return f"{words} {_starting_again()}"
 
 
+def _another_key() -> str:
+    key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
+    return (
+        f"The Vault key doesn't match: {paths.atlas_home()} was sealed with another key, so this"
+        f" engine's {tokens.VAULT_KEY_NAME} opens none of its sign-ins or Vault items, and what it"
+        " sealed now would open only with this one. Put the profile's own key in"
+        f" {key_file}, on the line {tokens.VAULT_KEY_NAME}=<the profile's key>. {_starting_again()}"
+    )
+
+
 def _not_a_key() -> str:
     key_file = paths.key_file() if config.self_hosted() else paths.SERVER_KEYS
     return (
@@ -104,10 +130,11 @@ def _starting_again() -> str:
     container on the volume, as docs/self-hosting.md shows; on a Mac and a PC, the launch agent and
     the Scheduled Task's runner (scripts/windows_service.py), which start it again at most every
     10 s, reading the key again; on Linux, the installer's systemd unit, which doesn't start again
-    an engine that exited with NO_VAULT_KEY, or its loop where there's no systemd, which stops."""
+    an engine that exited with NO_VAULT_KEY, or its loop where there's no systemd, which stops and
+    which the installer starts again."""
     if not config.self_hosted():
         return "Then restart this profile's engine service."
-    if os.environ.get("ATLAS_IN_DOCKER"):
+    if paths.in_docker():
         return (
             "In Docker, do that from a container of its own on the same volume (docker run --rm"
             " -it -v atlas-data:/data --entrypoint sh ghcr.io/esoteria-hq/atlas), then run"
@@ -115,4 +142,7 @@ def _starting_again() -> str:
         )
     if sys.platform in ("darwin", "win32"):
         return "Atlas then starts again by itself within 10 seconds."
-    return "Then start Atlas again: run systemctl --user restart atlas, or run the installer again."
+    return (
+        "Then start Atlas again: run the installer again, or systemctl --user restart atlas where"
+        " systemd runs it."
+    )

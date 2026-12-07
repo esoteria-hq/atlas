@@ -118,12 +118,18 @@ def available() -> bool:
         return True
     try:
         with closing(open_database()) as database:
-            row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
-            if row is None or _opens_check(_derived(server_key, str(row[0])), cast(bytes, row[1])):
-                return True
-            return not holds_sealed(database)
+            return opens_with(database, server_key)
     except sqlite3.Error:
         return True
+
+
+def opens_with(database: sqlite3.Connection, server_key: bytes) -> bool:
+    """Whether the Vault's key `server_key` opens what the Vault sealed: its key check opens with
+    it, or there's no check yet or nothing sealed. Only reads, and logs nothing."""
+    row = database.execute("SELECT vault_id, key_check FROM vault_key").fetchone()
+    if row is None or _opens_check(_derived(server_key, str(row[0])), cast(bytes, row[1])):
+        return True
+    return not holds_sealed(database)
 
 
 def entries(database: sqlite3.Connection) -> list[VaultEntry]:
