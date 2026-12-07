@@ -520,7 +520,7 @@ class Browsers:
 
     async def _close_idle(self, entry: OwnedBrowser) -> None:
         """Close the task's Chrome, keeping its form in memory for when the task starts it again."""
-        if (form := await self._form_to_carry(entry)) is not None:
+        if (form := await self._form_to_carry(entry)) is not None and form.fields:
             self._kept_forms.pop(entry.task_id, None)
             self._kept_forms[entry.task_id] = form
             while len(self._kept_forms) > _KEPT_FORMS:
