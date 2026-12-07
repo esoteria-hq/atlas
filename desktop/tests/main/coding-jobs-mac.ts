@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import type { CodingJobOnTheMac, CodingStartParams } from "../../src/contract/generated";
 import { jobBoxProfile } from "../../src/main/coding-jobs/box";
 import type { CodingJobPorts } from "../../src/main/coding-jobs/jobs";
@@ -287,6 +287,13 @@ writeFileSync(
 );
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" };
 
+/** The folder of the git the tests make projects with, which the app's PATH puts first after the
+ * pretend programs: a Mac's /usr/bin/git can be older than it, and read none of a project it
+ * made in git's newer formats. */
+function gitFolder(): string {
+  return dirname(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim());
+}
+
 /** A computer of the test's own: its home folder, a GitHub with acme/site, and the pretend
  * programs. */
 export function testComputer(
@@ -372,7 +379,7 @@ export function testComputer(
     env: {
       ...gitEnv,
       HOME: home,
-      PATH: `${bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`,
+      PATH: `${bin}:${gitFolder()}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`,
       GH_TOKEN: "GH-SECRET",
       GITHUB_TOKEN: "GH-SECRET",
       SSH_AUTH_SOCK: join(scratch, "agent.sock"),

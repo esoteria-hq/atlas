@@ -14,6 +14,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeviceRefused } from "../../src/main/device/asks";
@@ -33,6 +34,13 @@ import {
 } from "./coding-jobs-mac";
 
 afterEach(stopRunners);
+
+/** Whether the tests' git makes a project in git's reftable format, as git 2.45 and later do. */
+const MAKES_REFTABLE = (() => {
+  const version = /(\d+)\.(\d+)/.exec(git(tmpdir(), "--version"));
+  const [major, minor] = [Number(version?.[1] ?? 0), Number(version?.[2] ?? 0)];
+  return major > 2 || (major === 2 && minor >= 45);
+})();
 
 function whatTheUserHas(project: string) {
   return {
@@ -388,19 +396,43 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(git(join(home, PROJECT), "branch", "--list", BRANCH)).toBe("");
       expect(ended).toEqual([]);
     });
+
+    it.runIf(MAKES_REFTABLE)(
+      "refuses a project whose git keeps its branches in reftable, saying why",
+      async () => {
+        const { home, runner, ended } = testComputer("commit", { project: "none" });
+        const asked = { ...IN_PROJECT, ...made(home, "code/tables", "reftable") };
+
+        const refused = await runner.handlers["coding.start"](asked).catch(
+          (error: unknown) => error,
+        );
+
+        expect(refused).toBeInstanceOf(DeviceRefused);
+        expect(refused instanceof DeviceRefused && refused.message).toBe(
+          "~/code/tables keeps its branches in git's reftable format, where Atlas can't keep a coding job from moving the branches the user has checked out, so nothing started.",
+        );
+        expect(existsSync(join(home, "Atlas", "coding-jobs", JOB))).toBe(false);
+        expect(git(join(home, "code", "tables"), "worktree", "list")).not.toContain("\n");
+        expect(ended).toEqual([]);
+      },
+    );
   },
 );
 
 function made(
   home: string,
   path: string,
-  what: "plain" | "empty" | "project",
+  what: "plain" | "empty" | "project" | "reftable",
 ): Partial<typeof IN_PROJECT> {
   const folder = join(home, path);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "README.md"), "a folder\n");
-  if (what !== "plain") git(folder, "init", "--quiet");
-  if (what === "project") git(folder, "add", "README.md");
-  if (what === "project") git(folder, "commit", "--quiet", "-m", "Start");
+  if (what !== "plain") {
+    git(folder, "init", "--quiet", ...(what === "reftable" ? ["--ref-format=reftable"] : []));
+  }
+  if (what === "project" || what === "reftable") {
+    git(folder, "add", "README.md");
+    git(folder, "commit", "--quiet", "-m", "Start");
+  }
   return { folder: `~/${path}` };
 }
