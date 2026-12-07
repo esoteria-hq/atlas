@@ -39,12 +39,12 @@ internal static class AppInput
         {
             for (var count = 0; count < clicks; count++)
                 if (Press(pid, target, button, deadline) is null) throw new Refusal("input_failed");
-            Used[pid] = target;
+            Use(pid, target, deadline);
             return AppCommands.Via("ax_press");
         }
         if (clicks == 1 && target is not null && Press(pid, target, button, deadline) is { } pressed)
         {
-            Used[pid] = pressed;
+            Use(pid, pressed, deadline);
             return AppCommands.Via("ax_press");
         }
         var clickedWindow = aimed?.Window ?? AppWindow.Resolve(pid, id);
@@ -53,11 +53,11 @@ internal static class AppInput
         {
             if (button != AppMouseButton.Left) throw new Refusal("input_failed");
             AppEdit.Select(pid, target, clickedPoint, null, clicks, deadline);
-            Used[pid] = target;
+            Use(pid, target, deadline);
             return AppCommands.Via("ax");
         }
-        AppPointer.Click(clickedWindow, clickedPoint, button, clicks);
-        if (target is not null) Used[pid] = target;
+        AppPointer.Click(clickedWindow, clickedPoint, button, clicks, deadline);
+        if (target is not null) Use(pid, target, deadline);
         return AppCommands.Via("events");
     }
 
@@ -72,7 +72,7 @@ internal static class AppInput
             ?? throw new Refusal("no_focused_field");
         if (field.Current.IsPassword) throw new Refusal("secure_field");
         AppText.Insert(pid, field, text, deadline);
-        Used[pid] = field;
+        Use(pid, field, deadline);
         return AppCommands.Via("ax");
     }
 
@@ -88,6 +88,7 @@ internal static class AppInput
             if (wanted is double number && element.TryGetCurrentPattern(RangeValuePattern.Pattern, out var found)
                 && found is RangeValuePattern range && !range.Current.IsReadOnly)
             {
+                deadline.BeforeActing();
                 range.SetValue(number);
                 return range.Current.Value == number ? AppCommands.Via("ax") : throw new Refusal("not_confirmed");
             }
@@ -100,6 +101,7 @@ internal static class AppInput
                     throw new Refusal("not_settable");
                 return AppCommands.Via("ax");
             }
+            deadline.BeforeActing();
             value.SetValue(text);
             return value.Current.Value == text ? AppCommands.Via("ax") : throw new Refusal("not_confirmed");
         }
@@ -119,11 +121,16 @@ internal static class AppInput
         try { performed = action.TryPerform(pid, element, deadline); }
         catch (InvalidOperationException) { throw new Refusal("action_failed"); }
         if (!performed) throw new Refusal("action_unsupported");
-        if (action.Name == "Invoke") Used[pid] = element;
+        if (action.Name == "Invoke") Use(pid, element, deadline);
         return AppCommands.Via("ax");
     }
 
-    public static void UsedField(int pid, AutomationElement field) => Used[pid] = field;
+    /// The element later app-type and app-key go to.
+    public static void Use(int pid, AutomationElement element, Deadline deadline)
+    {
+        deadline.BeforeActing();
+        Used[pid] = element;
+    }
 
     public static AutomationElement? Element(int pid, Aim aim) =>
         aim is Aim.Element element ? AppSnapshots.Element(pid, element.Snapshot, element.Id) : null;

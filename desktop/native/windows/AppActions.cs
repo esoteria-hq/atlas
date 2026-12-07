@@ -50,6 +50,7 @@ internal sealed record AppAction(
     {
         if (Name == "Invoke" && AppButton.Invoke(pid, element, deadline)) return true;
         if (!element.TryGetCurrentPattern(Pattern, out var pattern)) return false;
+        deadline.BeforeActing();
         Perform(pattern);
         return true;
     }

@@ -212,10 +212,19 @@ internal static class AppWin32
 internal readonly record struct Deadline(long At)
 {
     private const int RequestMs = 3_000;
+    private const int GraceMs = 250;
 
     public static Deadline Start() => new(Environment.TickCount64 + RequestMs);
 
     public long Remaining => At - Environment.TickCount64;
 
+    /// How long the helper waits for the request's work: a moment past its time, so a step that
+    /// refuses when the time runs out still answers with its own code.
+    public TimeSpan Answer => TimeSpan.FromMilliseconds(Math.Max(0, Remaining) + GraceMs);
+
     public uint LeftOrFail() => Remaining is > 0 and var left ? (uint)left : throw new Refusal("automation_failed");
+
+    /// Before each step that changes the app or what the helper keeps for it: the helper answers
+    /// only once the time is up, so a call that returns after that does nothing more.
+    public void BeforeActing() => LeftOrFail();
 }

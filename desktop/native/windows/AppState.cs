@@ -21,7 +21,7 @@ internal static class AppState
 
     /// The reply: the app, the window and the canvas scale, every window on this desktop, a new
     /// `snapshot` and its `elements` in reading order (a parent before its children).
-    public static JsonObject Read(int pid, long? windowId, bool menus)
+    public static JsonObject Read(int pid, long? windowId, bool menus, Deadline deadline)
     {
         var app = AppTarget.App(pid);
         var window = AppWindow.Resolve(pid, windowId);
@@ -30,6 +30,8 @@ internal static class AppState
         catch (ElementNotAvailableException) { throw new Refusal(windowId is null ? "no_window" : "window_not_found"); }
         var walk = new Walk(window, menus, DateTime.UtcNow + WalkTime);
         walk.Visit(root, null, 0);
+        var focused = Focused(pid, window)?.GetRuntimeId();
+        deadline.BeforeActing();
         var reply = new JsonObject
         {
             ["ok"] = true,
@@ -41,7 +43,7 @@ internal static class AppState
             ["elements"] = walk.Listed,
             ["truncated"] = walk.Truncated,
         };
-        if (Focused(pid, window)?.GetRuntimeId() is { } focused)
+        if (focused is not null)
         {
             var index = walk.RuntimeIds.FindIndex(id => id.SequenceEqual(focused));
             if (index >= 0) reply["focused"] = index;

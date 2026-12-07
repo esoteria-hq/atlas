@@ -124,7 +124,12 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
   still answer past it. A message the app doesn't answer in that time is
   `automation_failed` and nothing more is sent: the app may still act on it, as a Button whose
   handler opens a modal dialog answers only once the dialog closes. `not_confirmed` is a readback
-  that answered with something else.
+  that answered with something else. A UI Automation call (a lookup, a property, a pattern, the
+  hit test's walk) and `PrintWindow` take no timeout and wait on an app that stops answering, so
+  every request with a `pid` runs on a thread of its own: unfinished 0.25 s after its 3 s, it is
+  `automation_failed` and the helper takes up the next request. A call that returns after that
+  acts on nothing: no message, pattern, value or posted input reaches the app, and the snapshot
+  and the field later `app-type` and `app-key` use stay as they were.
 - `app-scroll`: `amount` steps, each a tenth of the scroll area's visible size. The scroll area
   at the aim (or holding it) has its scroll bar moved (`ax`), else its page actions run, a page
   per 10 steps (`ax`), else a scroll wheel of 3 lines a step is posted (`events`).
@@ -179,7 +184,7 @@ On Windows (how it does each: "How Windows does it", below):
   `no_window`.
 - Every command with `pid` answers `elevated_window` (after `app_not_running`) for an app running
   as administrator, which drops what Atlas sends. `automation_failed`: a UI Automation provider
-  threw or timed out, or the app didn't answer a message within its request's 3 s, where no other
+  threw or timed out, or the app didn't answer within its request's 3 s, where no other
   code says why: it may or may not have done it. `accessibility_denied` and
   `screen_recording_denied` never happen: Windows asks for neither.
 
@@ -684,7 +689,11 @@ On Windows, `conformance/windows_app_driving.py` (run by `run.py`) does the same
 `windows-app-fixture/`, a WinForms app it builds with `dotnet build`, whose window opens without
 activating at the bottom of the z-order and shows the long text's first visible line in a label, so
 scrolling is read from the app itself. Posted keys and clicks land after the reply, so their effects
-are read back for up to 2 s. It also checks `modifiers_unsupported`, and through
+are read back for up to 2 s. A second window of the fixture's, on a thread of its own, stops
+answering for 6 s on cue: an `app-screenshot`, an `app-state` and an `app-click` on it each answer
+`automation_failed` by about 3.25 s, the request after each answers at once, the snapshot taken
+before the stalled `app-state` still works, and the stalled click never lands. It also checks
+`modifiers_unsupported`, and through
 `conformance/windows_app_launch.py` launches and closes Notepad with `app-resolve`, by the name the Start menu shows (checking that `app-resolve` and `app-list`
 name it so) and by its executable. It launches Calculator by `calc.exe`, brings it to the front,
 minimizes it and checks `app-list` still names it Calculator and never lists Application Frame

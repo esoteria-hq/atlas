@@ -1,5 +1,6 @@
 // Parses the app-* requests that drive one app in the background and hands each to the step that answers it.
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Automation;
@@ -27,11 +28,39 @@ internal static class AppCommands
 
     /// Every malformed field is `bad_request`, checked before the app is looked up. A UI Automation
     /// provider that throws where no step names why (it hung, or broke) is `automation_failed`, and
-    /// so is an app that doesn't answer a message within the request's 3 s. The 3 s starts here,
-    /// when the helper's one-at-a-time loop takes the request up, not when main sent it.
+    /// so is an app that doesn't answer within the request's 3 s. The 3 s starts here, when the
+    /// helper's one-at-a-time loop takes the request up, not when main sent it. `app-list`,
+    /// `app-resolve` (its launch has its own 10 s) and `app-wait` wait on no app's thread and run
+    /// in the loop.
     public static JsonObject Handle(string cmd, JsonObject request)
     {
-        try { return Answer(cmd, new Fields(request), Deadline.Start()); }
+        var deadline = Deadline.Start();
+        return cmd is "app-list" or "app-resolve" or "app-wait"
+            ? Reply(cmd, request, deadline)
+            : Bounded(() => Reply(cmd, request, deadline), deadline);
+    }
+
+    /// A UI Automation call and PrintWindow wait on the app's thread with no timeout of their own,
+    /// so a request to an app runs on a thread of its own, which the loop stops waiting for once
+    /// the time is up; that thread acts on nothing after (`Deadline.BeforeActing`).
+    private static JsonObject Bounded(Func<JsonObject> work, Deadline deadline)
+    {
+        JsonObject? reply = null;
+        ExceptionDispatchInfo? thrown = null;
+        var worker = new Thread(() =>
+        {
+            try { reply = work(); }
+            catch (Exception error) { thrown = ExceptionDispatchInfo.Capture(error); }
+        }) { IsBackground = true };
+        worker.Start();
+        if (!worker.Join(deadline.Answer)) return Failure("automation_failed");
+        thrown?.Throw();
+        return reply!;
+    }
+
+    private static JsonObject Reply(string cmd, JsonObject request, Deadline deadline)
+    {
+        try { return Answer(cmd, new Fields(request), deadline); }
         catch (Refusal refusal) { return Failure(refusal.Code); }
         catch (ElementNotAvailableException) { return Failure("element_not_found"); }
         // ElementNotEnabledException is an InvalidOperationException.
@@ -75,7 +104,7 @@ internal static class AppCommands
         }
         switch (cmd)
         {
-            case "app-state": return AppState.Read(pid, window, fields.Flag("menus"));
+            case "app-state": return AppState.Read(pid, window, fields.Flag("menus"), deadline);
             case "app-screenshot": return AppScreenshot.Take(pid, window);
             case "app-click":
                 var clicks = fields.OptionalLong("clicks") ?? 1;
@@ -83,7 +112,7 @@ internal static class AppCommands
                 return AppInput.Click(pid, window, fields.ReadAim(), fields.Button(), (int)clicks, deadline);
             case "app-drag":
                 return AppPointer.Drag(pid, window, fields.Point("from"), fields.Point("to"), fields.Button(), deadline);
-            case "app-move": return AppPointer.Move(pid, window, fields.ReadAim());
+            case "app-move": return AppPointer.Move(pid, window, fields.ReadAim(), deadline);
             case "app-scroll":
                 var direction = fields.String("direction") switch
                 {
@@ -99,7 +128,7 @@ internal static class AppCommands
             case "app-key":
                 var combo = KeyCombo.Parse(fields.String("key")) ?? throw new Refusal("unknown_key");
                 if (!combo.ReachesBackground) throw new Refusal("modifiers_unsupported");
-                return KeyCombo.Press(pid, combo);
+                return KeyCombo.Press(pid, combo, deadline);
             case "app-type":
                 var text = fields.String("text");
                 if (text.Length > LongestText) throw Fields.Bad;
