@@ -329,9 +329,10 @@ def test_the_browser_and_the_screens_control_are_still_served(data_dir: Path) ->
             assert answer.json() != {"error": ONLY_BROWSES}, path
 
 
-def test_there_is_no_screen_stream_on_this_computer(data_dir: Path) -> None:
+def test_a_screen_ticket_on_this_computer_starts_no_chrome(data_dir: Path) -> None:
     with on_this_computer(data_dir) as service:
-        ticket = service.post("/screen/ticket", json={"task_id": "here"})
+        ticket = service.post("/screen/ticket", json={"task_id": "here", "wake": False})
 
-    assert ticket.status_code == 503
-    assert "ticket" not in ticket.json()
+    assert ticket.status_code == 200, ticket.text
+    assert ticket.json()["ticket"]
+    assert not list(data_dir.glob("tasks/*/browser-profile/DevToolsActivePort"))

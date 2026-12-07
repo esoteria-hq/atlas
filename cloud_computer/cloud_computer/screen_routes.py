@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from cloud_computer import keys
 from cloud_computer.activity import Activity
+from cloud_computer.answer_hiding import redact
 from cloud_computer.browser import Browser, BrowserRefusal
 from cloud_computer.browser_errors import FilledFields, RepTookOver
 from cloud_computer.browsers import Browsers, OwnedBrowser
@@ -23,6 +24,7 @@ from cloud_computer.contracts import (
     TakeOver,
     TaskSelection,
 )
+from cloud_computer.page_screen import PageScreens
 from cloud_computer.screen import Control, Tickets, bridge
 from cloud_computer.site_holds import SiteHolds
 from cloud_computer.teaching import Teaching
@@ -51,9 +53,20 @@ class ScreenService(Protocol):
 
 def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> None:
     tickets = service.tickets
+    pages = PageScreens(
+        service.browsers, hidden=lambda text: redact(text, service.browsers.held_fill_values())
+    )
 
     @app.post("/screen/ticket")
     async def screen_ticket(request: ScreenTicketRequest | None = None) -> Response:
+        """On the user's own computer, the task's Atlas's Chrome need not be running: its Screen
+        lights up when it starts."""
+        if service.this_computer:
+            return JSONResponse(
+                ScreenTicket(
+                    ticket=tickets.issue(request.task_id if request else None)
+                ).model_dump()
+            )
         if service.browsers.current.screen_socket is None:
             refusal = Refusal(error="This cloud computer has no screen to show.")
             return JSONResponse(refusal.model_dump(), status_code=503)
@@ -63,7 +76,8 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
 
     @app.websocket("/screen")
     async def screen(viewer: WebSocket) -> None:
-        """The virtual screen, for a viewer with the key and an unused ticket; view-only."""
+        """The virtual screen, or on the user's own computer the task's page, for a viewer with
+        the key and an unused ticket; view-only until the user takes over."""
         task_id = tickets.owner(viewer.query_params.get("ticket"))
         allowed = keys.matches(viewer.headers.get("authorization"), key_hash) and tickets.redeem(
             viewer.query_params.get("ticket")
@@ -75,6 +89,12 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
             await viewer.close(code=4404)
             return
         await viewer.accept()
+        if service.this_computer:
+            if task_id is not None and service.browsers.leases.deleted(task_id):
+                await viewer.close(code=4404)
+                return
+            await pages.serve(task_id, viewer, on_input=service.activity.touch)
+            return
         try:
             async with service.browsers.select(task_id, create=False) as owned:
                 if owned.screen_socket is None:
@@ -102,10 +122,10 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
         except BrowserRefusal:
             await viewer.close(code=4404)
 
-    _add_control_routes(app, service)
+    _add_control_routes(app, service, pages)
 
 
-def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
+def _add_control_routes(app: FastAPI, service: ScreenService, pages: PageScreens) -> None:
     """Who holds each task's mouse and keyboard, and the Take over and Hand back that move it."""
 
     @app.get("/screen/control")
@@ -170,7 +190,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
         task_id = request.task_id if request else None
         async with one_move_at_a_time[task_id]:
             control = await _handed_back(
-                service, task_id, checked=not (request and request.declined)
+                service, pages, task_id, checked=not (request and request.declined)
             )
             return ControlState(holder=control.holder, epoch=control.epoch)
 
@@ -183,7 +203,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
                 await service.browsers.hide(task_id)
                 return
             try:
-                await _handed_back(service, task_id, checked=False)
+                await _handed_back(service, pages, task_id, checked=False)
             finally:
                 if control.holder == "rep":
                     await control.hand_back_safely()
@@ -192,13 +212,16 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
     service.browsers.hand_back_on_close = hand_back_on_close
 
 
-async def _handed_back(service: ScreenService, task_id: str | None, *, checked: bool) -> Control:
+async def _handed_back(
+    service: ScreenService, pages: PageScreens, task_id: str | None, *, checked: bool
+) -> Control:
     control = service.browsers.control(task_id)
     if session_id := service.browsers.session_id(task_id):
         await service.terminal.stop_apps(session_id)
     await _kept_from_the_user(service, task_id, checked=checked)
-    await service.browsers.hide(task_id)
     await control.hand_back_safely()
+    await pages.handed_back(task_id)
+    await service.browsers.hide(task_id)
     service.site_holds.hand_back(task_id)
     return control
 
