@@ -492,25 +492,35 @@ def clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -
     )
 
 
+def slow_presses(state: dict[str, Any]) -> int:
+    for count in range(4):
+        if find(state, "Text", title=f"Slow pressed {count}") != {}:
+            return count
+    return -1
+
+
 def slow_clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:
     """The desktop stops a helper whose request takes 5 s, so repeated presses of a button whose
-    every press takes 1.8 s must share one wait instead of each getting their own."""
+    every press takes 1.8 s share one 2 s wait: the first is confirmed, the second goes out with
+    what is left and can't be, and the third is never sent."""
     state = session.ask({"cmd": "app-state", "pid": pid})
     slow = find(state, "Button", title="Slow")
     aimed = {"snapshot": state.get("snapshot"), "element": slow.get("id")}
     began = time.monotonic()
     clicked = session.ask({"cmd": "app-click", **target, **aimed, "clicks": 3})
     seconds = time.monotonic() - began
-    settled = eventually(
+    eventually(
         lambda: session.ask({"cmd": "app-state", "pid": pid}),
-        lambda found: any(
-            find(found, "Text", title=f"Slow pressed {count}") != {} for count in (2, 3)
-        ),
+        lambda found: slow_presses(found) >= 2,
     )
+    # A third press, had it been sent, would land within its 1.8 s.
+    time.sleep(2)
+    presses = slow_presses(session.ask({"cmd": "app-state", "pid": pid}))
     report.check(
-        "app-click 3 times on a slow button answers in under 4 s and the helper keeps answering",
-        "ok" in clicked and seconds < 4 and settled.get("ok") is True,
-        {"reply": clicked, "seconds": round(seconds, 2)},
+        "app-click 3 times on a button slower than the helper's 2 s wait answers not_confirmed "
+        "at that wait, with two presses in",
+        clicked == {"ok": False, "error": "not_confirmed"} and 1.5 <= seconds < 4 and presses == 2,
+        {"reply": clicked, "seconds": round(seconds, 2), "presses": presses},
     )
 
 
