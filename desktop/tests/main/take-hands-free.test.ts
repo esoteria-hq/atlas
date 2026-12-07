@@ -4,7 +4,8 @@ import { harness } from "./take-harness";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-/** A quiet room as a real mic gives it (about 0.006 RMS): 50 ms chunks that rise and fall a little. */
+/** A quiet room as a real mic gives it (about 0.006 RMS): 50 ms chunks that rise and fall a
+ * little. */
 const room = (take: ReturnType<typeof harness>, ms: number, level = 200) => {
   for (let at = 0; at < ms; at += 50) take.sound(50, at % 100 ? level * 1.25 : level * 0.8);
 };
