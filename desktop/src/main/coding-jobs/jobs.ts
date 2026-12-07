@@ -76,12 +76,12 @@ import { commitsIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
+import { leftLocks } from "./left-locks";
 import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
 import {
   chooseSideCopy,
   clearLinks,
-  clearLocksLeft,
   gitLocksNow,
   makeSideCopy,
   projectGit,
@@ -165,10 +165,6 @@ export interface LocalCodingJobs {
 const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
 const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
 const ATLAS_NAME = "Atlas's coding agent";
-/** When Atlas looks again for the locks a job left while its project wasn't still: after this,
- * twice as long each time, at most `SWEEP_AT_MOST_MS` apart. */
-const SWEEP_AGAIN_MS = 5_000;
-const SWEEP_AT_MOST_MS = 5 * 60_000;
 const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
   stopped: { state: "stopped", error: null },
   quit: { state: "failed", error: QUIT },
@@ -319,45 +315,11 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     letIn();
   };
 
-  /** Removes the locks the job's turn left in its project (`turn_locks`), then forgets the turn's,
-   * unless a later turn noted its own meanwhile; while something works in the project, tries again
-   * later (`sweepLater`). A failure is only logged, as a job never waits on it; its next turn's end
-   * or Atlas starting again tries again. Running again ends the same. */
-  const clearTurnLocks = async (kept: Kept) => {
-    const before = kept.turn_locks;
-    if (!kept.project || !before) return;
-    try {
-      if (!(await clearLocksLeft(kept.project, before))) return sweepLater(kept.job_id);
-    } catch (error) {
-      console.warn(
-        `[coding-jobs] ${kept.job_id}: clearing the locks it left failed: ${String(error)}`,
-      );
-      return;
-    }
-    sweeps.delete(kept.job_id);
-    const now = live.get(kept.job_id)?.kept ?? read(kept.job_id);
-    if (now && JSON.stringify(now.turn_locks) === JSON.stringify(before)) {
-      delete now.turn_locks;
-      keep(now);
-    }
-  };
-  /** Each job whose left locks wait for its project to be still: its next try and how many came
-   * before. A job at work waits for its turn's end, which sweeps them. */
-  const sweeps = new Map<string, { timer: NodeJS.Timeout; tries: number }>();
-  const sweepLater = (jobId: string) => {
-    const tries = sweeps.get(jobId)?.tries ?? 0;
-    clearTimeout(sweeps.get(jobId)?.timer);
-    const timer = setTimeout(
-      () => {
-        const kept = read(jobId);
-        if (live.has(jobId)) sweepLater(jobId);
-        else if (kept) void clearTurnLocks(kept);
-      },
-      Math.min(SWEEP_AGAIN_MS * 2 ** tries, SWEEP_AT_MOST_MS),
-    );
-    timer.unref();
-    sweeps.set(jobId, { timer, tries: tries + 1 });
-  };
+  const turnLocks = leftLocks({
+    current: (jobId) => live.get(jobId)?.kept ?? read(jobId),
+    keep,
+    working: (jobId) => live.has(jobId),
+  });
 
   const keepMessages = (jobId: string, messages: Record<string, unknown>[]) => {
     if (messages.length === 0) return;
@@ -527,7 +489,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       // What its turn left working outside its process group ends with the turn.
       await strays?.stop(placesOf(kept.job_id));
       if (kept.project) clearLinks(kept.project);
-      await clearTurnLocks(kept);
+      await turnLocks.clear(kept);
       kept.branch = await endedOn(run, kept, folderOf(kept.job_id));
       const commits = await commitsOf(kept, kept.branch);
       const ended = state.halted === null ? outcome : { ...outcome, ...HALTS[state.halted] };
@@ -620,7 +582,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         if (kept.project) clearLinks(kept.project);
         finish(kept, { state: "failed", error: QUIT }, false);
       }
-      void clearTurnLocks(kept);
+      void turnLocks.clear(kept);
     }
   }
 
@@ -785,8 +747,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     },
     busy: () => live.size > 0,
     stopAll: () => {
-      for (const { timer } of sweeps.values()) clearTimeout(timer);
-      sweeps.clear();
+      turnLocks.stop();
       for (const state of live.values()) {
         state.halted ??= "quit";
         const pid = state.child?.pid;
