@@ -88,6 +88,14 @@ and the 4 s count from it, the first press after each of three app restarts kept
 `2026-12-06-21-21-25-35`). In the same run twelve presses in a row kept theirs: before, a press
 crossing the desktop's 30 s try at a helper Linux doesn't have was cancelled.
 
+Text that comes late (run `2026-12-07-19-11-49-35`): with the model on disk, the runtime's
+`bin/nemo-speech` moved aside behind a shell script that sleeps 6 s before a `transcribe` while
+`/tmp/slow-final` exists, touch that file just before the second tap, and play the sentence right
+after the first tap (in the loaded container a look for the first words took 2 to 3.6 s, so a
+lead-in of silence let the tapped press end before its first words). The clipboard held the whole
+sentence 9 to 10 s after the tap; with the desktop's old 4 s wait it held the first look's guess
+(`Four people for the first time.`) while the `takes` row kept the whole sentence.
+
 ## Gotchas
 
 - The window opens on the developer's screen like the main window; a view shown stays until hidden or replaced (a notice hides itself after a few seconds).
