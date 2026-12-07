@@ -158,11 +158,14 @@ docker rm -f atlas
 The volume `atlas-data` holds your profile (`/data/atlas`) with its `keys.env`,
 the key to your Vault and your saved sign-ins: back it up securely. Once it
 holds a saved sign-in or a Vault item, a volume restored without the
-`ATLAS_VAULT_KEY` line in its `keys.env` won't start: the container stops as it
-starts, and with `--restart unless-stopped` Docker starts it again and again,
-waiting longer each time. Each start says why in `docker logs atlas`, and none
-makes a new key, which couldn't open what the old one sealed. Put the line back
-from a container of its own on the same volume, then start Atlas:
+`ATLAS_VAULT_KEY` line in its `keys.env`, or with another profile's key there,
+won't start: the container stops as it starts, and with `--restart
+unless-stopped` Docker starts it again and again, waiting longer each time. Each
+start says why in `docker logs atlas`, and none makes a new key, which couldn't
+open what the old one sealed. The Atlas app doesn't show this reason for Atlas in
+Docker, only that it can't reach Atlas: look in `docker logs atlas`. Put the
+right line back from a container of its own on the same volume (the last
+`ATLAS_VAULT_KEY` line in `keys.env` is the one Atlas uses), then start Atlas:
 
 ```sh
 docker run --rm -v atlas-data:/data --entrypoint sh ghcr.io/esoteria-hq/atlas \
@@ -227,11 +230,11 @@ line `ATLAS_VAULT_KEY=<your key>` to its `keys.env` before you run the installer
 it won't make a new key for sign-ins or Vault items sealed with an old one.
 
 Once your profile holds a saved sign-in or a Vault item, Atlas won't start
-without that key. Its engine stops at once and says which profile and which
+without that key, nor with another profile's. Its engine stops at once and says which profile and which
 `keys.env` need the key back; the app shows the same words under "Atlas didn't
 start", and so do the engine's log and `journalctl --user -u atlas`. Put the
-line back and start Atlas again: `systemctl --user restart atlas` on Linux, or
-run the installer again where Linux has no systemd. On a Mac or a Windows PC,
+line back and start Atlas again: run the installer again, or `systemctl --user
+restart atlas` where systemd runs it on Linux. On a Mac or a Windows PC,
 Atlas starts again by itself within 10 seconds once the key is in `keys.env`
 (or, on a Mac, once the login Keychain can be read).
 

@@ -149,14 +149,17 @@ user only walked past.
   the page's own visibility always says visible) it checks every 10 s, and at once when shown
   again. "Atlas is back." follows offline or Signed out, never a
   short drop. Atlas on this computer that stopped as it started (an engine without the Vault key
-  its sealed sign-ins need) left why in the profile's `engine-cant-start.txt`; while Atlas can't
+  its sealed sign-ins need, or with one that opens none of them) left why in the profile's
+  `engine-cant-start.txt`; while Atlas can't
   be reached, main reads it (`main/engine-cant-start.ts`, only for an Atlas at this computer's own
   address, `window.atlas.reach.cantStart`) and the window shows its words in an ink banner named
   "Atlas didn't start" over every page (`Banners.tsx` `CantStartLine`), asked again each time the
   reach moves and every 5 s while Atlas can't be reached, so an engine started again while the
   window stays Offline shows its new words or takes them away. Words older than the moment the
   window last reached Atlas (the file's modified time against `useOutOfReachSince`) stay hidden:
-  a hand-run engine's, left while the window reached the service's engine. A 402 is signed in
+  a hand-run engine's, left while the window reached the service's engine. Atlas in Docker leaves
+  its words inside the container's volume, which main doesn't read: there the window shows only
+  that Atlas is out of reach, and `docker logs atlas` says why. A 402 is signed in
   with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads its reason for main and the web
   bridge alike): no-plan, setting-up, full or locked opens the Plan
   takeover (`app/access/PlanScreen.tsx`), checked again every 5 s so paying or the build moves the
