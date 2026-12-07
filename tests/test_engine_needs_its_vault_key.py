@@ -5,6 +5,7 @@ profile with nothing sealed starts without a key, as a fresh install does."""
 
 import io
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -201,6 +202,29 @@ def test_a_vault_key_that_isnt_one_is_refused_where_the_profile_folder_isnt_made
 
     assert said.startswith("The Vault key isn't valid."), said
     assert not home.exists()
+
+
+def test_in_docker_a_vault_key_that_isnt_one_is_fixed_from_the_volume_and_docker_restart(
+    monkeypatch: pytest.MonkeyPatch, isolated_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", "not-a-key")
+    monkeypatch.setenv("ATLAS_IN_DOCKER", "1")
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    said = _refused_here(capsys, "serve", "--port", "0")
+
+    assert said.strip().endswith(
+        f" Put the profile's own key in {isolated_home / 'keys.env'}, on the line"
+        " ATLAS_VAULT_KEY=<the profile's key>. In Docker, do that from a container of its own on"
+        " the same volume (docker run --rm -it -v atlas-data:/data --entrypoint sh"
+        " ghcr.io/esoteria-hq/atlas), then run docker restart atlas."
+    ), said
+
+
+def test_the_image_tells_its_engine_it_runs_in_docker() -> None:
+    dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
+
+    assert re.search(r"^\s+ATLAS_IN_DOCKER=1\b", dockerfile, re.MULTILINE)
 
 
 def test_worker_refuses_a_vault_key_that_isnt_one_in_one_line(
