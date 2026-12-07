@@ -115,25 +115,6 @@ def head_commit(runs: list[Run]) -> dict[str, Any]:
     return {"oid": HEAD, "checkSuites": {"nodes": suites}, "status": None}
 
 
-def gh_pr_checks(runs: list[Run]) -> list[dict[str, Any]]:
-    """What `gh pr checks --json` prints: one row per job name and workflow, the copy that started
-    last. A job still queued has not started, so a draft run's skipped copy stands in for it."""
-    rows: dict[tuple[str, str], tuple[tuple[bool, str], dict[str, Any]]] = {}
-    buckets = {"SUCCESS": "pass", "SKIPPED": "skipping", "CANCELLED": "cancel", None: "pending"}
-    for workflow, run, created, jobs in runs:
-        for job, conclusion, job_id in jobs:
-            order = (conclusion is not None, created)
-            row = {
-                "name": job,
-                "bucket": buckets.get(conclusion, "fail"),
-                "link": f"{RUNS}/{run}/job/{job_id}",
-                "description": "",
-            }
-            if (job, workflow) not in rows or order > rows[job, workflow][0]:
-                rows[job, workflow] = (order, row)
-    return [row for _, row in rows.values()]
-
-
 def load_pr_wait() -> ModuleType:
     loader = SourceFileLoader("pr_wait", str(SCRIPT))
     spec = importlib.util.spec_from_loader("pr_wait", loader)
@@ -164,15 +145,13 @@ def pull_request(runs: list[Run], *, draft: bool = False) -> dict[str, Any]:
     }
 
 
-def recorded_gh(pr: dict[str, Any], runs: list[Run]) -> Any:
+def recorded_gh(pr: dict[str, Any]) -> Any:
     def gh(args: list[str], allow: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
         if args[:2] == ["api", "graphql"]:
             answer = {
                 "data": {"viewer": {"login": "rowanvholland"}, "repository": {"pullRequest": pr}}
             }
             out = json.dumps(answer)
-        elif args[:2] == ["pr", "checks"]:
-            out = json.dumps(gh_pr_checks(runs))
         elif args[:2] == ["api", f"repos/{REPO}/rules/branches/main"]:
             out = "check\nevidence\n"
         elif args[0] == "api" and "/compare/" in args[1]:
@@ -195,7 +174,7 @@ def watch(
 ) -> int | None:
     """Poll a few times as the watcher would, and return its exit code (None: still waiting)."""
     monkeypatch.setattr(pr_wait, "STATE_DIR", tmp_path)
-    monkeypatch.setattr(pr_wait, "gh", recorded_gh(pull_request(runs, draft=draft), runs))
+    monkeypatch.setattr(pr_wait, "gh", recorded_gh(pull_request(runs, draft=draft)))
     watcher = pr_wait.Watcher(REPO, 243, until, 5)
     try:
         for _ in range(polls):
@@ -266,7 +245,7 @@ def test_watching_a_draft_for_any_change_still_reports_events(
 ) -> None:
     pr = pull_request(DRAFT_RUNS, draft=True)
     monkeypatch.setattr(pr_wait, "STATE_DIR", tmp_path)
-    monkeypatch.setattr(pr_wait, "gh", recorded_gh(pr, DRAFT_RUNS))
+    monkeypatch.setattr(pr_wait, "gh", recorded_gh(pr))
     watcher = pr_wait.Watcher(REPO, 243, "any-change", 5)
     watcher.poll()
     watcher.baseline = False

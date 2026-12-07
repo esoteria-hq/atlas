@@ -72,8 +72,9 @@ alone with literal arguments.
    `uv run python scripts/check_pr_evidence.py --body-file <file>` until it passes. Then
    `gh pr create --base main --body-file <file>`, never `--draft`: CI skips drafts.
 5. **Watch it to green.** Run `.claude/skills/full-send/scripts/pr-wait <pr> --until green` under
-   the Monitor tool (`timeout_ms: 3600000`), so each line wakes you. Exit 0 is green, exit 1
-   needs you, exit 2 is bad input or a second watcher. Start it again after every push to a ready
+   the Monitor tool (`timeout_ms: 3600000`), so each line wakes you. Exit 0 is green (every check
+   on the head finished and passed), exit 1 needs you (a failed check, or a cancelled one with
+   the command that reruns it), exit 2 is bad input or a second watcher. Start it again after every push to a ready
    PR. Handle each exit-1 line per **CI failures** and **Review comments**. An event that needs
    nothing ends your turn with no message.
 6. **Merge when the merge gate holds,** with `gh pr merge <pr> --merge` (this repo merges with a
