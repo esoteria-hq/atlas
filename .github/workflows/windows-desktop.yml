@@ -2,9 +2,9 @@ name: windows-desktop
 # The desktop's test suite on native Windows, where a test that leans on a Mac's or Linux's paths,
 # programs or file modes fails. A PR that changes the desktop, or a file it reads, runs it on an x64
 # PC, and so does a merge candidate whose change reaches them, through ci.yml, whose `check` the
-# merge requires; the desktop release runs it in each PC build (desktop-release.yml). Its paths are
+# merge requires, so the desktop release builds a commit it has already passed on. Its paths are
 # the desktop's own and those scripts/ci_jobs.py says the desktop reads (READ_BY_DESKTOP), and
-# the queue's are the same (scripts/ci_changes.py, SUITES).
+# the queue's are the same (scripts/ci_changes.py, SUITES). mac-desktop.yml is its Mac twin.
 on:
   workflow_dispatch:
   workflow_call:

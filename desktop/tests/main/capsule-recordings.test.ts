@@ -76,11 +76,7 @@ describe("show the capsule in recordings", () => {
 
   // Live on the Windows dev VM (PR #109, left for later): relaunched while another program held the
   // file, the capsule was told the default, and recordings hid it though the user chose to show it.
-  // The release's Windows x64 build reads the file through another program's hold, which
-  // windows-desktop's PCs never do (0.1.11's release runs 47651621506 and 47661598798, with the
-  // holder holding it in dry run 47664776786): this runs on every merge there, not in a release
-  // (RELEASE_TAG), until that build's difference is found.
-  it.runIf(process.platform === "win32" && !process.env.RELEASE_TAG)(
+  it.runIf(process.platform === "win32")(
     "the capsule is told the user's choice once another program lets go of the file at start",
     async () => {
       const path = fresh();

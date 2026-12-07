@@ -1,7 +1,7 @@
 // Setting Atlas up on this computer: the app's own copy of scripts/install.sh (install.ps1 on
 // Windows), run as a person would paste it but with `--no-app` (the app is here already) and
-// `--machine`, whose tab-separated lines (`step <id> <words>`, `note`, `next`, `done`,
-// `failed <code> <words> [<command> [<reason>]]`) say how far it got
+// `--machine`, whose tab-separated lines (`step <id> <words>`, `progress <step id> <MB>`, `note`,
+// `next`, `done`, `failed <code> <words> [<command> [<reason>]]`) say how far it got
 // (docs/adr/2026-11-29-a-self-hosted-atlas-installs-with-one-command.md). One run at a time: a
 // second ask joins the one going. While it runs the app counts as busy, so an update never
 // installs over it, and quitting stops it; the installer takes its lock back from a run that was
@@ -150,7 +150,11 @@ export function installer(ports: InstallerPorts): Installer {
       lines.on("line", (line) => {
         const [kind, first, words, command, why] = line.split("\t");
         if (kind === "step" && first) move({ phase: "running", step: first });
-        else ports.log(`[self-hosting] installer: ${line}`);
+        else if (kind === "progress") {
+          const downloaded = Number(words);
+          if (state.phase === "running" && state.step === first && Number.isFinite(downloaded))
+            move({ phase: "running", step: first, downloaded });
+        } else ports.log(`[self-hosting] installer: ${line}`);
         if (kind === "failed" && first === String(CHROME_DIDNT_START) && words)
           browser = { says: words, command: command || null };
         if (kind === "failed" && first === String(CANT_RUN_HERE)) reason = cantRunHere(why);

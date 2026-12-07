@@ -204,9 +204,9 @@ def test_an_update_that_cant_read_the_keychain_stops_and_leaves_the_vault_key_al
     assert updated.returncode == 1
     assert "couldn't read your login Keychain" in updated.stderr
     assert (mac.keychain_key(), mac.vault_keys()) == (key, [])
-    assert (
-        sum(line.startswith("launchctl bootout") and MAC_LABEL in line for line in mac.log()) == 1
-    )
+    assert not any(
+        line.startswith("launchctl bootout") and MAC_LABEL in line for line in mac.log()
+    ), "the update that stopped left the engine running"
     del mac.env["LOCKED_KEYCHAIN"]
     _, (_, given, _) = start_as_launchd_does(mac)
     assert given == key

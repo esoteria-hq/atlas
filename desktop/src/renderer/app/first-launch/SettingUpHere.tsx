@@ -11,7 +11,7 @@ import { useSetUp } from "../../store/self-hosting";
 import { useScreenMeta } from "../shell/screen-meta";
 import type { NoBrowser } from "../../../shared/self-hosting";
 import { SetUpChecklist } from "./SetUpChecklist";
-import { failureOf, rowStates } from "./set-up-words";
+import { failureOf, downloadedWords, rowStates } from "./set-up-words";
 
 export function SettingUpHere() {
   useScreenMeta({ crumbs: [["Setting up"]] });
@@ -60,7 +60,7 @@ export function SettingUpHere() {
           </div>
         </div>
       ) : (
-        <SetUpChecklist label="Setting up" states={states} />
+        <SetUpChecklist label="Setting up" states={states} note={downloadedWords(setUp)} />
       )}
       {setUp.phase === "done" && setUp.browser && <NoBrowserYet browser={setUp.browser} />}
       <p className="m-0 max-w-[52ch] text-faint text-ink-3">
