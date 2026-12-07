@@ -43,9 +43,8 @@ UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
 CREATE_NO_WINDOW = 0x08000000
 # The time an app-* request's waits on the app share, as ../contract.md sets it.
 REQUEST_SECONDS = 3
-# Main's wait for a helper reply before it restarts the helper (desktop/src/main/helper/client.ts).
-DESKTOP_WAIT_SECONDS = 5
-STALL_SECONDS = DESKTOP_WAIT_SECONDS + 1
+# Past the helper's 3.25 s, under the 5 s after which Windows draws a ghost window over a hung one.
+STALL_SECONDS = 4.5
 AUTOMATION_FAILED = {"ok": False, "error": "automation_failed"}
 
 
@@ -554,7 +553,7 @@ def patient_typing(session: Session, report: Report, pid: int, target: dict[str,
 
 
 def stalled(session: Session, request: dict[str, Any], then: dict[str, Any]) -> dict[str, Any]:
-    cast(fixture, session.watch).begin(f"stall {STALL_SECONDS * 1000}")
+    cast(fixture, session.watch).begin(f"stall {round(STALL_SECONDS * 1000)}")
     began = time.monotonic()
     reply = session.ask(request)
     seconds = time.monotonic() - began
@@ -562,11 +561,13 @@ def stalled(session: Session, request: dict[str, Any], then: dict[str, Any]) -> 
     next_reply = session.ask(then)
     next_seconds = time.monotonic() - next_began
     until_stuck_window_answers(began)
+    woken = session.ask(then)
     return {
         "reply": reply,
         "seconds": round(seconds, 2),
         "next": {key: next_reply.get(key) for key in ("ok", "error")},
         "next_seconds": round(next_seconds, 2),
+        "once_it_answers": {key: woken.get(key) for key in ("ok", "error")},
     }
 
 
@@ -578,8 +579,9 @@ def answered_in_time(result: dict[str, Any]) -> bool:
     return (
         result["reply"] == AUTOMATION_FAILED
         and REQUEST_SECONDS - 0.5 <= result["seconds"] < REQUEST_SECONDS + 1
-        and result["next"]["ok"] is True
+        and result["next"] == AUTOMATION_FAILED
         and result["next_seconds"] < 1
+        and result["once_it_answers"]["ok"] is True
     )
 
 
@@ -593,7 +595,7 @@ def stuck_window(session: Session, report: Report, pid: int, target: dict[str, A
     shot = stalled(session, {"cmd": "app-screenshot", **stuck}, {"cmd": "app-state", **target})
     report.check(
         "app-screenshot of a window whose app stops answering answers automation_failed within "
-        "4 s, and the next request at once",
+        "4 s, and the app's next request at once until it answers again",
         answered_in_time(shot),
         shot,
     )
@@ -607,7 +609,7 @@ def stuck_window(session: Session, report: Report, pid: int, target: dict[str, A
     read = stalled(session, {"cmd": "app-state", **stuck}, after)
     report.check(
         "app-state of a window whose app stops answering answers automation_failed within 4 s, "
-        "and the next request at once",
+        "and the app's next request at once until it answers again",
         answered_in_time(read),
         read,
     )
@@ -621,15 +623,15 @@ def stuck_window(session: Session, report: Report, pid: int, target: dict[str, A
     click = stalled(session, {"cmd": "app-click", **stuck, **middle(label)}, after)
     report.check(
         "app-click on a window whose app stops answering answers automation_failed within 4 s, "
-        "and the next request at once",
+        "and the app's next request at once until it answers again",
         answered_in_time(click),
         click,
     )
-    unclicked = find(session.ask({"cmd": "app-state", **stuck}), "Text", title="Stuck clicks 0")
+    label_after = find(session.ask({"cmd": "app-state", **stuck}), "Text")
     report.check(
         "an app-click that returns after its request answered never clicks",
-        unclicked != {},
-        find(session.ask({"cmd": "app-state", **stuck}), "Text"),
+        label_after.get("title") == "Stuck clicks 0",
+        label_after,
     )
 
 
