@@ -1,5 +1,6 @@
 """The fixtures every process that runs tests loads (`tests/conftest.py` loads them)."""
 
+import base64
 import hashlib
 import json
 import logging
@@ -111,6 +112,17 @@ def isolated_home(
     return home
 
 
+@pytest.fixture(autouse=True)
+def profile_vault_key(monkeypatch: pytest.MonkeyPatch) -> str:
+    """The profile's Vault key, which every installed Atlas has (`scripts/install.sh`) and which
+    seals the credentials folder's files; a test of an Atlas without one deletes it."""
+    key = base64.urlsafe_b64encode(bytes(range(32))).decode()
+    monkeypatch.setenv("ATLAS_VAULT_KEY", key)
+    return key
+
+
+# The model the suite runs on, whichever the shipped models.yaml configures: the fake Responses API
+# answers in OpenAI's shapes, and tests of another model's API name that model themselves.
 SUITE_MODEL = "gpt-6-luna"
 
 

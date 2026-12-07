@@ -392,7 +392,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                         "status": "recording",
                         "partial": False,
                         "detail": None,
-                        "activity": [],
                         "session": None,
                     },
                 )
@@ -404,7 +403,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 if path.endswith("finish"):
                     demo.update(
                         status="captured",
-                        activity=[{"at": 1, "kind": "input"}],
                         session=self.demonstration_session,
                     )
                 return answer(200, {**demo, **self._control(body.get("task_id"))})

@@ -1,5 +1,5 @@
--- Approving a purchase needs the user's passkey (.scratch/approvals-auto-review/issues/11): the
--- public key each computer registered once, and the one-time challenges an Approve is signed over.
+-- Approving a purchase needs the user's passkey: the public key each computer registered once, and
+-- the one-time challenges an Approve is signed over.
 CREATE TABLE passkeys (
     device_id TEXT PRIMARY KEY,
     -- The key as a DER SubjectPublicKeyInfo; its private half never leaves the computer.

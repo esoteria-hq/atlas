@@ -11,12 +11,13 @@ from atlas.store.connections import delete_connection, save_connection
 from atlas.store.db import connect
 from tests.api.prompt_lists import skill_list
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import ROUNDS, at, wait_until
+from tests.api.test_rounds import ROUNDS, at
 from tests.api.test_ws_compression import SUMMARY, long_session
 from tests.api.tool_runs import run_tool, skill_names
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent, task_note
 from tests.fakes.side_calls import is_compression_call
+from tests.waits import until
 
 ANY_APP = {"using-connected-apps"}
 SKILLS_CHANGED = "Skills changed since this chat began"
@@ -144,7 +145,7 @@ def test_a_round_lists_only_the_connected_apps_guides(
     fake_openai.reply("Nothing needs the user.")
 
     clock.now = at(12)
-    wait_until(lambda: any(ROUNDS in prompt_sent(r) for r in fake_openai.requests))
+    until(lambda: any(ROUNDS in prompt_sent(r) for r in fake_openai.requests))
 
     round_prompt = next(prompt_sent(r) for r in fake_openai.requests if ROUNDS in prompt_sent(r))
     assert "using-hubspot" in _guides(round_prompt)

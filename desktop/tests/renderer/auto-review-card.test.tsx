@@ -48,6 +48,8 @@ const blocked = (block: AutoReviewBlock): ApprovalCard => ({
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Allow once",
+  place: "approvals",
+  category: "answer",
 });
 
 const card = () => screen.getByRole("region", { name: cardOf(blocked(BLOCK).summary) });

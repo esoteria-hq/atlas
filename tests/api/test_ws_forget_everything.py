@@ -203,6 +203,8 @@ def _reading(*, for_seconds: float | None = None) -> Generator[None]:
 
 
 class _OnAFullDisk:
+    """SQLite's VACUUM writes a full copy of the database, so on a full disk it alone fails."""
+
     def __init__(self) -> None:
         self._connection = db.open_database()
 
@@ -273,15 +275,25 @@ def test_forget_everything_waits_a_moment_for_a_read_to_finish(
 
 
 def test_forget_everything_answers_other_requests_while_it_waits_on_the_disk(
-    rpc: Rpc, client: TestClient
+    rpc: Rpc, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    with _reading(), client.websocket_connect("/ws") as other_socket:
-        forgetting = rpc.send("rep.forget")
-        time.sleep(1)
-        start = time.monotonic()
-        Rpc(other_socket).call("memory.markers")
-        answered_in = time.monotonic() - start
-        with pytest.raises(RpcError):
-            rpc.answer(forgetting)
+    on_the_disk, let_go, off = threading.Event(), threading.Event(), threading.Event()
 
-    assert answered_in < 1
+    def held_on_the_disk() -> None:
+        on_the_disk.set()
+        try:
+            assert let_go.wait(HANG_GUARD)
+            forget_everything.off_the_disk()
+        finally:
+            off.set()
+
+    monkeypatch.setattr("atlas.api.forgetting.off_the_disk", held_on_the_disk)
+    with client.websocket_connect("/ws") as other_socket:
+        forgetting = rpc.send("rep.forget")
+        assert on_the_disk.wait(HANG_GUARD)
+        Rpc(other_socket).call("memory.markers")
+        answered_on_the_disk = not off.is_set()
+        let_go.set()
+        rpc.answer(forgetting)
+
+    assert answered_on_the_disk

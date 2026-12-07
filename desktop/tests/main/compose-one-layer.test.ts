@@ -17,8 +17,13 @@ async function press(compose: Harness, words: string): Promise<void> {
 }
 
 const questions: AskedQuestion[] = [
-  { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
-] as AskedQuestion[];
+  {
+    question: "Which day?",
+    options: ["Monday", "Tuesday"],
+    answer_kind: "choice",
+    presentation: "question",
+  },
+];
 
 const STANDING = {
   answer: async (compose: Harness) => {
@@ -76,7 +81,7 @@ const sameAs = (before: CapsuleView | undefined): Record<string, unknown> => {
   throw new Error(`nothing stood: ${before?.kind}`);
 };
 
-describe("a follow-up press that says nothing brings back what stood (P-R201)", () => {
+describe("a follow-up press that says nothing brings back what stood", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -143,7 +148,7 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
     expect(compose.capsule.view).toEqual({ kind: "hidden" });
   });
 
-  it("questions being read come back with their clock still stopped (P7)", async () => {
+  it("questions being read come back with their clock still stopped", async () => {
     const compose = composeHarness();
     await STANDING.questions(compose);
     compose.controller.readingPressed(true);
@@ -174,7 +179,7 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
   });
 });
 
-describe("a refusal with no key to fix it brings back what stood (REVIEW-1-3, CP1-4 and CP1-5)", () => {
+describe("a refusal with no key to fix it brings back what stood", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

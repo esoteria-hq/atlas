@@ -29,8 +29,7 @@ How the engine's tests are laid out and run: the throwaway `ATLAS_HOME` and its 
   (`tests/fakes/runs_due.py`), so a late run can't take the reply meant for the request the test
   makes next. A reply routed with `when=` waits for nothing, so a late run its route matches (a
   parent woken with its Subagents' reports, a chat, a round) can still take it: script a run's
-  reply before what wakes it, or route it narrowly enough that only the request meant matches
-  (ticket `.scratch/agent-factory-follow-ups/issues/08-routed-replies-settle-too.md`). Never
+  reply before what wakes it, or route it narrowly enough that only the request meant matches. Never
   script an unrouted reply inside a transaction of your own: the engine can't make the passes the
   wait needs. A Subagent's answer whose report the test waits for is held at a `Hold` released
   once Atlas's turn has ended: a Subagent that ends before Atlas's next call is told in that call,
@@ -39,7 +38,11 @@ How the engine's tests are laid out and run: the throwaway `ATLAS_HOME` and its 
 
 - A test waiting for the engine waits for what it needs, failing only on a hang: `until` and
   every wait helper give up after `HANG_GUARD` (`tests/waits.py`, two minutes), never a
-  budget sized to the normal case, which a machine busy with parallel suites outruns. A test that
+  budget sized to the normal case, which a machine busy with parallel suites outruns. `until`
+  fails naming its check (a lambda's source, or a function's name, with where it is), and a
+  `Hold` nobody releases by then lets its work go on and fails the test's later `release`. A
+  change can't add a local `until` or a deadline loop of its own beside it
+  (`scripts/hand_rolled_waits.py`); older loops go as their lines change. A test that
   something doesn't happen asserts `quiet_for(seconds, check)` (true when nothing came; the fake
   Mac's `asks_nothing_for`), or counts a loop's `Passes`; where time is the subject it moves
   `MovableClock`. `fake_openai.late(seconds, when=)` makes a request arrive late, as load does.

@@ -8,10 +8,11 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from atlas import config
-from atlas.store import rolodex_forgotten, rolodex_notes
+from atlas.store import rolodex_forgotten, rolodex_notes, rolodex_readings
 from atlas.store.db import connect
 from atlas.store.rolodex_forgotten import Forgotten
 from atlas.store.rolodex_pages import read
+from tests.api.loop_passes import engine_passes
 from tests.api.memory_calls import lines_on_disk
 from tests.api.memory_handover_cases import (
     QUOTED_REPLY,
@@ -77,6 +78,11 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
         lambda: rolodex_notes.pending(connect()) != [] and daily(isolated_home) != [],
         "the upkeep's note and the day's line",
     )
+    engine_passes(fake_openai)
+    with closing(connect()) as database:
+        assert rolodex_readings.last_began(database, "nightly") is None, (
+            "a note left after its hour began waits for the next hour's reading"
+        )
 
     [note] = rolodex_notes.pending(connect())
     assert (note.about, note.kind, note.left_by, note.words, note.session_id) == (

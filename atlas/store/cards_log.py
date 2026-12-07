@@ -1,5 +1,5 @@
 """The Cards log: one line per thing Atlas brought on its own and what became of it, read
-from what the store already keeps and never stored itself (.scratch/proactivity-lessons/spec.md).
+from what the store already keeps and never stored itself.
 A line is an Atlas card of Atlas's own work that was on screen on its own (a Finding, a question
 card, a stuck card), each approval card or Result that work or a Comeback made, a Wake-up that
 ended with no card, and a miss. A routine's run, a brief and a chat's cards get none: the user

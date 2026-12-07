@@ -25,7 +25,6 @@ def news_names(job_id: str) -> str:
 
 
 SUMMARY_KEPT = 4000
-_RUNS_AS = "COALESCE(runs_as,task_id)"
 _REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _STARTED_BY = "(SELECT s.source FROM tasks t JOIN sessions s ON s.id=t.session_id WHERE t.id=?)"
 
@@ -61,6 +60,9 @@ class Job:
     runs_as: str = ""
     # The Project folder on the user's Mac it works in a side copy of; None for any other job.
     folder: str | None = None
+    # The platform of the computer it runs on, as that Device last said; None on the cloud
+    # computer or for a Device never seen.
+    platform: str | None = None
 
     def __post_init__(self) -> None:
         if not self.runs_as:
@@ -73,13 +75,14 @@ class Job:
     @property
     def project(self) -> str:
         """Where its work is, as the user may be told it: its Repository, the user's Project
-        folder whose side copy it works in, or a new project on the user's Mac or the cloud
-        computer; never the folder it works in."""
+        folder whose side copy it works in, or a new project on the user's Mac or Linux computer
+        or the cloud computer, never the folder it works in."""
+        computer = "Linux computer" if self.platform == "linux" else "Mac"
         if self.folder is not None:
-            return f"the project {self.repo} on the user's Mac ({self.folder})"
+            return f"the project {self.repo} on the user's {computer} ({self.folder})"
         if _REPOSITORY.match(self.repo):
             return self.repo
-        where = "the user's Mac" if self.place == MAC else "your cloud computer"
+        where = f"the user's {computer}" if self.place == MAC else "your cloud computer"
         return f"a new project on {where}"
 
     @property
@@ -405,7 +408,7 @@ def following(database: sqlite3.Connection) -> list[Followed]:
     Mac is told by the Mac instead."""
     rows = database.execute(
         "SELECT j.job_id,j.agent,t.id,t.session_id,t.trigger,t.epoch,j.give_up_at "
-        f"FROM coding_jobs j JOIN tasks t ON t.id={_RUNS_AS} "
+        "FROM coding_jobs j JOIN tasks t ON t.id=runs_as "
         "WHERE j.place<>'mac' AND j.dropped=0 AND j.outcome IS NULL ORDER BY j.started_at"
     ).fetchall()
     return [Followed(*row) for row in rows]
@@ -665,8 +668,9 @@ def _observe(database: sqlite3.Connection, job_id: str, result: Result, *, now: 
         "changes": _counts(result.changes) if result.changes else None,
     }
     database.execute(
-        "UPDATE coding_jobs SET outcome=? WHERE job_id=? AND dropped=0 AND outcome IS NULL",
-        (json.dumps(outcome), job_id),
+        "UPDATE coding_jobs SET outcome=?, ended_at=? WHERE job_id=? AND dropped=0 "
+        "AND outcome IS NULL",
+        (json.dumps(outcome), now, job_id),
     )
     coding_job_tokens.revoke(database, job_id=job_id, now=now)
     _told_if_stopped_on_card(database, job_id, now=now)
@@ -679,7 +683,9 @@ def _jobs(
     rows = database.execute(
         "SELECT job_id,task_id,agent,place,repo,title,work_branch,started_at,outcome,"
         "tool_call_id,state,device_id,archived_at,deleted_at,changes,model,secret_names,runs,"
-        f"run_by,unattended_runs,{_RUNS_AS},folder FROM coding_jobs {where}",
+        "run_by,unattended_runs,runs_as,folder,"
+        "(SELECT platform FROM devices WHERE id=coding_jobs.device_id) FROM coding_jobs "
+        f"{where}",
         parameters,
     ).fetchall()
     jobs: list[Job] = []
@@ -712,6 +718,7 @@ def _jobs(
                 unattended_runs=unattended,
                 runs_as=runs_as,
                 folder=row[21],
+                platform=row[22],
             )
         )
     return jobs

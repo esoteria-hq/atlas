@@ -58,7 +58,10 @@ def test_work_on_the_users_mac_names_the_mac_and_commands_name_no_computer() -> 
     files_computer.engine_reads_on(None)
     assert phrases_of("SearchComputerFiles", {"query": "renewal"}) == ("is working on your Mac",)
     assert phrases_of("ListComputerFolder", {"path": "~/Documents"}) == ("is working on your Mac",)
-    assert phrases_of("ListMacApps") == phrases_of("MacReadNotes") == ("is working on your Mac",)
+    assert (
+        phrases_of("ListComputerApps") == phrases_of("MacReadNotes") == ("is working on your Mac",)
+    )
+    # Commands run on a Mac or a Windows PC alike.
     assert (
         phrases_of("RunComputerCommand")
         == phrases_of("CheckComputerCommand")
@@ -95,8 +98,12 @@ def phrases_of_search(machine_id: str | None = None) -> tuple[str, ...]:
 
 
 def test_a_step_in_an_app_on_the_users_mac_says_mac() -> None:
-    assert step_words("ListMacApps", {}).doing == "Checking the apps open on your Mac"
-    assert step_words("CheckMacAppPermissions", {}).doing == "Checking what your Mac lets Atlas do"
+    # Commands also runs on a Windows PC, so its step names no Mac.
+    assert step_words("ListComputerApps", {}).doing == "Checking the apps open on your Mac"
+    assert (
+        step_words("CheckComputerAppPermissions", {}).doing
+        == "Checking what your Mac lets Atlas do"
+    )
     assert (
         step_words("RunComputerCommand", {"command": "ls"}).doing
         == "Running a command on your computer"
@@ -113,11 +120,13 @@ def test_a_step_in_an_app_on_a_windows_pc_names_the_pc(
 ) -> None:
     files_computer.engine_reads_on(platform, beside_a_mac=beside_a_mac, beside_a_windows_app=True)
     try:
-        assert step_words("ListMacApps", {}).doing == f"Checking the apps open on your {computer}"
-        assert step_words("ClickInMacApp", {"pid": 7}).doing == (
+        assert (
+            step_words("ListComputerApps", {}).doing == f"Checking the apps open on your {computer}"
+        )
+        assert step_words("ClickInComputerApp", {"pid": 7}).doing == (
             f"Clicking in an app on your {computer}"
         )
-        kind = status_kind("ClickInMacApp", {"pid": 7})
+        kind = status_kind("ClickInComputerApp", {"pid": 7})
         assert kind is not None
         assert STATUS_PHRASES[kind] == (f"is working on your {computer}",)
     finally:

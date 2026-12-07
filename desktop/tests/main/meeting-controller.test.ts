@@ -17,6 +17,8 @@ const call: Meeting = {
   attendees: [],
   join_url: "https://meet.google.com/abc-defg-hij",
   transcript_state: "absent",
+  brief_state: "absent",
+  write_up_state: "absent",
 };
 function rig() {
   let now = Date.parse("2026-10-10T08:59:00Z");

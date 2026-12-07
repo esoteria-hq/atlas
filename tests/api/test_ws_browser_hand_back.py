@@ -13,6 +13,7 @@ from atlas.approvals.site_sends import set_aside_for_rep
 from atlas.integrations.cloud_computer_types import Parked, ParkedField
 from atlas.store.db import open_database
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import engine_acted
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
 from tests.api.test_ws_approvals import decide, updates_until_settled
@@ -41,14 +42,12 @@ def wakes_since(fake_openai: FakeOpenAI, asked: int) -> int:
 
 
 def sent_it_myself(fake_openai: FakeOpenAI, rpc: Rpc, computer: FakeCloudComputer) -> Json:
-    settle = fake_openai.settle
-    assert isinstance(settle, Settle)
     hold_what_reaches_people(fake_openai)
     card = rosas_card(fake_openai, rpc, computer)
     decide(rpc, card, "do_it_myself")
     updates_until_settled(rpc)
     rpc.call("screen.take_over", {"session_id": card["session_id"]})
-    settle()
+    engine_acted(fake_openai)
     fake_openai.reply("I can see your message went to Rosa.", when=woken_by_the_hand_back)
     return card
 
@@ -56,13 +55,6 @@ def sent_it_myself(fake_openai: FakeOpenAI, rpc: Rpc, computer: FakeCloudCompute
 def handing_back(card: Json, ask: object) -> Json:
     named = {} if ask is None else {"ask": ask}
     return {"session_id": card["session_id"], "continue_session": True, "ending": "done", **named}
-
-
-def settled(fake_openai: FakeOpenAI) -> None:
-    settle = fake_openai.settle
-    assert isinstance(settle, Settle)
-    settle.engine.passes(2)
-    settle()
 
 
 def test_handing_back_after_the_subagent_reported_wakes_atlas_once(
@@ -73,7 +65,7 @@ def test_handing_back_after_the_subagent_reported_wakes_atlas_once(
 
     handed = rpc.call("screen.hand_back", handing_back(card, card["id"]))
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     assert handed["continuation"] == "queued"
     assert wakes_since(fake_openai, asked) == 1, "the hand-back didn't wake Atlas exactly once"
 
@@ -87,7 +79,7 @@ def test_after_a_reload_the_hand_back_names_its_hand_over_and_wakes_atlas_once(
     reloaded = rpc.call("screen.state", {"session_id": card["session_id"]})
     rpc.call("screen.hand_back", handing_back(card, reloaded["ask"]))
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     assert (reloaded["holder"], reloaded["ask"]) == ("rep", card["id"])
     assert wakes_since(fake_openai, asked) == 1, "the hand-back didn't wake Atlas exactly once"
     assert rpc.call("screen.state", {"session_id": card["session_id"]})["ask"] is None
@@ -101,7 +93,7 @@ def test_a_hand_back_naming_another_ask_still_ends_the_hand_over_and_wakes_atlas
 
     handed = rpc.call("screen.hand_back", handing_back(card, "call-request-take-over"))
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     endings = rpc.call("screen.endings", {"session_id": card["session_id"]})["endings"]
     assert handed["continuation"] == "queued"
     assert wakes_since(fake_openai, asked) == 1, "the hand-back didn't wake Atlas exactly once"
@@ -141,7 +133,7 @@ def test_a_hand_back_atlas_asked_for_tells_it_to_check_the_pages_sent_yourself_t
         },
     )
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     carried_on = [task_note(body) for body in fake_openai.requests if resumed(body)]
     endings = rpc.call("screen.endings", {"session_id": card["session_id"]})["endings"]
     assert handed["continuation"] == "queued"
@@ -167,13 +159,13 @@ def test_a_second_hand_back_after_sending_it_yourself_wakes_nothing(
 ) -> None:
     card = sent_it_myself(fake_openai, rpc, fake_cloud_computer)
     assert rpc.call("screen.hand_back", handing_back(card, card["id"]))["continuation"] == "queued"
-    settled(fake_openai)
+    engine_acted(fake_openai)
     asked = len(fake_openai.requests)
 
     rpc.call("screen.take_over", {"session_id": card["session_id"]})
     again = rpc.call("screen.hand_back", handing_back(card, card["id"]))
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     assert again["continuation"] == "not_waiting"
     assert wakes_since(fake_openai, asked) == 0, "the second hand-back woke Atlas again"
 
@@ -199,7 +191,7 @@ def test_a_hand_back_wakes_nothing_for_a_card_whose_hand_over_this_engine_never_
     rpc.call("screen.take_over", {"session_id": card["session_id"]})
     handed = rpc.call("screen.hand_back", handing_back(card, card["id"] if named else None))
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     assert handed["continuation"] == "not_waiting"
     assert wakes_since(fake_openai, asked) == 0, "a hand-back woke Atlas about an old card"
 
@@ -405,7 +397,7 @@ def test_after_an_engine_restart_the_user_still_holds_the_screen_and_the_hand_ba
         asked = len(fake_openai.requests)
         reloaded = rpc.call("screen.state", {"session_id": card["session_id"]})
         handed = rpc.call("screen.hand_back", handing_back(card, reloaded["ask"]))
-        settled(fake_openai)
+        engine_acted(fake_openai)
         again = rpc.call("screen.state", {"session_id": card["session_id"]})
 
     assert (reloaded["holder"], reloaded["ask"]) == ("rep", card["id"]), (
@@ -423,15 +415,15 @@ def test_an_engine_restart_after_the_hand_back_wakes_nothing(
     with engine(fake_openai, clock, fake_cloud_computer) as rpc:
         card = sent_it_myself(fake_openai, rpc, fake_cloud_computer)
         rpc.call("screen.hand_back", handing_back(card, card["id"]))
-        settled(fake_openai)
+        engine_acted(fake_openai)
         asked = len(fake_openai.requests)
 
     with engine(fake_openai, clock, fake_cloud_computer) as rpc:
-        settled(fake_openai)
+        engine_acted(fake_openai)
         restarted = rpc.call("screen.state", {"session_id": card["session_id"]})
         rpc.call("screen.take_over", {"session_id": card["session_id"]})
         again = rpc.call("screen.hand_back", handing_back(card, card["id"]))
-        settled(fake_openai)
+        engine_acted(fake_openai)
 
     assert (restarted["holder"], restarted["ask"]) == ("atlas", None)
     assert again["continuation"] == "not_waiting"
@@ -455,7 +447,7 @@ def test_one_hand_back_after_sending_two_cards_yourself_wakes_atlas_once_to_chec
 
     handed = rpc.call("screen.hand_back", handing_back(danas, holding["ask"]))
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     woken = [
         json.dumps(conversation(r)[-1])
         for r in fake_openai.requests[asked:]
@@ -475,6 +467,6 @@ def test_one_hand_back_after_sending_two_cards_yourself_wakes_atlas_once_to_chec
     rpc.call("screen.take_over", {"session_id": rosas["session_id"]})
     again = rpc.call("screen.hand_back", handing_back(danas, danas["id"]))
 
-    settled(fake_openai)
+    engine_acted(fake_openai)
     assert again["continuation"] == "not_waiting"
     assert wakes_since(fake_openai, asked) == 0, "the second hand-back woke Atlas again"

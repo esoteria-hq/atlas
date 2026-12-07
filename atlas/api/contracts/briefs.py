@@ -5,6 +5,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.config import BriefLead
+from atlas.store.brief_notes import BriefMeetings
+from atlas.work_areas import WorkArea
 
 type BriefKind = Literal["morning", "pre", "post"]
 # What Documents lists: a brief's kind, a document Atlas made in a chat, or a routine's report.
@@ -34,7 +37,7 @@ class DocumentChangeParams(Keyed, DocumentParams):
 
 
 class DocumentSource(BriefWire):
-    """Something a brief's run opened, named the way the rep knows it: an email's subject and
+    """Something a brief's run opened, named the way the user knows it: an email's subject and
     sender, a meeting's title and time, a deal's name and stage."""
 
     title: str
@@ -71,6 +74,8 @@ class DocumentSummary(BriefWire):
     # The session of the work a file document belongs to: for a chat document the chat, which
     # Open the chat opens, even when a Subagent of that chat made the file.
     session_id: str | None = None
+    # The work area of that work's chat; null for none.
+    area: WorkArea | None = None
     # What a brief was written from: in the list its first few, with how many more besides; an
     # opened document has them all.
     sources: list[DocumentSource] = Field(default_factory=list[DocumentSource])
@@ -104,6 +109,10 @@ class BriefSettings(BriefWire):
     post: bool
     morning_time: str
     timezone: str | None
+    pre_lead: BriefLead
+    # Which meetings get a pre-meeting brief, and which a write-up: the same switch the chat sets.
+    pre_meetings: BriefMeetings
+    post_meetings: BriefMeetings
 
 
 class BriefConfigureParams(Keyed, BriefWire):
@@ -111,3 +120,6 @@ class BriefConfigureParams(Keyed, BriefWire):
     pre: bool | None = None
     post: bool | None = None
     morning_time: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    pre_lead: BriefLead | None = None
+    pre_meetings: BriefMeetings | None = None
+    post_meetings: BriefMeetings | None = None

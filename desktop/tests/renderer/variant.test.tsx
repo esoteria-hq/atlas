@@ -23,7 +23,7 @@ it("a packaged build is always a, and keeps nothing", () => {
   expect(variant("home")).toBe("b");
 });
 
-it("a build that is not packaged also shows a kept d (R60); packaged, still a", () => {
+it("a build that is not packaged also shows a kept d; packaged, still a", () => {
   vi.stubEnv("DEV", true);
   setVariant("needs", "d");
   expect(variant("needs")).toBe("d");

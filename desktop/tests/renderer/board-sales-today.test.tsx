@@ -1,5 +1,6 @@
-// Sales' `Today`: today's meetings with a prospect or client from the Rolodex, first on Sales'
-// board.
+// Sales' `Today`: today's meetings with at least one prospect or client from the Rolodex,
+// in the page's right column, never on the board; a meeting with neither is not drawn; with none,
+// nothing.
 import { describe, expect, it } from "vitest";
 import { boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { withPipeline } from "../../src/renderer/app/work/board/board-data";
@@ -23,7 +24,7 @@ describe("Sales' Today", () => {
     expect(withPipeline(meetings[1] ?? meeting("x", 1), PAGES)).toBe(false);
   });
 
-  it("leads Sales' board", () => {
+  it("is the page's right column's, never a shelf of Sales' board", () => {
     const reads = emptyReads("sales", {
       meetings: [meeting("pitch", 16, { attendees: ["Dana Ortiz"] })],
       pages: [...PAGES, page("people/tom-okafor.md", { waiting_on_user: true })],
@@ -31,7 +32,7 @@ describe("Sales' Today", () => {
     const { container } = draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
     );
-    expect(shelvesDrawn(container)[0]).toBe("today");
+    expect(shelvesDrawn(container)).not.toContain("today");
   });
 
   it("draws no shelf with no such meeting", () => {

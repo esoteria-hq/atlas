@@ -1,7 +1,5 @@
 """Brief generation and retained editions requested in authenticated chat."""
 
-import time
-
 from fastapi.testclient import TestClient
 
 from atlas import config
@@ -12,7 +10,7 @@ from tests.api.tool_runs import run_tool
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 
 def test_chat_requests_use_same_generation_and_retained_document(
@@ -252,12 +250,9 @@ def test_a_chat_asking_for_a_meeting_recorded_again_gets_a_write_up_of_the_new_r
     [old] = wait_documents(rpc, 1)
     fake_openai.reply("The second take: pricing agreed.")
     record(b"audio again", 14, meeting_id)
-    end = time.monotonic() + HANG_GUARD
-    while time.monotonic() < end and not any(
-        d["id"] != old["id"] for d in rpc.call("document.list")["documents"]
-    ):
-        time.sleep(0.02)
-    [new] = [d for d in rpc.call("document.list")["documents"] if d["id"] != old["id"]]
+    [new] = until(
+        lambda: [d for d in rpc.call("document.list")["documents"] if d["id"] != old["id"]]
+    )
     fake_openai.reply(
         ToolCall("GenerateBrief", {"kind": "post", "meeting_id": meeting_id}, call_id="post")
     )

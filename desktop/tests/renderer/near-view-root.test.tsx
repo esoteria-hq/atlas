@@ -1,6 +1,6 @@
 // A tile that reads ahead of view asks the page's own scroller, not the window.
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PieceTile, piecesFrom } from "../../src/renderer/app/make";
@@ -124,7 +124,7 @@ function marginsWithNoRoot(code: string): string[] {
   return found;
 }
 
-describe("a start key reads ahead of nothing (DESIGN-ROUND-START-TILES 2.1, C4)", () => {
+describe("a start key reads ahead of nothing", () => {
   it("asks no observer, even for a start that made a picture: it draws no peek", () => {
     draw(
       <main>
@@ -152,7 +152,7 @@ describe("a start key reads ahead of nothing (DESIGN-ROUND-START-TILES 2.1, C4)"
   });
 });
 
-describe("a chat's view card asks its own nearest scroller (FIX-SPEC-VISUAL M-25)", () => {
+describe("a chat's view card asks its own nearest scroller", () => {
   const card = { id: "v1", server: "Linear" } as unknown as McpAppCard;
   const page = {} as McpAppPage;
   const keeper = { has: () => false } as unknown as ViewKeeper;
@@ -207,7 +207,7 @@ describe("near-view observers under app/ and lib/ (drift 44)", () => {
   const files = [
     ...globSync("**/*.{ts,tsx}", { cwd: APP }),
     ...globSync("**/*.{ts,tsx}", { cwd: LIB }).map((f) => join("..", "lib", f)),
-  ];
+  ].map((f) => f.split(sep).join("/"));
 
   it("finds the observers", () => {
     const withOne = files.filter((f) =>

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import {
   ASK_IN_THE_CHAT_OPENING,
   DID_NOT_ANSWER_ENDING,
@@ -71,10 +70,9 @@ async function viewInTheChat() {
   return { engine, opened, run, frame, posted, says, click, box };
 }
 
-afterEach(async () => {
+afterEach(() => {
   Reflect.deleteProperty(navigator, "userActivation");
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 
@@ -180,7 +178,7 @@ it("answers a shared context as unsupported while the engine cannot pass it on",
   expect(posted.find((each) => each["id"] === 9)).toMatchObject({ error: { code: -32601 } });
 });
 
-it("draws what a view shared as one removable chip, from a fixture (views ask 32, not yet on the list)", async () => {
+it("draws what a view shared as one removable chip, from a fixture", async () => {
   const { render } = await import("@testing-library/react");
   const { ViewChip } = await import("../../src/renderer/app/views/ViewChip");
   let removed = 0;

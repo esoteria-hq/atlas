@@ -117,6 +117,7 @@ def make_list(
             database,
             list_id,
             [(n, found) for n, (_, found) in enumerate(keeping, start=1) if found is not None],
+            now=now,
         )
     made = list_by_id(database, list_id)
     assert made is not None
@@ -195,6 +196,65 @@ def list_rows(
         f"SELECT COUNT(*) FROM prospect_rows WHERE {where}", values
     ).fetchone()
     return RowsPage([_row(found_row) for found_row in found], total)
+
+
+type SheetColumn = Literal["name", "title", "company", "place", "email", "phone", "signal"]
+
+
+@dataclass(frozen=True)
+class Fill:
+    """How full a list is: its kept rows, and how many of them hold each column (`signal` is a
+    research answer)."""
+
+    kept: int
+    filled: dict[SheetColumn, int]
+
+
+_FILLED: tuple[tuple[SheetColumn, str], ...] = (
+    ("name", "name != ''"),
+    ("title", "title != ''"),
+    ("company", "company != ''"),
+    ("place", "place != ''"),
+    ("email", "email != ''"),
+    ("phone", "phone != ''"),
+    ("signal", "research_answer IS NOT NULL"),
+)
+
+
+def fills(database: sqlite3.Connection) -> dict[str, Fill]:
+    """Each list's `Fill`, by its id; a list with no kept row isn't named."""
+    sums = ", ".join(f"COALESCE(SUM({holds}), 0)" for _, holds in _FILLED)
+    found = database.execute(
+        f"SELECT list_id, COUNT(*), {sums} FROM prospect_rows WHERE kept = 1 GROUP BY list_id"
+    )
+    return {
+        list_id: Fill(kept, {column: n for (column, _), n in zip(_FILLED, counts, strict=True)})
+        for list_id, kept, *counts in found.fetchall()
+    }
+
+
+@dataclass(frozen=True)
+class SheetRow:
+    """A kept row as the list view shows it, and when its research answer was written (None for
+    one written before that was kept)."""
+
+    row: ProspectRow
+    researched_at: float | None
+
+
+def sheet_rows(
+    database: sqlite3.Connection, list_id: str, *, offset: int, limit: int
+) -> tuple[list[SheetRow], int]:
+    """A page of the list's kept rows in list order, and how many kept rows it has in all."""
+    found = database.execute(
+        f"SELECT {_ROW}, research_at FROM prospect_rows WHERE list_id = ? AND kept = 1"
+        " ORDER BY row LIMIT ? OFFSET ?",
+        (list_id, limit, offset),
+    ).fetchall()
+    (total,) = database.execute(
+        "SELECT COUNT(*) FROM prospect_rows WHERE list_id = ? AND kept = 1", (list_id,)
+    ).fetchone()
+    return [SheetRow(_row(row[:-1]), row[-1]) for row in found], total
 
 
 def rows_without_email(
@@ -285,15 +345,19 @@ def rows_to_research(
 
 
 def write_research(
-    database: sqlite3.Connection, list_id: str, answers: Sequence[tuple[int, Research]]
+    database: sqlite3.Connection,
+    list_id: str,
+    answers: Sequence[tuple[int, Research]],
+    *,
+    now: float,
 ) -> None:
-    """Write each (row, research answer) onto the list, together."""
+    """Write each (row, research answer) onto the list, together, as written at `now`."""
     with transaction(database):
         database.executemany(
             "UPDATE prospect_rows SET research_question = ?, research_answer = ?,"
-            " research_why = ?, research_source = ? WHERE list_id = ? AND row = ?",
+            " research_why = ?, research_source = ?, research_at = ? WHERE list_id = ? AND row = ?",
             [
-                (found.question, found.answer, found.why, found.source, list_id, row)
+                (found.question, found.answer, found.why, found.source, now, list_id, row)
                 for row, found in answers
             ],
         )

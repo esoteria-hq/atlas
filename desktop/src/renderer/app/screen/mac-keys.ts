@@ -1,5 +1,6 @@
 // Take over from a Mac: ⌘ shortcuts reach the cloud computer as Ctrl, and ⌘V types the clipboard.
 
+// The cloud computer's Xvnc takes no clipboard from a viewer (-AcceptCutText=0), so ⌘V types it.
 export interface MacKeysOptions {
   /** noVNC's `RFB.sendKey`: no `down` sends a press and a release. */
   sendKey(keysym: number, code: string | null, down?: boolean): void;

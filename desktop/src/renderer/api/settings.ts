@@ -1,6 +1,7 @@
 // The user's settings and devices, as the Settings page shows them (ported from old Atlas
 // apps/desktop/src/renderer/views/atlas/SettingsTabs.tsx).
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { BriefSettings } from "../../contract/generated";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
 
@@ -10,6 +11,10 @@ export interface SettingsRead {
   morningBrief: boolean | null;
   morningTime?: string;
   timezone?: string | null;
+  /** How long before a meeting its brief comes, which meetings get one, and which a write-up. */
+  preLead?: BriefSettings["pre_lead"];
+  preMeetings?: BriefSettings["pre_meetings"];
+  postMeetings?: BriefSettings["post_meetings"];
   /** Export and Forget everything are backed. */
   exports: boolean;
 }
@@ -44,6 +49,11 @@ export interface Forgotten {
 /** Forget everything failed before Atlas was asked (this computer couldn't hold its Glances), so
  * nothing was deleted. */
 export class ForgetNotAsked extends Error {}
+
+/** A change to when the meeting briefs come and which meetings get them. */
+export type BriefChanges = Partial<
+  Pick<BriefSettings, "pre_lead" | "pre_meetings" | "post_meetings">
+>;
 
 export const SETTINGS_KEY = ["settings"] as const;
 export const DEVICES_KEY = ["devices"] as const;

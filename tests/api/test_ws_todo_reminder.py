@@ -1,4 +1,5 @@
-"""One reminder before the final answer (Hermes's stop gate, deepagents' plan hygiene)."""
+"""One reminder before the final answer (Hermes's stop gate, deepagents' plan hygiene)
+(docs/adr/2026-10-14-to-do-lists-continue-across-a-session.md)."""
 
 from pathlib import Path
 

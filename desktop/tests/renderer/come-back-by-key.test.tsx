@@ -288,6 +288,8 @@ const EMAIL_CARD: ApprovalCard = {
   proposed_at: Date.now() / 1000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 it("Escape closing a card opened by pointer puts focus on its row and leaves the window pointer-led", async () => {

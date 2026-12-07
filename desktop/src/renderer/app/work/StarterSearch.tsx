@@ -1,4 +1,7 @@
-// The search over an area's full list of starters, and the `New` mark a new starter ends in.
+// The search over an area's full list of starters: one search field above `AllStarters`, typing
+// filters by title and by the sentence it starts with. And the `New` mark a new starter ends in,
+// where `Start` sits at rest (area-starts.ts). `AllStarters` takes the field as its `search` and
+// the shown starters as its list.
 import { type ReactNode, useState } from "react";
 import { SearchField } from "../../components/ui/search-field";
 

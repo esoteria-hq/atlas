@@ -50,7 +50,7 @@ async function sayYes(compose: Harness) {
 const card = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-describe("the confirm (P-R204)", () => {
+describe("the confirm", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -93,7 +93,7 @@ describe("the confirm (P-R204)", () => {
   });
 });
 
-describe("the engine refusing a spoken decide (P-R204, V7's 4011)", () => {
+describe("the engine refusing a spoken decide (4011)", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
