@@ -31,6 +31,11 @@ _DATE = re.compile(
 _ID = re.compile(
     r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[a-z][a-z0-9]*-\d+|#\d+", re.IGNORECASE
 )
+_WEB = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+_YEAR_OR_TIME = re.compile(r"(?:19|20)\d\d|\d{10,}(?:\.\d+)?")
+_LABEL = re.compile(
+    r"\b(?:amount|budget|price|cost|total|fee|deal|value)\s*(?::|=|is|of)\s*$", re.IGNORECASE
+)
 
 
 def source_of(summary: str, payload: object, chat: str) -> str:
@@ -104,14 +109,22 @@ def _amount(found: re.Match[str]) -> tuple[float, float]:
 
 
 def _figures(source: str) -> list[float]:
+    text = _ID.sub(" ", _DATE.sub(" ", _WEB.sub(" ", source)))
     figures: list[float] = []
-    for found in _FIGURE.finditer(_ID.sub(" ", _DATE.sub(" ", source))):
+    for found in _FIGURE.finditer(text):
         digits = found.group("digits")
         money = found.group("sign") or found.group("scale") or found.group("word") or "," in digits
-        value = float(digits.replace(",", ""))
-        if money or value >= 1000:
+        if money or _bare_amount(digits, text, found.start()):
             figures.append(_amount(found)[0])
     return figures
+
+
+def _bare_amount(digits: str, text: str, at: int) -> bool:
+    """A number with no money mark is money from 1,000 up, except a year or a timestamp, which
+    only a label before it makes money ("amount: 2000")."""
+    if float(digits) < 1000:
+        return False
+    return not _YEAR_OR_TIME.fullmatch(digits) or bool(_LABEL.search(text, max(0, at - 16), at))
 
 
 def _same(written: tuple[float, float], figure: float) -> bool:
