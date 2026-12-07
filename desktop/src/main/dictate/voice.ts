@@ -70,6 +70,7 @@ class SocketVoiceTake implements VoiceTake {
 
   cancel(): void {
     this.done = true;
+    this.awaitingFinal?.reject(new Error("cancelled"));
     this.frame({ type: "cancel" });
     this.socket.close();
   }
@@ -81,7 +82,9 @@ class SocketVoiceTake implements VoiceTake {
 
   private event(event: VoiceEvent): void {
     if (event.type === "transcript.partial") {
-      this.handlers.onPartial(event.text);
+      if (typeof event.heard_ms === "number" && !event.text)
+        this.handlers.onHeard?.(event.heard_ms);
+      else this.handlers.onPartial(event.text);
     } else if (event.type === "transcript.final") {
       this.finalText = event.text;
       this.awaitingFinal?.resolve(event.text);
@@ -115,8 +118,13 @@ function voiceEventOf(text: string): VoiceEvent | null {
   const fields: Record<string, unknown> = isRecord(event) ? event : {};
   const { type, code } = fields;
   const words = fields["text"];
-  if (type === "transcript.partial")
-    return typeof words === "string" ? { type, text: words } : null;
+  if (type === "transcript.partial") {
+    const heard = fields["heard_ms"];
+    if (typeof words !== "string") return null;
+    return typeof heard === "number"
+      ? { type, text: words, heard_ms: heard }
+      : { type, text: words };
+  }
   if (type === "transcript.final" && typeof words === "string") return { type, text: words };
   return { type: "failure", code: typeof code === "string" ? code : "unreadable" };
 }
