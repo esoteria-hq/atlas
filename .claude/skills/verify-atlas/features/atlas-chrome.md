@@ -128,6 +128,14 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   `2026-12-07-17-10-55-600891` and `2026-12-07-17-15-39-659045` (both fields empty). After:
   runs `2026-12-07-17-25-36-912030` and `2026-12-07-17-28-21-948640` (11 Chrome processes, then
   none, then both values read back).
+- Again on the branch rebased onto the names change: before, run `2026-12-07-18-18-34-1781821`
+  (no picture, `Atlas's Chrome runs hidden on this computer.`); after, run
+  `2026-12-07-18-21-50-1854741` (watch, take over by a press, typing, paste, copy, Hand back,
+  Atlas read all three back; then the ask, a typed number read back), runs
+  `2026-12-07-18-25-23-1910113` and `2026-12-07-18-37-13-2097412` (Show keeps the form, typing in
+  the window, the pane live after Hand back, the next message reads both fields, another chat on
+  about:blank) and run `2026-12-07-18-27-23-1920484` (the closed Screen: 11 Chrome processes, then
+  none, both values read back).
 - Rerun: have Atlas open `https://httpbin.org/cookies/set?atlas_proof=kept`, take a digest of
   `atlas-chrome/sign-ins/` and `credentials/atlas-chrome.key` (never their contents), run the
   installed `scripts/install.sh --no-app --machine` with the run's `ATLAS_HOME`, and the digests
