@@ -21,6 +21,7 @@ from atlas.integrations.crm_types import (
     DealProof,
     Outcome,
     ReadIn,
+    amount_of,
     ladder_stage,
 )
 from atlas.integrations.hubspot import GROUPS, IN_AT_ONCE, PipelineStage
@@ -236,9 +237,9 @@ def _deal(
         name=text("dealname") or f"HubSpot deal {id}",
         stage=rung,
         stage_label=label,
-        amount=text("amount"),
+        amount=amount_of(text("amount")),
         currency=text("deal_currency_code").upper(),
-        close_date=datetime.fromtimestamp(close, UTC).date().isoformat() if close else "",
+        close_date=datetime.fromtimestamp(close, UTC).date() if close else None,
         people=linked("contacts"),
         companies=linked("companies"),
         rep_owns=rep_owns,

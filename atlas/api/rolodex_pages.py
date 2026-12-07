@@ -489,7 +489,7 @@ def _open_deal(deal: Deal, people: list[IndexedPage]) -> OpenDeal:
         amount=deal.amount or 0,
         currency=deal.currency or "",
         stage=deal.stage,
-        close=deal.close,
+        close=deal.close.isoformat() if deal.close else None,
         last_touch=touched[1].isoformat() if touched else None,
     )
 
