@@ -1,0 +1,181 @@
+"""Dictate and Compose on an engine with no Deepgram key: Atlas hears the press on this computer
+with its local Parakeet, says how far it has heard while no words come, and never answers a take
+it couldn't hear whole as if it had."""
+
+import asyncio
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from starlette.testclient import WebSocketTestSession
+from starlette.websockets import WebSocketDisconnect
+
+from atlas import local_models
+from atlas.api.app import create_app
+from atlas.speech_models import PARAKEET_V3
+from atlas.store import db, takes
+from atlas.voice import local_stt
+from tests.api.rep_client import rep_client
+from tests.waits import HANG_GUARD
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="Atlas pins no local speech runtime for Windows"
+)
+
+SPEECH = b"\x00\x10" * 16_000
+SILENCE = b"\x00\x00" * 16_000
+
+# Hears "Hi Sarah." in any sound; writes each run's seconds of audio to `runs` beside it, and waits
+# 20 s on a take longer than 3 s while a `slow` file is beside it (a computer too busy to keep up).
+_RUNTIME = f"""#!{sys.executable}
+import asyncio
+import sys
+import time
+import wave
+from pathlib import Path
+
+operation, take, *options = sys.argv[1:]
+assert operation == "transcribe" and Path(options[options.index("--model") + 1]).is_file()
+here = Path(__file__).parent
+with wave.open(take) as audio:
+    frames = audio.readframes(audio.getnframes())
+with (here / "runs").open("a") as runs:
+    runs.write(f"{{len(frames) / 32000:g}}\\n")
+if (here / "slow").exists() and len(frames) > 3 * 32000:
+    time.sleep(20)
+Path(options[options.index("-o") + 1]).write_text("Hi Sarah." if any(frames) else "")
+"""
+
+
+@pytest.fixture
+def runtime(monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The runtime's folder, with the model beside it."""
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    place = local_models.location()
+    place.executable.parent.mkdir(parents=True)
+    place.executable.write_text(_RUNTIME)
+    place.executable.chmod(0o700)
+    with place.weights(PARAKEET_V3).open("wb") as file:
+        file.truncate(PARAKEET_V3.weights.size)
+    return place.executable.parent
+
+
+def _runs(runtime: Path) -> list[float]:
+    return [float(line) for line in (runtime / "runs").read_text().split()]
+
+
+def _next(socket: WebSocketTestSession, kind: str) -> dict[str, Any]:
+    """The next event of `kind` past how far the engine has heard with no words."""
+    while "heard_ms" in (event := socket.receive_json()):
+        pass
+    assert event["type"] == kind, event
+    return event
+
+
+def test_a_press_with_no_deepgram_key_is_heard_on_this_computer(runtime: Path) -> None:
+    client = rep_client(create_app())
+
+    for route in ("/voice/dictate", "/voice/compose"):
+        with client.websocket_connect(route) as socket:
+            socket.send_json({"type": "start", "take_id": "take-1", "app": "Mail"})
+            socket.send_bytes(SPEECH)
+            socket.send_json({"type": "stop"})
+            final = _next(socket, "transcript.final")
+
+        assert final == {"type": "transcript.final", "take_id": "take-1", "text": "Hi Sarah."}
+
+
+def test_a_tapped_press_hears_its_first_words_before_its_release(runtime: Path) -> None:
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SILENCE)
+        for _ in range(3):
+            socket.send_bytes(SPEECH)
+        partial = _next(socket, "transcript.partial")
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    assert partial == {"type": "transcript.partial", "text": "Hi Sarah."}
+    assert final["text"] == "Hi Sarah."
+
+
+def test_while_no_words_come_each_look_hears_only_the_newest_audio_and_says_how_far(
+    runtime: Path,
+) -> None:
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        checked = [socket.receive_json()]
+        for _ in range(6):
+            socket.send_bytes(SILENCE)
+            checked.append(socket.receive_json())
+        socket.send_json({"type": "stop"})
+        _next(socket, "transcript.final")
+
+    assert checked == [
+        {"type": "transcript.partial", "text": "", "heard_ms": second * 1000} for second in range(7)
+    ]
+    assert max(_runs(runtime)[:-1]) <= 2
+
+
+def test_a_part_that_hangs_ends_the_take_in_an_error_not_the_words_so_far(
+    runtime: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(local_stt, "FINISH_WITHIN", 1.0)
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SPEECH)
+        _next(socket, "transcript.partial")
+        (runtime / "slow").touch()
+        socket.send_bytes(SPEECH * 29)
+        stopped = time.monotonic()
+        socket.send_json({"type": "stop"})
+        answer = _next(socket, "error")
+
+    assert answer == {"type": "error", "code": "stt_unavailable"}
+    assert time.monotonic() - stopped < 10
+    assert takes.recent(db.connect()) == []
+
+
+def test_esc_while_the_last_words_are_heard_drops_the_take(runtime: Path) -> None:
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SPEECH)
+        _next(socket, "transcript.partial")
+        (runtime / "slow").touch()
+        socket.send_bytes(SPEECH * 4)
+        socket.send_json({"type": "stop"})
+        cancelled = time.monotonic()
+        socket.send_json({"type": "cancel"})
+        with pytest.raises(WebSocketDisconnect):
+            while True:
+                assert "heard_ms" in socket.receive_json()
+
+    assert time.monotonic() - cancelled < HANG_GUARD / 12
+    assert takes.recent(db.connect()) == []
+
+
+def test_a_press_while_the_model_downloads_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        error = socket.receive_json()
+
+    assert error == {"type": "error", "code": "stt_preparing"}
+
+
+def test_a_warm_up_hears_half_a_second_of_silence_once(runtime: Path) -> None:
+    asyncio.run(local_stt.warm_up(PARAKEET_V3))
+
+    assert _runs(runtime) == [0.5]

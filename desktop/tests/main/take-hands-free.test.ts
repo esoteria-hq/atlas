@@ -31,6 +31,7 @@ describe("a hands-free Dictate take", () => {
     expect(take.capsule.cues).toEqual(["start"]);
 
     await vi.advanceTimersByTimeAsync(3_000);
+    take.sound(1_000);
     take.voice.handlers?.onPartial("Hi Sarah.");
     await vi.advanceTimersByTimeAsync(60_000);
 
@@ -59,11 +60,80 @@ describe("a hands-free Dictate take", () => {
     take.controller.handle({ kind: "prepare" });
     await settle();
     take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
 
+    take.sound(1_000);
     take.voice.handlers?.onPartial("So about the");
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(take.voice.cancelled).toBe(false);
     expect(take.takesEnded()).toBe(0);
+  });
+
+  it("a word heard while the mic gave nothing since the tone doesn't keep the take open", async () => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+
+    take.sound(1_000, 0);
+    take.voice.handlers?.onPartial("Oh.");
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(take.voice.cancelled).toBe(true);
+    expect(take.takesEnded()).toBe(1);
+  });
+});
+
+describe("a hands-free Dictate take heard on the engine's own computer", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const tapped = async () => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+    take.voice.handlers?.onHeard?.(0);
+    return take;
+  };
+
+  it("keeps listening past 4 s while the engine hasn't yet heard 4 s past the tone", async () => {
+    const take = await tapped();
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    take.voice.handlers?.onHeard?.(1_000);
+    await vi.advanceTimersByTimeAsync(2_400);
+    take.sound(1_000);
+    take.voice.handlers?.onPartial("Hi Sarah.");
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(take.voice.cancelled).toBe(false);
+    expect(take.takesEnded()).toBe(0);
+  });
+
+  it("ends once the engine has heard 4 s past the tone with no words", async () => {
+    const take = await tapped();
+
+    await vi.advanceTimersByTimeAsync(6_000);
+    take.voice.handlers?.onHeard?.(3_000);
+    expect(take.voice.cancelled).toBe(false);
+    take.voice.handlers?.onHeard?.(4_000);
+
+    expect(take.voice.cancelled).toBe(true);
+    expect(take.takesEnded()).toBe(1);
+  });
+
+  it("ends 12 s after the tone with no words however little the engine has heard", async () => {
+    const take = await tapped();
+
+    await vi.advanceTimersByTimeAsync(11_999);
+    expect(take.voice.cancelled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(take.voice.cancelled).toBe(true);
+    expect(take.takesEnded()).toBe(1);
   });
 });

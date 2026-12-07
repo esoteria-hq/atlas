@@ -13,12 +13,22 @@ from atlas.speech_models import DEEPGRAM_NOVA_3, PARAKEET_V3, LocalModel, Pinned
 from atlas.voice.local_meeting_stt import ParakeetMeetings
 
 
-def test_only_an_explicit_choice_sends_the_users_speech_to_deepgram(
+def test_with_no_choice_a_deepgram_key_keeps_deepgram_and_no_key_hears_here(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("DEEPGRAM_API_KEY", "configured-voice-key")
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     assert speech_model() == PARAKEET_V3
 
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "configured-voice-key")
+    assert speech_model() == DEEPGRAM_NOVA_3
+
+    paths.config_file().write_text("voice:\n  speech_model: parakeet-tdt-0.6b-v3\n")
+    assert speech_model() == PARAKEET_V3
+
+    paths.config_file().write_text("voice:\n  meeting_transcription: local\n")
+    assert speech_model() == PARAKEET_V3
+
+    monkeypatch.delenv("DEEPGRAM_API_KEY")
     paths.config_file().write_text("voice:\n  speech_model: deepgram-nova-3\n")
     assert speech_model() == DEEPGRAM_NOVA_3
 

@@ -175,3 +175,42 @@ def test_a_model_reads_downloading_then_installed_and_a_failure_is_retried_when_
 
     asyncio.run(exercise())
     assert states[0] == "downloading"
+
+
+def test_a_stopped_downloads_leftovers_are_cleared_before_the_next_install(
+    assets: dict[str, bytes],
+) -> None:
+    folder = paths.local_models_dir()
+    (folder / "meetings").mkdir(parents=True)
+    (folder / "meetings" / "tmpa1b2.partial").write_bytes(b"half a model")
+    (folder / "tmpc3d4.partial").write_bytes(b"half a model")
+    (folder / ".runtime-e5f6" / "runtime").mkdir(parents=True)
+
+    def request(query: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=assets[Path(query.url.path).name])
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            await local_models.install(PARAKEET, http=client)
+
+    asyncio.run(exercise())
+    left = sorted(entry.name for entry in folder.iterdir() if not entry.name.startswith(".install"))
+    assert left == ["parakeet.gguf", "runtime"]
+
+
+def test_what_the_first_local_meetings_downloaded_is_on_disk_before_any_install(
+    assets: dict[str, bytes],
+) -> None:
+    old = paths.local_models_dir() / "meetings"
+    (old / "runtime" / "bin").mkdir(parents=True)
+    (old / "runtime" / "bin" / "nemo-speech").write_bytes(b"#!/bin/sh\nexit 0\n")
+    (old / "runtime" / "bin" / "nemo-speech").chmod(0o755)
+    (old / "parakeet.gguf").write_bytes(b"parakeet")
+
+    assert local_models.on_disk(PARAKEET) is not None
+    assert local_models.LocalModels().state(PARAKEET) == "installed"
+
+
+def test_a_test_never_downloads_the_real_runtime_or_model() -> None:
+    with pytest.raises(local_models.LocalModelsUnavailable):
+        asyncio.run(asyncio.wait_for(local_models.install(), HANG_GUARD))

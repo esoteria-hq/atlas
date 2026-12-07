@@ -42,13 +42,18 @@ const SERVER = { serverUrl: "https://atlas.esoteria.ai", token: "mac-key" };
 function openTake() {
   const failures: string[] = [];
   const partials: string[] = [];
+  const heard: number[] = [];
   const take = voiceOpener(() => SERVER)(
     { takeId: "take-1", app: null },
-    { onPartial: (text) => partials.push(text), onFailure: (code) => failures.push(code) },
+    {
+      onPartial: (text) => partials.push(text),
+      onHeard: (ms) => heard.push(ms),
+      onFailure: (code) => failures.push(code),
+    },
   );
   const socket = ServerSocket.opened.at(-1);
   if (!socket) throw new Error("no voice socket opened");
-  return { take, socket, failures, partials };
+  return { take, socket, failures, partials, heard };
 }
 
 beforeEach(() => {
@@ -111,6 +116,27 @@ describe("the voice socket's events", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("how far the engine has heard with no words is told apart from the words heard", async () => {
+    const { socket, partials, heard, failures } = openTake();
+
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "", heard_ms: 0 }));
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "", heard_ms: 2000 }));
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "Hi Sarah." }));
+
+    expect(heard).toEqual([0, 2000]);
+    expect(partials).toEqual(["Hi Sarah."]);
+    expect(failures).toEqual([]);
+  });
+
+  it("a take cancelled while its text is awaited stops waiting at once", async () => {
+    const { take } = openTake();
+    const stopped = take.stop();
+
+    take.cancel();
+
+    await expect(stopped).rejects.toThrow("cancelled");
   });
 
   it("a frame that isn't JSON is passed over, and the take goes on", async () => {
