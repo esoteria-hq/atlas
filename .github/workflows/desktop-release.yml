@@ -92,7 +92,12 @@ jobs:
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ needs.builds.outputs.commit }}
+          ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+      - &verify_source
+        name: Verify the checked-out release commit
+        env:
+          EXPECTED_COMMIT: ${{ needs.builds.outputs.commit }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -221,7 +226,8 @@ jobs:
     needs: builds
     uses: ./.github/workflows/windows-engine.yml
     with:
-      ref: ${{ needs.builds.outputs.commit }}
+      ref: ${{ inputs.dry_run && github.sha || format('refs/tags/{0}', inputs.tag) }}
+      expected_commit: ${{ needs.builds.outputs.commit }}
   promote:
     needs: [builds, build, windows-engine]
     if: ${{ !inputs.dry_run }}
@@ -235,7 +241,8 @@ jobs:
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
-          ref: ${{ needs.builds.outputs.commit }}
+          ref: ${{ format('refs/tags/{0}', inputs.tag) }}
+      - *verify_source
       - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
       - uses: actions/download-artifact@v4
         with:

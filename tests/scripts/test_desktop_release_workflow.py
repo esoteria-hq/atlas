@@ -32,9 +32,33 @@ def test_the_desktop_release_builds_only_a_tag_on_main() -> None:
             if str(step.get("uses", "")).startswith("actions/checkout@")
         )
         assert "builds" in job["needs"]
-        assert checkout["with"]["ref"] == "${{ needs.builds.outputs.commit }}"
+        expected_ref = (
+            source["with"]["ref"]
+            if name == "build"
+            else "${{ format('refs/tags/{0}', inputs.tag) }}"
+        )
+        assert checkout["with"]["ref"] == expected_ref
+        assert job["steps"][job["steps"].index(checkout) + 1] == {
+            "name": "Verify the checked-out release commit",
+            "env": {"EXPECTED_COMMIT": "${{ needs.builds.outputs.commit }}"},
+            "run": 'test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"',
+        }
     assert jobs["windows-engine"]["needs"] == "builds"
-    assert jobs["windows-engine"]["with"]["ref"] == "${{ needs.builds.outputs.commit }}"
+    assert jobs["windows-engine"]["with"] == {
+        "ref": source["with"]["ref"],
+        "expected_commit": "${{ needs.builds.outputs.commit }}",
+    }
+
+
+def test_windows_release_jobs_check_the_commit_before_running_checkout_code() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / "windows-engine.yml").read_text())
+    for job in workflow["jobs"].values():
+        checkout, verify, *_ = job["steps"]
+        assert checkout["uses"].startswith("actions/checkout@")
+        assert verify["if"] == "${{ inputs.expected_commit != '' }}"
+        assert verify["env"]["EXPECTED_COMMIT"] == "${{ inputs.expected_commit }}"
+        assert "$commit -cne $env:EXPECTED_COMMIT" in verify["run"]
+        assert 'throw "The checkout does not match the validated release commit"' in verify["run"]
 
 
 @pytest.mark.parametrize(
