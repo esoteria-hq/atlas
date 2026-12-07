@@ -64,6 +64,7 @@ export async function chooseSideCopy(
   // 2.45's reftable keeps every ref in shared tables, which a job either writes whole or can't
   // commit at all. Read before git runs: an older git can't read such a project.
   const format = await refStorageOf(folder, shut);
+  if (format === null) throw refuse("keeps git settings Atlas can't read");
   if (format !== "files") {
     throw refuse(
       `keeps its branches in git's ${format} format, where Atlas can't keep a coding job from moving the branches the user has checked out`,

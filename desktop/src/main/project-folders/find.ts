@@ -4,7 +4,7 @@
 // at a project's .git, at its depth, its count and its time. Each project's HEAD and config are
 // read as text, never by running git: a project's config can name programs git would run.
 import { constants, type Dirent } from "node:fs";
-import { lstat, open, readdir, realpath } from "node:fs/promises";
+import { open, readdir, realpath, stat } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import {
   type CodingProjectsResult,
@@ -150,10 +150,12 @@ async function gitFoldersOf(
   git: Pick<Dirent, "isDirectory" | "isFile">,
   offLimits: (real: string) => boolean,
 ): Promise<{ own: string; shared: string } | null> {
+  const dotGit = await named(folder, ".git", offLimits);
+  if (dotGit === null) return null;
   const own = git.isDirectory()
-    ? join(folder, ".git")
+    ? dotGit
     : git.isFile()
-      ? await named(folder, gitDirOf(await textOf(join(folder, ".git"))), offLimits)
+      ? await named(folder, gitDirOf(await textOf(dotGit)), offLimits)
       : null;
   if (own === null) return null;
   // A linked worktree's own folder names the project's, where its config is.
@@ -163,18 +165,22 @@ async function gitFoldersOf(
 }
 
 /** How a project's git keeps its branches (`extensions.refStorage`: `files`, or since git 2.45
- * `reftable`), read from its config as text, so it is known even where this computer's git is too
- * old to read the project at all; `files` when its config says none or can't be read. */
+ * `reftable`), read as text from the config where git finds it, through a `.git` or a config that
+ * is a link as git follows them, so it is known even where this computer's git is too old to read
+ * the project at all; `files` when its config says none; null when it has no config Atlas may
+ * read. */
 export async function refStorageOf(
   folder: string,
   offLimits: (real: string) => boolean,
-): Promise<string> {
-  const git = await lstat(join(folder, ".git")).catch(() => null);
+): Promise<string | null> {
+  const git = await stat(join(folder, ".git")).catch(() => null);
   const found = git === null ? null : await gitFoldersOf(folder, git, offLimits);
-  const config = found === null ? null : await textOf(join(found.shared, "config"));
+  const real = found === null ? null : await named(found.shared, "config", offLimits);
+  const config = real === null ? null : await textOf(real);
+  if (config === null) return null;
   let inExtensions = false;
   let format = "files";
-  for (const line of (config ?? "").split(/\r?\n/)) {
+  for (const line of config.split(/\r?\n/)) {
     // A key may follow its section's name on the same line.
     const section = /^\s*\[\s*([A-Za-z0-9.-]+)(\s+"[^"]*")?\s*\](.*)$/.exec(line);
     if (section) inExtensions = section[1]?.toLowerCase() === "extensions" && !section[2];
