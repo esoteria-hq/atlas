@@ -278,8 +278,10 @@ function computerUpdated(
   if (changedTask) core.revision++;
   const browsing = state === "ready" && page_url !== null;
   const place = browser ?? EMPTY.browser;
+  const givenBackToAtlas = now.holder === "user" && held_by === "atlas";
   $screen.set({
     ...now,
+    problem: givenBackToAtlas ? null : now.problem,
     available: true,
     computer: state,
     lifecycle,

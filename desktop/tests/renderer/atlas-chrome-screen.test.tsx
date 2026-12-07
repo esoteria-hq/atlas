@@ -111,6 +111,38 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
   });
 });
 
+describe("a Hand back that failed as the user closed Atlas's browser's window", () => {
+  it("leaves no failure in the pane once the engine says Atlas holds the browser", async () => {
+    const failed =
+      "Chrome's connection could not be restored. You still have control; try Hand back again after the browser reconnects.";
+    const engine = new FakeEngine();
+    const { user, run } = await browsing(engine, "atlas_chrome");
+    await user.click(screen.getByRole("button", { name: "Atlas's browser" }));
+    await user.click(screen.getByRole("button", { name: SHOW }));
+    await waitFor(() => expect(within(sidePane()).getByText(OPEN, { exact: false })).toBeVisible());
+    engine.handlers["screen.hand_back"] = (_params, { refuse }) =>
+      refuse({ code: 4503, message: failed });
+    await user.click(screen.getByRole("button", { name: "Hand back" }));
+    await waitFor(() => expect(within(sidePane()).getByText(failed)).toBeVisible());
+
+    engine.screenHeld.delete(run.sessionId);
+    await engineDoes(() =>
+      engine.publish(run.sessionId, "computer.update", {
+        state: "ready",
+        text: "Using the browser",
+        page_title: null,
+        page_url: null,
+        held_by: "atlas",
+        route: "cloud",
+        lifecycle: "ready",
+      }),
+    );
+
+    await waitFor(() => expect(within(sidePane()).getByText(HIDDEN)).toBeVisible());
+    expect(within(sidePane()).queryByText(failed)).toBeNull();
+  });
+});
+
 describe("the Screen with the cloud computer", () => {
   it.each([["cloud_computer" as const], [undefined]])(
     "with %s it draws the stream and offers Take over, as before",
