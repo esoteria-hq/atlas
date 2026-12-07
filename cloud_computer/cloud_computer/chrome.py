@@ -58,6 +58,13 @@ _FLAGS = (
     # HTTPS-first fails through the browsing proxy; Chrome keeps only the last --disable-features.
     "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
 )
+# Chrome stops drawing a minimised or covered window's pages and slows their timers, which would
+# stall Atlas's steps in a window the user watches.
+_KEEPS_RENDERING = (
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
+)
 EXTENSIONS = Path("/opt/cloud-computer/extensions")
 ATLAS_TABS = Path(__file__).parent / "atlas_tabs"
 # The slowest seen to load was Bitwarden, about 9 s on a developer's Mac.
@@ -220,12 +227,14 @@ class Chrome:
         signer: Signer | None = None,
         languages: Sequence[str] = (),
         user_agent: str | None = None,
-        groups_tabs_as_atlas: bool = False,
+        shown: bool = False,
     ) -> None:
         """`signer` signs its page loads and API calls (Web Bot Auth); with none, nothing is.
         `languages` are those its pages read and its requests name, and `user_agent` what it
-        calls itself, Chrome's own unless given."""
-        self._groups_tabs_as_atlas = groups_tabs_as_atlas
+        calls itself, Chrome's own unless given. `shown`: a window on the user's own computer,
+        its tabs grouped as Atlas's, its pages drawn on while it is minimised or covered, since
+        Atlas may work in it while the user watches."""
+        self._shown = shown
         self._environment = environment or {}
         self._group = task_digest(task_id) if task_id else None
         self._profile_dir = profile_dir
@@ -302,7 +311,7 @@ class Chrome:
         left_out = self._leave_out()
         self.extensions = await self._load_extensions(
             [each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out]
-            + ([ATLAS_TABS] if self._groups_tabs_as_atlas else [])
+            + ([ATLAS_TABS] if self._shown else [])
         )
 
     def command(self, platform: str = sys.platform) -> tuple[list[str], dict[str, str]]:
@@ -318,6 +327,7 @@ class Chrome:
             *([f"--accept-lang={self._languages}"] if self._languages else []),
             *([f"--user-agent={self._user_agent}"] if self._user_agent else []),
             *(["--headless=new"] if self._headless else []),
+            *(_KEEPS_RENDERING if self._shown else ()),
             "about:blank",
         ]
         allowed = _RUNTIME_ENVIRONMENT | on.environment

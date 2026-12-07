@@ -39,6 +39,18 @@ BUSY = "Another of Atlas's sessions is using the cloud computer's browser."
 REP_HAS_CONTROL = (
     "The rep has control of the cloud computer: wait until they hand it back."  # allow-word: rep
 )
+USER_HAS_ATLAS_BROWSER = (
+    "The user has taken over Atlas's browser, which is open in its own window on their computer, "
+    "so Atlas can't use it now. Tell them to press Hand back in Atlas's browser pane in this "
+    "chat when they're done there, and wait for that before using the browser again."
+)
+
+
+def user_has_control(service: Service) -> str:
+    """Why Atlas's browser step waits while the user holds the browser, in words that say what
+    the user presses to give it back."""
+    return USER_HAS_ATLAS_BROWSER if service.this_computer else REP_HAS_CONTROL
+
 
 type Next = Callable[[Request], Awaitable[Response]]
 
@@ -230,8 +242,8 @@ async def _controlled(
             return response
     except ControlHeld:
         if approved_send:
-            return JSONResponse(Busy(error=REP_HAS_CONTROL).model_dump(), status_code=423)
-        return JSONResponse(Refusal(error=REP_HAS_CONTROL).model_dump(), status_code=409)
+            return JSONResponse(Busy(error=user_has_control(service)).model_dump(), status_code=423)
+        return JSONResponse(Refusal(error=user_has_control(service)).model_dump(), status_code=409)
 
 
 async def _lands_on(service: Service, route: Route, body: Body) -> str:
@@ -249,7 +261,7 @@ async def _in_its_turn(
     if not route.takes_turn:
         return await call_next(request)
     if _user_holds(service):
-        return JSONResponse(Refusal(error=REP_HAS_CONTROL).model_dump(), status_code=409)
+        return JSONResponse(Refusal(error=user_has_control(service)).model_dump(), status_code=409)
     try:
         asker = Asker.model_validate_json(body.raw)
     except ValidationError:
@@ -260,7 +272,7 @@ async def _in_its_turn(
     except NotYourTurn:
         return JSONResponse(Busy(error=BUSY).model_dump(), status_code=423)
     if _user_holds(service):
-        return JSONResponse(Refusal(error=REP_HAS_CONTROL).model_dump(), status_code=409)
+        return JSONResponse(Refusal(error=user_has_control(service)).model_dump(), status_code=409)
     if route.linkedin != "none":
         target = _target_url(body.raw) if route.lands == "target" else service.browser.page_url
         if service.linkedin.covers(target):

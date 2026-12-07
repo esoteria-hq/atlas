@@ -113,6 +113,22 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
 
     one_move_at_a_time: defaultdict[str | None, asyncio.Lock] = defaultdict(asyncio.Lock)
 
+    @app.post("/screen/show")
+    async def show(request: TaskSelection | None = None) -> Response:
+        """On the user's own computer, the task's Chrome in a window for the user to watch: Atlas
+        keeps holding it and working in it, and only Take over gives it to the user."""
+        task_id = request.task_id if request else None
+        if service.this_computer is None:
+            refusal = Refusal(error=SHOWN_ON_THE_SCREEN)
+            return JSONResponse(refusal.model_dump(), status_code=409)
+        async with one_move_at_a_time[task_id]:
+            service.this_computer.check_screen()
+            await service.browsers.show(task_id)
+            control = service.browsers.control(task_id)
+            return JSONResponse(
+                ControlState(holder=control.holder, epoch=control.epoch).model_dump()
+            )
+
     @app.post("/screen/take-over")
     async def take_over(request: TaskSelection | None = None) -> ControlState:
         """The user takes the mouse and keyboard: their input reaches the screen, Atlas waits.
@@ -148,11 +164,15 @@ def _add_control_routes(app: FastAPI, service: ScreenService) -> None:
             return ControlState(holder=control.holder, epoch=control.epoch)
 
     async def hand_back_on_close(task_id: str | None, closed: Browser) -> None:
-        """The user closed `closed`'s window: Atlas holds the task again, unless a Take over since
-        shows it in another or a Hand back already gave it back."""
+        """The user closed `closed`'s window: a window they watched only hides, and one they held
+        gives the task back to Atlas, unless a Take over since shows it in another or a Hand back
+        already gave it back."""
         async with one_move_at_a_time[task_id]:
             control = service.browsers.control(task_id)
-            if control.holder != "rep" or not service.browsers.showing(task_id, closed):
+            if not service.browsers.showing(task_id, closed):
+                return
+            if control.holder != "rep":
+                await service.browsers.hide(task_id)
                 return
             try:
                 await _handed_back(service, task_id, checked=False)
@@ -187,6 +207,8 @@ async def _kept_from_the_user(
     service: ScreenService, task_id: str | None, *, checked: bool
 ) -> None:
     if _window_closed_by_the_user(service, task_id):
+        if (closed := service.browsers.browser_of(task_id)) is not None:
+            await closed.managers.save(theirs=True)
         return
     async with service.browsers.select(task_id) as owner, owner.mutex:
         if _window_closed_by_the_user(service, task_id):
@@ -200,10 +222,21 @@ async def _kept_from_the_user(
 def _window_closed_by_the_user(service: ScreenService, task_id: str | None) -> bool:
     """On the user's own computer, a window the user closed left no page to check or read, and no
     Chrome to start again for it: its sign-ins were written back as they changed
-    (`Browsers.keep_saving_sign_ins`)."""
+    (`Browsers.keep_saving_sign_ins`), and its profile on disk still holds what they did in their
+    password manager."""
     return service.this_computer is not None and service.browsers.window_closed(task_id)
 
 
+def hand_back_what_no_window_shows(service: ScreenService) -> None:
+    """As the service starts on the user's own computer: a task the user still held when it last
+    stopped has no window left to hold it in, so Atlas holds it again and its sites are free."""
+    for task_id in service.browsers.held_from_before():
+        control = service.browsers.control(task_id)
+        control.hand_back_if_unchanged(control.epoch)
+        service.site_holds.hand_back(task_id)
+
+
+SHOWN_ON_THE_SCREEN = "This cloud computer is shown on the Screen in the app."
 UNCHECKED_ON_HAND_BACK = (
     "Atlas couldn't check the page before taking the browser back. You still have control; "
     "let the page finish loading, then hand it back again."
