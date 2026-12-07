@@ -4,6 +4,8 @@
 2. A routine's run takes its routine's area (`routine_area`): a routine made from a suggestion
    takes the suggestion's, one made in a chat that chat's, one Atlas made to finish a task that
    task's chat's.
+   A Wake-up takes the area of the Tune check that found its work, else its Open item's
+   (`open_item_area`).
 3. The skill the run loads, by the starter table (`work_areas.area_of_skill`).
 4. The business category of the app a card acts in, a hosted one's included, or the work stopped
    on until the user connects it again (`work_areas.CATEGORY_AREAS`); a campaign's work is Sales,
@@ -68,6 +70,37 @@ def routine_area(database: sqlite3.Connection, routine_id: str) -> WorkArea | No
 def routine_run(database: sqlite3.Connection, routine_id: str, session_id: str) -> None:
     """Rule 2, as a routine's run starts in `session_id`."""
     chat_areas.place(database, session_id, routine_area(database, routine_id))
+
+
+def wake_up(
+    database: sqlite3.Connection, session_id: str, found_by: WorkArea | None, item: str | None
+) -> None:
+    """Rule 2, as a Wake-up starts in `session_id`: the area of the Tune check that found its work
+    (`found_by`), else of its Open item `item`."""
+    chat_areas.place(
+        database, session_id, found_by or (open_item_area(database, item) if item else None)
+    )
+
+
+def open_item_area(database: sqlite3.Connection, item: str) -> WorkArea | None:
+    """The area of the chat whose work wrote the Open item `item`, else of the newest Wake-up for
+    it that has one: a round keeps the item a Tune check found, and only its Wake-up has the
+    area, whatever area the round's own chat took."""
+    row = database.execute(
+        "SELECT t.session_id FROM open_items i JOIN tasks t ON t.id = i.origin_task_id "
+        "WHERE i.id = ? AND NOT EXISTS (SELECT 1 FROM tasks r WHERE r.session_id = t.session_id "
+        "AND r.parent_id IS NULL AND r.trigger = 'round')",
+        (item,),
+    ).fetchone()
+    if row and (area := chat_areas.area_of(database, row[0])):
+        return area
+    row = database.execute(
+        "SELECT s.area FROM execution_cards c JOIN tasks t ON t.id = c.task_id "
+        "JOIN sessions s ON s.id = t.session_id "
+        "WHERE c.open_item_id = ? AND s.area IS NOT NULL ORDER BY c.scheduled_at DESC LIMIT 1",
+        (item,),
+    ).fetchone()
+    return cast(WorkArea, row[0]) if row else None
 
 
 def skill_loaded(database: sqlite3.Connection, session_id: str, skill: str) -> None:

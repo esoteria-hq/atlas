@@ -1,4 +1,6 @@
-// Home's greeting: one line true of this moment, its part of the day and its weekday.
+// Home's greeting: one line true of this moment, its part of the day and its weekday, on the
+// user's clock.
+import { hourIn, weekdayIn } from "../../lib/time";
 
 export type DayPart = "night" | "morning" | "afternoon" | "evening" | "late";
 
@@ -9,6 +11,13 @@ export function dayPartAt(hour: number): DayPart {
   if (hour < 22) return "evening";
   return "late";
 }
+
+/** The part of the day and the weekday `now` falls on, on the clock of `zone`, else this
+ * computer's. */
+export const momentIn = (now: Date, zone: string | null | undefined) => ({
+  part: dayPartAt(hourIn(now, zone)),
+  day: weekdayIn(now, zone),
+});
 
 const DAYLIGHT: readonly DayPart[] = ["morning", "afternoon", "evening", "late"];
 const TONIGHT: readonly DayPart[] = ["evening", "late", "night"];
@@ -58,11 +67,15 @@ export function firstOf(name: string): string {
   return words.find((word) => !TITLE.test(word)) ?? all;
 }
 
-export function homeGreetings(now: Date, name: string | null, firstVisit = false): string[] {
+export function homeGreetings(
+  now: Date,
+  name: string | null,
+  firstVisit = false,
+  zone?: string | null,
+): string[] {
   const first = name ? firstOf(name) : "";
   if (firstVisit) return [first ? `Welcome to Atlas, ${first}.` : "Welcome to Atlas."];
-  const part = dayPartAt(now.getHours());
-  const day = now.getDay();
+  const { part, day } = momentIn(now, zone);
   return LINES.flatMap((line) => {
     if (line.parts && !line.parts.includes(part)) return [];
     if (line.days && !line.days.includes(day)) return [];
@@ -77,7 +90,8 @@ export function homeGreeting(
   name: string | null,
   draw: number,
   firstVisit = false,
+  zone?: string | null,
 ): string {
-  const lines = homeGreetings(now, name, firstVisit);
+  const lines = homeGreetings(now, name, firstVisit, zone);
   return lines[Math.min(lines.length - 1, Math.floor(draw * lines.length))] ?? "Hello.";
 }

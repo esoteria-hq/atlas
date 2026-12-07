@@ -87,7 +87,7 @@ export function useCardAttention(work: ExecutionCard | null) {
       if (!accepted) throw new Error(notTaken);
       if (action === "dismiss" && place && work.own_work)
         askWhy({ card: "atlas", ids: [work.id], heading: work.title, place });
-      letGo(work.id);
+      letGo(work.id, zone);
       const current = nav.$nav.get();
       if (current.section === "approvals" && current.id === work.id) nav.replace("approvals");
       if (until_at) toastSetAside(until_at, zone, bringBack);
