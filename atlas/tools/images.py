@@ -1,5 +1,9 @@
-"""`GenerateImage`: a picture OpenAI's image model makes from a description when the user asks for
-one (docs/adr/2026-11-02-atlas-makes-pictures-with-openais-image-model.md)."""
+"""`GenerateImage`: a picture the image model the user picked in Settings › Image
+(`image_models`) makes from a description when the user asks for one, published as the task's
+file, which the chat shows under the answer, and costed as a model call: held and settled against
+the task's spending (`allowances`), and recorded as a traced call of its run (`paid_calls`), which
+the run's Trace, `atlas cost` and the spend alarm read
+(docs/adr/2026-12-07-the-user-picks-who-makes-atlass-pictures.md)."""
 
 import asyncio
 import hashlib
@@ -9,13 +13,12 @@ from datetime import UTC
 from pathlib import Path
 from typing import cast
 
-from atlas import config, image_models
-from atlas.integrations import openai_images
-from atlas.integrations.openai_images import (
+from atlas import image_models, provider_keys
+from atlas.image_models import MOST_REFERENCES, RATIOS, ImageModel, Ratio
+from atlas.integrations import image_providers
+from atlas.integrations.image_providers import (
     MOST_REFERENCE_BYTES,
-    MOST_REFERENCES,
     REFERENCE_TYPES,
-    SIZES,
     NotMade,
     Reference,
 )
@@ -35,20 +38,21 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     description = text(args, "description")
     if not description:
         return tool_error("Describe the picture in description.")
-    ratio = text(args, "aspect_ratio") or "1:1"
-    size = SIZES.get(ratio)
-    if size is None:
-        return tool_error(f"aspect_ratio is one of {', '.join(SIZES)}, not {ratio!r}.")
+    asked = text(args, "aspect_ratio") or "1:1"
+    ratio: Ratio | None = next((each for each in RATIOS if each == asked), None)
+    if ratio is None:
+        return tool_error(f"aspect_ratio is one of {', '.join(RATIOS)}, not {asked!r}.")
     task = context.task
     if task is None:
         return tool_error("Make a picture within a task so its file can be kept.")
-    if image_models.in_use() is None:
+    model = image_models.in_use()
+    key = provider_keys.value(model.key) if model else None
+    if model is None or key is None:
         return tool_error(NO_ONE_MAKES_PICTURES)
-    references = await _references(args.get("reference_images"), context)
+    references = await _references(args.get("reference_images"), model, context)
     if isinstance(references, str):
         return tool_error(references)
-    name = _file_name(text(args, "filename"), context)
-    held = openai_images.most_cost(description, len(references))
+    held = image_providers.most_cost(model, description, len(references))
     try:
         reservation = allowances.reserve(
             held,
@@ -60,13 +64,13 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     traced = paid_calls.begin(
         context.database,
         kind="image",
-        provider="OpenAI",
-        model=config.image_model() or "",
+        provider=model.provider.name,
+        model=model.model,
         words=description,
         now=context.clock().timestamp(),
     )
     try:
-        made = await openai_images.make(description, size, references)
+        made = await image_providers.make(model, key, description, ratio, references)
     except NotMade as failed:
         allowances.settle(reservation, failed.cost_usd)
         paid_calls.failed(
@@ -78,13 +82,15 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         )
         return tool_error(str(failed))
     except BaseException:
+        # Stopped or broken mid-call: whether the provider charged is unknown, so it stays
+        # uncertain.
         allowances.settle(reservation, None)
         paid_calls.cut(traced, now=context.clock().timestamp())
         raise
     allowances.settle(reservation, made.cost_usd)
     paid_calls.answered(
         traced,
-        made=f"a {size} PNG of {len(made.content):,} bytes",
+        made=f"a {ratio} {made.media_type} picture of {len(made.content):,} bytes",
         usage=Usage(
             input_tokens=made.tokens_in,
             output_tokens=made.tokens_out,
@@ -96,6 +102,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         context.stopped and context.stopped.is_set()
     ):
         return tool_error("The task stopped before the picture could be kept.")
+    name = _file_name(text(args, "filename"), made.media_type, context)
     try:
         file = published_files.publish(
             context.database,
@@ -118,14 +125,18 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     )
 
 
-async def _references(ids: object, context: ToolContext) -> list[Reference] | str:
+async def _references(
+    ids: object, model: ImageModel, context: ToolContext
+) -> list[Reference] | str:
+    """The pictures `ids` name, each one the user sent in this chat or one Atlas published; else
+    why not, naming the first that isn't, or the most `model` makes a picture from."""
     if ids is None:
         return []
     if not isinstance(ids, list):
         return "reference_images is a list of file ids."
     named = [str(each) for each in cast(list[object], ids)]
-    if len(named) > MOST_REFERENCES:
-        return f"A picture is made from at most {MOST_REFERENCES} reference pictures."
+    if len(named) > model.references:
+        return f"{model.name} makes a picture from at most {model.references} reference pictures."
     references: list[Reference] = []
     for file_id in named:
         found = await _reference(file_id, context)
@@ -151,16 +162,22 @@ async def _reference(file_id: str, context: ToolContext) -> Reference | str:
     return Reference(found.name, found.media_type, await asyncio.to_thread(found.read))
 
 
-def _file_name(asked: str | None, context: ToolContext) -> str:
+# The extension a picture's file takes, by what the provider made.
+_EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+
+
+def _file_name(asked: str | None, media_type: str, context: ToolContext) -> str:
+    """The model's name for the file without any folder, with the extension of what was made;
+    else the time it was made."""
     stem = Path(Path(asked or "").name).stem.strip(" .")
     if not stem:
         stem = "picture-" + context.clock().astimezone(UTC).strftime("%Y%m%d-%H%M%S")
-    return stem + ".png"
+    return stem + _EXTENSIONS.get(media_type, ".png")
 
 
 _SCHEMA: JsonObject = {
     "description": (
-        "Make a picture from a text description, as a PNG file the user sees in the chat.\n"
+        "Make a picture from a text description, as a file the user sees in the chat.\n"
         "Only when the user explicitly asks for a picture (an icon, a mockup, an illustration, a "
         "visual asset); never just to be helpful. Not for data visualizations such as charts, "
         "plots or tables: build those from the data with code or a Canvas.\n"
@@ -177,7 +194,7 @@ _SCHEMA: JsonObject = {
             "description": {"type": "string", "description": "A detailed description of it."},
             "aspect_ratio": {
                 "type": "string",
-                "enum": list(SIZES),
+                "enum": list(RATIOS),
                 "description": "Its shape, when the user asked for one. 1:1 otherwise.",
             },
             "filename": {

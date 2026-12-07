@@ -683,12 +683,6 @@ API_KEYS = {
 }
 
 
-def image_model() -> str | None:
-    """The model pictures are made with, models.yaml's `images.model`; None without one."""
-    model = _section(_load(paths.models_file()), "images").get("model")
-    return model if isinstance(model, str) and model else None
-
-
 # The voice a memo is spoken in when models.yaml names none: an Aura-2 English voice.
 DEFAULT_SPEECH_VOICE = "aura-2-thalia-en"
 

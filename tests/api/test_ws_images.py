@@ -13,7 +13,8 @@ import pytest
 from PIL import Image
 
 from atlas import config, cost_report, log_lines, trace_view
-from atlas.integrations import image_providers, openai_images
+from atlas.image_models import GPT_IMAGE_2
+from atlas.integrations import image_providers
 from atlas.proactive import run_metrics
 from atlas.store import allowances, model_spend, runs
 from atlas.store.db import connect
@@ -43,7 +44,7 @@ GIF = _picture("GIF")
 def images(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeImages]:
     monkeypatch.setenv("OPENAI_API_KEY", "sk-images")
     fake = FakeImages()
-    monkeypatch.setattr(openai_images, "http_client", fake.client)
+    monkeypatch.setattr(image_providers, "http_client", fake.client)
     yield fake
 
 
@@ -236,7 +237,9 @@ def test_a_picture_openai_never_answered_stays_uncertain_at_its_most(
     costs = _costs_of_one_picture(fake_openai, rpc)
 
     assert costs["model_billed_usd"] == 0
-    assert costs["reserved_or_uncertain_usd"] == pytest.approx(openai_images.most_cost(ICON, 0))
+    assert costs["reserved_or_uncertain_usd"] == pytest.approx(
+        image_providers.most_cost(GPT_IMAGE_2, ICON, 0)
+    )
 
 
 def test_a_picture_whose_answer_says_no_usage_stays_uncertain_at_its_most(
@@ -247,7 +250,9 @@ def test_a_picture_whose_answer_says_no_usage_stays_uncertain_at_its_most(
     costs = _costs_of_one_picture(fake_openai, rpc)
 
     assert costs["model_billed_usd"] == 0
-    assert costs["reserved_or_uncertain_usd"] == pytest.approx(openai_images.most_cost(ICON, 0))
+    assert costs["reserved_or_uncertain_usd"] == pytest.approx(
+        image_providers.most_cost(GPT_IMAGE_2, ICON, 0)
+    )
 
 
 # ICON's 78 characters as text tokens at $5 and 10,000 picture tokens at $30, per million.

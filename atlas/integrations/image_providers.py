@@ -35,7 +35,7 @@ _CHECK_SECONDS = 30.0
 POLL_SECONDS = 1.0
 wait: Callable[[float], Awaitable[None]] = asyncio.sleep  # noqa: TID251 - a default tests replace
 
-REFERENCE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
+REFERENCE_TYPES = ("image/png", "image/jpeg", "image/webp")
 MOST_REFERENCE_BYTES = 50 * 1024 * 1024
 
 

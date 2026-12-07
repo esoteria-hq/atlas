@@ -8756,6 +8756,8 @@ export type RecipientName =
   | "deepseek"
   | "kimi"
   | "gemini"
+  | "xai"
+  | "bfl"
   | "model-server"
   | "typesafe"
   | "deepgram"
@@ -15821,8 +15823,8 @@ export const HOME_FOLDER = {
 export const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;
 
 /**
- * The pictures one image request takes as references (atlas.integrations.openai_images): their
- * types, how many, and the most bytes each.
+ * The pictures one image request takes as references (atlas.integrations.image_providers,
+ * atlas.image_models): their types, how many, and the most bytes each.
  */
 export const REFERENCE_PICTURES = {
   types: ["image/png", "image/jpeg", "image/webp"],
