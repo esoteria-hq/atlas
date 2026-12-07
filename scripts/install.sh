@@ -16,7 +16,8 @@
 #
 # With --machine, every line on stdout is tab-separated, its first field its kind:
 #   step <id> <words> | note <words> | next <words> | done <engine address> |
-#   failed <code> <words> [<a command that fixes it, for the user to run>]
+#   failed <code> <words> [<a command that fixes it, for the user to run>] |
+#   progress <step id> <MB that step has downloaded so far>
 #
 # Its steps are in install-unix/ beside it, a file per topic. Run from a file (the app's copy in
 # its resources, a checkout, the Docker image's start, which reads it with `.`) it reads them

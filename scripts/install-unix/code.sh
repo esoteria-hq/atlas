@@ -71,9 +71,41 @@ uv_env() {
     "$uv" "$@"
 }
 
+# uv says "Downloading numpy (5.2MiB)" as a download starts and " Downloaded numpy" once it has it.
+log_and_count_downloads() {
+  sizes=""
+  got=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    printf '%s\n' "$line" >>"$log"
+    case "$line" in
+      "Downloading "*" ("[0-9]*[KMG]"iB)")
+        name=${line#Downloading }
+        name=${name% (*}
+        amount=${line##* (}
+        amount=${amount%iB)}
+        number=${amount%?}
+        case "$amount" in *K) per=1 ;; *M) per=1024 ;; *) per=1048576 ;; esac
+        case "$number" in *.*) tenths=${number%%.*}${number#*.} ;; *) tenths=${number}0 ;; esac
+        sizes="$sizes$((10#$tenths * per / 10))	$name"$'\n'
+        ;;
+      " Downloaded "*)
+        while IFS='	' read -r kib known; do
+          [ "$known" = "${line# Downloaded }" ] || continue
+          got=$((got + kib))
+          [ -z "$machine" ] || printf 'progress\t%s\t%s\n' "$1" $((got * 1024 / 1000000))
+          break
+        done <<EOF
+$sizes
+EOF
+        ;;
+    esac
+  done
+}
+
 get_packages() {
   say_step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
-  (cd "$code" && quietly uv_env sync --locked --no-dev --extra claude) ||
+  (cd "$code" && uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk \
+    --color never </dev/null 2>&1) | log_and_count_downloads packages ||
     fail 7 "couldn't install Atlas's packages."
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"

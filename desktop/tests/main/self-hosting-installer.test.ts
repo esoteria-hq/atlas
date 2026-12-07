@@ -94,6 +94,40 @@ describe("setting Atlas up on this computer", () => {
     expect(home).toBe(`ATLAS_HOME=${GIVEN["ATLAS_HOME"]}`);
   });
 
+  it("follows how many MB a step has downloaded, for that step alone, without logging each count", async () => {
+    const fake = standIn({
+      lines: [
+        "step\tpackages\tInstalling Python and Atlas's packages (the first time takes a few minutes)",
+        "progress\tpackages\t17",
+        "progress\tpackages\t142",
+        "progress\tuv\t3",
+        "step\tprofile\tSetting up your Atlas profile in /home/ada/.atlas",
+        "done\thttp://127.0.0.1:8700",
+      ],
+      code: 0,
+    });
+    const seen: SetUp[] = [];
+    const logged: string[] = [];
+    const setUp = installer({
+      script: () => fake.script,
+      environment,
+      log: (line) => logged.push(line),
+    });
+    setUp.onChange((state) => seen.push(state));
+
+    await setUp.run();
+
+    expect(seen).toEqual([
+      { phase: "running", step: null },
+      { phase: "running", step: "packages" },
+      { phase: "running", step: "packages", downloaded: 17 },
+      { phase: "running", step: "packages", downloaded: 142 },
+      { phase: "running", step: "profile" },
+      { phase: "done" },
+    ]);
+    expect(logged.filter((line) => line.includes("progress"))).toEqual([]);
+  });
+
   it("passes where the code comes from when a developer's run names it", async () => {
     const fake = standIn({ lines: [], code: 0 });
     const setUp = installer({

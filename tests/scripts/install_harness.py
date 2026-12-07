@@ -79,6 +79,19 @@ SERVICE
   exit 0
 fi
 echo "uv $*" >> "$LOG"
+if [ -n "${{UV_SAYS:-}}" ]; then
+  # uv 0.11.2 colours its download lines when FORCE_COLOR is set, unless told `--color never`.
+  paint=$'s/^( ?)(Downloading|Downloaded)/\\\\1\\e[36m\\e[1m\\\\2\\e[0m\\e[39m/'
+  [ -n "${{FORCE_COLOR:-}}" ] || paint=
+  case " $* " in *" --color never "*) paint= ;; esac
+  sed -E "$paint" "$UV_SAYS" >&2
+  # A last line with no newline reaches install.log only once uv ends.
+  [ -z "$(tail -c 1 "$UV_SAYS")" ] && for _ in $(seq 50); do
+    grep -qxF -- "$(tail -n 1 "$UV_SAYS")" ../install.log &&
+      {{ echo "uv saw what it said in install.log while it ran" >> "$LOG"; break; }}
+    sleep 0.1
+  done
+fi
 printf '#!/bin/sh\nexec "%s" "$@"\n' {sys.executable} > .venv/bin/python
 chmod +x .venv/bin/python
 cp "$FAKES/atlas-engine" .venv/bin/atlas
@@ -442,6 +455,10 @@ def computer(tmp_path: Path, os_name: str = "Linux") -> Computer:
                 continue
             if not (tools / program.name).exists():
                 (tools / program.name).symlink_to(program)
+    if not (tools / "timeout").exists():
+        # A Mac has no GNU timeout; perl's alarm outlives the exec, as timeout's limit does.
+        (tools / "timeout").write_text("#!/bin/sh\nexec perl -e 'alarm shift; exec @ARGV' \"$@\"\n")
+        (tools / "timeout").chmod(0o755)
     for name, body in FAKES.items():
         (fakes / name).write_text("#!/bin/bash\n" + body)
         (fakes / name).chmod(0o755)

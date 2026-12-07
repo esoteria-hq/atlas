@@ -214,6 +214,26 @@ describe("Setting up Atlas on this Mac", () => {
     expect(reopen).toHaveBeenCalledTimes(1);
   });
 
+  it("the row that is downloading says how much it has downloaded so far, until the next step", async () => {
+    const { user, fake } = await welcome();
+    await user.click(screen.getByRole("button", { name: "Get started" }));
+    await tell(fake, { phase: "running", step: "packages" });
+    expect(checklist()[1]).toBe("> Getting Atlas");
+
+    await tell(fake, { phase: "running", step: "packages", downloaded: 17 });
+    expect(checklist()[1]).toBe("> Getting Atlas, 17 MB downloaded");
+    await tell(fake, { phase: "running", step: "packages", downloaded: 142 });
+    expect(checklist()[1]).toBe("> Getting Atlas, 142 MB downloaded");
+
+    await tell(fake, { phase: "running", step: "profile" });
+    expect(checklist()).toEqual([
+      "Getting what Atlas runs on, done",
+      "Getting Atlas, done",
+      "> Starting Atlas",
+      "Keeping it running when your Mac starts",
+    ]);
+  });
+
   it.each([
     [5, "Atlas is already being set up on this Mac. Try again in a minute."],
     [6, "Atlas couldn't download its code. Check you're online, then Try again."],
