@@ -25,6 +25,8 @@ Preconditions, in the Linux container (`V=infra/verify-linux/verify`): `$V up --
 
 Driven 2026-12-06, run `2026-12-06-07-51-07-35` (Linux container, scripted productivity fixture, 07:52 UTC): every step above; evidence under `work/`.
 
+A Tune check's question driven 2026-12-07, run `2026-12-07-06-34-08-35` (Linux container, scripted productivity fixture): Marketing's `Needs you 1` lists the question and its rail row reads `Marketing, 1 needs you`; evidence under `tune/`. Before the fix (run `2026-12-07-06-32-29-35`, the same steps on that day's main) the Wake-up's chat had no area and Marketing showed nothing.
+
 ## Gotchas
 
 - Needs you on an area's page shows its first two cards, newest first among those with no money on them, so a seeded card meant for Going out must be older than two others there, and one meant to show it left out older still.
