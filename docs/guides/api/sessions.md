@@ -47,7 +47,7 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   Operations). Each places the chat the work is for, a Subagent's its chat's, through the same
   set-once move (`chat_areas.place`), so the first rule to answer keeps it. The Trail's routine
   runs, Atlas's own results and briefs read the area of their task's session, and what Auto
-  Review let go (a routine saved, a Subagent started) its call's.
+  Review let go (a routine saved) its call's.
 
 - A card in a chat the user started from an area page (`session.create` with `area`) keeps
   that area, whatever its own rules say: a vendor email drafted from Finance stays on Finance.

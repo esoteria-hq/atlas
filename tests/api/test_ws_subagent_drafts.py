@@ -208,9 +208,7 @@ def test_a_website_send_the_user_named_goes_from_computeruse_once_auto_review_le
 def test_a_website_send_auto_review_blocks_is_brought_back_with_no_card_and_its_page_let_go(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(
-        fake_openai, allowed(), allowed(), blocked("The user never said what to send Rosa.", None)
-    )
+    review(fake_openai, allowed(), blocked("The user never said what to send Rosa.", None))
 
     events = _message_rosa(
         fake_openai, rpc, fake_cloud_computer, "Have a subagent message Rosa Lima on LinkedIn"

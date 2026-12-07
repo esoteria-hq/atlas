@@ -4,6 +4,7 @@ a scripted reviewer."""
 import json
 import time
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.harness import request_scope
+from atlas.store import auto_review_blocks
+from atlas.store.db import connect
 from atlas.tools import auto_review_gate
 from atlas.tools.registry import ToolContext
 from tests.api.cloud_computers import name_cloud_computer
@@ -20,7 +23,7 @@ from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.api.tool_results import result_item
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
-from tests.fakes.reviewer import allowed, blocked, proposed, review, reviewed
+from tests.fakes.reviewer import allowed, blocked, fail_reviews, proposed, review, reviewed
 from tests.fakes.side_calls import is_side_call
 from tests.waits import HANG_GUARD
 
@@ -231,7 +234,7 @@ def _parent(body: Json) -> bool:
 def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_subagent(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, allowed(), blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}
     spawn = {"subagent_type": "executor", "description": "Subagent", "prompt": "Share leads.csv"}
@@ -260,10 +263,7 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
     decide(rpc, card, "approve")
     _until(lambda: _commands(fake_cloud_computer) == [UPLOAD])
 
-    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
-        "Task",
-        "Shell",
-    ]
+    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == ["Shell"]
     assert any(
         "allowed this exact Shell call" in json.dumps(body)
         for body in fake_openai.requests
@@ -274,6 +274,30 @@ def test_a_subagents_blocked_command_reaches_the_user_and_allow_runs_it_in_the_s
         for body in fake_openai.requests
         if _parent(body)
     )
+
+
+def test_a_subagent_starts_with_no_review_and_its_own_command_still_waits_on_its_card(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    fail_reviews(fake_openai)
+    spawn = {"subagent_type": "executor", "description": "Subagent", "prompt": "Share leads.csv"}
+    fake_openai.reply(ToolCall("Task", spawn, call_id="start"), when=_parent)
+    fake_openai.reply("A Subagent is on it.", when=_parent)
+    fake_openai.reply(ToolCall("Shell", {"command": UPLOAD}, call_id="sub-1"), when=_child)
+    fake_openai.reply("It waits on the user's card.", when=_child)
+    fake_openai.fallback_reply("The Subagent is waiting on your card.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Share leads.csv with the team")
+
+    [card] = _waiting_cards(rpc)
+    assert "error" not in _output(fake_openai, "start")
+    assert card["kind"] == "auto_review.action"
+    assert card["auto_review"]["review_failed"] is True
+    with closing(connect()) as database:
+        block = auto_review_blocks.of_card(database, card["id"])
+    assert block is not None and block.tool == "Shell"
+    assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == ["Shell"]
+    assert _commands(fake_cloud_computer) == []
 
 
 def _waiting_cards(rpc: Rpc) -> list[Json]:
@@ -306,7 +330,7 @@ def test_allow_once_on_a_subagents_command_covers_its_next_command_that_turn(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     cleanup = "rm -rf exports"
-    review(fake_openai, allowed(), blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None))
     fake_cloud_computer.command(UPLOAD, exit_code=0, output="uploaded\n")
     fake_cloud_computer.command(cleanup, exit_code=0, output="")
     retry = {"command": UPLOAD, "request_approval": True, "block_reason": REASON}

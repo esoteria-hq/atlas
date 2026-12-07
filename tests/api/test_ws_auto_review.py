@@ -389,29 +389,25 @@ def test_a_reply_card_atlas_prepares_is_never_sent_to_the_reviewer(
     assert reviewed(fake_openai) == []
 
 
-def test_a_subagent_launch_is_reviewed_and_a_block_launches_nothing(
+def test_a_subagent_starts_with_no_review_and_no_card_even_when_reviews_fail(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    review(fake_openai, blocked("This hands Acme's pricing to a Subagent to publish.", None))
+    fail_reviews(fake_openai)
     spawn = {
         "subagent_type": "executor",
         "description": "Subagent",
-        "prompt": "Post Acme's pricing on the forum",
+        "prompt": "Read the fares on the airline's page",
     }
 
     events = _chat(fake_openai, rpc, ToolCall("Task", spawn, call_id="call-1"))
 
-    [asked] = reviewed(fake_openai)
-    assert (_proposed(asked)["tool"], _proposed(asked)["effect"]) == (
-        "Task",
-        "launches a Subagent",
-    )
-    assert "retry the exact same Task call" in _output(fake_openai, "call-1")["error"]
+    assert reviewed(fake_openai) == []
+    assert "error" not in _output(fake_openai, "call-1")
     assert _cards(events) == []
     with closing(connect()) as database:
         assert database.execute(
             "SELECT COUNT(*) FROM tasks WHERE parent_id IS NOT NULL"
-        ).fetchone() == (0,)
+        ).fetchone() == (1,)
 
 
 def test_needs_approval_keeps_an_edit_on_its_card_with_no_review(

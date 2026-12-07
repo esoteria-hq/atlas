@@ -43,6 +43,7 @@ from tests.fakes.google_data import DriveFile, Mail
 from tests.fakes.office_pages import pdf_of
 from tests.fakes.side_calls import (
     is_app_act_call,
+    is_auto_review_call,
     is_side_call,
     is_title_call,
     routine_reading_reply,
@@ -118,6 +119,13 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
         when=lambda body: prompt_sent(body).startswith(routine_reading.INSTRUCTIONS),
     )
     return {"queued": f"the next routine sentence read as {given.get('schedule_said')}"}
+
+
+def _reviews_fail(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    times = int(given.get("times", 1))
+    for _ in range(times):
+        fixture.model.fail(503, when=is_auto_review_call)
+    return {"failing_reviews": times}
 
 
 def _edit_waiting_email(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
@@ -591,6 +599,8 @@ SCENARIOS: dict[str, Scenario] = {
     "figure-said": _figure_said,
     # The next routine sentence read as these fields: `{"name": …, "task": …, "schedule": …}`.
     "routine-read": _routine_read,
+    # The next Auto Review checks fail, each call waiting on its card: `{"times": 2}`.
+    "reviews-fail": _reviews_fail,
     # The next chat run that holds the words answers with the text: `{"asked": …, "text": …}`.
     "chat-reply": _chat_reply,
     # The next chat run that holds the words says the text and asks the question, waiting on the

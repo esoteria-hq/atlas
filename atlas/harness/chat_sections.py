@@ -391,8 +391,8 @@ APPROVAL_HEADING = "## When your action needs approval"
 AUTO_REVIEW_CHECKS = (
     "Some tool calls get an automatic Auto Review safety check first: Shell, clicks and typing "
     "on your cloud computer, changes in the user's apps and MCP servers, invitations and "
-    "comments, sends now, Subagent launches, and saving a routine, trigger or skill. Make your "
-    "first attempt normally; approval-retry options are only for after a real block."
+    "comments, sends now, and saving a routine, trigger or skill. Make your first attempt "
+    "normally; approval-retry options are only for after a real block."
 )
 A_SAFER_WAY = (
     "- If an action is blocked, look for a genuinely safer way to reach the same goal: a "

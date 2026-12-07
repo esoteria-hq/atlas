@@ -33,7 +33,7 @@ def database() -> Iterator[Any]:
 @pytest.mark.parametrize(
     ("tool", "rule", "formerly"),
     [
-        ("Task", "Always allow subagent_spawn", ["subagent_spawn", "subagent_start"]),
+        ("Shell", "Always allow terminal", ["mac_command_run", "terminal"]),
         ("RunComputerCommand", "Always allow RunMacCommand", ["RunMacCommand", "mac_shell"]),
         ("ClickInComputerApp", "Always allow ClickInMacApp", ["ClickInMacApp", "mac_app_click"]),
     ],

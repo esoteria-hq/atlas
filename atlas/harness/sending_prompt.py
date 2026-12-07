@@ -55,8 +55,8 @@ SENDING = (
 _CHECKED = (
     "Auto Review checks an action that changes something before it runs: changes in the user's "
     "apps and MCP servers, invitations and comments, sends now, clicks and typing on the cloud "
-    "computer, Subagent launches, and saving a routine, trigger or skill. Make your first "
-    "attempt normally; ask for approval only after a real block."
+    "computer, and saving a routine, trigger or skill. Make your first attempt normally; ask "
+    "for approval only after a real block."
 )
 _NO_WAY_AROUND = (
     "- Don't route around a block. The same effect through another tool, account, app or site, "

@@ -80,7 +80,7 @@ def test_one_runs_actions_on_a_website_are_one_receipt_naming_auto_review(
         ToolCall("ClickElement", {"ref": 21}),
     )
 
-    [receipt] = [r for r in _receipts(rpc) if not r["text"].startswith("Started on ")]
+    [receipt] = _receipts(rpc)
     assert receipt["text"] == "Acted on crm.test on the cloud computer"
     assert receipt["detail"] == "2 steps"
     assert receipt["by"] == {"kind": "auto_review", "name": None}
@@ -92,7 +92,7 @@ def test_pages_atlas_only_opened_leave_no_line_and_are_no_result(
 ) -> None:
     browse(fake_openai, rpc, "Read Priya's CRM record", ToolCall("OpenUrl", {"url": LEADS}))
 
-    assert [r for r in _receipts(rpc) if not r["text"].startswith("Started on ")] == []
+    assert _receipts(rpc) == []
     assert rpc.call("trail.list", {"unseen_results": True})["records"] == []
 
 
@@ -142,7 +142,7 @@ def test_a_skill_saved_by_a_name_in_words_keeps_its_hyphen(
     assert receipt["text"] == "Learned how to do “Renewal one-pager”"
 
 
-def test_a_subagent_launch_has_its_receipt_but_isnt_a_result(
+def test_a_subagent_start_leaves_no_receipt_as_it_changes_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     job = {
@@ -153,10 +153,7 @@ def test_a_subagent_launch_has_its_receipt_but_isnt_a_result(
 
     _chat(fake_openai, rpc, ToolCall("Task", job), text="Find Acme's pricing page")
 
-    [receipt] = [r for r in _receipts(rpc) if r["text"].startswith("Started on ")]
-    assert receipt["text"] == "Started on “Find Acme's pricing page”"
-    assert receipt["by"] == {"kind": "asked", "name": None}
-    assert receipt["went_without_card"] is False
+    assert _receipts(rpc) == []
 
 
 def test_a_routine_the_user_allowed_on_its_card_is_one_receipt_on_their_yes(
