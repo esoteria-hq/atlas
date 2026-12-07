@@ -41,6 +41,8 @@ from cloud_computer.web_bot_auth import Signer
 _LOG = logging.getLogger(__name__)
 
 _KEPT_FORMS = 16
+# A task refused a display stays in the queue this long after it last asked.
+_QUEUED_FOR = 30.0
 
 
 class DisplayBusy(BrowserRefusal):
@@ -166,7 +168,9 @@ class Browsers:
                     )
                 now = asyncio.get_running_loop().time()
                 self._waiting = {
-                    key: times for key, times in self._waiting.items() if now - times[1] < 30
+                    key: times
+                    for key, times in self._waiting.items()
+                    if now - times[1] < _QUEUED_FOR
                 }
                 first = self._waiting.get(task_id, (now, now))[0]
                 self._waiting[task_id] = (first, now)
@@ -333,25 +337,36 @@ class Browsers:
     async def open_for_a_viewer(self, task_id: str | None) -> None:
         """Someone opened the task's page while its Chrome is closed: it starts headless on its
         last page and form, as for a request, but nothing holds it, so it closes as an idle one
-        does. Not for a deleted task, one with no page yet, or with no room for another Chrome."""
+        does. Not for a deleted task, one with no page yet, with no room for another Chrome, while
+        another task waits in the display queue, or while memory runs low."""
         if task_id is None or not page_note(self.root(task_id)).is_file():
             return
         await self._settle_sign_ins(task_id)
         async with self._lock:
+            now = asyncio.get_running_loop().time()
             if (
                 task_id in self._owned
                 or self.leases.deleted(task_id)
                 or len(self._owned) >= self._limit
+                or any(
+                    key != task_id and now - times[1] < _QUEUED_FOR
+                    for key, times in self._waiting.items()
+                )
+                or self._idle_closing.memory_low()
             ):
                 return
             self._owned[task_id] = await self._new(task_id)
 
     @asynccontextmanager
     async def between_steps(self, task_id: str | None) -> AsyncGenerator[bool]:
-        """Whether no browser request of the task's is under way; while this yields True, one
-        that starts waits for the task's mutex before it acts."""
+        """Whether no browser request of the task's is under way, as none is while it has no
+        Chrome; while this yields True for a Chrome, a request that starts waits for the task's
+        mutex before it acts."""
         entry = self._owned.get(task_id)
-        if entry is None or entry.requests or entry.mutex.locked():
+        if entry is None:
+            yield True
+            return
+        if entry.requests or entry.mutex.locked():
             yield False
             return
         async with entry.mutex:

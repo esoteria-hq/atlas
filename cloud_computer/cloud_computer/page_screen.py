@@ -33,9 +33,11 @@ from cloud_computer.browser import Browser
 from cloud_computer.browsers import Browsers
 from cloud_computer.page_screen_frames import (
     MAX_TEXT,
+    MAX_URL,
     Copied,
     Copy,
     FrameRefused,
+    GoRefused,
     Key,
     Keys,
     Nav,
@@ -114,7 +116,7 @@ class PageScreens:
         self._keys: Keys = "mac" if platform == "darwin" else "pc"
         self._tick = tick
         self._screens: dict[str | None, _PageScreen] = {}
-        self._stopping: dict[str | None, asyncio.Task[None]] = {}
+        self._leaving: dict[str | None, tuple[_PageScreen, asyncio.Task[None]]] = {}
 
     def watched(self, task_id: str | None) -> bool:
         return task_id in self._screens
@@ -127,12 +129,9 @@ class PageScreens:
         the task."""
         screen = self._screens.get(task_id)
         if screen is None:
-            if stopping := self._stopping.get(task_id):
-                await asyncio.shield(stopping)
-            screen = self._screens.get(task_id) or _PageScreen(
+            screen = self._screens[task_id] = self._kept(task_id) or _PageScreen(
                 task_id, self._browsers, self._hidden, self._keys, self._tick
             )
-            self._screens[task_id] = screen
         watcher = _Viewer(viewer)
         screen.join(watcher)
         sending = asyncio.create_task(watcher.send())
@@ -161,12 +160,26 @@ class PageScreens:
             sending.cancel()
             if screen.leave(watcher):
                 self._screens.pop(task_id, None)
-                stopping = self._stopping[task_id] = asyncio.create_task(screen.stop())
-                stopping.add_done_callback(lambda _: self._stopped(task_id, stopping))
+                leaving = self._leaving[task_id] = (screen, asyncio.create_task(screen.stop()))
+                leaving[1].add_done_callback(lambda _: self._stopped(task_id, leaving))
 
-    def _stopped(self, task_id: str | None, stopping: asyncio.Task[None]) -> None:
-        if self._stopping.get(task_id) is stopping:
-            del self._stopping[task_id]
+    def _kept(self, task_id: str | None) -> "_PageScreen | None":
+        """The screen whose last viewer just left, while it may still wait for a gap between
+        Atlas's steps to give Atlas its layout back: a new viewer keeps it, the layout the pane's
+        again, rather than wait for that gap."""
+        if (leaving := self._leaving.pop(task_id, None)) is None:
+            return None
+        screen, stopping = leaving
+        stopping.cancel()
+        screen.resume_after(stopping)
+        return screen
+
+    def _stopped(
+        self, task_id: str | None, leaving: "tuple[_PageScreen, asyncio.Task[None]]"
+    ) -> None:
+        if self._leaving.get(task_id) is leaving:
+            del self._leaving[task_id]
+        stopping = leaving[1]
         if not stopping.cancelled() and (failed := stopping.exception()):
             _LOG.debug("The Screen's follower didn't stop cleanly", exc_info=failed)
 
@@ -234,7 +247,19 @@ class _PageScreen:
         self._has_input = asyncio.Event()
         self._nudged = asyncio.Event()
         self._aiming = asyncio.Lock()
-        self._tasks = [asyncio.create_task(self._follow()), asyncio.create_task(self._work())]
+        self._tasks = self._started()
+
+    def _started(self) -> list[asyncio.Task[None]]:
+        return [asyncio.create_task(self._follow()), asyncio.create_task(self._work())]
+
+    def resume_after(self, stopping: asyncio.Task[None]) -> None:
+        """Follow the page again once `stopping`, cancelled, has let go."""
+
+        async def resume() -> None:
+            await asyncio.wait([stopping])
+            self._tasks = self._started()
+
+        self._tasks = [asyncio.create_task(resume())]
 
     def join(self, viewer: _Viewer) -> None:
         self._viewers.add(viewer)
@@ -273,9 +298,13 @@ class _PageScreen:
             each.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
         async with self._aiming:
-            if (lens := self._lens) is not None:
-                await self._between_steps(lambda: finish_cleanup(lens.close()))
-                self._lens = None
+            if self._lens is not None:
+                await self._between_steps(self._close_lens)
+
+    async def _close_lens(self) -> None:
+        lens, self._lens = self._lens, None
+        if lens is not None:
+            await finish_cleanup(lens.close())
 
     async def _between_steps(self, then: Callable[[], Awaitable[None]]) -> None:
         loop = asyncio.get_running_loop()
@@ -366,7 +395,10 @@ class _PageScreen:
         if (shown := lens.shown()) is not None:
             self._tell_page(shown)
 
-    def _tell_page(self, page: PageShown) -> None:
+    def _tell_page(self, shown: PageShown) -> None:
+        page = PageShown(
+            _cut_to(self._hidden(shown.url), MAX_URL), _cut_to(self._hidden(shown.title), MAX_URL)
+        )
         if page != self._page:
             self._page = page
             for viewer in self._viewers:
@@ -434,10 +466,16 @@ class _PageScreen:
                 text = self._hidden(await lens.selection(cut=said.cut))
                 viewer.say(encode(Copied(_cut_to(text, MAX_TEXT))))
             case Nav(action="go", url=url):
-                if openable(url):
+                if openable(url) and await self._carried(url):
                     await lens.go(url)
+                else:
+                    viewer.say(encode(GoRefused(url)))
             case Nav(action=action):
                 await lens.move(action)
+
+    async def _carried(self, url: str) -> bool:
+        proxy = self._browsers.proxy
+        return proxy is None or await proxy.carries(url)
 
 
 def openable(url: str) -> bool:
