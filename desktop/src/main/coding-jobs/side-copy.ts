@@ -190,11 +190,11 @@ export async function gitLocksNow(common: string): Promise<TurnLocks> {
  * (a fetch changing its depth), the commit-graph's or `objects/maintenance.lock` (a fetch's
  * maintenance), any of which would keep the user's git from committing, stashing, fetching,
  * packing refs or deleting a branch. A lock among `before` (`gitLocksNow` as the turn started) is
- * the user's git's and stays. One that appeared since is removed once it is `LEFT_LOCK_MS` old and stayed unchanged for `WATCH_MS`,
- * and only while no process works in the project (`workingIn`): git holds a ref lock as long as a
- * hook of the user's runs, so neither age nor an open file tells the user's git at work apart.
- * Whether none the turn left remains, so the caller tries again later when one does. Running again
- * ends the same. */
+ * the user's git's and stays. One that appeared since is removed once it is `LEFT_LOCK_MS` old
+ * and stayed unchanged for `WATCH_MS`, and only while no process works in the project
+ * (`workingIn`): git holds a ref lock as long as a hook of the user's runs, so neither age nor an
+ * open file tells the user's git at work apart. Whether none the turn left remains, so the caller
+ * tries again later when one does. Running again ends the same. */
 export async function clearLocksLeft(
   project: Pick<SideCopy, "folder" | "common">,
   before: TurnLocks,
