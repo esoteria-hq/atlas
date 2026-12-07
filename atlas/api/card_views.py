@@ -1,10 +1,4 @@
-"""An approval card as the user sees it on the wire (`ApprovalCard`): its kind's own parts built
-from its stored payload as its kind reads them (`kind_views`; a Quote card's with the Atlas
-balance, price list and time now, and whether its Atlas mailboxes are ready: `quote_views`), the
-heading Atlas wrote (or one from its fields), its title and keys as its kind reads them
-(`held_actions.policy`), the account it names when that isn't the obvious one, its people as the
-Rolodex knows them, its worth, what became of it (`outcome_views`) and its card group
-(`card_groups`)."""
+"""An approval card as the user sees it on the wire (`ApprovalCard`)."""
 
 import sqlite3
 from dataclasses import asdict
@@ -43,6 +37,7 @@ from atlas.store import (
     card_outcomes,
     card_redrafts,
     card_worth,
+    chat_areas,
     checked_tries,
     execution_cards,
     failed_cards,
@@ -67,14 +62,11 @@ from atlas.tools.step_words import shown_summary
 
 
 def _to_the_rep(problem: str | None) -> str | None:
-    """A card's problem said to the rep: a provider's sentence written for the model ("The rep
-    isn't in that Slack channel") as "You aren't in that Slack channel"."""
     if not problem:
         return problem
     return shown_summary(problem) or problem
 
 
-# A card seen with nothing besides it.
 _ALONE = CardContext()
 
 
@@ -85,8 +77,6 @@ def card_view(card: Card, context: CardContext = _ALONE) -> ApprovalCard:
     action = reads.action(card, context.apps) if reads.action else None
     view = _parts(card, context, action)
     kind = reads.held
-    # Atlas's heading speaks of the card as Atlas proposed it: once the user changes it, by edits
-    # or in words, the card says what it does now from its fields.
     written = card.heading if not card.edited else None
     own_plain = (action.heading if action else "") or reads.heading(view, context.name_of)
     plain = own_plain or view.summary
@@ -113,7 +103,6 @@ def card_view(card: Card, context: CardContext = _ALONE) -> ApprovalCard:
 
 
 def _parts(card: Card, context: CardContext, action: ActionView | None) -> ApprovalCard:
-    """The card with its kind's own parts (`kind_views`), before its title and keys."""
     reads = view_of(card.kind)
     parts = reads.body(card, context, action)
     return ApprovalCard(
@@ -174,7 +163,7 @@ def cards_viewed(
     now: float,
     in_play: dict[str, financial_accounting.InPlay] | None = None,
 ) -> list[ApprovalCard]:
-    """`cards` as the rep sees them `now`, each with the worth kept for it and the account it
+    """`cards` as the user sees them `now`, each with the worth kept for it and the account it
     names. `in_play`: the money in play (`financial_accounting.in_play`), when the reader already
     has it."""
     if not cards:
@@ -202,7 +191,6 @@ def cards_viewed(
 
 
 def _apps(connected: list[Connection]) -> dict[str, str]:
-    """Each connection's app as the user knows it, by its id (`CardContext.apps`)."""
     return {connection.id: connection.app_name for connection in connected}
 
 
@@ -242,7 +230,6 @@ def _cards_viewed(
         [card.id for card in cards if card.status in APPROVALS.group("sending_or_unknown")],
     )
     apps = _apps(connected)
-    # The user's own addresses, which a send's key never counts among who it reaches.
     own = frozenset(c.address.lower() for c in connected if not c.atlas_supplied)
     named = _names(cards)
     quoting = any(card.kind == "sales.quote" for card in cards)
@@ -293,6 +280,7 @@ def _cards_viewed(
                 if execution_id and card.status == "pending"
                 else None,
                 "place": "chat" if card.session_id in in_chats else "approvals",
+                "area": card.area or chat_areas.area_of(database, card.session_id),
                 "always_allowed": held_actions.always_allowed(database, card),
                 "allow_next_time": expired_cards.allow_next_time(database, card),
                 "review_problem": review_problem(database, card, now),
@@ -314,7 +302,6 @@ def _cards_viewed(
                 "spoken_confirm": SpokenConfirm(question=question(view))
                 if not view.click_only and spoken_counts.get(card.kind, 0) < 3
                 else None,
-                # Not yet a reason to look themselves: Atlas is looking.
                 "problem": None if card.id in checking else view.problem,
                 "link_app": _link_app(card, view, connected) if view.link else None,
                 "group": card_groups.group_of(database, card),
@@ -328,8 +315,6 @@ def _cards_viewed(
 
 
 def _changed_in_revision(card: Card, redrafted_from: JsonObject | None) -> list[str]:
-    """The fields `card` changed from its version before: the one its last change in words
-    replaced, else the waiting card Atlas's newer draft replaced (`redrafted_from`)."""
     before = card.revised_from or redrafted_from
     if before is None:
         return []
@@ -341,7 +326,6 @@ def _changed_in_revision(card: Card, redrafted_from: JsonObject | None) -> list[
 
 
 def _routine_title(database: sqlite3.Connection, card: Card) -> dict[str, object]:
-    """An Auto Review card for setting a saved routine going titled with the routine's name."""
     tool = current_name(str(card.payload.get("tool")))
     if card.kind != "auto_review.action" or tool not in {UPDATE_ROUTINE, "routine_manage"}:
         return {}
@@ -364,8 +348,6 @@ def _own_work(database: sqlite3.Connection, card: Card) -> bool:
 def _category(
     owner: execution_cards.Card | None, worth: Worth | None
 ) -> tuple[ProductivityCategory, str]:
-    """Atlas's Grow, Save or Answer for its own work's card once it chose one, else the book of
-    the deal the card reaches, else an Answer (a card the rep made in chat with no deal)."""
     if owner and owner.chosen_category:
         return cast(ProductivityCategory, owner.chosen_category), owner.category_reason
     if worth is not None:
@@ -380,8 +362,6 @@ def _money(
     worth: Worth | None,
     financial_value: dict[str, Any] | None,
 ) -> tuple[Worth | None, dict[str, Any] | None, ProductivityCategory, str]:
-    """A card's worth, its research's figure and its tag with the tag's reason. A payment's only
-    figure is the loss paying it avoids, which its research finds."""
     if not payment_tags.pays(card.kind, card.payload):
         return worth, financial_value, *_category(owner, worth)
     category, reason = _category(owner, None)
@@ -395,9 +375,6 @@ def _as_payment(
     category: ProductivityCategory,
     owner: execution_cards.Card | None,
 ) -> tuple[dict[str, Any] | None, ProductivityCategory]:
-    """A payment's research and tag as `payment_tags.tag` allows them, whichever chose the tag:
-    its research's figure, else Atlas's own estimate beside its category (a finding kept before
-    research was held to the rule reads so too)."""
     if financial_value and financial_value["category"]:
         figure = financial_value["amount_cents"] is not None and bool(financial_value["currency"])
         shown = payment_tags.tag(financial_value["category"], figure=figure)
@@ -407,9 +384,6 @@ def _as_payment(
 
 
 def _names(cards: list[Card]) -> NameOf:
-    """How the user knows someone by their address: the name on their Rolodex page, else the
-    address. The cards' recipients are read at once; any other address (a sender replied to)
-    when asked."""
     reached = [each for card in cards for each in recipients(card.kind, card.payload, card.account)]
     found = {address: address for address in reached} | rolodex_people.names_of(reached)
 
@@ -422,20 +396,16 @@ def _names(cards: list[Card]) -> NameOf:
 
 
 def _acts_from(card: Card, connected: list[Connection]) -> str | None:
-    """The account the card acts in, when the rep has more than one it could act in; None when
-    it's the only one, or its body names it."""
     if facts(card.kind).names_account_in_body:
         return None
     own = next((c for c in connected if c.id == card.connection_id), None)
     if own is None:
         return None
-    # An email could go from any of the user's Google or Microsoft mailboxes.
     providers = facts(card.kind).account_providers
     alike = set(providers) if own.provider in providers else {own.provider}
     return card.account if sum(c.provider in alike for c in connected) > 1 else None
 
 
-# The app a sent card's link opens in, by the provider of the account it went from.
 _OPENS_IN: dict[tuple[str, str], str] = {
     ("email.send", "google"): "Gmail",
     ("email.send", "microsoft"): "Outlook",
@@ -445,7 +415,6 @@ _OPENS_IN: dict[tuple[str, str], str] = {
 
 
 def _link_app(card: Card, view: ApprovalCard, connected: list[Connection]) -> str | None:
-    """The app the card's link opens in, for its Open in… key; None when the card doesn't say."""
     if card.kind == "slack.send":
         return "Slack"
     if view.crm is not None:

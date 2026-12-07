@@ -1,7 +1,5 @@
-/* What is brand v5's own in the capsule: Plus Jakarta Sans, the halo of dots behind the bar (light is made
-   of dots, never a blur), and the more-contrast and forced-colour looks. The bar's and the sheet's
-   paint is in capsule.css and sheet.css. Loaded after them, so each rule here wins. Values from
-   capsule-tokens.css. Keep comments ASCII. */
+/* Brand v5's own in the capsule: its face, the halo of dots, more contrast and forced colours.
+   Keep comments ASCII. */
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
@@ -24,13 +22,6 @@
   src: url("../../assets/fonts/plus-jakarta-sans-700.woff2") format("woff2");
 }
 
-/* The light (P3, P31, FIX-SPEC-PILL-2 P-R198): light is made of dots, never a blur. Two layers of
-   dots on one 7px grid, the larger close in; each dot sits on its own seat (a slightly larger dot
-   of the surface's other colour) so it reads over a white page, a dark editor or a photograph by
-   construction. No haze. It means three things and no fourth: plum round the bar while Atlas works,
-   chalk round the bar for the done beat, and behind the sheet of a card this press drafted (its
-   book's colour with money, ink with none). An answer or questions standing are not lit. Behind
-   the bar's own void (no stacking context here, so z-index -1 sits under it). */
 .capsule {
   --halo-near: rgba(169, 112, 182, 0.95);
   --halo-far: rgba(169, 112, 182, 0.65);
@@ -64,15 +55,11 @@
   background-position: 3.5px 3.5px;
   mask-image: radial-gradient(closest-side, #000 40%, transparent 100%);
 }
-/* Plum, breathing: Atlas is working (data-going is set only on the working view). */
 .capsule[data-view="working"][data-going]::before,
 .capsule[data-view="working"][data-going]::after {
   opacity: 1;
   animation: capsule-breathe 3.6s var(--ease) infinite;
 }
-/* The done beat, and only that (an answer at rest is not lit). A neutral light (REVIEW-FINAL
-   section 5): no seat under a core, which drew rings; two solid dots on one 7px grid, ink and chalk,
-   half a cell apart. On white the ink dots show, on black the chalk, in between both. */
 .capsule[data-view="done"]::before,
 .capsule[data-view="done"]::after {
   opacity: 1;
@@ -101,12 +88,6 @@
   }
 }
 
-/* The lit sheet (P7, P31, P-R198): while a card this press drafted waits, the dot light sits
-   behind the sheet, in its book's colour (cobalt Grow, oxblood Save) or ink with no dollar, three
-   breaths then still; the bar's own light is off meanwhile, so one thing is lit. A neutral light
-   takes its surface's colours: ink dots on chalk seats, so it reads on a dark app too. Its masks
-   are anchored at the sheet's edge, so it is at full strength where it leaves the sheet and gone
-   at its own edge. */
 .sheet-light {
   --halo-near: rgba(18, 17, 23, 0.95);
   --halo-far: rgba(18, 17, 23, 0.65);
@@ -117,8 +98,6 @@
   z-index: -1;
   pointer-events: none;
 }
-/* The ink light, behind a drafted card with no dollar: the neutral pair of the done beat
-   (REVIEW-FINAL section 5), ink and chalk dots half a cell apart, no seat. */
 .sheet-wrap[data-lit="ink"] .sheet-light::before {
   background-image:
     radial-gradient(circle, rgba(18, 17, 23, 0.9) 1.4px, transparent 1.9px),
@@ -149,10 +128,6 @@
   --seat-near: rgba(9, 9, 13, 0.35);
   --seat-far: rgba(9, 9, 13, 0.245);
 }
-/* It breathes three times as the card arrives, then holds at full (RULINGS-PILL, merge ruling
-   2026-11-10, R5): a card waiting on the user never glows forever (tests/motion.test.ts). The
-   keyframes end on the element's own opacity, so no fill mode; keyed on the card's id, a new card
-   breathes afresh and the same card never starts again (R197). */
 .sheet-light::before,
 .sheet-light::after {
   content: "";
@@ -191,7 +166,6 @@
   mask-composite: intersect;
 }
 
-/* Reduce Motion: the halo holds still (the sheet's own motion stops in sheet.css). */
 @media (prefers-reduced-motion: reduce) {
   .capsule::before,
   .capsule::after,
@@ -203,11 +177,7 @@
   }
 }
 
-/* Asked for more contrast, as the main window does (main-window.css, paper.css): the bar's rim and
-   the sheet's ring become marks, faint text takes the second ink, and a link's underline takes the
-   link's ink. */
 @media (prefers-contrast: more) {
-  /* The halo's dots at full strength, still (P14). */
   .capsule[data-going]::before,
   .capsule[data-going]::after,
   .capsule[data-view="done"]::before,
@@ -263,9 +233,7 @@
   }
 }
 
-/* Forced colours (Windows High Contrast and the like) repaint every colour and drop every
-   box-shadow: each surface and key gets a real edge in the system's colours, a chosen answer is
-   filled with Highlight, and the working dot stays a mark (paper.css's rules, for the capsule). */
+/* Forced colours repaint every colour and drop every box-shadow: each surface gets a real edge. */
 @media (forced-colors: active) {
   .capsule,
   .sheet {

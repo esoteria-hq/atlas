@@ -1,6 +1,6 @@
-"""approval.revise over /ws: the rep's change in words ("make it shorter", "say Thursday instead")
-rewrites a waiting card's editable fields through one side call, checked as an edit is, and the
-card stays waiting, never sent; approval.revise_undo puts back the version before it."""
+"""approval.revise over /ws: the user's change in words ("make it shorter", "say Thursday
+instead") rewrites a waiting card's editable fields through one side call, checked as an edit is,
+and the card stays waiting, never sent; approval.revise_undo puts back the version before it."""
 
 import json
 from contextlib import closing
@@ -46,7 +46,6 @@ def _routed(body: Json) -> bool:
 def place(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
 ) -> tuple[str, str]:
-    """A session and a Google connection to put cards in."""
     connection = connect_google(rpc, browser, fake_google, ACCOUNT)
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply("Noted.")
@@ -78,7 +77,6 @@ def stored(card_id: str) -> approvals.Card:
 
 
 def next_update(rpc: Rpc) -> Json:
-    """The card the next approval.update carries."""
     event = rpc.event()
     while event["type"] != "approval.update":
         event = rpc.event()
@@ -256,7 +254,6 @@ SPEND: Json = {
 
 
 def shown(kind: str, card: Json) -> object:
-    """What the rep reads of the field the change made, on a card of `kind`."""
     match kind:
         case "slack.send":
             return card["slack"]["text"]
@@ -532,8 +529,6 @@ def test_a_slow_rewrite_cannot_overwrite_a_newer_accepted_revision(
 def test_a_new_version_marks_the_guests_and_files_it_changed_as_the_user_may_edit_them(
     place: tuple[str, str], rpc: Rpc
 ) -> None:
-    """What the user may edit is what a revision marks as changed ("Changed in this
-    revision"): an invite's guests and an email's files among them."""
     meeting: Json = {
         "action": "create",
         "title": "Acme pilot review",
@@ -559,7 +554,6 @@ def test_a_new_version_marks_the_guests_and_files_it_changed_as_the_user_may_edi
 def test_a_keyed_change_in_words_is_answered_before_its_update(
     rpc: Rpc, place: tuple[str, str], fake_openai: FakeOpenAI
 ) -> None:
-    # Fix brief 2026-11-16 (item 6): under its request key the card's update went out first.
     email = a_card(place, "email.send", TO_PRIYA)
     fake_openai.reply(revised_draft({"subject": "Contract", "body": "Thursday."}), when=_routed)
 

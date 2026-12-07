@@ -49,7 +49,6 @@ async def coding_agent(args: JsonObject, context: ToolContext) -> str:
     return await answered if inspect.isawaitable(answered) else answered
 
 
-# An attachment, as a path, a {"url": "file:///…"}, or a file Atlas reaches.
 _ATTACHMENT: JsonObject = {
     "anyOf": [
         {"type": "string"},
@@ -65,8 +64,6 @@ _ATTACHMENT: JsonObject = {
 }
 
 
-# The user's own coding agents config.yaml switches on (`config_coding_agents`): what the model
-# is offered is built from them, so it never sees one switched off.
 type Own = tuple[UsersAgent, ...]
 
 
@@ -84,7 +81,6 @@ class Action:
 
 
 def _launch_said(own: Own) -> str:
-    """A launch as the model is told of it, naming only the user's own coding agents on."""
     uses = " or ".join(f'"use my {KINDS[agent].name}"' for agent in own)
     their_own = (
         " With no agent, the user's default coding agent does the job (Atlas's coding agent"
@@ -323,7 +319,6 @@ _WHERE_JOBS_RUN = (
     " into the job's repository too, the same ways named, at most 12 MB together on one call."
     " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
 )
-# How each of the user's own coding agents works, told only while it is switched on.
 _HOW_IT_WORKS: dict[UsersAgent, str] = {
     "claude_code": (
         " The user's own Claude Code works on the {computer} under their sign-in there (a Claude"
@@ -337,7 +332,6 @@ _HOW_IT_WORKS: dict[UsersAgent, str] = {
         " sign-in first."
     ),
 }
-# Every parameter but those built from the user's own coding agents switched on (`_schema`).
 _PROPERTIES: JsonObject = {
     "prompt": {
         "type": "string",
@@ -456,8 +450,6 @@ _PROPERTIES: JsonObject = {
 
 
 def _schema(own: Own) -> JsonObject:
-    """CodingAgent as the model is offered it while `own` of the user's coding agents are switched
-    on: one switched off is never named, nor an action or parameter only they use."""
     actions = {
         name: action
         for name, action in _ACTIONS.items()
@@ -537,14 +529,11 @@ def _said(action: Action, own: Own, computer: str) -> str:
 
 
 def _only_looks(arguments: JsonObject) -> bool:
-    """Only a launch and a follow-up are Auto Reviewed: every other action reads a job or changes
-    only how Atlas keeps one."""
     action = _ACTIONS.get(str(arguments.get("action")))
     return action is None or not action.reviewed
 
 
 def _files(given: object) -> str | None:
-    """The images or files a call hands over, each said as its card says a file."""
     named = cast(list[object], given) if isinstance(given, list) else []
     said = [file_shape.said(each) for each in named]
     return ", ".join(each for each in said if each) or None

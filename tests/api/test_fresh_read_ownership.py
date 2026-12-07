@@ -1,7 +1,5 @@
 """A fresh read that fails once the work stopped being the run's, or once the user switched
-proactivity off while it was in flight, asks the user nothing: the work is left as the user left it
-or made ready for when proactivity is back on, never stuck on a "restore access" card or fenced
-(.scratch/fresh-reads/issues/02)."""
+proactivity off while it was in flight, asks the user nothing."""
 
 import sqlite3
 from collections.abc import Callable, Iterator
@@ -165,9 +163,6 @@ def _device(database: sqlite3.Connection) -> observations.Observation:
     )
 
 
-# Each source with the gap: how its observation is set up, where its provider is read, and the
-# read errors it meets: one the source may answer next time, one only the user can fix, and the
-# authority check every request runs, which fails once the work ended or proactivity went off.
 _SOURCES: dict[
     str, tuple[Callable[[sqlite3.Connection], observations.Observation], Any, str, list[Exception]]
 ] = {
@@ -217,8 +212,6 @@ async def _read_failing(
     index: int,
     meanwhile: Callable[[tasks.Task], None],
 ) -> tasks.Task:
-    """The source's work, admitted and claimed, read while `meanwhile` happens and the read
-    then fails with the source's error `index`."""
     setup, module, attribute, errors = _SOURCES[source]
     observation = setup(database)
     task_id = events.enqueue(agent, database, observation, NOW)

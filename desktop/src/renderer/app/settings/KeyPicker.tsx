@@ -1,6 +1,4 @@
-// One voice key as a row of Voice and keys: its name and what it does, its key, Hold or Tap (where
-// a key can be held: on Linux the row says it is tapped), and Change, which listens for a
-// keyboard, modifier-only or mouse binding under the row.
+// One voice key as a row of Voice and keys: its name, its key, Hold or Tap, and Change.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type Chord,
@@ -26,7 +24,6 @@ import { ShortcutCapture } from "./capture-shortcut";
 import { BigKey } from "./settings-parts";
 
 const NAMES: Record<KeyName, string> = { dictate: "Dictate", compose: "Talk to Atlas" };
-// Each key's row in the app map (`atlas/ui_map.json`).
 const ANCHORS: Record<KeyName, string> = { dictate: "dictate-key", compose: "compose-key" };
 const MODES: [KeyMode, string][] = [
   ["hold", "Hold"],
@@ -34,7 +31,6 @@ const MODES: [KeyMode, string][] = [
 ];
 const OTHER: Record<KeyName, KeyName> = { dictate: "compose", compose: "dictate" };
 
-/** How the key is pressed, in a sentence. */
 export const modeWords = (which: KeyName, mode: KeyMode): string =>
   mode === "tap"
     ? "Tap anywhere to start, and tap again to stop."
@@ -51,14 +47,10 @@ export function KeyPicker({
   children,
 }: {
   which: KeyName;
-  /** The key as it is pressed now, where that isn't the one chosen (Dictate's backup on Linux). */
   keyName?: string;
-  /** Opens listening for a new chord: a Settings notice asked for another key. */
   listening?: boolean;
   choices: KeyChoices;
-  /** Resolves null once main took them, else why not. */
   onChoose: (next: KeyChoices) => Promise<string | null>;
-  /** What the key does. */
   children: ReactNode;
 }) {
   const [capturing, setCapturing] = useState(listening);
@@ -67,7 +59,6 @@ export function KeyPicker({
   const home = keyOf(defaultKeys(window.atlas.platform), which);
   const id = `${which}-key`;
   const holds = keysHold(window.atlas.platform);
-  /** True once main took `next`; else its words stay on the card. */
   const apply = async (next: KeyChoices, said: string) => {
     const why = await onChoose(next);
     setProblem(why);
@@ -184,7 +175,7 @@ function KeyActions({
   );
 }
 
-/** fn on a keyboard that isn't Apple's often never reaches macOS (old Atlas ADR-1074). */
+/** fn on a keyboard that isn't Apple's often never reaches macOS. */
 function FnHint() {
   return (
     <p className="m-0 text-faint text-ink-3">
@@ -232,7 +223,6 @@ function ModeChoice({
   );
 }
 
-/** Listening for the new chord: the modifiers held show as they go down. */
 function Capture({
   which,
   onChord,
@@ -241,14 +231,12 @@ function Capture({
 }: {
   which: KeyName;
   onChord: (chord: Chord) => void;
-  /** A key Atlas doesn't bind, in words. */
   onRefused: (why: string) => void;
   onCancel: () => void;
 }) {
   const [held, setHeld] = useState<Modifier[]>([]);
   const [distinguish, setDistinguish] = useState(false);
   const area = useRef<HTMLDivElement | null>(null);
-  // The picker's latest handlers, so listening starts once, however often it draws.
   const handlers = useRef({ onChord, onRefused, onCancel });
   useEffect(() => {
     handlers.current = { onChord, onRefused, onCancel };
@@ -300,7 +288,6 @@ function Capture({
         Distinguish left and right modifiers
       </label>
       <span className="text-faint text-ink-3">
-        {/* A mouse button is heard by the keyboard helper, which Linux has none of (`keysHold`). */}
         {keysHold(window.atlas.platform) && "A middle or side mouse button also works. "}
         Esc keeps the current key.
       </span>

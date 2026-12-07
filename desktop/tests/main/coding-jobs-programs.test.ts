@@ -1,17 +1,18 @@
-// How each coding agent works on this Mac: Atlas's coding agent served as OpenCode 2's server of
-// the job's own, its messages read as OpenCode 2 keeps them, and the user's own coding agents as one
-// live session each, their command lines, the lines they are told and their parsing ported from
-// the cloud computer's drivers (Claude Code's stream-json and Codex's app server lines are the
-// shapes those drivers read)
+// How each coding agent works on this Mac
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { isRecord } from "../../src/shared/narrow";
+import { join, resolve } from "node:path";
+import { describe, expect, it, test } from "vitest";
+import { isRecord, isString, isStringList, isStringOrNull } from "../../src/shared/narrow";
 import { failure, lastWords, openCodeConfig, serve } from "../../src/main/coding-jobs/opencode";
-import { jsonLines, PROGRAMS, type SessionSpec } from "../../src/main/coding-jobs/programs";
+import {
+  claudeFlags,
+  jsonLines,
+  PROGRAMS,
+  type SessionSpec,
+} from "../../src/main/coding-jobs/programs";
 import {
   MOST_ENTRIES,
   MOST_WORDS,
@@ -32,8 +33,39 @@ const spec: SessionSpec = {
   model: null,
 };
 
-/** Messages as OpenCode 2 keeps them for a turn that committed and one a model it couldn't
- * reach ended (`GET /api/session/:id/message`). */
+interface FlagExample {
+  name: string;
+  session: string;
+  resume: boolean;
+  brief: string;
+  model: string | null;
+  flags: string[];
+}
+
+function isFlagExample(value: unknown): value is FlagExample {
+  return (
+    isRecord(value) &&
+    isString(value.name) &&
+    isString(value.session) &&
+    typeof value.resume === "boolean" &&
+    isString(value.brief) &&
+    isStringOrNull(value.model) &&
+    isStringList(value.flags)
+  );
+}
+
+function flagExamples(): FlagExample[] {
+  const shared: unknown = JSON.parse(
+    readFileSync(
+      resolve(__dirname, "../../../cloud_computer/tests/claude_code_flags.json"),
+      "utf8",
+    ),
+  );
+  if (!isRecord(shared) || !Array.isArray(shared.examples) || !shared.examples.every(isFlagExample))
+    throw new Error("claude_code_flags.json no longer holds examples of a session's flags");
+  return shared.examples;
+}
+
 const DONE = [
   { id: "msg_1", type: "user", text: "Commit checked.txt." },
   {
@@ -62,9 +94,6 @@ const UNREACHABLE = [
   },
 ];
 
-/** Runs a process's command line as the job does, in a folder of its own, with `binary` a program
- * that prints `printed` (none at all for null); what it printed, as JSON lines. */
-/** An OpenCode rule's resource pattern, its `*` matching anything. */
 function globbed(pattern: string): RegExp {
   const parts = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
   return new RegExp(`^${parts.join(".*")}$`);
@@ -98,20 +127,14 @@ function ranProcess(
   return jsonLines(readFileSync(join(folder, "events.jsonl"), "utf8"));
 }
 
-/** What a Codex process's command line says before Codex's own: which sign-in it starts on. */
 const BY_SIGN_IN = { type: "atlas", subtype: "signed_in", by: "sign_in" };
 const BY_KEY = { type: "atlas", subtype: "signed_in", by: "key" };
 
-/** Runs Codex's command line as the job does, with `env` the user's environment, its program one
- * that says it is signed in when `FAKE_SIGNED_IN` is set, and otherwise notes its arguments and
- * every line it is told until its input ends: what the command line said, Codex's arguments, the
- * lines it was told, and everything written in the job's files. */
 function ranCodex(env: Record<string, string>): {
   said: Record<string, unknown>[];
   args: string;
   told: Record<string, unknown>[];
   written: string;
-  /** The keys in Codex's own environment, by name. */
   keys: string;
 } {
   const folder = mkdtempSync(join(tmpdir(), "atlas-coding-codex-"));
@@ -148,8 +171,7 @@ function ranCodex(env: Record<string, string>): {
   };
 }
 
-/** What Claude Code prints while Anthropic answers 401 to the key it was given: it retries for
- * minutes before its result. */
+/** What Claude Code prints while Anthropic answers 401 to its key: it retries for minutes first. */
 const CLAUDE_KEY_REFUSED = [
   { type: "system", subtype: "init", session_id: "s-1" },
   { type: "system", subtype: "api_retry", error_status: 401, session_id: "s-1" },
@@ -165,7 +187,11 @@ const CODEX_REFUSED = [
 
 describe("Atlas's coding agent on this Mac", () => {
   const job = "/Users/dana/Atlas/coding-jobs/job-1";
-  const relay = { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "job-token" };
+  const relay = {
+    base_url: "https://atlas.example.com/model-relay/dana/v1",
+    token: "job-token",
+    wire: "responses" as const,
+  };
   const brief = "Commit to the Work branch.";
   const served = serve({
     binary:
@@ -184,8 +210,6 @@ describe("Atlas's coding agent on this Mac", () => {
     expect(served.command).toContain("serve --hostname 127.0.0.1 --port 41234");
     expect(served.command).toContain(`XDG_DATA_HOME='${job}/opencode/data'`);
     expect(served.command).toContain(`npm_config_cache='${job}/opencode/npm'`);
-    // Its token and password only in its environment, never on the command line anyone listing
-    // processes sees.
     expect(served.env).toEqual({
       CODING_JOB_TOKEN: "job-token",
       OPENCODE_SERVER_PASSWORD: "server-password",
@@ -271,11 +295,21 @@ describe("the user's own coding agents on this Mac", () => {
     );
     expect(line).toContain("'--append-system-prompt' 'Work only in this folder.'");
     expect(line).toContain("'--model' 'claude-opus-5-5'");
-    // Told on its standard input, never from a file.
     expect(line).not.toContain("<");
     expect(line).not.toContain("CLAUDE_CONFIG_DIR");
     expect(line).not.toContain("ANTHROPIC_API_KEY");
     expect(PROGRAMS.claude_code.process(spec).command).not.toContain("--model");
+  });
+
+  test.each(flagExamples())("gives Claude Code the cloud computer's flags: $name", (example) => {
+    const { session, resume, brief, model } = example;
+
+    expect(claudeFlags({ ...spec, session, resume, brief, model, skills: null })).toEqual(
+      example.flags,
+    );
+    expect(claudeFlags({ ...spec, session, resume, brief, model }).slice(0, -2)).toEqual(
+      example.flags,
+    );
   });
 
   it("tells Claude Code a message with its images as image blocks, and interrupts its turn", () => {
@@ -311,7 +345,6 @@ describe("the user's own coding agents on this Mac", () => {
     expect(idle([], 1)).toBe(false);
     expect(idle([echo], 1)).toBe(false);
     expect(idle([echo, result], 1)).toBe(true);
-    // A steer it took after the result starts another turn: not idle until that one's result.
     expect(idle([echo, result, echo], 2)).toBe(false);
     expect(idle([echo, result, echo, result], 2)).toBe(true);
   });
@@ -356,7 +389,6 @@ describe("the user's own coding agents on this Mac", () => {
     expect(line).toContain("app-server");
     expect(line).toContain("/opt/homebrew/bin/codex");
     expect(line).not.toContain("CODEX_HOME");
-    // Nothing is told before the command line says how Codex signs in.
     expect(PROGRAMS.codex.opening(resumed, [])).toBeNull();
     expect(PROGRAMS.codex.opening(resumed, [BY_SIGN_IN])).toEqual([
       {
@@ -396,7 +428,6 @@ describe("the user's own coding agents on this Mac", () => {
         ]);
         expect(byKey.written).not.toContain(key);
       }
-      // A key JSON would misread is escaped.
       const odd = ranCodex({ CODEX_API_KEY: 'sk-"odd\\key' });
       expect(odd.told.at(-1)?.["params"]).toEqual({ type: "apiKey", apiKey: 'sk-"odd\\key' });
 
@@ -578,7 +609,6 @@ describe("a job's messages and steps for its Open view, as the cloud computer re
       },
       { role: "assistant", text: "I committed checked.txt on the Work branch.", tools: [] },
       { role: "user", text: "Commit checked.txt.", tools: [] },
-      // A turn that ended on an error says so as the coding agent's, with no words of its own.
       { role: "assistant", text: "", tools: [] },
     ]);
   });

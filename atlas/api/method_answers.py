@@ -18,7 +18,6 @@ if TYPE_CHECKING:
 
 type Handler = Callable[[RpcConnection, Any], Awaitable[BaseModel]]
 
-# What runs once the request being answered has its answer sent; None outside a request.
 _AFTER: ContextVar[list[Callable[[], None]] | None] = ContextVar("after_the_answer", default=None)
 
 

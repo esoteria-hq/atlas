@@ -1,6 +1,5 @@
-// Approval cards in the chat: the whole email inside Atlas's reply, edited in place, its yes and
-// Discard; once decided the card stays in the reply as its settled line, opening to the card with
-// no keys and no status line, however it went.
+// Approval cards in the chat: the email inside Atlas's reply, edited in place, then its settled
+// line.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -47,6 +46,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const INVITE: ApprovalCard = {
@@ -109,7 +110,6 @@ const INMAIL: ApprovalCard = {
 const card = () =>
   screen.getByRole("region", { name: cardOf("Email to priya@acme.com: Contract") });
 
-/** The rep asks, and Atlas's run proposes `proposed` after its DraftExternalMessage step. */
 async function proposed(engine: FakeEngine, proposed: ApprovalCard = EMAIL) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Email Priya{Enter}");
@@ -123,7 +123,7 @@ async function proposed(engine: FakeEngine, proposed: ApprovalCard = EMAIL) {
       "Proposed: waiting for the rep's approval.",
     );
     // A chat's card, as the engine places it (no Not now, and a chat card's keys).
-    run.proposeCard("call-1", { place: "chat", ...proposed, session_id: run.sessionId });
+    run.proposeCard("call-1", { ...proposed, place: "chat", session_id: run.sessionId });
     run.complete("It's waiting for your approval.");
   });
   return { ...opened, run };
@@ -134,11 +134,8 @@ describe("approval cards", () => {
     await proposed(new FakeEngine());
 
     const shown = card();
-    // What it is about heads the card, its subject a field; with one account to send from, the
-    // card doesn't name it.
     expect(within(shown).getByRole("heading", { name: "Send Priya the contract" })).toBeVisible();
     expect(shown).not.toHaveTextContent("rowan@example.com");
-    // Its fields are inputs while it waits (a draft edited in place).
     expect(within(shown).getByRole("combobox", { name: "To" })).toHaveValue("priya@acme.com");
     expect(within(shown).getByRole("combobox", { name: "Cc" })).toHaveValue("raj@acme.com");
     expect(within(shown).getByRole("textbox", { name: "Subject" })).toHaveValue("Contract");
@@ -251,7 +248,6 @@ describe("approval cards", () => {
 
     expect(await within(card()).findByText("Google answered with an error (500).")).toBeVisible();
     expect(within(card()).getByText("Didn't send")).toBeVisible();
-    // It names its app and kind as it did while it waited.
     expect(card()).toHaveTextContent(/^Email/);
     await user.click(within(card()).getByRole("button", { name: "Try again" }));
     await waitFor(() =>
@@ -283,7 +279,6 @@ describe("approval cards", () => {
     );
 
     expect(card()).toHaveTextContent("Atlas can't tell whether it went: check your Sent folder.");
-    // Only the file it carries still opens; nothing decides it again.
     expect(
       within(card())
         .queryAllByRole("button")
@@ -321,7 +316,6 @@ describe("approval cards", () => {
     await proposed(new FakeEngine(), INVITE);
 
     const shown = screen.getByRole("region", { name: cardOf(INVITE.summary) });
-    // The heading says it is a new meeting; the body doesn't say it again.
     expect(shown).not.toHaveTextContent("New meeting");
     expect(shown).toHaveTextContent("Acme pricing");
     expect(shown).toHaveTextContent("Guests priya@acme.com");
@@ -347,7 +341,6 @@ describe("approval cards", () => {
     const { user } = await proposed(engine, INVITE);
     const shown = () => screen.getByRole("region", { name: cardOf(INVITE.summary) });
 
-    // A click on the card's words opens its editor.
     await user.click(within(shown()).getByText("priya@acme.com"));
     const title = within(shown()).getByRole("textbox", { name: "Title" });
     await user.clear(title);
@@ -499,7 +492,6 @@ describe("a send on a website", () => {
     );
     expect(inmail()).not.toHaveTextContent("You're sending it yourself");
     expect(screen.getByRole("complementary", { name: "Screen" })).toBeInTheDocument();
-    // Handing back after sending carries Atlas on.
     await waitFor(() =>
       expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]),
     );

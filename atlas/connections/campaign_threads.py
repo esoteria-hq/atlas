@@ -15,14 +15,12 @@ from atlas.store.rolodex_rules import is_address
 from atlas.text_security import redact
 
 
-class Unchecked(Exception):
-    """The person's earlier campaign threads couldn't be read, so a reply can't be ruled out."""
+class Unchecked(Exception): ...
 
 
 async def replied(database: sqlite3.Connection, using: Using, campaign_id: str, email: str) -> bool:
-    """Read every thread this campaign's mailbox sends opened with `email` and record any reply
-    in them; whether that person has now replied, bounced or opted out. A first touch has no
-    thread to read. Raises Unchecked when a thread can't be read."""
+    """Whether that person has now replied, bounced or opted out. Raises Unchecked when a thread
+    can't be read."""
     for operation_id, connection_id, thread_id in campaign_events.owned_threads(
         database, campaign_id, email
     ):
@@ -52,8 +50,7 @@ async def record_replies(
     *,
     now: float,
 ) -> bool:
-    """Record each message someone other than the rep sent to the campaign's mailbox in this
-    owned thread as a reply; whether any was new."""
+    """Records each message from anyone but the user as a reply; whether any was new."""
     changed = False
     rep = rep_addresses(database) | {reach.account.casefold()}
     for message in thread.messages:

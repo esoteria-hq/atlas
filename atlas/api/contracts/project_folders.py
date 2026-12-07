@@ -1,20 +1,19 @@
 """The user's Project folders over the device line (`coding.projects`, under Commands;
 `desktop/src/main/project-folders/`): the git projects in their home folder on their Mac, each
 with its name, path, current branch and where its `origin` is: the GitHub repository it names, or
-its address elsewhere. The Mac finds them by a bounded walk of the home folder and reads each
-one's git files as text, never running git in it, and never sends the sign-in a remote's address
-can hold."""
+its address elsewhere."""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# The bound: the most project folders one read gives, and the longest name, path, branch and
-# remote's address.
+# The bound: the most project folders one read gives, and the longest name, path, branch, GitHub
+# repository (owner/name) and remote's address elsewhere.
 MOST_PROJECT_FOLDERS = 200
 LONGEST_NAME = 255
 LONGEST_PATH = 1024
 LONGEST_BRANCH = 255
+LONGEST_REPO = 201
 LONGEST_ADDRESS = 1024
 
 # A folder in the home folder macOS keeps Atlas out of until the user lets it in (Files' folders but
@@ -28,13 +27,16 @@ class CodingProjectsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# A remote's address can hold a sign-in, so only the repository it names is sent.
 class GitHubOrigin(BaseModel):
     """`origin` is a GitHub address (https or ssh): the repository it names, as owner/name."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["github"]
-    repo: Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=201)]
+    repo: Annotated[
+        str, Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=LONGEST_REPO)
+    ]
 
 
 class OtherOrigin(BaseModel):

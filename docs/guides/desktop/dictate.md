@@ -25,9 +25,9 @@ the order at start and rebuild through it on device changes. Only configured bac
 an empty order uses System default. Duplicate device names are ambiguous and skipped. Short takes
 abort on microphone loss, retaining recognized words for recovery, and select a backup on the next
 press. Meeting rebuilds can leave gaps and keep capture warnings. Hardware, layouts and Bluetooth
-switching still need a physical platform pass. See `.scratch/voice-device-preferences/spec.md`.
+switching still need a physical platform pass.
 
-Dictate (`.scratch/dictate/spec.md`): `src/main/hotkeys.ts` turns helper key events into gesture
+Dictate: `src/main/hotkeys.ts` turns helper key events into gesture
 actions (`KeyGesture`, one per key), `src/main/listening.ts` runs one listening press (the mic
 from key-down, bounded audio drain before finalization, the voice socket, the caps, Esc) for either key, `src/main/dictate/take.ts` types
 what was heard (tested through fakes of every port it drives), `src/main/capsule.ts` is the

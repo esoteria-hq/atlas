@@ -1,6 +1,5 @@
 """A new engine takes each bundled package's security scan result from the last engine, for the
-exact bytes and scanner that made it: scanning the whole bundled tree took ten seconds of CPU in
-every new process. Each test runs separate processes, as engines restarting would."""
+exact bytes and scanner that made it."""
 
 import json
 import subprocess
@@ -9,8 +8,6 @@ from pathlib import Path
 
 from atlas.skills import catalog, security
 
-# One engine process listing the catalog, with a small bundled tree under its home. "unscanned"
-# makes any scan an error, so the listing can only come from kept results.
 _ENGINE = """
 import json, sys
 from atlas import paths

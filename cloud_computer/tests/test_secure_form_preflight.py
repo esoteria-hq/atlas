@@ -1,7 +1,6 @@
 """The Secure Form's checks on the service: before the card shows, every target is checked on the
 live page (`/browser/fill-private/preflight`), and nothing is typed; a field the form can't reach
-is refused with its reason, as a fill would be. A field the page moved is filled again at its new
-target by a second private fill, which is how a held value is remapped."""
+is refused with its reason, as a fill would be."""
 
 from typing import Any
 

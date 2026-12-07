@@ -1,6 +1,4 @@
-// What a coding job on this Mac is handed besides its prompt: the files a turn is handed land in
-// its repository's uploads/, never through a link and never in a commit, and Atlas's coding
-// skills reach each coding agent from inside the job's folder, never the user's own settings
+// What a coding job on this Mac is handed besides its prompt
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -45,6 +43,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         job_id: JOB,
         prompt: "Here it is again",
         attachments: [{ name: "escape.log", data: base64("Again\n"), image: false }],
+        mode: "queue",
       });
       await until(() => ended.length === 2);
 
@@ -77,6 +76,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
         job_id: JOB,
         prompt: "Here is the log",
         attachments: [{ name: "escape.log", data: base64("TypeError\n"), image: false }],
+        mode: "queue",
       });
       await until(() => ended.length === 2);
 
@@ -88,7 +88,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 );
 
 describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
-  /** The skills as the app carries them, each file's text by its path. */
   const carried = Object.fromEntries(
     files(SKILLS).map((path) => [path, readFileSync(join(SKILLS, path), "utf8")]),
   );
@@ -136,7 +135,11 @@ describe("Atlas's coding skills on this Mac", { timeout: 30_000 }, () => {
       await runner.handlers["coding.start"]({
         ...START,
         agent: "atlas",
-        relay: { base_url: "https://atlas.example.com/model-relay/dana/v1", token: "t" },
+        relay: {
+          base_url: "https://atlas.example.com/model-relay/dana/v1",
+          token: "t",
+          wire: "responses",
+        },
       });
       await until(() => ended.length === 1);
 

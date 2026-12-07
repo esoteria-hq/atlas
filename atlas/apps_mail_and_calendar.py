@@ -1,7 +1,6 @@
 """The scheduling and meeting apps of the apps table (`atlas.apps`), on the Connectors page's Mail
-and calendar shelf after Atlas's own Google and Microsoft, in the order it lists them: each
-reached through the vendor's own MCP server (`.scratch/vendor-mcp-apps/spec.md`; each server's
-live metadata and tools, `.scratch/vendor-mcp-apps/research/`, 2026-10-15)."""
+and calendar shelf after Atlas's own Google and Microsoft, each reached through the vendor's own
+MCP server."""
 
 from atlas.apps_entry import App, McpRoute
 
@@ -11,14 +10,12 @@ MAIL_AND_CALENDAR_APPS: tuple[App, ...] = (
         name="Calendly",
         what="Your booking links and booked meetings",
         shelf="mail_and_calendar",
-        # Calendly's server is at its host's root, which its metadata names with a closing slash;
-        # its scopes are its own to attach, so none is asked.
+        # Calendly's scopes are its own to attach, so none is asked.
         route=McpRoute("https://mcp.calendly.com"),
         connects_by="sign_in",
         reads="your event types, booked meetings and who booked them, and your availability",
         may_change="Booking links, event types and meetings you ask for",
-        # `users-get_current_user`'s answer through the MCP server isn't published: one connection
-        # until a live answer.
+        # `users-get_current_user`'s answer through the MCP server isn't published: one connection.
         who_signed_in=None,
         free=(
             *("event_types-list_event_types", "event_types-get_event_type"),
@@ -33,8 +30,6 @@ MAIL_AND_CALENDAR_APPS: tuple[App, ...] = (
             "routing_forms-get_routing_form_submission",
             *("users-get_current_user", "users-get_user", "organizations-get_organization"),
         ),
-        # Cancelling a meeting with someone, deleting a no-show, the organization's members and
-        # invitations, and the vendor's own skill loaders.
         never=(
             *("meetings-cancel_event", "meetings-delete_invitee_no_show"),
             "organizations-list_organization_memberships",
@@ -66,8 +61,6 @@ MAIL_AND_CALENDAR_APPS: tuple[App, ...] = (
             *("fireflies_get_analytics", "fireflies_list_channels", "fireflies_get_channel"),
             *("fireflies_get_soundbites", "fireflies_get_user", "fireflies_get_user_contacts"),
         ),
-        # Sharing a transcript with anyone by email, a soundbite that may be public, taking
-        # someone's access away, the team's members, and the Enterprise rules' runs.
         never=(
             *("fireflies_share_meeting", "fireflies_create_soundbite"),
             "fireflies_revoke_meeting_access",

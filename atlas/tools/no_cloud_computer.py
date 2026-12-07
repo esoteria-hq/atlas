@@ -21,7 +21,6 @@ _NO_COMPUTER_FOR_COMMANDS = (
     " instead, call ListMachines and pass its machineId; to work with a file, use the tools that"
     " reach it (Read, the Mac's file tools, the connected apps)."
 )
-# Where no Mac app runs Shell's commands, Shell runs none on the user's own computers either.
 _NO_COMPUTER_OFF_A_MAC = (
     "This Atlas has no cloud computer to run commands on, and Shell runs none on the user's own"
     " computers here; to work with a file, use the tools that reach it (Read, the computer's file"
@@ -29,7 +28,6 @@ _NO_COMPUTER_OFF_A_MAC = (
 )
 
 
-# Where a Windows PC's Atlas has Commands on, RunComputerCommand runs commands there, Shell none.
 _NO_COMPUTER_ON_A_PC = (
     "This Atlas has no cloud computer to run commands on, and Shell runs none on the user's PC. To"
     " run a command on the PC instead, use RunComputerCommand; to work with a file, use the tools"

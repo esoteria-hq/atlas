@@ -1,9 +1,5 @@
 """The money check is told which field of its findings holds what it says, so recording them is
-never refused for a field SubmitFinancialFindings doesn't take. Live, it put a note on a piece of
-evidence (`source_note`, saying a search had found nothing; runs 2026-11-14-23-51-44-89437 and
-2026-11-15-18-06-34-49553) and its assumptions inside `amount` (2026-11-15-19-46-15-40107), and
-the engine refused each call: its prompt said "say so in your findings" and "with its amount
-noted" without naming a field, and a piece of evidence said nothing of what it holds."""
+never refused for a field SubmitFinancialFindings doesn't take."""
 
 import re
 from typing import Any

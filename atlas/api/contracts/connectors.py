@@ -1,5 +1,5 @@
 """The Connectors list on the WebSocket (connector.list): every connector this Atlas knows, and the
-rep's connections under each."""
+user's connections under each."""
 
 from typing import Annotated, Literal
 
@@ -27,23 +27,26 @@ type ConnectorShelf = Literal[
     "projects",
     "code",
 ]
-# How the rep connects it: a sign-in in their browser, a key they paste, or either (Stripe:
+# How the user connects it: a sign-in in their browser, a key they paste, or either (Stripe:
 # an admin installs Esoteria's app, anyone pastes a restricted key).
 type ConnectsBy = Literal["sign_in", "key", "sign_in_or_key"]
 # What a setting takes: one of its choices, words, or a number written as words ("1").
 type SettingKind = Literal["choice", "text", "number"]
 # When the drawer asks it: beside the key, once the key is good, or before a sign-in starts (the
-# address of an app at the rep's own address, which `connection.start` takes).
+# address of an app at the user's own address, which `connection.start` takes).
 type SettingAsked = Literal["with_key", "after_key", "before_sign_in"]
 
 
 class KeyHelp(BaseModel):
-    """Where the rep finds a key connector's key."""
+    """Where the user finds a key connector's key."""
 
     model_config = ConfigDict(extra="forbid")
 
-    # In the app's own words: "In Instantly, Settings, then Integrations, then API keys."
-    words: str
+    words: str = Field(
+        description=(
+            'In the app\'s own words: "In Instantly, Settings, then Integrations, then API keys."'
+        )
+    )
     link: str
 
 
@@ -66,17 +69,25 @@ class ConnectorSetting(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    # The question, or the field's label, in the rep's words.
-    label: str
-    # What it is for or where to find it, said under it; null when it needs nothing.
-    help: str | None
+    label: str = Field(description="The question, or the field's label, in the user's words.")
+    help: str | None = Field(
+        description=(
+            "What it is for or where to find it, said under it; null when it needs nothing."
+        )
+    )
     kind: SettingKind
-    # A choice's answers, in the order the drawer shows them; empty for words and numbers.
-    choices: list[SettingChoice]
+    choices: list[SettingChoice] = Field(
+        description=(
+            "A choice's answers, in the order the drawer shows them; empty for words and numbers."
+        )
+    )
     asked: SettingAsked
-    # What the drawer fills in before the rep answers, and what a setting asked with the key
-    # takes when left out; null when none.
-    default: str | None
+    default: str | None = Field(
+        description=(
+            "What the drawer fills in before the user answers, and what a setting asked "
+            "with the key takes when left out; null when none."
+        )
+    )
     secret: bool = False
 
 
@@ -86,30 +97,51 @@ class _ConnectorTile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    # Its tile's one line, what it is for, beside its name: "Only the pages you share".
-    what: str
+    what: str = Field(
+        description=(
+            'Its tile\'s one line, what it is for, beside its name: "Only the pages you share".'
+        )
+    )
     shelf: ConnectorShelf
-    # Where to find the key; null for a sign-in.
-    key_help: KeyHelp | None
-    # What its drawer asks besides the key, or before the sign-in, in order; empty for most
-    # sign-ins.
-    settings: list[ConnectorSetting]
-    # False when this server can't connect it (its client ID or secret isn't in the key file, and
-    # it takes no key): listed, never connectable.
-    offered: bool
-    # What Atlas reads there, as a phrase: "Gmail, Calendar, Drive".
-    reads: str
-    # What Atlas may draft there, each draft waiting for the rep's yes; null when it only reads.
-    may_draft: str | None
-    # Whether the rep can send their admin a link to sign in with instead (connection.invite):
-    # where only an admin may connect it, and this server can sign in to it.
-    admin_invite: bool
-    # The rep's connections to it, in the order they were first made.
-    connections: list[ConnectionView]
-    # Why it is worth connecting, beside `what`, for an app not connected whose signed-in site the
-    # user had in front on their Mac on enough days lately, under its name on the tile: "Open on
-    # 6 days in the past month." Counted by code from Glances; null for any other.
-    why: str | None = None
+    key_help: KeyHelp | None = Field(description="Where to find the key; null for a sign-in.")
+    settings: list[ConnectorSetting] = Field(
+        description=(
+            "What its drawer asks besides the key, or before the sign-in, in order; empty "
+            "for most sign-ins."
+        )
+    )
+    offered: bool = Field(
+        description=(
+            "False when this server can't connect it (its client ID or secret isn't in "
+            "the key file, and it takes no key): listed, never connectable."
+        )
+    )
+    reads: str = Field(description='What Atlas reads there, as a phrase: "Gmail, Calendar, Drive".')
+    may_draft: str | None = Field(
+        description=(
+            "What Atlas may draft there, each draft waiting for the user's yes; null when "
+            "it only reads."
+        )
+    )
+    admin_invite: bool = Field(
+        description=(
+            "Whether the user can send their admin a link to sign in with instead "
+            "(connection.invite): where only an admin may connect it, and this server can "
+            "sign in to it."
+        )
+    )
+    connections: list[ConnectionView] = Field(
+        description="The user's connections to it, in the order they were first made."
+    )
+    why: str | None = Field(
+        default=None,
+        description=(
+            "Why it is worth connecting, beside `what`, for an app not connected whose "
+            "signed-in site the user had in front on their Mac on enough days lately, "
+            'under its name on the tile: "Open on 6 days in the past month." Counted by '
+            "code from Glances; null for any other."
+        ),
+    )
 
 
 class OwnAppView(BaseModel):
@@ -120,21 +152,31 @@ class OwnAppView(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The vendor's page where the app is made.
-    console: str
-    # What to do there, in order, in plain words.
-    steps: list[str]
-    # The address to register as the app's return (redirect) address, exactly as written.
-    return_address: str
-    # The scopes Atlas asks for, to add by name where the vendor asks for them; empty where it
-    # doesn't. `optional_scopes` are those to add as optional (HubSpot's).
-    scopes: list[str]
+    console: str = Field(description="The vendor's page where the app is made.")
+    steps: list[str] = Field(description="What to do there, in order, in plain words.")
+    return_address: str = Field(
+        description=(
+            "The address to register as the app's return (redirect) address, exactly as written."
+        )
+    )
+    scopes: list[str] = Field(
+        description=(
+            "The scopes Atlas asks for, to add by name where the vendor asks for them; "
+            "empty where it doesn't. `optional_scopes` are those to add as optional "
+            "(HubSpot's)."
+        )
+    )
     optional_scopes: list[str]
-    # The saved app's client ID; null until the user saves one.
-    client_id: str | None
-    # Whether this Atlas signs in through Esoteria's desktop app when no own app is saved, so the
-    # drawer offers Connect at once and the own app as an alternative.
-    built_in: bool
+    client_id: str | None = Field(
+        description="The saved app's client ID; null until the user saves one."
+    )
+    built_in: bool = Field(
+        description=(
+            "Whether this Atlas signs in through Esoteria's desktop app when no own app "
+            "is saved, so the drawer offers Connect at once and the own app as an "
+            "alternative."
+        )
+    )
     kind: Literal["client"]
 
 
@@ -151,15 +193,27 @@ class OwnAppTokenView(BaseModel):
 
     console: str
     steps: list[str]
-    # The app's manifest, to paste into the vendor's page as it is (JSON).
-    manifest: str
-    # The token, as the vendor's page names it ("User OAuth Token"), and what it starts with.
-    token_name: str
+    manifest: str = Field(
+        description="The app's manifest, to paste into the vendor's page as it is (JSON)."
+    )
+    token_name: str = Field(
+        description=(
+            'The token, as the vendor\'s page names it ("User OAuth Token"), and what it '
+            "starts with."
+        )
+    )
     token_prefix: str
-    # Whether this Atlas signs in through Esoteria's desktop app, so the drawer offers Connect at
-    # once and the own app, whose token reads faster, as an alternative.
-    built_in: bool
+    built_in: bool = Field(
+        description=(
+            "Whether this Atlas signs in through Esoteria's desktop app, so the drawer "
+            "offers Connect at once and the own app, whose token reads faster, as an "
+            "alternative."
+        )
+    )
     kind: Literal["token"]
+
+
+type OwnAppOffer = Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")]
 
 
 class SignInConnectorView(_ConnectorTile):
@@ -167,11 +221,15 @@ class SignInConnectorView(_ConnectorTile):
 
     id: Provider
     connects_by: Literal["sign_in"]
-    # The user's own app, where this Atlas offers one; null where it signs in through Esoteria's
-    # hosted app or offers none. `offered` turns true once a client is saved, or at once through
-    # Esoteria's desktop app (`built_in`); an app whose token is pasted leaves it false, as each
-    # token is a connection of its own.
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
+    own_app: OwnAppOffer | None = Field(
+        default=None,
+        description=(
+            "The user's own app, where this Atlas offers one; null where it signs in through "
+            "Esoteria's hosted app or offers none. `offered` turns true once a client is saved, "
+            "or at once through Esoteria's desktop app (`built_in`); an app whose token is "
+            "pasted leaves it false, as each token is a connection of its own."
+        ),
+    )
 
 
 class KeyConnectorView(_ConnectorTile):
@@ -194,7 +252,7 @@ class SignInOrKeyConnectorView(_ConnectorTile):
 
     id: SignInOrKeyProvider
     connects_by: Literal["sign_in_or_key"]
-    own_app: Annotated[OwnAppView | OwnAppTokenView, Field(discriminator="kind")] | None = None
+    own_app: OwnAppOffer | None = None
 
 
 # One connector, a tile on the Connectors page: its id is a provider of the kind it connects by.
@@ -211,16 +269,22 @@ class ConnectorListParams(BaseModel):
 class ConnectorListResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Every connector this Atlas knows, offered here or not, in the order the page lists them.
-    connectors: list[ConnectorView]
+    connectors: list[ConnectorView] = Field(
+        description=(
+            "Every connector this Atlas knows, offered here or not, in the order the page "
+            "lists them."
+        )
+    )
 
 
 class OwnAppSaveParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     provider: Provider
-    # As the vendor showed them, pasted; Atlas trims the space around them.
-    client_id: str = Field(max_length=500)
+    client_id: str = Field(
+        max_length=500,
+        description="As the vendor showed them, pasted; Atlas trims the space around them.",
+    )
     client_secret: str = Field(max_length=500, repr=False)
 
 
@@ -242,8 +306,13 @@ class OwnAppConnectParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     provider: Provider
-    # The token the user's own app showed, pasted; Atlas trims the space around it.
-    token: str = Field(max_length=500, repr=False)
+    token: str = Field(
+        max_length=500,
+        repr=False,
+        description=(
+            "The token the user's own app showed, pasted; Atlas trims the space around it."
+        ),
+    )
 
 
 class OwnAppConnectResult(BaseModel):
@@ -268,8 +337,15 @@ class BuiltInAppId(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: BuiltInAppKey
-    # Only what a shell reading the key file takes as written, as the installer keeps it.
-    value: str = Field(min_length=1, max_length=500, pattern=r"^[A-Za-z0-9._~-]+$", repr=False)
+    value: str = Field(
+        min_length=1,
+        max_length=500,
+        pattern=r"^[A-Za-z0-9._~-]+$",
+        repr=False,
+        description=(
+            "Only what a shell reading the key file takes as written, as the installer keeps it."
+        ),
+    )
 
 
 class BuiltInAppsOfferParams(Keyed):
@@ -281,5 +357,8 @@ class BuiltInAppsOfferParams(Keyed):
 class BuiltInAppsOfferResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # The names this Atlas kept: those neither its environment nor its key file held before.
-    kept: list[BuiltInAppKey]
+    kept: list[BuiltInAppKey] = Field(
+        description=(
+            "The names this Atlas kept: those neither its environment nor its key file held before."
+        )
+    )

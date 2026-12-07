@@ -1,5 +1,4 @@
-// An opened piece keeps its main key and its printed invitation in view (VERIFY-R6 F2, S13): the
-// picture is sized to leave room for them, and the foot is brought into view as the piece opens.
+// An opened piece keeps its main key and its printed invitation in view.
 import { waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { brought } from "../../src/renderer/lib/scroll-into-view";

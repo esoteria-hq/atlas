@@ -1,8 +1,5 @@
-"""Auto Review's gate decides from what the run's reviewer answers, read through the reviewer port
-with a scripted reviewer and an in-memory database: an ALLOW lets the call go, naming the user's
-rule it applied; a block goes back to Atlas with its reason; a failed review makes the Auto Review
-card. No reviewer in a run is a review that fails, wherever the gate asks: the call waits on the
-user's card, never runs unchecked."""
+"""Auto Review's gate decides from what the run's reviewer answers: an ALLOW lets the call go, a
+block goes back to Atlas, a failed review makes a card."""
 
 import asyncio
 import json
@@ -14,6 +11,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.memory.store import MemoryStore
 from atlas.store import auto_review_blocks, sessions, tasks
 from atlas.store.approvals import Card, create_card, find_card
@@ -23,7 +21,7 @@ from atlas.store.reviewed_calls import LetGo
 from atlas.tools import auto_review_gate
 from atlas.tools.action_decision import edits, sends
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD, REVIEW_FAILED, DispatchedCall
+from atlas.tools.auto_review_calls import REVIEW_FAILED, DispatchedCall
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_context import AutoReviewer
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow, block, fail, on, paused
@@ -138,7 +136,6 @@ def test_each_call_is_answered_by_the_rule_naming_its_arguments(
     said = json.loads(blocked.output)
     assert said["category"] == "auto_review_blocked"
     assert said["error"].startswith("This starts work the user never asked for.")
-    # A block raises no card: only Atlas's retry asking for approval does.
     assert _blocks(database, context) == [(False, None)]
 
 
@@ -156,7 +153,6 @@ def test_a_block_by_the_users_ask_first_rule_makes_its_card_at_once(
 
     waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
 
-    # The rule says to ask, so no model's choice stands between the block and the user's card.
     assert isinstance(waits, WaitsOnCard)
     card = _auto_review_card(waits.output, database)
     assert (card.payload["tool"], card.payload["arguments"]) == ("UpdateRoutine", ROUTINE)
@@ -216,7 +212,6 @@ def test_with_no_reviewer_a_send_waits_on_its_own_card_as_a_failed_review_leaves
 
     assert isinstance(waits, WaitsOnCard)
     said = json.loads(waits.output)
-    # The draft card itself waits for the user, with the failed review's reason beside it.
     assert said["approval_id"] == card.id
     assert said["message"].startswith(REVIEW_FAILED)
     held = find_card(database, card.id)
@@ -235,7 +230,6 @@ def test_an_app_change_on_auto_review_goes_to_its_review_whether_or_not_a_review
 
 
 def _blocks(database: sqlite3.Connection, context: ToolContext) -> list[tuple[bool, str | None]]:
-    """Each block kept for the context's task: whether its review failed, and the card it holds."""
     assert context.task is not None
     rows = database.execute(
         "SELECT review_failed, card_id FROM auto_review_blocks WHERE task_id = ?",

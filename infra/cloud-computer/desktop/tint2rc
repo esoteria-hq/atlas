@@ -1,5 +1,4 @@
-# The dock along the foot of every task display: launchers only, each running
-# `cloud-computer launch <app>`, which asks the service; nothing here runs an app itself.
+# The dock along the foot of every task display: launchers only.
 # docs/adr/2026-10-12-the-rep-opens-task-apps-from-a-dock-on-the-cloud-computer.md
 
 # Background 1: the dock

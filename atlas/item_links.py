@@ -1,6 +1,5 @@
-"""Where an item opens in the rep's own app, built one way for every card that links to it (an
-approved card's result and an Atlas card's about line): a Gmail message or thread, and a CRM
-record. A leaf the store, connections and approvals share."""
+"""Where an item opens in the user's own app, built one way for every card that links to it: a
+Gmail message or thread, and a CRM record. A leaf the store, connections and approvals share."""
 
 from urllib.parse import quote
 
@@ -25,7 +24,7 @@ _PIPEDRIVE = {
 
 
 def gmail(account: str | None, item_id: str) -> str:
-    """A Gmail message or thread in the rep's mailbox `account`: Gmail's web app opens a thread by
+    """A Gmail message or thread in the user's mailbox `account`: Gmail's web app opens a thread by
     its own id or any of its messages'."""
     signed_in = f"?authuser={quote(account)}" if account else ""
     return f"https://mail.google.com/mail/{signed_in}#all/{quote(item_id, safe='')}"

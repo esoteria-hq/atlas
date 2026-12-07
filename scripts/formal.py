@@ -105,7 +105,6 @@ def _pinned(table: dict[tuple[str, str], Download], what: str) -> Download:
 
 
 def _fetched(download: Download) -> Path:
-    """The file `download` names, from the cache or fetched into it, its hash checked."""
     path = CACHE / download.sha256 / download.url.rsplit("/", 1)[-1]
     if path.exists():
         return path
@@ -126,8 +125,6 @@ def _fetched(download: Download) -> Path:
 
 
 def _unpacked(download: Download, name: str, unpack: Callable[[Path, Path], None]) -> Path:
-    """The folder `download` unpacks to, from the cache or fetched, unpacked and its archive
-    deleted, so the cache keeps one copy."""
     folder = CACHE / download.sha256 / name
     if folder.exists():
         return folder
@@ -354,8 +351,6 @@ def covered_source(root: Path, path: str, name: str) -> str:
 
 
 def _typescript_member(text: str, path: str, name: str) -> str:
-    """`Class.method` in a TypeScript file: from the method's first line to the brace that closes
-    it at the same indent (the formatter's layout)."""
     cls, method = name.split(".")
     lines = text.splitlines()
     starts = [i for i, line in enumerate(lines) if re.match(rf"export class {cls}\b", line)]

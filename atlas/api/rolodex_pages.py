@@ -1,9 +1,6 @@
 """The Rolodex's pages for the app (rolodex.pages, rolodex.page, rolodex.source, rolodex.history,
 rolodex.undo) and the files the user hands in for it, kept for a reading (rolodex.upload_csv,
-rolodex.upload_linkedin, rolodex.linkedin_file). Pages are read from the page store's index and
-files; a read makes the client a follower of rolodex.changed, and the user's undo is answered
-before its followers hear of it. What is written about "the user" (a page's body, a source note,
-History's why) is shown to them as "you" (`addressing.as_you`)."""
+rolodex.upload_linkedin, rolodex.linkedin_file)."""
 
 from __future__ import annotations
 
@@ -104,27 +101,18 @@ _WORK_TABS: dict[str, RolodexTab] = {
     "vendor": "vendors",
     "personal": "personal",
 }
-# How old a LinkedIn file is before a fresh one is worth asking for: about three months.
 _STALE_AFTER = 90 * 86400
-# What the user's undo from History says it was, for the change's trailer.
 _UNDO_WORDS = "Undo, from History"
-# An undo refused for a reason the store says only to the model (`Refused.to_user`), said to the
-# user.
 _UNDO_REFUSED = (
     "Your Rolodex as it is now can't take that change back. Ask Atlas in chat to change the page"
     " instead."
 )
 # Every list, in the order a page's `shown_on` and the counts name them.
 LIST_TABS: tuple[ListTab, ...] = get_args(ListTab.__value__)
-# The relationships that go cold when quiet, after how many days: everyone else is quiet by nature.
 _GOES_COLD = frozenset({"clients", "prospects", "partners", "investors", "advisors"})
 _QUIET_DAYS = 12
-# What is owed has lapsed after this many days with nothing between them (ESO-177): a step left
-# that long is no longer worth pushing, only picking the thread back up.
 _LAPSED_DAYS = 21
-# The list each kind of page but a person's shows on, alone.
 _OWN_LIST: dict[str, ListTab] = {"company": "companies", "deal": "deals", "topic": "topics"}
-# The tabs Sales' board draws its people from.
 _PIPELINE = frozenset({"clients", "prospects"})
 
 
@@ -160,7 +148,6 @@ def page_entry(
         title=_text(top.get("title")),
         company=company + ".md" if company else None,
         company_name=company_name(company, names.get(company + ".md")) if company else None,
-        # The index holds only pages whose top block passed the check, which names these.
         relationship=top.get("relationship"),
         colleague=bool(top.get("colleague")),
         pitch=bool(top.get("pitch")),
@@ -183,8 +170,6 @@ def page_entry(
 
 async def _pages(connection: RpcConnection, params: RolodexPagesParams) -> RolodexPagesResult:
     today = _users_day(connection)
-    # Read off the event loop, then followed: a change while it was read is read again here, so
-    # the client hears of every change after what it is answered.
     listing = await asyncio.to_thread(_listing, today, reach=params.reach > 0)
     connection.followers.follow(connection.outbox)
     if listing.head != pages.head():
@@ -219,10 +204,6 @@ async def _pages(connection: RpcConnection, params: RolodexPagesParams) -> Rolod
 
 @dataclass
 class _Listing:
-    """Every page the app shows, read from the index once for each change of the Rolodex and each
-    of the user's days, with what its lists, rows and Within reach are worked out from: a screen's
-    rows, a Find's and the next screen's are then read without reading every page again."""
-
     head: str | None
     every: list[IndexedPage]
     names: dict[str, str]
@@ -251,7 +232,6 @@ class _Listing:
 
 
 def _listing(today: date, *, reach: bool) -> _Listing:
-    """The Rolodex's listing now, with Within reach when `reach`, read with one index."""
     with pages.one_read():
         listing = _listing_at(str(paths.rolodex_dir()), pages.head(), today)
         if reach:
@@ -261,11 +241,10 @@ def _listing(today: date, *, reach: bool) -> _Listing:
 
 @functools.lru_cache(maxsize=1)
 def _listing_at(folder: str, head: str | None, today: date) -> _Listing:
-    """The listing of the Rolodex in `folder` at its change `head` on the user's day `today`."""
     every = [page for page in pages.listed() if page.kind in SHOWN_KINDS]
     names = {page.path: page.name for page in every}
     entries = _deal_entries(every, every, names)
-    deals = _open_deals_by_person(every) | _open_deals_of(entries)
+    deals = _open_deals(every, [page for page in every if page.kind == "person"])
     return _Listing(
         head=head,
         every=every,
@@ -283,10 +262,6 @@ def _users_day(connection: RpcConnection) -> date:
 
 
 def _shown_on(page: IndexedPage, today: date, deal: OpenDeal | None) -> list[ListTab]:
-    """The lists a page shows on, in `LIST_TABS`' order: a company on Companies, a deal page on
-    Deals, a topic page on Topics; a person on their own tab and, a colleague, their
-    relationship's too; on Everyone but a pitch; and on whom the user owes, who is going cold, and
-    the boards' lists as their top block says."""
     if page.kind in _OWN_LIST:
         return [_OWN_LIST[page.kind]]
     top = page.top
@@ -311,7 +286,6 @@ def _shown_on(page: IndexedPage, today: date, deal: OpenDeal | None) -> list[Lis
 
 
 def _going_cold(top: Mapping[str, Any], tab: RolodexTab | None, today: date) -> bool:
-    """Quiet `_QUIET_DAYS` or more with someone whose relationship goes cold, and not left out."""
     if tab not in _GOES_COLD or top.get("left_out"):
         return False
     quiet = _days_quiet(top, today)
@@ -319,7 +293,6 @@ def _going_cold(top: Mapping[str, Any], tab: RolodexTab | None, today: date) -> 
 
 
 def _days_quiet(top: Mapping[str, Any], today: date) -> int | None:
-    """Days since the page's last touch; None when it names none."""
     try:
         return (today - date.fromisoformat(str(top["last_touch"]))).days
     except (KeyError, ValueError):
@@ -332,9 +305,6 @@ def _in_order(
     on: Mapping[str, list[ListTab]],
     deals: Mapping[str, OpenDeal],
 ) -> list[IndexedPage]:
-    """A list's rows in its order. The Rolodex's tabs: whom the user owes, then who waits on them,
-    then who has gone quiet, then the most recently in touch, then by name. The pipeline: who
-    waits or is owed, then the larger deal, then the newer page; whoever waits: the newer page."""
     listed = sorted((page for page in every if tab in on[page.path]), key=_name_key)
 
     def waits(page: IndexedPage) -> bool:
@@ -359,8 +329,6 @@ def _name_key(page: IndexedPage) -> str:
 
 
 def _named(every: list[IndexedPage], named: list[str]) -> list[IndexedPage]:
-    """The person pages these guests are: a handle of theirs, their name, or the name an address
-    of theirs reads as (`_address_name`), however it is cased."""
     wanted = {guest.strip().casefold() for guest in named if guest.strip()}
 
     def theirs(page: IndexedPage) -> set[str]:
@@ -373,8 +341,6 @@ def _named(every: list[IndexedPage], named: list[str]) -> list[IndexedPage]:
 
 
 def _address_name(address: str) -> str:
-    """The name a calendar gives an address it has no name for: dana.kim@keelmarine.com is Dana
-    Kim (the desktop's `nameOfAddress`)."""
     local = address.split("@", 1)[0]
     return " ".join(word[:1].upper() + word[1:] for word in re.split(r"[._-]+", local) if word)
 
@@ -383,7 +349,6 @@ def first_fill_shown(database: sqlite3.Connection, devices: Devices | None) -> R
     """How far the first fill has read, as the page list shows it."""
     fill = first_fill(database, devices)
     stopped = fill.stopped_by
-    # Its address says which, when the user has another of its app.
     named = stopped is not None and any(
         each.provider == stopped.provider and each.id != stopped.id
         for each in list_connections(database)
@@ -431,14 +396,12 @@ async def _page(connection: RpcConnection, params: RolodexPageParams) -> Rolodex
     if overview is None:
         rolodex_overviews.ask(connection, path)
     entries = _deal_entries([indexed], pages.listed("company"), names)
-    deal = (_open_deals_by_person([indexed]) | _open_deals_of(entries)).get(path)
+    deal = _open_deals([indexed], pages.listed("person")).get(path)
     today = _users_day(connection)
     previews: dict[str, str] = {}
     if overview is not None:
         previews = {heading.casefold(): line for heading, line in overview.sections.items()}
     owes = [_owed(owed, top, today) for owed in _items(top, "owes")]
-    # The overview's next step lapses with the page's quiet, as what is owed does, unless something
-    # owed is still due ahead: it was written when the page's words last changed, not today.
     next_lapsed = _lapsed(top, None, today) and all(owed.lapsed for owed in owes)
     return RolodexPageResult(
         page=RolodexPage(
@@ -475,7 +438,6 @@ def _texts(value: object) -> list[str]:
 
 
 def _people_of(page: IndexedPage) -> list[PagePerson]:
-    """A company's people, or the people a deal or topic page lists; none for a person."""
     if page.kind == "person":
         return []
     if page.kind == "company":
@@ -495,14 +457,12 @@ def _people_of(page: IndexedPage) -> list[PagePerson]:
 
 
 def _companies_of(page: IndexedPage) -> list[str]:
-    """The companies a topic page lists, or a deal page's company."""
     if page.kind == "topic":
         return _paths(page.top.get("companies"))
     return _paths([page.top.get("company")]) if page.kind == "deal" else []
 
 
 def _paths(links: object) -> list[str]:
-    """A top block's links to pages (`people/priya-shah`) as their paths."""
     given = cast("list[object]", links) if isinstance(links, list) else []
     return [f"{link}.md" for link in given if isinstance(link, str)]
 
@@ -510,7 +470,6 @@ def _paths(links: object) -> list[str]:
 def _deal_entries(
     shown: list[IndexedPage], companies: list[IndexedPage], names: Mapping[str, str]
 ) -> dict[str, PageDeal]:
-    """Each deal page among `shown` with its entry in its company page's deals, read there."""
     tops = {page.path: page.top for page in companies if page.kind == "company"}
     found: dict[str, PageDeal] = {}
     for page in shown:
@@ -522,13 +481,17 @@ def _deal_entries(
     return found
 
 
-def _open_deals_of(entries: Mapping[str, PageDeal]) -> dict[str, OpenDeal]:
-    """Each deal page's own deal while it is open and has an amount."""
-    return {
-        path: OpenDeal(amount=deal.amount, currency=deal.currency)
-        for path, deal in entries.items()
-        if deal.stage not in ("won", "lost") and deal.amount and deal.currency
-    }
+def _open_deal(deal: Deal, people: list[IndexedPage]) -> OpenDeal:
+    """`deal` as a row carries it, last in touch by `rolodex_people.last_in_touch`."""
+    touched = rolodex_people.last_in_touch(deal, people)
+    return OpenDeal(
+        name=deal.name,
+        amount=deal.amount or 0,
+        currency=deal.currency or "",
+        stage=deal.stage,
+        close=deal.close.isoformat() if deal.close else None,
+        last_touch=touched[1].isoformat() if touched else None,
+    )
 
 
 def _overview(overview: Overview | None, *, next_lapsed: bool) -> PageOverview | None:
@@ -552,8 +515,6 @@ async def _source(connection: RpcConnection, params: RolodexSourceParams) -> Rol
         note = pages.read(params.path)
     except Refused as refused:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(refused)) from refused
-    # The note's top block says where its item lives, for Atlas to find it again: the user reads
-    # what is below it, said to them.
     shown = as_you(split_page(note.text)[1], on_a_page=True) if note else None
     return RolodexSourceResult(text=shown)
 
@@ -568,9 +529,6 @@ async def _history(connection: RpcConnection, params: RolodexHistoryParams) -> R
 
 
 async def _undo(connection: RpcConnection, params: RolodexUndoParams) -> RolodexUndoResult:
-    """The user's Undo in History: every page of that change's ask put back, the Open items the
-    ask's work added closed with it, and a figure the user gave a deal's card taken off the cards
-    with the deal (`rolodex_undone`)."""
     before = rolodex_people.deals()
     try:
         commit = rolodex_history.undo(
@@ -597,27 +555,39 @@ async def _undo(connection: RpcConnection, params: RolodexUndoParams) -> Rolodex
     return RolodexUndoResult(change=_change(commit))
 
 
-def _open_deals_by_person(shown: list[IndexedPage]) -> dict[str, OpenDeal]:
-    """Each person's largest open deal with an amount: one naming them, else their company's."""
+def _open_deals(rows: list[IndexedPage], people: list[IndexedPage]) -> dict[str, OpenDeal]:
+    """The open deal with an amount each of `rows` carries: a person's largest (one naming them,
+    else their company's), a deal page's own (the entry linking it). Each is last in touch by
+    `rolodex_people.last_in_touch` over `people`, every person page."""
     naming: dict[str, list[Deal]] = defaultdict(list)
     at_company: dict[str, list[Deal]] = defaultdict(list)
+    linked: dict[str, Deal] = {}
     for deal in rolodex_people.deals():
-        if deal.open and deal.amount and deal.currency:
-            for person in deal.people:
-                naming[person].append(deal)
-            at_company[deal.company].append(deal)
-    largest: dict[str, OpenDeal] = {}
-    for page in shown:
-        if page.kind != "person":
+        if not (deal.open and deal.amount and deal.currency):
             continue
+        for person in deal.people:
+            naming[person].append(deal)
+        at_company[deal.company].append(deal)
+        if deal.page:
+            linked[deal.page] = deal
+    # Each deal once, however many rows carry it: its last touch reads every person page.
+    made: dict[str, OpenDeal] = {}
+    found: dict[str, OpenDeal] = {}
+    for page in rows:
         company = page.top.get("company")
-        theirs = naming.get(page.path) or (
-            at_company.get(f"{company}.md") if isinstance(company, str) else None
-        )
+        theirs: list[Deal] | None = None
+        if page.path in linked:
+            theirs = [linked[page.path]]
+        elif page.kind == "person":
+            theirs = naming.get(page.path) or (
+                at_company.get(f"{company}.md") if isinstance(company, str) else None
+            )
         if theirs:
             best = max(theirs, key=lambda d: d.amount or 0)
-            largest[page.path] = OpenDeal(amount=best.amount or 0, currency=best.currency or "")
-    return largest
+            if best.key not in made:
+                made[best.key] = _open_deal(best, people)
+            found[page.path] = made[best.key]
+    return found
 
 
 def _within_reach(every: list[IndexedPage], names: Mapping[str, str]) -> list[ReachEntry]:

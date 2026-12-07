@@ -1,8 +1,5 @@
-"""A stand-in for a Mac carrying its cloud computer's browsing. It attaches at `/tunnel` with the
-key, as the engine's relay does for a Mac, and opens each stream it is asked for as a real socket
-to that host and port, honouring credit both ways as the Mac's traffic line must. `addresses`
-holds the local address of every socket it opened: the address a site sees when a page comes
-over the Mac route, and never one the Cloud route's sockets have."""
+"""A stand-in for a Mac carrying its cloud computer's browsing, attaching at `/tunnel` as the
+engine's relay does. `addresses` holds the local address of every socket it opened."""
 
 import asyncio
 import threading
@@ -39,12 +36,9 @@ KEY_HEADER = {"Authorization": f"Bearer {KEY}"}
 @dataclass
 class _Carried:
     writer: asyncio.StreamWriter
-    # Bytes the cloud computer may still send before this end grants more.
     window: int = INITIAL_CREDIT
-    # Bytes this end may still send before the cloud computer grants more.
     credit: int = INITIAL_CREDIT
     credited: asyncio.Event = field(default_factory=asyncio.Event)
-    # The cloud computer's bytes for the site, in order; None once it has closed its side.
     to_site: asyncio.Queue[bytes | None] = field(
         default_factory=lambda: asyncio.Queue[bytes | None]()
     )
@@ -54,14 +48,10 @@ class FakeMac:
     def __init__(
         self, service: TestClient, *, silent: bool = False, refuse: Reason | None = None
     ) -> None:
-        """A stand-in that opens each stream for real, unless `silent` (it never answers an
-        open) or told to `refuse` every open with that reason."""
         self.addresses: set[str] = set()
         self.opened: list[tuple[str, int]] = []
         self.pongs: list[int] = []
-        # The cloud computer sent past the credit this end granted.
         self.overrun = False
-        # How the cloud computer closed the line, if it did.
         self.closed: WebSocketDisconnect | None = None
         self._service = service
         self._silent = silent
@@ -81,7 +71,6 @@ class FakeMac:
         return self
 
     def drop(self) -> None:
-        """The line goes, as when the Mac sleeps or Atlas quits: every socket it opened closes."""
         self._dropped = True
         self._session.__exit__(None, None, None)
         self._reading.join(5)

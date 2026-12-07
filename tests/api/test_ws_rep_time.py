@@ -1,4 +1,5 @@
-"""The rep's time over /ws: the prompt's start date and the [Now: …] line in the rep's time zone."""
+"""The user's time over /ws: the prompt's start date and the [Now: …] line in the user's time
+zone."""
 
 from datetime import UTC, datetime
 
@@ -18,7 +19,6 @@ def test_the_session_start_date_is_the_rep_date_in_their_timezone(
 
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
-    # First in the chat's session context.
     assert (
         "\nConversation started: Friday, October 09, 2026 "
         "(America/Los_Angeles, PDT, UTC-07:00).\n\n"
@@ -32,7 +32,6 @@ def test_without_a_saved_timezone_the_start_date_is_utc_and_says_so(
 
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")
 
-    # First in the chat's session context.
     assert (
         "\nConversation started: Friday, October 09, 2026 "
         "(UTC; the user's timezone is unknown).\n\n"
@@ -113,7 +112,6 @@ def test_a_calendar_keeping_the_computers_clock_adds_nothing_to_the_now_line(
 ) -> None:
     fake_openai.reply("Hello")
     config.save_rep_timezone("America/New_York")
-    # Another name for the same clock all year.
     config.save_calendar_timezone("America/Detroit")
 
     rpc.submit(rpc.call("session.create")["session_id"], "Hi")

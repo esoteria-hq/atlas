@@ -1,6 +1,5 @@
-// Running Apple's osascript for the apps Atlas drives on a Mac (Notes, Messages): the runner, and a
-// script's failure read back as the app's refusal. -1743 is macOS refusing Atlas control of the
-// app (Automation); anything else is the app's own error, in its words.
+// Running Apple's osascript for the apps Atlas drives on a Mac: -1743 is macOS refusing Atlas
+// control of the app (Automation); anything else is the app's own error.
 import { execFile } from "node:child_process";
 import { DeviceRefused } from "./device/asks";
 
@@ -8,14 +7,13 @@ export type ScriptRun = (
   args: string[],
 ) => Promise<{ code: number; stdout: string; stderr: string }>;
 
-/** Where the rep allows Atlas to control another app. */
+/** Where the user allows Atlas to control another app. */
 export const AUTOMATION_SETTINGS =
   "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
 
 /** An app can take a while over a big library; past this the ask fails rather than hangs. */
 const SCRIPT_MS = 25_000;
 
-/** osascript itself, given its arguments. */
 export const osascript: ScriptRun = (args) =>
   new Promise((resolve) => {
     execFile(
@@ -29,7 +27,7 @@ export const osascript: ScriptRun = (args) =>
     );
   });
 
-/** A failed script's stderr as the refusal of `app` (Notes, Messages), in the rep's words. */
+/** A failed script's stderr as the refusal of `app` (Notes, Messages), in the user's words. */
 export function scriptRefusal(stderr: string, app: string, failed: string): DeviceRefused {
   const number = /\((-?\d+)\)\s*$/.exec(stderr.trim())?.[1];
   if (number === "-1743") {

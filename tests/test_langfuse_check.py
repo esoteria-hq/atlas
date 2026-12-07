@@ -1,19 +1,18 @@
-"""`atlas langfuse check`: a canary run that Atlas's own span builder made goes to the Langfuse this
-profile copies its Traces to, with the keys in its key file, and is read back with its user,
-session, environment, release and token buckets; a score, a test set item and the trace itself
-are written and removed. Each step says whether it passed, and nothing the check made is left
-there."""
+"""`atlas langfuse check`: a canary run goes to the profile's Langfuse, is read back, then
+removed."""
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
-from atlas import paths
+from atlas import langfuse_check, paths
 from atlas.integrations.langfuse import Langfuse
-from atlas.langfuse_check import Step, check, langfuse_check_command
+from atlas.langfuse_check import Step, canary, check, langfuse_check_command
 from atlas.langfuse_config import LangfuseSettings
+from atlas.proactive import trace_spans
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangfuse
 
 type Json = dict[str, Any]
@@ -52,8 +51,6 @@ def test_every_step_passes_against_a_langfuse_that_takes_what_atlas_sends() -> N
 
 
 class _ForgetsReleases(FakeLangfuse):
-    """A Langfuse that files every span without the release it was sent with."""
-
     def observations(self, request: httpx.Request) -> list[Json]:
         return [{**seen, "release": None} for seen in super().observations(request)]
 
@@ -110,3 +107,26 @@ def test_with_no_langfuse_set_up_the_command_says_how_to_set_one_up(
     assert status == 2
     assert "atlas langfuse set" in capsys.readouterr().out
     assert fake.exports == []
+
+
+def test_the_canary_runs_in_a_throwaway_profile_and_puts_the_profile_back_even_when_it_fails(
+    isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    homes: list[Path] = []
+
+    def made(_labels: trace_spans.Labels, *, now: float) -> tuple[str, Json]:
+        homes.append(paths.atlas_home())
+        if len(homes) > 1:
+            raise RuntimeError("the canary failed")
+        return "trace", {}
+
+    monkeypatch.setattr(langfuse_check, "_canary_in_this_profile", made)
+    labels = trace_spans.Labels("test", "abc123")
+
+    assert canary(labels, now=0) == ("trace", {})
+    assert paths.atlas_home() == isolated_home
+    with pytest.raises(RuntimeError, match="the canary failed"):
+        canary(labels, now=0)
+    assert paths.atlas_home() == isolated_home
+    assert len(set(homes)) == 2 and isolated_home not in homes
+    assert not any(home.exists() for home in homes)

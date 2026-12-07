@@ -28,10 +28,6 @@ _PAGE_SIZE = re.compile(r"odata\.maxpagesize=(\d+)")
 
 @dataclass(frozen=True)
 class _Round:
-    """Where a delta link or a delta page's next link stands: the folder, the mailbox's delta era
-    it was handed out in, the filter and fields of the round that started it, the messages already
-    given (by arrival), those this round gives (None: up to the newest), and how many it gave."""
-
     folder: str
     era: int
     since: str | None

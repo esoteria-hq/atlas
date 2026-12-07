@@ -1,10 +1,6 @@
 """A routine's filters checked before it is handed a message: that an
 email passed sender authentication (`mail_authentication`), who an email or Slack message is
-from, by code, then what it is about, by one short side call. A "no" turns the message away from
-that routine, so it reaches the routines left or ambient work. An unsure verdict, a failed check
-or a message that can't be read lets a routine waiting only on what it is about run; one waiting on
-who it is from, or on mail's sender checks, never passes a message whose sender wasn't read. Each
-observation is checked once, its matches kept checked (`event_ownership.filters_checked`)."""
+from, by code, then what it is about, by one short side call."""
 
 import asyncio
 import logging
@@ -29,13 +25,9 @@ logger = logging.getLogger(__name__)
 
 type Verdict = Literal["yes", "no", "unsure"]
 
-# The most the about check may write, its reasoning included.
 _ANSWER_TOKENS = 600
-# The longest one message's check waits: reading it, then each routine's about check.
 _WITHIN = 30.0
-# The most of a message the about check reads: enough to say what it is about.
 _WORDS_CHARS = 4000
-# The most pages of a Slack thread read to find its changed message.
 _SLACK_PAGES = 5
 _FENCES = ("<<<MESSAGE", "MESSAGE>>>")
 
@@ -55,9 +47,6 @@ FORMAT = OutputSchema("routine_about", strict_object(verdict=choice(("yes", "no"
 
 @dataclass(frozen=True)
 class _Said:
-    """A message as its filters read it: the names and addresses its sender goes by, what it says
-    (its subject first, when it has one) and whether it passed sender authentication."""
-
     names: list[str]
     addresses: list[str]
     words: str | None
@@ -103,8 +92,6 @@ async def _check(
                 verdict = await _verdict(using, model, owner.filters, said)
                 (failed if verdict == "no" else passed).add(owner.routine_id)
     except Exception:
-        # A failed topic check keeps sender checks already read; an unread sender never passes
-        # a routine that requires its identity or authentication.
         logger.exception("checking a routine's filters failed; its routine runs")
         for owner in owners:
             if owner.routine_id not in passed | failed:
@@ -172,7 +159,6 @@ async def _about(using: Using, model: SideModel, about: str, said: _Said) -> Ver
 
 
 async def _read(using: Using, observation: observations.Observation) -> _Said | None:
-    """The message the observation is of; None when it is gone or its account can't be read."""
     reach = reach_by_id(using, observation.connection_id)
     if reach is None:
         return None
@@ -226,7 +212,6 @@ async def _mail_words(
 
 
 def _message_text(thread: dict[str, Any], message_id: str) -> str | None:
-    """The changed message's text, or None when that exact message is no longer there."""
     messages = [
         cast(dict[str, Any], each)
         for each in cast(list[object], thread.get("messages") or [])

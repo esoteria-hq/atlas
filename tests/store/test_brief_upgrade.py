@@ -13,7 +13,6 @@ from atlas.store import db, routines
 def test_brief_upgrade_preserves_explicit_routine_timezones(tmp_path: Path) -> None:
     previous = tmp_path / "previous-migrations"
     previous.mkdir()
-    # The profile before briefs: without them, and without what later changes their table.
     briefs = ("keep_brief_editions", "allow_builtin_brief_routines", "write_up_actions")
     for migration in db.MIGRATIONS.glob("*.sql"):
         if migration.name < "202610130000" and not any(name in migration.name for name in briefs):

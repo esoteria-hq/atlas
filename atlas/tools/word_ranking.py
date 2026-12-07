@@ -46,13 +46,10 @@ def _words(text: str) -> set[str]:
 
 
 def _name_words(named: str) -> set[str]:
-    """A name's words, a PascalCase name's included: ListRolodexHistory is list, rolodex and
-    history. Only names split, so a query's or a description's WhatsApp stays one word."""
     return _words(re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", named))
 
 
 def _stem(word: str) -> str:
-    """A word's simple form, so schedule, schedules, scheduled and scheduling match."""
     for _ in range(2):
         for suffix in ("ing", "ies", "es", "ed", "s", "e"):
             if (

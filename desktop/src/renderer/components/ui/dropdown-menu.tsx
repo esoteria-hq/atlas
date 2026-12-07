@@ -1,8 +1,5 @@
-// shadcn/ui's DropdownMenu (new-york-v4, on Radix) in old Atlas's menu look (`.smenu`): a paper
-// panel with a pop shadow, 32px rows, rose for a destructive row, and a tick on the chosen one of a
-// group of choices, and a hairline between a menu's parts. A row may wear a mark, a 16 px glyph
-// before its words, as a chip does. The rail's menus take the sidebar mockup's look instead (`look`
-// on the panel): a brighter panel, 34 px rows in the body's size, the page the window is on lit.
+// shadcn/ui's DropdownMenu (new-york-v4, on Radix) in old Atlas's menu look; the rail's menus take
+// their own.
 import { DropdownMenu as Primitive } from "radix-ui";
 import { createContext, use } from "react";
 import type * as React from "react";
@@ -12,19 +9,16 @@ import { Icon, type IconName } from "@renderer/components/icon";
 const DropdownMenu = Primitive.Root;
 const DropdownMenuTrigger = Primitive.Trigger;
 
-/** A menu's look: old Atlas's everywhere, the sidebar mockup's in the rail. */
 type MenuLook = "plain" | "rail";
 
 const LOOKS: Record<MenuLook, { panel: string; row: string }> = {
   plain: { panel: "bg-paper p-1", row: "h-8 rounded-[6px] text-meta text-ink" },
   rail: {
     panel: "bg-paper-2 p-1.5",
-    // The row of the page the window is on, as the rail lights its row.
     row: "h-[34px] rounded-md text-body text-ink-2 data-[highlighted]:text-ink aria-[current=page]:bg-paper-3 aria-[current=page]:font-medium aria-[current=page]:text-ink",
   },
 };
 
-/** The look of the menu a row is in, set by its panel. */
 const Look = createContext<MenuLook>("plain");
 
 function DropdownMenuContent({
@@ -83,7 +77,6 @@ function DropdownMenuItem({
   );
 }
 
-/** A hairline between a menu's parts, as the rail's account menu sets its account line apart. */
 function DropdownMenuSeparator({
   className,
   ...props
@@ -93,7 +86,6 @@ function DropdownMenuSeparator({
 
 const DropdownMenuRadioGroup = Primitive.RadioGroup;
 
-/** A choice of one among its group's, ticked at its right while it is the one. */
 function DropdownMenuRadioItem({
   className,
   children,

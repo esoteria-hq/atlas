@@ -1,6 +1,5 @@
-"""Reaching built-in connections: every provider the wire names can be connected and reached
-through its own clients and named to the model, unless it is an app switched off.
-A kind of work reaches only the providers that do it."""
+"""Reaching built-in connections: every provider the wire names can be connected and reached through
+its own clients and named to the model, unless it is an app switched off."""
 
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -31,7 +30,6 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
         paths.config_file().read_text().replace("approved-app", "reddit_client_id-value")
     )
     database = connect()
-    # Stripe is in both: one provider, connected by a sign-in or a key.
     wire = tuple(
         p
         for p in dict.fromkeys(get_args(Provider.__value__) + get_args(KeyProvider.__value__))

@@ -1,8 +1,5 @@
-// App lifecycle: one instance, the main window and the tray, onboarding, the device line, and
-// Dictate and Compose started once Electron is ready over one helper, one capsule and one Esc
-// (their keys armed once onboarding finishes), and the Mac's menu bar and Dock. An installed Atlas
-// opens at login, without its window (`open-at-login.ts`). Closing the main window only hides it;
-// Quit Atlas (tray or app menu) quits.
+// App lifecycle: one instance, the main window and the tray, onboarding, the device line, Dictate
+// and Compose. Closing the main window only hides it; Quit Atlas quits.
 import { isDeveloper, serveDeveloper } from "./developer";
 import { type AppMenuPorts, appMenuTemplate, ONLY_ON_A_MAC, startMenuBar } from "./app-menu";
 import { FIXED_GO } from "../preload/bridge";
@@ -15,7 +12,6 @@ import {
   Menu,
   powerMonitor,
   protocol,
-  screen,
   session,
   shell,
   webContents,
@@ -29,7 +25,7 @@ import { answerClipboard } from "./clipboard-text";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { keepMainAlive } from "./main-faults";
 import { reloadOnNetworkRestart } from "./network-restart";
-import { announcer } from "./announcer";
+import { announcer, spokenNotification } from "./announcer";
 import { CapsuleWindow } from "./capsule";
 import { answerCapsuleRecordings, capsuleRecordings } from "./capsule-recordings";
 import { type Compose, startCompose } from "./compose";
@@ -67,10 +63,9 @@ import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
 import { alsoOnKey, runningProcesses } from "./key-neighbours";
-import { Helper, helperPath, startHelper } from "./helper";
+import { Helper, helperPath, startHelper, windowsPoints } from "./helper";
 import { helperUnpacksTo, unpackHelperAt } from "./helper/unpacking";
 import { answerPasskey, passkeyPlace } from "./passkey";
-import type { PixelPoints } from "./helper/commands";
 import type { KeyEvent } from "./helper/protocol";
 import { startAudioSettings } from "./audio-settings";
 import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
@@ -87,7 +82,7 @@ import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
 import type { Teaching } from "./listening";
 import { packageSmoke } from "./package-smoke";
-import { startUpdates } from "./update-runtime";
+import { installedStamp, startUpdates } from "./update-runtime";
 import { writeStoredOnQuit } from "./stored-on-quit";
 import { guardStartup } from "./startup-window";
 import { tellOnWake } from "./wake";
@@ -122,23 +117,22 @@ import {
 import { guardEveryWindow } from "./window-guards";
 
 if (!packageSmoke()) {
-  // Main's console and every window's warnings and errors, kept on this computer from the start,
-  // and any fault nothing in main caught.
   const log = startLogFile();
   keepMainAlive(process, (line) => console.error(line));
   app.on("web-contents-created", (_event, contents) => logWindow(log, contents));
-  // Every window's page, the capsule's too: no window opened, no navigating away, only the mic.
   guardEveryWindow();
-  // A test run's profile (ATLAS_HOME) keeps its own Chromium data and its own one-instance lock.
+  // Electron keys its one-instance lock on userData, so a test profile gets a lock of its own.
   if (process.env["ATLAS_HOME"]) app.setPath("userData", join(atlasHome(), "desktop-data"));
-  // A second launch only brings the first one's window forward (`second-instance`): it starts
-  // nothing of its own.
   if (app.requestSingleInstanceLock()) startAtlas();
   else app.quit();
 }
 
-/** Everything a running Atlas is, from before Electron is ready. */
 function startAtlas(): void {
+  // Windows names Atlas's notifications, groups its windows on the taskbar and names open at
+  // login's value by this id, the one the installer gives its Start-menu shortcut. Unpackaged,
+  // Atlas keeps Electron's, and Windows says "Electron".
+  const appId = process.platform === "win32" ? installedStamp()?.appId : null;
+  if (appId) app.setAppUserModelId(appId);
   keepCrashDumps();
   unpackHelperAt(helperUnpacksTo(process.platform, app.isPackaged, process.resourcesPath));
   // Before ready: a standard scheme, so each sealed page is an origin of its own.
@@ -154,11 +148,8 @@ function startAtlas(): void {
     (line) => console.warn(line),
   );
 
-  // A start that fails (main throws below, the main window's page won't load, never mounts or
-  // keeps dying as it opens) shows the could-not-start window instead of nothing.
   const startup = guardStartup();
   const starting = app.whenReady().then(() => {
-    // A press just before a quit (Later on the update card) reaches the disk.
     writeStoredOnQuit({
       beforeQuit: (listener) => app.on("before-quit", listener),
       willQuit: (listener) => app.on("will-quit", listener),
@@ -171,8 +162,6 @@ function startAtlas(): void {
       server: readConnection,
       onGone: whenAProcessDies,
     });
-    // What needs the user, from the main window: the Dock's badge, the menu bar's menu (its icon
-    // alone, no number beside it), and an everyday card's keys on its notification (ESO-101).
     const needs = createNeeds({
       act: (act) => sendToMainWindow(alertsEdge.part.onNeedsAct, act),
       openCard: (card) => showMainPage({ section: "approvals", card }),
@@ -194,12 +183,10 @@ function startAtlas(): void {
     answerWhereAtlasRuns();
     answerPageCopy();
     answerSignIn(signIn);
-    // Setting Atlas up on this computer: an update never installs over it, and quitting stops it.
     const selfHosting = answerSelfHosting();
     followWindowSocket(signIn);
     const downloads = () => app.getPath("downloads");
     answerFiles(downloads);
-    // A link opened from a click on the capsule puts the browser in front: the front stays there.
     let linkOpened = () => {};
     answerLinks((url) => {
       linkOpened();
@@ -223,10 +210,8 @@ function startAtlas(): void {
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
     answerClipboard(mainWindow, clipboard);
-    // The Helper starts with the keys, just below; an ask for Apps before then finds none.
     const started: { helper?: Helper; glances?: Glances } = {};
-    // Held until quit: a tray nothing references is collected, and its icon vanishes.
-    // Null when it couldn't start (a device.json it can't read): Atlas runs on without it.
+    // Held until quit: Electron collects a tray nothing references, and its icon vanishes.
     const deviceLine = startDeviceLine({
       helper: {
         request: (request) =>
@@ -249,8 +234,6 @@ function startAtlas(): void {
       () => keysBusy() || deviceBusy() || selfHosting.busy(),
     );
     startup.useUpdates(updates);
-    // After the app updated itself, Atlas on this computer is brought to its version, never over
-    // Dictate, Compose, a recording or Device work.
     selfHosting.updateEngine(() => keysBusy() || deviceBusy());
     const keys = startKeys({
       signIn,
@@ -277,10 +260,7 @@ function startAtlas(): void {
     });
     keysBusy = keys.busy;
     linkOpened = () => keys.front?.leaving();
-    // The capsule's window waits for the main window's first frame; a press before then makes it.
     mainWindow.once("ready-to-show", () => setImmediate(keys.openCapsule));
-    // Help, Save a debug report… on a Mac, the tray's item elsewhere. A verify run hands in the
-    // answers to its dialogs first (`serveVerifyMenu`), as it can't press a native one's buttons.
     let scripted: { answers: ScriptedAnswers; came: (outcome: ReportOutcome) => void } | null =
       null;
     const debugReport = () => {
@@ -339,7 +319,6 @@ function startAtlas(): void {
       fromMainWindow,
       needs: needs.menu,
     });
-    // A verify run reaches the menu's items through its bridge: the menu bar is the Mac's alone.
     serveVerifyMenu(
       () =>
         Menu.buildFromTemplate(
@@ -367,18 +346,14 @@ function startAtlas(): void {
     app.on("will-quit", () => {
       selfHosting.stopAll();
       stopCrashReports();
-      // The last second's presses, which the counter's timer would write after the app is gone.
       flushSpeech();
       keys.stop();
       updates.stop();
       void deviceLine.then((line) => line?.stop());
       tray.destroy();
     });
-    // The Dock icon, and a second launch, bring the main window forward.
     app.on("activate", showMainWindow);
     app.on("second-instance", showMainWindow);
-    // Main has started once the device line has, which answers last (after it reads the
-    // computer's name): from here every call the window can make has its answer.
     return deviceLine.then(() =>
       answeredAll(
         [
@@ -395,15 +370,11 @@ function startAtlas(): void {
   });
 }
 
-/** Electron's crash reports (minidumps) of every process, kept in this computer's Atlas logs until
- * crash-reports.ts sends them to the user's own Atlas server; Electron itself uploads nothing. */
 function keepCrashDumps(): void {
   app.setPath("crashDumps", join(atlasHome(), "logs", "crash-dumps"));
   crashReporter.start({ uploadToServer: false });
 }
 
-/** Hears each of Atlas's processes (a window's page, the GPU, a utility) dying other than by
- * exiting cleanly. Returns the stop. */
 function whenAProcessDies(listener: () => void): () => void {
   const child = (_event: unknown, { reason }: Electron.Details) => {
     if (reason !== "clean-exit") listener();
@@ -423,28 +394,19 @@ function described(error: unknown): string {
   return error instanceof Error ? (error.stack ?? error.message) : String(error);
 }
 
-/** Starts the helper, Dictate and Compose now; their keys are asked for and armed only once
- * onboarding finished, so a first launch asks for nothing before onboarding does. Every key event
- * tells `onUse` the user is using this computer; each focus event and click tells `moved` (Glances). */
 interface VoiceRuntime {
   stop(): void;
   busy(): boolean;
-  /** Whether a Dictate or Compose press is under way, which a Glance's read must not hold up. */
   pressing(): boolean;
   meetings: MeetingController;
   state(): Omit<TrayState, "meeting" | "update">;
-  /** Calls `listener` each time the keys or how they work change; returns how to stop. */
   onKeysChange(listener: () => void): () => void;
   dictate(): void;
   compose(): void;
   notice(text: string): void;
   openCapsule(): void;
-  /** The Helper, which Apps drives this computer's apps through too. */
   helper: Helper;
-  /** What gives the front back after a click on the capsule (a Mac only). */
   front: CapsuleFront | null;
-  /** Compose's connection to the engine, which Glances are sent over and read the user's connected
-   * accounts from too. */
   engine: GlanceLine & AccountsLine;
 }
 
@@ -471,6 +433,9 @@ function startKeys({
     announce: announcer(process.platform, {
       helper: (words) => helper.announce(words),
       mainWindow: (words) => sendToMainWindow(mainWindowEdge.part.onAnnounce, words),
+      notification: spokenNotification,
+      mainWindowFocused,
+      screenReader: () => helper.screenReader(),
     }),
   });
   void readSounds().then((on) => capsule.setSounds(on));
@@ -478,14 +443,11 @@ function startKeys({
   answerCapsuleRecordings(capsuleRecordings({ capsule }));
   const escape = new GlobalKey("Escape", globalShortcut);
   const tab = new GlobalKey("Tab", globalShortcut);
-  // The capsule's door (FIX-SPEC-PILL P47): held only while an unsettled sheet with a door shows.
   const door = new GlobalKey("CommandOrControl+J", globalShortcut);
   borrowKeys(escape, tab, door);
   const meetings = startMeetings(capsule, escape.port());
   const pasteKey = pasteKeyFor(process.platform);
-  // One count for both keys: the gesture taught is the same.
   const presses = pressesTaught();
-  // Each key knows the other only at a press, by when both have started.
   const dictate = startDictate({
     helper,
     capsule,
@@ -596,7 +558,6 @@ function startKeys({
       if (controller.state === "listening") compose.gesture.finishFromMenu();
       else compose.gesture.startFromMenu();
     },
-    // A menu click is the user asking (P13): its notice opens inside its own press.
     notice: (text) => {
       capsule.pressOpen();
       capsule.show({ kind: "notice", text });
@@ -644,8 +605,6 @@ function keyEventHandler({
   };
 }
 
-/** The keys the rep chose, applied to both keys and served to every window: read, chosen (null,
- * or why not), pressed anew in Settings while the keys start nothing. */
 function startKeyChoices(
   helper: Helper,
   dictate: Dictate,
@@ -684,7 +643,6 @@ function startKeyChoices(
   return runner;
 }
 
-/** Asleep, locked, or the capsule's renderer gone with the mic, no press goes on. */
 function pauseOnSleep(dictate: Dictate, compose: Compose, capsule: CapsuleWindow): void {
   const pause = () => {
     dictate.controller.cancel();
@@ -695,23 +653,11 @@ function pauseOnSleep(dictate: Dictate, compose: Compose, capsule: CapsuleWindow
   capsule.onRendererGone = pause;
 }
 
-/** Windows' helper speaks physical pixels; a Mac's speaks Electron's points already. */
-function windowsPoints(): PixelPoints | null {
-  if (process.platform !== "win32") return null;
-  return {
-    point: (point) => screen.screenToDipPoint(point),
-    rect: (rect) => screen.screenToDipRect(null, rect),
-  };
-}
-
 /** A key as this computer names it: the rep's chord on a Mac, Windows' own keys there. */
 function keyName(choices: KeyChoices, which: KeyName): string {
   return keyNameFor({ key: keyOf(choices, which), platform: process.platform });
 }
 
-/** Whether the keys work, watched once onboarding arms them (keys.ts `KeyWatch`): served to every
- * window, tried again and the globe key set to Do Nothing from Settings. While fn can't be heard,
- * Dictate is on a backup chord a system shortcut holds. */
 function startKeyWatch(
   helper: Helper,
   dictate: Dictate,
@@ -772,14 +718,9 @@ function finishKeySetup(
       helper,
     );
   });
-  // Atlas never asks for a permission on its own at launch: its prompts landed over Let Atlas
-  // back in, two at once (live 2026-11-06). The user asks from Let Atlas in, Let Atlas back in
-  // or Settings › This Mac.
   void onboarded
     .then(() => {
       const held = keyChoices.hold();
-      // A key another app holds is said in Settings › Keys and the menu bar, never by opening the
-      // capsule unasked (P13).
       for (const taken of held)
         console.info(
           `[keys] ${keyTaken(taken === "compose" ? "Compose" : "Dictate", keyName(keyChoices.choices, taken))}`,
@@ -790,8 +731,6 @@ function finishKeySetup(
   return onboarded;
 }
 
-/** The gesture taught where it happens (P11), for one key: `presses` is the count both keys share
- * (the gesture is the same), kept in desktop-state.json. */
 function teaching(
   presses: ReturnType<typeof pressesTaught>,
   key: () => { how: "Hold" | "Tap"; caps: string[] },

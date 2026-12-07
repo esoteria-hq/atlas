@@ -1,27 +1,15 @@
 """Write each card's outcome in the card outcome examples (tests/api/card_outcome_examples.json)
-as the engine decides it now (`store.card_outcomes`, `api.outcome_views`).
-
-The desktop's fake engine works out a card's outcome itself, and its tests check it gives every
-example's outcome (`desktop/tests/renderer/card-outcome-examples.test.ts`), so the fake can't drift
-from the engine; `tests/scripts/test_card_outcome_examples.py` fails when the file is stale. Each
-example is a card as the wire carries it, cut to the fields its outcome reads, and what the engine
-kept of it besides (`kept`: an email's save to Drafts and its mailbox, why Atlas withdrew it, how
-far a website card the user chose to send themselves got).
-Run `uv run python scripts/card_outcome_examples.py` after changing how an outcome is decided."""
+as the engine decides it now (`store.card_outcomes`, `api.outcome_views`). Run
+`uv run python scripts/card_outcome_examples.py` after changing how an outcome is decided."""
 
 import json
 from pathlib import Path
 from typing import Any
 
+from atlas.api.contracts.approval_actions import SlackDestination, SlackMessage
 from atlas.api.contracts.approval_email import EmailDraft
 from atlas.api.contracts.approval_quotes import SalesQuote
-from atlas.api.contracts.approvals import (
-    ApprovalCard,
-    CardRateLimited,
-    MacAppUse,
-    SlackDestination,
-    SlackMessage,
-)
+from atlas.api.contracts.approvals import ApprovalCard, CardRateLimited, MacAppUse
 from atlas.api.outcome_views import outcome_view
 from atlas.store.approvals import Card
 from atlas.store.card_outcomes import Cancelled, Ending, Expired, SentYourself, card_outcome
@@ -75,7 +63,6 @@ def _ending(ending: dict[str, Any] | None) -> Ending | None:
 
 
 def _view(card: dict[str, Any]) -> ApprovalCard:
-    """The example's card as a view, its parts the outcome doesn't read left out."""
     fields = {key: value for key, value in card.items() if key != "outcome"}
     email = fields.pop("email", None)
     slack = fields.pop("slack", None)

@@ -1,7 +1,4 @@
-"""What the engine's own Device may reach of the computer it runs on, at one ask
-(`engine_files`): the folders Files reads, where each really is and which are switched on, Filter 1
-as a Mac applies it (desktop/src/main/mac-files/filter.ts), how a path is named and shown, and
-where keys and sign-ins are kept, refused however a path gets there, its links followed first."""
+"""What the engine's own Device may reach of the computer it runs on."""
 
 import hashlib
 import os

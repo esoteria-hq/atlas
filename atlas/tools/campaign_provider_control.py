@@ -8,6 +8,5 @@ from atlas.tools.registry import JsonObject, ToolContext
 
 
 async def pause(campaign_id: str, context: ToolContext) -> JsonObject | None:
-    """None when the campaign has no owned provider queue. Pausing only reduces work, so neither
-    the run's own fence nor the tools it was offered keep a routine or subagent from it."""
+    """None when the campaign has no owned provider queue."""
     return await campaign_controls.pause(campaign_id, replace(using(context), before_request=None))

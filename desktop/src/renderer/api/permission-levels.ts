@@ -1,7 +1,5 @@
-// A connected account's actions as its Connectors page lists them (`permission_levels.read`), each
-// with its toggle, its level and, on a row that makes drafts, Drafts off, and each change the user
-// makes there (`permission_levels.set`), which answers the account's actions as the engine now
-// keeps them and replaces what the window holds.
+// A connected account's actions as its Connectors page lists them, and each change the user makes
+// there.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PermissionLevelSetParams, PermissionLevelsView } from "../../contract/generated";
 import { AlreadyDone, type EngineClient } from "../../shared/engine-client";
@@ -26,7 +24,6 @@ export function usePermissionLevelChange() {
   const queries = useQueryClient();
   return async (params: PermissionLevelSetParams) => {
     const view = await engine.once("permission_levels.set", params);
-    // Done before, its answer gone: every page reads again (`onLanded`).
     if (view instanceof AlreadyDone) return;
     queries.setQueryData<PermissionLevelsView>(permissionLevelsKey(params.connection_id), view);
   };

@@ -1,11 +1,4 @@
-"""`CodingAgent`'s reads that ask nothing of a job where it runs, its read-only
-actions: `list` (this chat's jobs, or every job, archived ones only when asked), `find_by_pr` (the
-job whose work went to a pull request, and who started it), `models` (what a coding agent may be
-told to use, only when the user asked for a model), `repositories` (the Repositories the user
-picked, searchable), `places` (where a job can run now: the cloud computer and each of the user's
-Macs with Commands on, awake or not), `projects` (the user's Project folders on their Mac, read
-there with `coding.projects`) and `list_artifacts` (the screenshots and recordings a job saved,
-as last read)."""
+"""`CodingAgent`'s reads that ask nothing of a job where it runs, its read-only actions."""
 
 import json
 
@@ -31,13 +24,9 @@ from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 from atlas.tools.untrusted import FROM_OTHERS
 
-# A list's default and most.
 _LISTED = 20
 _MOST_LISTED = 100
-# The repositories page's size.
 _REPOSITORIES_PAGE = 100
-# How long the Mac has to answer `projects`: its walk of the home folder stops itself at five
-# seconds (desktop/src/main/project-folders/find.ts).
 _PROJECTS_S = 30
 _PROJECTS_NOT_ON_A_MAC = (
     "Project folders are read only on a Mac or a Linux computer, and the user's computer with"
@@ -260,8 +249,6 @@ def list_artifacts(args: JsonObject, context: ToolContext) -> str:
 
 
 def _started(job: Job, context: ToolContext) -> JsonObject:
-    """Who started the job, as a chat of the user's, a routine, or Atlas's own work, and whether
-    this chat launched it."""
     task = tasks.find(context.database, job.task_id)
     if task is None:
         return {}

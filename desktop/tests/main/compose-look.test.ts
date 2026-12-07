@@ -1,6 +1,4 @@
-// The look, named (FIX-SPEC-PILL P17, P18 with REVIEW-1-3 F1's names): what Atlas looked at shows
-// while it works (`Looking at {name}`) and stays on the answer as one row; when it could not look,
-// the row says why in the P18 table's words, with `Allow` only where allowing would make it look.
+// The look, named: what Atlas looked at shows while it works and stays on the answer.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { composeHarness } from "./compose-harness";
@@ -21,7 +19,7 @@ const answer = (compose: Harness) =>
 const lines = (compose: Harness) =>
   compose.capsule.views.flatMap((v) => (v.kind === "working" && v.line ? [v.line] : []));
 
-describe("the look, named (P17)", () => {
+describe("the look, named", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -71,7 +69,7 @@ describe("the look, named (P17)", () => {
   });
 });
 
-describe("when Atlas could not look (P18 as REVIEW-1-3 F1 names it)", () => {
+describe("when Atlas could not look", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

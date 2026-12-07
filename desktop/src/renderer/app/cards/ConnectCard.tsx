@@ -44,16 +44,13 @@ import { useNavigator } from "../../store/nav";
 import { useCardRequest } from "./use-card-request";
 import { useSignInHere } from "./use-sign-in-here";
 
-/** One Connect card in a chat: the row, or the card asking for its app's key. */
 export function ConnectCardInChat({ card }: { card: ConnectCard }) {
   return card.key_help ? <KeyCard card={card} /> : <ConnectCardView card={card} />;
 }
 
-/** "sasha@example.com · Esoteria": an account and its workspace, either alone when one is all. */
 const both = (account: string, workspace: string) =>
   [account, workspace].filter(Boolean).join(" · ");
 
-/** What the row says: its line, and the smaller words under it. */
 function said(card: ConnectCard): [line: string, under: string] {
   const target = both(card.target_account ?? "", card.target_workspace ?? "");
   switch (card.state) {
@@ -77,12 +74,7 @@ function said(card: ConnectCard): [line: string, under: string] {
 function ConnectCardView({ card }: { card: ConnectCard }) {
   const nav = useNavigator();
   const [line, under] = said(card);
-  // A card naming the account the work needs is for another account of an app already there.
   const another = !!(card.target_account || card.target_workspace);
-  // A card asked by a server's address opens that server's setup here, over the chat: its
-  // catalog entry's, or Add custom MCP filled in. A card asking to reconnect a lost custom
-  // connection opens that connection on Connectors, and one for a server already saved opens it
-  // there too, so Connect waits for the custom connections rather than add a second.
   const [setup, setSetup] = useState<McpSetupTarget | null>(null);
   const catalog = useMcpCatalog();
   const custom = useCustomMcp();
@@ -104,7 +96,6 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
         : { kind: "new-custom", server: { url, name: new URL(url).host } },
     );
   };
-  // Its keys can be said over Atlas's window, as on every card (ESO-101).
   useSaid(
     card.state === "waiting"
       ? [
@@ -117,14 +108,8 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
         ]
       : [],
   );
-  // While its sign-in is open in the browser the row says so where its words were, and Reopen
-  // brings the sign-in page back.
   const signingIn = card.state === "waiting" && signIn.waiting;
   const label = signingIn ? `Waiting for ${card.name}` : line;
-  // Asking, it is one row (the user, 2026-11-06): the app's name, then its shelf and what
-  // Atlas reads there ("CRM · deals, contacts and activity"), then Connect; no Not now, since the
-  // user's next message answers it as it does every chat card. A card for another account, or a
-  // sign-in that missed it, says which.
   const asking = card.state === "waiting" && !card.missed_account && !another;
   const name = asking ? card.name : label;
   const words = signingIn
@@ -133,8 +118,6 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
       ? signIn.about
       : under;
   return (
-    // As wide as what it holds, its keys just after its name (the user, 2026-11-06), never wider
-    // than the chat.
     <div className="flex flex-col items-start gap-1.5">
       <section
         aria-label={label}
@@ -153,9 +136,6 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
             {name}
           </h3>
           {words && (
-            // One line however narrow the chat: cut short, its whole words on hover. Waiting on the
-            // sign-in, it breathes a few times and holds (`.working`), never a spinner: Atlas waits on
-            // the user there, it isn't busy.
             <p
               role={signingIn ? "status" : undefined}
               className={cn("m-0 truncate text-meta text-ink-3", signingIn && "working")}
@@ -187,7 +167,6 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
   );
 }
 
-/** What a key card shrinks to once answered: Saved, or put off with Not now. */
 function keySettled(card: ConnectCard): SettledLine | null {
   if (card.state === "connected")
     return {
@@ -202,9 +181,6 @@ function keySettled(card: ConnectCard): SettledLine | null {
   return null;
 }
 
-/** The card for an app that connects with only a key: where to find it, one masked field, and
- * Save (`connect_card.save_key`), which saves it where the Connectors page keeps it; the key goes
- * only to the engine, never to Atlas's model. A refused key says why and the card stays open. */
 function KeyCard({ card }: { card: ConnectCard }) {
   const engine = useEngine();
   const keep = useKeepAskedCard("connect");
@@ -230,7 +206,6 @@ function KeyCard({ card }: { card: ConnectCard }) {
     request(async () => {
       keep((await engine.once("connect_card.not_now", { card_id: card.id }).then(answerOf)).card);
     }, "Atlas couldn't take that.");
-  // A key from another account than the one the work needs: the card says which and asks again.
   const missed = card.missed_account
     ? `That key is for ${both(card.missed_account, card.missed_workspace ?? "")}, not ${target}.`
     : null;

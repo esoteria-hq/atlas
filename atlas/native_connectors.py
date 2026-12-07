@@ -1,15 +1,7 @@
 """Atlas's own connectors, the ones with code of their own (Google, Slack, HubSpot, Stripe and the
-rest), one entry each, in the order the Connectors page lists them within a shelf: the name the
-user knows it by, its tile, how it connects, the key file's names for Esoteria's client and for
-its built-in desktop app, its finance switch and whether an admin link is offered, and how the user
-registers their own app; and the page's shelves in order, which every
-list of connectors follows (`in_page_order`).
-An app of the apps table is its `App` entry instead (`atlas.apps`). Data only
-(.scratch/connector-entries/spec.md, Decision 1): each layer keeps its own behaviour for a native
-connector (its sign-in in `integrations.providers`, its clients in `connections.reach`) and checks
-it against these entries as it loads. The store's provider names read it, so it is a leaf that
-imports nothing of Atlas but the apps table's entry (`pyproject.toml`, import-linter;
-docs/adr/2026-11-05-a-native-connector-is-one-entry-every-layer-reads.md)."""
+rest), one entry each, in the order the Connectors page lists them within a shelf; and the page's
+shelves in order (`in_page_order`). Data only: each layer checks its own behaviour for a connector
+against these entries (docs/adr/2026-11-05-a-native-connector-is-one-entry-every-layer-reads.md)."""
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -68,9 +60,10 @@ class Loopback:
     `host`, `http://<host>:<port>`."""
 
     host: Literal["127.0.0.1", "localhost"]
-    # The one port Esoteria's app is registered at, where the vendor may match it (Linear's 8700,
-    # the installer's); None where the vendor takes any port.
-    port: int | None = None
+    # The ports Esoteria's app is registered at, where the vendor matches the port too (Linear's);
+    # None where the vendor takes any port. A sign-in relayed from another computer goes only at
+    # one of them; on Atlas's own computer it comes back to the engine's port as it is.
+    ports: range | None = None
 
 
 @dataclass(frozen=True)
@@ -117,14 +110,12 @@ class NativeConnector:
     # None for a connector with no tile (Custom MCP, added by its server's address).
     tile: Tile | None
     connects_by: ConnectsBy
-    # The key file's names for the client ID and secret of Esoteria's app with the provider, and
-    # any more of Esoteria's its sign-in needs (Link's publishable key), in the order its app
-    # takes them; None when it takes no client of Esoteria's (a key, Apollo, the finance MCP
-    # servers, where each profile registers itself), so it is always set up.
+    # The key file's names for Esoteria's app with the provider (and any more its sign-in needs), in
+    # the order its app takes them; None when it takes no client of Esoteria's.
     secrets: tuple[str, ...] | None = None
     # A money app: whether it is on before config.yaml's `finance.providers` says
-    # 2026-10-12-finance-apps-through-mcp-where-reps-can-sign-in-themselves.md; allow-word: rep
-    # None for any other connector, which is never switched.
+    # (docs/adr/2026-10-12-finance-apps-through-mcp-where-reps-can-sign-in-themselves.md); None for
+    # others.
     finance_switch: bool | None = None
     # Only an admin may connect it, so the user can send their admin an admin link.
     admin_invite: bool = False
@@ -149,7 +140,6 @@ class NativeConnector:
 
 
 def _yes_no(setting: str, label: str, help: str, *, yes: bool) -> AppSetting:
-    """A Yes or No asked beside the key."""
     return AppSetting(
         id=setting,
         label=label,
@@ -358,7 +348,7 @@ _SALES: tuple[NativeConnector, ...] = (
             line="Enrichment waterfalls and AI research",
             reads="your research function's answers and your credit balance",
             may_draft="Research runs, which spend your credits",
-            # Clay's menu path and page as its docs gave them on 2026-10-10.
+            # Clay's menu path and page as its docs give them.
             key_help=KeyHelp(
                 words=(
                     "In Clay, open Settings, then Account, then API keys. Create a key and paste"
@@ -375,7 +365,6 @@ _SALES: tuple[NativeConnector, ...] = (
                     kind="text",
                     asked="with_key",
                 ),
-                # What a research run's cost card estimates from, until runs show what one spends.
                 AppSetting(
                     id="credits_per_company",
                     label="Credits it costs per company",
@@ -407,7 +396,6 @@ _SALES: tuple[NativeConnector, ...] = (
                 link="https://app.instantly.ai/app/settings/integrations",
             ),
             settings=(
-                # The campaign spec decides from it whether Atlas logs Instantly's emails itself.
                 AppSetting(
                     id="crm_recording",
                     label="Does something already record your Instantly emails in your CRM?",
@@ -444,7 +432,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
                 "Customers and invoices made, finalized, sent or voided; payment links; refunds;"
                 " subscriptions cancelled or moved to another price; each only on your yes"
             ),
-            # Stripe's restricted keys for agents, as its docs gave them (catalogue.md).
+            # Stripe's restricted keys for agents, as its docs give them.
             key_help=KeyHelp(
                 words=(
                     "In Stripe, open Developers, then API keys, and press Create restricted key."
@@ -468,7 +456,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
             shelf="finance",
             line="Buys with your Link wallet, each on your Allow",
             reads="your saved cards and your agent spending limits",
-            # Link's agent payments are for US and Canadian customers only (catalogue.md).
+            # Link's agent payments are for US and Canadian customers only.
             may_draft=(
                 "Purchases Atlas fills on its cloud computer, each only after you tap Allow in"
                 " Link. Link pays only for customers in the US and Canada"
@@ -481,7 +469,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         connects_by="sign_in",
         secrets=("ATLAS_QUICKBOOKS_CLIENT_ID", "ATLAS_QUICKBOOKS_CLIENT_SECRET"),
         finance_switch=False,
-        # Only a company admin can connect an app to QuickBooks Online (catalogue.md, [UNV]).
+        # Only a company admin can connect an app to QuickBooks Online.
         admin_invite=True,
         tile=Tile(
             shelf="finance",
@@ -496,8 +484,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         connects_by="sign_in",
         secrets=("ATLAS_XERO_CLIENT_ID", "ATLAS_XERO_CLIENT_SECRET"),
         own_app=OWN_APPS["xero"],
-        # On since Esoteria's Xero app (2026-10-20; its free plan connects 5 organisations at
-        # most); anyone with access to an organisation connects it, one at a time.
+        # Xero's free plan connects 5 organisations at most; anyone with access to one connects it.
         finance_switch=True,
         tile=Tile(
             shelf="finance",
@@ -631,7 +618,7 @@ _WORK: tuple[NativeConnector, ...] = (
         built_in=BuiltInApp(
             client_id="SLACK_DESKTOP_CLIENT_ID",
             client_secret=None,
-            returns=ReturnThrough("https://atlas.esoteria.ai/slack/return"),
+            returns=ReturnThrough("https://esoteria.ai/api/slack/return"),
         ),
         own_app=OWN_APPS["slack"],
         tile=Tile(
@@ -688,13 +675,14 @@ _WORK: tuple[NativeConnector, ...] = (
         connects_by="sign_in_or_key",
         secrets=("LINEAR_OAUTH_CLIENT_ID", "LINEAR_OAUTH_CLIENT_SECRET"),
         own_app=OWN_APPS["linear"],
-        # Esoteria's "Atlas for Mac" app: a public client with PKCE, registered with exactly
-        # `http://localhost:8700` and `http://127.0.0.1:8700`, the installer's engine port, as
-        # Linear may match the port too. It refreshes by the client ID alone.
+        # Esoteria's "Atlas for Mac" app: a public client with PKCE, registered with
+        # `http://127.0.0.1:8700` and `http://localhost:8700` through `:8705`, the installer's
+        # engine port and the sign-in relay's, as Linear matches the port exactly. It refreshes by
+        # the client ID alone.
         built_in=BuiltInApp(
             client_id="LINEAR_DESKTOP_CLIENT_ID",
             client_secret=None,
-            returns=Loopback("localhost", port=8700),
+            returns=Loopback("localhost", ports=range(8700, 8706)),
         ),
         # A personal API key goes alone, with no `Bearer`, which only OAuth's token takes
         # (linear.app/developers, Authentication).
@@ -768,8 +756,7 @@ SHELVES: tuple[Shelf, ...] = (
 
 def in_page_order[T](connectors: Iterable[T], shelf: Callable[[T], Shelf]) -> list[T]:
     """`connectors` in the Connectors page's order: shelf by shelf, each shelf's as given (Atlas's
-    own first, then the apps table's). Every list of connectors the user sees follows it, the
-    sign-ins Settings and onboarding offer among them (.scratch/small-decisions/spec.md)."""
+    own first, then the apps table's). Every list of connectors the user sees follows it."""
     return sorted(connectors, key=lambda connector: SHELVES.index(shelf(connector)))
 
 

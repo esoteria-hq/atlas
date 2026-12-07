@@ -22,7 +22,6 @@ ASK = "Find Anna's email using my Apollo credits for this saved campaign; exclud
 
 
 def matched(fake_apollo: FakeApollo) -> list[Recorded]:
-    """Apollo's paid email lookups so far."""
     return [
         request
         for request in fake_apollo.requests
@@ -33,8 +32,6 @@ def matched(fake_apollo: FakeApollo) -> list[Recorded]:
 def _enriched(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_apollo: FakeApollo
 ) -> tuple[str, str, str]:
-    """A saved campaign whose email step the user paid for on its card: its id, its list's and
-    the Apollo connection's."""
     connect_apollo(
         rpc, browser, fake_apollo, ApolloUser("rep", "rep@acme.com", name="Rep", team_id="acme")
     )
@@ -87,7 +84,6 @@ def _enriched(
     fake_openai.reply(_step(campaign, listed.list.id, "enrich"))
     fake_openai.reply("Prepared the current selected buyer.")
     rpc.submit(rpc.call("session.create")["session_id"], ASK)
-    # Spending the user's credits waits on its card for their click.
     [card] = rpc.call("approval.list")["cards"]
     assert card["kind"] == "credits.spend"
     assert matched(fake_apollo) == []
@@ -130,7 +126,6 @@ def test_a_step_paid_for_before_its_tool_was_renamed_is_not_paid_for_again(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_apollo: FakeApollo
 ) -> None:
     campaign, list_id, connection = _enriched(rpc, browser, fake_openai, fake_apollo)
-    # The receipt as the release before kept it: under the tool's old name.
     with closing(connect()) as database, database:
         operation, arguments = database.execute(
             "SELECT id, arguments_json FROM campaign_operations WHERE campaign_id = ?",
@@ -143,7 +138,6 @@ def test_a_step_paid_for_before_its_tool_was_renamed_is_not_paid_for_again(
             "UPDATE campaign_operations SET tool = 'prospects_enrich', input_key = ? WHERE id = ?",
             (old_key, operation),
         )
-        # Mid-way through its campaign, which has more to do.
         database.execute("UPDATE campaigns SET status = 'running' WHERE id = ?", (campaign,))
     fake_apollo.requests.clear()
 

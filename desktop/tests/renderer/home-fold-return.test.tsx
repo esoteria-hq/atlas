@@ -1,6 +1,5 @@
-// Rule C.6 behind Home's fold (rule-c Home (4) at 840x560 and 1024x720): a document opened from a
-// row Home folds behind "N more today", then Escape back up its crumb, puts focus back on that row.
-// The fold opens again for it; before, Home came back folded and focus went to another row.
+// A document opened from a row behind Home's fold puts focus back on that row when Escape closes
+// it.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { publishedFile } from "./fake-atlas-work";
@@ -9,12 +8,10 @@ import { openMainWindow } from "./open-main-window";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 import { atMidday } from "./midday";
 
-// Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
 
 const minutesAgo = (minutes: number) => Date.now() / 1000 - minutes * 60;
 
-/** A routine's unread report made `minutes` ago, as the engine titles it. */
 function report(engine: FakeEngine, title: string, minutes: number) {
   const routine = title.toLowerCase().replace(/\W+/g, "-");
   const file = publishedFile(engine, `${routine}-run`, `${title}.md`);
@@ -47,7 +44,6 @@ it("coming back from a document opened behind Home's fold reopens the fold, focu
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   const region = within(await screen.findByRole("region", { name: "Today" }));
   await region.findByRole("button", { name: /^Report 0/ });
-  // The eighth is behind the fold; the fold opens it.
   expect(region.queryByRole("button", { name: /^Report 7/ })).toBeNull();
   await user.click(region.getByRole("button", { name: /^2 more today/ }));
   const row = await region.findByRole("button", { name: /^Report 7/ });
@@ -55,7 +51,6 @@ it("coming back from a document opened behind Home's fold reopens the fold, focu
   act(() => row.focus());
   await user.keyboard("{Enter}");
   await waitFor(() => expect(screen.queryByRole("region", { name: "Today" })).toBeNull());
-  // Escape follows the document's crumb back to Home (Rule B.4).
   await user.keyboard("{Escape}");
   await screen.findByRole("region", { name: "Today" });
   await waitFor(() => expect(keyOf(document.activeElement)).toBe(`wrote:${folded}`));

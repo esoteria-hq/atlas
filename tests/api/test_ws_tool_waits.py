@@ -1,7 +1,4 @@
-"""The rep sees Atlas waiting on a busy provider: while a tool step waits before trying Slack,
-Google or Microsoft again, the session's clients get tool.waiting naming the step, the provider,
-why and about how long, and tool.waiting again with no wait once it is over; live, on catching up
-and on reloading. Stop still ends the wait at once. Waits are recorded, never slept."""
+"""The user sees Atlas waiting on a busy provider."""
 
 import time
 from typing import Any
@@ -24,14 +21,12 @@ from tests.fakes.google_data import Mail
 from tests.fakes.slack_content import SlackChannel, SlackFile, SlackPost
 from tests.waits import HANG_GUARD
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
 type Json = dict[str, Any]
 
-# A busy channel in Esoteria: 40 messages a minute apart, the newest last.
 BUSY = (
     SlackChannel("C0BUSY", "busy", members=("U0ROWAN", "U0SAM")),
     *[
@@ -55,8 +50,6 @@ def esoteria(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
 def start_reading_on(
     fake_openai: FakeOpenAI, rpc: Rpc, *then: str | Hold, bridge: bool = False
 ) -> Json:
-    """Under Slack's throttle, a run that reads #busy and then reads on (call-2), which Slack
-    makes wait; `then` is the reply after it. The session as created, once call-2's step started."""
     for call_id, arguments in [
         ("call-1", {"channel": "busy"}),
         ("call-2", {"channel": "busy", "cursor": "15"}),
@@ -83,7 +76,6 @@ def start_reading_on(
 def run_once(
     fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json, *, bridge: bool = False
 ) -> list[Json]:
-    """A chat run in which the model calls `tool` once (call-1): the run's events."""
     call = (
         ToolCall(
             "CallDynamicTool",
@@ -100,7 +92,6 @@ def run_once(
 
 
 def steps_of(events: list[Json]) -> list[tuple[str, str, Json | None]]:
-    """The tool events among `events`: each one's type, step and wait (None but on tool.waiting)."""
     return [
         (event["type"], event["payload"]["tool_call_id"], event["payload"].get("wait"))
         for event in events
@@ -109,7 +100,6 @@ def steps_of(events: list[Json]) -> list[tuple[str, str, Json | None]]:
 
 
 def waited_once(wait: Json) -> list[tuple[str, str, Json | None]]:
-    """call-1's step, as it goes when it waits once."""
     return [
         ("tool.start", "call-1", None),
         ("tool.waiting", "call-1", wait),

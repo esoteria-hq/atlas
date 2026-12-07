@@ -1,6 +1,5 @@
-"""A Rolodex page's top block, through its parser and the page store: a date the calendar doesn't
-have is one of the top block's problems, named by its field, never an error of the YAML reader's;
-words YAML would read as another type stay as written, or are refused saying how to write them."""
+"""A Rolodex page's top block, through its parser and the page store: a bad date is a problem
+named by its field, and YAML's type guesses never change its words."""
 
 import pytest
 

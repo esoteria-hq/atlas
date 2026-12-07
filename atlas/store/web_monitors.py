@@ -1,7 +1,4 @@
-"""Which of Perplexity's monitors each web watch of a routine drives: one per routine and watch
-(`watch`, the key `api.web_watch` makes of the watch's fields), so a changed watch is a new key
-and gets a new monitor. A routine's Stop or Delete leaves its rows and its monitors paused, as both
-can be undone (Switch on, Undo)."""
+"""Which of Perplexity's monitors each web watch of a routine drives."""
 
 import sqlite3
 from dataclasses import dataclass

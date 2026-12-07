@@ -1,6 +1,4 @@
-// The rail in the sidebar mockup's look (ESO-415): its rows, keys and menus draw the rail's own
-// glyphs at a 1.7 stroke, every menu it opens wears the menus' rail look, Home is a house with its
-// door, the Work menu is named at its top, and the open rail's chats are their names alone.
+// The rail in the sidebar mockup's look.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -23,7 +21,12 @@ describe("the rail's look", () => {
       "home 1.7",
       "yes 1.7",
       "work 1.7",
-      "chev 1.7",
+      "down 1.7",
+      "sales 1.7",
+      "marketing 1.7",
+      "finance 1.7",
+      "ops 1.7",
+      "pen 1.7",
       "cal 1.7",
       "people 1.7",
       "repeat 1.7",
@@ -55,20 +58,16 @@ describe("the rail's look", () => {
     );
   });
 
-  it("draws the Work menu's and the account menu's items in the rail's glyphs and look", async () => {
+  it("draws the work areas and the account menu's items in the rail's glyphs and look", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    await user.click(within(rail()).getByRole("button", { name: /^Work/ }));
-    const work = await screen.findByRole("menu", { name: "Work" });
-    expect(work).toHaveAttribute("data-look", "rail");
-    expect(work).toHaveTextContent(/^Work/);
+    const work = within(rail()).getByRole("group", { name: "Work areas" });
     expect(strokes(work)).toEqual([
-      "pen 1.7",
       "sales 1.7",
       "marketing 1.7",
       "finance 1.7",
       "ops 1.7",
+      "pen 1.7",
     ]);
-    await user.keyboard("{Escape}");
     await user.click(within(rail()).getByRole("button", { name: /account and settings/ }));
     const account = await screen.findByRole("menu", { name: "Account and settings" });
     expect(account).toHaveAttribute("data-look", "rail");

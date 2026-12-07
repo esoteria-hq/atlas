@@ -13,7 +13,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def test_execution_card_survives_routine_removal(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
@@ -143,15 +143,11 @@ def test_execution_answers_are_scoped_to_the_current_question(
 
 
 def wait_for_card(rpc: Rpc, task_id: str, status: str) -> Json:
-    """The card once its work is `status` and no report waits on the Coordinator. The deadline
-    only catches a hang: a run's few steps take seconds on a machine busy with parallel tests."""
-    deadline = time.monotonic() + HANG_GUARD
-    while True:
-        card = rpc.call("execution.get", {"task_id": task_id})["card"]
-        if card["task"]["status"] == status and not deciding():
-            return card
-        assert time.monotonic() < deadline, card
-        time.sleep(0.02)
+    def card_reached_status() -> Json | None:
+        card: Json = rpc.call("execution.get", {"task_id": task_id})["card"]
+        return card if card["task"]["status"] == status and not deciding() else None
+
+    return until(card_reached_status)
 
 
 @pytest.mark.parametrize(
@@ -185,8 +181,6 @@ def test_execution_followup_uses_ordinary_work_scope_and_keeps_outbound_and_prot
         assert time.monotonic() < deadline
         time.sleep(0.02)
     prompt = prompt_sent(fake_openai.requests[-1])
-    # The user's own conversation: the Chat surface and the main instructions' action policy,
-    # with this run's discussion said once; asking about it changes nothing of the routine.
     assert "# Chat" in prompt and "# Running a routine" not in prompt
     assert "Questions about this run don't change the routine." in prompt
     assert "never commit them automatically" not in prompt
@@ -284,10 +278,8 @@ def test_four_mondays_then_a_wait_skips_the_sixth_without_backfill(
                 break
             assert time.monotonic() < deadline
             time.sleep(0.02)
-        # Last week's result, untouched for more than three days, has left Home.
         assert [card["id"] for card in cards] == [cards[0]["id"]]
         weeks.append(cards[0]["id"])
-    # The fifth Monday's run is still going when the sixth comes.
     going = Hold()
     fake_openai.reply(going, "Week five: India reviewed.")
     clock.now = monday + timedelta(weeks=4)
@@ -344,12 +336,7 @@ def test_routine_sends_with_standing_authority_from_the_account_its_instruction_
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
     wait_for_card(rpc, task_id, "waiting")
     assert fake_google.sent("maya@example.com") == []
-    # The draft reaches Approvals once the Coordinator shows it.
-    deadline = time.monotonic() + HANG_GUARD
-    while not rpc.call("approval.list")["cards"]:
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
-    [review] = rpc.call("approval.list")["cards"]
+    [review] = until(lambda: rpc.call("approval.list")["cards"])
     assert review["account"] == "maya@example.com"
     fake_openai.reply("Sent from Maya after review.")
     rpc.call("approval.decide", {"approval_id": review["id"], "decision": "approve"})
@@ -426,7 +413,6 @@ def test_waiting_card_and_question_version_survive_engine_restart(fake_openai: F
                 "trigger": {"kind": "schedule", "cron": "0 9 * * 1", "timezone": "UTC"},
             },
         )["routine"]
-        # No Next check: a due one would start a Wake-up on the item that takes the question.
         make_open_item_check(routine["id"], check_at=None)
         task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
         wait_for_card(rpc, task_id, "waiting")

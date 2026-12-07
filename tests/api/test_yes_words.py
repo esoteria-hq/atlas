@@ -1,5 +1,5 @@
 """Each approval card's yes says what it does, named by the engine on the card (`yes_word`): the
-table in .scratch/card-system/spec.md, decision 20."""
+table in decision 20."""
 
 import importlib
 import pkgutil
@@ -16,7 +16,6 @@ from tests.api.test_plain_headings import PARTS
 
 
 def card(kind: str, **fields: Any) -> ApprovalCard:
-    """A card of `kind` with only `fields` set, as yes_word reads it."""
     return cast(ApprovalCard, SimpleNamespace(kind=kind, **{k: None for k in PARTS} | fields))
 
 
@@ -154,8 +153,6 @@ OWN = frozenset({"dana@acme.com", "dana.ruiz@example.com"})
 def test_a_send_key_never_counts_the_user_among_who_it_reaches(
     shown: ApprovalCard, key: str | None
 ) -> None:
-    # A copy to the user's own address, the account it sends from or another of theirs, reaches
-    # nobody else: "and 1 other" was the user.
     assert yes_key(shown, lambda address: ROLODEX.get(address, address), OWN) == key
 
 
@@ -182,7 +179,7 @@ def test_a_ramp_purchase_key_names_its_amount() -> None:
 
 
 def test_a_link_purchase_has_no_key_of_its_own() -> None:
-    # Link asks the user itself: the card has only Cancel.
+    # Link asks the user itself, so the card has only Cancel.
     bought = card("finance.buy", purchase=ns(provider="link", amount=ns(display="$59.00")))
 
     assert yes_key(bought, lambda address: address) is None

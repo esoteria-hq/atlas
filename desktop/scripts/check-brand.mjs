@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Holds the desktop to the esoteria brand (v5): the brand audit's rules (audit/BRAND-AUDIT.md,
-// audit/FIX-SPEC-VISUAL.md section 4) as checks a run can fail. Two modes.
+// Holds the desktop to the esoteria brand (v5): the brand audit's rules as checks a run can fail.
+// Two modes.
 //
 // Source (default): reads desktop/src and the brand files the app ships.
 //   colour     every hex and rgb() colour in the renderer is a brand value; the files that hold
@@ -22,12 +22,12 @@
 // 840x560 and fails on: a computed font family that is not Plus Jakarta Sans (code views may use mono); a
 // computed text or background colour outside the app's tokens; plum outside a working orb or a
 // working line; a Grow or Save colour on text that is not money; a coloured figure outside
-// `[data-figure-display]` (V-R16); `backdrop-filter` inside `main`; an em dash or emoji in a text
+// `[data-figure-display]`; `backdrop-filter` inside `main`; an em dash or emoji in a text
 // node; the text "Atlas" in the rail's head; a brand image drawn more than 1% off its file's
-// proportions, either way (S-40).
+// proportions, either way.
 //
 // Every rule was shown to see before it was trusted: one planted violation each, failing, then
-// passing once removed (audit/BRAND-LEDGER.md). Usage, from desktop/ or the repo root:
+// passing once removed. Usage, from desktop/ or the repo root:
 //   node scripts/check-brand.mjs [--kit <dir>] [--src <dir>]
 //   node scripts/check-brand.mjs --live http://127.0.0.1:5197/ [more urls] [--walk]
 /* global console, process, document, getComputedStyle, fetch */
@@ -54,7 +54,7 @@ export const BRAND = new Set(
 
 // Files that hold colours outside the palette today, each pinned to its count: a provider's
 // mark keeps its owner's colours; the capsule and answer visuals are their own glass and chart
-// sets; main-window.css holds the app's tokens (V-R20). A new colour anywhere fails.
+// sets; main-window.css holds the app's tokens. A new colour anywhere fails.
 const COLOUR_AS_IS = new Map([
   ["renderer/components/provider-mark.tsx", 8],
   ["renderer/app/main-window.css", 7],
@@ -71,8 +71,8 @@ const COLOUR_AS_IS = new Map([
   ["renderer/app/session/ComposerFiles.tsx", 1],
 ]);
 
-// A Canvas's own theme names success and warning hues the brand retired (green, amber, teal).
-// Listed for Fable in audit/BRAND-LEDGER.md; held as is until ruled.
+// A Canvas's own theme names success and warning hues the brand retired (green, amber, teal), held
+// as is until ruled.
 const RETIRED_AS_IS = new Set(["canvas/kit/theme.tsx"]);
 
 // No string holds an emoji or a typed star (a rating says "Rated 4.6"; Fable 2026-11-13).
@@ -89,8 +89,12 @@ const MEANING = {
     // A brief Atlas is drafting, on the day rail and the meeting's brief tab.
     ["renderer/app/calendar/DayRail.tsx", 1],
     ["renderer/app/meeting/BriefTab.tsx", 1],
-    // A list column Atlas is filling in.
-    ["renderer/app/work/board/ListView.tsx", 1],
+    // A list column Atlas is filling in: its line and its words.
+    ["renderer/app/work/board/ListView.tsx", 2],
+    // The same column's words on its list's tile.
+    ["renderer/app/work/board/FilledListTile.tsx", 1],
+    // A run Atlas is on, on an area's page and its card on the Work page: its pill and its bar.
+    ["renderer/app/work/board/RunningBar.tsx", 4],
     // A piece Atlas is making.
     ["renderer/app/make/MakingTile.tsx", 1],
     // What a step waits on while Atlas works.
@@ -101,7 +105,7 @@ const MEANING = {
     ["renderer/components/ui/paper.css", 1],
     // An update downloading: plum only while it moves; finished or waiting is ink (Fable).
     ["renderer/app/shell/Updates.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's (ESO-424).
+    // The rail's update card's bar while it downloads, as the too-old notice's.
     ["renderer/app/shell/UpdateCard.tsx", 1],
   ]),
   // The warning colour (V-P3, widened by Fable 2026-11-13): only for something Atlas tried that did
@@ -126,7 +130,7 @@ const MEANING = {
     // Sign out of Atlas: the one key that ends this computer's sign-in, red as the developer
     // approved Account's redesign.
     ["renderer/app/settings/AccountTab.tsx", 1],
-    // The rail's update card's bar while it downloads, as the too-old notice's (ESO-424).
+    // The rail's update card's bar while it downloads, as the too-old notice's.
     ["renderer/app/shell/UpdateCard.tsx", 1],
     // A caution directly before a yes that spends money or sends to many (Fable 2026-11-13; the
     // freeze holds): a spend over the credits left, people left out of a campaign, a card's
@@ -134,12 +138,21 @@ const MEANING = {
     ["renderer/app/approvals/CostCard.tsx", 1],
     ["renderer/app/approvals/LaunchCard.tsx", 1],
     ["renderer/components/card-frame.tsx", 1],
-    // A connection that stopped reading (ESO-429, the developer's design): its status words and
+    // A connection that stopped reading (the developer's design): its status words and
     // dot, and the edge of its card on Connectors, built-in and custom alike.
     ["renderer/app/connectors/connector-parts.tsx", 2],
     ["renderer/app/connectors/ConnectedList.tsx", 1],
-    // Disconnect, the key that stops Atlas reading an app (ESO-429, red in the developer's design):
-    // the `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
+    // A deal gone quiet on Sales' Deals: its `Gone quiet` pill, red in the developer's approved
+    // Work design.
+    ["renderer/app/work/board/DealsTable.tsx", 2],
+    // An open item waiting on the user's move on Operations' Still open: its `You` pill, red in
+    // the developer's approved Work design.
+    ["renderer/app/work/board/OpenTable.tsx", 2],
+    // A routine stuck on a run that did not go: its `Stuck` tag on Routines, red in the
+    // developer's approved Routines design.
+    ["renderer/app/routines/RoutineRows.tsx", 2],
+    // Disconnect, the key that stops Atlas reading an app (red in the developer's design): the
+    // `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the
     // failure tone, so it is drawn through card-state.tsx above and counted there.
@@ -318,7 +331,7 @@ function checkRailHead() {
   const start = text.indexOf("function RailHead");
   const next = text.indexOf("\nfunction ", start + 1);
   const head = text.slice(start, next === -1 ? undefined : next);
-  if (!/<Lockup\b/.test(head) || !/<Knot\b/.test(head))
+  if (!/<Lockup\b/.test(head) || !/<AtlasMark\b/.test(head))
     fail(
       "rail",
       "renderer/app/shell/Rail.tsx",
@@ -427,7 +440,7 @@ async function checkLive(urls) {
   }
 }
 
-/** Runs in the page (S-40): every brand image ([data-brand], the mark and the lockup) is drawn in
+/** Runs in the page: every brand image ([data-brand], the mark and the lockup) is drawn in
  * its own file's proportions. Each one's SVG is read for its viewBox; a drawn width-to-height more
  * than 1% off the file's fails, in either direction. */
 async function brandProportions() {

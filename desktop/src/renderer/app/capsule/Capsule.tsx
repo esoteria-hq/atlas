@@ -1,6 +1,4 @@
-// The capsule (old Atlas AssistPill.tsx, ADR-345, ADR-1790): the thin ink capsule for every press,
-// the orb and the wave with no words (a notice keeps its one line, a recording's check-in its
-// question and keys), the sheet above it, the open as a press shows it and the exit as it ends.
+// The capsule: the thin ink bar for every press, the sheet above it, and its open and exit.
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { guardKeys } from "../../components/fresh-press-guard";
 import "./capsule-tokens.css";
@@ -22,20 +20,12 @@ import { noticeWords } from "../../../shared/notice-words";
 import { OUT_OF_REACH } from "../../../shared/reach";
 import { barHeights, useWaveLevel } from "./wave";
 
-/** The window's room around what it shows, for the light over it and the shadow under it (old
- * Atlas ADR-1523; P32): `#root`'s padding in capsule.css. */
-const ROOM_PX = 40 + 38;
-/** The room under the stack, for the capsule's shadow. */
+/** `#root`'s padding in capsule.css: room for the light over the stack and the shadow under it. */
+export const ROOM_PX = 40 + 38;
 const FOOT_ROOM_PX = 38;
 
-/** The orb is what says what Atlas is doing (old Atlas ORB_FOR_PHASE, ORB-SPEC's states): it
- * listens while the mic is open, thinks while the words are read and the window captured, works
- * while the run goes, and is idle once Atlas is done: an answer or questions standing, a notice, a
- * card waiting for the user (ORB-SPEC's `held` is work paused, offline or signed out, never a card
- * waiting). */
 export function orbStateFor(view: Shown): CapsuleOrbState {
   switch (view.kind) {
-    // An offer, not work: the orb rests (P28).
     case "meeting-offer":
       return "idle";
     case "meeting-check-in":
@@ -53,16 +43,13 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
   }
 }
 
-/** What the orb says for `view`, read by a screen reader (it is an image). */
 export function orbSaysFor(view: Shown): string | undefined {
   if (view.kind === "answer" && view.card?.waiting) return "Atlas is waiting for you";
   return undefined;
 }
 
-/** The gesture, beside the wave on the first presses ever (P11). */
 const TEACH = { hold: "Speak, then let go", tap: "Speak, then tap again" } as const;
 
-/** A notice that names the key (P11): how it's pressed, its keycaps, then the rest. */
 function NamedKey({
   how = "Hold",
   caps,
@@ -85,8 +72,6 @@ function NamedKey({
   );
 }
 
-/** What the capsule's one live region says for `view` (P14): each state once, never what Atlas
- * heard (a press's own words are not read back to it). */
 export function spokenFor(view: Shown): string {
   switch (view.kind) {
     case "listening":
@@ -100,7 +85,6 @@ export function spokenFor(view: Shown): string {
     case "answer": {
       const card = view.card;
       if (card?.waiting && card.unreached) return `${card.summary}. ${OUT_OF_REACH}`;
-      // Not this press's card: not lit, and its yes needs a click (P-R197).
       if (card?.waiting && !card.asked) return `${card.summary}. Needs a click.`;
       if (card?.waiting)
         return `${card.summary}. Say ${card.clickOnly || !card.asked ? "Not now" : `${card.yes} or Not now`}.`;
@@ -122,7 +106,6 @@ export function spokenFor(view: Shown): string {
   }
 }
 
-/** A card waits for the user in the sheet: the light is the sheet's then, never the bar's. */
 const cardWaiting = (view: Shown): boolean => view.kind === "answer" && Boolean(view.card?.waiting);
 
 const closingOf = (stage: Stage): string | undefined =>
@@ -135,14 +118,12 @@ const closingOf = (stage: Stage): string | undefined =>
     : undefined;
 
 export function Capsule() {
-  // A key that acts takes only a fresh press in the pill too.
   useEffect(() => guardKeys(window), []);
   const { stage, opening, unfurling, hear } = useStage();
   const { level, hear: hearLevel, rest } = useWaveLevel();
-  // The mic is down from each press's open until it says it is live (old Atlas's late mic).
   const [micLive, setMicLive] = useState(false);
-  // Live objects, made once for the capsule's life: React's compiler caches values only to save
-  // work, and a new microphone mid-take would lose the one recording.
+  // useState, not memo: React may drop a cached value, and a new microphone mid-take loses the
+  // take.
   const [microphone] = useState(
     () => new Microphone({ onLevel: hearLevel, onLive: () => setMicLive(true) }),
   );
@@ -164,7 +145,6 @@ export function Capsule() {
       else microphone.stop(command.kind, command.takeId);
     });
     const offCue = window.atlas.capsule.onCue((kind) => cues.play(kind));
-    // The user's Sounds switch, told at start and on each change (P14).
     const offSounds = window.atlas.capsule.onSounds?.((on) => {
       cues.on = on;
     });
@@ -174,17 +154,13 @@ export function Capsule() {
       offMic();
       offCue();
       offSounds?.();
-      // A take still draining goes with the capsule; its timer would fire on a window gone.
       microphone.stop("drop");
     };
   }, [microphone, cues, hear, rest]);
 
   const listening = up && view.kind === "listening";
-  // One voice for the whole capsule (P14), written once per state, empty while parked.
   const spoken = up ? spokenFor(view) : "";
   const bead = isBead(view);
-  // A verify run's key-to-paint timing: the frame after the key's bead arrived (not the bead
-  // under a sheet).
   const keyBead = view.kind === "listening" && view.bead === true;
   useEffect(() => {
     if (!up || !keyBead) return;
@@ -289,14 +265,6 @@ export function Capsule() {
   );
 }
 
-/** Tells main how tall the window must be for what shows: the stack, and the room around it. The
- * stack is laid out from the window's foot at its content's own height, never held to the
- * window's (a sheet's own cap is what makes its body scroll), so one report is right however tall
- * the window is now. While an answer is being written the report holds the room its sheet may
- * still grow into, up to that cap, so each line it gets lands in a window already tall enough; the
- * room is empty glass. A sheet new to the stack is drawn only once the window holds it, so it
- * comes up at its full size in one step; once drawn it stays drawn as it grows. A change to what
- * the stack holds reports again, as does the window's resize. */
 function useReportedHeight(stage: Stage): RefObject<HTMLDivElement | null> {
   const stack = useRef<HTMLDivElement>(null);
   const [drawn] = useState(() => new WeakSet<Element>());
@@ -311,7 +279,6 @@ function useReportedHeight(stage: Stage): RefObject<HTMLDivElement | null> {
         if (Number.isFinite(cap)) yet += Math.max(0, cap - sheet.offsetHeight);
       }
       const height = tall + yet + ROOM_PX;
-      // The stack's top is inside the window: every sheet in it is whole.
       const held = tall + FOOT_ROOM_PX <= window.innerHeight;
       for (const sheet of element.querySelectorAll<HTMLElement>(".sheet")) {
         if (drawn.has(sheet)) continue;
@@ -320,7 +287,6 @@ function useReportedHeight(stage: Stage): RefObject<HTMLDivElement | null> {
           ? ""
           : "hidden";
       }
-      // What a click outside is measured against: the sheet and the bar, never the glass (P-R206).
       const solid = [...element.querySelectorAll(".sheet, .capsule")].map((box) => {
         const { x, y, width, height: tall } = box.getBoundingClientRect();
         return {
@@ -342,8 +308,7 @@ function useReportedHeight(stage: Stage): RefObject<HTMLDivElement | null> {
       characterData: true,
       attributeFilter: ["data-writing"],
     });
-    // The sheet rises in with a transform, which no ResizeObserver hears: its box is measured
-    // again once the entrance ends, so a click on its first line is not "outside" (VERIFY-PILL-2).
+    // ResizeObserver doesn't hear a transform: measured again once the entrance ends.
     element.addEventListener("animationend", report);
     window.addEventListener("resize", report);
     return () => {
@@ -356,15 +321,7 @@ function useReportedHeight(stage: Stage): RefObject<HTMLDivElement | null> {
   return stack;
 }
 
-/** The window's empty glass is not there (P-R206): main passes the mouse through it to the app
- * behind and forwards only its moves, so the page says when the pointer crosses onto the sheet or
- * the bar (false) and back onto the glass (true), and main takes the mouse only over those. A
- * press on the glass is never the page's to hear. Hit-testing only: nothing lights and nothing is
- * armed by it.
- *
- * A mouse button down on the sheet or the bar, and up again wherever it comes up, is told to main
- * too: macOS makes Atlas the active app at that mouse-up, and main gives the front back to the app
- * the user was in (main/capsule-front.ts). Heard before any key's own handler can stop it. */
+/** macOS activates Atlas at a mouse-up on it, so main hears each press to give the front back. */
 function useGlass(up: boolean): void {
   useEffect(() => {
     if (!up) return;
@@ -393,7 +350,6 @@ function useGlass(up: boolean): void {
       at = { x: event.clientX, y: event.clientY };
       tell(event.target);
     };
-    // What it draws changed under a still pointer: asked again where the pointer is.
     const changed = new MutationObserver(() => {
       if (at) tell(document.elementFromPoint(at.x, at.y));
     });

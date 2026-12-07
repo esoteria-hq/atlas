@@ -1,6 +1,6 @@
-"""The instructions of Atlas's own proactive runs: a Wake-up's section of the chat's prompt
-("## Looking into a change") and a round's ("## Doing rounds"), each built as a real run of its
-kind gets it. The other surfaces' sections are tests/harness/test_prompt.py's."""
+"""The instructions of Atlas's own proactive runs: a Wake-up's section of the chat's prompt ("##
+Looking into a change") and a round's ("## Doing rounds"), each built as a real run of its
+kind gets it."""
 
 from tests.harness.test_prompt import kind, own_tools, prompt, v2_section
 
@@ -88,7 +88,6 @@ def test_a_wake_up_and_a_check_put_an_items_live_cards_first() -> None:
     for surface in (wake, check):
         assert "An item's live cards come first." in surface
         assert "join_card" in surface and "withdraw_card" in surface
-    # A saved routine's run and a brief's have the tools but no Open item of their own.
     assert {"UpdateOpenItems", "PublishResultCard"} <= own_tools(kind("routine", "routineRun"))
     for other in ("routine_run", "brief"):
         assert "An item's live cards come first." not in prompt(other)

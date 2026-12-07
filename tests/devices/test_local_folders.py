@@ -154,7 +154,6 @@ SHARED = json.loads(
 def test_each_name_the_mac_app_shares_is_off_limits_at_any_depth(
     off_limits: local_folders.OffLimits, tmp_path: Path, name: str
 ) -> None:
-    # The Mac app's Files reads the same list (desktop/tests/main/mac-files-secrets.test.ts).
     assert off_limits(str(tmp_path / "home" / name))
     assert off_limits(str(tmp_path / "home" / "Documents" / "project" / name / "inside"))
 

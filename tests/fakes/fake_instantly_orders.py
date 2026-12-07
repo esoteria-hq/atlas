@@ -12,7 +12,7 @@ orders and ordered accounts a workspace lists, and a sending account's names cha
     fake.orders.placed                                         # every order placed, in order
     fake.orders.cancelled                                      # every mailbox cancelled
 
-As Instantly's API v2 answers them (read 2026-10-16 from api.instantly.ai/openapi/api_v2.json):
+As Instantly's API v2 answers them (api.instantly.ai/openapi/api_v2.json):
 `POST /api/v2/dfy-email-account-orders/domains/pre-warmed-up-list` answers the pre-warmed domains
 still for sale (`domains`, `domains_with_type` with each one's `account_type`), every extension
 unless `extensions` narrows them. `POST /api/v2/dfy-email-account-orders` with `order_type`
@@ -79,14 +79,11 @@ class DoneForYou:
     placed: list[tuple[str, list[str]]] = field(default_factory=list[tuple[str, list[str]]])
     _orders: list[Json] = field(default_factory=list[Json])
     _accounts: list[Json] = field(default_factory=list[Json])
-    # Whether what it places is still getting ready, and each sending account it placed.
     _readying: bool = False
     _sending: list[Json] = field(default_factory=list[Json])
     # Every mailbox cancelled, by workspace: its address, in the order cancelled.
     cancelled: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
-    # How many more lists of the orders leave out every order placed.
     _lag: int = 0
-    # The mailboxes a cancel leaves ordered.
     _kept: set[str] = field(default_factory=set[str])
 
     def pre_warmed(self, domain: str, prefixes: list[str], *, account_type: int = 1) -> None:

@@ -23,7 +23,7 @@ class NotificationSettle:
         self._agent, self._database = agent, database
 
     def tick(self, now: float) -> None:
-        if notifications.settle_for() <= 0:
+        if notifications.SETTLE <= 0:
             return
         database = self._database
         with transaction(database):
@@ -84,7 +84,6 @@ class NotificationSettle:
             )
 
     def _finish(self, now: float) -> bool:
-        """Release completed batches; retry a failure once, never leaving notices held forever."""
         database, working = self._database, False
         rows = database.execute(
             "SELECT DISTINCT t.id,t.status,t.wait_reason,t.created_at FROM task_notifications n "

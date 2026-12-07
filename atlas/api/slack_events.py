@@ -32,7 +32,7 @@ def add_routes(
     clock: Callable[[], datetime],
     on_membership: Callable[[str], None] = lambda _connection_id: None,
 ) -> None:
-    """`on_membership(connection id)`: the rep joined or left a conversation, so the routing of
+    """`on_membership(connection id)`: the user joined or left a conversation, so the routing of
     their Slack events is set up again (`instant_sources`)."""
 
     @app.post("/events/slack/{route}", response_model=SlackEventReceipt | SlackChallenge)
@@ -105,8 +105,6 @@ def add_routes(
                 "Wrong workspace, removed connection or uncovered channel.",
             )
         if event.channel not in binding.channel_ids:
-            # A conversation the user is in that the list doesn't hold yet (a first DM): kept
-            # so this event is read. The list itself follows Slack's membership events.
             binding = keep_channel(bound, binding, event.channel)
             if event.channel not in binding.channel_ids:
                 return refused("too many conversations", 403, "Too many conversations.")
@@ -127,7 +125,6 @@ def add_routes(
 
 
 def _event_type(raw: bytes) -> str:
-    """The kind of a Slack event Atlas doesn't follow (`reaction_added`), never what it says."""
     try:
         said: object = json.loads(raw)
     except ValueError:
@@ -142,7 +139,6 @@ def _author(event: SlackMessageEvent) -> str | None:
     return event.user or (event.message.user if event.message else None)
 
 
-# The most of a Slack message's words kept with its change.
 _PREVIEW_CHARS = 2000
 
 
@@ -155,7 +151,6 @@ def _thread(
     root: str,
     now: float,
 ) -> observations.Observation:
-    """The Slack thread a message changed, as Atlas keeps the change."""
     return observations.Observation(
         "slack.thread",
         account.id,
@@ -169,16 +164,11 @@ def _thread(
             "channel_id": event.channel,
             "thread_ts": root,
             "message_ts": event.message_timestamp(),
-            # When it happened, which a startup pass's look may already have covered
-            # (`slack_startup.covered`).
             "event_ts": event.event_ts or event.ts,
             "subtype": event.subtype,
             "deleted_ts": event.deleted_ts,
-            # What it says as Slack sent it, for the Decision model's look before any run
-            # (`ambient_decision`); forgotten with the rest after a day.
             "preview": event.words()[:_PREVIEW_CHARS],
             "complete_history": False,
-            # The user's own message, which wakes no run counted as woken from outside.
             "from_user": _author(event) is not None and _author(event) == binding.user_id,
         },
     )

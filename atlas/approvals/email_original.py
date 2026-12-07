@@ -1,13 +1,5 @@
-"""A reply card's thread, read from the rep's mailbox: each message's sender, date and opening
-words, and any one whole as its sender made it, a page of its own HTML (or of its words, when it
-had none) with the earlier mail it quotes folded away until the rep asks.
-
-The pictures it carries inside itself (its signature's logo, `cid:`) are in the page from the
-start: they come with the email and tell nobody it was read. Its pictures from the web are left
-out until the rep asks, as a mail app does, since loading one can tell the sender it was opened;
-asked, the engine fetches each from a public https address (`PublicOnly`: never one inside the
-server's network) and puts it in the page as data, so the app still loads nothing from the web.
-Its links open in the rep's browser."""
+"""A reply card's thread, read from the user's mailbox: each message's sender, date and opening
+words, and any one whole as its sender made it."""
 
 import base64
 import html
@@ -24,24 +16,18 @@ from atlas.integrations.mail_text import html_to_text
 from atlas.integrations.mail_types import MailMessage, MailThread, sent_by
 from atlas.integrations.public_address import PublicOnly
 
-# A picture's address in the email's HTML: <img src="https://…">.
+# Loading a picture from the web can tell the sender the email was opened.
 _PICTURE = re.compile(r"""(<img\b[^>]*?\bsrc\s*=\s*)(["'])(https?://[^"']+)\2""", re.IGNORECASE)
-# A script in an email: never run, as no mail app runs one.
 _SCRIPT = re.compile(r"<script\b.*?</script\s*>", re.IGNORECASE | re.DOTALL)
-# A picture from inside the email: src="cid:…".
 _INSIDE = re.compile(r"""(\bsrc\s*=\s*)(["']?)cid:([^"'\s>]+)\2""", re.IGNORECASE)
-# A link's opening tag, and a target it already names.
 _LINK = re.compile(r"<a\b[^>]*>", re.IGNORECASE)
 _TARGET = re.compile(r"""\s(?:target|rel)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
-# At most this many pictures, each at most this big, are fetched or put in for one email.
 _MOST_PICTURES = 40
 _MOST_PICTURE_BYTES = 3 * 1024 * 1024
-# How much of a message the thread shows before the rep opens it.
 _PREVIEW_CHARS = 160
 
 
 def picture_transport() -> httpx.AsyncBaseTransport:
-    """How pictures are fetched: public https hosts only. A test stands in its own."""
     return PublicOnly(httpx.AsyncHTTPTransport())
 
 
@@ -50,29 +36,21 @@ class Original:
     message: MailMessage
     page: str
     pictures_left_out: int
-    # Whether earlier mail it quotes was folded away (shown with `quoted`).
     has_quoted: bool
-    # About how many lines of words it shows, for its frame's first height.
     lines: int
 
 
 @dataclass(frozen=True)
 class InThread:
-    """One message of a thread as the thread lists it."""
-
     message_id: str
     sender: str
     date: str
     preview: str
-    # Sent by the rep, from the account the card goes from.
     mine: bool
-    # The user's unsent draft: nobody has received it.
     draft: bool
 
 
 def mine(reach: Reach, message: MailMessage) -> bool:
-    """Whether the rep sent it: its sender's address is the account's own (jordan@acme.com is
-    not dan@acme.com)."""
     return sent_by(message.sender, reach.account)
 
 
@@ -128,7 +106,6 @@ def _lines_of(words: str) -> int:
 
 
 def _opening_outside(body: str) -> str:
-    """`body` with each link opening in a new window, which Atlas hands to the rep's browser."""
     return _LINK.sub(
         lambda m: (
             f'{_TARGET.sub("", m.group(0))[:-1].rstrip("/ ")} target="_blank" rel="noreferrer">'
@@ -138,8 +115,6 @@ def _opening_outside(body: str) -> str:
 
 
 async def _with_inside(reach: Reach, message: MailMessage, body: str) -> str:
-    """`body` with each picture the email carries inside itself put in as data; one that can't
-    be read stays a gap."""
     wanted = {found.group(3).lower() for found in _INSIDE.finditer(body)}
     fetched: dict[str, str] = {}
     for picture in message.inside[:_MOST_PICTURES]:
@@ -178,8 +153,6 @@ def _words_page(text: str) -> str:
 
 
 async def _with_pictures(page: str) -> str:
-    """`page` with each picture it loads from a public https address in it as data; one that
-    can't be fetched stays out."""
     addresses = list(dict.fromkeys(m.group(3) for m in _PICTURE.finditer(page)))[:_MOST_PICTURES]
     fetched: dict[str, str] = {}
     async with httpx.AsyncClient(

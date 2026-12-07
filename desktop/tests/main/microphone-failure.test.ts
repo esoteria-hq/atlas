@@ -19,7 +19,6 @@ it.each(["no_audio", "audio_stalled", "track_ended"])(
     expect(take.capsule.views.at(-1)).toMatchObject({
       text: "Keep these words",
       insertable: false,
-      // The recovery sheet's one line (FIX-SPEC-PILL P8): the words, not the reason.
       line: "Some words may be missing.",
     });
     expect(take.capsule.views.at(-1)).not.toHaveProperty("retry");

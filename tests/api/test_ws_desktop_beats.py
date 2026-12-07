@@ -1,6 +1,4 @@
-"""The desktop's timings over /ws (`desktop.beats`): a Compose press's key, capsule, send, answer
-and typing, and an error the desktop logged with the chat open then, each with when it happened
-and its session, join the Trace of the run they belong to."""
+"""The desktop's timings over /ws (`desktop.beats`)."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -12,7 +10,6 @@ from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.trace_command_cases import atlas
 
-# The tests' clock (tests/api/conftest.py), which a run starts and ends on.
 NOW = datetime(2026, 10, 9, 15, 0, tzinfo=UTC).timestamp()
 
 
@@ -68,7 +65,6 @@ def test_a_window_error_shows_in_full_under_the_run_of_the_chat_it_happened_in(
     fake_openai.reply("Acme renews in March.")
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "When does Acme renew?")
-    # A stack the desktop logged, far past other beats' 300 characters, its last line kept.
     stack = "TypeError: cannot read 'rows'\n" + "    at render (Chat.tsx:12)\n" * 130 + "END"
     assert 3_000 < len(stack) <= 4_000
 

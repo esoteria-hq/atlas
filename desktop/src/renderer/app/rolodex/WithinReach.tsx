@@ -1,8 +1,4 @@
-// Within reach (old Atlas apps/desktop/src/renderer/views/atlas/RolodexScreen.tsx; old Atlas
-// ADR-1154; .scratch/rolodex-wiki/spec.md, The app): people with a page whom the user has never been
-// in touch with, tied on their pages to someone the user has, each a tile naming who could
-// introduce them, both opening their pages, and the intro asked of the introducer only. The
-// list's first read brings the first few; Show all reads the rest.
+// Within reach: people the user has never been in touch with, tied to someone the user has.
 import { useState } from "react";
 import {
   type PageLink,
@@ -25,9 +21,7 @@ export function WithinReach({
   onOpen,
   onIntro,
 }: {
-  /** The first few, as the list's first read brings them. */
   first: readonly ReachEntry[];
-  /** How many there are in all. */
   count: number;
   onOpen: (link: PageLink) => void;
   onIntro: (reach: ReachEntry) => void;

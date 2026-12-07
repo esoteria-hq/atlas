@@ -1,12 +1,7 @@
-"""Wake the Coordinator, a step of each pass (`api.own_work`)
-(docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md): when reports wait and no
-Coordinator run is going, start one fresh run whose first message numbers the oldest waiting
-reports (`coordinator_runs.AT_ONCE`), not until a few minutes after one failed
-(`coordinator_reports.RETRY_AFTER`); once a run ends, show as drafted what it finished without
-deciding, or give back to the next run what a failed or stopped run held. A run paused on the
-user, who never sees it, ends failed. A change in the user's apps never waits here: the Decision
-model's wake starts its Wake-up directly
-(docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md)."""
+"""Wake the Coordinator, a step of each pass: one run for the reports waiting.
+
+See docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md and
+docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md."""
 
 import sqlite3
 import uuid
@@ -34,16 +29,13 @@ from atlas.store.db import transaction
 from atlas.store.question_steps import questions_asked
 from atlas.tools.coordinator import confirm_stuck, write_answer
 
-# A stuck report's one fix, as the Coordinator's first message names it.
 _FIXES = {
     "connect": "reconnect {connector}",
     "take_over": "take over the screen and sign in",
     "try_again": "try again",
     "answer": "answer its question, {question!r}",
 }
-# The most of a run's result one report carries; its card has all of it.
 _RESULT_CHARS = 2000
-# Why a Coordinator run left waiting on the user ended.
 _PAUSED = "The Coordinator paused, and nobody sees its runs to carry one on."
 
 
@@ -55,13 +47,10 @@ class Coordinator:
         database = self._database
         with transaction(database):
             for coordinator_id in coordinator_reports.paused(database):
-                # Left waiting on the user, who never sees it: it ends, and what it held waits.
                 tasks.fail(database, coordinator_id, _PAUSED, now=now)
             for coordinator_id, status in coordinator_reports.ended(database):
                 if status == "completed":
                     for task_id in coordinator_reports.undecided(database, coordinator_id):
-                        # Left undecided: a stuck report is confirmed as drafted, an answer added
-                        # to its routine's instruction, any other shown.
                         if coordinator_reports.answer_of(database, task_id) is not None:
                             write_answer(database, task_id, None, now)
                             continue
@@ -97,9 +86,6 @@ class Coordinator:
             )
 
     def _run_fixed(self, now: float) -> None:
-        """In the caller's transaction: a stuck routine waiting for an app the user reconnected
-        since is fixed, and each routine fixed runs once; one the full queue can't start waits
-        for a later pass."""
         database = self._database
         for routine_id, connector, since in routine_stuck.waiting_on_a_connection(database):
             if connect_cards.connected_since(
@@ -120,7 +106,6 @@ class Coordinator:
 
 
 def _opening(database: sqlite3.Connection, reports: list[coordinator_reports.Report]) -> str:
-    """The Coordinator run's first message: each waiting report, numbered, with its card."""
     parts = [
         f"{len(reports)} report{'s' if len(reports) != 1 else ''} from the user's background work "
         "wait for your decision."
@@ -170,10 +155,6 @@ _EARLIER_HEADING = {
 
 
 def _earlier_cards(database: sqlite3.Connection, card: execution_cards.Card) -> list[str]:
-    """One line per earlier card from the same Open item or routine (`execution_cards.earlier`):
-    its heading, the day it came, and what became of it, by the user's hand or the Coordinator's,
-    so the Coordinator learns the user from what they did and doesn't show again what they
-    dismissed."""
     zone = config.rep_timezone()
     lines: list[str] = []
     for each in execution_cards.earlier(database, card):
@@ -184,7 +165,6 @@ def _earlier_cards(database: sqlite3.Connection, card: execution_cards.Card) -> 
 
 
 def _what_became(database: sqlite3.Connection, card: execution_cards.Card) -> str | None:
-    """What became of an earlier card, the user's own act first; None for one never decided."""
     decided = database.execute(
         "SELECT decision, reason FROM coordinator_reports WHERE task_id=?", (card.task_id,)
     ).fetchone()
@@ -221,6 +201,5 @@ def _what_became(database: sqlite3.Connection, card: execution_cards.Card) -> st
 
 
 def _asked(database: sqlite3.Connection, task_id: str) -> list[str]:
-    """The questions the run's newest question step put to the user."""
     newest = question_steps.newest(database, task_id)
     return [each.question for each in questions_asked(newest[1]) or []] if newest else []

@@ -1,8 +1,5 @@
-// Note six (A-KEYS-9 ruling 2, widened by A-KEYS-10 ruling 1): a walking key (the four arrows,
-// Home, End) pressed on the list itself, or on a key whose target is that list (the keys' own list
-// inside the element the hook is on, as the area stack's gallery has it), lands on the list's stop
-// (End on the last) and the page does not move (the key's default is prevented). Return and `p`
-// still do nothing there.
+// A walking key pressed on a list, or on a key aimed at it, lands on the list's stop and the page
+// stays put.
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ROVING_ROW, useRovingList } from "../../src/renderer/components/use-roving-list";
@@ -18,7 +15,6 @@ const Rows = () =>
     </li>
   ));
 
-/** The hook on the list itself. */
 function OwnList() {
   const rows = useRovingList<HTMLUListElement>();
   return (
@@ -34,7 +30,6 @@ function OwnList() {
   );
 }
 
-/** The hook on an element that holds the keys' own list (the stack's gallery). */
 function InnerList() {
   const rows = useRovingList<HTMLDivElement>();
   return (
@@ -49,8 +44,6 @@ function InnerList() {
 const key = (name: string) => screen.getByRole("button", { name });
 const list = () => screen.getByRole("list", { name: "What Atlas does here" });
 
-/** `walk` pressed on the list with focus on it: whether its default was prevented, and where
- * focus is after. */
 function press(walk: string) {
   act(() => list().focus());
   const prevented = !fireEvent.keyDown(list(), { key: walk });
@@ -68,7 +61,6 @@ it.each([
       expect(press(walk)).toEqual({ prevented: true, at: key("People to sell to") });
     }
     expect(press("End")).toEqual({ prevented: true, at: key("A note to someone you know") });
-    // Once entered, the stop is the key last focused, and the arrows land on it, not the first.
     act(() => key("A first email").focus());
     expect(press("ArrowDown")).toEqual({ prevented: true, at: key("A first email") });
     expect(press("Home")).toEqual({ prevented: true, at: key("People to sell to") });

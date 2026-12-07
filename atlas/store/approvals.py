@@ -1,12 +1,12 @@
 """Approval cards and their status changes: pending, then dismissed, or sending and then sent,
-failed or unknown (a sent Sales quote's outcome later becomes its receipt). Each change is one
-compare-and-swap, so a card is acted on at most once."""
+failed or unknown."""
 
 import json
+import logging
 import sqlite3
 import uuid
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from atlas.card_kinds import CardKind, facts
@@ -14,19 +14,18 @@ from atlas.store import card_cancellations, card_expiries, runs
 from atlas.store.db import transaction
 from atlas.store.lifecycles import APPROVALS, CardStatus
 from atlas.tool_names import current_arguments, current_name
+from atlas.work_areas import WorkArea
+
+logger = logging.getLogger(__name__)
 
 type JsonObject = dict[str, Any]
-# How the rep decided a card: a click, a word through Compose, or their typed "send it" while its
-# draft card showed (`tools.typed_yes`); automatic scoped execution keeps None, never invents a
-# click.
 type DecidedBy = Literal["pressed", "spoken", "typed"]
 type LitBy = Literal["arrival", "opened", "drafted"]
 
 
 def proposed_by(task_id: str, statuses: Sequence[CardStatus] = APPROVALS.group("in_play")) -> str:
-    """SQL that is true while the task whose id is the SQL expression `task_id` proposed a card
-    (bound in `action_reviews`) now in one of `statuses`: the one way every task query asks
-    whether its work still has a card in play."""
+    """SQL true while the task whose id is the SQL expression `task_id` proposed a card now in one
+    of `statuses`."""
     listed = ",".join(f"'{status}'" for status in statuses)
     return (
         "EXISTS (SELECT 1 FROM action_reviews r JOIN approvals a ON a.id=r.card_id "
@@ -39,35 +38,29 @@ class Card:
     id: str
     session_id: str
     tool_call_id: str
-    # None for a browser.send card, which acts on the cloud computer, not in a connection.
     connection_id: str | None
-    # The account's address, or for a browser.send card the site's host.
     account: str
     kind: CardKind
     payload: JsonObject
-    # What Atlas proposed, when the rep edited it before approving.
     proposed_payload: JsonObject | None
     summary: str
     status: CardStatus
     problem: str | None
     result_id: str | None
-    # Where the rep can see what was done, such as the posted Slack message's link.
     result_link: str | None
-    # What its execution did, such as a spend's words and the credits it spent.
     outcome: JsonObject | None
     created_at: float
     decided_at: float | None
-    # None when nobody decided it by hand (Atlas withdrew it, Link's Allow paid it) or it waits.
     decided_by: DecidedBy | None = None
-    # The version before the rep's last change in words, which Undo puts back; None otherwise.
     revised_from: JsonObject | None = None
-    # The line Atlas wrote of what it does and why, as checked (`card_headings`); None when
-    # Atlas gave none.
     heading: str | None = None
     content_revision: int = 1
     state_revision: int = 1
     decided_lit: LitBy | None = None
     proposed_run_id: str | None = None
+    # The work area its own rules gave it when it was made (`work_area_rules.card_made`); None
+    # when they gave none, and its chat's area is its.
+    area: WorkArea | None = None
 
     @property
     def edited(self) -> bool:
@@ -75,12 +68,9 @@ class Card:
 
     @property
     def request_provider(self) -> str | None:
-        """The provider whose API a request card calls; None for any other kind."""
         return facts(self.kind).request_provider
 
     def reworded_fields(self) -> dict[str, str]:
-        """A browser.send card's text fields the rep reworded before approving: label -> their
-        words."""
         before = {
             field["label"]: field["value"]
             for field in (self.proposed_payload or self.payload).get("fields", [])
@@ -92,7 +82,6 @@ class Card:
         }
 
     def edited_fields(self) -> list[str]:
-        """What the rep changed before approving, such as ["body", "subject"]."""
         if self.proposed_payload is None:
             return []
         before = self.proposed_payload
@@ -103,14 +92,13 @@ class Card:
         )
 
 
-# Payload fields Atlas works out from the rep's edits, never edited themselves.
 _WORKED_OUT = frozenset({"changed", "estimated_credits"})
 
 _COLUMNS = (
     "id, session_id, tool_call_id, connection_id, account, kind, payload, proposed_payload,"
     " summary, status, problem, result_id, result_link, outcome, created_at, decided_at,"
     " decided_by, revised_from, heading, content_revision, state_revision,"
-    " decided_lit, proposed_run_id"
+    " decided_lit, proposed_run_id, area"
 )
 
 
@@ -131,9 +119,13 @@ def create_card(
     """A pending card; `picture` (a JPEG, base64) is a browser.send card's, read apart from it
     with `card_picture`. `card_id` is its id when the caller needed one before making it (a
     purchase's spend request is keyed by it); a new one otherwise."""
+    # Here, not at the top: the rules read the Rolodex and card recipients, which import this.
+    from atlas.store import work_area_rules
+
     card_id = card_id or uuid.uuid4().hex
     running = runs.current.get()
     run_id = running.id if running and running.session_id == session_id else None
+    # One write: no reader sees the card before its area is decided.
     with transaction(database):
         database.execute(
             "INSERT INTO approvals (id, session_id, tool_call_id, connection_id, account, kind,"
@@ -152,17 +144,22 @@ def create_card(
             ),
         )
         if run_id is not None:
-            # The run that drafted it, which a Compose press's spoken yes must be (`lit` drafted).
             database.execute(
                 "UPDATE approvals SET proposed_run_id = ? WHERE id = ?", (run_id, card_id)
             )
-    card = find_card(database, card_id)
-    assert card is not None
-    return card
+        card = find_card(database, card_id)
+        assert card is not None
+        try:
+            with transaction(database):
+                area = work_area_rules.card_made(database, card)
+        except Exception:
+            logger.exception("Card %s is made with no work area: its rules failed", card_id)
+            area = None
+    return replace(card, area=area)
 
 
 def set_heading(database: sqlite3.Connection, card_id: str, heading: str) -> None:
-    """Give the card its heading, once: one it has already is kept."""
+    """Once: a heading the card already has is kept."""
     with transaction(database):
         database.execute(
             "UPDATE approvals SET heading = ? WHERE id = ? AND heading IS NULL", (heading, card_id)
@@ -170,8 +167,6 @@ def set_heading(database: sqlite3.Connection, card_id: str, heading: str) -> Non
 
 
 def move_to_session(database: sqlite3.Connection, card_id: str, session_id: str) -> None:
-    """Show the waiting card `card_id` in `session_id`'s chat: a computerUse Subagent's website
-    card, which waits where the user is, its parent's chat."""
     database.execute(
         "UPDATE approvals SET session_id = ? WHERE id = ? AND status = 'pending'",
         (session_id, card_id),
@@ -184,7 +179,7 @@ def find_card(database: sqlite3.Connection, card_id: str) -> Card | None:
 
 
 def find_cards(database: sqlite3.Connection, card_ids: Sequence[str]) -> list[Card]:
-    """The existing named cards in requested order, read in bounded batches."""
+    """The cards that exist, in requested order."""
     found: dict[str, Card] = {}
     for start in range(0, len(card_ids), 500):
         batch = card_ids[start : start + 500]
@@ -200,13 +195,12 @@ def find_cards(database: sqlite3.Connection, card_ids: Sequence[str]) -> list[Ca
 
 
 def card_picture(database: sqlite3.Connection, card_id: str) -> str | None:
-    """The card's picture (a JPEG, base64); None when it has none or there is no such card."""
+    """None when it has none or there is no such card."""
     row = database.execute("SELECT picture FROM approvals WHERE id = ?", (card_id,)).fetchone()
     return None if row is None else row[0]
 
 
 def cards_of_session(database: sqlite3.Connection, session_id: str) -> list[Card]:
-    """The session's cards, oldest first."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE session_id = ? ORDER BY created_at, rowid",
         (session_id,),
@@ -215,9 +209,7 @@ def cards_of_session(database: sqlite3.Connection, session_id: str) -> list[Card
 
 
 def cards_of_call(database: sqlite3.Connection, session_id: str, tool_call_id: str) -> list[Card]:
-    """The cards one tool call of `session_id` proposed, oldest first, wherever they wait: a
-    Subagent's card can wait in its root's chat, where the user is (an Auto Review card, a
-    computerUse Subagent's website card), still bound to the Subagent's task."""
+    """Oldest first, wherever they wait: a Subagent's card can wait in its root's chat."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE tool_call_id = ? AND (session_id = ? OR id IN"
         " (SELECT r.card_id FROM action_reviews r JOIN tasks t ON t.id = r.task_id"
@@ -228,7 +220,7 @@ def cards_of_call(database: sqlite3.Connection, session_id: str, tool_call_id: s
 
 
 def waiting_cards(database: sqlite3.Connection) -> list[Card]:
-    """Every card waiting for the rep's decision, whichever session proposed it, newest first."""
+    """Newest first, whichever session proposed it."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE status = 'pending'"
         " ORDER BY created_at DESC, rowid DESC"
@@ -249,9 +241,7 @@ def recent_actions(database: sqlite3.Connection) -> list[Card]:
 def sent_after_edits(
     database: sqlite3.Connection, kinds: Sequence[CardKind], *, limit: int
 ) -> list[Card]:
-    """Up to `limit` cards of `kinds` the user changed before they were sent (in the editor or in
-    words), the one approved last first: `proposed_payload` is Atlas's draft, `payload` what
-    went."""
+    """The one approved last first: `proposed_payload` is Atlas's draft, `payload` what went."""
     marks = ",".join("?" * len(kinds))
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE status = 'sent' AND kind IN ({marks})"
@@ -262,9 +252,6 @@ def sent_after_edits(
 
 
 def slack_sent(database: sqlite3.Connection, connection_id: str, channel_id: str, ts: str) -> bool:
-    """Whether Atlas posted the message at `ts` in the conversation `channel_id` through the
-    connection: a sent `slack.send` card that went there (its channel, or for a DM opened on its
-    Send, its link) and posted at `ts`."""
     rows = database.execute(
         "SELECT payload, result_link FROM approvals WHERE connection_id = ? AND kind = 'slack.send'"
         " AND status = 'sent' AND result_id = ?",
@@ -278,8 +265,7 @@ def slack_sent(database: sqlite3.Connection, connection_id: str, channel_id: str
 
 
 def settled_cards(database: sqlite3.Connection, connection_id: str, kind: CardKind) -> list[Card]:
-    """The connection's cards of `kind` that ran and have an outcome, the one approved last
-    first."""
+    """The one approved last first."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE connection_id = ? AND kind = ?"
         " AND outcome IS NOT NULL ORDER BY decided_at DESC, rowid DESC",
@@ -288,7 +274,6 @@ def settled_cards(database: sqlite3.Connection, connection_id: str, kind: CardKi
     return [_card(row) for row in rows]
 
 
-# What Atlas proposed, kept unless the new payload (bound to its ?) is it again.
 _PROPOSED_UNLESS_BACK = (
     "CASE WHEN COALESCE(proposed_payload, payload) = ? THEN NULL"
     " ELSE COALESCE(proposed_payload, payload) END"
@@ -305,9 +290,7 @@ def start_sending(
     expected_revision: int | None = None,
     summary: str | None = None,
 ) -> Card | None:
-    """Approve a pending card with `payload` (the rep's edits applied): it is now `sending`,
-    named by `summary` when given (`approvals.card_summaries`). None, changing nothing, when the
-    card isn't pending."""
+    """None, changing nothing, when the card isn't pending."""
     return _swap(
         database,
         card_id,
@@ -340,10 +323,8 @@ def revise(
     summary: str | None = None,
     before: JsonObject | None = None,
 ) -> Card | None:
-    """A waiting card rewritten as the rep asked in words: `payload` is what it shows now, named
-    by `summary` when given, what Atlas proposed is kept, and so is the version before, for
-    `undo_revise`: `before` when the rewrite started from the user's unsent edits, else the
-    stored one. None, changing nothing, when the card isn't pending."""
+    """Keeps what Atlas proposed, and the version before for `undo_revise` (`before` when the
+    rewrite started from unsent edits). None, changing nothing, when the card isn't pending."""
     shown = json.dumps(payload)
     started = json.dumps(before) if before is not None else None
     return _swap(
@@ -364,9 +345,8 @@ def change_waiting(
     expected_revision: int | None = None,
     summary: str | None = None,
 ) -> Card | None:
-    """A waiting card changed in place by an edit on the card itself (a Quote card's months):
-    `payload` is what it shows now, named by `summary` when given, what Atlas proposed is kept,
-    and it is still pending. None, changing nothing, when the card isn't pending."""
+    """Keeps what Atlas proposed; the card stays pending. None, changing nothing, when the card
+    isn't pending."""
     shown = json.dumps(payload)
     return _swap(
         database,
@@ -385,8 +365,7 @@ def undo_revise(
     expected_revision: int | None = None,
     summary: str | None = None,
 ) -> Card | None:
-    """The waiting card as it was before the rep's last change in words, named by `summary` when
-    given. None, changing nothing, when the card isn't pending or has no change to undo."""
+    """None, changing nothing, when the card isn't pending or has no change to undo."""
     return _swap(
         database,
         card_id,
@@ -407,8 +386,7 @@ def dismiss(
     by: DecidedBy | None = None,
     problem: str | None = None,
 ) -> Card | None:
-    """None, changing nothing, when the card isn't pending. `problem` says why it was set aside,
-    when that is more than the rep's no."""
+    """None, changing nothing, when the card isn't pending."""
     return _move(
         database,
         card_id,
@@ -424,16 +402,14 @@ def dismiss(
 
 
 def forget_unseen(database: sqlite3.Connection, card_id: str) -> None:
-    """Remove a card made only to be carried out at once and never shown to the user, as if it
-    was never made: what Auto Review blocked before it ran."""
+    """Only for a card never shown to the user, such as what Auto Review blocked before it ran."""
     with transaction(database):
         database.execute("DELETE FROM approvals WHERE id = ?", (card_id,))
 
 
 def undismiss(database: sqlite3.Connection, card_id: str) -> Card | None:
-    """A dismissed card waits for the user again, as if never decided: neither expired nor
-    cancelled any more, and its next outcome is told to the model afresh. None, changing
-    nothing, when it isn't dismissed."""
+    """Neither expired nor cancelled any more; its next outcome is told to the model afresh.
+    None, changing nothing, when it isn't dismissed."""
     with transaction(database):
         back = _move(
             database,
@@ -465,8 +441,8 @@ def finish(
     problem: str | None = None,
     outcome: JsonObject | None = None,
 ) -> Card | None:
-    """How the send ended. None, changing nothing, when the card is no longer `sending` (a
-    restart already called it unknown)."""
+    """None, changing nothing, when the card is no longer `sending` (a restart already called it
+    unknown)."""
     done = None if outcome is None else json.dumps(outcome)
     return _move(
         database,
@@ -483,8 +459,8 @@ def finish(
 
 
 def wait_again(database: sqlite3.Connection, card_id: str) -> Card | None:
-    """A send that never left waits for the user's yes again, as if never decided: its next
-    outcome is told to the model afresh. None, changing nothing, when the card isn't `sending`."""
+    """Its next outcome is told to the model afresh. None, changing nothing, when the card isn't
+    `sending`."""
     return _move(
         database,
         card_id,
@@ -513,10 +489,8 @@ def settle_unknown(
     result_id: str | None = None,
     result_link: str | None = None,
 ) -> Card | None:
-    """How an unknown card's send ended, once Atlas found out itself (`said`, what it saw): a
-    failed one says so as its problem too, and the model hears it afresh, though it heard the
-    card was unknown. None, changing nothing, when the card isn't unknown (the user said
-    first)."""
+    """The model hears it afresh. None, changing nothing, when the card isn't unknown (the user
+    said first)."""
     return _move(
         database,
         card_id,
@@ -534,8 +508,7 @@ def settle_unknown(
 
 
 def keep_outcome(database: sqlite3.Connection, card_id: str, outcome: JsonObject) -> Card | None:
-    """What a done (`sent`) card's work came to once it settled since, such as a Sales quote's
-    receipt. None, changing nothing, for a card that isn't done."""
+    """None, changing nothing, for a card that isn't done."""
     return _swap(
         database,
         card_id,
@@ -545,9 +518,7 @@ def keep_outcome(database: sqlite3.Connection, card_id: str, outcome: JsonObject
 
 
 def mark_undone(database: sqlite3.Connection, card_id: str, *, now: float) -> Card | None:
-    """The user's Undo of what a done (`sent`) card did took, kept in its outcome as when
-    (`outcome.undone_at`). None, changing nothing, for a card that isn't done or was undone
-    already."""
+    """None, changing nothing, for a card that isn't done or was undone already."""
     return _swap(
         database,
         card_id,
@@ -564,9 +535,8 @@ def settle_interrupted(
     other: str,
     carrying_on: Sequence[str] = (),
 ) -> None:
-    """Cards a previous process was still sending: nobody can tell whether they went. `unknown`
-    says so for each kind that has its own words (where to check), `other` for any other. Cards
-    in `carrying_on` stay `sending`: the new process carries them on."""
+    """Cards a previous process was still sending become unknown; those in `carrying_on` stay
+    `sending`."""
     kept = ", ".join("?" for _ in carrying_on)
     sending = f"status = 'sending' AND id NOT IN ({kept})"
     with transaction(database):
@@ -583,7 +553,6 @@ def settle_interrupted(
 
 
 def told_in(database: sqlite3.Connection, cards: list[Card], message_id: int) -> None:
-    """Record the rep message these cards' outcomes went to the model with."""
     with transaction(database):
         database.executemany(
             "UPDATE approvals SET reported_in = ? WHERE id = ?",
@@ -592,9 +561,8 @@ def told_in(database: sqlite3.Connection, cards: list[Card], message_id: int) ->
 
 
 def tell_again_from(database: sqlite3.Connection, session_id: str, message_id: int) -> None:
-    """An edit or regenerate takes `message_id` and what follows out of the conversation: the
-    outcomes those messages told the model are told again with the next one, and so is what its
-    Subagents last told it."""
+    """The outcomes told with `message_id` and what follows are told again with the next message,
+    and so is what its Subagents last told it."""
     with transaction(database):
         database.execute(
             "UPDATE tasks SET parent_told = '' WHERE parent_id IN "
@@ -609,8 +577,8 @@ def tell_again_from(database: sqlite3.Connection, session_id: str, message_id: i
 
 
 def take_outcomes(database: sqlite3.Connection, session_id: str, *, now: float) -> list[Card]:
-    """The session's settled cards the model hasn't heard about yet, marked heard; call it in the
-    transaction that stores the rep message they go out with."""
+    """Marks them heard; call it in the transaction that stores the user message they go out
+    with."""
     with transaction(database):
         settled = APPROVALS.group("settled")
         placeholders = ", ".join("?" for _ in settled)
@@ -626,8 +594,7 @@ def take_outcomes(database: sqlite3.Connection, session_id: str, *, now: float) 
 
 
 def unheard(database: sqlite3.Connection, session_id: str) -> list[Card]:
-    """The session's settled cards the model hasn't heard yet, as `take_outcomes` would take
-    them, without marking them heard."""
+    """As `take_outcomes` would take them, without marking them heard."""
     settled = APPROVALS.group("settled")
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE session_id = ? AND reported_at IS NULL"
@@ -640,8 +607,7 @@ def unheard(database: sqlite3.Connection, session_id: str) -> list[Card]:
 def waiting_in(
     database: sqlite3.Connection, kinds: Collection[CardKind], *, session_id: str | None = None
 ) -> list[Card]:
-    """The cards of `kinds` waiting for the user that `session_id` raised (any session's, when
-    None), newest first."""
+    """Any session's when `session_id` is None; newest first."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE status='pending' "
         f"AND kind IN ({','.join('?' * len(kinds))}) AND (? IS NULL OR session_id=?) "
@@ -654,9 +620,8 @@ def waiting_in(
 def dismissed_since(
     database: sqlite3.Connection, *, since: float = 0.0, kind: CardKind | None = None
 ) -> list[Card]:
-    """The cards dismissed since `since` (of `kind`, when given) and not brought back, newest
-    first, however each was: the user's no, Atlas withdrawing it, an email saved to Drafts.
-    Which were the user's no is `card_outcomes.dismissed_by_the_user`."""
+    """Newest first, however each was dismissed; `card_outcomes.dismissed_by_the_user` says which
+    were the user's no."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE status='dismissed' "
         "AND decided_at>=? AND (? IS NULL OR kind=?) ORDER BY decided_at DESC, rowid DESC",
@@ -668,8 +633,7 @@ def dismissed_since(
 def sends_since(
     database: sqlite3.Connection, kind: CardKind, connection_id: str | None, since: float
 ) -> list[Card]:
-    """The account's cards of `kind` still waiting, or gone (on their way, sent, or not known
-    whether they went) since `since`, newest first: the sends a new card may repeat."""
+    """Waiting, or gone since `since`, newest first: the sends a new card may repeat."""
     rows = database.execute(
         f"SELECT {_COLUMNS} FROM approvals WHERE kind=? AND connection_id IS ? AND ("
         f"status='pending' OR (status IN {APPROVALS.sql('may_have_gone')} "
@@ -680,8 +644,7 @@ def sends_since(
 
 
 def heard(database: sqlite3.Connection, card_id: str, *, now: float) -> None:
-    """The model is never told of this card's outcome: another card it is part of tells it (an
-    Auto Review card, of the card it holds)."""
+    """The model is never told of this card's outcome: another card it is part of tells it."""
     with transaction(database):
         database.execute("UPDATE approvals SET reported_at = ? WHERE id = ?", (now, card_id))
 
@@ -702,8 +665,6 @@ def _move(
     sources: tuple[CardStatus, ...],
     sets: Mapping[str, object],
 ) -> Card | None:
-    """The card moved from one of `sources` to `to` with `sets` (`APPROVALS.move`); None,
-    changing nothing, when it wasn't in one of them."""
     with transaction(database):
         moved = APPROVALS.move(database, card_id, to, sources=sources, sets=sets)
     return find_card(database, card_id) if moved else None
@@ -734,6 +695,7 @@ def _card(row: tuple[Any, ...]) -> Card:
         state_revision,
         decided_lit,
         proposed_run_id,
+        area,
     ) = row
     return Card(
         id=id_,
@@ -759,12 +721,11 @@ def _card(row: tuple[Any, ...]) -> Card:
         state_revision=state_revision,
         decided_lit=cast(LitBy | None, decided_lit),
         proposed_run_id=proposed_run_id,
+        area=cast(WorkArea | None, area),
     )
 
 
 def _named_now(payload: JsonObject) -> JsonObject:
-    """A card's payload with the tool it calls, and that call's arguments, named as they are now
-    (`atlas.tool_names`): a card made before its tool was renamed runs and reads as the tool now."""
     tool = payload.get("tool")
     if not isinstance(tool, str) or current_name(tool) == tool:
         return payload

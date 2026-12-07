@@ -28,7 +28,7 @@ paths HubSpot's published catalogue calls (`RunAppAction`), `/crm/objects/<date>
 the object by name or by type id (`0-3` for deals), are answered as the undated ones in every way:
 searches, reads, failures, limits and changes.
 
-A change the rep approved: `PATCH /crm/v3/objects/<object>/<id>` updates a record's properties and
+A change the user approved: `PATCH /crm/v3/objects/<object>/<id>` updates a record's properties and
 `POST /crm/v3/objects/<object>` makes one (a note, with its associations); `GET
 /crm/v3/owners/<id>` names an owner; `GET /account-info/v3/details` gives the account's
 `timeZone` (`fake.account.time_zone`). `fake.writes` are those changing requests, in order.
@@ -144,7 +144,7 @@ class FakeHubSpot(httpx.AsyncBaseTransport):
             self._users[user.owner_id] = user
 
     def accept_code(self, code: str, user: HubSpotUser) -> None:
-        """HubSpot's page hands the rep's browser `code` for `user` allowing Atlas's scopes."""
+        """HubSpot's page hands the user's browser `code` for `user` allowing Atlas's scopes."""
         self.user(user)
         with self._lock:
             self._codes[code] = _Grant(user, HUBSPOT_SCOPES)
@@ -163,7 +163,7 @@ class FakeHubSpot(httpx.AsyncBaseTransport):
             self._dead |= set(self._tokens)
 
     def refuse_refreshes(self) -> None:
-        """HubSpot refuses every refresh token: the rep uninstalled Atlas."""
+        """HubSpot refuses every refresh token: the user uninstalled Atlas."""
         self._refusing_refreshes = True
 
     def fail(self, object: str, status: int) -> None:
@@ -363,7 +363,6 @@ class FakeHubSpot(httpx.AsyncBaseTransport):
             return httpx.Response(200, json=self._issue(grant))
 
     def _issue(self, grant: _Grant, *, refresh: str | None = None) -> Json:
-        """New tokens for `grant` (a refresh keeps its refresh token). Called under the lock."""
         self._serial += 1
         access = f"hubspot-access-{self._serial}"
         refresh = refresh or f"hubspot-refresh-{self._serial}"

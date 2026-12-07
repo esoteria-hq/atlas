@@ -1,8 +1,4 @@
-// A file's keys in What Atlas did and Documents (old Atlas apps/desktop/src/renderer/views/atlas/
-// TrailPaper.tsx `FileView`): Download saves it to the rep's Downloads; a Drive file opens in its
-// app (DriveFileKey.tsx); any other file's Save to Drive places it in their Drive or OneDrive (a
-// spreadsheet, document or deck as a Drive file), after which it opens there; a file made for an
-// ask opens that ask. Saving to Drive waits while Atlas can't be reached.
+// A file's keys in What Atlas did and Documents: Download, Open in its app, or Save to Drive.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
@@ -22,7 +18,6 @@ import { SharePanel } from "./SharePanel";
 
 const MAKER = { google: "Google", microsoft: "Microsoft" } as const;
 
-/** What a refused Save to Drive says. */
 export const REFUSED: Record<DriveRefusal, string> = {
   no_drive:
     "No Drive or OneDrive is connected, so this file stays with Atlas. Connect one in Connectors.",
@@ -32,14 +27,10 @@ export const REFUSED: Record<DriveRefusal, string> = {
 
 const REFUSED_BY_WHY = new Map<string, string>(Object.entries(REFUSED));
 
-/** What a Drive placement's refusal says, its `DriveRefusal` the error's message. */
+/** What a Drive placement's refusal says, read from the error's message (a `DriveRefusal`). */
 export const refusedWords = (error: unknown): string =>
   (error instanceof Error && REFUSED_BY_WHY.get(error.message)) || REFUSED.place_failed;
 
-/** `removable`: Remove file is offered (the Trail and the side pane); Documents, whose documents
- * leave only by time, turns it off. `chatLink`: Open the chat for a file made for an ask; a
- * routine's report opens its routine instead. `chat`: the chat it opens, when not the session
- * that made the file (a Subagent's file opens the chat the Subagent worked for). */
 export function FileKeys({
   file,
   removable = true,
@@ -57,18 +48,14 @@ export function FileKeys({
   const offline = useStore(useReach().$reach) === "offline";
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  // Its Share panel is open, from its own Share key or a chat card's.
   const showingShares = useStore($sharingNext) === file.id;
   const [placing, setPlacing] = useState(false);
-  // Where Save to Drive just put a file that isn't a Drive file.
   const [drive, setDrive] = useState<DrivePlace>();
   const driveFile = file.driveFile;
   const made = file.madeBy;
   const askSession = chat ?? (made && "askSession" in made ? made.askSession : undefined);
-  // A Canvas downloads as a PDF of the version it shows; it has no Office file for a drive.
   const canvas = isCanvas(file);
   const downloading = downloadWords(file);
-  // Asked once: closed and opened again, the file shows its keys alone.
   useEffect(
     () => () => {
       if ($sharingNext.get() === file.id) $sharingNext.set(null);
@@ -89,7 +76,6 @@ export function FileKeys({
       const where = placed.value;
       setDrive(where);
       toast(`Saved to your ${DRIVE[where.provider]}.`);
-      // A spreadsheet, document or deck is a Drive file now: its keys read it again.
       void queries.invalidateQueries({ queryKey: ["file", file.id] });
       if (made && "askSession" in made)
         void queries.invalidateQueries({ queryKey: sessionFilesKey(made.askSession) });

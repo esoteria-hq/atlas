@@ -1,7 +1,4 @@
-// A cover is never blank (FIX-SPEC-VISUAL V-R7): a deck, a document or a sheet with no thumbnail
-// shows its own first lines, read from `artifact.text` once the tile is near view; a file whose
-// words cannot be read wears its kind's glyph at 22 px in its inset (DESIGN-ROUND-START-TILES 2.4).
-// Never a title alone. The same cover on Make and on an area's `Made`.
+// A cover is never blank: with no thumbnail it shows its own first lines.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, screen, waitFor } from "@testing-library/react";
@@ -43,18 +40,16 @@ describe("coverLines", () => {
     ).toEqual(["Plan", "Grow the list", "Quote", "Last"]);
   });
 
-  it("shows a sheet's cells, never the reader's `Sheet:` label (M-17)", () => {
+  it("shows a sheet's cells, never the reader's `Sheet:` label", () => {
     expect(coverLines("Sheet: Sheet", "sheet")).toEqual([]);
     expect(coverLines('Sheet: Leads\nName,Title\n"Shah, Priya",VP Operations', "sheet")).toEqual([
       "Name, Title",
       "Shah, Priya, VP Operations",
     ]);
-    // Empty cells and rows with none are left out.
     expect(coverLines("Sheet: A\nName,,Title\n,,\nSheet: B\nx", "sheet")).toEqual([
       "Name, Title",
       "x",
     ]);
-    // A document's own words are its own: only a sheet's label is the reader's.
     expect(coverLines("Sheet: x\nMore", "document")).toEqual(["Sheet: x", "More"]);
   });
 });
@@ -69,7 +64,6 @@ describe("a cover", () => {
     const inset = await waitFor(() => must(container.querySelector("[data-cover-words]")));
     expect(inset).toHaveTextContent("Q1 launch plan");
     expect(inset).toHaveAttribute("data-tile-visual");
-    // A thing's own words at 11 px, never under (M-12).
     expect(inset).toHaveClass("text-label", "leading-[1.35]");
     expect(asked).toContain("fileText:f1");
     expect(container.querySelector("[data-cover-mark]")).toBeNull();
@@ -82,17 +76,14 @@ describe("a cover", () => {
       { sources },
     );
     await waitFor(() => expect(asked).toContain("fileText:f1"));
-    // The glyph comes once the read has answered with no words, never before (M-21).
     const mark = await waitFor(() => must(container.querySelector("[data-cover-mark]")));
     expect(mark).toHaveAttribute("data-tile-visual");
     expect(mark).toHaveAttribute("data-cover-glyph", "doc");
     const glyph = must(mark.querySelector('svg[data-icon="doc"]'));
-    // C5, restated: was 28 px in ink, hanging in the tile; now 22 px in ink-3, in the inset.
     expect(glyph).toHaveAttribute("width", "22");
     expect(glyph).toHaveAttribute("height", "22");
     expect(mark).toHaveClass("text-ink-3");
     const inset = must(mark.closest("[data-cover-inset]"));
-    // Make's own words box, its glyph centred.
     for (const one of [
       "relative",
       "mt-2.5",
@@ -153,8 +144,7 @@ describe("a cover", () => {
   });
 });
 
-describe("a cover whose read Atlas never answered (ESO-188)", () => {
-  /** Sources whose `fileText` fails with `failure` the first `times` reads, then answers. */
+describe("a cover whose read Atlas never answered", () => {
   function failingFirst(failure: () => Error, times: number, text: string) {
     const { sources: base } = fakeSources({}, false, { f1: text });
     const reads: string[] = [];
@@ -211,7 +201,6 @@ describe("a cover whose read Atlas never answered (ESO-188)", () => {
     await waitFor(() => expect(reads).toHaveLength(1));
     await act(() => vi.advanceTimersByTimeAsync(1_000 + 2_000 + 4_000));
     await waitFor(() => must(container.querySelector("[data-cover-unread]")));
-    // What `useReachChanges` does when the socket opens again.
     await act(() =>
       client.refetchQueries({ predicate: (query) => query.state.status === "error" }),
     );
@@ -233,7 +222,7 @@ describe("a cover whose read Atlas never answered (ESO-188)", () => {
   });
 });
 
-describe("a cover's glyph, the kind's own from the app's icon set (V-R27, V-R28)", () => {
+describe("a cover's glyph, the kind's own from the app's icon set", () => {
   const TABLE = [
     ["document", "doc"],
     ["sheet", "grid"],
@@ -251,7 +240,6 @@ describe("a cover's glyph, the kind's own from the app's icon set (V-R27, V-R28)
       const mark = must(container.querySelector("[data-cover-mark]"));
       expect(mark).toHaveAttribute("data-cover-glyph", glyph);
       expect(mark).toHaveAttribute("data-tile-visual");
-      // C5, restated: was 28 px in ink; now 22 px in ink-3, on the inset's chalk.
       expect(mark).toHaveClass("text-ink-3");
       expect(mark).not.toHaveClass("size-7");
       const svgs = container.querySelectorAll("svg");
@@ -275,7 +263,7 @@ describe("a cover's glyph, the kind's own from the app's icon set (V-R27, V-R28)
   });
 });
 
-describe("PieceTile's head comment (M-26)", () => {
+describe("PieceTile's head comment", () => {
   it("names neither 40 px nor 28 px", () => {
     const source = readFileSync(
       join(__dirname, "..", "..", "src", "renderer", "app", "make", "PieceTile.tsx"),
@@ -286,8 +274,6 @@ describe("PieceTile's head comment (M-26)", () => {
 });
 
 describe("a cover whose text is empty (N-6: the empty inset found on the preview)", () => {
-  // A file's text that says nothing: none, only spaces and line ends, or only control characters
-  // (an Office file read as text, as the preview's own `Q4 territory.xlsx` is).
   const EMPTY = ["", "   \n\t \n", "\u0000".repeat(40), "\u0000\u0000\n\u0000\u0007\n"];
   const CASES = [
     ["Accounts.xlsx", "grid"],
@@ -312,7 +298,7 @@ describe("a cover whose text is empty (N-6: the empty inset found on the preview
         );
       });
 
-  it("draws a sheet with only the reader's label as its kind's glyph, with no inset (M-17)", async () => {
+  it("draws a sheet with only the reader's label as its kind's glyph, with no inset", async () => {
     const { sources, asked } = fakeSources({}, false, { f1: "Sheet: Sheet\n" });
     const { container } = draw(
       <PieceTile
@@ -341,11 +327,10 @@ describe("a cover whose text is empty (N-6: the empty inset found on the preview
   });
 });
 
-/** Whether `el`'s class list holds every class of `constant`. */
 const holdsAll = (el: Element | null, constant: string) =>
   !!el && constant.split(" ").every((one) => el.classList.contains(one));
 
-describe("a cover's waiting room is its inset, empty and still (M-22a)", () => {
+describe("a cover's waiting room is its inset, empty and still", () => {
   const deck = () => (
     <PieceTile piece={pieceOf("Launch.pptx")} now={NOW} showSize={false} onOpen={() => {}} />
   );
@@ -357,7 +342,6 @@ describe("a cover's waiting room is its inset, empty and still (M-22a)", () => {
     const rooms = container.querySelectorAll("[data-tile-waiting]");
     expect(rooms).toHaveLength(1);
     const room = must(rooms[0]);
-    // Restated (M-21 on #330 said the room was never an inset): its class list is the constant.
     expect(room.getAttribute("class")).toBe(COVER_INSET);
     expect(room.childElementCount).toBe(0);
     expect(room.textContent).toBe("");
@@ -380,7 +364,7 @@ describe("a cover's waiting room is its inset, empty and still (M-22a)", () => {
   });
 });
 
-describe("a cover while its read is unanswered (M-21)", () => {
+describe("a cover while its read is unanswered", () => {
   const deck = () => (
     <PieceTile piece={pieceOf("Launch.pptx")} now={NOW} showSize={false} onOpen={() => {}} />
   );

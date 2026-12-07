@@ -1,6 +1,4 @@
-"""Whose words pass as `users_word`: what the user wrote themselves and still stands in the chat.
-News Atlas carried into the chat, compression's summary and a message the user edited away are
-not the user's word, whatever they quote."""
+"""Whose words pass as `users_word`: what the user wrote themselves and still stands in the chat."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -78,7 +76,6 @@ def test_the_users_words_in_their_discussion_of_a_card_are_their_word(
     database: sqlite3.Connection,
 ) -> None:
     theirs = "Leave Sam Lee out, he asked me not to email him again"
-    # A discussion is a job told by its toolset (`run_kind.DISCUSSIONS`), its root task's.
     task = _task(database, "chat", theirs, "discussion")
     discussion = ToolContext(
         "chat", MemoryStore(), database, trigger="job", task=task, memory_writes="full"

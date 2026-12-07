@@ -1,9 +1,5 @@
-"""A Sales quote's money and the Atlas mailboxes it bought outlive the chat it was paid in, at the
-engine's socket with the fake Blitz, the fake Instantly and the movable clock: deleting the chat
-mid-work settles its quote as Stop does, keeping what was charged and releasing the rest, and its
-lookups still count toward the rep's share; an order whose answer was lost is still found,
-charged and settled; and the mailboxes still get their renewal quote and end, in a chat Atlas
-starts for them, the renewal quote with its notification, which the rep can write in."""
+"""A Sales quote's money and the Atlas mailboxes it bought outlive the chat it was paid in, at
+the engine's socket with the fake Blitz, the fake Instantly and the movable clock."""
 
 import time
 from collections.abc import Callable
@@ -54,7 +50,6 @@ EMAILS: Json = {"who": "The people you listed", "lines": [{"step": "work_emails"
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
-    # The engine looks for its due jobs every hundredth of a second; the clock says when.
     return {"run_briefs": False, "look_every": 0.01}
 
 
@@ -62,10 +57,6 @@ def app_options() -> dict[str, Any]:
 def switched_on(
     monkeypatch: pytest.MonkeyPatch, fake_instantly: FakeInstantly, fake_blitz: FakeBlitz
 ) -> None:
-    """The server holds Esoteria's Blitz key and a price list, a work email at 20¢ and mailboxes
-    at $10 a month and their domains at $15 a year, and the Profile's share of Atlas's lookups is
-    3 records a month; the Profile has its Atlas-supplied workspace, where Instantly has
-    pre-warmed domains for sale; Blitz knows everyone's email."""
     monkeypatch.setenv(KEY_NAME, BLITZ_KEY)
     price_list("0.2", share=(100, 3), mailboxes=True)
     give_workspace(fake_instantly)
@@ -98,7 +89,6 @@ def test_deleting_a_chat_mid_work_settles_its_quote_and_its_lookups_still_count(
     balance = rpc.call("balance.read")
     _, later = propose(fake_openai, rpc, EMAILS, "Find these three's work emails")
 
-    # One email found at 20¢ is kept; the rest of the 60¢ set aside goes back.
     assert charges(rpc) == [200_000]
     assert (balance["held_micro_usd"], balance["available_micro_usd"]) == (0, GRANT - 200_000)
     assert "more than the 2 left of your share" in later["quote"]["held_back"]

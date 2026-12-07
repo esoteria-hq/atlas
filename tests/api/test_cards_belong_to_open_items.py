@@ -1,7 +1,4 @@
-"""Every card Atlas brings on its own belongs to an open Open item of the rep's: a Wake-up's result
-names one or is refused, an Open item check's card is its item's without naming it, and one item
-carries one card (`test_one_card_per_item.py`; `test_rep_work_has_no_open_item.py`: the rep's own
-work has none)."""
+"""Every card Atlas brings on its own belongs to an open Open item of the user's."""
 
 import time
 from contextlib import closing
@@ -27,12 +24,10 @@ from tests.waits import HANG_GUARD
 
 def live(item: str) -> list[str]:
     with closing(connect()) as database:
-        # As stored: which item a card belongs to, whatever the clock says of its fade.
         return [card.task_id for card in execution_cards.shown_cards(database, item)]
 
 
 def wake_up(rpc: Rpc, browser: TestClient, delivery: str, when: float) -> Json:
-    """The Wake-up an issue change starts, once it finished."""
     known = {card["task"]["id"] for card in rpc.call("execution.list")["cards"]}
     assert post(browser, body(when=when), delivery=delivery).status_code == 200
     deadline = time.monotonic() + HANG_GUARD
@@ -101,7 +96,6 @@ def test_a_closed_item_takes_a_card_only_from_the_work_that_closed_it(
 
 
 def _due_check(rpc: Rpc, item: str) -> dict[str, Any]:
-    """The item's Next check, due now, run to its end: its card as it settled."""
     with closing(connect()) as database, database:
         before = {
             row[0]

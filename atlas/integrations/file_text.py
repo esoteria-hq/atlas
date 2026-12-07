@@ -203,7 +203,6 @@ def extract(content: bytes, kind: str, *, inside: str | None = None) -> Extracti
 
 
 def _converted(content: bytes, kind: str, suffix: str) -> bytes | Extraction:
-    """The file converted by LibreOffice to `suffix`, or why it can't be."""
     if not converts_office():
         return Extraction(
             status="failed",
@@ -244,7 +243,6 @@ def _converted(content: bytes, kind: str, suffix: str) -> bytes | Extraction:
 
 
 def _extracted(content: bytes, kind: str, *, inside: str | None) -> Extraction:
-    # Imported here: the parser process imports this module, and starts without config's models.
     from atlas import config
     from atlas.integrations.notebook_privacy import reading_copy
 

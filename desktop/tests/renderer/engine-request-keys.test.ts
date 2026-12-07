@@ -1,7 +1,5 @@
-// A request that changes something goes under the request key of the user's intent: pressed
-// again while it goes, sent again after its answer was lost, or after no answer came in time, it
-// goes under the same key and the engine carries it out once; once connected again the Client
-// asks whether a lost one landed instead of sending it again.
+// A request that changes something goes under its intent's request key, so the engine carries it
+// out once.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RPC_ERROR_CODES, type RoutineSaveParams } from "../../src/contract/generated";
 import {
@@ -14,6 +12,7 @@ import {
   STEP_ANSWER_GONE,
   UNSURE,
 } from "../../src/shared/engine-client";
+import { FIRST_WAIT_MS } from "../../src/shared/redial";
 import { KEPT_MS, type RequestKey, RequestKeys } from "../../src/shared/request-keys";
 import { FakeEngine } from "./fake-engine";
 
@@ -27,6 +26,7 @@ let engine: FakeEngine;
 let client: EngineClient;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   engine = new FakeEngine();
   vi.stubGlobal("WebSocket", engine.WebSocket);
   client = new EngineClient({
@@ -42,13 +42,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Open, a dropped socket dialled again: 1 s after a drop (`redialWait`). */
-const opened = () => vi.waitFor(() => expect(client.state).toBe("open"), { timeout: 3_000 });
+const opened = async () => {
+  await vi.advanceTimersByTimeAsync(FIRST_WAIT_MS);
+  await vi.waitFor(() => expect(client.state).toBe("open"));
+};
 const saves = () => engine.requests.filter(({ method }) => method === "routine.save").length;
 const keysOf = (method: string) =>
   engine.requestKeys.sent.filter((sent) => sent.method === method).map(({ key }) => key);
 
-/** The engine saves the routine, but the connection drops before its answer reaches the Client. */
 function dropsTheAnswer() {
   const save = engine.handlers["routine.save"];
   engine.handlers["routine.save"] = (params, exchange) => {
@@ -141,7 +142,6 @@ it("reads the page again when a lost request turns out to have landed", async ()
   await opened();
 
   await vi.waitFor(() => expect(readAgain).toBe(1));
-  // Done, so its key stays: Save pressed again is answered as the first, not saved twice.
   await client.once("routine.save", ROUTINE);
   expect(engine.routines.size).toBe(1);
 });
@@ -164,7 +164,6 @@ it("lets the key go once a lost request turns out to have been refused", async (
   );
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  // Pressed again: a new intent, so it saves rather than repeating the refusal.
   const saved = answerOf(await client.once("routine.save", ROUTINE));
 
   expect(saved.routine.name).toBe("Friday deals");
@@ -271,7 +270,6 @@ it("keeps a lost key for the same intent for ten minutes, then lets it go", () =
   expect(keys.keyFor("routine.save", ROUTINE).key.value).not.toBe(first.key.value);
 });
 
-/** The engine saves the routine, then restarts before its answer reaches the Client. */
 function restartsBeforeTheAnswer() {
   const save = engine.handlers["routine.save"];
   engine.handlers["routine.save"] = (params, exchange) => {
@@ -305,7 +303,6 @@ it("answers Save pressed again after a restart as done, keeps its key, and never
 });
 
 it("fails a command whose step was done before a restart, never answering it done", async () => {
-  // Only the command's own end is the intent done: a step's answer is what it goes on with.
   let wentOn = 0;
   const run = (key: RequestKey) =>
     client.once("routine.save", ROUTINE, { under: key }).then(() => (wentOn += 1));
@@ -324,7 +321,6 @@ it("fails a command whose step was done before a restart, never answering it don
 it("says a request cut off by a restart may have happened, reads again, and never runs it again", async () => {
   let readAgain = 0;
   client.onLanded(() => (readAgain += 1));
-  // The engine takes the request and stops before carrying it out.
   engine.handlers["routine.save"] = () => engine.restart();
   await client.once("routine.save", ROUTINE).catch(() => undefined);
   await opened();

@@ -2,15 +2,6 @@
 searching contents or names, writing a file whole, editing one by replacing its text, a new file
 of any bytes uploaded a chunk at a time (never over one already there), and a delete, which moves
 a file or folder into the trash.
-
-A request naming its task folder reaches the whole home folder, by `~/…` or by a path relative to
-its task folder; `downloads/…` names the downloads folder, and `work/…` the task's old work folder
-when it has one. A request naming none reaches only its task's old `work/` and `downloads/`.
-Every step from the folder down is opened without following a link, so no link the terminal made,
-and no `..`, reaches outside the folders, even if it appears between a check and a use. A file is
-written over only when the asking session has read all of it as it is now, or wrote it (Hermes's
-rule). Lines longer than `LINE_CHARS` show their start and say how much more there is. A search
-stops after `SEARCH_SECONDS` in all, so no pattern holds the service.
 """
 
 import difflib
@@ -46,15 +37,12 @@ from cloud_computer.file_flags import NOFOLLOW
 LINE_CHARS = 2_000
 READ_CHARS = 100_000
 SEARCH_SECONDS = 2.0
-# The largest file read or searched as text.
 TEXT_BYTES = 20_000_000
 MOST_HITS = 1_000
 _SEARCH_CHARS = 40_000
 _DIFF_CHARS = 20_000
-# Folders a search passes by: packages the terminal installed, and anything hidden.
 _PASSED_BY = frozenset({"node_modules", "__pycache__", "site-packages"})
 _NOT_FOLLOWED = NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-# The home folder's own folders, which the service and every task rely on being there.
 _KEPT = frozenset((name,) for name in HOME_FOLDERS)
 
 
@@ -73,10 +61,15 @@ class Conflict(FileRefusal):
     status = 409
 
 
+class NameTaken(Conflict):
+    """A file already has the path an upload names."""
+
+    def __init__(self, named: str) -> None:
+        super().__init__(f"{named} is already there: upload it under another name.")
+
+
 @dataclass(frozen=True)
 class _Path:
-    """A path in one of the folders: the folder's name and the parts below it."""
-
     folder: str
     parts: tuple[str, ...]
 
@@ -87,9 +80,6 @@ class _Path:
 
 @dataclass
 class _Seen:
-    """What a session has read of a file as it was (`digest`): the line ranges it read, and
-    whether a line it read was too long to show whole."""
-
     digest: str
     ranges: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
     clipped: bool = False
@@ -114,10 +104,7 @@ class Artifact:
 
 class Files:
     """The folders a task's file requests reach, and what each session has read of each file
-    there: the downloads folder, the task's old work folder when it has one, and, given `home`,
-    the whole home folder, where `~/…` names a file from the home folder and any other relative
-    path one from the task folder `start` (`~` for the home folder itself)
-    (`docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md`)."""
+    there (`docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md`)."""
 
     def __init__(
         self,
@@ -190,7 +177,6 @@ class Files:
         used = 0
         for number, line in enumerate(lines[first - 1 : first - 1 + wanted], start=first):
             line = _clipped(line)
-            # As the model sees it: `N|text` and a line break.
             seen = len(str(number)) + 1 + len(line) + 1
             if shown and used + seen > READ_CHARS:
                 break
@@ -358,7 +344,7 @@ class Files:
         try:
             with self._folder(where.folder, where.parts[:-1], make=True) as folder:
                 if _kind(folder, name) is not None:
-                    raise Conflict(f"{where.named} is already there: upload it under another name.")
+                    raise NameTaken(where.named)
                 if offset == 0:
                     with suppress(FileNotFoundError):
                         os.unlink(staged, dir_fd=folder)
@@ -379,9 +365,7 @@ class Files:
                     try:
                         os.link(staged, name, src_dir_fd=folder, dst_dir_fd=folder)
                     except FileExistsError:
-                        raise Conflict(
-                            f"{where.named} is already there: upload it under another name."
-                        ) from None
+                        raise NameTaken(where.named) from None
                     finally:
                         with suppress(FileNotFoundError):
                             os.unlink(staged, dir_fd=folder)
@@ -448,8 +432,6 @@ class Files:
         return seen is not None and seen.digest == _digest(text) and seen.covers(len(_lines(text)))
 
     def _path(self, path: str) -> _Path:
-        """`path` in a folder, by the model's name or the full path; with a home folder, any
-        other relative path is in the task folder. Refused otherwise."""
         plain = path.removeprefix("./")
         for name, folder in self._folders.items():
             for prefix in (name, str(folder), str(folder.resolve())):
@@ -472,7 +454,6 @@ class Files:
 
     @contextmanager
     def _folder(self, name: str, parts: tuple[str, ...], *, make: bool = False) -> Generator[int]:
-        """The folder `parts` below `name`, opened step by step without following a link."""
         refused = NoSuchFile(self._outside("/".join((name, *parts))))
         with opened_folder(self._folders[name], parts, refused, make=make) as fd:
             yield fd
@@ -487,8 +468,6 @@ class Files:
         return text
 
     def _readable(self, where: _Path, *, refuse: bool = False) -> str | None:
-        """The file's text; None when it isn't text or is too big (NoSuchFile with `refuse`
-        when there is no such file)."""
         if not where.parts:
             raise NoSuchFile(f"{where.named} is a folder, not a file.")
         try:
@@ -504,8 +483,6 @@ class Files:
             return None
 
     def _under(self, start: _Path, deadline: float) -> Iterator[_Path]:
-        """The regular files at or below `start`, by name: every folder opened without following a
-        link (the start's too), hidden and package folders passed by, within `deadline`."""
         if start.parts:
             with self._folder(start.folder, start.parts[:-1]) as parent:
                 kind = _kind(parent, start.parts[-1])
@@ -534,7 +511,6 @@ _TOO_LONG = (
 
 
 def _unread(path: str, text: str | None) -> str:
-    """Why a file already there isn't written over, and what to do instead."""
     if text is not None and any(len(line) > LINE_CHARS for line in _lines(text)):
         return (
             f"{path} is already there, and has lines longer than Read shows, so Atlas can't"
@@ -547,8 +523,6 @@ def _unread(path: str, text: str | None) -> str:
 
 
 def _kind(folder: int, name: str) -> str | None:
-    """What is at `name` in `folder`, its link not followed: a (regular) file, a folder, a link,
-    something other (a pipe, a device), or None."""
     try:
         mode = os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode
     except FileNotFoundError:
@@ -561,7 +535,6 @@ def _kind(folder: int, name: str) -> str | None:
 
 
 def _read_at(folder: int, name: str, path: str, outside: Callable[[str], str]) -> bytes | None:
-    """The bytes of the file `name` in `folder`, its link not followed; None when too big."""
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | _NOT_FOLLOWED, dir_fd=folder)
     except FileNotFoundError:
@@ -582,7 +555,6 @@ def _read_at(folder: int, name: str, path: str, outside: Callable[[str], str]) -
 
 
 def _size_at(folder: int, name: str) -> int | None:
-    """The size of the regular file `name` in `folder`, its link not followed; None otherwise."""
     try:
         details = os.stat(name, dir_fd=folder, follow_symlinks=False)
     except FileNotFoundError:
@@ -600,8 +572,6 @@ def _decoded(data: bytes | None) -> str | None:
 
 
 def _replace_at(folder: int, name: str, content: str) -> None:
-    """Write `content` as `name` in `folder` all at once, through a new file nobody could have
-    made first (a random name, opened only if it doesn't exist), renamed over it."""
     staged = f".atlas-{secrets.token_hex(8)}"
     fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOT_FOLLOWED, 0o660, dir_fd=folder)
     try:
@@ -640,7 +610,6 @@ def opened_folder(
 
 
 def _lines(text: str) -> list[str]:
-    """The text's lines; a last line break ends the last line rather than starting another."""
     lines = text.split("\n")
     if text.endswith("\n"):
         lines.pop()
@@ -672,8 +641,6 @@ def _replaced(text: str, old: str, new: str, *, every: bool, path: str) -> tuple
 
 
 def _trimmed_matches(text: str, wanted: list[str]) -> list[int]:
-    """Where `wanted`'s lines are, line for line with the spaces at each line's ends ignored,
-    none overlapping the one before."""
     lines = [line.strip() for line in text.split("\n")]
     starts: list[int] = []
     for start in range(len(lines) - len(wanted) + 1):
@@ -703,8 +670,6 @@ def _compiled(pattern: str) -> regex.Pattern[str]:
 
 
 def _hits(pattern: regex.Pattern[str], lines: list[str], deadline: float) -> list[tuple[int, int]]:
-    """Each place `pattern` matches in the text of `lines`, as its first and last line (from 1),
-    within `deadline`."""
     starts = [0, *itertools.accumulate(len(line) + 1 for line in lines[:-1])]
     hits: list[tuple[int, int]] = []
     try:

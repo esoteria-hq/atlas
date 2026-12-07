@@ -1,8 +1,6 @@
-// Installing a downloaded update while the user is away: only with the screen
-// locked and the computer idle ten minutes, through the same guarded install as Restart to update
-// (docs/adr/2026-11-02-a-ready-update-installs-while-the-user-is-away.md).
+// Installing a downloaded update while the user is away: screen locked and the computer idle ten
+// minutes (docs/adr/2026-11-02-a-ready-update-installs-while-the-user-is-away.md).
 
-/** How long the computer must be idle, besides locked, before an update installs by itself. */
 export const AWAY_SECONDS = 600;
 const LOOK_EVERY_MS = 60_000;
 

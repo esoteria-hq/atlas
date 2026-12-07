@@ -1,12 +1,6 @@
 """Putting a file Atlas reaches onto the cloud computer, where Shell, the file tools and
 AttachFileToElement take it: into the home folder's `~/uploads/` for a chat, which every chat
-reaches, and into the task's old work folder for a run with no task folder. `copy_reachable_file`
-copies one named in the file shape, for DownloadFile (a file in a connected drive, email or
-Slack) and CopyToCloudComputer's `from` (a file the user sent, one Atlas made or one already on
-the cloud computer); `upload_to_cloud_computer` is the upload both share with
-CopyToCloudComputer's file from the user's computer. A copy of a file Atlas reaches is private
-preparation inside Atlas, in chat or a routine's run, with no card. The server's own copy of a
-file the user sent stays the master."""
+reaches, and into the task's old work folder for a run with no task folder."""
 
 import hashlib
 import json
@@ -14,6 +8,7 @@ import json
 from atlas import home_paths
 from atlas.connections import file_sources
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer_answers import NameTaken
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.integrations.cloud_computer_files import upload_pieces
 from atlas.store.published_files import normal_path
@@ -23,11 +18,8 @@ from atlas.tools.file_shape import file_bytes
 from atlas.tools.folders import plain
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
 
-# The most Atlas puts onto the cloud computer at once.
 MOST_UPLOADED = 100 * 1024 * 1024
-# Where uploads go: the home folder's one uploads folder, which every task reaches.
 UPLOADS = home_paths.shown(home_paths.UPLOADS)
-# Names tried before giving up: name.pdf, name (1).pdf, … name (19).pdf.
 _MOST_NAMES = 20
 
 
@@ -65,10 +57,10 @@ async def copy_reachable_file(
 async def upload_to_cloud_computer(
     context: ToolContext, name: str, content: bytes, *, at: str | None = None
 ) -> str:
-    """`content` onto the cloud computer as `name` in `~/uploads/`, never over a file there
-    (`name (1)`, … when that is taken), or exactly at the path `at` (`~/…`, or in the task's
-    folder) when given: the path, or a legacy work path while the computer runs the older
-    release. Raises CloudComputerError and Stopped."""
+    """`content` onto the cloud computer as `name` in `~/uploads/`, never over a file there (`name
+    (1)`, … when that is taken), or exactly at the path `at` (`~/…`, or in the task's folder) when
+    given: the path, or a legacy work path while the computer runs the older release. Raises
+    CloudComputerError and Stopped."""
     name = _one_name(name)
     stem, dot, extension = name.rpartition(".") if "." in name[1:] else (name, "", "")
 
@@ -87,10 +79,8 @@ async def upload_to_cloud_computer(
                     path, content, lambda body: computer.files("upload", body, asker)
                 )
                 return path
-            except CloudComputerError as error:
-                # The service's name-collision refusal carries no code.
-                if "already there" not in str(error):
-                    raise
+            except NameTaken:
+                continue
         raise CloudComputerError(
             f"{folder}/ already holds {name} and {_MOST_NAMES - 1} copies of it."
         )
@@ -99,12 +89,10 @@ async def upload_to_cloud_computer(
 
 
 def _one_name(name: str) -> str:
-    """`name` as one file's name in a folder: a Drive file's name may hold a slash."""
     named = name.replace("/", "-").replace("\\", "-").strip()
     return named if named.strip(".") else "file"
 
 
-# DownloadFile's sources: a file in a connected drive, email or Slack.
 _CONNECTED = ("file_id", "message_id", "attachment_id", "account")
 
 

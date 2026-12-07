@@ -1,6 +1,6 @@
-"""The day's limit of cards that ring, as rows (tests/api/test_proactive_cases_notices_limit_*.py):
-counted from the user's midnight, later cards arriving quietly. Each row is what Atlas brings, the
-clock's moves and what a Device's claim, Home and What Atlas did then show."""
+"""The day's limit of cards that ring, as rows
+(tests/api/test_proactive_cases_notices_limit_*.py): counted from the user's midnight, later
+cards arriving quietly."""
 
 from datetime import timedelta
 from typing import Any
@@ -35,9 +35,7 @@ def capped(n: int, ringing: int, **row: Any) -> tuple[Step, ...]:
     return (*steps, Listed(shown=tuple(labels)))
 
 
-# The lesson a quiet card rests on: without one, or the Quiet level, quiet is refused.
 LESSON = "Pilot updates from Linear: bring them quietly; the user left the last five alone."
-# The day's limit of cards that ring, counted from the user's midnight; later ones arrive quietly.
 LIMITS = [
     Row("the-default-limit-rings-ten-a-day", capped(11, 10)),
     *(Row(f"a-limit-of-{n}-rings-{n}", capped(n + 1, n), daily=n) for n in (1, 2, 3)),
@@ -151,8 +149,6 @@ LIMITS = [
 ]
 
 
-# The rows by what they prove: the setting's limit; the user's own number, and what rings or stays
-# quiet past the limit; and which day the limit counts in.
 SETTING = (
     "the-default-limit-rings-ten-a-day",
     "a-limit-of-1-rings-1",

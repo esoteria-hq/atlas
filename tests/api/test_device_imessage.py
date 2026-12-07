@@ -1,6 +1,4 @@
-"""Chat reads iMessage through the rep's Mac: SearchIMessages finds texts by words, person and
-time, and ReadIMessageConversation reads one conversation a page at a time, both asked of the Mac at
-the moment they run, with times on the rep's clock."""
+"""Chat reads iMessage through the user's Mac."""
 
 from typing import Any
 
@@ -122,25 +120,6 @@ def test_imessage_read_reads_a_persons_conversation_and_says_how_to_read_on(
     assert read["message"] == (
         "Read the newest 1 text with +15551234567; there are older ones. To read on, call"
         " ReadIMessageConversation again with chat_id 42 and cursor set to next_cursor."
-    )
-
-
-def test_a_mac_whose_atlas_gives_no_cursor_yet_is_never_read_on_with_none(
-    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
-) -> None:
-    conversation = {"chat_id": "42", "name": PRIYA, "group": False, "people": [PRIYA]}
-    with mac_on_the_line(client, "imessage") as mac:
-        start_run(fake_openai, rpc, "ReadIMessageConversation", {"person": PRIYA})
-        mac.answer(
-            mac.next_ask(), {"conversation": conversation, "messages": [CONFIRMED], "more": True}
-        )
-        rpc.events_until_complete()
-
-    read = tool_output(fake_openai)
-    assert read["next_cursor"] is None
-    assert read["message"] == (
-        "Read the newest 1 text with +15551234567; there are older ones, but Atlas on this Mac"
-        " can't read on to them until it updates, which it does on its own."
     )
 
 

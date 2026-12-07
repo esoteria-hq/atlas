@@ -106,7 +106,6 @@ def _schema(description: str, properties: JsonObject, required: list[str]) -> Js
     }
 
 
-# What Computer does, as Atlas's cloud computer takes it: a look, or one input.
 SCREENSHOT = "screenshot"
 _INPUTS = ["click", "double_click", "right_click", "drag", "type", "key", "scroll"]
 
@@ -159,7 +158,6 @@ register(
 
 
 def _scrolls_or_looks(arguments: JsonObject) -> bool:
-    """Whether the call only scrolls or takes a screenshot, which Auto Review leaves alone."""
     return arguments.get("action") in {"scroll", "screenshot"}
 
 
@@ -242,14 +240,12 @@ register(
     card=native_input,
     namespace="cloud-computer",
     step=Step(("work", "on the cloud computer"), about=step_words.screenshot),
-    # A look at the cloud computer's screen is Atlas's own private work.
     effects=Effects(
         scope_checked=True,
         review="mixed",
         private_work=lambda args: args.get("action") == "screenshot",
         auto_review=AsItRuns("acts in an app on the cloud computer", only_looks=_scrolls_or_looks),
     ),
-    # A screenshot only looks, so it is no progress.
     in_a_run=InARun(progress=lambda args: args.get("action") != "screenshot"),
     screen="desktop",
 )

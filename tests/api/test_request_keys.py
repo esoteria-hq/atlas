@@ -1,6 +1,5 @@
-"""How the engine keeps request keys (atlas/api/request_keys.py): what the store holds of a keyed
-request (never its words), a key still going or cut off sent with another request, and a key sent
-while Forget everything runs (docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
+"""How the engine keeps request keys (atlas/api/request_keys.py)
+(docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
 
 import asyncio
 import hashlib
@@ -33,13 +32,10 @@ from atlas.api.request_keys import (
 from atlas.store import answered_requests
 from atlas.store.db import connect
 
-# Words the user pasted or had Atlas forget, in every field of a request and in its answer.
 WORDS = "sk-live-pasted-9f8e7d6c5b4a"
 
 
 class LegacyTaskAnswer(Keyed):
-    """The released task.answer request shape, before input provenance was recorded."""
-
     task_id: str
     question_id: str | None = None
     text: str
@@ -99,7 +95,6 @@ async def test_no_keyed_request_leaves_its_words_or_its_answer_in_the_store(
     keyed = {name: c.params for name, c in METHODS.items() if issubclass(c.params, Keyed)}
 
     for number, (method, params) in enumerate(sorted(keyed.items())):
-        # Every field holds the words, whatever its type: the store must keep none of them.
         fields: dict[str, Any] = {
             name: SecretStr(WORDS) if "SecretStr" in str(field.annotation) else WORDS
             for name, field in params.model_fields.items()
@@ -198,8 +193,6 @@ async def test_a_key_sent_while_forget_everything_runs_waits_to_be_accepted(
 async def test_the_stored_fingerprint_is_not_the_plain_sha256_of_the_request(
     keeping: Keeping, database: sqlite3.Connection
 ) -> None:
-    # A pasted API key guessed and hashed must not match its row: the fingerprint is keyed by the
-    # profile's own secret, kept beside its other local secrets, never in the database.
     params = Keyed(request_key="k-1")
     request: dict[str, object] = {"method": "connection.add_key", "params": {}}
     canonical = json.dumps(request, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -237,7 +230,6 @@ async def _never() -> Answer:
 async def test_a_request_that_broke_is_turned_down_as_one_that_changed_nothing(
     keeping: Keeping, database: sqlite3.Connection
 ) -> None:
-    # Every method but Forget everything: the desktop lets its key go, so it is stored as it says.
     params = Keyed(request_key="k-1")
     failed = await answer_once(keeping, 1, "routine.save", params, "k-1", _broke)
     restarted = Keeping(RequestsGoing(), database, keeping.clock)
@@ -274,8 +266,6 @@ async def test_forget_everything_that_broke_runs_again_under_its_key_with_no_res
 async def test_forget_everything_a_restart_cut_off_runs_again_under_its_key(
     keeping: Keeping, database: sqlite3.Connection
 ) -> None:
-    # Running it again ends the same, so its unknown outcome is no reason to refuse it: the user
-    # who presses again after a restart gets it done rather than ten minutes of "may have".
     params = Keyed(request_key="forget-1")
     answered_requests.accept(
         database, "forget-1", "rep.forget", fingerprint("rep.forget", params), now=0

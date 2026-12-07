@@ -1,6 +1,5 @@
-"""At the first start after ESO-575 (202611271000_waiting_runs_whose_work_went_on.sql), a run
-that ended waiting keeps no Run outcome once its task's work went on in a later run, as
-`runs.begin` keeps it from then on, and a task's newest run still waiting keeps reading so."""
+"""After 202611271000_waiting_runs_whose_work_went_on.sql, a run that ended waiting keeps no Run
+outcome once its task's work went on."""
 
 import sqlite3
 import uuid

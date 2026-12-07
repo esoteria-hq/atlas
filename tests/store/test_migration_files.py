@@ -1,6 +1,6 @@
 """No migration holds a transaction statement of its own: `connect()` runs each migration in one
-transaction (or a declared atomic batch in one), and a BEGIN, COMMIT or ROLLBACK inside would end
-it early. A trigger's BEGIN ... END is part of its CREATE TRIGGER and passes."""
+transaction (or a declared atomic batch in one), and a BEGIN, COMMIT or ROLLBACK inside would
+end it early."""
 
 import re
 import sqlite3
@@ -30,7 +30,6 @@ def _first_word(statement: str) -> str:
 
 
 def transaction_statements(sql: str) -> list[str]:
-    """The statements of `sql` that begin, end or nest a transaction."""
     return [each.strip() for each in _statements(sql) if _first_word(each) in TRANSACTION_WORDS]
 
 

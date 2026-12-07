@@ -1,7 +1,4 @@
-// The one search field a page draws (REDESIGN-R5 15.4, R24): 36 px tall, corner 10, the line
-// shadow, a 14 px glass 12 px in, the placeholder in the third ink. Focused, the line becomes ink.
-// Rolodex, What Atlas did and Connectors draw it; the rail's "Search or ask" row is the command
-// menu's key and stays its own.
+// The one search field a page draws.
 import type { FormEvent, ReactNode, Ref } from "react";
 import { cn } from "../../lib/utils";
 import { Icon } from "../icon";
@@ -35,7 +32,6 @@ export function SearchField({
   inputRef?: Ref<HTMLInputElement>;
   /** The form is a search landmark (false where the page already has one). */
   search?: boolean;
-  /** `search` where the page's own tests and readers know it as a search box (Connectors). */
   type?: "text" | "search";
   /** A key at the field's right end (Connectors' Clear). */
   end?: ReactNode;
@@ -67,7 +63,6 @@ export function SearchField({
         aria-label={label}
         data-ui-anchor={anchor}
         onKeyDown={(event) => {
-          // ArrowDown goes to the first row of the list under the field (R54).
           if (event.key !== "ArrowDown" || event.nativeEvent.isComposing) return;
           const row = rowAfter(event.currentTarget);
           if (!row) return;

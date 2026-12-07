@@ -106,8 +106,6 @@ def _reuse(
     key: str,
     scope: str,
 ) -> None:
-    """The routine already carrying this goal on the same trigger, which this work joins; refused
-    when its goal was stopped or changed since."""
     from atlas.api.routine_readiness import check
 
     database = connection.database
@@ -131,7 +129,6 @@ def _identity(
 ) -> tuple[str, str]:
     scope = json.dumps(
         {
-            # The routine's Projects, now dropped; kept so stored scopes and identities match.
             "projects": [],
             "authority_limits": [
                 *task_directions.rep_instructions(context.database, root),
@@ -155,15 +152,12 @@ def _identity(
     return scope, hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
-# The flat fields `UpdateRoutine`'s are read as for a trigger (`routine_triggers.from_written`).
 _TRIGGER_FIELDS = frozenset(
     {"schedule", "at", "timezone", "event", "watches", "watch_pages", "research_poll_seconds"}
 )
 
 
 def _parameters(args: JsonObject) -> RoutineScheduleParams:
-    """The routine a goal's `UpdateRoutine` create asked for: its trigger from the flat fields, and
-    what ends its goal written into its instruction, where each run reads it."""
     written = rpc_routines.at_its_moment(args)
     trigger = from_written(written)
     if trigger is None:

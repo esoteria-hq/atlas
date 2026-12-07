@@ -1,8 +1,4 @@
-"""Preview and Download show a Google Drive file as it is now: a Sheet's grid and its .xlsx with
-the rep's own edits, a Doc's or Slides file's current pages and its .docx or .pptx; a Drive that
-can't be read gives the version Atlas made marked stale, a trashed one that version marked removed,
-which the file card then says
-(.scratch/drive-files/issues/06-current-google-version-in-preview-and-download.md)."""
+"""Preview and Download show a Google Drive file as it is now."""
 
 import base64
 import io
@@ -21,7 +17,6 @@ from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SHEET, GOOGLE_SLIDES, DriveFile
 from tests.fakes.office_pages import pdf_of
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 REP = "rep@example.com"
@@ -102,7 +97,6 @@ def test_a_doc_or_slides_preview_is_the_current_exports_pages(
 ) -> None:
     connect_google(rpc, browser, fake_google, REP)
     file_id = make(fake_openai, rpc, made)
-    # The rep added two pages in the browser.
     placed(fake_google, google_type).exports["application/pdf"] = pdf_of(3)
 
     assert previewed(rpc, file_id) == (pdf_of(3), "current")
@@ -208,8 +202,6 @@ def test_a_trashed_doc_previews_the_pages_atlas_made(
 
 
 def previews_atlas_makes(monkeypatch: pytest.MonkeyPatch, pdf: bytes) -> None:
-    """The document worker renders `pdf` as each file's preview, as it does where LibreOffice is
-    installed."""
     made = document_runtime.generate
 
     async def generate(spec: DocumentSpec, source: bytes, *_: object) -> Generated:

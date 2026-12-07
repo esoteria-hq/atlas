@@ -23,8 +23,6 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 def test_every_column_holding_a_message_id_moves_with_it(database: sqlite3.Connection) -> None:
-    """A table added later that names a message by id moves with the wake too, so the wake's old
-    row never leaves an id pointing nowhere (or a foreign key refusing its delete)."""
     found: set[tuple[str, str]] = set()
     tables = [
         row[0]
@@ -44,12 +42,10 @@ def test_every_column_holding_a_message_id_moves_with_it(database: sqlite3.Conne
             if name in pointing or (name.endswith("message_id") and "INT" in kind):
                 found.add((table, name))
 
-    # A card's outcome names the message it was told in under a name of its own.
     assert found | {("approvals", "reported_in")} == task_openings.POINTING
 
 
 def _chat(database: sqlite3.Connection, *, hidden: bool = True) -> tuple[tasks.Task, int]:
-    """A chat whose turn answered after a wake was admitted: the wake's task, and the answer."""
     session_id = uuid.uuid4().hex
     create_session(database, session_id, source="chat", model="gpt-6-luna", now=NOW)
     asked = add_message(database, session_id, Message("user", "Remove Rosa"), now=NOW)

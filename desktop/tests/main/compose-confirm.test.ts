@@ -1,7 +1,4 @@
-// The first-three confirm, as built now (FIX-SPEC-PILL-2 P-R204): drawn from the engine's
-// `spoken_confirm` (V7's shape, `{ question, wait_ms }`), on a drafted card only. A click is the
-// yes at once, and never waits; Not now sets aside; it never shows on a click-only or an unasked
-// card. The count is the engine's; nothing here counts.
+// The first-three confirm, as built now.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ApprovalCard,
@@ -53,7 +50,7 @@ async function sayYes(compose: Harness) {
 const card = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-describe("the confirm (P-R204)", () => {
+describe("the confirm", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -96,7 +93,7 @@ describe("the confirm (P-R204)", () => {
   });
 });
 
-describe("the engine refusing a spoken decide (P-R204, V7's 4011)", () => {
+describe("the engine refusing a spoken decide (4011)", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

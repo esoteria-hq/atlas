@@ -1,8 +1,4 @@
-"""ActiveCampaign, an app at the rep's own address on the CRM shelf: switched off until
-ActiveCampaign permits apps like Atlas (its terms, 5.1), so missing from the Connectors page and
-refused at Connect with nothing sent; once on, the rep pastes their account's MCP server address
-and signs in there. Reads run at once; requested campaign/broadcast sends wait on launch review,
-while automation enrollment and administration remain excluded."""
+"""ActiveCampaign, an app at the user's own address on the CRM shelf."""
 
 from dataclasses import replace
 from typing import Any
@@ -27,7 +23,6 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao")
 
 @pytest.fixture
 def switched_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    """ActiveCampaign's entry as it will be once ActiveCampaign permits apps like Atlas."""
     switched_on = tuple(
         replace(app, switched_off=None) if app.id == "activecampaign" else app for app in apps.APPS
     )
@@ -59,8 +54,6 @@ def test_activecampaign_is_switched_off_missing_from_the_page_and_refused_with_n
 def activecampaign(
     rpc: Rpc, browser: TestClient, fake_activecampaign: FakeMcpVendor, switched_on: None
 ) -> FakeMcpVendor:
-    """Priya's ActiveCampaign, switched on and connected at the MCP server address she pasted,
-    its server listing some of ActiveCampaign's tools; its requests start empty after."""
     serve_activecampaign_tools(fake_activecampaign)
     started = _start(rpc, ACTIVECAMPAIGN_ACME)
     code = fake_activecampaign.sign_in(started["url"], PRIYA)
@@ -87,7 +80,6 @@ def test_once_on_activecampaign_asks_its_mcp_server_address_and_signs_in_there(
     assert query(started["url"])["resource"] == ACTIVECAMPAIGN_ACME
     [connection] = rpc.call("connection.list")["connections"]
     assert connection["address"] == "acme.activehosted.com"
-    # The whole address she pasted: its server is at its path, not at the account's root.
     assert connection["settings"] == {"address": ACTIVECAMPAIGN_ACME}
 
 
@@ -171,8 +163,6 @@ def test_activecampaigns_user_groups_and_permissions_are_refused_by_name_with_no
 
 
 def serve_activecampaign_tools(fake: FakeMcpVendor) -> None:
-    """Some of the tools an ActiveCampaign account's MCP server lists
-    (developers.activecampaign.com/page/mcp-available-tools, 2026-10-12), in its words."""
     fake.add_tool(
         "list_contacts",
         {"contacts": [{"id": "88", "email": "anna@acme.com"}]},

@@ -1,13 +1,14 @@
-// A fake of the rep's routines behind the sources: their own and the built-in ones, Atlas's
-// suggestions, and Atlas reading a routine said in a sentence. Every change is recorded and kept,
-// so the page reads it back as it would from Atlas.
+// A fake of the user's routines behind the sources; every change is recorded and kept.
 import type {
   Routine,
   RoutineReading,
   RoutineSuggestion,
+  RoutineTemplate,
   RunAnswer,
+  Upcoming,
 } from "../../src/renderer/api/routines";
 import type { AtlasSources } from "../../src/renderer/api/sources";
+import { dayKeyOf } from "../../src/renderer/lib/time";
 
 export class FakeRoutines {
   /** Every change, in order. */
@@ -18,6 +19,11 @@ export class FakeRoutines {
   failing = false;
   /** What Run it now answers. */
   runAnswer: RunAnswer = "started";
+  /** What Atlas says runs next; by default each routine that is on and not stuck at its next
+   * run, under its day. */
+  upcoming: Upcoming | null = null;
+  /** The days each read of what runs next asked for. */
+  readonly upcomingAsked: number[] = [];
   /** What Atlas makes of a sentence; by default a Friday routine named for its first words. */
   read: (sentence: string) => RoutineReading = (sentence) => ({
     name: "Deals gone quiet",
@@ -32,7 +38,25 @@ export class FakeRoutines {
   constructor(
     public routines: Routine[],
     public suggestions: RoutineSuggestion[] = [],
+    /** What Atlas lists to start from; a template's live suggestion is the one of its id. */
+    public templates: readonly RoutineTemplate[] = [],
   ) {}
+
+  private projected(): Upcoming {
+    const runs = this.routines
+      .filter((r) => r.on && !r.stuck && r.next && !r.builtIn)
+      .map((r) => ({ key: r.id, name: r.name, at: r.next ?? "" }))
+      .sort((a, b) => a.at.localeCompare(b.at));
+    const day = (at: string) => dayKeyOf(new Date(at));
+    return {
+      days: [...new Set(runs.map((one) => day(one.at)))].map((date) => ({
+        date,
+        runs: runs.filter((one) => day(one.at) === date),
+      })),
+      calendarUnread: false,
+      next: runs[0] ? { name: runs[0].name, at: runs[0].at } : null,
+    };
+  }
 
   get sources(): Partial<AtlasSources> {
     const note = (call: string) => {
@@ -92,16 +116,29 @@ export class FakeRoutines {
         return null;
       },
       routineSuggestions: async () => this.suggestions,
-      addSuggestion: async (id) => {
-        note(`add ${id}`);
+      upcomingRuns: async (days) => {
+        this.upcomingAsked.push(days);
+        return this.upcoming ?? this.projected();
+      },
+      routineTemplates: async () =>
+        this.templates.map((t) => ({
+          ...t,
+          suggestion: this.suggestions.find((s) => s.id === t.id) ?? null,
+        })),
+      addSuggestion: async (id, changed) => {
+        const cron = changed?.trigger.kind === "schedule" ? changed.trigger.cron : "";
+        note(
+          changed ? `add ${id} as ${changed.name}: ${cron}, ${changed.instruction}` : `add ${id}`,
+        );
         const offer = this.suggestions.find((s) => s.id === id);
         this.suggestions = this.suggestions.filter((s) => s.id !== id);
         if (!offer) return;
         this.routines = [
           {
             id: `own-${id}`,
-            name: offer.name,
-            does: offer.what,
+            name: changed?.name ?? offer.name,
+            area: offer.area ?? null,
+            does: changed?.description ?? offer.what,
             cadence: offer.cadence,
             builtIn: false,
             on: true,

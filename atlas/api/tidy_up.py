@@ -1,12 +1,4 @@
-"""The hourly tidy-up of what is in front of the user (.scratch/proactivity/spec.md), a job of
-its own beside the rounds; cards past their end time leave by code apart from it, every few
-minutes (`api.card_endings`). Only while a card on an Open item is on Home and proactivity is
-on, one run on its own surface (`background_prompts.tidy_up`, which says what it may do), with
-the sealed `tidy_up` toolset (reads, Open items and StartWakeUp), reads every such card with its
-item: it merges cards about the same problem, withdraws cards whose issue is over after checking
-the source, closes items whose done-when is met (their cards leave by code), and starts a Wake-up
-for an item whose card is out of date, whose card replaces it (`api.round_wake_ups`,
-`store.card_redos`). It never makes a card itself, notifies or decides an approval."""
+"""The hourly tidy-up of what is in front of the user, a job of its own beside the rounds."""
 
 import logging
 import sqlite3
@@ -55,7 +47,6 @@ class TidyUp:
 
 
 def _look(agent: Agent, database: sqlite3.Connection, now: float) -> None:
-    """The model's pass over Home, when there is anything on it and no tidy-up still at work."""
     cards = on_home(database, now)
     if not cards or _at_work(database):
         return
@@ -76,8 +67,6 @@ def _look(agent: Agent, database: sqlite3.Connection, now: float) -> None:
 
 
 def _clean_up_once(agent: Agent, database: sqlite3.Connection, now: float) -> None:
-    """The one-time look over the Open items carried into OPEN_ITEMS.md: the tidy-up's tools
-    (sources to read, nothing to change but Open items) and its own prompt."""
     with transaction(database):
         if not open_items.open_now(database):
             open_items_cleanup.started(database, None, now)
@@ -111,7 +100,6 @@ def on_home(database: sqlite3.Connection, now: float) -> list[execution_cards.Ca
 
 
 def _last_look(database: sqlite3.Connection) -> float:
-    """When the last hourly tidy-up was admitted; 0 for none."""
     row = database.execute(
         "SELECT MAX(t.created_at) FROM tasks t JOIN sessions s ON s.id=t.session_id"
         " WHERE s.surface='tidy_up'"

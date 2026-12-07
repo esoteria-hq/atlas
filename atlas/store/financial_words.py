@@ -1,10 +1,5 @@
 """What a card's How? says, in the user's words: how its money was worked out and what research
-quoted, never the engine's arithmetic, field names, ids, paths, JSON, YAML or CSV (live 2026-11-03
-it read "Finite summary quantity: None"; live 2026-11-07 its From row read `"attachments": []`,
-then a deal's YAML, a CSV row and "people/marcus-lee"; later an event record's name, id and
-times, and Markdown's asterisks and headings). A passage of fields is named, not quoted
-(`named_in`); an event record is named for what it is, with one plain sentence from it
-(`recorded`); Markdown reads as its plain words."""
+quoted."""
 
 import json
 import re
@@ -16,12 +11,8 @@ from atlas.memory.addressing import as_you
 from atlas.store.financial_models import AmountInputs
 from atlas.store.rolodex_top_block import FOLDERS
 
-# The words a finding says, kept as said: every look at the money, the routines and the cards says
-# each shown finding's words again, nearly half of what a look at the money cost (0.7 s of 1.5 s
-# on 400 findings, ESO-185). About 15 strings a finding, a few hundred characters each.
 _SAID_AGAIN = lru_cache(maxsize=16_384)
 
-# What the figure rests on, by `basis`.
 _BASIS = {
     "observed": "Read from the source.",
     "estimated": "An estimate.",
@@ -56,7 +47,6 @@ def worked_out(amount: AmountInputs) -> str:
 
 
 def _how_often(amount: AmountInputs) -> str:
-    """ ", once", " a month", or " a month, for 12 months", after the figure."""
     if amount.cadence == "once":
         return ", once"
     if amount.aggregate_quantity is None:
@@ -65,13 +55,10 @@ def _how_often(amount: AmountInputs) -> str:
 
 
 def _number(value: Decimal) -> str:
-    """A whole number with its thousands marked, else up to two places."""
     whole = value.to_integral_value()
     return f"{whole:,}" if value == whole else f"{value:,.2f}"
 
 
-# The currencies the app shows by their sign, as Home and the cards do ("$40,000"); any other
-# reads with its code after the figure ("9,500 CHF").
 _SIGNS = {"USD": "$", "EUR": "€", "GBP": "£"}
 
 
@@ -84,41 +71,28 @@ def money_words(value: Decimal, currency: str) -> str:
 
 
 _STRING = r'"(?:[^"\\]|\\.)*"'
-# A JSON member as research read it: `"key": value`, its value a string, a number or word, a list
-# of strings, numbers or words (`"to": ["marcus@globex.com"]`), or an empty object.
 _MEMBER = re.compile(
     rf"({_STRING})\s*:\s*({_STRING}|\[\s*(?:(?:{_STRING}|[-\w.]+)\s*,?\s*)*\]|\{{\s*\}}|[-\w.]+)"
 )
-# A member that only identifies a record (`"id": "seed-globex"`, `"session_id": …`).
 _ID_KEY = re.compile(r'"(?:[a-z_]*_)?ids?"')
-# A moment as a record keeps it (`2026-11-07T09:00:00+00:00`, `2026-11-07 14:30 IST`).
 _STAMP = re.compile(
     r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}|\s[A-Z]{2,5}\b)?"
 )
-# What only the engine reads: a long run of digits (a record's number), a hash, or a field or call
-# name (`amount_cents`, `call_crm`); never part of an address or link.
 _ID = r"(?<![\w@./-])(?:\d{7,}|[0-9a-f]{16,}|[a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w@/-])"
 _IDS = re.compile(_ID)
 _KEYED = re.compile(_ID + r"\s*:\s*")
-# A Rolodex page's path, as a link or alone (`[[people/marcus-lee]]`, `companies/acme.md`), and a
-# source note's (`raw/2026/11/gm-18c2.md`).
 _FOLDERS = "|".join(FOLDERS)
 _PAGE = re.compile(
     rf"\[\[\s*(?:{_FOLDERS})/([a-z0-9][a-z0-9-]*)(?:\.md)?\s*\]\]"
     rf"|(?<![\w./-])(?:{_FOLDERS})/([a-z0-9][a-z0-9-]*)(?:\.md)?(?![\w/-])"
 )
 _NOTE = re.compile(r"(?<![\w./-])(?:\.\./)*raw/[\w./-]+")
-# A markdown link, which reads as its words; a JSON key left before a value of fields.
 _LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
 _KEY = re.compile(rf"{_STRING}\s*:\s*")
 _UNSPOKEN = re.compile(f"{_ID}|{_PAGE.pattern}|{_NOTE.pattern}")
-# A field's coded value ("grow", "negotiating", "meeting.write_up.ready"), not words.
 _CODE = re.compile(r"[a-z]+|[a-z_]+(?:\.[a-z_]+){2,}")
-# A passage of fields rather than words: a YAML field (`stage: negotiating`, `- name: Acme pilot`;
-# two make a block), or a CSV row (cells joined by commas with no space after any).
 _YAML_FIELD = re.compile(r"(?:^|\s)-?\s*[a-z][a-z0-9_]*:(?=\s|$)", re.MULTILINE)
 _CSV_ROW = re.compile(r"^[^,\n]*(?:,(?!\s)[^,\n]*){3,}$", re.MULTILINE)
-# What a passage of fields is about: its name, title or subject, in YAML or JSON.
 _NAMED = re.compile(
     r'(?<![\w])"?(?:name|title|subject)"?\s*:\s*"?([^"\n]+?)\s*'
     r'(?="|,\s*"|\n|$|\s+-?\s*[a-z][a-z0-9_]*:\s)'
@@ -128,17 +102,11 @@ _A_DEAL = re.compile(r'(?<![\w])"?(?:stage|amount|crm_stage)"?\s*:')
 
 @_SAID_AGAIN
 def in_words(quote: str) -> str:
-    """A passage research quoted as the user reads it under How?: each JSON member as its words
-    (`"name": "Acme pilot"` reads "Acme pilot"), a Rolodex page's path as the name it gives, with
-    no ids, field names, codes, brackets or escaped quotes; empty when it holds no words
-    (`"attachments": []`) or is fields rather than words (a YAML block, a CSV row, a JSON object),
-    which `named_in` names instead. Markdown reads as its plain words, and a member that only
-    identifies its record, or a moment as a record keeps it, reads as nothing."""
+    """A passage research quoted as the user reads it under How?; empty when it holds no words or
+    is fields rather than words, which `named_in` names instead."""
     text = _unescaped(quote)
     if _fields(text):
         return ""
-    # Of several members, only those that say something read: a record's other values alone are
-    # its fields (live 2026-11-07 From read "USD, Acme pilot" and "... ... Globex renewal").
     several = len(_MEMBER.findall(text)) > 1
 
     def member_words(member: re.Match[str]) -> str:
@@ -152,29 +120,24 @@ def in_words(quote: str) -> str:
     text = re.sub(r"[\[\]{}]", " ", _IDS.sub("", text))
     text = re.sub(r"\(\s*\)", "", " ".join(text.split()))
     text = re.sub(r"(\.\.\.|…|[.!?])\s*,", r"\1", re.sub(r"\s*,(\s*,)+", ",", text))
-    # An elision left joining nothing goes: several in a row are one, and none opens the words.
     text = _ELISION_OPENS.sub("", _ELISIONS.sub(r"\1 ", text))
     return re.sub(r"\s+([,;:)]|\.(?!\.))", r"\1", text).strip(" ,:;-")
 
 
 _ELISIONS = re.compile(r"(\.\.\.|…)(?:[\s,]*(?:\.\.\.|…))+\s*")
 _ELISION_OPENS = re.compile(r"^[\s,]*(?:\.\.\.|…)\s*")
-# A sentence's worth of words, which a record's member says rather than names.
 _SENTENCE_WORDS = 6
 
 
 def _says_something(words: str) -> bool:
-    """Whether a member's words are a sentence ("Numbers for 40 more seats."), not a value a
-    record names ("USD", "Acme pilot")."""
     said = words.strip().rstrip("\"'”’)")
     return said.endswith((".", "!", "?", "…")) or len(said.split()) >= _SENTENCE_WORDS
 
 
 @_SAID_AGAIN
 def recorded(quote: str) -> tuple[str, str] | None:
-    """What an event record research quoted is, as the user knows it ("The Globex renewal
-    call's write-up"), and at most one plain sentence from it; None when the quote is no event
-    record. A record of a kind with no words reads as an update, with nothing from it."""
+    """What an event record research quoted is, as the user knows it, and at most one plain
+    sentence from it; None when the quote is no event record."""
     text = _unescaped(quote)
     event = _EVENT.search(text)
     if event is None:
@@ -189,8 +152,7 @@ def recorded(quote: str) -> tuple[str, str] | None:
 
 @_SAID_AGAIN
 def named_in(quote: str) -> str | None:
-    """What a passage of fields is about, as the user names it: "the Acme pilot deal" for a
-    deal's fields, else the name, title or subject it gives; None for words, or fields that
+    """What a passage of fields is about, as the user names it; None for words, or fields that
     name nothing."""
     text = _unescaped(quote)
     if not _fields(text) or not (found := _NAMED.search(text)):
@@ -209,7 +171,6 @@ def _fields(text: str) -> bool:
 
 
 def _deslugged(slug: str) -> str:
-    """A page's name from its file's: `marcus-lee` reads "Marcus Lee"."""
     return " ".join(word.capitalize() for word in slug.split("-"))
 
 
@@ -228,7 +189,6 @@ def _words(value: str) -> str:
 
 
 def _unescaped(quote: str) -> str:
-    """A quote copied from inside a JSON text (`\\"to\\": …`, `\\n`) as the text it is."""
     text = quote
     while '\\"' in text:
         try:
@@ -238,8 +198,6 @@ def _unescaped(quote: str) -> str:
     return text
 
 
-# An event record Atlas was handed (`promise_observations`), by its `event`: how it is named, from
-# which of its fields, when that field is not in the quote, and the field one sentence comes from.
 @dataclass(frozen=True)
 class _Event:
     named: str
@@ -258,12 +216,10 @@ _EVENTS = {
     ),
 }
 _AN_UPDATE = "An update Atlas read"
-# The longest sentence From takes from a record.
 _SENTENCE_CHARS = 200
 
 
 def _value(text: str, key: str) -> str | None:
-    """The words of the record's first string member called `key`, its end cut off or not."""
     found = re.search(rf'"{key}"\s*:\s*"((?:[^"\\]|\\.)*)', text)
     if found is None:
         return None
@@ -275,7 +231,6 @@ def _value(text: str, key: str) -> str | None:
 
 
 def _sentence(text: str) -> str:
-    """The first sentence of a passage's words, past its headings."""
     lines = [_line(each) for each in text.splitlines()]
     words = " ".join(said for said, joiner in lines if said and joiner != ":")
     first = re.match(r".+?[.!?](?=\s|$)", _plain(words))
@@ -303,8 +258,6 @@ _MARKS = (
 
 
 def _plain(text: str) -> str:
-    """Markdown as its plain words on one line: a heading ends in a colon, list items and table
-    rows (cells joined by commas) in semicolons, and emphasis, code, links and rules go."""
     lines = [(said, joiner) for said, joiner in map(_line, text.splitlines()) if said]
     text = " ".join(
         said if index == len(lines) - 1 or said[-1] in ".!?:;,…—-" else said + joiner.strip()
@@ -316,7 +269,6 @@ def _plain(text: str) -> str:
 
 
 def _line(line: str) -> tuple[str, str]:
-    """A Markdown line's words and what joins it to the next."""
     if _RULE.fullmatch(line):
         return "", ""
     if heading := _HEADING.fullmatch(line):
@@ -332,27 +284,21 @@ def _line(line: str) -> tuple[str, str]:
 
 
 def unspoken(text: str) -> str | None:
-    """The first id, field name, Rolodex path or word only the engine uses ("the card's own
-    payload", live 2026-11-07) in words the user reads, if any."""
+    """The first id, field name, Rolodex path or word only the engine uses in `text`; None when
+    there is none."""
     found = _UNSPOKEN.search(text) or _ENGINE_WORDS.search(text)
     return found.group(0) if found else None
 
 
 _ENGINE_WORDS = re.compile(r"\b(?:payloads?|card kinds?)\b", re.IGNORECASE)
-# An amount in cents as research may write it from a record's `amount_cents`, and the money it
-# gives in brackets after it, if any ("4,000,000 cents (40,000 USD)").
 _CENTS = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s+cents\b(?:\s*\(([^()]*\d[^()]*)\))?")
-# An amount written with its code in a currency the app shows by its sign ("22,500 USD").
 _CODED = re.compile(rf"(?<![\w.,$€£])(\d[\d,]*(?:\.\d+)?)\s+({'|'.join(_SIGNS)})\b")
 
 
 @_SAID_AGAIN
 def said_to_you(words: str, currency: str | None) -> str:
-    """Words written for How? as the user reads them: said to them, as Atlas shows a memory
-    ("the user's business" reads "your business", `addressing.as_you`), and money as the app
-    shows it, in cents as the figure's `currency` ("4,000,000 cents (40,000 USD)" reads
-    "$40,000", "22,500 USD" "$22,500"; live 2026-11-07 How? said "the user" and "4,000,000
-    cents")."""
+    """Words written for How? as the user reads them: said to them ("the user's business" reads
+    "your business"), and money as the app shows it in the figure's `currency`."""
 
     def from_cents(cents: re.Match[str]) -> str:
         if currency is None:

@@ -85,9 +85,6 @@ class PrivateInput:
             )
 
     def _marker(self, session: ReadySession, site: str) -> private_fill.MarkField:
-        """Marks a snapshot's numbered element on `session`'s page as `MARK_ELEMENT` does, while
-        the page is on `site`."""
-
         async def mark_element(ref: int, key: str, kind: str) -> str:
             node = await self._element(session, ref)
             return await call_on(
@@ -122,7 +119,6 @@ class PrivateInput:
 
         site = private_fill.page_origin(await page.get_url())
         if not site:
-            # With no site to hold it to, the card would be typed unchecked.
             return CheckoutOutcome(outcome="take_over", detail=checkout.UNCHECKED)
         paid = await checkout.pay(
             card,
@@ -144,7 +140,6 @@ class PrivateInput:
         jpeg: str | None = None
         try:
             async with within(self._give_up_after):
-                # The read hides what the private fill typed; a picture would show it plainly.
                 await self._check_capture()
                 jpeg = await page.screenshot(format="jpeg", quality=JPEG_QUALITY)
         except Exception:  # noqa: BLE001 - the page afterwards stands without a picture of it

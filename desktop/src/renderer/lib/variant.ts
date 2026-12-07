@@ -1,14 +1,10 @@
-// Taste sets for a design review (REDESIGN-R5 16, FIX-SPEC-R5 R30): a few resolved variants of one
-// screen, picked by a value in this computer's storage, so each can be captured and rated. Only a
-// build that is not packaged reads it (a development build, or a verify-atlas run, which alone has
-// `window.atlas.verify`); every packaged build is "a", and no variant code path runs there. The one
-// owner of the `atlas-variant-` keys (stored-values.json).
+// Taste sets for a design review: a few variants of one screen, picked by a kept `atlas-variant-`
+// value.
 
 export type Variant = "a" | "b" | "c" | "d";
 
 const PREFIX = "atlas-variant-";
 
-/** Whether this build may show a taste set's other variants. */
 function rated(): boolean {
   return import.meta.env.DEV || !!window.atlas?.verify;
 }
@@ -17,8 +13,7 @@ function keyOf(name: string): string {
   return `${PREFIX}${name}`;
 }
 
-/** The variant of taste set `name` this window shows: "a" unless a build that is not packaged has
- * "b", "c" or "d" kept for it. */
+/** The variant of taste set `name` this window shows; always "a" in a packaged build. */
 export function variant(name: string): Variant {
   if (!rated()) return "a";
   try {

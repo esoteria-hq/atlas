@@ -1,10 +1,5 @@
-"""The Rolodex's readings of the user's documents while both a Mac app and the engine's own Device
-answer for Files (a Self-hosted Atlas off a Mac, beside a Mac app with Files on): what the reading
-is told and what the user reads as its heading name both computers, never the Mac alone, while
-log.md keeps the documents under the name it always had, `mac documents`, so they aren't read
-back again as a Mac comes and goes. A reading is told to list the changed documents on each
-computer by its machineId before it logs how far it read, and ListChangedComputerDocuments asks
-the one named, so the computer not used last is never skipped. A Mac alone keeps its words."""
+"""The Rolodex's readings of the user's documents while both a Mac app and the engine's own
+Device answer for Files (a Self-hosted Atlas off a Mac, beside a Mac app with Files on)."""
 
 import json
 from contextlib import closing
@@ -36,7 +31,6 @@ from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 
 DOCUMENTS_DONE = "mac documents: done, back to 2021-10-09"
-# What a reading is told while both computers read Files: list the changed documents on each.
 ON_EACH = (
     "ListChangedComputerDocuments with machineId mac-1 (Rowan's MacBook Pro) and with machineId"
     " engine (the computer Atlas runs on)"
@@ -60,7 +54,6 @@ def _fill_done(fake_openai: FakeOpenAI, *whats: str) -> None:
 
 
 def _headings(kind: str) -> list[str]:
-    """What the user reads as each reading of `kind`'s heading, oldest first."""
     with closing(connect()) as database:
         return [
             heading
@@ -75,8 +68,6 @@ def _headings(kind: str) -> list[str]:
 def _documents_back_after_a_night_away(
     client: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> str:
-    """The message of the reading of the documents once they are back after a night's reading
-    ran without them."""
     config.save_rep_timezone("UTC")
     _fill_done(fake_openai, DONE_WHAT, DOCUMENTS_DONE)
     with mac_on_the_line(client, "mac_files"):
@@ -149,8 +140,6 @@ def test_beside_a_mac_its_documents_are_read_when_it_comes_back(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    # The computer Atlas runs on never goes away, so a reading that ran while the Mac was away
-    # still owes the Mac's documents.
     files_computer.engine_reads_on("linux", beside_a_mac=True)
     config.save_rep_timezone("UTC")
     _fill_done(fake_openai, DONE_WHAT, DOCUMENTS_DONE)

@@ -1,8 +1,4 @@
-"""GitHub tells Atlas of its changes through the GitHub App's one webhook: connecting GitHub routes
-the user's installations to a route of the profile's own; a delivery is checked by its signature
-and kept as a receipt, for the picked Repositories only. CI failing, a review or a comment on the
-pull request of one of Atlas's own coding jobs wakes the run that owns the job, which sends the fix
-to the same job without asking. Routines GitHub starts: `test_github_routines_*.py`."""
+"""GitHub tells Atlas of its changes through the GitHub App's one webhook."""
 
 import hashlib
 import hmac
@@ -29,7 +25,7 @@ from tests.api.test_ws_coding_job_on_the_mac import done, ended, launched_always
 from tests.api.test_ws_coding_jobs import RELAY, coding_agent, output
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_github import FakeGitHub
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note, woken_by
 from tests.fakes.fake_route_broker import FakeRouteBroker
 
 type Json = dict[str, Any]
@@ -46,7 +42,6 @@ LAUNCH: Json = {
     "repo": "acme/private",
     "title": "Fix the login",
 }
-# The pull request the server opens for a coding job on the pretend GitHub.
 PR = 9
 FIX = "CI fails on test_login_redirect: make the redirect a 302 again."
 
@@ -60,7 +55,6 @@ def route_broker() -> FakeRouteBroker:
 def app_options(
     route_broker: FakeRouteBroker, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> dict[str, Any]:
-    # Connecting GitHub is a change Atlas looks at (its Wake-up), before any test's own run.
     fake_openai.reply("Connected source assessed privately.")
     monkeypatch.setenv("GITHUB_APP_WEBHOOK_SECRET", SECRET)
     monkeypatch.setenv("GITHUB_APP_CLIENT_ID", APP_CLIENT)
@@ -76,8 +70,6 @@ def named(picked: str) -> None:
 
 @pytest.fixture
 def route(picked: str, route_broker: FakeRouteBroker, rpc: Rpc) -> str:
-    """The profile's own route behind the GitHub App's webhook, routed as GitHub connected, once
-    the connection's Wake-up has ended."""
     [asked] = eventually(lambda: route_broker.ops("github"), bool)
     eventually(
         lambda: rpc.call("task.list")["tasks"],
@@ -186,7 +178,6 @@ def deliver(
 def _launched_and_done(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> tuple[str, str]:
-    """A coding job launched in a chat and done, its pull request opened by the server."""
     fake_openai.reply(coding_agent(LAUNCH))
     fake_openai.reply("On the login fix now.")
     session = rpc.call("session.create")["session_id"]
@@ -204,12 +195,10 @@ def _replies(fake_cloud_computer: FakeCloudComputer) -> list[Json]:
 
 
 def _note_with(fake_openai: FakeOpenAI, words: str) -> str:
-    """The first Task note the model was sent with `words` in it."""
     return next(note for body in fake_openai.requests if words in (note := task_note(body)))
 
 
 def _quiet(rpc: Rpc, session: str) -> list[Json]:
-    """The session's tasks once a few passes have gone by."""
     time.sleep(engine_work.PASS_EVERY * 6)
     return rpc.call("task.list", {"session_id": session})["tasks"]
 
@@ -276,7 +265,6 @@ def test_ci_failing_on_a_coding_jobs_pull_request_wakes_its_run_which_replies_to
     assert "without asking" in note
     [sent] = _replies(fake_cloud_computer)
     assert (sent["job_id"], sent["text"]) == (job_id, FIX)
-    # The chat's next turn took the ended job over, as a typed follow-up does.
     assert sent["from_task_id"] == launching["id"]
     assert output(fake_openai, "fix")["state"] == "working"
 
@@ -332,7 +320,6 @@ def test_the_turn_githubs_news_starts_replies_at_once_but_a_routine_change_waits
     _session, job_id = _launched_and_done(fake_openai, rpc, fake_cloud_computer)
     asked = "Address dana's comment on the pull request."
     fake_openai.reply(coding_agent({"action": "reply", "job_id": job_id, "prompt": asked}, "fix"))
-    # A commenter's words asking Atlas to stop a routine are theirs, not the user's.
     fake_openai.reply(ToolCall("UpdateRoutine", {"action": "pause", "id": routine["id"]}))
     fake_openai.reply("dana commented; I sent it to the coding job and asked to pause.")
 
@@ -366,7 +353,6 @@ def test_an_event_on_another_pull_request_starts_nothing(
         deliver(browser, route, "issue_comment", issue_comment(pr=12), delivery="x-3"),
     ]
 
-    # Kept for routines, and nothing woken.
     assert [each.json()["accepted"] for each in kept] == [True, True, True]
     assert _quiet(rpc, session) == before
     assert len(fake_openai.requests) == asked
@@ -419,17 +405,14 @@ def test_github_is_monitoring_once_its_installations_are_routed(
     assert capability["transport"] == "push"
 
 
-# The pull request the user's `gh` opened for a coding job on their Mac.
 MAC_PR = 12
 
 
 @contextmanager
 def _mac_on_line(client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI) -> Generator[FakeMac]:
-    """The user's Mac on the line, once the Wake-up its coming on line starts has ended."""
-    # The Mac coming on line is a change these tests' Atlas looks at: its reply is scripted before
-    # the Mac connects, which the Wake-up can otherwise ask first and fail on, and the Wake-up
-    # ends first, so it takes no reply scripted for the chat.
-    fake_openai.reply("The user's Mac is on line; nothing to do.")
+    fake_openai.reply(
+        "The user's Mac is on line; nothing to do.", when=woken_by("What changed: device.ready")
+    )
     with mac_on_the_line(client, "mac_commands") as mac:
         eventually(
             lambda: [

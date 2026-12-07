@@ -299,8 +299,6 @@ def test_slack_question_after_context_expiry_still_refreshes_its_exact_conversat
     assert deliver(browser, clock, payload()).status_code == 202
     card = waiting_card(rpc)
     question = rpc.call("task.questions", {"task_id": card["id"]})
-    # The user sets the question aside until the next morning, so it is still theirs to answer
-    # once the day it came in has ended and the event's context has expired.
     assert rpc.call(
         "execution.attention",
         {"task_id": card["id"], "action": "not_now", "question_id": question["question_id"]},
@@ -397,7 +395,6 @@ def test_slack_health_is_scoped_and_removal_fences_old_deliveries(
     first = next(
         source for source in rpc.call("source.list")["connections"] if source["provider"] == "slack"
     )
-    # Set up as the rep connected: a change routine can rely on it before any message arrives.
     assert first["state"] == "monitoring"
     fake_openai.reply("The source was reviewed quietly.")
     assert deliver(browser, clock, payload()).status_code == 202

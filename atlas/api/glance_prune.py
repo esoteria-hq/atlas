@@ -1,6 +1,4 @@
-"""The daily prune of Glances older than 90 days (`glances.prune`), on the recovery loop's pass, as
-the observations are pruned on the admission loop's: once when the engine starts and then each day
-on the engine's clock (.scratch/glances/spec.md, The engine store)."""
+"""The daily prune of Glances older than 90 days (`glances.prune`), on the recovery loop's pass."""
 
 import sqlite3
 

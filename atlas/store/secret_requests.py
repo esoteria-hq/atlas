@@ -136,8 +136,8 @@ def _request(row: tuple[object, ...]) -> SecretRequest:
 
 
 def forget_unbound(database: sqlite3.Connection) -> None:
-    """Forget every request whose session is gone: the user's Forget everything, after the
-    sessions it takes."""
+    """Forget every request whose session is gone; call it after Forget everything deletes the
+    sessions."""
     with transaction(database):
         database.execute(
             "DELETE FROM secret_requests WHERE session_id NOT IN (SELECT id FROM sessions)"

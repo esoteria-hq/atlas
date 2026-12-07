@@ -24,7 +24,6 @@ it("opens the engine morning brief from Home and stamps it read", async () => {
     read_at: null,
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  // Home's Today lists it as its first row; a press reads it.
   const wrote = await screen.findByRole("region", { name: "Today" });
   await user.click(await within(wrote).findByRole("button", { description: /^Morning brief/ }));
   expect((await screen.findAllByText("Call Acme today.")).length).toBeGreaterThan(0);
@@ -38,7 +37,6 @@ it("changes morning delivery time through the engine settings", async () => {
   const { railTo } = await import("./open-main-window");
   await railTo(user, "Routines");
   const input = await screen.findByLabelText("Morning brief time");
-  // R64: the zone in its own words, never a raw zone id.
   expect(document.querySelector("main")?.textContent ?? "").not.toMatch(/[A-Z][a-z]+\/[A-Z]/);
   const { fireEvent } = await import("@testing-library/react");
   fireEvent.change(input, { target: { value: "07:15" } });
@@ -53,7 +51,6 @@ it("changes morning delivery time through the engine settings", async () => {
 });
 
 it("opens retained preparation and write-up on the meeting page", async () => {
-  // A fixed morning, so the meeting an hour on is on today's Calendar whatever the hour.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 9, 10, 8));
   const engine = new FakeEngine();
@@ -95,7 +92,6 @@ it("opens retained preparation and write-up on the meeting page", async () => {
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
   await screen.findByRole("button", { name: "Record audio" });
-  // By moment (option B): before the call the brief shows, and a write-up already in shows too.
   await screen.findByText("Ask about the decision process.");
   await screen.findByText("Buyer requested the quote on Friday.");
   expect(
@@ -120,7 +116,6 @@ it("Documents over the engine says how long each kind stays in the list", async 
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await screen.findByRole("region", { name: "Today" });
   await searchTo(user, "Documents");
-  // Folded at the page's foot until asked (REDESIGN-R5 15).
   const fold = await screen.findByRole("button", { name: "How long documents stay" });
   expect(fold).toHaveAttribute("aria-expanded", "false");
   await user.click(fold);
@@ -157,21 +152,16 @@ it("a document Atlas made in a chat is in Documents, read, and opens with its pr
 
   const tabs = await screen.findByRole("tablist", { name: "Kinds of document" });
   expect(within(tabs).getByRole("tab", { name: "From your chats 1" })).toBeVisible();
-  // Made today, it is one of today's rows (R101), its kind in its description (R136), the chat it
-  // came from under its title.
   const today = screen.getByRole("region", { name: "Today" });
   const tile = within(today).getByRole("button", { name: /Territory plan\.md/ });
   expect(tile).toHaveAccessibleDescription(/from your chats/i);
   expect(tile).toHaveTextContent("Planning Q4");
   await user.click(tile);
-  // Its preview, as beside the chat, with Download and the way back to its chat.
   expect(await screen.findByText("bytes of Territory plan.md")).toBeVisible();
   expect(screen.getByRole("button", { name: /Download/ })).toBeVisible();
-  // Documents leave the list only by time: no Remove here.
   expect(screen.queryByRole("button", { name: /Remove file/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: /Open the chat/ }));
   expect(engine.calls).toContain("document.get");
-  // Read since it was made: Home's Atlas wrote never lists it.
   expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
 });
 
@@ -194,7 +184,6 @@ it("a file a routine made is an unread Routine report, on Home too, and opens wi
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   const wrote = await screen.findByRole("region", { name: "Today" });
   await user.click(await within(wrote).findByRole("button", { name: /Pipeline check\.md/ }));
-  // Its preview, where it came from and the way to its routine; it is no chat's.
   expect(await screen.findByText("bytes of Pipeline check.md")).toBeVisible();
   expect(screen.getByText("Routine report · Pipeline check")).toBeVisible();
   expect(screen.getByRole("button", { name: /Download/ })).toBeVisible();
@@ -238,7 +227,6 @@ it("a brief shows what it was written from in the reader, never on its tile", as
   expect(sources).toHaveTextContent("Acme pilot, Contract Sent");
 });
 
-/** An unread routine report made `minutesAgo`, from the routine named `routine`. */
 function report(engine: FakeEngine, name: string, routine: string, minutesAgo: number) {
   const file = publishedFile(engine, `${routine}-run`, name);
   engine.documents.set(file.id, {
@@ -257,7 +245,6 @@ function report(engine: FakeEngine, name: string, routine: string, minutesAgo: n
 }
 
 it("Home's Today's output lists the six newest unread, two of one kind as well, then how many more", async () => {
-  // Noon: in the minutes after midnight the older reports were yesterday's, and Today left them out.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 9, 10, 12));
   const engine = new FakeEngine();
@@ -327,6 +314,7 @@ it("a meeting offer's Open brief opens the meeting on its brief", async () => {
       briefs_enabled: true,
       brief_state: "ready",
       brief_id: "pre-doc",
+      write_up_state: "absent",
     },
   ];
   engine.documents.set("pre-doc", {

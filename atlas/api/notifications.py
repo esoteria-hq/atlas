@@ -1,4 +1,4 @@
-"""Authenticated socket handlers for the rep's notification queue: each notice says what its card
+"""Authenticated socket handlers for the user's notification queue: each notice says what its card
 needs and the card's heading, and opens that card."""
 
 from atlas.api.card_views import cards_viewed
@@ -59,13 +59,12 @@ async def claim(connection: Connection, params: NotificationClaimParams) -> Noti
 
 def opened_card(connection: Connection, notice: dict[str, object], waiting: str) -> dict[str, str]:
     """The one card the notice opens (`card_id`) and the heading it reads now, `waiting` being the
-    task that needs the rep: for an approval its newest pending approval card, as Approvals shows
+    task that needs the user: for an approval its newest pending approval card, as Approvals shows
     it (a chat's own too, in that chat); for a question or a stuck card, that task, a "did it go
     through?" question reading as its card does, and none when no Atlas card owns it (its chat
     opens)."""
     database, work = connection.database, str(notice["task_id"])
     if posted := notice.pop("card_id", None):
-        # An approval card Atlas posted by itself (a renewal quote): the notice opens it.
         return {"card_id": str(posted)}
     owned = execution_cards.owning_card(database, work) is not None
     if notice["kind"] != "approval":
@@ -95,8 +94,6 @@ def opened_card(connection: Connection, notice: dict[str, object], waiting: str)
 
 
 def _unsure_heading(connection: Connection, task_id: str) -> str | None:
-    """A "did it go through?" question's heading, as its card reads: what the step was doing, or
-    a helper's by what that helper was doing; None for work not waiting on one."""
     task = tasks.find(connection.database, task_id)
     if task is None or task.wait_reason != "reconciliation":
         return None

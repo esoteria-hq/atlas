@@ -1,6 +1,6 @@
 """Scripted fake of an app of the apps table reached through its own API, and of its sign-in
 server, served to the engine's HTTP client in-process: any app with an `ApiRoute`, told apart by a
-`RestVendor` saying where it answers and how the rep connects it (`tests/fakes/rest_vendors.py` has
+`RestVendor` saying where it answers and how the user connects it (`tests/fakes/rest_vendors.py` has
 Copper's and Tomba's sign-ins, and Nutshell's, Icypeas's, FullEnrich's, ZeroBounce's, Coresignal's
 and Smartlead's keys).
 
@@ -27,7 +27,7 @@ requires (Copper's `X-PW-Application`) is HTTP 400. With `fake.down` set, the ap
 at all. A vendor naming a credits header (Coresignal's `x-credits-remaining`) sends, with each
 answer, its allowance less the credits used.
 
-An app the rep connects with a key (`key`) takes the keys the test gives it (`fake.give_key(key,
+An app the user connects with a key (`key`) takes the keys the test gives it (`fake.give_key(key,
 user)`), each carried as its entry's `ApiRoute.auth` says: a Bearer token (FullEnrich's), the
 whole `Authorization` header (Icypeas's), an `apikey` header (Coresignal's), HTTP Basic with the
 user's login email as its user name (Nutshell's), or the `api_key` query parameter (Smartlead's,
@@ -90,7 +90,7 @@ class RestVendor:
     # user given the credits used.
     account_method: str
     account: Callable[[VendorUser, float], Answer]
-    # The consent page and the token endpoint, whole addresses, for an app the rep signs in to.
+    # The consent page and the token endpoint, whole addresses, for an app the user signs in to.
     authorize_url: str = ""
     token_url: str = ""
     scopes: tuple[str, ...] = ()
@@ -198,7 +198,6 @@ class FakeRestVendor(httpx.AsyncBaseTransport):
         self._tokens: dict[str, _Access] = {}
         self._refresh_tokens: dict[str, _Grant] = {}
         self._dead: set[str] = set()
-        # Each key the app takes, by the user it is.
         self._keys: dict[str, VendorUser] = {}
         self._ids = itertools.count(1)
         self._sign_ins = itertools.count(1)
@@ -217,11 +216,11 @@ class FakeRestVendor(httpx.AsyncBaseTransport):
         self._keys[key] = user
 
     def take_back(self, key: str) -> None:
-        """The app no longer takes `key`, as when the rep deletes it there."""
+        """The app no longer takes `key`, as when the user deletes it there."""
         self._keys.pop(key, None)
 
     def sign_in(self, consent_url: str, user: VendorUser) -> str:
-        """`user` presses Allow on the page `consent_url` opens: the code the app sends the rep's
+        """`user` presses Allow on the page `consent_url` opens: the code the app sends the user's
         browser back with. Fails the test when the app's page wouldn't take the link."""
         parts = urlsplit(consent_url)
         assert f"{parts.scheme}://{parts.netloc}{parts.path}" == self.vendor.authorize_url
@@ -376,7 +375,6 @@ class FakeRestVendor(httpx.AsyncBaseTransport):
             return httpx.Response(200, json=self._issue(grant))
 
     def _issue(self, grant: _Grant) -> Json:
-        """New tokens for `grant`. Called under the lock."""
         serial = next(self._ids)
         access = f"{self.vendor.app}-access-{serial}"
         life = self.vendor.token_life
@@ -423,7 +421,6 @@ class FakeRestVendor(httpx.AsyncBaseTransport):
         return httpx.Response(200, json=given(call) if callable(given) else given, headers=headers)
 
     def _signed_in(self, request: httpx.Request) -> VendorUser | None:
-        """Whose live access token the request carries; None for none."""
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         with self._lock:
             access = self._tokens.get(token)
@@ -432,9 +429,6 @@ class FakeRestVendor(httpx.AsyncBaseTransport):
         return None if access is None or dead or expired else access.grant.user
 
     def _keyed(self, request: httpx.Request, body: Json) -> VendorUser | None:
-        """Whose key the request carries, as the app's entry says a key travels (in the query or,
-        for a method taking it there, the JSON body, for `api_key`); None for a key it doesn't
-        take, or Basic auth naming another login."""
         auth = cast(ApiRoute, self._app.route).auth
         if auth == "api_key":
             return self._keys.get(request.url.params.get(QUERY_KEY) or _key_in(body))
@@ -475,7 +469,6 @@ class FakeRestVendor(httpx.AsyncBaseTransport):
 
 
 def _route(method: Method, path: str) -> _Route:
-    """Where a method of the catalogue answers: its path, each parameter one segment."""
     parts = re.split(r"(\{[A-Za-z0-9_]+\})", path)
     named = [part[1:-1] for part in parts if part.startswith("{")]
     numbers = {name for name in named if method.parameters[name].get("type") == "integer"}
@@ -502,7 +495,6 @@ def _route(method: Method, path: str) -> _Route:
 
 
 def _key_in(body: Json) -> str:
-    """The key a request's JSON body carries (ZeroBounce's batch check's); empty for none."""
     given = cast(object, body)
     if not isinstance(given, dict):
         return ""
@@ -510,8 +502,6 @@ def _key_in(body: Json) -> str:
 
 
 def _without_key(body: Json) -> Json:
-    """A request's JSON body as its call records it: without a key it carries (a body that is one
-    list, Nutshell's JSON Patch, as it is)."""
     if not isinstance(cast(object, body), dict):
         return body
     return {name: value for name, value in body.items() if name != QUERY_KEY}

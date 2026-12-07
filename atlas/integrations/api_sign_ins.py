@@ -1,15 +1,7 @@
-"""Signing in to an app of the apps table through its own API (`ApiRoute.sign_in`), with no code of
-the app's own, either of two ways. Through the app Esoteria registers with the vendor
-(`EsoteriasApp`, Copper's): its client id and secret come from the key file, the consent page
-asks the entry's scopes with no PKCE (as Copper's docs give it), the code is exchanged with the
-client's secret in the form, and a token that comes with no refresh token lasts until it is
-refused, when the rep reconnects. Or by registering the profile itself at the vendor's own
-authorization server (`RegistersItself`, Tomba's), the MCP way (`mcp_sign_in`): PKCE, dynamic
-registration kept in the credentials folder, and no `resource` unless the API's metadata names
-one. Registered regional apps use fixed authorities, comma-separated scopes and offline consent
-where declared; API domains must match the selected region, refresh retains account binding,
-and declared regional revocation keeps tokens out of URLs. The app is looked up by provider id
-at each step."""
+"""Signing in to an app of the apps table through its own API (`ApiRoute.sign_in`), with no code
+of the app's own: through the app Esoteria registers with the vendor (`EsoteriasApp`, Copper's),
+or by registering the profile itself at the vendor's own authorization server (`RegistersItself`,
+Tomba's), the MCP way (`mcp_sign_in`)."""
 
 from dataclasses import replace
 from typing import Any, cast
@@ -23,7 +15,7 @@ from atlas.integrations.mcp_sign_in import McpServer
 from atlas.integrations.oauth import OAuthApp, OAuthError, SignedOut
 from atlas.integrations.tokens import Tokens
 
-# The refusals of a refresh that mean the rep's sign-in is gone.
+# The refusals of a refresh that mean the user's sign-in is gone.
 _SIGNED_OUT = frozenset({"invalid_grant"})
 
 
@@ -117,9 +109,9 @@ async def exchange_code(
 
 
 async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float) -> Tokens:
-    """Fresh tokens for `tokens`. A sign-in that gave no refresh token (Copper's, whose token
-    never runs out) can't be refreshed: once its token is refused, the rep reconnects. Raises
-    SignedOut when the vendor refuses the refresh token, OAuthError for any other refusal."""
+    """Fresh tokens for `tokens`. A sign-in that gave no refresh token (Copper's) can't be
+    refreshed: once its token is refused, the user reconnects. Raises SignedOut when the vendor
+    refuses the refresh token, OAuthError for any other refusal."""
     if isinstance(_sign_in(_entry(app)), RegistersItself):
         return await mcp_sign_in.refresh(_server(app), http, tokens, now=now)
     if not tokens.refresh_token:
@@ -175,8 +167,6 @@ def _sign_in(app: App) -> EsoteriasApp | RegistersItself:
 
 
 def _server(app: OAuthApp) -> McpServer:
-    """The vendor's authorization server, as MCP sign-in asks for it: its issuer and scopes, the
-    API's address standing for the server, and no resource unless its metadata names one."""
     entry = _entry(app)
     sign_in = cast(RegistersItself, _sign_in(entry))
     return McpServer(
@@ -190,8 +180,6 @@ def _server(app: OAuthApp) -> McpServer:
 
 
 def _tokens(answer: dict[str, Any], *, now: float, before: Tokens | None = None) -> Tokens:
-    """The tokens a token answer gives: without an expiry, good until refused; without a
-    refresh token, the one before, if any. Raises OAuthError."""
     access, refreshed = answer.get("access_token"), answer.get("refresh_token")
     if not isinstance(access, str) or not access:
         raise OAuthError("no_access_token", "The provider sent no access token.")
@@ -208,7 +196,6 @@ def _tokens(answer: dict[str, Any], *, now: float, before: Tokens | None = None)
 
 
 def _answer(response: httpx.Response) -> dict[str, Any]:
-    """A token endpoint's JSON answer; raises OAuthError with its error code when it refused."""
     try:
         body: object = response.json()
     except ValueError:

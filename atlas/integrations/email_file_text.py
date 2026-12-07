@@ -83,7 +83,6 @@ def eml_attachment(content: bytes, name: str) -> tuple[str, str, bytes]:
 
 
 def _bytes_of(part: Message) -> bytes:
-    """An attached part's bytes: an email attached in the email as the email file it is."""
     if part.get_content_type() == "message/rfc822":
         inner: object = part.get_payload()
         found = inner[0] if isinstance(inner, list) and inner else None  # pyright: ignore[reportUnknownVariableType] - isinstance narrows an `object` to list[Unknown]

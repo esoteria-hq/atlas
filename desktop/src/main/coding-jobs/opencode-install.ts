@@ -30,12 +30,10 @@ export interface Machine {
 }
 
 export interface InstallPorts {
-  /** Atlas's own folder for it, in its app data. */
   folder: string;
   machine: Machine;
   /** The server's answer, whatever its status. */
   fetch(url: string): Promise<Response>;
-  /** Unpacks a .tgz into a folder. */
   untar(archive: string, into: string): Promise<void>;
 }
 
@@ -112,8 +110,7 @@ export function installedOpenCode(ports: InstallPorts): Promise<string> {
     .finally(() => installing.delete(binary));
 }
 
-/** Only the pinned version ever runs again: the app's own pin moves only with a desktop release. A
- * job still running an older one keeps it, as an unlinked program runs on. */
+// A job still running an older version keeps it: an unlinked program runs on.
 function removeOtherVersions(folder: string, version: string): void {
   const kept = `opencode-${version}`;
   for (const name of readdirSync(folder)) {

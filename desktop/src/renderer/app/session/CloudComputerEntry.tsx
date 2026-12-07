@@ -1,15 +1,5 @@
-// The chat's Cloud computer entry, at the top of a chat that used the cloud computer (Atlas's own
-// browsing, a helper it handed browsing to, or Atlas asking the user for a step there): the
-// computer's stage (Sleeping, Waking up…, Awake; what that leaves out, such as why it can't be
-// used, in its description and tooltip), lit while the engine says a step on the cloud computer
-// runs (its `on_cloud_computer` beside the Status line, whatever words Atlas set there) and for
-// 2.5 s after, and a click opens or hides the Screen in the side pane, its live view
-// watched until Take control. It is lit too while a computerUse helper runs, whatever its status
-// words. It sits at the chat's top and opens the side pane's Screen, and it alone says the stage
-// beside the chat. It is drawn from what the chat's stored replies and helper jobs
-// say of the computer (`cloudComputerUse`), and from its lighting once lit, so it shows from a
-// chat's first message, stays after the work ends and comes back after a reload. Opening the Screen only watches: it never wakes the computer or takes it from Atlas
-// (`docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md`).
+// The chat's Cloud computer entry: its stage, lit while Atlas works there; opens the Screen.
+// The Screen only watches (docs/adr/2026-11-10-the-cloud-computers-state-is-the-engines.md).
 import { useStore } from "@nanostores/react";
 import { useEffect, useId, useState } from "react";
 import { Icon } from "../../components/icon";
@@ -20,20 +10,17 @@ import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
 import { stageDetail, stageWords } from "../screen";
 
 /** How long the entry stays lit after Atlas leaves the computer. */
-const LIT_AFTER_MS = 2_500;
+export const LIT_AFTER_MS = 2_500;
 
 const BUSY = "Atlas is using its cloud computer right now";
 
-/** The entry for chat `sessionId`; keyed by the chat, so its hold never carries to another. */
 export function CloudComputerEntry({
   sessionId,
   now,
   used: usedInChat,
 }: {
   sessionId: string | null;
-  /** Atlas, or a helper of its, is on the computer now (`cloudComputerUse`). */
   now: boolean;
-  /** The chat's replies or helpers used the computer (`cloudComputerUse`). */
   used: boolean;
 }) {
   const screen = useStore(useScreenStore().$screen);
@@ -49,12 +36,10 @@ export function CloudComputerEntry({
   if (!used) return null;
   const stage = stageWords(screen.lifecycle);
   const why = stageDetail(screen);
-  // Only the ids of what is drawn: the stage, what it leaves out, Atlas on it now.
   const described = [stage && stageId, why && whyId, lit && busyId].filter(Boolean).join(" ");
   return (
     <button
       type="button"
-      // A face that opens what it shows, the cloud computer.
       data-raw="tile"
       aria-label="Cloud computer"
       aria-describedby={described || undefined}
@@ -95,7 +80,6 @@ export function CloudComputerEntry({
   );
 }
 
-/** `on`, staying true for `ms` after it turns false. */
 function useLitFor(on: boolean, ms: number): boolean {
   const [held, setHeld] = useState(on);
   if (on && !held) setHeld(true);

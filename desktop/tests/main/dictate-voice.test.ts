@@ -1,9 +1,7 @@
-// One take's voice socket from main: the server's transcript events end the take as it says, and
-// anything the server sends that isn't a transcript fails the take with its code.
+// One take's voice socket from main.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { voiceOpener } from "../../src/main/dictate/voice";
 
-/** The voice socket main opens: it opens on the next microtask, and the test plays the server. */
 class ServerSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -34,7 +32,6 @@ class ServerSocket {
     this.onclose?.();
   }
 
-  /** Server → main, as the text of one frame. */
   says(text: string): void {
     this.onmessage?.({ data: text });
   }

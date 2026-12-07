@@ -1,4 +1,4 @@
-"""Requested external actions wait for the rep's exact card decision."""
+"""Requested external actions wait for the user's exact card decision."""
 
 import json
 import time
@@ -24,9 +24,8 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 type Json = dict[str, Any]
@@ -93,18 +92,15 @@ def test_a_chat_turn_that_leaves_a_card_ends_and_its_yes_runs_without_the_model(
     assert (notice["kind"], notice["session_id"]) == ("approval", session)
     asked = len(fake_openai.requests)
 
-    # The wake asks for its reply through SendToUser (`card_wakes`).
     fake_openai.reply(ToolCall("SendToUser", {"content": "Sent.", "end_turn": True}))
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     rpc.settle_review_turns()
 
-    # The send ran in the engine; only then did Send wake Atlas once to reply (`chat_wakes`).
     [woken] = fake_openai.requests[asked:]
     assert "The user pressed Send on your email draft card" in json.dumps(woken["input"])
     [drafted] = rpc.call("task.list", {"task_id": task["id"]})["tasks"]
     assert drafted["status"] == "completed"
-    # The wake told it; the user's next message doesn't tell it again.
     fake_openai.reply("It went.")
     rpc.submit(session, "Did it go?")
     told = str(fake_openai.requests[-1]["input"])
@@ -123,7 +119,6 @@ def test_a_chat_cards_failed_send_asks_the_user_whether_it_went(
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Send Priya a hello email"))
     fake_google.lose_send_response = True
-    # Nor can Gmail say afterwards whether it went (`tests/api/test_stamped_sends.py`).
     fake_google.fail_gmail_after("rowan@example.com", 0, 503)
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "unknown"
@@ -163,7 +158,6 @@ def test_uncertain_send_requires_receipt_reconciliation_without_retry(
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Send Priya a hello email"))
     fake_google.lose_send_response = True
-    # Nor can Gmail say afterwards whether it went (`tests/api/test_stamped_sends.py`).
     fake_google.fail_gmail_after("rowan@example.com", 0, 503)
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "unknown"
@@ -263,7 +257,6 @@ def test_pending_card_survives_engine_restart_without_sending(
 
 
 def told(fake_openai: FakeOpenAI, call_id: str) -> str:
-    """What the model was given back for its call `call_id`."""
     return next(
         item["output"]
         for request in fake_openai.requests
@@ -273,8 +266,6 @@ def told(fake_openai: FakeOpenAI, call_id: str) -> str:
 
 
 def save_card_of_atlas_own_work(fake_openai: FakeOpenAI, rpc: Rpc, made: Json) -> Json:
-    """The save card a file WriteDocument makes with `made` waits on, in work Atlas started
-    itself, before the file goes into the user's drive; the work that made it finished."""
     routine_id = rpc.call(
         "routine.save",
         {
@@ -286,19 +277,16 @@ def save_card_of_atlas_own_work(fake_openai: FakeOpenAI, rpc: Rpc, made: Json) -
     with closing(connect()) as database:
         routines.made_by_atlas(database, routine_id, "atlas_initiated", "a-wake-up")
         database.commit()
-    # The routine's own instruction would say to save it to the drive.
     fake_openai.reply(ToolCall("WriteDocument", {**made, "save_to_drive": True}))
     fake_openai.reply("The file is made.")
     task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
-    # Making a spreadsheet's preview pages can take seconds on a busy machine.
-    deadline = time.monotonic() + HANG_GUARD
-    while (
-        rpc.call("execution.get", {"task_id": task_id})["card"]["task"]["status"]
-        in {"ready", "running"}
-        or deciding()
-    ):
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    until(
+        lambda: (
+            rpc.call("execution.get", {"task_id": task_id})["card"]["task"]["status"]
+            not in {"ready", "running"}
+            and not deciding()
+        )
+    )
     [card] = rpc.call("approval.list")["cards"]
     return card
 
@@ -375,8 +363,6 @@ def test_a_send_gmail_fails_on_its_side_is_never_posted_again(
     assert updates_until_settled(rpc)[-1]["status"] == "unknown"
     sends = [r for r in fake_google.requests if r.url.path.endswith("/messages/send")]
     after = fake_google.requests[fake_google.requests.index(sends[0]) + 1 :]
-    # Atlas only looks in Sent for its card's stamp after that (`checked_sends`): reads, which a
-    # busy Gmail may be asked again, never a second send.
     assert len(sends) == 1
     assert {r.method for r in after} <= {"GET"}
 
@@ -427,8 +413,6 @@ def test_a_second_waiting_card_for_the_same_email_is_refused_in_any_chat(
 def test_in_a_chat_the_answer_to_did_this_go_through_comes_back_as_the_users_message(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:
-    """`.scratch/chat-cards/issues/13-did-this-go-through-in-chat.md`: asked only after Atlas
-    looked, the answer reaches Atlas as the user's message, naming the question, and it replies."""
     connect_google(rpc, browser, fake_google, "rowan@example.com")
     fake_openai.reply(
         ToolCall("email_send", {"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"})

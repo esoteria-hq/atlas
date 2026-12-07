@@ -1,6 +1,5 @@
 """The tools that start and steer Subagents, run by the engine-owned task executor
-(`harness.delegation`). `Task` offers each run the types its toolset may start
-(`subagent_types.offered_in`)."""
+(`harness.delegation`)."""
 
 import asyncio
 import base64
@@ -51,7 +50,6 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
         return tool_error("Delegation is unavailable outside a task execution.")
     videos: list[MessageFile] = []
     linked: tuple[list[JsonObject], list[MessageFile]] = ([], [])
-    # What the user asked, kept with each video before its transcript is added to the prompt.
     question = str(args.get("prompt") or "")
     if name == "Task" and isinstance(args.get("video_url"), str):
         found = await _from_link(str(args["video_url"]), context)
@@ -108,14 +106,10 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
 
 
 def _is_video_file(media_type: str) -> bool:
-    """Whether the watchVideo Subagent's media is a video's bytes, which ffmpeg can cut; a YouTube
-    link travels as the link itself."""
     return media_type.startswith("video/") and media_type != video_links.YOUTUBE
 
 
 def _ending(media_type: str) -> str:
-    """The ending ffmpeg reads and writes a video of `media_type` with, so each part keeps the
-    whole's container and the media type it is sent with."""
     kind = message_files.kind_of("", media_type)
     endings = [end for end, kept in kind.endings.items() if kept == media_type] if kind else []
     return endings[0] if endings else mimetypes.guess_extension(media_type) or ".mp4"
@@ -124,9 +118,6 @@ def _ending(media_type: str) -> str:
 async def _from_link(
     url: str, context: ToolContext
 ) -> tuple[list[JsonObject], list[MessageFile]] | str:
-    """A pasted video link as the watchVideo Subagent takes it: a public YouTube link as the
-    link itself, with no download; a link to a video file downloaded once and kept in the chat
-    like a file the user sent; any other page refused, saying how the cloud computer gets it."""
     kind = video_links.kind_of(url)
     if kind == "youtube":
         return [{"media_type": video_links.YOUTUBE, "data": url}], []
@@ -161,9 +152,6 @@ async def _watched_in_parts(
     videos: list[MessageFile],
     context: ToolContext,
 ) -> str:
-    """A long video watched part by part, each part a watchVideo Subagent waited for with the part
-    of the transcript it covers, its times moved to times in the whole video; with `at`, only the
-    part that holds that moment."""
     assert context.delegate is not None
     heard = [
         each
@@ -176,7 +164,6 @@ async def _watched_in_parts(
     watched: list[JsonObject] = []
     for part in chosen:
         number = cut.index(part) + 1
-        # The part's lines, their times moved to times in the part, as the part gives its own.
         said = video_parts.shifted(
             video_parts.transcript_between(whole, part.starts, part.ends), -part.starts
         )
@@ -193,7 +180,6 @@ async def _watched_in_parts(
             "description": f"{args.get('description') or 'The video'} (part {number})",
             "run_in_background": False,
         }
-        # Each part is its own Subagent, so its own call to the engine's once-only start.
         own = replace(context, tool_call_id=f"{context.tool_call_id}:part{number}")
         started = await context.delegate("Task", part_args, own)
         _keep_asked(started, videos, str(args.get("prompt") or ""), context)
@@ -218,14 +204,11 @@ async def _watched_in_parts(
     return json.dumps({"parts": watched, "message": message}, ensure_ascii=False)
 
 
-# The chat's copy of a video from elsewhere, carried beside its media until the copy is read.
 _KEPT = "_kept_copy"
-# The home folder's folder of Teach recordings (the cloud computer's `teaching.SESSIONS`).
 TEACH_SESSIONS = "teach-sessions"
 
 
 def _mac(given: object) -> JsonObject | None:
-    """An attachment naming a file on the user's Mac by its path."""
     if isinstance(given, dict) and isinstance(cast(JsonObject, given).get("mac_path"), str):
         return {"mac_path": cast(JsonObject, given)["mac_path"]}
     return None
@@ -241,8 +224,6 @@ def _kept_videos(media: list[JsonObject], context: ToolContext) -> list[MessageF
 
 
 def _teach_recording(shape: JsonObject) -> bool:
-    """Whether `shape` names a Teach recording on the cloud computer (`~/teach-sessions/…`),
-    deleted once Atlas has learned from it, so the chat keeps no copy of it."""
     path = shape.get("path")
     return isinstance(path, str) and TEACH_SESSIONS in PurePosixPath(path.strip()).parts
 
@@ -252,7 +233,6 @@ def _without_kept(entry: JsonObject) -> JsonObject:
 
 
 def _sent_videos(given: object, context: ToolContext) -> list[MessageFile]:
-    """The videos the user sent in chat that `given` names by their message_file_id."""
     found: list[MessageFile] = []
     for each in cast(list[object], given) if isinstance(given, list) else []:
         shape = named(each)
@@ -268,9 +248,6 @@ def _sent_videos(given: object, context: ToolContext) -> list[MessageFile]:
 
 
 async def _heard(videos: list[MessageFile], context: ToolContext) -> str:
-    """Each sent video's sound, heard once by Deepgram and kept, for the watchVideo Subagent to
-    match speakers to (.scratch/files-and-documents/issues/08-video-in-chat.md); a video it can't
-    hear says so."""
     parts: list[str] = []
     for video in videos:
         heard = await transcript(video, context)
@@ -286,8 +263,6 @@ async def _heard(videos: list[MessageFile], context: ToolContext) -> str:
 def _keep_asked(
     started: str, videos: list[MessageFile], question: str, context: ToolContext
 ) -> None:
-    """Record what the watchVideo Subagent was asked about each sent video, so its answer is kept
-    with the file when it finishes."""
     if not videos:
         return
     try:
@@ -309,12 +284,6 @@ def _keep_asked(
 
 
 async def _attached(given: object, context: ToolContext) -> list[JsonObject] | str:
-    """The pictures and videos `given` names in the file shape (a file the user sent in chat, one
-    Atlas made, a cloud computer path, a Drive file, an email's attachment) or by a path on the
-    user's Mac (`mac_path`), read now, as the Subagent's first message carries them; or why not.
-    A video from anywhere but the chat is kept in the chat too, so it is heard once and what is
-    answered about it is kept with it (.scratch/files-and-documents/issues/11); a Teach
-    recording is not, as it is deleted once learned from."""
     listed = cast(list[object], given) if isinstance(given, list) else []
     shapes = [_mac(each) or named(each) for each in listed]
     if not shapes or any(shape is None for shape in shapes):
@@ -407,10 +376,6 @@ def _register(
 
 
 def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> JsonObject:
-    """`Task` offering `types`, each with what it is for, its words and
-    arguments (readonly, video_url and at among them). Unless `listed`, the
-    types are pointed to, not described: a chat describes them once, in its
-    <available_subagent_types>."""
     return _schema(
         "Start a Subagent: a separate agent that works on one task and reports back to you.\n"
         "- It cannot see this conversation or the user. Its prompt must be self-contained: the "
@@ -509,7 +474,6 @@ async def _start(args: JsonObject, context: ToolContext) -> str:
 
 
 def _started_status(args: JsonObject) -> StatusKind:
-    """A hand-off to a helper on the cloud computer is Atlas on it; any other waits on results."""
     on_it = args.get("subagent_type") in ON_THE_CLOUD_COMPUTER
     return "on_its_cloud_computer" if on_it else "waiting"
 
@@ -527,8 +491,6 @@ register(
     hands_on=("file_attachments",),
     from_others=True,
 )
-# CheckSubagent, MessageSubagent and StopSubagent, a Subagent named by the
-# subagent_id its Task result gave.
 _register(
     "CheckSubagent",
     "Check how a background Subagent you started (via Task) is doing without waiting for it to "
@@ -549,7 +511,6 @@ _register(
     [],
     step=("check", "on part of this work"),
     status="waiting",
-    # Checking on a Subagent is honest waiting, never a loop.
     in_a_run=InARun(honest_waiting=True),
     from_others=True,
 )

@@ -1,6 +1,4 @@
-// The website: the main window in a browser over the web bridge (web/bridge.ts), its socket on
-// the website's own origin with no key (the cookie carries it), what needs the rep's own computer
-// answering that it isn't here, and onboarding asking for nothing.
+// The website.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest } from "../../src/contract/generated";
@@ -127,11 +125,7 @@ describe("the web bridge", () => {
   });
 });
 
-// ESO-548: the server turns the website's first sockets away while it sets the user's Atlas up or
-// its engine restarts, and a press meanwhile said "Couldn't send your note" (run
-// 2026-11-26-09-09-15-408127).
 describe("the website's connection to Atlas", () => {
-  /** The website's own engine client, over sockets the server turns away while `refusing`. */
   function websiteClient() {
     const server = {
       refusing: true,
@@ -216,7 +210,6 @@ describe("the Compose key at the website", () => {
   it("is Talk to Atlas's chord, held, wherever a hint names it", async () => {
     await openMainWindow({ platform: "web" });
 
-    // Home prints its keycaps once (R41): on the door line under the ask box.
     const box = (await screen.findByRole("textbox", { name: "Ask Atlas" })).closest("form");
     const door = box?.nextElementSibling as HTMLElement;
     await waitFor(() => expect(door).toHaveTextContent(/^Hold\s*Ctrl\s*Shift\s*Space\s*and say/));

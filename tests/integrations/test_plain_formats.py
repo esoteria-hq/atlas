@@ -1,8 +1,7 @@
-"""The words of an OpenDocument file, read in time however long its tables run
-(.scratch/files-and-documents/issues/06-read-old-and-unusual-formats.md)."""
+"""The words of an OpenDocument file, read in time however long its tables run."""
 
 import io
-import time
+import timeit
 import zipfile
 
 from atlas.integrations import plain_formats
@@ -31,14 +30,26 @@ def _ods(rows: int) -> bytes:
     return held.getvalue()
 
 
-def test_a_spreadsheet_of_thousands_of_rows_reads_in_well_under_a_second() -> None:
-    content = _ods(4000)
+def _reading_times(*rows: int) -> list[float]:
+    """The quickest of nine reads of a spreadsheet of each of `rows` rows, in seconds, the sizes
+    read in turn so a busy machine slows each alike."""
+    contents = [_ods(each) for each in rows]
+    quickest = [float("inf")] * len(rows)
+    for _ in range(9):
+        for at, content in enumerate(contents):
+            took = timeit.timeit(lambda content=content: plain_formats.odf_text(content), number=1)
+            quickest[at] = min(quickest[at], took)
+    return quickest
 
-    began = time.monotonic()
-    words = plain_formats.odf_text(content).splitlines()
-    took = time.monotonic() - began
+
+def test_a_spreadsheet_of_thousands_of_rows_reads_in_time_that_grows_as_its_rows_do() -> None:
+    words = plain_formats.odf_text(_ods(4000)).splitlines()
+    small, large = _reading_times(1000, 4000)
 
     assert words[:4] == ["Deals this quarter", "# Deals", "Account 0,0", "Account 1,10"]
     assert words[-1] == "Account 3999,39990" and len(words) == 4002
-    # Well under a second alone, read quadratically over a minute; the bound leaves room for load.
-    assert took < 5, took
+    assert large < 8 * small, (
+        f"four times the rows took {large / small:.1f} times as long: about 4 reads each row once,"
+        " about 16 reads each against every other, which takes minutes at thousands of rows"
+    )
+    assert large < 5, f"4000 rows took {large:.1f} s"

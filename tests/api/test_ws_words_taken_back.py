@@ -11,8 +11,7 @@ from tests.api.rpc import Json, Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 

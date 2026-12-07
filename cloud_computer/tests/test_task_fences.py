@@ -124,7 +124,6 @@ def test_hour_ceiling_checkpoints_commands_and_refuses_new_dispatch(service: Tes
 
 
 def test_the_service_started_again_after_the_hour_ceiling_takes_claims(data_dir: Path) -> None:
-    """The broker wakes a machine only under its hours (an admin may raise them mid-month)."""
     from tests.conftest import service_on
 
     owner = {"session_id": "ceiling", "trigger": "chat", "task_id": "ceiling", "epoch": 1}
@@ -237,8 +236,6 @@ def test_saved_command_receipt_survives_release_without_reopening_execution(
 def test_a_tasks_next_execution_reads_its_files_before_claiming_and_the_older_one_is_fenced(
     service: TestClient,
 ) -> None:
-    # A coding job's end woke its task at epoch 2; the engine reads the job without claiming
-    # the task, and every read was refused as a superseded execution's.
     owner = {"session_id": "woken", "trigger": "chat", "task_id": "woken", "epoch": 1}
     assert service.post("/tasks/claim", json=owner).status_code == 200
     written = service.post("/files/write", json={**owner, "path": "work/kept.txt", "content": "k"})
@@ -266,8 +263,6 @@ def test_a_tasks_next_execution_reads_its_files_before_claiming_and_the_older_on
 def test_a_tasks_first_execution_reads_files_before_it_ever_acts_and_a_deleted_one_never(
     service: TestClient, data_dir: Path
 ) -> None:
-    # A new message's task attached a coding job's saved screenshot before acting here at all:
-    # "This task's artifact ownership cannot be verified" (live run 2026-11-13-00-59-37-48501).
     saved = data_dir / "home" / "coding-jobs" / "job-1" / "atlas-artifacts" / "shot.png"
     saved.parent.mkdir(parents=True)
     saved.write_bytes(b"\x89PNG shot")
@@ -287,7 +282,6 @@ def test_a_tasks_first_execution_reads_files_before_it_ever_acts_and_a_deleted_o
 
 
 def test_claims_for_one_task_at_the_same_moment_all_succeed(tmp_path: Path) -> None:
-    # A click and a renewal for one Google Flights task met: the service answered HTTP 500.
     leases = Leases(tmp_path)
     failures: list[BaseException] = []
 

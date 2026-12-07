@@ -1,7 +1,4 @@
-"""A sign-in with a password the user sent in the chat: FillSentValue types it
-into its field on the site the user sent it for, through the cloud computer's private fill, only
-once the engine finds it in the user's own words in this chat, and blanks it from everything Atlas
-reads from then on (docs/guides/tools/vault.md, The sign-in order)."""
+"""A sign-in with a password the user sent in the chat."""
 
 import json
 from typing import Any
@@ -39,8 +36,6 @@ def _chat(body: Json) -> bool:
 
 
 def _sign_in(fake_openai: FakeOpenAI, rpc: Rpc, fill: Json, said: str = SAID) -> Json:
-    """A chat where the user says `said`, Atlas opens the sign-in page and calls FillSentValue with
-    `fill`, then answers: what the fill answered."""
     script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": SIGN_IN}, call_id="open"))
     fake_openai.reply(ToolCall("FillSentValue", fill, call_id="fill"), when=_chat)
     fake_openai.reply("Signed in to Acme.", when=_chat)

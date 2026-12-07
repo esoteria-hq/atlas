@@ -1,6 +1,5 @@
 """A pending approval card the Coordinator reveals reaches every connected client, with the
-category its work chose. Its tracker lives as long as the engine (`api.own_work` builds it once),
-across restarts of the pass loop; an app restart reconnects clients, which read the list."""
+category its work chose."""
 
 import sqlite3
 

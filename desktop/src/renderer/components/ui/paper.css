@@ -1,11 +1,5 @@
-/* The components whose looks are awkward as utilities, in brand v5: pill keys with the website's
-   finish (a fine inset highlight, a contact shadow; lift 1px on hover, press to 0.98 on the
-   site's curve), the keycap and the chip. Colour appears only as a dot: a yes carries its book's
-   dot (cobalt Grow, oxblood Save), a chip its meaning's dot. Each kind of key sets the --btn-*
-   slots; one block applies them in every state. */
+/* The components whose looks are awkward as utilities: pill keys, the keycap and the chip. */
 @layer components {
-  /* The raise (REDESIGN-R5 P2): white, a hairline and a soft shadow. The keyboard's or the
-     pointer's place on a row that opens (R134). */
   .raise {
     position: relative;
     z-index: 1;
@@ -14,9 +8,6 @@
     box-shadow: var(--shadow-raise);
   }
 
-  /* Unread or new, at rest (R134): the same white ground, but the resting card's shadow and no
-     outline of its own, so it never reads as the keyboard's place; focus gives it the window's
-     2 px ink outline and steps it up to the raise, as any row. */
   .unread-rest {
     position: relative;
     z-index: 1;
@@ -28,7 +19,6 @@
 
   .btn {
     --btn-ease: cubic-bezier(0.22, 1, 0.36, 1);
-    /* Hover reveals, never lifts (REDESIGN-R5 10): the key darkens a step, nothing moves. */
     --btn-lift: none;
     --btn-hi: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     --btn-hi-h: inset 0 1px 0 rgba(255, 255, 255, 0.22);
@@ -72,7 +62,6 @@
     background: var(--btn-bg, transparent);
     color: var(--btn-fg, inherit);
     box-shadow: var(--btn-sh, none);
-    /* Pressed and its colour run on the tap token (REDESIGN-R5 10, R26). */
     transition:
       transform var(--dur-tap) var(--ease-paper),
       box-shadow 0.24s var(--btn-ease),
@@ -87,7 +76,6 @@
     line-height: 18px;
     gap: 7px;
   }
-  /* A key that is only an icon: a flat 34px square until touched. */
   .btn-icon {
     width: 32px;
     height: 32px;
@@ -102,7 +90,7 @@
     width: 40px;
     height: 40px;
   }
-  /* Drawn 24px; an unseen 2px around it makes the press 28px (HIG: 28pt on the Mac). */
+  /* Drawn 24px; an unseen 2px around it makes the press 28px, the Mac's least target. */
   .btn-icon-xs {
     width: 24px;
     height: 24px;
@@ -112,11 +100,9 @@
     position: absolute;
     inset: -2px;
   }
-  /* A key standing alone as the screen's way on: the default key, taller. */
   .btn-lg {
     height: 48px;
   }
-  /* Words in a sentence that act: they keep the sentence's size and line, underlined. */
   .btn-link {
     height: auto;
     padding: 0;
@@ -125,8 +111,6 @@
     vertical-align: baseline;
     text-decoration: underline;
   }
-  /* A picker names what a menu shows: a box with 8px corners at a line's height, in its context's
-     ink, washed in paper-3 when touched. */
   .btn-picker {
     height: auto;
     padding: 6px 8px;
@@ -139,8 +123,6 @@
     --btn-bg-a: var(--color-paper-3);
   }
 
-  /* Solid ink: the primary key. A yes is the same ink key with its book's dot before the verb
-     (cobalt for money made, oxblood for money kept): colour as a dot, never a fill. */
   .btn-primary,
   .btn-yes {
     --f: var(--color-ink);
@@ -173,7 +155,6 @@
     background: #d06b73;
     box-shadow: 0 0 0 2px rgba(208, 107, 115, 0.18);
   }
-  /* A paper key: the quiet choice beside a primary one. */
   .btn-quiet {
     --btn-bg: var(--color-paper-2);
     --btn-fg: var(--color-ink-2);
@@ -181,13 +162,10 @@
     --btn-bg-h: #fff;
     --btn-fg-h: var(--color-ink);
     --btn-sh-h: var(--btn-paper-h);
-    /* Pressed into the page: chalk, the brand neutral (V-R20). */
     --btn-bg-a: var(--color-paper);
     --btn-sh-a: var(--btn-paper-a);
     --btn-y-h: var(--btn-lift);
   }
-  /* Flat keys: no surface until touched. Deny is ghost text too (R24 retired the outlined pill):
-     the verb says it. */
   .btn-ghost,
   .btn-deny {
     --btn-fg: var(--color-ink-2);
@@ -196,18 +174,13 @@
     --btn-bg-a: var(--btn-tint-a);
     --btn-sh-a: var(--btn-flat-a);
   }
-  /* Faint: flat in the faintest ink, which it keeps when touched; pressed, full ink. */
   .btn-faint {
     --btn-fg: var(--color-ink-3);
     --btn-fg-h: var(--color-ink-3);
   }
-  /* Soft: a paper key whose ink stays soft when touched. */
   .btn-soft {
     --btn-fg-h: var(--color-ink-2);
   }
-  /* A start at a line's size (DESIGN-ROUND-START-TILES 2.3): the quiet key on chalk with no edge
-     until touched, its title in ink, its glyph in the second ink; the rest is quiet's own. The
-     start key (StarterTile.tsx `keyLook`) is the same material at a tile's size. */
   .btn-start {
     --btn-bg: var(--color-paper);
     --btn-fg: var(--color-ink);
@@ -225,8 +198,6 @@
     --btn-fg-h: var(--color-ink);
     --ring: var(--color-ink);
   }
-  /* Ending a connection (Connectors' Disconnect, ESO-429): the warning's red with a faint red
-     edge, so the one key that stops Atlas reading an app reads apart from the panel's others. */
   .btn-sever {
     --btn-fg: var(--color-warn);
     --btn-fg-h: var(--color-warn);
@@ -235,15 +206,12 @@
     --btn-bg-h: var(--color-warn-soft);
     --ring: var(--color-warn);
   }
-  /* A card's decline key: the third ink at rest, ink under the pointer and the keyboard. */
   .btn-decline {
     --btn-fg: var(--color-ink-3);
   }
   .btn-decline:focus-visible {
     color: var(--color-ink);
   }
-  /* A key with no surface of its own: it tints with its own ink, so it reads on paper and on the
-     ink toast alike. Outline adds an edge in that ink. */
   .btn-plain {
     --btn-fg: inherit;
     --btn-bg-h: color-mix(in srgb, currentColor 10%, transparent);
@@ -260,8 +228,6 @@
   .btn-outline {
     --btn-sh: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
   }
-  /* Wash: faint words in the line's own type, a little lower than a small key, that take a paper
-     wash and full ink when touched (a chat's earlier messages). */
   .btn-wash {
     height: auto;
     padding: 4px 12px;
@@ -289,7 +255,6 @@
     box-shadow: var(--btn-sh-a, var(--btn-sh, none));
     transform: scale(0.98);
   }
-  /* Disabled is a quiet grey that still reads, never an opacity fade. */
   .btn:is(:disabled, [aria-disabled="true"]) {
     background: var(--color-well);
     color: var(--color-ink-3);
@@ -318,7 +283,6 @@
     }
   }
 
-  /* The keycap: a small raised tile, Plus Jakarta Sans 500, never under 10px. */
   .kc {
     display: inline-grid;
     place-items: center;
@@ -338,7 +302,6 @@
       0 1px 0 var(--color-hair);
     white-space: nowrap;
   }
-  /* A key as a big cap ("fn" in Settings): the same cap, pressed deeper. */
   .kc-big {
     box-shadow:
       inset 0 1px 0 #fff,
@@ -346,9 +309,6 @@
       0 2px 0 var(--color-hair);
   }
 
-  /* Atlas working: its words breathe three times, in ink (no dots but Grow and
-     Save), then hold still, since they can show for minutes (a sign-in in the browser); still
-     under reduced motion. */
   .working {
     color: var(--color-ink-2);
     animation: paper-breathe-text 2.4s var(--ease-paper) 3;
@@ -368,14 +328,11 @@
     }
   }
 
-  /* The rep's turn: the words in full ink and weight, never a dot (round 9). */
   .needs {
     color: var(--color-ink);
     font-weight: 500;
   }
 
-  /* A status chip: a hairline pill in ink; a Grow or Save chip leads with its book's dot, the
-     only dots there are. */
   .chip {
     display: inline-flex;
     align-items: center;
@@ -410,7 +367,6 @@
     background: var(--color-paper-2);
     box-shadow: inset 0 0 0 1.5px var(--color-ink);
   }
-  /* Done: an allowed permission, in the done treatment (ink on chalk, R105). */
   .chip-ok {
     gap: 4px;
     color: var(--color-done);
@@ -425,27 +381,22 @@
   }
 }
 
-/* Asked for more contrast, a paper key's edge becomes a mark (old Atlas A11Y5-07). */
 @media (prefers-contrast: more) {
   .btn {
     --btn-edge: var(--color-ink-4);
     --btn-edge-h: var(--color-ink-4);
     --btn-edge-a: var(--color-ink-4);
   }
-  /* A start chip on chalk with no edge takes the paper key's edge (R28). */
   .btn-start {
     --btn-sh: 0 0 0 1px var(--btn-edge);
   }
-  /* A raise or a card drawn by shadow alone nearly vanishes: each takes a real edge (R28). */
   .raise,
   .card-frame {
     outline: 1px solid var(--color-ink-3);
   }
 }
 
-/* Forced colours (Windows High Contrast and the like) repaint every colour and drop every
-   box-shadow, and these pieces are drawn with shadows: each gets a real edge in the system's
-   colours, and the chosen page is filled with Highlight (old Atlas A11Y-14). */
+/* Forced colours drop every box-shadow, and these pieces are drawn with shadows: each gets a real edge. */
 @media (forced-colors: active) {
   .btn:not(.btn-ghost, .btn-plain, .btn-picker),
   .kc,
@@ -468,18 +419,7 @@
   }
 }
 
-/* Dot light (brand v5, "light is made of dots"): a halftone halo behind something Atlas did that
-   waits for the rep (a card for their yes, the capsule). Two dot sizes, the larger ones close in,
-   fading out; never a blur. Ink by default (Answer, and anything with no dollar); plum only while
-   Atlas works (.dotlight-working; brand v5: plum is working, and never at rest; R123); .dotlight-grow
-   and .dotlight-save take the book's colour when the work carries a dollar. As it appears it breathes three times, the near
-   dots brightening as the far ones fade and back, as if lit from behind (live 2026-10-22: a dim to
-   80% read as a static print), then holds at its brightest, since a glow that never stops keeps the
-   Mac drawing for as long as a card waits (tests/motion.test.ts); still under reduced motion. The element needs its own background so the dots show only around
-   it. */
 @layer components {
-  /* A one-line title too long for its row ends in a 24 px fade (R25, R33): never a cut glyph, an
-     ellipsis or a wrap. The element spans its column, so a title that fits is never faded. */
   .fade-end {
     overflow: hidden;
     white-space: nowrap;
@@ -487,17 +427,12 @@
   }
   .dotlight {
     --dl: 18, 17, 23;
-    /* The held frame, where the breath ends (its third brightening): one definition for the
-       keyframes' end, a light that comes back with no breath, and reduced motion. */
     --dl-near-held: 1;
     --dl-near-held-scale: 1.03;
     --dl-far-held: 0.3;
     --dl-far-held-scale: 0.97;
     position: relative;
     isolation: isolate;
-    /* The far dots breathe to 104 %, past their 38 px; what lies beyond is under their mask's
-       fade, so the light is clipped there and never widens the page (R35: no sideways scroll on
-       the smallest window). Menus portal out, so nothing a card opens is clipped. */
     overflow: clip;
     overflow-clip-margin: 38px;
   }
@@ -523,7 +458,6 @@
     background-image: radial-gradient(circle, rgba(var(--dl), 0.92) 1.7px, transparent 2.2px);
     background-size: 6px 6px;
     mask-image: radial-gradient(closest-side, #000 70%, transparent 100%);
-    /* Two and a half rounds end on the third brightening, held. */
     animation: dotlight-near 3.2s var(--ease-paper) 2.5 forwards;
   }
   .dotlight::after {
@@ -534,9 +468,6 @@
     mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
     animation: dotlight-far 3.2s var(--ease-paper) 2.5 forwards;
   }
-  /* Under Reduce Motion the light is still at the held frame itself (near 1, far 0.3), the light
-     everyone else sees at rest, so holding the Compose key still brightens it (cross-check
-     change 3). */
   @media (prefers-reduced-motion: reduce) {
     .dotlight::before {
       animation: none;
@@ -549,9 +480,6 @@
       transform: scale(var(--dl-far-held-scale));
     }
   }
-  /* A card the page comes back to after a close (Rule A.5) is drawn held, with no breath: the
-     breath belongs to a first lighting and to a card the user opens (RULINGS-R5-VERDICT,
-     cross-check change 4). */
   .dotlight-held::before {
     animation: none;
     opacity: var(--dl-near-held);
@@ -562,17 +490,12 @@
     opacity: var(--dl-far-held);
     transform: scale(var(--dl-far-held-scale));
   }
-  /* The Compose key is down over the window (FIX-SPEC-PILL P12): the lit thing's dots go to full
-     and hold for as long as it is down, "your words land here". Nothing lit, nothing changes. */
   [data-pressing] .dotlight::before,
   [data-pressing] .dotlight::after {
     opacity: 1;
     animation: none;
     transition: opacity 150ms var(--ease-paper);
   }
-  /* The capsule holds the Compose words (questions stand there; FIX-SPEC-PILL-2 P-R199 c): a word
-     said now goes to the capsule, so the window prints no say line, in place, moving nothing. Its
-     light and keys are untouched. */
   [data-capsule-holds] :is([data-card-say], p:has(> [data-say-lead])) {
     visibility: hidden;
   }

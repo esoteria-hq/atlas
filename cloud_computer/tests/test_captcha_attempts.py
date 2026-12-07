@@ -14,7 +14,7 @@ OWNER = {"session_id": "pixels", "trigger": "chat", "task_id": "challenge-task",
 
 def outcomes(service: TestClient, kind: str) -> dict[str, int]:
     counts = service.get("/challenges").json()
-    [day] = counts["outcomes"]["cloud"].values()  # the service's day, even past midnight UTC
+    [day] = counts["outcomes"]["cloud"].values()
     return day["127.0.0.1"][kind]
 
 
@@ -66,7 +66,6 @@ def test_a_press_and_hold_challenge_clears_only_after_holding_long_enough(
 def test_a_challenge_page_can_be_observed_and_held_by_its_pixels(
     service: TestClient, pages: str
 ) -> None:
-    # A puzzle or picture challenge is worked from what the page shows, so its page is observed.
     assert service.post("/tasks/claim", json=OWNER).status_code == 200
     opened = service.post(
         "/browser/navigate", json={**OWNER, "url": f"{pages}/press-and-hold.html"}
@@ -74,7 +73,6 @@ def test_a_challenge_page_can_be_observed_and_held_by_its_pixels(
     assert opened.json()["challenge"] == HOLD
     observed = service.post("/browser/observe", json=OWNER)
     assert observed.status_code == 200, observed.text
-    # The button is drawn at 40,40 and 160 wide by 60 high.
     target = {
         **OWNER,
         "observation_id": observed.json()["observation_id"],

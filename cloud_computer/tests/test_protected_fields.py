@@ -15,7 +15,6 @@ from tests.conftest import ASKER, PRODUCTION_BUDGET, apply_page_change, service_
 
 @pytest.fixture
 def service(data_dir: Path) -> Iterator[TestClient]:
-    # The complete privacy retry budget is three seconds, in addition to normal navigation.
     with service_on(data_dir, give_up_after=10) as client:
         yield client
 
@@ -296,10 +295,6 @@ def test_stalled_chrome_privacy_inspection_releases_the_task_without_capturing_c
     import asyncio
     import time
 
-    # Chrome never answers the inspection, so only the budget can end it, whatever its length.
-    # The page opened before the stall and read after it share that budget, so it is the
-    # service's own: a one-second budget failed them on a busy CI runner, three seconds 2 runs
-    # of 30 with one Chrome per CPU.
     with service_on(data_dir, give_up_after=PRODUCTION_BUDGET) as client:
         assert (
             client.post(
@@ -328,7 +323,6 @@ def test_stalled_chrome_privacy_inspection_releases_the_task_without_capturing_c
             started = time.monotonic()
             response = client.post("/browser/evidence", json=ASKER)
             elapsed = time.monotonic() - started
-        # Finding the page and checking it each have the budget.
         assert elapsed < 2 * PRODUCTION_BUDGET
         assert response.status_code == 409
         assert "did not finish in time" in response.json()["error"]
@@ -341,9 +335,7 @@ def test_stalled_chrome_privacy_inspection_releases_the_task_without_capturing_c
 def test_a_sign_in_page_with_page_filled_hidden_tokens_is_not_filled_credentials(
     service: TestClient, pages: str
 ) -> None:
-    # Sweep prompt J01 (2026-10-21): GitHub's sign-in page carries hidden authenticity_token and
-    # timestamp_secret fields the page fills itself; they read as filled credentials, so the
-    # page couldn't be read and Hand back was refused with nothing typed.
+    # GitHub's sign-in page fills its own hidden authenticity_token and timestamp_secret fields.
     owner = {**ASKER, "task_id": "sign-in"}
     page = service.post(
         "/browser/navigate", json={**owner, "url": pages + "/sign-in-with-tokens.html"}

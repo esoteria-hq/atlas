@@ -22,7 +22,6 @@ _NEEDS_HUBSPOT = ToolCall(
 
 
 def _asked(rpc: Rpc, fake_openai: FakeOpenAI) -> tuple[str, Json]:
-    """A chat where Atlas asked for HubSpot: its session and the card the event carried."""
     fake_openai.reply(_NEEDS_HUBSPOT)
     fake_openai.reply("Connect HubSpot and I'll carry on.")
     session = rpc.call("session.create")["session_id"]
@@ -43,7 +42,6 @@ def test_atlas_asks_to_connect_and_not_now_is_the_reps_reply(
     assert (asked["connector"], asked["name"], asked["state"]) == ("hubspot", "HubSpot", "waiting")
     assert asked["why"] == "to read the Acme deal"
     assert asked["tool_call_id"] == "ask"
-    # Made in a chat with no deal behind it, it reads Answer (spec decision 9).
     assert (asked["category"], asked["category_reason"]) == ("answer", "")
     assert rpc.call("connect_card.list", {"session_id": session})["cards"] == [asked]
     [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -61,8 +59,6 @@ def test_atlas_asks_to_connect_and_not_now_is_the_reps_reply(
 def test_a_connect_card_asked_for_with_no_words_still_ends_with_the_answer(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Live 2026-10-22 half of the Connect cards came with no answer: the card ends the turn, and
-    # the reply was the empty text of the response that asked for it.
     fake_openai.reply(_NEEDS_HUBSPOT)
     fake_openai.reply("The last email says the Acme deal is in legal review.")
     session = rpc.call("session.create")["session_id"]
@@ -98,7 +94,6 @@ def test_the_answer_a_card_was_owed_ends_the_run_with_no_to_do_reminder(
     events = rpc.submit(session, "What stage is the Acme deal at?")
 
     assert events[-1]["payload"]["text"] == "The last email says the Acme deal is in legal review."
-    # The to-do list asked for, the card, then its answer: no reminder call after it.
     assert len(fake_openai.requests) == 3
     assert TODO_REMINDER not in json.dumps(fake_openai.requests[-1]["input"])
     [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -137,7 +132,6 @@ def test_connecting_the_connector_carries_the_chat_on_by_itself(
     heard = [e["payload"]["card"] for e in rpc.received() if e["type"] == "connect.card"]
     settled = [card for card in heard if card["id"] == asked["id"]][-1]
     assert settled["state"] == "connected"
-    # Which account answered it, so the user sees the one Atlas will use (a wrong workspace shows).
     assert (settled["connected_account"], settled["connected_workspace"]) == (
         "maya@northwind.io",
         "northwind.io",
@@ -170,7 +164,6 @@ def test_a_card_for_another_account_waits_for_that_one_and_says_which_missed_it(
     [asked] = rpc.call("connect_card.list", {"session_id": session})["cards"]
     assert (asked["state"], asked["target_account"]) == ("waiting", JORDAN.email)
 
-    # Maya signs in again: the card says so and keeps waiting, and the work doesn't carry on.
     connect_hubspot(rpc, browser, fake_hubspot, MAYA)
     missed = _card_until(rpc, session, lambda card: bool(card["missed_account"]))
     assert (missed["state"], missed["missed_account"]) == ("waiting", MAYA.email.lower())
@@ -181,7 +174,6 @@ def test_a_card_for_another_account_waits_for_that_one_and_says_which_missed_it(
     settled = _card_until(rpc, session, lambda card: card["state"] == "connected")
     assert settled["connected_account"] == JORDAN.email
     assert settled["missed_account"] == ""
-    # The work carries on with the account that answered it.
     said = f"I connected HubSpot as {JORDAN.email}: carry on."
     _card_until(rpc, session, lambda _: _said(rpc, session)[-1] == said)
 
@@ -200,7 +192,6 @@ def test_atlas_never_asks_for_a_connector_already_connected_or_one_the_rep_cant_
     assert not [event for event in events if event["type"] == "connect.card"]
     outputs = [str(request["input"]) for request in fake_openai.requests]
     assert any("HubSpot is already connected: use it." in each for each in outputs)
-    # A chat has no stuck card, so its refusal never points at one's fix.
     assert not any("try_again" in each for each in outputs)
     assert any("a connector the Connectors page has" in each for each in outputs)
     assert rpc.call("connect_card.list", {"session_id": session})["cards"] == []

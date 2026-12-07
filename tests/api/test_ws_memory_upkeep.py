@@ -1,8 +1,4 @@
-"""The hourly memory upkeep over /ws (.scratch/atlas-memory/spec.md, Memory upkeep): within the hour
-Atlas learns what the user said to it in chat, Compose and a card's discussion, past its stored
-progress, with one side call; an hour with nothing new costs nothing; only "always" becomes memory;
-corrections become Preferences; old words never overwrite newer ones; a changed fact keeps its
-history; and a restart in the middle of a pass loses and repeats nothing."""
+"""The hourly memory upkeep over /ws."""
 
 import json
 import time
@@ -51,7 +47,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _daily(home: Path) -> list[Json]:
-    """Every daily file's learnings, oldest day first."""
     folder = home / "memories" / "daily"
     if not folder.exists():
         return []
@@ -64,8 +59,6 @@ def _daily(home: Path) -> list[Json]:
 
 @contextmanager
 def _engine(fake_openai: FakeOpenAI, clock: MovableClock, *, upkeep: bool) -> Generator[Rpc]:
-    """One run of the engine on the test's ATLAS_HOME, with one client socket; with `upkeep`,
-    the memory upkeep and the skill review."""
     work: set[OwnWork] = {"memory_upkeep", "skill_review"} if upkeep else set()
     app = create_app(openai=fake_openai.client(), clock=clock, run_briefs=False, own_work=work)
     with rep_client(app) as client, client.websocket_connect("/ws") as socket:
@@ -261,8 +254,6 @@ def test_a_three_year_old_message_never_overwrites_yesterdays_correction(
 def test_the_users_edit_on_what_atlas_knows_survives_their_earlier_chat_message_that_day(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, isolated_home: Path
 ) -> None:
-    """The upkeep runs up to an hour behind: what the user said in chat at 15:00 reaches it after
-    they wrote their own line on What Atlas knows at 15:30, and never overwrites it."""
     upkeep_checked(clock)
     user_says(fake_openai, rpc, rpc.call("session.create")["session_id"], "I'm based in Bangalore")
     clock.now += timedelta(minutes=30)
@@ -410,7 +401,6 @@ def test_a_pass_run_again_after_its_progress_was_lost_adds_nothing_twice(
     fake_openai.reply(learned, when=is_memory_upkeep_call)
     clock.now += timedelta(hours=1)
     wait_until(lambda: len(_daily(isolated_home)) == 3, "the first pass")
-    # The engine died after applying the learnings and before recording how far it read.
     with closing(connect()) as database:
         database.execute("DELETE FROM memory_upkeep_read")
         database.commit()
@@ -476,8 +466,6 @@ def test_a_chat_messages_id_answered_in_quotes_still_names_that_message(
     learning = answered_learning(
         "We only do annual billing now", "Only does annual billing", kind="fact", section="facts"
     )
-    # The answer's message_id may be a number or a string (a Glance's and a handed-over line's
-    # are strings), so a model may quote a chat message's.
     learning["message_id"] = str(learning["message_id"])
     fake_openai.reply({"learnings": [learning]}, when=is_memory_upkeep_call)
 
@@ -488,7 +476,6 @@ def test_a_chat_messages_id_answered_in_quotes_still_names_that_message(
 
 
 def _read_by_the_upkeep(fake_openai: FakeOpenAI) -> list[tuple[str, str]]:
-    """Who said each message the upkeep's one call was sent, and its words."""
     [upkeep] = upkeep_calls(fake_openai)
     sent = json.loads(upkeep["input"][0]["content"])
     return [(message["by"], message["words"]) for message in sent["messages"]]
@@ -570,7 +557,6 @@ def test_the_upkeep_keeps_no_name_quoted_alone_out_of_words_about_someone_else(
     fake_openai.reply(
         {
             "learnings": [
-                # The model picks the words: cut down to the name, they'd read as an answer.
                 answered_learning("Dana Whitfield", "Dana Whitfield", section="name"),
                 answered_learning("Rowan Rao", "Rowan Rao", section="what_to_call_them"),
             ]
@@ -585,7 +571,6 @@ def test_the_upkeep_keeps_no_name_quoted_alone_out_of_words_about_someone_else(
 
 
 def _read_through(session_id: str) -> bool:
-    """Whether the upkeep has recorded reading the session."""
     with closing(connect()) as database:
         read = database.execute(
             "SELECT 1 FROM memory_upkeep_read WHERE session_id = ?", (session_id,)
@@ -603,7 +588,6 @@ def test_a_line_the_user_removed_is_not_learned_again_from_what_they_said_before
     fake_openai.reply("Remembered.")
     rpc.submit(chat, "By the way, I live in Pune now")
     assert entries_on_disk(isolated_home, "USER.md") == ["Lives in Pune"]
-    # The memory log stamps the Remove with the machine's clock, which is past the engine's here.
     rpc.call("memory.remove_line", {"file": "about", "text": "Lives in Pune"})
     fake_openai.reply(
         {"learnings": [answered_learning("I live in Pune now", "Now lives in Pune")]},
@@ -615,5 +599,4 @@ def test_a_line_the_user_removed_is_not_learned_again_from_what_they_said_before
 
     assert len(upkeep_calls(fake_openai)) == 1
     assert entries_on_disk(isolated_home, "USER.md") == []
-    # Only the line the chat saved at once, which the user then removed.
     assert [day["learning"] for day in _daily(isolated_home)] == ["Lives in Pune"]

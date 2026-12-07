@@ -1,5 +1,4 @@
-// A Canvas's frame page carries the kit's runtime and the compiled module inline, in the theme it
-// is shown in, served sealed like a web page (src/main/canvas-frames.ts).
+// A Canvas's frame page carries the kit's runtime and the compiled module inline, served sealed.
 import { expect, it } from "vitest";
 import { canvasPage } from "../../src/main/canvas-frames";
 

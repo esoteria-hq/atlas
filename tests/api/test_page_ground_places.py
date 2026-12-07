@@ -1,8 +1,4 @@
-"""Where the ground says a waiting card is: on Needs you only when Needs you shows it
-(`card_scope`), a chat's card in that chat by the chat's title, and a card hidden from Needs you by
-review visibility nowhere. The verdict on `db1c5203` (finding 3): a draft Atlas wrote in a chat
-read "Already prepared, waiting on them in Needs you", a starter rested on it as "Drafted and
-waiting in Needs you", and the empty Needs you offered that starter."""
+"""Where the ground says a waiting card is."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -110,8 +106,6 @@ def test_a_draft_on_needs_you_is_said_there_beside_a_chats(database: sqlite3.Con
 
 
 def test_a_card_hidden_from_needs_you_is_not_said(database: sqlite3.Connection) -> None:
-    """A card waiting inside an Auto Review card is hidden from Needs you (`review_visibility`),
-    so no suggestion may rest on it."""
     seed_dana()
     card = a_draft(database, DANA_HANDLE, INTRO)
     task = tasks.current(database, card.session_id)
@@ -140,8 +134,6 @@ def test_a_chats_draft_decided_moves_the_kept_answers_key(database: sqlite3.Conn
 def test_a_promise_atlas_took_up_in_a_chat_is_said_waiting_in_that_chat(
     database: sqlite3.Connection,
 ) -> None:
-    """A promise the user asked Atlas to do from the meeting's page runs in a chat of its own
-    (`write_up_handlers.tell`), so what Atlas made for it waits there, never on Needs you."""
     seed_dana()
     held = a_meeting(database, "Terms call", NOW - timedelta(hours=2), DANA_HANDLE)
     promise = Promise("user", "Dana", "Send the terms", "I'll", None, None, None, None)

@@ -1,5 +1,4 @@
-// A long job in the rep's chat: status, Atlas's note and continuation without internal cost
-// telemetry, helper jobs or duplicate engine step records, including in developer mode.
+// A long job in the user's chat: status, Atlas's note and continuation, with no internal records.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -33,7 +32,6 @@ it("continues a legacy budget pause without displaying costs or an allowance con
   expect(within(task).queryByText("Spending details")).toBeNull();
   expect(within(task).queryByRole("spinbutton", { name: "Task allowance in dollars" })).toBeNull();
   expect(within(task).queryByText(/allowance/i)).toBeNull();
-  // Spending more stays a click: its card's Keep going, never a key on the line.
   expect(within(task).queryByRole("button", { name: "Continue" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Keep going" }));
   expect(engine.calls).toContain("task.continue");
@@ -70,14 +68,12 @@ it("reads only its own session's latest task, and never shows a helper job", asy
   await waitFor(() =>
     expect(engine.requests.some((request) => request.method === "task.list")).toBe(true),
   );
-  // A finished answer with no plan says nothing, and a helper job is never named.
   expect(screen.queryByRole("region", { name: "Task progress" })).toBeNull();
   expect(screen.queryByText("Read Acme's filings")).toBeNull();
   const asked = () =>
     engine.requests
       .filter((request) => request.method === "task.list")
       .map((request) => JSON.stringify(request.params));
-  // Its own session's newest task, and its own session's hand-overs across every turn.
   await waitFor(() =>
     expect(new Set(asked())).toEqual(
       new Set([

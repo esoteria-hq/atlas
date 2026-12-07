@@ -1,10 +1,4 @@
-"""A coding job followed up, read back and handed files:
-`reply` sends more work to the same job so it keeps its branch, queued after its current turn
-or, with `interrupt`, ending it; the follow-up's end wakes the run as a launch's does, with the
-second result, and the same pull request is updated. `dump` writes the job's whole transcript to
-a file on the cloud computer, and a finished job's transcript is written already. Screenshots and
-files on the cloud computer reach the coding agent on a launch and on a reply, within their
-limits."""
+"""A coding job followed up, read back and handed files."""
 
 import json
 from typing import Any
@@ -55,7 +49,6 @@ def _launched(fake_openai: FakeOpenAI, rpc: Rpc, launch: Json = LAUNCH) -> tuple
 
 
 def relay_status(browser: TestClient, token: str) -> int:
-    """How the model relay answers a coding job's call with `token`."""
     return browser.post(
         f"/model-relay/{config.profile_name()}/v1/responses",
         json={"model": "coding", "input": [], "stream": True},
@@ -68,7 +61,6 @@ def _requests(fake_cloud_computer: FakeCloudComputer, path: str) -> list[Json]:
 
 
 def _tool_output(fake_openai: FakeOpenAI, call_id: str) -> Json:
-    """The output of `call_id` in whichever request of the run it was sent."""
     return next(
         json.loads(item["output"])
         for body in fake_openai.requests
@@ -106,7 +98,6 @@ def test_a_follow_up_after_the_end_wakes_the_run_with_its_result_and_updates_the
     assert (replied["job_id"], replied["state"]) == (job_id, "working")
     [sent] = _requests(fake_cloud_computer, "/coding/reply")
     assert (sent["text"], sent["mode"]) == (MOBILE, "queue")
-    # The later turn of the chat takes the job over, with a token of its own.
     assert sent["from_task_id"] == launching["id"]
     assert sent["task_id"] != launching["id"]
     assert sent["model_relay"]["token"] != launch_token
@@ -157,7 +148,6 @@ def test_an_interrupting_follow_up_ends_the_jobs_current_turn_first(
 
     first, second = _requests(fake_cloud_computer, "/coding/reply")
     assert (first["mode"], second["mode"]) == ("queue", "interrupt")
-    # Both went to the job's own turn: the run that launched it is the one still waiting on it.
     assert "from_task_id" not in first
     said = fake_cloud_computer.content(output(fake_openai, "dump")["path"])
     assert said is not None
@@ -180,8 +170,6 @@ def test_dump_writes_the_transcript_and_a_finished_jobs_is_written_already(
 
     dumped = output(fake_openai, "dump")
     assert dumped["path"] == path
-    # Only the read tools may read it: Shell in the jobs' folder is refused, and the cloud run
-    # spent 3 refused Shell calls following "or Shell" here (run 2026-11-12-21-48-16-18994).
     assert "Read" in dumped["message"] and "Shell" not in dumped["message"]
     # How to read it is the cloud computer's own: SearchFiles reaches it, its last line the end.
     assert "SearchFiles" in dumped["message"] and "negative offset" in dumped["message"]
@@ -203,7 +191,6 @@ def test_dump_writes_the_transcript_and_a_finished_jobs_is_written_already(
     again = output(fake_openai, "again")
     assert again["path"] == path
     assert "Read" in again["message"] and "Shell" not in again["message"]
-    # Written when it ended: nothing more to ask the cloud computer.
     assert len(_requests(fake_cloud_computer, "/coding/dump")) == asked
     last = json.loads((fake_cloud_computer.content(path) or b"").decode().splitlines()[-1])
     assert last["text"] == "Fixed the redirect."

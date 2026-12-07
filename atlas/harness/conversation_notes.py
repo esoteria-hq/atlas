@@ -1,13 +1,5 @@
 """What Atlas writes into the conversation, once, when the model must hear it, and never rebuilds
-after the history (docs/adr/2026-10-22-the-conversation-is-written-once.md): the Task note at a
-run's start, after the user's words it takes in, with a request Atlas makes (the
-undelivered-reply reminder among them) and right after a compaction's summary; and, on the
-newest tool result while the run works, news of what the model hasn't heard: the cards the user
-decided, its Subagents' changes, and its background commands' and coding jobs' news and GitHub's
-of a coding job's pull request (`command_news`, `coding_job_news`, `github_event_news`), which a
-woken run's Task note carries instead, as a Comeback's carries what it knows (`comeback_news`).
-Also taking a line the user forgot out of what sessions were shown of memory (`forget_shown`):
-their notes' copies of it and their frozen prompts."""
+after the history (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
 import json
 import sqlite3
@@ -54,7 +46,6 @@ from atlas.tools.registry import one_look
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
-# A Subagent's change the parent hears of: it finished, or it waits.
 _TOLD_STATUSES = TASKS.group("not_going")
 
 
@@ -73,9 +64,6 @@ def history(run: "RunContext") -> list[Message]:
 
 
 def _addressed(stored: StoredMessage) -> Message:
-    """A user message as a run that talks through SendToUser sends it: its address first, which
-    ReactToMessage names it by (`store.reactions`); Atlas's own words for the model, a hidden wake
-    or a summary have none."""
     message = stored.message
     shown = message.display_metadata
     if message.role != "user" or message.summary or shown.hidden or shown.from_atlas:
@@ -103,17 +91,14 @@ def write(run: "RunContext", grace: bool) -> None:
 
 def after_summary(run: "RunContext") -> None:
     """After a compaction the next call writes the Task note as it reads then after the newest
-    message (`write`, with any request it makes, once): the summary may blur the record, the
-    note is exact (directions, steps and receipts, cards, the to-do list) and newer than any
-    note the recent tail kept. The compaction rewrote the request, so it costs no cache. Not
-    when the run's note from moments ago is the tail's newest."""
+    message (`write`, with any request it makes, once): the summary may blur the record, the note is
+    exact (directions, steps and receipts, cards, the to-do list) and newer than any note the recent
+    tail kept."""
     stored = active_history(run.connection, run.session_id)
     if stored and not (run.noted and stored[-1].id == run.note_on):
         run.noted = False
 
 
-# Sent once, with the call after a reply that reached its output limit (`OutputLimitReached`):
-# none of that reply was kept, and the same request would stop at the same place.
 OUTPUT_LIMIT_NOTE = (
     "Your last reply reached the output limit before it was finished, so none of it was kept: "
     "no words and no tool call. Do the same work again, with large content in parts: several "
@@ -123,8 +108,7 @@ OUTPUT_LIMIT_NOTE = (
 
 def private_request(run: "RunContext", grace: bool) -> str:
     """A request sent after the history as the developer and never stored: the output-limit note
-    after a reply cut off there, or a private checkpoint's request. Its reply isn't stored either,
-    so no later call holds a request it left unanswered."""
+    after a reply cut off there, or a private checkpoint's request."""
     if not grace:
         return OUTPUT_LIMIT_NOTE if run.output_limited else ""
     if run.closing != "checkpoint":
@@ -139,8 +123,6 @@ def _closing(run: "RunContext", grace: bool) -> str | None:
 
 
 def _asks(run: "RunContext", closing: str | None, newest: Message) -> set[str]:
-    """The requests this call's note would carry: the wrap-up (a Check-in, a Subagent's limit),
-    the answer before a card, the To-do reminder, the Subagents' report."""
     asks: set[str] = set()
     if closing:
         asks.add(closing)
@@ -174,9 +156,6 @@ def _note(run: "RunContext", closing: str | None) -> ContextNote:
 
 
 def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) -> None:
-    """The Task note as it reads now, after `after`, with what became of the cards the user
-    decided that the model hasn't heard in its evidence. It states the cards and Subagents as
-    they stand, so they count as heard."""
     note = _note(run, closing)
     with transaction(run.connection):
         settled = take_outcomes(run.connection, run.session_id, now=run.now())
@@ -211,8 +190,6 @@ def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) ->
 
 
 def _woken_news(run: "RunContext") -> list[tuple[list[str], str]]:
-    """The background commands', coding jobs' and GitHub's news the run hasn't been told, and a
-    Comeback's facts, each with the request a run woken to hear it reads, now counted as told."""
     task = run.tool_context.task
     if task is None:
         return []
@@ -229,11 +206,6 @@ def _woken_news(run: "RunContext") -> list[tuple[list[str], str]]:
 
 
 def _tell_news(run: "RunContext", result_id: int) -> None:
-    """Cards the user decided and Subagents' changes the model hasn't heard, once, on the newest
-    tool result: the outboxes the user's next message and a resumed run would also empty; and the
-    run's delegation nudge (`after_step.nudge`), silence reminder
-    (`silence_reminders.after_step`) and guide reminders (`guide_reminders.after_step`), stored
-    there so later requests still extend them."""
     with transaction(run.connection):
         settled = take_outcomes(run.connection, run.session_id, now=run.now())
         news = [decided_line(outcome_lines(run.connection, settled))] if settled else []
@@ -250,9 +222,6 @@ def _tell_news(run: "RunContext", result_id: int) -> None:
 
 
 def _delegate_note(run: "RunContext") -> str:
-    """The run's delegation nudge, but no `HANDED_OFF` once every Subagent it started has
-    reported (one finished before the run heard it started, or a Task waited for it): nothing
-    is left to wake the run, so it answers from the report instead of waiting on it."""
     task = run.tool_context.task
     if (
         run.delegate_note == HANDED_OFF
@@ -264,8 +233,6 @@ def _delegate_note(run: "RunContext") -> str:
 
 
 def _subagent_news(run: "RunContext") -> list[str]:
-    """One line for each Subagent that finished or waits since its parent last heard of it,
-    marked heard; a finished one's report counts as read, as when CheckSubagent reads it."""
     parent = run.tool_context.task
     if parent is None:
         return []
@@ -302,13 +269,11 @@ def _subagent_news(run: "RunContext") -> list[str]:
 
 
 def forget_shown(connection: sqlite3.Connection, forgotten: Callable[[str], bool]) -> bool:
-    """The user's Forget of a line, in what sessions were shown of memory: every stored Task
-    note's copy of changed memory loses the lines `forgotten` holds, the rest of the note as it
-    was, and each session whose frozen prompt holds one has its prompt built again from memory as
-    it is now, as a compaction builds it (`frozen_prompt.rebuilt`): its history and its run stay,
-    a run going finishes its turn on the prompt it began with, and the next reads the new one.
-    The chat's own messages are the user's to delete. Whether a prompt still holds such a line
-    after: the store it came from couldn't be rewritten."""
+    """The user's Forget of a line, in what sessions were shown of memory: every stored Task note's
+    copy of changed memory loses the lines `forgotten` holds, the rest of the note as it was, and
+    each session whose frozen prompt holds one has its prompt built again from memory as it is now,
+    as a compaction builds it (`frozen_prompt.rebuilt`): its history and its run stay, a run going
+    finishes its turn on the prompt it began with, and the next reads the new one."""
     rewrite_notes_holding(connection, MEMORY_CHANGED, lambda note: _without(note, forgotten))
     frozen_for = connection.execute(
         "SELECT id, model FROM sessions WHERE system_prompt_hash IS NOT NULL"
@@ -328,7 +293,6 @@ def _shows(prompt: str | None, forgotten: Callable[[str], bool]) -> bool:
 
 
 def _without(note: StoredNote, forgotten: Callable[[str], bool]) -> StoredNote:
-    """`note` with the forgotten lines out of its copy of changed memory."""
     context = context_of(note.evidence)
     kept = without_forgotten(context, forgotten)
     if kept == context:

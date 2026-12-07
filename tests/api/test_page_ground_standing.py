@@ -1,10 +1,4 @@
-"""Where what a page's ground names stands, read from a seeded store: a promise due in words goes
-overdue once said long enough ago; the last meeting is the last one ended, one under way said as
-under way; a colleague is a colleague; a person's promises come from every recorded call that
-names them; a card set aside with Not now is said set aside, never waiting; a day line about
-someone Left out says so (the third round of ESO-217, from the 62-page verdict and the 22 cases
-on `22303d76`); and a draft waiting is said with its own words, which the key covers (the final
-verdict on `b4cf179b`)."""
+"""Where what a page's ground names stands, read from a seeded store."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -71,8 +65,6 @@ def promised(task: str, due: str | None, who: str = "Dana") -> Promise:
 def test_a_promise_due_in_words_goes_overdue_once_said_long_enough_ago(
     database: sqlite3.Connection,
 ) -> None:
-    """The verdict on 2026-11-19: `(due "next week", said on Monday 12 October 2026); open`, five
-    weeks on, so nothing said the quote was late."""
     seed_dana()
     long_ago = a_meeting(database, "Quote call", NOW - timedelta(days=37), DANA_HANDLE)
     written_up(
@@ -101,8 +93,6 @@ def test_a_promise_due_in_words_goes_overdue_once_said_long_enough_ago(
 def test_the_last_meeting_is_the_last_one_ended_and_one_under_way_is_said_so(
     database: sqlite3.Connection,
 ) -> None:
-    """The verdict on 2026-11-19: `Last meeting with them: … 4:45 pm Q4 territory planning
-    workshop` while it ran, so a chip recapped a workshop still going."""
     seed_dana()
     a_meeting(database, "Keel kickoff", NOW - timedelta(days=2), DANA_HANDLE)
     a_meeting(database, "Keel workshop", NOW - timedelta(minutes=10), DANA_HANDLE, minutes=60)
@@ -120,7 +110,6 @@ def test_the_last_meeting_is_the_last_one_ended_and_one_under_way_is_said_so(
 def test_a_colleague_is_called_a_colleague_whatever_the_relationship_says(
     database: sqlite3.Connection,
 ) -> None:
-    """The verdict on 2026-11-19: Sofia, a colleague, read `Sales Manager, Lumora; partner`."""
     page(
         "people/sofia-bennett.md",
         name="Sofia Bennett",
@@ -139,8 +128,6 @@ def test_a_colleague_is_called_a_colleague_whatever_the_relationship_says(
 def test_a_persons_promises_come_from_every_recorded_call_that_names_them(
     database: sqlite3.Connection,
 ) -> None:
-    """Case 1 on 2026-11-19: Kai's page had no line for "you, to Kai: Send Kai the incident
-    notes; done", made on a call with Nadia that Kai was not on."""
     page("people/kai-tanaka.md", name="Kai Tanaka", handles=[KAI_HANDLE], colleague=True)
     page("people/nadia-park.md", name="Nadia Park", handles=[NADIA_HANDLE], colleague=True)
     catch_up = a_meeting(database, "Daily catch-up", NOW - timedelta(days=1), NADIA_HANDLE)
@@ -166,8 +153,6 @@ def test_a_persons_promises_come_from_every_recorded_call_that_names_them(
 def test_a_persons_promise_is_never_said_to_come_from_a_call_with_them(
     database: sqlite3.Connection,
 ) -> None:
-    """P3 on `b4cf179b`: Kai's page read `Promise from a call with them: you, to Kai: Send the
-    incident notes…; done`, though Kai was not on that call."""
     page("people/kai-tanaka.md", name="Kai Tanaka", handles=[KAI_HANDLE], colleague=True)
     page("companies/esoteria.md", name="Esoteria")
     catch_up = a_meeting(database, "Daily catch-up", NOW - timedelta(days=1), NADIA_HANDLE)
@@ -189,8 +174,6 @@ def test_a_persons_promise_is_never_said_to_come_from_a_call_with_them(
 def test_a_card_set_aside_with_not_now_is_said_set_aside_and_never_waiting(
     database: sqlite3.Connection,
 ) -> None:
-    """Case 3 and case 8 on 2026-11-19: a draft the user set aside until 8 am still read "waiting
-    on them in Needs you", and a starter said "Waiting on you in Needs you"."""
     seed_dana()
     held = a_meeting(database, "Terms call", NOW - timedelta(hours=2), DANA_HANDLE)
     written_up(database, held, "## Outcome\nTerms.", (promised("Send the terms", None),))
@@ -226,9 +209,6 @@ TERMS_SAY = (
 def test_a_waiting_draft_is_said_with_its_words_wherever_the_ground_names_it(
     database: sqlite3.Connection,
 ) -> None:
-    """The final verdict on `b4cf179b` (P1): the ground named Dana's draft by its heading alone,
-    so three suggestions prepared again the two-year option its body already gives, and the
-    company's page got none."""
     seed_dana()
     held = a_meeting(database, "Terms call", NOW - timedelta(hours=2), DANA_HANDLE)
     written_up(database, held, "## Outcome\nTerms.", (promised("Send the terms", None),))
@@ -296,8 +276,6 @@ def test_a_card_that_is_no_draft_keeps_its_line(database: sqlite3.Connection) ->
 
 
 def test_an_edited_draft_moves_the_kept_answers_key(database: sqlite3.Connection) -> None:
-    """A draft's words are what a suggestion rests on: once the user edits them, the page asks
-    again."""
     seed_dana()
     held = a_meeting(database, "Terms call", NOW - timedelta(hours=2), DANA_HANDLE)
     written_up(database, held, "## Outcome\nTerms.", (promised("Send the terms", None),))
@@ -314,8 +292,6 @@ def test_an_edited_draft_moves_the_kept_answers_key(database: sqlite3.Connection
 
 
 def test_a_day_line_about_someone_left_out_says_so(database: sqlite3.Connection) -> None:
-    """The review on 2026-11-19 (F5): Left out reached only a subject page's people, so the day
-    part and the day's starters could still offer a draft to someone Left out."""
     seed_dana(left_out={"by": "them", "source": "chat", "why": "asked not to be contacted"})
     a_meeting(database, "Keel renewal", NOW + timedelta(hours=2), DANA_HANDLE)
     item_due(database, "Send Dana Kim the terms", NOW + timedelta(hours=3), (DANA_HANDLE,))

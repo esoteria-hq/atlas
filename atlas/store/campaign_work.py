@@ -126,7 +126,6 @@ def save(
         database.execute(
             "INSERT OR IGNORE INTO campaign_tasks VALUES (?,?)", (campaign.id, task.id)
         )
-        # A draft-only or research-only campaign ends with its last prepared person.
         campaigns.finish_if_done(database, campaign.id, now=now)
 
 

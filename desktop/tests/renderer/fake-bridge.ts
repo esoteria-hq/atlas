@@ -1,6 +1,4 @@
-// A fake window.atlas for the main window: what main would answer, with this computer's
-// permissions and files from a FakeComputer. The renderer tests (open-main-window.tsx) and the
-// browser preview (preview/) both stand on it, so a bridge that widens widens both.
+// A fake window.atlas for the main window, shared by the renderer tests and the browser preview.
 import type {
   AtlasBridge,
   HeardOutcome,
@@ -57,7 +55,7 @@ export class FakeWindowShown {
   }
 }
 
-/** Compose over the main window as main plays it: `say` hands the window words the rep said with
+/** Compose over the main window as main plays it: `say` hands the window words the user said with
  * the key over it and resolves with what the window answers they did; `takesKey` is what the
  * window last said of its screen (null before it said). */
 export class FakeCompose {
@@ -101,7 +99,7 @@ export class FakeCompose {
 
 export interface FakeBridgeOptions {
   computer: FakeComputer;
-  /** What main knows of the rep's server; null when Atlas isn't set up. */
+  /** What main knows of the user's server; null when Atlas isn't set up. */
   server: ServerConnection | null;
   /** What main's sign-in check answers, read at each check. */
   checked: () => SignInVerdict;
@@ -113,7 +111,6 @@ export interface FakeBridgeOptions {
   reach?: AtlasBridge["reach"];
   platform?: string;
   keys?: FakeKeys;
-  /** Whether the main window starts in full screen. */
   fullScreen?: boolean;
   /** Whether the main window is shown; always, when not given. */
   shown?: FakeWindowShown;
@@ -122,13 +119,13 @@ export interface FakeBridgeOptions {
   update?: UpdateState;
   /** Compose over the window; a quiet one when not given. */
   compose?: FakeCompose;
-  /** The rep's Account as the gateway answers it; none (as in development) when not given. */
+  /** The user's Account as the gateway answers it; none (as in development) when not given. */
   account?: FakeAccount;
-  /** Signing in through the browser; the rep closes the tab (cancelled) when not given. */
+  /** Signing in through the browser; the user closes the tab (cancelled) when not given. */
   signInStart?: AtlasBridge["signIn"]["start"];
 }
 
-/** The rep's Account at the gateway: `view` is what it answers (null: no gateway), and each
+/** The user's Account at the gateway: `view` is what it answers (null: no gateway), and each
  * Device signed out comes off it, recorded in `signedOut`; `plan` its Plan, `plansOpened` how
  * often the Plan's page was opened and `plansStarted` how often paying began; `billing` what
  * Stripe holds, and `billingOpened` each step of Stripe's page opened. */
@@ -148,6 +145,8 @@ export class FakeAccount {
   invite: InviteView | null = null;
   /** The invite read fails, as with the gateway out of reach or erring. */
   inviteFails = false;
+  /** The Plan's read fails, likewise. */
+  planFails = false;
   /** How many times the user asked for their invite's phone page by email. */
   invitesEmailed = 0;
   /** Stripe's card box, as the website has it; absent, as in the Mac app, unless a test says. */
@@ -161,7 +160,10 @@ export class FakeAccount {
   readonly bridge: AtlasBridge["account"] = {
     get: async () => this.view,
     signOut: async (deviceId) => this.end((d) => d.id === deviceId),
-    plan: async () => this.plan,
+    plan: async () => {
+      if (this.planFails) throw new Error("The Plan read failed with 500.");
+      return this.plan;
+    },
     openPlan: async (asked) => {
       this.plansOpened += 1;
       this.plansAsked.push(asked);
@@ -230,8 +232,7 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
   const main = options.main ?? new AtlasReach();
   const shown = options.shown ?? new FakeWindowShown();
   return {
-    // No Obsidian on this computer unless a test gives it one (obsidian.test.tsx), so a test of
-    // the engine's connectors sees only theirs.
+    // No Obsidian on this computer unless a test gives it one.
     obsidian: {
       read: async () => {
         throw new Error("This computer has no Obsidian.");

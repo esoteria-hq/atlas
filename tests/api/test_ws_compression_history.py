@@ -56,7 +56,6 @@ def test_the_history_still_shows_the_whole_conversation_and_says_which_messages_
 
 
 def _compressed_session(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """`long_session` after one more run, which compressed it."""
     session_id = long_session(fake_openai, rpc)
     fake_openai.reply(SUMMARY, when=is_compression_call)
     fake_openai.reply("Globex is stalled.")
@@ -111,8 +110,6 @@ def test_an_edit_in_the_recent_tail_keeps_the_summary(fake_openai: FakeOpenAI, r
 def test_an_edit_that_replaces_the_reply_past_250k_tokens_compresses_nothing(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The last call carried 250K tokens, but the edit takes its reply out of the conversation:
-    # what is left is small.
     fake_openai.reply("Acme is a logistics firm.")
     fake_openai.reply("Saved.", usage=PAST_THE_THRESHOLD)
     session_id = rpc.call("session.create")["session_id"]
@@ -200,7 +197,6 @@ def test_session_search_finds_this_sessions_compacted_messages_without_its_summa
     assert (hit["session_id"], hit["match_message_id"]) == (session_id, asked)
     assert [m["content"] for m in hit["bookend_end"]][-1] == "Remind me what we said"
     assert SUMMARY not in json.dumps(found)
-    # The tail is still in Atlas's context, so it isn't found.
     assert recent["results"] == []
 
 

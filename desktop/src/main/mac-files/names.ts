@@ -1,16 +1,11 @@
-// Where a file name the engine sends meets the names on this Mac's disk. The model retypes a name it
-// was shown, and macOS writes characters that look like others: a narrow no-break space (U+202F)
-// before AM or PM in a screenshot's name, a no-break space, an accent kept as its own mark (NFD).
-// A name not there as spelled matches the one name that is the same with every Unicode space a
-// plain space, both in NFC. When none does, the refusal carries the folder's closest names, so the
-// model can try again or tell the user, never only "isn't on this Mac" (live run be8e811b,
-// 2026-11-07).
+// Where a file name the engine sends meets the names on this Mac's disk: macOS writes characters
+// that look like others (U+202F before AM or PM, NFD accents), so a name matches with every Unicode
+// space plain, both in NFC.
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { errorCode } from "../../shared/narrow";
 import { folded } from "./words";
 
-/** Names a refusal offers when the one asked isn't there. */
 const CLOSEST = 3;
 
 /** `name` as names are matched: every Unicode space a plain space, in NFC. */
@@ -72,8 +67,6 @@ export async function entryIn(folder: string, name: string, nameable: Nameable):
   throw new NotOnDisk(folder, await closest(name, folder, visible, nameable));
 }
 
-/** The `CLOSEST` of `names` in `folder` nearest `name` by edits, case, accents and spaces aside,
- * each nameable both as named and where a link leads, as a folder's listing hides them. */
 async function closest(
   name: string,
   folder: string,
@@ -94,7 +87,6 @@ async function closest(
   return offered;
 }
 
-/** The fewest single-character edits turning `a` into `b`. */
 function edits(a: string, b: string): number {
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i += 1) {

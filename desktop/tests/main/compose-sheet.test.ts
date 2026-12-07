@@ -1,8 +1,8 @@
-// The sheet's clock and Tab's window (FIX-SPEC-PILL P7): an answer stays while the user reads it
-// (the pointer in the sheet or text selected), and in its last five seconds the sheet is told when
-// it closes; Tab types it in for its first 30 seconds only, then goes back to the apps; the foot
-// names the app it types into.
+// The sheet's clock and Tab's window.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readingMs } from "../../src/main/compose/capsule-words";
+import { HEARD_MS } from "../../src/main/compose/controller";
+import { LAST_MS } from "../../src/main/compose/reading-clock";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { drafted } from "./compose-card-press";
 import { composeHarness, draftedCard } from "./compose-harness";
@@ -27,22 +27,27 @@ describe("the answer's clock", () => {
 
   it("stops while the user reads, goes on after, and says its last five seconds", async () => {
     const compose = composeHarness();
+    const words = "Whether Thursday works.";
+    const readBefore = 1_000;
     await press(compose, "what is she asking?");
-    compose.engine.answer("Whether Thursday works.");
-    // 3 words: written out 135 ms, then read at least 8 s.
-    await vi.advanceTimersByTimeAsync(1_000);
+    compose.engine.answer(words);
+    await vi.advanceTimersByTimeAsync(readBefore);
     compose.controller.readingPressed(true);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(readingMs(words) * 10);
     const whileReading = answer(compose)?.kind;
     compose.controller.readingPressed(false);
-    await vi.advanceTimersByTimeAsync(2_200);
+    await vi.advanceTimersByTimeAsync(readingMs(words) - readBefore - LAST_MS - 1);
+    const notYet = answer(compose)?.closesAt;
+    await vi.advanceTimersByTimeAsync(1);
     const last = answer(compose)?.closesAt;
-    await vi.advanceTimersByTimeAsync(4_900);
+    const closesAt = Date.now() + LAST_MS;
+    await vi.advanceTimersByTimeAsync(LAST_MS - 1);
     const before = compose.capsule.view?.kind;
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(whileReading).toBe("answer");
-    expect(last).toBeTypeOf("number");
+    expect(notYet).toBeUndefined();
+    expect(last).toBe(closesAt);
     expect(before).toBe("answer");
     expect(compose.capsule.view).toEqual({ kind: "hidden" });
   });
@@ -50,7 +55,6 @@ describe("the answer's clock", () => {
   it("stays while the user reads a card decided elsewhere, and goes once they stop", async () => {
     const compose = await drafted();
     compose.controller.readingPressed(true);
-    // Decided in Needs you while the user reads it: the sheet says so on a clock of its own.
     compose.engine.send("approval.update", { card: draftedCard({ status: "sending" }) });
     await vi.advanceTimersByTimeAsync(120_000);
     const whileReading = compose.capsule.view?.kind;
@@ -83,7 +87,7 @@ describe("the answer's clock", () => {
   });
 });
 
-describe("the heard line (P10, D2)", () => {
+describe("the heard line", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -99,9 +103,9 @@ describe("the heard line (P10, D2)", () => {
     await settle();
     const final = compose.capsule.view;
     compose.engine.send("status_line.set", { text: "Reading the thread" });
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(HEARD_MS - 1);
     const early = compose.capsule.view;
-    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(released).toEqual({
       kind: "working",
@@ -110,7 +114,6 @@ describe("the heard line (P10, D2)", () => {
       heard: "send the review",
     });
     expect(final).toMatchObject({ kind: "working", line: null, heard: "send the review to Priya" });
-    // At least 600 ms before a Status line takes its place.
     expect(early).toMatchObject({ heard: "send the review to Priya" });
     expect(compose.capsule.view).toEqual({
       kind: "working",

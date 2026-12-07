@@ -1,19 +1,7 @@
-// Who spoke when on the far end of a take — on this Mac (ADR-1423).
-//
-// THE MODEL. NVIDIA Nemotron 3 Diarization as FluidAudio's 95 MB CoreML bundle
-// (`c128-split-w8a8`: Neural Engine only, within 0.3 points of the full model on
-// AMI). Downloaded ONCE into ~/.atlas/models and kept there — never inside the
-// app, because every self-update re-downloads the whole app. The files are pinned
-// to one Hugging Face commit and each one is checked against its sha256 before
-// the folder is renamed into place, so a half download or a changed upstream file
-// is never loaded.
-//
-// THE RUN. The native helper's `diarize` subcommand (Diarize.swift) reads channel 0
-// of the finished take — the far end; the owner is channel 1 and "You" by
-// construction — and prints `{"turns":[{start,end,speaker}]}`. The uploader sends
-// that timeline to the daemon ahead of the audio; the daemon lays it over
-// Deepgram's words. Every failure here is a skip: the meeting uploads anyway and
-// keeps Deepgram's own speaker labels.
+// Who spoke when on the far end of a take, on this Mac: NVIDIA Nemotron 3 Diarization as
+// FluidAudio's CoreML bundle, downloaded once into ~/.atlas/models (never inside the app, which
+// every
+// self-update downloads whole), each file checked against its sha256 before it is loaded.
 
 import { execFile } from "node:child_process";
 import { helperEnvironment } from "../helper/unpacking";
@@ -28,9 +16,7 @@ import type { SpeakerTurn } from "../../contract/generated";
 import { isRecord } from "../../shared/narrow";
 
 export interface ModelFile {
-  /** Path inside the Hugging Face repo. */
   path: string;
-  /** Path inside the local model folder (flat: the bundle + its two assets). */
   to: string;
   sha256: string;
   bytes: number;
@@ -84,9 +70,7 @@ export const DIARIZER_MODEL = {
   ] satisfies ModelFile[],
 };
 
-/** Written last, inside the folder, once every file verified. */
 const COMPLETE = ".complete";
-/** Every speaker-model folder starts with this; older versions are cleared on upgrade. */
 const MODEL_FAMILY = "nemotron3-";
 
 export interface DiarizerModelDeps {
@@ -94,20 +78,15 @@ export interface DiarizerModelDeps {
   fetchImpl?: typeof fetch;
   model?: { repo: string; rev: string; folder: string; files: ModelFile[] };
   log?: (msg: string) => void;
-  /** Test seam for MODEL_FILE_TIMEOUT_MS. */
   fileTimeoutMs?: number;
 }
 
 export function diarizerModelDir(deps: DiarizerModelDeps = {}): string {
-  // One download for the whole computer, under the real ~/.atlas even when ATLAS_HOME names a
-  // test profile, so a throwaway profile never fetches the 95 MB bundle again.
   return join(deps.home ?? homedir(), ".atlas", "models", (deps.model ?? DIARIZER_MODEL).folder);
 }
 
-/** The model folder when it is complete AND every file is still there at its
- *  size, else null — a damaged folder (a file deleted or cut short) reads as
- *  missing, so the next `ensureDiarizerModel` replaces it instead of the helper
- *  failing on every take. Six stats; no hashing on this path. */
+/** The model folder when it is complete and every file is still there at its size, else null: a
+ * damaged folder reads as missing, so the next `ensureDiarizerModel` replaces it. */
 export function diarizerModelReady(deps: DiarizerModelDeps = {}): string | null {
   const dir = diarizerModelDir(deps);
   if (!existsSync(join(dir, COMPLETE))) return null;
@@ -117,7 +96,6 @@ export function diarizerModelReady(deps: DiarizerModelDeps = {}): string | null 
   return intact ? dir : null;
 }
 
-/** One download per model folder at a time; later callers share it. */
 const inflight = new Map<string, Promise<string | null>>();
 
 /**
@@ -150,8 +128,6 @@ async function download(deps: DiarizerModelDeps): Promise<string> {
   const model = deps.model ?? DIARIZER_MODEL;
   const fetchImpl = deps.fetchImpl ?? fetch;
   const dir = diarizerModelDir(deps);
-  // One fixed name: a download a crash cut short is cleared by the next one (the
-  // single-instance lock means one Atlas, and `inflight` one download, at a time).
   const tmp = `${dir}.partial`;
   await rm(tmp, { recursive: true, force: true });
   try {
@@ -177,10 +153,8 @@ async function download(deps: DiarizerModelDeps): Promise<string> {
         throw new Error(`${file.path}: checksum mismatch`);
     }
     await writeFile(join(tmp, COMPLETE), `${model.rev}\n`);
-    await rm(dir, { recursive: true, force: true }); // a torn earlier attempt, never a complete one
+    await rm(dir, { recursive: true, force: true });
     await rename(tmp, dir);
-    // A model upgrade leaves the previous bundle behind (~100 MB each): clear every
-    // other speaker-model folder, and any half download, once this one is in place.
     const models = dirname(dir);
     for (const name of await readdir(models).catch(() => [] as string[])) {
       if (name !== model.folder && name.startsWith(MODEL_FAMILY))
@@ -208,7 +182,6 @@ const DIARIZE_TIMEOUT_MS = 10 * 60_000;
 
 const execHelper: ExecHelper = (file, args, opts) =>
   new Promise((resolve, reject) =>
-    // windowsHide: every child main starts hides its console (ADR-1399); a no-op on the Mac.
     execFile(file, args, { ...opts, windowsHide: true, env: helperEnvironment() }, (err, stdout) =>
       err ? reject(err) : resolve({ stdout }),
     ),
@@ -249,8 +222,8 @@ function isSpeakerTurn(turn: unknown): turn is SpeakerTurn {
   );
 }
 
-/** The uploader's speakers seam (ADR-1423): the model when it is on disk (else its
- *  download starts and this take goes without), then the helper's timeline. */
+/** The uploader's speakers seam: the model when it is on disk (else its download starts and this
+ * take goes without), then the helper's timeline. */
 export function takeSpeakers(
   helperPath: string,
   deps: DiarizerModelDeps & { exec?: ExecHelper } = {},

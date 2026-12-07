@@ -1,9 +1,4 @@
-// A cost card's body: the app whose credits Atlas would spend, what for, on which list, how many,
-// the estimate and the rep's balance (or that it is unknown), how many people the rep left out were
-// dropped from the list first, what to know before approving, and once done what came back; the
-// editor changes how many only, never past the list or the balance. A cost card that runs an app's
-// action instead shows the action, what it runs on, its estimate and the balance, and once done
-// what the app answered; it has no editor.
+// A cost card's body: the credits Atlas would spend, on what and which list, and the balance.
 import { useDraftFields } from "../../store/card-drafts";
 import type { AppActionSpend, CountEdits, CreditSpend } from "../../../contract/generated";
 import { Button } from "../../components/ui/button";
@@ -11,24 +6,19 @@ import { actionWords } from "./LaunchCard";
 import { CameBack, FIELD, Lines, QUIET, RunsOn, Warnings } from "./card-parts";
 import { CardMainKey } from "../../components/card-frame";
 
-/** Credits as the rep reads them: 25, 1,250, 2.5. */
 function credits(amount: number): string {
   return amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
 }
 
-/** A number of credits with its word: 1 credit, 0.5 credits. */
 function creditsWord(amount: number): string {
   return `${credits(amount)} credit${amount === 1 ? "" : "s"}`;
 }
 
-/** A count of people or companies as it reads: "1 person", "1,200 people". */
 function counted(count: number, unit: CreditSpend["unit"]): string {
   if (count === 1) return unit === "companies" ? "1 company" : "1 person";
   return `${count.toLocaleString("en-US")} ${unit}`;
 }
 
-/** R198: the balance stays in sight when it is unknown or the estimate is over it; else it may
- * fold. A fold hides detail, never what the yes pays for. */
 const balanceInSight = (balance: number | null, estimate: number | null) =>
   balance === null || (estimate !== null && estimate > balance);
 
@@ -36,7 +26,6 @@ function Spending({ spend, count }: { spend: CreditSpend; count: number }) {
   const estimate = count * spend.credits_each;
   return (
     <Lines
-      // R198: what the yes pays for stays in sight: the action, the list, how many and how much.
       atFold={[
         "Action",
         "List",
@@ -55,7 +44,6 @@ function Spending({ spend, count }: { spend: CreditSpend; count: number }) {
   );
 }
 
-/** How many on the list the rep left out were dropped from it before anything is spent. */
 function LeftOut({ count }: { count: number }) {
   if (count === 0) return null;
   const who = count === 1 ? "1 person" : `${count.toLocaleString("en-US")} people`;
@@ -66,11 +54,9 @@ function LeftOut({ count }: { count: number }) {
   );
 }
 
-/** `done`: the spend finished, so what came back is its outcome's words; a spend that stopped
- * says so in the card's problem instead. */
+/** `done`: the spend finished, so what came back is its outcome's words. */
 export function CostShown({ spend, done }: { spend: CreditSpend; done: boolean }) {
   const outcome = spend.outcome;
-  // One line: the heading says what and how many (the user, 2026-11-06).
   const estimate = `about ${creditsWord(spend.count * spend.credits_each)}`;
   const of = spend.balance === null ? "" : ` of your ${credits(spend.balance)}`;
   return (
@@ -89,14 +75,12 @@ export function CostShown({ spend, done }: { spend: CreditSpend; done: boolean }
   );
 }
 
-/** An app action's estimate: "up to" when the app charges only when it finds something. */
 function appEstimate(action: AppActionSpend): string {
   if (action.estimated_credits === null) return "unknown";
   return `${action.up_to ? "up to " : ""}${creditsWord(action.estimated_credits)}`;
 }
 
-/** A cost card that runs an app's action. `done`: it finished, so what came back is the app's
- * answer; one that stopped says why in the card's problem instead. */
+/** `done`: the action finished, so what came back is the app's answer. */
 export function AppActionShown({ action, done }: { action: AppActionSpend; done: boolean }) {
   const outcome = action.outcome;
   return (
@@ -123,8 +107,7 @@ export function AppActionShown({ action, done }: { action: AppActionSpend; done:
   );
 }
 
-/** How many, as the rep edits it; Approve sends the count only when changed, and only while it
- * is 1 to the most the list holds and its estimate within a known balance. */
+/** Approve sends the count only when changed, 1 to the list's most, within a known balance. */
 export function CostEditor({
   spend,
   disabled,

@@ -1,6 +1,4 @@
-// Reads the engine's events ask for again run one at a time: live 2026-11-11 a busy profile's
-// financial.changed came 33-52 times in 15-30 s, each starting another read of Needs you's card
-// list (2 s each under that load), and the engine's other reads went from 2 ms to seconds.
+// Reads the engine's events ask for again, run one at a time.
 import type {
   InvalidateQueryFilters,
   Query,
@@ -11,8 +9,8 @@ import { EngineError } from "../../shared/engine-client";
 
 const nothing = async (): Promise<void> => undefined;
 
-/** How long to wait before the next try of a read that failed `tries` times before: 1 s, 2 s,
- * 4 s and so on, never more than 30 s (R2: one retry with backoff for Needs you's two reads). */
+/** How long to wait before the next try of a read that failed `tries` times: 1 s, 2 s, 4 s and so
+ * on, never more than 30 s. */
 export const retryDelay = (tries: number): number => Math.min(1000 * 2 ** tries, 30_000);
 
 /** Whether Atlas never answered the request: it was never sent, its answer was lost with the
@@ -58,10 +56,8 @@ export function oneReadAtATime(
   };
 }
 
-/** Whether `query` can be read again here: a page has asked for it with its read. A read the page
- * copy restored that no page has asked for yet has nothing to read it by and fails if read (the
- * Calendar opened on "Atlas can't reach your calendar" so, ESO-484); it is read as its page
- * opens, the copy shown meanwhile. */
+/** Whether `query` can be read again here: a page has asked for it with its read. One the page copy
+ * restored that no page has asked for yet is read as its page opens. */
 export const readable = (query: Query): boolean => query.options.queryFn !== undefined;
 
 /** `filters`, less the reads that can't be read again here (`readable`). */

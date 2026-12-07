@@ -37,7 +37,6 @@ PY"""
 
 
 def verify_data_analysis(ask: Callable[..., tuple[int, dict[str, object]]], key: str) -> None:
-    """Exercise the installed terminal sandbox and default python3, using synthetic data only."""
     identity = f"analysis-runtime-{time.time_ns()}"
     owner = {"session_id": identity, "task_id": identity, "epoch": 1, "trigger": "chat"}
     ask("/tasks/claim", owner, key, expect=200)

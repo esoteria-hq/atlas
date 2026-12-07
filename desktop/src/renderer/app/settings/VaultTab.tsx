@@ -1,12 +1,5 @@
-// Settings › Vault: the user's saved contact details (a label such as Me, Home or Mom, a name,
-// addresses, phones and emails, and a "When to use" line), which Atlas looks in before asking and
-// fills pages from, and their website logins (`VaultLogins.tsx`), which Atlas fills without seeing
-// a password; memory never holds them (docs/specs/2026-10-29-cloud-computer.md, The Vault). Here the
-// user adds, edits and removes entries; an edit replaces the whole entry, so a field emptied here
-// is cleared, which Atlas itself can't do. A Vault the engine can't open says why; one entry it
-// can't open (spoiled, or copied in from elsewhere) is listed as unreadable, to remove. Three
-// groups, each with its Add by its heading and its saved items in its box: Logins, Addresses,
-// phones and people, then the secrets for the cloud computer's commands (`SecretsSection.tsx`).
+// Settings › Vault: the user's saved contact details, logins and secrets
+// (docs/specs/2026-10-29-cloud-computer.md, The Vault).
 import { useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useState } from "react";
 import type { ContactDetails, VaultEntry, VaultLogin } from "../../../contract/generated";
@@ -23,14 +16,12 @@ import { LoginDrawer, LoginRow, loginName } from "./VaultLogins";
 import { vaultQuery } from "../../api/vault-reads";
 import { VAULT_ROW, VaultDrawer, lines, useVaultWrite } from "./vault-parts";
 
-/** What the drawer is doing: adding a contact entry or a login, or editing one. */
 type Editing =
   | { kind: "new" }
   | { kind: "edit"; entry: VaultEntry; contact: ContactDetails }
   | { kind: "new-login" }
   | { kind: "edit-login"; id: string; login: VaultLogin };
 
-/** What the user calls an entry. */
 const entryName = (entry: VaultEntry) =>
   entry.unreadable
     ? `this unreadable ${entry.kind === "login" ? "login" : "entry"}`
@@ -45,7 +36,6 @@ export function VaultTab() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<VaultEntry | null>(null);
   const entries = read.data ?? [];
-  // Each entry under its kind's row, an unreadable one under the kind it was.
   const logins = entries.filter((entry) => entry.kind === "login");
   const details = entries.filter((entry) => entry.kind !== "login");
   const row = (entry: VaultEntry) => {
@@ -145,8 +135,6 @@ export function VaultTab() {
   );
 }
 
-/** The saved items of one kind, in its group's box, each with its own Remove; "None yet" while it
- * has none. */
 function Saved({ label, children }: { label: string; children: ReactNode[] }) {
   if (children.length === 0) return <p className={NOTE}>None yet</p>;
   return (
@@ -156,8 +144,6 @@ function Saved({ label, children }: { label: string; children: ReactNode[] }) {
   );
 }
 
-/** An entry the engine can't open with the Vault's key: nothing in it shows, and only Remove is
- * left. */
 function UnreadableRow({
   entry,
   offline,
@@ -227,7 +213,6 @@ function EntryRow({
   );
 }
 
-/** The entry drawer's boxes as typed; addresses, phones and emails hold one a line. */
 type ContactDraft = Record<keyof ContactDetails, string>;
 
 const draftOf = (saved: ContactDetails | null): ContactDraft => ({
@@ -240,7 +225,6 @@ const draftOf = (saved: ContactDetails | null): ContactDraft => ({
   hint: saved?.hint ?? "",
 });
 
-/** The whole entry an edit saves: a box left empty clears that field. */
 const detailsOf = (draft: ContactDraft): ContactDetails => ({
   label: draft.label.trim(),
   name: draft.name.trim(),
@@ -251,8 +235,6 @@ const detailsOf = (draft: ContactDraft): ContactDetails => ({
   hint: draft.hint.trim(),
 });
 
-/** An entry needs a label and something to fill a page with: a name or one address, phone or
- * email. */
 const savable = (details: ContactDetails) =>
   !!details.label &&
   (!!details.name ||

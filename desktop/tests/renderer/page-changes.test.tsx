@@ -1,6 +1,4 @@
-// Pages follow the engine live (routines.changed, connections.changed): the Routines card takes a
-// resumed run's result, and the Calendar the calendar the user just connected, without a reload
-// (live 2026-11-06: both kept their old state until the window reloaded).
+// Pages follow the engine live (routines.changed, connections.changed).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { FinancialSummary, ProfileEvent, TaskView, Worth } from "../../src/contract/generated";
@@ -13,7 +11,6 @@ const CHANGED = {
   connections: { type: "connections.changed", payload: {} },
 } satisfies Record<string, ProfileEvent>;
 
-/** The engine says `what` changed, to every window open. */
 function changed(engine: FakeEngine, what: keyof typeof CHANGED): void {
   for (const socket of engine.sockets)
     socket.deliver({ jsonrpc: "2.0", method: "event", params: CHANGED[what] });
@@ -55,15 +52,15 @@ it("a stuck routine's card shows its resumed run's result once the engine says r
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  const card = await screen.findByRole("article", { name: "Partner portal" });
+  const card = (await screen.findByRole("button", { name: "Partner portal" })).closest(
+    "li",
+  ) as HTMLElement;
   await user.click(within(card).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Partner portal runs again now.")).toBeInTheDocument();
 
-  // The fixed run starts and ends in the engine, after the page's own read.
   runs.unshift(run("again", "No new partner registrations.", Date.now() / 1000));
   changed(engine, "routines");
 
-  // Fixed, it is a quiet row again (R49): its resumed run is in the row's description.
   const row = await screen.findByRole("button", { name: "Partner portal" });
   await waitFor(() => expect(row).toHaveAccessibleDescription(/no new partner registrations/i));
   expect(screen.queryByText(/needs your sign-in/)).toBeNull();
@@ -74,7 +71,6 @@ it("the Calendar takes a calendar connected elsewhere once the engine says conne
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   expect(await screen.findByText(/Connect a calendar and Atlas sees your day/)).toBeInTheDocument();
-  // With no calendar, New meeting is not drawn at all (REDESIGN-R5 06).
   expect(screen.queryByRole("button", { name: "New meeting" })).toBeNull();
 
   engine.calendar.accounts = [{ id: "dana", address: "dana@example.com", provider: "google" }];
@@ -124,15 +120,13 @@ const OWN_FIGURE: Worth = {
 };
 
 it("Home's In play takes a card's new figure at once, whichever page the figure changed on", async () => {
-  // Live 2026-11-07 (L case 2) after "it's worth 30k" on Needs you, and after History's Undo,
-  // Home's In play kept the old Grow total until the user left Home and came back.
   const engine = new FakeEngine();
-  engine.financial = inPlay(5_400_000);
+  engine.money.financial = inPlay(5_400_000);
   const { user } = await openMainWindow({ engine });
   expect(await screen.findByRole("group", { name: /^In play · Grow \$54,000/ })).toBeVisible();
   await railTo(user, /^Needs you/);
 
-  engine.financial = inPlay(4_400_000);
+  engine.money.financial = inPlay(4_400_000);
   const card = { ...structuredClone(PRICING_DRAFT), value: OWN_FIGURE };
   const asked = engine.requests.filter((r) => r.method === "financial.summary").length;
   await act(async () => engine.publish(card.session_id, "approval.update", { card }));

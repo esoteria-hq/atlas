@@ -1,6 +1,5 @@
 """The Round's proof suite: its rows and their drivers, which
-tests/api/test_proactive_cases_rounds_*.py run, one file a table. What each table proves is in
-its file."""
+tests/api/test_proactive_cases_rounds_*.py run, one file a table."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,6 +9,7 @@ import pytest
 
 from atlas import config, paths
 from atlas.store import heartbeat_file
+from tests.api.loop_passes import engine_passes
 from tests.api.open_item_writes import to_the_minute
 from tests.api.proactive_cases_rounds import (
     HUBSPOT_DEAL,
@@ -41,7 +41,6 @@ from tests.waits import quiet_for, until
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -253,6 +252,10 @@ def round_cases() -> list[RoundCase]:
     return starting_cases() + busy_cases() + check_and_next_round_cases()
 
 
+def _status_of(rpc: Rpc, task_id: str) -> str:
+    return str(rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"])
+
+
 def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock) -> None:
     """One row of the Round's tables, through the whole engine on a moved clock."""
     config.save_rep_timezone("UTC")
@@ -286,7 +289,6 @@ def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: Mo
             reading.release()
         until(lambda: len(openings(fake_openai)) > before_rounds and rounds_ended())
         got = answers(fake_openai, is_round)
-        # A start held behind work on its item or thread never runs while that work does.
         held = [
             str(answer["task_id"])
             for made, answer in zip(case.calls, got, strict=False)
@@ -315,8 +317,10 @@ def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: Mo
         else:
             assert wanted in str(answer.get("error", "")), (wanted, answer)
     if case.then is not None and case.then[1] == "off":
-        # The held start waits while proactivity is off, and runs once it is on again.
-        assert quiet_for(0.5, lambda: len(wake_up_runs()) >= case.wake_ups), wake_up_runs()
+        until(lambda: not any(t["status"] == "running" for t in rpc.call("task.list")["tasks"]))
+        engine_passes(fake_openai)
+        statuses = [_status_of(rpc, task) for task in held]
+        assert statuses == ["ready"] * len(held), statuses
         text = paths.config_file().read_text()
         paths.config_file().write_text(text.replace("proactivity:\n  enabled: false\n", ""))
     until(lambda: nothing_running(rpc) and len(wake_up_runs()) >= case.wake_ups)
@@ -341,9 +345,6 @@ def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: Mo
                 assert said in line, (said, line)
 
 
-# When a round comes.
-
-
 @dataclass(frozen=True)
 class WhenCase:
     id: str
@@ -352,7 +353,6 @@ class WhenCase:
     rounds: int
     config: str = ""
     standing_check: bool = True
-    # A second move, the rounds by then, and words the last round's first message holds or not.
     then: datetime | None = None
     then_rounds: int = 0
     last_says: tuple[str, ...] = ()

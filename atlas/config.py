@@ -3,11 +3,7 @@
 Secrets come from the environment, which systemd fills from the server key file
 (`/etc/atlas/keys.env`); nothing else here reads the environment.
 
-The profile's config.yaml is optional; every key has a default. Besides `voice:`, it may name the
-profile, which is sent as OpenAI's `prompt_cache_key`, and its cloud computer. It holds the rep's
-time zone (from the computer whose own zone changed last), the name they gave in Account and their
-business address (`atlas.business_address`), sizes prospect lists, sets how Atlas's Instantly
-campaigns treat a reply, and tunes the Rolodex through RolodexSettings:
+The profile's config.yaml is optional; every key has a default:
 
     profile: dana                # default: the OS user name, which on the server is `atlas-<name>`
     cloud_computer: http://10.0.1.23:8790   # default: none, so chat offers no browser
@@ -16,6 +12,7 @@ campaigns treat a reply, and tunes the Rolodex through RolodexSettings:
     business_address: {"company": "Acme Inc", "address": "1 Main St"}  # default: none, so asked
     writing_first: {"hours": {"start": "09:00", "end": "20:00"}, "notifications_a_day": 3}
     bringing: "quiet"            # the user's level: quiet, balanced (default) or eager
+    brief_pre_lead: 15_minutes   # a meeting's brief: 15_, 30_ or 60_minutes or day_before (default)
     prospects:
       max_per_list: 1000         # the most people a prospect list holds
       page: 25                   # rows a prospect list shows at a time
@@ -35,7 +32,7 @@ campaigns treat a reply, and tunes the Rolodex through RolodexSettings:
 
 The server's price list for the work Atlas supplies itself (`price_list:`, `price_list()`, with
 the other settings of what the operator supplies a profile in `atlas.config_supplies`) gives
-each unit dated entries of what the supplier charges Esoteria and what the rep pays:
+each unit dated entries of what the supplier charges Esoteria and what the user pays:
 
     price_list:
       blitz_result:              # one record Blitz returns: a company, person, email or phone
@@ -86,6 +83,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from atlas import paths, time_zones
 from atlas.apps import APPS
+from atlas.config_briefs import BriefLead as BriefLead
+from atlas.config_briefs import brief_morning_time as brief_morning_time
+from atlas.config_briefs import brief_pre_lead as brief_pre_lead
 from atlas.config_file import load as _load
 from atlas.config_file import section as _section
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
@@ -113,7 +113,6 @@ from atlas.config_text import one_line, replace_setting
 from atlas.config_voice import SpeechToTextConfig as SpeechToTextConfig
 from atlas.config_voice import speech_to_text as speech_to_text
 from atlas.config_voice import voice_keyterms as voice_keyterms
-from atlas.desktop_version import stable_version
 from atlas.file_limits import FileReadingSettings
 from atlas.model_settings import Effort as Effort
 from atlas.model_settings import Efforts as Efforts
@@ -124,6 +123,7 @@ from atlas.model_settings import effort as _effort
 from atlas.model_settings import reasoning_summary as _reasoning_summary
 from atlas.native_connectors import NATIVE_CONNECTORS
 from atlas.reading_settings import RolodexSettings as RolodexSettings
+from atlas.versions import OLDEST_SUPPORTED, stable_version
 
 
 @dataclass(frozen=True)
@@ -147,7 +147,7 @@ def prospects() -> ProspectsConfig:
 @dataclass(frozen=True)
 class InstantlyConfig:
     """Whether the campaigns Atlas makes in Instantly stop a person's follow-ups when they
-    reply; the rep's setting, never the model's."""
+    reply; the user's setting, never the model's."""
 
     stop_on_reply: bool
 
@@ -243,7 +243,6 @@ def rolodex_settings() -> RolodexSettings:
 
 
 def _dollars(value: object) -> float | None:
-    """A limit read from config.yaml, checked already: dollars, or None for no limit."""
     return None if value is None else float(cast(float, value))
 
 
@@ -298,8 +297,7 @@ def subagent_models() -> dict[str, str]:
 
 def reviewer_model() -> ReviewerModel:
     """Auto Review's own model and effort, models.yaml's `llm.reviewer`; a bad effort raises.
-    Without that line (or either half of it) Auto Review runs on `llm.model` at low effort, so a
-    models.yaml written before Auto Review, or one that switches only `model`, still starts."""
+    Without that line (or either half of it) Auto Review runs on `llm.model` at low effort."""
     llm = _section(_load(paths.models_file()), "llm")
     reviewer = {"model": llm["model"], "effort": "low", **_section(llm, "reviewer")}
     return ReviewerModel(model=str(reviewer["model"]), effort=_effort(reviewer, "effort"))
@@ -307,9 +305,9 @@ def reviewer_model() -> ReviewerModel:
 
 @dataclass(frozen=True)
 class DecisionModel:
-    """The Decision model in front of ambient work (models.yaml's `llm.decision`, TypeSafe's Jev):
-    the model, the score at which a yes question counts and a stop question stops, and how long one
-    decision may take before the change wakes Atlas anyway (.scratch/proactivity/spec.md)."""
+    """The Decision model in front of ambient work (models.yaml's `llm.decision`): the model, the
+    score at which a yes question counts and a stop question stops, and how long one decision may
+    take before the change wakes Atlas anyway."""
 
     model: str = "jev-latest"
     yes_at: float = 0.3
@@ -339,7 +337,6 @@ def decision_model() -> DecisionModel:
 
 
 def _compress_at(llm: dict[str, Any]) -> int:
-    """`compress_at_tokens`: one size for every model, or one per model with a `default`."""
     value = llm["compress_at_tokens"]
     if isinstance(value, dict):
         sizes = cast(dict[str, Any], value)
@@ -367,8 +364,24 @@ def file_reading_settings() -> FileReadingSettings:
 
 
 def minimum_desktop_version() -> str:
-    """The oldest desktop supported by this profile, from config.yaml's desktop.min_version."""
-    value = _section(_load(paths.config_file()), "desktop").get("min_version", "0.0.0")
+    """The oldest desktop this profile serves: config.yaml's desktop.min_version when it is newer
+    than OLDEST_SUPPORTED, else that."""
+    configured = _configured_desktop_floor()
+    if configured is None:
+        return OLDEST_SUPPORTED
+    return max(configured, OLDEST_SUPPORTED, key=stable_version)
+
+
+def desktop_floor_configured() -> bool:
+    """Whether config.yaml names desktop.min_version, which also refuses a client naming no
+    version."""
+    return _configured_desktop_floor() is not None
+
+
+def _configured_desktop_floor() -> str | None:
+    value = _section(_load(paths.config_file()), "desktop").get("min_version")
+    if value is None:
+        return None
     if not isinstance(value, str):
         raise ValueError("config.yaml desktop.min_version must be a stable version, such as 0.5.0")
     stable_version(value)
@@ -376,7 +389,7 @@ def minimum_desktop_version() -> str:
 
 
 def cloud_computer_address() -> str | None:
-    """Where the rep's cloud computer's service listens (`cloud_computer:`); None if unnamed."""
+    """Where the user's cloud computer's service listens (`cloud_computer:`); None if unnamed."""
     address = _load(paths.config_file()).get("cloud_computer")
     return str(address) if address else None
 
@@ -387,15 +400,15 @@ def has_cloud_computer() -> bool:
 
 
 def rep_timezone() -> zoneinfo.ZoneInfo | None:
-    """The rep's time zone, by its current name; None if unknown or no zone's name."""
+    """The user's time zone, by its current name; None if unknown or no zone's name."""
     name = _load(paths.config_file()).get("timezone")
     current = time_zones.current_name(name) if isinstance(name, str) else None
     return zoneinfo.ZoneInfo(current) if current else None
 
 
 def save_rep_timezone(name: str) -> str:
-    """Save the rep's time zone as config.yaml's `timezone:` line, by its current name (Asia/Kolkata
-    for Asia/Calcutta), which it returns; ValueError if `name` names no zone."""
+    """Save the user's time zone as config.yaml's `timezone:` line, by its current name
+    (Asia/Kolkata for Asia/Calcutta), which it returns; ValueError if `name` names no zone."""
     current = time_zones.current_name(name)
     if current is None:
         raise ValueError(f"{name!r} isn't an IANA time zone name, such as 'America/New_York'.")
@@ -428,7 +441,7 @@ def forget_calendar_timezone() -> None:
 
 
 def rep_name() -> str | None:
-    """The name the rep saved in Account; None until they do."""
+    """The name the user saved in Account; None until they do."""
     name = _load(paths.config_file()).get("rep_name")
     return name.strip() or None if isinstance(name, str) else None
 
@@ -439,7 +452,7 @@ def save_rep_name(name: str) -> None:
 
 
 def save_cloud_computer_address(address: str) -> None:
-    """Save where the rep's cloud computer listens as config.yaml's `cloud_computer:` line;
+    """Save where the user's cloud computer listens as config.yaml's `cloud_computer:` line;
     ValueError unless it is an http address."""
     if not re.fullmatch(r"http://[A-Za-z0-9.\-\[\]:]+", address):
         raise ValueError(f"{address!r} isn't an address such as 'http://10.0.1.23:8790'.")
@@ -447,7 +460,7 @@ def save_cloud_computer_address(address: str) -> None:
 
 
 def setting(name: str) -> object:
-    """config.yaml's top-level `name:` as written (a rep setting a sibling module owns, such as
+    """config.yaml's top-level `name:` as written (a setting a sibling module owns, such as
     `atlas.business_address`); None when it has none."""
     return _load(paths.config_file()).get(name)
 
@@ -571,10 +584,9 @@ class ExecutionPolicy(BaseModel):
     children_per_task: int = Field(default=12, ge=1, le=100)
     delegation_depth: int = Field(default=1, ge=1, le=3)
     iterations: int = Field(default=90, ge=1, le=500)
-    # Hermes's long-task guards, as
-    # docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md sets them out: main
-    # model calls since the rep's latest direction before a Check-in, and a Subagent's own limit
-    # before it reports back.
+    # Hermes's long-task guards: main model calls since the user's latest direction before a
+    # Check-in, and a Subagent's own limit
+    # (docs/adr/2026-10-14-long-tasks-are-guarded-as-hermes-guards-them.md).
     check_in_calls: int = Field(default=500, ge=1, le=10_000)
     subagent_calls: int = Field(default=250, ge=1, le=10_000)
     # How long a Subagent started with run_in_background false is waited for before its result
@@ -591,28 +603,19 @@ class ExecutionPolicy(BaseModel):
     # A session's Notepad, all its pages together
     # (docs/adr/2026-10-14-the-notepad-lives-on-the-server.md).
     notepad_bytes: int = Field(default=1_000_000, ge=1, le=10_000_000)
-    # The tries a task's model call gets while its Model API is busy or failing (429, 5xx, no
-    # answer or a stalled one), about 5 s apart and doubling, each wait jittered and never shorter
-    # than the API asked (Retry-After), all within `model_retry_seconds` of the first failure:
-    # then a chat pauses as stuck, and Atlas's own work waits the outage out for up to a day
-    # (`task_progress.defer`).
+    # The tries a task's model call gets while its Model API is busy or failing, about 5 s apart and
+    # doubling, never shorter than the API asked (Retry-After), within `model_retry_seconds`.
     model_api_attempts: int = Field(default=6, ge=1, le=10)
     model_retry_seconds: float = Field(default=300, ge=0, le=3600)
-    # A model call's own limits: seconds to connect; from sending until the model starts its
-    # answer (its first reasoning or words), a deadline keep-alive lines don't move; between any
-    # two events or keep-alive lines after that; and how long a model may think in silence. A
-    # call past one fails as worth trying again. DeepSeek and Kimi stream their thinking, so
-    # silence there is a stall at the idle limit; OpenAI keeps its reasoning to itself (summaries
-    # come now and then, or never once refused), so while it reasons it may stay quiet for the
-    # thinking limit. Hermes
-    # waits 180 s for a stream's first chunk and up to 600 s for reasoning models.
+    # A model call's own limits: seconds to connect, until the model starts its answer, between two
+    # events after that, and how long a model may think in silence. DeepSeek and Kimi stream their
+    # thinking; OpenAI keeps its reasoning to itself, so it may stay quiet for the thinking limit.
     model_connect_seconds: float = Field(default=10, gt=0, le=120)
     model_first_token_seconds: float = Field(default=150, gt=0, le=1800)
     model_idle_seconds: float = Field(default=90, gt=0, le=1800)
     model_thinking_seconds: float = Field(default=600, gt=0, le=1800)
-    # The same two for a model on the user's own server: on a computer without a graphics card
-    # a small model reads Atlas's first request of about 52,000 tokens for many minutes before
-    # its first word (about 20 on 32 cores, measured 2026-12-03), and writes a few words a second.
+    # The same two for a model on the user's own server: on a computer without a graphics card a
+    # small model reads Atlas's first request for many minutes before its first word.
     model_server_first_token_seconds: float = Field(default=1800, gt=0, le=7200)
     model_server_idle_seconds: float = Field(default=300, gt=0, le=1800)
     compression_attempts: int = Field(default=3, ge=1, le=5)
@@ -637,7 +640,6 @@ def token_trials() -> frozenset[str]:
 
 def execution_policy() -> ExecutionPolicy:
     section = _section(_load(paths.config_file()), "execution")
-    # Retired dollar caps in existing profiles are ignored, not restored on upgrade.
     settings = {k: v for k, v in section.items() if k not in {"task_usd", "profile_day_usd"}}
     return ExecutionPolicy.model_validate(settings)
 
@@ -668,10 +670,7 @@ def skill_roots() -> tuple[Path, ...]:
     entries = cast(list[object], raw)
     if len(entries) > 16 or not all(isinstance(r, str) for r in entries):
         raise ValueError("skills.external_dirs must be a bounded list of directories.")
-    return tuple(
-        p if p.is_absolute() else paths.atlas_home() / p
-        for p in (Path(r).expanduser() for r in cast(list[str], entries))
-    )
+    return tuple(paths.external_skills_dir(r) for r in cast(list[str], entries))
 
 
 # The key file's name for each model API's key; `harness.model_apis` serves the APIs.
@@ -731,23 +730,13 @@ def model_input_budget(model: str) -> int:
     return value
 
 
-def brief_morning_time() -> str:
-    """The configured local morning delivery time; defaults to 06:00."""
-    value = _load(paths.config_file()).get("brief_morning_time", "06:00")
-    from datetime import time
-
-    try:
-        parsed = time.fromisoformat(str(value))
-        if parsed.tzinfo is None and len(str(value)) == 5:
-            return str(value)
-    except ValueError:
-        pass
-    return "06:00"
-
-
 def save_brief_morning_time(value: str) -> None:
     """Persist local HH:mm as text, without YAML interpreting it as a numeric scalar."""
     save_line("brief_morning_time", json.dumps(value))
+
+
+def save_brief_pre_lead(value: BriefLead) -> None:
+    save_line("brief_pre_lead", json.dumps(value))
 
 
 def proactivity_settings() -> ProactivitySettings:

@@ -89,7 +89,7 @@ class GoogleError:
 class Quota:
     """Gemini's 429 for a free tier's quota used up: its requests a day, or a minute; or, for a
     model the free tier doesn't include ("none"), every free-tier quota at once, each with no
-    `quotaValue` (probed 2026-12-03 on gemini-4-carbon: "limit: 0"). Google names the quota in a
+    `quotaValue` (probed on gemini-4-carbon: "limit: 0"). Google names the quota in a
     QuotaFailure and the wait in a RetryInfo, a daily one's included."""
 
     per: Literal["day", "minute", "none"]
@@ -127,7 +127,7 @@ class Quota:
 # A scripted failure answered as Google's own.
 type Refusal = GoogleError | Quota
 
-# Google's 503 for a model too busy to answer (live 2026-12-03, gemini-3.8-flash for half an hour).
+# Google's 503 for a model too busy to answer (gemini-3.8-flash, for half an hour).
 HIGH_DEMAND = GoogleError(
     503,
     "UNAVAILABLE",
@@ -136,7 +136,7 @@ HIGH_DEMAND = GoogleError(
 )
 
 GOOGLE = "generativelanguage.googleapis.com"
-# What Google answers, with a 400, for a key it doesn't take (probed 2026-12-03).
+# What Google answers, with a 400, for a key it doesn't take.
 KEY_NOT_VALID = "API key not valid. Please pass a valid API key."
 _RPC = "type.googleapis.com/google.rpc"
 

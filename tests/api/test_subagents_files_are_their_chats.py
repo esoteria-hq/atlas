@@ -1,7 +1,4 @@
-"""A file a Subagent saved belongs to the chat that started it (ESO-437): the file list names that
-chat as each file's root session, so Make shows a deck the chat and its Subagents each saved as one
-piece, and its Change and Open the chat reach the chat, not the Subagent. A file made while the user
-discussed a card stays the discussion's, the chat they typed in."""
+"""A file a Subagent saved belongs to the chat that started it."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -13,7 +10,6 @@ MADE = datetime(2026, 11, 25, 9, 55, tzinfo=UTC)
 
 
 def root_sessions(rpc: Rpc) -> dict[str, str]:
-    """Each listed file's chat, as Make reads it: its root session, else its own."""
     return {
         f["id"]: f.get("root_session_id", f["session_id"])
         for f in rpc.call("artifact.list")["files"]

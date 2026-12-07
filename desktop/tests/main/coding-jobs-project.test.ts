@@ -1,10 +1,10 @@
 // A coding job on this Mac in one of the user's Project folders: it works in a side copy of the
-// project (a git worktree at the job folder's `repo`) on its Work branch, which lands in the project
-// itself, never touching the user's checkout, uncommitted work or git settings; at its end the
-// branch is pushed from the project's own git folder to its origin, its pull request opened when
-// that is GitHub, and with no origin it stays in the project; a folder the job may not work in is
-// refused at the start (.scratch/self-hosted-coding/issues/04-a-coding-job-works-in-a-project-folder.md).
-// What the box lets it write of the project's git data is coding-jobs-box-project.test.ts'.
+// project (a git worktree at the job folder's `repo`) on its Work branch, which lands in the
+// project itself, never touching the user's checkout, uncommitted work or git settings; at its end
+// the branch is pushed from the project's own git folder to its origin, its pull request opened
+// when that is GitHub, and with no origin it stays in the project; a folder the job may not work in
+// is refused at the start. What the box lets it write of the project's git data is
+// coding-jobs-box-project.test.ts'.
 import {
   existsSync,
   lstatSync,
@@ -34,8 +34,6 @@ import {
 
 afterEach(stopRunners);
 
-/** What the user has of the project that a job must leave as it was: their branch and commit,
- * their uncommitted work, and git's own files. */
 function whatTheUserHas(project: string) {
   return {
     head: git(project, "rev-parse", "--abbrev-ref", "HEAD"),
@@ -239,7 +237,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       await runner.handlers["coding.start"]({ ...IN_PROJECT, starting_ref: "release" });
       await until(() => ended.length === 1);
-      await runner.handlers["coding.reply"]({ job_id: JOB, prompt: "Also on mobile" });
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Also on mobile",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       expect(ended[0]).toMatchObject({ not_pushed: null, pushed_users_commits: 1 });
@@ -361,8 +363,6 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
   },
 );
 
-/** A folder in the test's home with a file: no git, a git repository with no commit yet, or a
- * project with one. */
 function made(
   home: string,
   path: string,

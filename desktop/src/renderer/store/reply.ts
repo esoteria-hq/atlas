@@ -1,7 +1,5 @@
-// A reply's parts and what sits under it, from the three places they come from: the stored
-// history (`session.history`), the snapshot of the run going (`session.resume`'s `inflight`) and
-// the run's live events. Every part has one identity (`partKey`), which joins the stored and
-// live halves of one job; only words have none, so they alone are matched by what they say.
+// A reply's parts, from stored history, the running snapshot and live events, joined by one
+// identity.
 import type {
   EventPayloads,
   HistoryComeback,
@@ -23,7 +21,6 @@ import type {
   ToolStep,
 } from "./chat-transcript";
 
-/** A correction only this window has: the engine hasn't stored it (waiting, or refused). */
 const isUnstoredCorrection = (part: ReplyPart): part is Correction =>
   part.kind === "correction" && part.messageId === null;
 
@@ -103,9 +100,8 @@ export function partKey(part: ReplyPart): string | null {
   }
 }
 
-/** The streaming reply with the run going as the snapshot has it, in place of what it held, but
- * the user's corrections the engine hasn't stored, still waiting or refused: the snapshot can't
- * hold them, and dropping them lost a message sent while a run hung (live 2026-11-07). */
+/** The streaming reply as the snapshot has it, keeping the user's corrections the engine hasn't
+ * stored: the snapshot can't hold them. */
 export const withSnapshot = (reply: Reply, inflight: InflightRun): Reply => {
   const stored = inflight.parts.map(storedPart);
   const parts = inflight.waiting ? withWaitingStep(stored, inflight.waiting) : stored;
@@ -116,8 +112,6 @@ export const withSnapshot = (reply: Reply, inflight: InflightRun): Reply => {
     waiting: inflight.waiting,
     statusLine: inflight.status_line ?? null,
     onCloudComputer: inflight.on_cloud_computer ?? false,
-    // A Comeback's run is the reply its hidden wake starts, under the id and time the history
-    // gives it.
     ...(inflight.comeback && {
       id: `s${inflight.comeback.reply_id}`,
       comeback: comebackOf(inflight.comeback, inflight.comeback.at * 1000),
@@ -154,7 +148,6 @@ export function joinedReply(stored: Reply, live: Reply): Reply {
   return { ...live, rating: stored.rating, parts, callIds, comeback: stored.comeback };
 }
 
-/** `before` then `after`, the longest run of words that ends one and begins the other once. */
 function overlapOfWords(before: ReplyPart[], after: ReplyPart[]): ReplyPart[] {
   for (let overlap = Math.min(before.length, after.length); overlap > 0; overlap -= 1) {
     const end = before.slice(before.length - overlap);
@@ -164,7 +157,6 @@ function overlapOfWords(before: ReplyPart[], after: ReplyPart[]): ReplyPart[] {
   return [...before, ...after];
 }
 
-/** Whether two parts with no identity are the same words: text, or a quiet run's last words. */
 function sameWords(a: ReplyPart, b: ReplyPart | undefined): boolean {
   if (a.kind === "text") return b?.kind === "text" && a.text === b.text;
   if (a.kind === "message" && a.callId === null)
@@ -235,8 +227,6 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
       };
     case "message.correction":
       return { parts: withCorrection(reply.parts, event.payload), ...movedOn() };
-    // A chat's run never sends its steps: its ending names the calls that sit under its reply, as
-    // the stored reply does.
     case "message.complete": {
       const calls = (event.payload.call_ids ?? []).filter((call) => !reply.callIds.includes(call));
       const named = calls.length ? { callIds: [...reply.callIds, ...new Set(calls)] } : {};
@@ -244,8 +234,6 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
       const ended = yours ? { ...named, heldOnYourKey: true } : named;
       return event.payload.status === "yielded" ? { note: "Continuing…", ...ended } : ended;
     }
-    // A card from a call sits under the reply whose call asked for it: the run going's, while it
-    // still asks. Settled, it stays under the reply that holds its call already.
     case "connect.card":
     case "secure_form.card":
     case "mcp_app.card":
@@ -256,9 +244,6 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
     }
     case "questions.asked":
       return withCall(reply, event.payload.tool_call_id);
-    // The transcript's: a card in whichever reply holds it, a reaction, Atlas saying something by
-    // itself; the rail's and the Screen's; and a coding job's card, under the message that lists
-    // it, never the reply's to hold.
     case "approval.update":
     case "message.reaction":
     case "message.posted":
@@ -269,11 +254,9 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
   }
 }
 
-/** The reply holding the call `callId` among its calls. */
 const withCall = (reply: Reply, callId: string): Partial<Reply> =>
   reply.callIds.includes(callId) ? {} : { callIds: [...reply.callIds, callId] };
 
-/** The reply with `part` at its end, unless it holds that part already (a replayed event). */
 function withPart(reply: Reply, part: ReplyPart): Partial<Reply> {
   const key = partKey(part);
   return reply.parts.some((each) => partKey(each) === key)
@@ -281,14 +264,8 @@ function withPart(reply: Reply, part: ReplyPart): Partial<Reply> {
     : { parts: [...reply.parts, part] };
 }
 
-/**
- * The parts once the run ended (`message.complete`) with `text`, what its last model call wrote:
- * it stands for the words streamed since the last tool step. A reply of Atlas's messages ends as
- * it stands. An empty answer leaves the parts as they are, and so does a stop: steps the stop kept
- * from running may follow its words. Words the engine says stand before the steps the run ended
- * on (`before_steps`: a question asked in the same call) come as no answer, so they stay where
- * they were written (live 2026-10-22 they showed twice).
- */
+/** The parts once the run ended with `text`, what its last model call wrote, standing for the words
+ * streamed since the last tool step. An empty answer or a stop leaves the parts as they are. */
 export function endedParts(
   parts: ReplyPart[],
   { status, text, before_steps: beforeSteps }: EventPayloads["message.complete"],
@@ -328,14 +305,8 @@ export function underReply(reply: Reply): UnderReply {
   };
 }
 
-/** The run moved on (it wrote, took or finished a step, took in the user's words or proposed a
- * card): what it was thinking about before is no longer news, and its thinking starts again. */
 const movedOn = () => ({ thought: null, changedAt: Date.now() });
 
-/**
- * The parts with Atlas's words at the end: `text` is added to the words being written, or
- * replaces them; after a tool step (or with no words yet) it starts new ones.
- */
 function withWords(parts: ReplyPart[], text: string, how: "append" | "replace"): ReplyPart[] {
   const last = parts.at(-1);
   if (last?.kind !== "text") return [...parts, { kind: "text", text }];
@@ -345,10 +316,6 @@ function withWords(parts: ReplyPart[], text: string, how: "append" | "replace"):
   ];
 }
 
-/**
- * The parts with `text` taken back off the end of the words being written: the model call that
- * wrote them was given up. Words that don't end so are left as they are, and words left empty go.
- */
 function withoutWords(parts: ReplyPart[], text: string): ReplyPart[] {
   const last = parts.at(-1);
   if (last?.kind !== "text" || !text || !last.text.endsWith(text)) return parts;
@@ -378,15 +345,12 @@ export const sentMessage = ({
   codingJobs: coding_jobs,
 });
 
-/** The step the reply waits on once `tool.waiting` says how `tool_call_id` waits: that wait, or
- * none once the step waiting stops. */
 const stillWaiting = (
   waiting: ToolWaitingPayload | null,
   payload: ToolWaitingPayload,
 ): ToolWaitingPayload | null =>
   payload.wait ? payload : waiting?.tool_call_id === payload.tool_call_id ? null : waiting;
 
-/** A step that has just started running. */
 const startedStep = ({
   tool_call_id,
   name,
@@ -408,7 +372,6 @@ const startedStep = ({
   infoCards: [],
 });
 
-/** The parts with the step a `tool.waiting` names waiting on a busy provider, or no longer. */
 const withWaitingStep = (
   parts: ReplyPart[],
   { tool_call_id, wait }: EventPayloads["tool.waiting"],
@@ -417,8 +380,6 @@ const withWaitingStep = (
     part.kind === "tool" && part.callId === tool_call_id ? { ...part, waiting: wait } : part,
   );
 
-/** The parts with the step a `tool.complete` names marked done or failed, with its summary and
- * the info cards it showed; a wait it was making is over. */
 const withFinishedStep = (
   parts: ReplyPart[],
   { tool_call_id, ok, summary, at, info_cards }: EventPayloads["tool.complete"],
@@ -436,10 +397,6 @@ const withFinishedStep = (
       : part,
   );
 
-/**
- * The parts with the correction a `message.correction` names: the user's own, sent from here, gets
- * its stored id (the answer to the submit may land after the event); another computer's is added.
- */
 function withCorrection(
   parts: ReplyPart[],
   { message_id, text }: EventPayloads["message.correction"],

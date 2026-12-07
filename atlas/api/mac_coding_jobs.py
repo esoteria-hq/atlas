@@ -101,8 +101,6 @@ async def follow(
 async def _read_waiting(
     database: sqlite3.Connection, devices: Devices, job: Job, now: float
 ) -> None:
-    """Keep how a job waiting its turn on its Mac stands now; a Mac that doesn't say is asked
-    again on the next pass."""
     try:
         answered = await devices.ask(
             COMMANDS,

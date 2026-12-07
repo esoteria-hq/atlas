@@ -1,14 +1,16 @@
-"""Append financial allocations, stage progress and signed adjustments without replay credit."""
+"""Append financial allocations, stage progress and signed adjustments without replay credit, and
+say what each benefit's goal and money in play come to."""
 
 import hashlib
 import json
 import sqlite3
+from collections.abc import Collection
 from decimal import Decimal
 from typing import Any, NamedTuple
 
 from atlas.source_refs import read_sources
 from atlas.store import financial_timing
-from atlas.store.financial_models import Assessment, Realization
+from atlas.store.financial_models import AmountInputs, Assessment, Realization
 from atlas.store.financial_numbers import minor_units_in, numbers_in
 from atlas.tool_names import current_name
 
@@ -153,6 +155,68 @@ def _monetary_passage(event: Realization) -> None:
         )
 
 
+class KeptGoal(NamedTuple):
+    """A benefit's goal as it stands: whether it is closed, and the status its finding keeps."""
+
+    closed: bool
+    status: str
+
+
+def kept_goal(database: sqlite3.Connection, outcome: str) -> KeptGoal | None:
+    """None for a benefit not yet kept."""
+    found = database.execute(
+        "SELECT closed,assessment FROM financial_outcomes WHERE id=?", (outcome,)
+    ).fetchone()
+    if found is None:
+        return None
+    return KeptGoal(bool(found[0]), Assessment.model_validate_json(found[1]).goal_status)
+
+
+class FindingWithGoal(NamedTuple):
+    """A finding with its goal worked out, and whether that goal is closed."""
+
+    finding: Assessment
+    closed: bool
+
+
+def with_goal(
+    database: sqlite3.Connection,
+    outcome: str,
+    finding: Assessment,
+    amount: AmountInputs | None,
+    kept: KeptGoal | None,
+) -> FindingWithGoal:
+    """`finding` as benefit `outcome` takes it: a closed goal stays closed, as it was settled,
+    unless the finding shows it reopened, and money realized in full achieves an open one. Raises
+    when `amount` is below the money realized."""
+    held = kept is not None and kept.closed and finding.reopen_evidence is None
+    if held and kept and finding.goal_status == "active":
+        finding = finding.model_copy(update={"goal_status": kept.status})
+    aggregate = amount.aggregate() if amount else None
+    credited = realized_within(
+        database,
+        outcome,
+        aggregate,
+        "A lower benefit needs an evidenced adjustment to recognized money.",
+    )
+    if aggregate and credited >= aggregate and finding.goal_status == "active":
+        finding = finding.model_copy(update={"goal_status": "achieved"})
+    return FindingWithGoal(finding, held or finding.goal_status != "active")
+
+
+def realized_within(
+    database: sqlite3.Connection, outcome: str, aggregate: int | None, refusal: str
+) -> int:
+    """The money realized on benefit `outcome`; raises `refusal` when `aggregate` is below it."""
+    credited: int = database.execute(
+        "SELECT COALESCE(SUM(amount_cents),0) FROM financial_ledger WHERE outcome_id=?",
+        (outcome,),
+    ).fetchone()[0]
+    if aggregate is not None and aggregate < credited:
+        raise ValueError(refusal)
+    return credited
+
+
 class InPlay(NamedTuple):
     """A benefit's money still in play, in its book and currency, in minor units."""
 
@@ -161,10 +225,6 @@ class InPlay(NamedTuple):
     cents: int
 
 
-# The Atlas cards (execution cards) whose own work prepared an approval card carrying finite money
-# (`execution_cards.reviews`, walked up from each approval card: its task's ancestors, and the
-# card a follow-up task belongs to). A helper's draft it withdrew to report back is not one.
-# `up` keeps the approval card each task was walked from, so `_WORK` can name each card's work.
 _DRAFTED_WORK = (
     "up(card,id) AS ("
     "SELECT d.card_id,r.task_id FROM financial_cards d JOIN financial_outcomes o ON "
@@ -177,21 +237,16 @@ _DRAFTED_WORK = (
     "drafted(card) AS (SELECT id FROM up UNION "
     "SELECT execution_id FROM execution_followups WHERE task_id IN (SELECT id FROM up))"
 )
-# The cards set aside: a draft the user dismissed or Atlas withdrew or replaced, a failed one the
-# user was done with, and an Atlas card the user dismissed (or Atlas withdrew).
 _SET_ASIDE = (
     "set_aside(card) AS (SELECT id FROM approvals WHERE status='dismissed' UNION "
     "SELECT card_id FROM failed_card_dismissals UNION "
     "SELECT task_id FROM execution_attention WHERE declined=1)"
 )
-# The cards whose benefit counts (`in_play`).
 _COUNTING = (
     "counting(card,kind,outcome) AS (SELECT c.card_id,c.kind,c.outcome_id FROM financial_cards c "
     "WHERE c.eligible=1 AND c.suppressed=0 AND c.card_id NOT IN (SELECT card FROM set_aside) "
     "AND (c.kind='approval' OR c.card_id NOT IN (SELECT card FROM drafted)))"
 )
-# Each counting card's benefit and, for an approval card a piece of work prepared, that work:
-# `_DRAFTED_WORK`'s walk to its root task, or the Atlas card a follow-up task belongs to.
 _WORK = (
     "SELECT c.outcome,w.work,a.created_at FROM counting c LEFT JOIN approvals a ON a.id=c.card "
     "LEFT JOIN (SELECT up.card,COALESCE(e.execution_id,up.id) AS work FROM up JOIN tasks t ON "
@@ -201,35 +256,19 @@ _WORK = (
 
 
 def in_play(database: sqlite3.Connection) -> dict[str, InPlay]:
-    """The money still in play, by benefit id: every total and every card's in-play figure reads
-    it, so Home's waiting line and its money line never count one deal differently. A benefit is
-    counted once while any card of it counts: an approval card while it may still go or has gone
-    (waiting, sending, sent, unknown, or failed with Try again); the Atlas card of a piece of work
-    only when the work prepared no approval card carrying finite money, because the result it
-    reports is what those approval cards bring about, already counted under them
-    (`2026-10-25-a-draft-and-the-work-that-prepared-it-count-once.md`). A card set aside counts
-    no more: a draft the user dismissed or Atlas withdrew or replaced, a failed one the user was
-    done with, an Atlas card the user dismissed; and a dismissed draft still marks its work as
-    having prepared one, so the work's own figure doesn't count in its place. Approval cards one
-    piece of work prepared, on benefits with the same book, currency and amount in play, count
-    once: the benefit of the earliest card stands for them, and a benefit with a counting card
-    from anywhere else stays counted on its own. A finished goal, an answer and an unknown amount
-    put nothing in play."""
-    # The benefits with a card counting are found in one pass over the cards: financial_cards has
-    # no index by benefit, and a look per benefit took a second on 1,740 (live 2026-11-11).
+    """The money still in play, by benefit id, which every total and card figure reads. A draft
+    and the work that prepared it count once
+    (docs/adr/2026-10-25-a-draft-and-the-work-that-prepared-it-count-once.md)."""
     common = f"WITH RECURSIVE {_DRAFTED_WORK}, {_SET_ASIDE}, {_COUNTING} "
-    # Only the finding's goal_status, read where it is kept (absent, the model's default: active):
-    # parsing every finding for it was most of each look's 20 ms on 400 (ESO-185).
     rows = database.execute(
         f"{common}SELECT o.id,o.book,o.currency,o.aggregate_cents,"
-        "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0),"
-        "COALESCE(json_extract(o.assessment,'$.goal_status'),'active') "
-        "FROM financial_outcomes o WHERE o.aggregate_cents IS NOT NULL AND "
+        "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0) "
+        "FROM financial_outcomes o WHERE o.aggregate_cents IS NOT NULL AND o.closed=0 AND "
         "o.book!='answer' AND o.id IN (SELECT outcome FROM counting)"
     ).fetchall()
     found: dict[str, InPlay] = {}
-    for outcome, book, currency, amount, realized, goal_status in rows:
-        remaining = max(0, amount - realized) if goal_status == "active" else 0
+    for outcome, book, currency, amount, realized in rows:
+        remaining = max(0, amount - realized)
         if remaining:
             found[outcome] = InPlay(book, currency, remaining)
     return _once_per_work(found, database.execute(f"{common}{_WORK}").fetchall())
@@ -238,8 +277,6 @@ def in_play(database: sqlite3.Connection) -> dict[str, InPlay]:
 def _once_per_work(
     found: dict[str, InPlay], cards: list[tuple[str, str | None, float | None]]
 ) -> dict[str, InPlay]:
-    """`found` with the benefits one piece of work's approval cards put equally in play counted
-    once (live 2026-11-18: a reply and a Linear comment on one $70,000 pilot made it $140,000)."""
     works: dict[str, dict[str | None, float]] = {}
     for outcome, work, created in cards:
         if outcome in found:
@@ -263,18 +300,20 @@ def figures(
     start: float,
     end: float,
     counted: dict[str, InPlay] | None = None,
+    among: Collection[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """What is in play across all periods (`in_play`, or `counted` when the reader has it), and
-    net realization in the user's month."""
+    net realization in the user's month; with `among`, realization of those benefits only."""
     potential: dict[tuple[str, str], int] = {}
     for book, currency, remaining in (in_play(database) if counted is None else counted).values():
         potential[(book, currency)] = potential.get((book, currency), 0) + remaining
+    only = "" if among is None else f"AND l.outcome_id IN ({','.join('?' * len(among))}) "
     realized = database.execute(
         "SELECT l.book,l.currency,SUM(l.amount_cents) FROM financial_ledger l "
         "WHERE l.effective_at>=? AND "
-        "l.effective_at<? "
+        f"l.effective_at<? {only}"
         "GROUP BY l.book,l.currency HAVING SUM(l.amount_cents)!=0 ORDER BY l.book,l.currency",
-        (start, end),
+        (start, end, *(among or ())),
     ).fetchall()
     return (
         [dict(book=b, currency=c, amount_cents=a) for (b, c), a in sorted(potential.items())],
@@ -291,7 +330,6 @@ def _financial_source_proof(database: sqlite3.Connection, session: str, event: R
         refs = read_sources(raw[0]) if raw else ()
         if evidence.source in {"card", "context", "user", "profile"} or not any(
             r.tool
-            # A source kept before its tool was renamed counts as the tool's now.
             and current_name(r.tool)
             not in {
                 "SearchFinancialFindings",

@@ -1,7 +1,4 @@
-// The Documents list below Today as one long list (`components/long-list.tsx`), drawn only where
-// the user looks: Everything's day labels and a kind's one label, each document's row, and what the
-// list keeps at its end, spaced as the short list's sections are (the FE pass's look, R101; ported
-// at merge B1).
+// The Documents list below Today as one long list, drawn only where the user looks.
 import type { DocSummary, DocumentsList } from "../../api/documents";
 import { LongList } from "../../components/long-list";
 import { SectionLabel } from "../../components/page";
@@ -33,7 +30,6 @@ function partsOf(
           kind: "row",
           key: doc.id,
           doc,
-          // The time leads; the kind joins the row's own line, so neither wraps.
           when: clockOf(new Date(shownAt(doc))),
           kinds: true,
         })),
@@ -68,7 +64,6 @@ export function DocumentsLong({
   onOpen: (id: string) => void;
 }) {
   const draw = (part: Part) => {
-    // The short list's gaps: between the page's sections, and under a section's heading.
     if (part.kind === "head")
       return (
         <div className="pt-8 pb-3 max-[760px]:pt-6">

@@ -1,7 +1,4 @@
-"""Reading one conversation in one connected Slack workspace, a page at a time: a channel by name or
-id, the rep's DM with a person (one they have: reading opens none), or a thread, its messages made
-readable as search's are. A page is as many messages as Slack gives (Atlas asks for 100; an app
-Slack hasn't listed gets 15), so nothing here counts on Slack's limits."""
+"""Reading one conversation in one connected Slack workspace, a page at a time."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,23 +15,16 @@ from atlas.integrations.slack_web import SlackChannel, SlackMessage, is_channel_
 
 @dataclass(frozen=True)
 class Asked:
-    """Which conversation to read: a channel (its name, `#name` or id) or a person (an email, a
-    member id, a name or an @handle: the rep's DM with them), and in it, a thread (the ts of
-    its first message)."""
-
     channel: str | None = None
     person: str | None = None
     thread_ts: str | None = None
 
 
-class NoDm(LookupError):
-    """The rep has no DM with the person asked for yet; the message says so, for the model."""
+class NoDm(LookupError): ...
 
 
 @dataclass(frozen=True)
 class Place:
-    """The conversation found: its channel, and the thread in it to read, if any."""
-
     channel: SlackChannel
     thread_ts: str | None
 
@@ -45,32 +35,24 @@ class ReadMessage:
     at: datetime
     text: str
     ts: str
-    # The thread it is in: the ts of its first message.
     thread_ts: str | None
-    # How many replies its thread has, when it starts one.
     replies: int | None
     files: list[tuple[str, str]]
     link: str
-    # The user wrote it (`Directory.by_the_user`).
     by_the_user: bool = False
 
 
 @dataclass(frozen=True)
 class Read:
-    """One page of a conversation as the rep reads it."""
-
-    # The conversation as the rep reads it: `#acme-deal`, `DM with Priya Rao`.
     label: str
     messages: list[ReadMessage]
-    # Slack has more beyond this page, from `cursor`.
     more: bool
     cursor: str
 
 
 async def locate(reach: Reach, asked: Asked) -> Place | None:
-    """The conversation `asked` names in the workspace; None when the rep can see no such channel
-    there, or nobody there matches the person. A DM is only found, never opened. Raises NoDm
-    when the rep has no DM with the person, slack_finds.Unclear, slack_finds.CutShort and
+    """None when the user can see no such channel or nobody matches the person; a DM is only
+    found, never opened. Raises NoDm, slack_finds.Unclear, slack_finds.CutShort and
     ProviderError."""
     slack = reach.slack()
     if asked.person is not None:
@@ -94,11 +76,9 @@ async def read(
     cursor: str,
     on_message: Callable[[SlackMessage], None] | None = None,
 ) -> Read:
-    """One page of the conversation at `place`, between `after` and `before` (neither included),
-    from `cursor` (empty for the start): a channel's newest messages first, a thread's first
-    message and its replies in order. Raises ProviderError (`not_found` for a thread or a channel
-    that isn't there, or is private and the rep isn't in it). `on_message`, when given, sees only
-    the messages the provider page returned, before their display text is rendered."""
+    """A channel's newest messages first, a thread's first message and its replies in order.
+    Raises ProviderError (`not_found` for a missing thread or channel, or a private one the user
+    isn't in). `on_message` sees only the page's messages, before their text is rendered."""
     slack, channel = reach.slack(), place.channel
     if place.thread_ts is None:
         page = await slack.history(
@@ -123,8 +103,7 @@ async def read(
 
 
 async def one_message(reach: Reach, channel_id: str, ts: str) -> tuple[str, ReadMessage | None]:
-    """The conversation as the rep reads it (`#acme-deal`, `DM with Priya Rao`) and its message at
-    `ts`, a reply as well as a thread's first message; None when Slack gives no such message.
+    """A reply as well as a thread's first message; None when Slack gives no such message.
     Raises ProviderError."""
     channel = await reach.slack().channel(reach, channel_id)
     at = moment(ts)

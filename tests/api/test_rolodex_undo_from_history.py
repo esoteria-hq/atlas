@@ -1,6 +1,4 @@
-"""The user's Undo in a page's History over /ws: a page the user asked Atlas to remove comes back
-with the mark that delete left lifted, never a mark a forget left, and every refusal reaches the
-app said to the user, not in the words Atlas's model is told."""
+"""The user's Undo in a page's History over /ws."""
 
 from contextlib import closing
 from typing import Any

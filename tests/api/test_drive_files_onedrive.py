@@ -1,7 +1,4 @@
-"""Placing a Drive file for a Microsoft rep: a spreadsheet, document or deck Atlas makes goes into
-the Atlas folder of their OneDrive as the Excel, Word or PowerPoint file itself, without a card,
-the folder found again by its recorded id, and the card opens it in the app on the web
-(.scratch/drive-files/issues/03-microsoft-atlas-folder-in-onedrive.md)."""
+"""Placing a Drive file for a Microsoft user."""
 
 import base64
 from typing import Any
@@ -16,7 +13,6 @@ from tests.fakes.documents import xlsx_with
 from tests.fakes.fake_microsoft import FakeMicrosoft, OneDriveFile
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
-# Made files are looked at before they may go to the drive.
 pytestmark = pytest.mark.usefixtures("pages_look_fine")
 
 REP = "rep@contoso.com"
@@ -25,7 +21,6 @@ PIPELINE: dict[str, Any] = {
     "save_to_drive": True,
     "sheets": [{"name": "Deals", "rows": [["Account", "Amount"], ["Acme", 120]]}],
 }
-# The same workbook with Acme's amount corrected: a new version within the same work.
 CORRECTED: dict[str, Any] = {
     **PIPELINE,
     "sheets": [{"name": "Deals", "rows": [["Account", "Amount"], ["Acme", 150]]}],

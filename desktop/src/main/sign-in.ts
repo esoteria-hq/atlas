@@ -1,11 +1,9 @@
-// Signing in, both ways main sees it. Whether the rep's server takes this computer's sign-in (old
-// Atlas apps/desktop/src/renderer/lib/daemon-fault.ts): the chat socket can't tell a refused token
-// from a network that's down (a refused WebSocket is just a failed one), so main asks the server's
-// health check with the token, whose answer `verdictOf` reads: signed out, signed in, or signed in
-// with a Plan that stops Atlas. And a provider's sign-in page, opened in
-// the rep's own browser, and nothing else: one of each provider's known hosts, or, for an app at
-// the rep's own address (n8n, ActiveCampaign), the one public host the engine named for that
-// sign-in (docs/adr/2026-10-12-the-sign-in-page-of-an-app-at-the-reps-address-opens-at-its-host.md).
+// Signing in, both ways main sees it. The chat socket can't tell a refused token from a network
+// that's down, so main asks the server's health check with the token (`verdictOf`); and a
+// provider's
+// sign-in page opens in the user's own browser, on a known host or the one the engine named
+// (docs/adr/2026-10-12-the-sign-in-page-of-an-app-at-the-reps-address-opens-at-its-host.md;
+// allow-word: rep).
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { clientHeaders } from "../shared/client-version";
@@ -43,7 +41,6 @@ export async function checkSignIn(server: Connection | null): Promise<SignInVerd
   }
 }
 
-/** Main's own socket to the engine (Compose's), as much of it as the sign-in state follows. */
 interface FollowedSocket {
   readonly state: ConnectionState;
   onState(listener: (state: ConnectionState) => void): () => void;
@@ -98,23 +95,8 @@ export class SignInState {
   }
 }
 
-/** The only hosts Atlas sends the rep to: where each provider asks for consent. Apollo's authorize
- * address comes from its MCP server's metadata: the MCP server's own, which sends the browser on to
- * Apollo's app, or the app's page itself. An app that signs in through its MCP server is at the
- * host its sign-in server's metadata names as its authorize address (Hunter's, hunter.io,
- * 2026-10-11; Attio's, Close's, folk's, Streak's, Affinity's, Prospeo's, RocketReach's, Anymail
- * Finder's, Findymail's, TheirStack's, Store Leads', Day.ai's, Lusha's, LeadMagic's, Dropcontact's,
- * Bouncer's and Explorium's, 2026-10-12; Explorium's MCP server names no sign-in server, so its
- * own host is one). An app that signs in through its API is at its consent page's host: Copper's,
- * the app Esoteria registers with it, and Tomba's, the authorize address its sign-in server's
- * metadata names (2026-10-12). An app at the rep's own address signs in wherever the rep's
- * instance or account is ("own_address"). Brex's metadata names its accounts server's; Mercury's
- * and Expensify's, their own hosts; Navan's, its Auth0 sign-in; Ramp's, its MCP server's; Stripe's,
- * the Stripe App Marketplace's install page; Link's, its own sign-in; QuickBooks', Intuit's app
- * center; Xero's, Xero Identity's sign-in. The 13 apps reached through their own MCP servers sign
- * in at the authorize address each one's metadata names (2026-10-15): Asana's, at its own host for
- * the app Esoteria registers there; Atlassian's, monday.com's and Airtable's, beside an issuer with
- * a path; the others at their own sign-in hosts. */
+// The only hosts Atlas sends the user to: where each provider asks for consent, as its sign-in
+// server's metadata names it; "own_address": wherever the user's own instance is.
 const SIGN_IN_HOSTS: Record<Provider, readonly string[] | "own_address"> = {
   dataverse: ["login.microsoftonline.com"],
   zoho_books: [
@@ -211,25 +193,20 @@ const HOSTS = new Set(
   Object.values(SIGN_IN_HOSTS).flatMap((hosts) => (hosts === "own_address" ? [] : hosts)),
 );
 
-/** A host without the brackets a URL puts round an IPv6 address. */
 const bare = (host: string) => host.replace(/^\[|\]$/g, "");
 
-/** Whether `host`, as a URL names it, may be a public one: an address that is, or a name of two
- * labels or more that isn't `localhost`; looking the name up says whether it is. */
 function mayBePublic(host: string): boolean {
   const named = bare(host).replace(/\.$/, "").toLowerCase();
   if (isIP(named)) return isPublicAddress(named);
   return named.includes(".") && named !== "localhost" && !named.endsWith(".localhost");
 }
 
-/** How main looks a name up: every address it answers. */
 async function lookUpHost(host: string): Promise<string[]> {
   return (await lookup(host, { all: true })).map((found) => found.address);
 }
 
 /** Whether `url` is an https page with no name or password in it, on one of the providers' sign-in
- * hosts, or, given `own`, on the host the engine named for the sign-in of an app at the rep's own
- * address, a host that may be public. */
+ * hosts, or, given `own`, on the host the engine named for an app at the user's own address. */
 export function isSignInPage(url: string, own?: OwnSignIn): boolean {
   let parsed: URL;
   try {
@@ -248,9 +225,9 @@ export function isSignInPage(url: string, own?: OwnSignIn): boolean {
   );
 }
 
-/** Whether Atlas opens `url` as a sign-in page (`isSignInPage`), the host of an app at the rep's
- * own address looked up by `lookUp` first: every address it answers must be public, so a name
- * can't point inside the rep's network. A name that can't be found isn't opened. */
+/** Whether Atlas opens `url` as a sign-in page, the host of an app at the user's own address looked
+ * up first: every address it answers must be public, so a name can't point inside the user's
+ * network. */
 export async function opensAsSignIn(
   url: string,
   own?: OwnSignIn,
@@ -333,17 +310,12 @@ export function answerSignOut({
   forget: () => Promise<void>;
 }): void {
   answer(signInEdge, {
-    // Signed out, nothing of this computer's keeps talking to the engine: its Device ends at the
-    // gateway (or nothing changes), the device line stops and the key goes, and with it what was
-    // kept of this user; then the window has the engine forget this computer and reopens Atlas.
     signOut: async () => {
       await signOutHere(readConnection());
       (await deviceLine)?.stop();
       forgetToken();
       await forget();
     },
-    // An ordinary quit installs a ready update and stays closed, so a ready one installs and
-    // reopens Atlas itself; if it can't, Atlas reopens as it is.
     reopen: async () => {
       if (updates.state().phase === "ready" && (await updates.installOnItsOwn()) === null) return;
       if (!reopenAppImage(process.env, process.execPath, process.argv.slice(1), process.pid))

@@ -20,10 +20,8 @@ class AppAction:
     id: str
     # What it does, in the vendor's words, at most `ABOUT_CHARS`.
     about: str
-    # The JSON schema of the arguments it takes.
     input_schema: dict[str, Any]
-    # Words a rep would use for it that the vendor's don't say (Copper's opportunities are
-    # deals), from its catalogue; search matches them as it does `about`. Empty for an MCP tool.
+    # Words a user would use for it that the vendor's don't say (Copper's opportunities are deals).
     hints: str = ""
     # An MCP tool's annotations as its server lists them (`mcp.ANNOTATIONS`), which only Auto
     # Review's reviewer reads; empty for a catalogue method.

@@ -1,9 +1,6 @@
 // `app-key` on Windows: key names ("Return", "alt+f", "a") parsed into a virtual key, posted as window messages to the app's focused control.
-//
-// A posted key message never passes through the system's keyboard state, and an app reads Ctrl,
-// Shift and the Windows key from that live state (the user's own keys), so a combination with them
-// can't reach a window in the background: it is refused (`modifiers_unsupported`) rather than sent
-// as the bare key. Alt travels in the message itself. A character is posted as the character.
+// A posted key never passes through the keyboard state an app reads Ctrl, Shift and Win from, so a
+// combination with them is refused (`modifiers_unsupported`); Alt travels in the message itself.
 using System.Text;
 using System.Text.Json.Nodes;
 

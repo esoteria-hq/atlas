@@ -1,6 +1,5 @@
-// The computer waking from sleep, or its screen unlocked, reaches every window (`atlas:wake`) and
-// main's own connections, so each checks its engine socket at once instead of waiting out its
-// heartbeat with a socket the OS killed while it slept.
+// The computer waking from sleep, or its screen unlocked, reaches every window and main's own
+// connections.
 import { EventEmitter } from "node:events";
 import { beforeEach, expect, it, vi } from "vitest";
 

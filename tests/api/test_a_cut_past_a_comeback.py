@@ -1,7 +1,5 @@
 """The user's own cut (Ask it again, or an edit of an earlier message) past a Comeback still
-waiting for a place: the cut takes away its hidden wake, so it is let go rather than run without
-one, and its item's check comes back after the user's turn, as when the user wrote before it was
-picked up (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
+waiting for a place (docs/adr/2026-11-16-a-due-check-on-a-chats-item-comes-back-in-that-chat.md)."""
 
 from contextlib import closing
 

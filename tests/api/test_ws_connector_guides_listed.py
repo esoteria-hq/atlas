@@ -1,8 +1,4 @@
-"""A connector guide is listed once its app is connected: with nothing connected the prompt lists
-none, using-connected-apps comes with any app and using-custom-mcp with a custom MCP server; a
-connect or disconnect mid-chat comes through the skills-changed note with the frozen prompt as it
-was, and the next summary's rebuilt prompt lists what is connected then. Rounds follow the same
-rule, and an unlisted guide still loads by name."""
+"""A connector guide is listed once its app is connected."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -15,20 +11,19 @@ from atlas.store.connections import delete_connection, save_connection
 from atlas.store.db import connect
 from tests.api.prompt_lists import skill_list
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import ROUNDS, at, wait_until
+from tests.api.test_rounds import ROUNDS, at
 from tests.api.test_ws_compression import SUMMARY, long_session
 from tests.api.tool_runs import run_tool, skill_names
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, prompt_sent, task_note
 from tests.fakes.side_calls import is_compression_call
+from tests.waits import until
 
-# Listed beside every connected app's own guide.
 ANY_APP = {"using-connected-apps"}
 SKILLS_CHANGED = "Skills changed since this chat began"
 
 
 def _guides(instructions: str) -> set[str]:
-    """The connector guides the prompt lists."""
     return {name for name in skill_names(skill_list(instructions)) if name.startswith("using-")}
 
 
@@ -88,7 +83,6 @@ def test_connecting_hubspot_mid_chat_names_its_guide_in_the_note_and_leaves_the_
 
     note = task_note(fake_openai.requests[-1]).split(SKILLS_CHANGED, 1)[1]
     added = [line for line in note.splitlines() if line.startswith("- ")]
-    # HubSpot is reached through the shared app tools, so their guide comes with it.
     assert [line.split(":", 1)[0] for line in added] == [
         "- using-connected-apps",
         "- using-hubspot",
@@ -139,7 +133,6 @@ def test_after_a_summary_the_rebuilt_prompt_lists_the_guide_connected_mid_chat(
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(datetime(2026, 10, 9, 3, 0, tzinfo=UTC))
 
 
@@ -152,7 +145,7 @@ def test_a_round_lists_only_the_connected_apps_guides(
     fake_openai.reply("Nothing needs the user.")
 
     clock.now = at(12)
-    wait_until(lambda: any(ROUNDS in prompt_sent(r) for r in fake_openai.requests))
+    until(lambda: any(ROUNDS in prompt_sent(r) for r in fake_openai.requests))
 
     round_prompt = next(prompt_sent(r) for r in fake_openai.requests if ROUNDS in prompt_sent(r))
     assert "using-hubspot" in _guides(round_prompt)

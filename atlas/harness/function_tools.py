@@ -1,8 +1,6 @@
 """A run's tools as a model API takes them: OpenAI's (and Anthropic's) refuse a whole request when
-one tool's parameters have `anyOf`, `oneOf` or `allOf` at the top, so a tool whose schema asks
-for one of several arguments says so in its description instead. The stored schema keeps the
-choice, which a catalog call is checked against (`discovery.schema_problem`), and the handler
-still refuses a call without one."""
+one tool's parameters have `anyOf`, `oneOf` or `allOf` at the top, so a tool whose schema asks for
+one of several arguments says so in its description instead."""
 
 import json
 from typing import Any, cast
@@ -10,7 +8,6 @@ from typing import Any, cast
 type JsonObject = dict[str, Any]
 
 _CHOICES = ("anyOf", "oneOf", "allOf")
-# How each choice joins its options in the words.
 _JOINED = {"anyOf": " or ", "oneOf": " or ", "allOf": " and "}
 
 
@@ -30,7 +27,6 @@ def sendable(tool: JsonObject) -> JsonObject:
 
 
 def _said(choice: str, options: list[object]) -> str:
-    """One choice in words when each option only requires arguments, else as its JSON."""
     required = [
         cast(list[str], cast(JsonObject, option)["required"])
         for option in options

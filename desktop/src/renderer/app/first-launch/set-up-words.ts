@@ -5,7 +5,6 @@
 import type { CantRunHere, SetUp } from "../../../shared/self-hosting";
 import type { ComputerWord } from "../../lib/platform";
 
-/** The checklist, in order, with this computer as the copy calls it. */
 export const setUpRows = (computer: ComputerWord) =>
   [
     "Getting what Atlas runs on",
@@ -16,9 +15,6 @@ export const setUpRows = (computer: ComputerWord) =>
 
 const ROW_COUNT = setUpRows("Mac").length;
 
-/** Which row each of the installer's steps is part of: Python and Atlas's packages are part of
- * getting Atlas, its code's own; Atlas's Chrome starts with Atlas; the service both starts the
- * engine and keeps it running. */
 const STEP_ROW: Readonly<Record<string, number>> = {
   uv: 0,
   code: 1,
@@ -30,9 +26,6 @@ const STEP_ROW: Readonly<Record<string, number>> = {
 
 export type RowState = "done" | "now" | "later";
 
-/** Each row's state, from how far setting up got: rows before the installer's step are done. Not
- * started yet reads as its first moment: the screen shows only once a press started it, and main's
- * first word may come after the screen's first frame. */
 export function rowStates(setUp: SetUp): RowState[] {
   const at =
     setUp.phase === "done"
@@ -47,8 +40,6 @@ export function rowStates(setUp: SetUp): RowState[] {
   );
 }
 
-/** What a failure says: what went wrong, and what the user does next. `appleTools` when the fix
- * is Apple's command line tools, which macOS installs when asked. */
 export interface Failure {
   readonly says: string;
   readonly appleTools?: true;
@@ -107,8 +98,6 @@ export function failureOf(
   }
 }
 
-/** What a failed update of Atlas on this computer says, by the installer's exit code. Until the
- * engine's restart (exit 8) the version from before still runs. */
 export function updateFailureOf(code: number | null, computer: ComputerWord): string {
   switch (code) {
     case 5:

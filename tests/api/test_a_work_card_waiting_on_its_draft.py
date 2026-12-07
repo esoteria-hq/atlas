@@ -1,5 +1,5 @@
-"""A work card that brought no result card of its own, only a draft for the user's yes, reads
-the tag of that draft, never the Answer its row holds until Atlas chooses one (ESO-289)."""
+"""A work card that brought no result card of its own, only a draft for the user's yes, reads the
+tag of that draft, never the Answer its row holds until Atlas chooses one."""
 
 import time
 

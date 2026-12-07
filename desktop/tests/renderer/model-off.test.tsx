@@ -1,7 +1,4 @@
-// R31: with the model off or Atlas unreachable, the app tells the truth. One flag, `useModelOff()`,
-// keyed on the health alert's kind; the read kept fresh; every printed invitation that needs the
-// model gives way while the top bar's line is the one statement; ask boxes answer in place; with
-// the socket closed every main key waits, keeping its width, and nothing is drawn over kept content.
+// With the model off or Atlas unreachable, the app tells the truth.
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -62,7 +59,7 @@ describe("one flag", () => {
 
   it("the model's alert is kind model, and the window's root carries data-model-off", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     await openMainWindow({ engine });
     expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
@@ -132,6 +129,7 @@ describe("a guest's used-up free week allowance", () => {
       problem: "Your free week's AI allowance is used up.",
       since: 1,
       allowance_used: true,
+      fix: "ours",
     };
     const account = new FakeAccount(null, null);
     await openMainWindow({ engine, bridge: { account: account.bridge } });
@@ -160,7 +158,7 @@ describe("the examples need the model", () => {
 
   it("with the flag on it prints none and registers none; once the model is back, they return", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     const { user } = await openMainWindow({
       engine,
       sources: new FakeDocuments(DOCS, NOW).sources,
@@ -172,7 +170,7 @@ describe("the examples need the model", () => {
     expect(phrasesSaid("What files do I have?")).toHaveLength(0);
 
     // The engine's next try works: a fresh read (the window's focus) clears the flag with no reload.
-    engine.modelProblem = { problem: null, since: null };
+    engine.modelProblem = { problem: null, since: null, fix: "ours" };
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
@@ -184,7 +182,7 @@ describe("the examples need the model", () => {
 
   it("Home draws no door line with the flag on", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     expect(document.querySelector("[data-home-invitation]")).toHaveAttribute(
@@ -199,7 +197,7 @@ describe("the examples need the model", () => {
 
   it("Needs you's empty screen offers no question to ask with the flag on", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     await railTo(user, /^Needs you/);
@@ -210,7 +208,7 @@ describe("the examples need the model", () => {
 
   it("an ask box answers in place and keeps the words", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     const box = screen.getByRole("textbox", { name: "Ask Atlas" });
@@ -228,11 +226,11 @@ describe("the engine says the model changed", () => {
     await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
     expect(document.querySelector("[data-model-off]")).toBeNull();
 
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     act(() => engine.pages.changed(["model"]));
     expect(await screen.findByText("Atlas can't reach its AI model.")).toBeInTheDocument();
 
-    engine.modelProblem = { problem: null, since: null };
+    engine.modelProblem = { problem: null, since: null, fix: "ours" };
     act(() => engine.pages.changed(["model"]));
     await waitFor(() => expect(document.querySelector("[data-model-off]")).toBeNull());
   });
@@ -246,7 +244,7 @@ describe("a fresh read", () => {
     const run = await engine.nextRun();
     await waitFor(() => expect(healthReads(engine)).toBeGreaterThan(0));
     const before = healthReads(engine);
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     act(() =>
       engine.endRun(run.sessionId, {
         status: "error",
@@ -260,7 +258,6 @@ describe("a fresh read", () => {
   });
 });
 
-/** A card whose yes failed with nothing gone: it stops Atlas, so Home shows it open, lit. */
 function stuckCard(engine: FakeEngine) {
   const card = {
     ...structuredClone(EMAIL),
@@ -276,7 +273,7 @@ function stuckCard(engine: FakeEngine) {
 describe("a lit card with the model off", () => {
   it("still prints its own words: an exact phrase needs no model", async () => {
     const engine = new FakeEngine();
-    engine.modelProblem = { problem: PROBLEM, since: 1 };
+    engine.modelProblem = { problem: PROBLEM, since: 1, fix: "ours" };
     stuckCard(engine);
     await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
@@ -289,8 +286,6 @@ describe("a lit card with the model off", () => {
 });
 
 describe("Atlas unreachable", () => {
-  // RN2 and R191 (merge B2): one clock. A drop healed inside 2 s says nothing and every main key
-  // stays as it was; at 2 s the top bar's line and the waiting keys arrive together.
   it("main keys wait from 2 s out of reach, with the line; a drop healed sooner changes nothing", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const engine = new FakeEngine();
@@ -323,8 +318,6 @@ describe("Atlas unreachable", () => {
     signIn.verdict = "unreachable";
     engine.refusing = true;
     await act(async () => engine.drop());
-    // Main's reach lifecycle (#299, test pair P1 at merge B1): a drop says Reconnecting, and Atlas
-    // is offline only once it has gone unanswered for 20 s.
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     expect(screen.getByRole("status", { name: "Reconnecting" })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(18_000));
@@ -336,9 +329,7 @@ describe("Atlas unreachable", () => {
     for (const key of main) {
       expect(key).toBeDisabled();
     }
-    // Each key is the same key, its words and box unchanged, only disabled.
     expect(main.map((key) => key.outerHTML.replace(/ disabled=""/, ""))).toEqual(before);
-    // Its key disabled, a lit card prints no words either: the Offline line is the one statement (R82).
     expect(document.querySelector("[data-card-say]")).toBeNull();
     expect(document.querySelector("main [data-skeleton], main [aria-busy='true']")).toBeNull();
     fireEvent.focus(window);

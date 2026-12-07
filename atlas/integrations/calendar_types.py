@@ -29,7 +29,7 @@ class CalendarEvent:
     meeting_link: str
     organizer: str
     attendees: list[Attendee]
-    # The rep's own answer: accepted (always, on an event they organize), declined, tentative or
+    # The user's own answer: accepted (always, on an event they organize), declined, tentative or
     # needsAction (unanswered, or invited only through a group).
     response: str
     # Where it opens in its calendar app, as the provider gives it; "" when it gives none.
@@ -54,10 +54,10 @@ class EventListing:
 
 @dataclass(frozen=True)
 class BusyTimes:
-    """Who is busy when over a window: the rep, across their own calendars (None when none of them
-    could say); each guest (None for one the rep can't see, or whose calendar failed for any part
-    of the window, so it is never taken as free); and `problems`, naming in plain words each of
-    the rep's calendars whose busy times the provider couldn't give."""
+    """Who is busy when over a window: the user, across their own calendars (None when none of
+    them could say); each guest (None for one the user can't see, or whose calendar failed for any
+    part of the window); and `problems`, naming in plain words each calendar whose busy times the
+    provider couldn't give."""
 
     mine: list[tuple[datetime, datetime]] | None
     guests: dict[str, list[tuple[datetime, datetime]] | None]

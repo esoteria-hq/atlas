@@ -7,9 +7,7 @@ from typing import Any
 
 type Json = dict[str, Any]
 
-# A named MAPI property in a property set of Atlas's own (a GUID made for it), holding a card's
-# id. Its name is neutral, so a copy of the item that keeps its properties (within the user's
-# organization) says nothing about how it was sent
+# A named MAPI property in a property set of Atlas's own, holding a card's id; its name is neutral
 # (docs/adr/2026-10-26-a-card-stamps-what-it-sends-and-atlas-looks-before-asking.md).
 STAMP_PROPERTY = "String {6f0c2a51-8d1e-4b7a-9c3f-2e5d8a17b4c6} Name Ref"
 

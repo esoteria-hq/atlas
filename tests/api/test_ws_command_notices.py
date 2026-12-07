@@ -7,6 +7,7 @@ import time
 import pytest
 
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import cloud_upkeep_passes, engine_passes
 from tests.api.rpc import Rpc
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, task_note
@@ -24,8 +25,6 @@ def named(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _shell_calls(fake_openai: FakeOpenAI) -> int:
-    """How many Shell calls the model made, each counted once though every later request
-    carries it again."""
     called: set[str] = set()
     for body in fake_openai.requests:
         for item in conversation(body):
@@ -60,7 +59,6 @@ def test_a_finished_background_command_tells_the_run_without_a_poll(
     assert BUILD in note
     assert "built in 3s" in note
     assert "exit 0" in note
-    # Told, not polled: the model never asked about the command again.
     assert _shell_calls(fake_openai) == 1
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["status"] == "completed"
@@ -69,7 +67,6 @@ def test_a_finished_background_command_tells_the_run_without_a_poll(
 
 
 def _read_after_its_end(fake_cloud_computer: FakeCloudComputer, reads_before: int) -> None:
-    """Wait for the engine to read the command's receipt again once it has ended."""
     deadline = time.monotonic() + HANG_GUARD
     while _receipt_reads(fake_cloud_computer) <= reads_before:
         assert time.monotonic() < deadline, "the engine never read the ended command's receipt"
@@ -191,8 +188,12 @@ def test_news_comes_from_the_saved_receipt_after_the_cloud_computer_comes_back(
 
 
 def test_reading_the_command_itself_still_works_and_is_not_told_again(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     fake_cloud_computer.background_command(BUILD, output="compiling\n")
     fake_openai.reply(ToolCall("Shell", {"command": BUILD, "block_until_ms": 0}))
 
@@ -208,8 +209,8 @@ def test_reading_the_command_itself_still_works_and_is_not_told_again(
     session = rpc.call("session.create")["session_id"]
     rpc.call("prompt.submit", {"session_id": session, "text": "Build the site."})
     thinking.wait_reached()
-    # Upkeep passes go by: the end the run read for itself is not followed or told again.
-    time.sleep(1.5)
+    upkeep.wait()
+    engine_passes(fake_openai)
     thinking.release()
     rpc.events_until_complete(session_id=session)
 

@@ -6,8 +6,7 @@ from atlas.tools.rolodex_still_said import still_said
 
 
 def test_a_deals_amount_written_as_the_page_store_reads_it_is_still_said_on_its_people() -> None:
-    # Fix brief 2026-11-16 (item 2): `amount: 1e5` is 100,000 to the page store's check, but the
-    # tool read it with yaml.safe_load as the words "1e5", so Priya's "100,000 USD" went unnamed.
+    # yaml.safe_load reads `1e5` as a string; the page store's check reads it as 100,000.
     company = (
         "---\nkind: company\nname: Acme\ndeals:\n- name: Acme pilot\n  stage: negotiating\n"
         "  amount: 1e5\n  currency: USD\nupdated: 2026-11-03\n---\n\n# Acme\n\n"

@@ -54,7 +54,6 @@ def workbook(spec: DocumentSpec, source: bytes) -> bytes:
 
 
 def _format_table(sheet: Any, styles: Any) -> None:
-    """Make a new header table readable, keeping notes after a blank row outside its filter."""
     sheet.freeze_panes = "A2"
     for cell in sheet[1]:
         cell.font = styles.Font(bold=True)

@@ -147,7 +147,6 @@ def shard(given: str) -> tuple[int, int]:
 
 
 def combine(args: argparse.Namespace) -> None:
-    """One report from several (a run's shards): their cases together, their spend added."""
     reports = [json.loads(path.read_text()) for path in args.combine]
     args.model = reports[0]["model"]
     args.without_rules = not reports[0]["with_rules"]

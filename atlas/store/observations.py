@@ -16,9 +16,7 @@ from atlas.store.proactive_lifecycles import WAKE_UPS, WakeUpStage
 
 KEEP_DAYS = 90
 DAY = 86400.0
-# A miss (the Cards log): the user wrote on the thread of a change left asleep within this long.
 MISS_WITHIN = 3 * DAY
-# A change left asleep keeps its words while it may turn out a miss, for `atlas trace misses`.
 ASLEEP_WORDS_KEPT = MISS_WITHIN
 
 _IMMUTABLE_CONTEXT_KEYS = (
@@ -42,10 +40,6 @@ _IMMUTABLE_CONTEXT_KEYS = (
     "from_user",
 )
 
-# The changes that bring someone else's words to Atlas: a message (an email, a Slack, Teams or
-# Google Chat message, a text), a Linear issue's change, or an outside system's post to a webhook.
-# A run one of them started changes no routine by itself (`api.routine_tool`), unless the user
-# wrote it (`from_user`); an event's wake never carries the trusted routine marker.
 OUTSIDE_MESSAGES = frozenset(
     {
         "mail.changed",
@@ -59,9 +53,6 @@ OUTSIDE_MESSAGES = frozenset(
     }
 )
 
-# The same for a routine's run an outside system's delivery started or joined without an
-# Observation, read by its occurrence: GitHub's (`github:<delivery id>`) and Linear's
-# (`linear:<receipt>`).
 OUTSIDE_DELIVERIES = (github_events.OCCURRENCE, linear_events.OCCURRENCE)
 
 
@@ -93,8 +84,6 @@ type ObservationSource = Literal[
     "mail.changed",
     "slack.thread",
 ]
-# The sources naming a whole new account or Mac rather than one thing in it: what starts its
-# Connection assessment.
 WHOLE_CONNECTION: frozenset[ObservationSource] = frozenset({"connection.ready", "device.ready"})
 
 
@@ -106,9 +95,6 @@ class Observation:
     version: str
     occurred_at: float
     context: dict[str, object]
-    # What started the look: an app's event, a connection's review, an Open item's Next check
-    # come due (`atlas.check`), the hourly round (`atlas.round`: the Open item it found needing
-    # work now) or the hourly tidy-up (`atlas.round` too: the item's card it found out of date).
     origin: Literal["event", "connection", "check", "round", "tidy_up"] = "event"
 
 
@@ -119,9 +105,7 @@ class SourceGrant(TypedDict):
 
 @dataclass(frozen=True)
 class Admission:
-    """What an observation was admitted under, which every later reread must still match: the
-    source binding's route and revision, the observed account's grants (`grants_of`) and, for a
-    promise read across several accounts, each account's grants."""
+    """What an observation was admitted under, which every later reread must still match."""
 
     route: str | None
     binding_revision: int | str | None
@@ -130,7 +114,7 @@ class Admission:
 
 
 def admission_of(observation: Observation) -> Admission:
-    """The stored keys as written; absent ones are None (no source grants: an empty list)."""
+    """Absent keys are None (no source grants: an empty list)."""
     context = observation.context
     route = context.get("route")
     return Admission(
@@ -196,7 +180,7 @@ def receive(database: sqlite3.Connection, observation: Observation, now: float) 
 
 
 def receipt_id(database: sqlite3.Connection, observation: Observation) -> str | None:
-    """The id the observation is kept under; None when it isn't kept."""
+    """None when the observation isn't kept."""
     row = database.execute(
         "SELECT id FROM proactive_observations "
         "WHERE source=? AND connection_id=? AND resource=? AND version=?",
@@ -206,7 +190,7 @@ def receipt_id(database: sqlite3.Connection, observation: Observation) -> str | 
 
 
 def find(database: sqlite3.Connection, receipt_id: str) -> Observation | None:
-    """The observation a receipt keeps, its context as stored now; None once it is pruned."""
+    """Its context as stored now; None once it is pruned."""
     row = database.execute(
         "SELECT source,connection_id,resource,version,occurred_at,context_json,origin_kind "
         "FROM proactive_observations WHERE id=?",
@@ -223,8 +207,7 @@ def last_kept(
     database: sqlite3.Connection, source: str, connection_id: str, resource: str
 ) -> Observation | None:
     """The newest observation of the resource whose context is still kept; None when there is
-    none, or once only references remain (`forget_context`: a day after its work was handled,
-    three for a change left asleep)."""
+    none, or once only references remain."""
     row = database.execute(
         "SELECT source,connection_id,resource,version,occurred_at,context_json,origin_kind "
         "FROM proactive_observations WHERE source=? AND connection_id=? AND resource=? "
@@ -239,10 +222,8 @@ def last_kept(
 
 
 def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Observation]:
-    """Oldest unadmitted observations, fairly per connection; held ones wait aside until one of
-    their paused workflows changes. A round's Wake-up (`atlas.round`) is left out: it starts
-    when the round asks, or never (`api.round_wake_ups`); so is a Next check's (`atlas.check`),
-    which the pass that wrote it writes again until it starts (`proactive.next_check_wakes`)."""
+    """Oldest unadmitted observations, fairly per connection; held ones and the Wake-ups of a round
+    (`atlas.round`) or a Next check (`atlas.check`) are left out."""
     marks = ",".join("?" for _ in connection_ids)
     return [
         Observation(row[0], row[1], row[2], row[3], row[4], json.loads(row[5]), row[6])
@@ -266,15 +247,14 @@ def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Obs
 
 
 def hold(database: sqlite3.Connection, receipt_id: str, owners: list[tuple[str, int]]) -> None:
-    """Set the observation aside for its paused workflows at these revisions; Resume, Stop, an
-    edit or deletion changes a revision and returns it to `pending`."""
+    """Resume, Stop, an edit or deletion changes a revision and returns it to `pending`."""
     held = [{"routine_id": owner, "revision": revision} for owner, revision in owners]
     _move(database, receipt_id, "held", held_owners=json.dumps(held))
 
 
 def cancel(database: sqlite3.Connection, observation: Observation, *, why: str) -> None:
-    """It never becomes work, for `why` (an Admin's words, `atlas trace why`). One that already
-    started work, or never will, stays as it is: the work it woke went ahead."""
+    """It never becomes work, for `why` (an Admin's words); one that already started work, or
+    never will, stays as it is."""
     with transaction(database):
         receipt = receipt_id(database, observation)
         if receipt is not None:
@@ -282,21 +262,19 @@ def cancel(database: sqlite3.Connection, observation: Observation, *, why: str) 
 
 
 def admit(database: sqlite3.Connection, receipt_id: str, task_id: str) -> bool:
-    """In the caller's transaction: the change starts the work `task_id`. False, changing
-    nothing, when it already started work or never will."""
+    """In the caller's transaction. False, changing nothing, when it already started work or
+    never will."""
     return _move(
         database, receipt_id, "admitted", task_id=task_id, sources=WAKE_UPS.group("unadmitted")
     )
 
 
 def taken_over(database: sqlite3.Connection, receipt_id: str, task_id: str) -> bool:
-    """In the caller's transaction: the routine the user chose takes over the change it started,
-    its run `task_id` (`event_choices`)."""
+    """In the caller's transaction."""
     return _move(database, receipt_id, "admitted", task_id=task_id, sources=("admitted",))
 
 
 def stage(database: sqlite3.Connection, receipt_id: str) -> WakeUpStage | None:
-    """Where the change kept as `receipt_id` stands; None once it is pruned."""
     row = database.execute(
         "SELECT stage FROM proactive_observations WHERE id=?", (receipt_id,)
     ).fetchone()
@@ -316,10 +294,6 @@ def _move(
     where: str = "",
     args: tuple[object, ...] = (),
 ) -> bool:
-    """The one write of a change's stage (`WAKE_UPS`), and with it of the five columns the
-    release before reads the stage from: `admitted`, `task_id`, `closed_reason`,
-    `waiting_reason` with `waiting_since`, and `held_owners`. A held change that waits for
-    another reason stays held for its routines."""
     sets: dict[str, object]
     if to == "waiting" or (to == "held" and held_owners is None):
         sets = {"waiting_reason": why, "waiting_since": since}
@@ -344,8 +318,7 @@ def decided_item(database: sqlite3.Connection, receipt_id: str) -> str | None:
 
 
 def decided_score(database: sqlite3.Connection, receipt_id: str, question: str) -> float:
-    """How sure the Decision model was that the yes question `question` holds for a change it let
-    through; 0 when it wasn't asked."""
+    """0 when the Decision model wasn't asked `question`."""
     row = database.execute(
         "SELECT json_extract(scores_json,'$.' || ?) FROM ambient_decisions WHERE observation_id=?",
         (question, receipt_id),
@@ -353,9 +326,7 @@ def decided_score(database: sqlite3.Connection, receipt_id: str, question: str) 
     return float(row[0]) if row and row[0] is not None else 0.0
 
 
-# The thread a change belongs to: an email's thread (its resource is the message), else the
-# resource itself (a Slack thread, an issue, a PR), as SQL over the row named `o`. The Cards log
-# reads it too (`wake_up_rows`).
+# The thread a change belongs to, as SQL over the row named `o`.
 THREAD = "COALESCE(json_extract(o.context_json,'$.message.thread_id'),o.resource)"
 
 
@@ -370,12 +341,8 @@ def thread_of(observation: Observation) -> str:
 def waiting_wake_up(
     database: sqlite3.Connection, observation: Observation, item: str | None
 ) -> str | None:
-    """The Wake-up an app's change started on the same deal that still waits to start (ready,
-    with no run yet), by its task: one whose changes are on this change's thread, or whose card
-    belongs to the Open item `item`, the one already citing this change's source. A change that
-    arrives then shares it (`joined`) instead of starting a run of its own, which would find
-    nothing the shared run hadn't read (docs/adr/2026-11-15-one-run-per-open-item.md). None when
-    there is none: a Wake-up that started read its app once, so a later change has its own."""
+    """The Wake-up on the same deal still waiting to start, which a change arriving then joins
+    (docs/adr/2026-11-15-one-run-per-open-item.md); None when there is none."""
     row = database.execute(
         "SELECT t.id FROM tasks t JOIN execution_cards c ON c.task_id=t.id "
         "JOIN proactive_observations first ON first.id=c.origin_id "
@@ -391,9 +358,8 @@ def waiting_wake_up(
 
 
 def joined(database: sqlite3.Connection, task_id: str) -> list[dict[str, object]]:
-    """The changes that joined the Wake-up `task_id` after the one that started it
-    (`waiting_wake_up`), oldest first: each one's app, account, thread, when it arrived and, for a
-    message, its subject and sender. Empty for work no change joined."""
+    """The changes that joined the Wake-up `task_id` after the one that started it, oldest
+    first."""
     return [
         {
             "source": row[0],
@@ -423,8 +389,7 @@ def replied_since(
     by: Literal["the user", "others"] = "the user",
 ) -> bool:
     """Whether the user (or, `by` others, anyone else) wrote on the thread of the change
-    `observation_id` names after `since`, and before `before` when given: for the user, the
-    situation a card prepared from it moved on (.scratch/proactivity/spec.md, still true)."""
+    `observation_id` names after `since`, and before `before` when given."""
     return first_written(database, observation_id, since, before=before, by=by) is not None
 
 
@@ -436,8 +401,7 @@ def first_written(
     before: float | None = None,
     by: Literal["the user", "others"] = "the user",
 ) -> float | None:
-    """When the user (or, `by` others, anyone else) first wrote on the thread of the change
-    `observation_id` names after `since`, and before `before` when given; None when nobody did."""
+    """As `replied_since` asks it; None when nobody did."""
     row = database.execute(
         f"SELECT o.connection_id,{THREAD} FROM proactive_observations o WHERE o.id=?",
         (observation_id,),
@@ -479,7 +443,6 @@ def waiting_on(
 
 
 def _wait(database: sqlite3.Connection, receipt: str, why: str, now: float) -> None:
-    """The change waits for `why` from `now`, unless it already does: a held one stays held."""
     for to in ("waiting", "held"):
         if _move(
             database,
@@ -502,11 +465,8 @@ def grants_of(account: Connection) -> str:
 
 
 def woken_by_an_outside_message(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the work `task_id` (a root task) was started by, or took in, a message someone
-    other than the user wrote (`OUTSIDE_MESSAGES`), is a routine's run an outside delivery
-    started or joined (`OUTSIDE_DELIVERIES`), or is a turn of Atlas's own GitHub's news started
-    (`github_events.woke_atlas`); a message is the user's own only when its observation says so
-    (`from_user`), so one that can't tell counts as someone else's."""
+    """A message is the user's own only when its observation says so (`from_user`), so one that
+    can't tell counts as someone else's."""
     rows = database.execute(
         "SELECT source,json_extract(context_json,'$.from_user') FROM proactive_observations "
         "WHERE task_id=?",
@@ -537,11 +497,7 @@ def context_of(observation: Observation) -> dict[str, object]:
         **{key: context.get(key) for key in _IMMUTABLE_CONTEXT_KEYS},
         "source_grants": context.get("source_grants", []),
         "message": _message_reference(context),
-        # What changed in a document since Atlas last read it is bounded, and is what the Decision
-        # model reads of it (`drive_changes.described`).
         "since_last_read": context.get("since_last_read"),
-        # So are a document's new comments, and the time of its newest one is what the next read of
-        # them starts from (`api.drive_comments`).
         "new_comments": context.get("new_comments"),
         "comments_read_to": context.get("comments_read_to"),
         "source_reference": {
@@ -555,8 +511,7 @@ def context_of(observation: Observation) -> dict[str, object]:
 
 
 def unrecordable(observation: Observation) -> str | None:
-    """Why `receive` can't keep `observation`, or None when it can: its context holds a value
-    JSON can't (bytes, a cycle). The same on every try, unlike a failure to read the source."""
+    """None when `receive` can keep `observation`; the same on every try."""
     try:
         json.dumps(context_of(observation))
     except (TypeError, ValueError) as error:
@@ -565,14 +520,8 @@ def unrecordable(observation: Observation) -> str | None:
 
 
 def forget_context(database: sqlite3.Connection, now: float) -> None:
-    """Retain replay identity and short references after a day (an email's thread, subject and
-    sender among them, so an Admin can still find it), or for a change the Decision model left
-    asleep after `ASLEEP_WORDS_KEPT`; temporary retry evidence expires.
-
-    Handled observations are pruned after `KEEP_DAYS`, far past any source's catch-up or
-    redelivery window (mail catch-up is at most 30 days), so a replay within it still dedupes.
-    Promise and meeting identities stay: their existence is what marks them observed. Each call
-    visits only rows it can change, so callers may run it often, though every few minutes does."""
+    """Keeps replay identity and short references after a day; prunes handled observations after
+    `KEEP_DAYS`, so a replay within it still dedupes. Cheap enough to run often."""
     references = ",".join(
         f"'{key}',json_extract(context_json,'$.{key}')" for key in _IMMUTABLE_CONTEXT_KEYS
     )
@@ -604,10 +553,6 @@ def forget_context(database: sqlite3.Connection, now: float) -> None:
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget every observation of a source or a promise, with its app item and owners: the
-    user's Forget everything. A meeting's stays, as its write-up does, so the write-up isn't
-    investigated again (`promise_observations.ready_meetings`), and so does one a first
-    discovery batch names, as the batch does."""
     with transaction(database):
         database.execute(
             "DELETE FROM proactive_observations WHERE source<>'atlas.meeting' "
@@ -623,9 +568,8 @@ def noticed(
     *,
     by_reader: bool = False,
 ) -> bool:
-    """A notice the provider sent (with `by_reader`, the source's reader: a `state:` version)
-    already kept this item, and it waits or became work: one closed with none leaves the other
-    to keep it."""
+    """Whether a notice the provider sent (with `by_reader`, the source's reader) already kept this
+    item, and it waits or became work."""
     reader = "LIKE" if by_reader else "NOT LIKE"
     return (
         database.execute(
@@ -639,8 +583,7 @@ def noticed(
 
 
 def started_by(database: sqlite3.Connection, task_id: str) -> tuple[str, str, str] | None:
-    """The source, connection and item of the change whose work this task is; None for other
-    work."""
+    """None for work no change started."""
     row = database.execute(
         "SELECT source, connection_id, resource FROM proactive_observations WHERE task_id = ?"
         " ORDER BY received_at LIMIT 1",
@@ -652,24 +595,26 @@ def started_by(database: sqlite3.Connection, task_id: str) -> tuple[str, str, st
 def newest_slack_message(
     database: sqlite3.Connection, connection_id: str, channel_id: str
 ) -> str | None:
-    """The newest Slack message Atlas was told of in the DM `channel_id` that someone other than
-    the user wrote, by the message's own Slack time, as `<channel>:<ts>`: what a message there
-    answers. The user's own, a send of Atlas's among them, answers nothing; an edit heard later
-    keeps its message's time, so it is no newer message. None when Atlas was told of none there."""
+    """As `<channel>:<ts>`, by Slack's own time, of messages someone other than the user wrote; an
+    edit keeps its message's time. None when Atlas was told of none there."""
     row = database.execute(
         "SELECT json_extract(context_json,'$.message_ts') AS ts FROM proactive_observations"
         " WHERE source='slack.thread' AND connection_id=? AND resource>=? AND resource<?"
         " AND json_extract(context_json,'$.from_user') IS NOT 1 AND ts IS NOT NULL"
         " ORDER BY CAST(ts AS REAL) DESC LIMIT 1",
-        # Every resource in the conversation: its id, then ":" (and ";" right after ":").
-        (connection_id, channel_id + ":", channel_id + ";"),
+        (connection_id, *_starting_with(channel_id + ":")),
     ).fetchone()
     return f"{channel_id}:{row[0]}" if row else None
 
 
+def _starting_with(prefix: str) -> tuple[str, str]:
+    """The range of text that starts with `prefix`, from it to just past its last character."""
+    return prefix, prefix[:-1] + chr(ord(prefix[-1]) + 1)
+
+
 def sender_of(database: sqlite3.Connection, task_id: str) -> tuple[str, str | None] | None:
-    """The source of the change whose work `task_id` is, and who wrote its message in words
-    ("Dana (dana@globex.com)") when the message names a sender; None for other work."""
+    """Who wrote the message in words ("Dana (dana@globex.com)") when it names a sender; None for
+    work no change started."""
     row = database.execute(
         "SELECT source,json_extract(context_json,'$.message.sender.name'),"
         "json_extract(context_json,'$.message.sender.address') FROM proactive_observations"
@@ -685,9 +630,6 @@ def sender_of(database: sqlite3.Connection, task_id: str) -> tuple[str, str | No
 
 @dataclass(frozen=True)
 class KeptMail:
-    """An email a mail reader kept as an Observation, and what became of it so far: why it never
-    became work, or why it waits and since when."""
-
     id: str
     source: str
     resource: str
@@ -701,7 +643,6 @@ class KeptMail:
     waiting_since: float | None = None
 
 
-# Each kind of source an Admin asks about, as `atlas trace why --source` names it.
 SOURCES_OF: dict[str, tuple[str, ...]] = {
     "mail": ("mail.changed", "graph.mail"),
     "slack": ("slack.thread",),
@@ -723,8 +664,6 @@ def kept_mail(
     message: str | None = None,
     since: float | None = None,
 ) -> list[KeptMail]:
-    """The emails kept whose sender or subject holds the words given (any case), or whose provider
-    id is `message`, newest first."""
     return kept(
         database,
         sources=SOURCES_OF["mail"],
@@ -744,9 +683,7 @@ def kept(
     item: str | None = None,
     since: float | None = None,
 ) -> list[KeptMail]:
-    """The changes kept as Observations of these sources (all, with None) matching what is given,
-    newest first: a sender's address or subject words (an email's, kept 90 days), words anywhere
-    in what was kept of it (other sources' words go after a day), or the item's id."""
+    """Of these sources (all, with None), newest first."""
     clauses = ["1"]
     args: list[object] = []
     if sources:

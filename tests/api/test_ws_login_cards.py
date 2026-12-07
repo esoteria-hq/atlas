@@ -1,10 +1,4 @@
-"""Login cards (docs/specs/2026-10-29-cloud-computer.md, Routines and logins): a routine's run that
-meets a sign-in it can't pass with saved sign-ins leaves one card for that routine and site on
-Approvals and finishes the rest of its work. The card's own sign-in work starts only when the user
-acts on the card, then holds the Secure Form (or hands the user the Screen); a later run while it
-is open reuses it, the user signing in from it clears it, and only the user's Dismiss holds off a
-new one, for a day or until the routine changes. No run but the user's chat fills a Vault
-secret."""
+"""Login cards (docs/specs/2026-10-29-cloud-computer.md, Routines and logins)."""
 
 import json
 import time
@@ -15,6 +9,7 @@ from typing import Any
 import pytest
 
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import engine_acted, engine_passes
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import script_browser_step
 from tests.fakes.clock import MovableClock
@@ -46,8 +41,6 @@ LOGIN_FORM: Json = {
 
 
 def _signing_in(body: Json) -> bool:
-    """A request of a login card's own sign-in work: the one kind of background run that may
-    show the Secure Form."""
     return any(tool.get("name") == "RequestUserForm" for tool in body.get("tools", []))
 
 
@@ -70,7 +63,6 @@ def _routine(rpc: Rpc) -> str:
 
 
 def _signed_out_run(fake_openai: FakeOpenAI, call: str) -> None:
-    """A routine run that finds Acme's sign-in run out, leaves its login card and reads the news."""
     script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": INVOICES}, call_id=f"{call}-open"))
     fake_openai.reply(ToolCall("LeaveLoginCard", {"address": SIGN_IN}, call_id=call))
     script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": NEWS}, call_id=f"{call}-news"))
@@ -120,7 +112,6 @@ def _card_needing_the_user(rpc: Rpc) -> Json:
 
 
 def _open_the_card(rpc: Rpc) -> Json:
-    """The user acts on the login card: its Continue starts the card's sign-in work."""
     card = _card_needing_the_user(rpc)
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"]
     return card
@@ -180,7 +171,6 @@ def test_a_second_run_while_the_card_is_open_leaves_no_other(
 
 
 def _left_a_card(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """A routine whose run left its login card, now waiting on the user: the routine's id."""
     routine = _routine(rpc)
     _signed_out_run(fake_openai, "left")
     _asks_for_the_login(fake_openai)
@@ -214,7 +204,6 @@ def test_signing_in_with_the_cards_secure_form_clears_it(
     fills = [r.body for r in fake_cloud_computer.requests if r.path == "/browser/fill-private"]
     assert [field["value"] for field in fills[0]["fields"]] == [USERNAME, PASSWORD]
     assert PASSWORD not in json.dumps(fake_openai.requests)
-    # Signed in, the routine's next run that finds the site signed out again leaves a new card.
     _signed_out_run(fake_openai, "later")
     _asks_for_the_login(fake_openai)
     later = rpc.call("routine.run", {"routine_id": routine})["task_id"]
@@ -242,7 +231,7 @@ def test_a_sign_in_that_finishes_without_signing_in_keeps_the_card(
         },
     )
     _until(lambda: _status(rpc, card["id"]) == "completed", "the sign-in finishing")
-    time.sleep(0.5)  # a few passes of the engine's upkeep, which clears a signed-in card
+    engine_passes(fake_openai)
 
     assert [each["id"] for each in _login_cards(rpc)] == [card["id"]]
 
@@ -317,8 +306,6 @@ def test_a_routine_run_doesnt_wait_on_a_sign_in_it_hands_over(
 def test_the_cards_sign_in_starts_only_when_the_user_acts_on_it(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Left by the run, the card waits on the user without opening the sign-in page: once they
-    act on it, its run opens the page and checks the form's fields against the page then."""
     routine = _routine(rpc)
     _signed_out_run(fake_openai, "left")
     _asks_for_the_login(fake_openai)
@@ -326,7 +313,7 @@ def test_the_cards_sign_in_starts_only_when_the_user_acts_on_it(
     _until(lambda: _status(rpc, task_id) == "completed", "the routine run finishing")
 
     card = _card_needing_the_user(rpc)
-    time.sleep(0.5)  # a few passes of the engine's upkeep, which would start ready work
+    engine_acted(fake_openai)
     assert not any(_signing_in(request) for request in fake_openai.requests)
     assert not [r for r in fake_cloud_computer.requests if r.body.get("url") == SIGN_IN]
     assert card["secure_forms"] == []
@@ -345,7 +332,6 @@ def _dismiss(rpc: Rpc, card_id: str) -> None:
 
 
 def _run_again(fake_openai: FakeOpenAI, rpc: Rpc, routine: str, call: str) -> Json:
-    """Another run of the routine that finds the sign-in run out: what LeaveLoginCard said."""
     _signed_out_run(fake_openai, call)
     task_id = rpc.call("routine.run", {"routine_id": routine})["task_id"]
     _until(lambda: _status(rpc, task_id) == "completed", f"the {call} run finishing")

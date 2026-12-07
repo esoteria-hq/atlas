@@ -1,8 +1,5 @@
-"""A send goes once, for every send kind (.scratch/one-send-one-key/issues/03): work the user's
-own words didn't start that makes again a send Atlas already made (of the same kind, from the same
-account, to the same people or place, on the same thread, with the same words, answering the same
-thing), still waiting or gone in the last day, repeats that card and its own is forgotten unseen.
-Asked at the action decision's interface (`decide_card`), with an in-memory database."""
+"""A send goes once, for every send kind: work the user's own words didn't start that repeats a
+send Atlas already made repeats that card."""
 
 import asyncio
 import json
@@ -77,8 +74,6 @@ EMAIL: JsonObject = {
 
 
 def _later(payload: JsonObject) -> JsonObject:
-    """`payload` as a later run reads around it once the first send went: the Slack conversation
-    has its id and one more member, the invite's day has its event."""
     if "destination" in payload:
         destination = payload["destination"]
         return {**payload, "destination": {**destination, "channel_id": "D9", "members": 13}}
@@ -108,8 +103,6 @@ def _context(
     at: float,
     routine: tuple[str, str] | None = None,
 ) -> ToolContext:
-    """A call in a fresh run: a Wake-up nobody asked for (`event`), the user's chat (`chat`), or
-    with `routine` (its id and the occurrence it ran for) a run of that routine (`job`)."""
     session = uuid.uuid4().hex
     sessions.create_session(
         database, session, source="chat" if trigger == "chat" else "job", model="m", now=at
@@ -168,8 +161,6 @@ def _sent(
     edited: JsonObject | None = None,
     routine: tuple[str, str] | None = None,
 ) -> Card:
-    """A send an earlier run made (of `routine`, its id and occurrence), which went at `at` (with
-    the user's `edited` payload), bound to its run as the action decision binds every card."""
     context = _context(database, "job" if routine else "event", at=at, routine=routine)
     card = _proposed(context, kind, payload)
     assert context.task is not None
@@ -196,12 +187,9 @@ def test_a_send_atlas_made_again_repeats_the_one_that_went(
 
     assert isinstance(decision, Repeats) and decision.withdraws == Withdraws(again, unseen=True)
     said = json.loads(asyncio.run(carry_out(decision, PROPOSED, context)))
-    # The run, and the step its work keeps, name the send it repeats and that it went.
     assert said["message"] == f"Already done: “{kind} to Dana” went, so it wasn't sent again."
     assert said["repeats"] == first.id
-    # Forgotten unseen: nothing lists it, not even as withdrawn.
     assert approvals.find_card(database, again.id) is None
-    # What Atlas did keeps the trace on the send that went: it wasn't sent again.
     [went] = [e for e in trail_cards.decided_cards(database) if e.id == f"card:{first.id}"]
     assert went.detail == "Atlas didn't send it again later."
 
@@ -222,11 +210,28 @@ def test_a_repeat_kept_twice_by_one_run_is_one_and_two_runs_are_two(
 
     one = _context(database, at=NOW)
     _again(one)
-    # Its step replayed: the same run carries out the same answer again.
     _again(one)
     assert _detail() == "Atlas didn't send it again later."
     _again(_context(database, at=NOW + 60))
     assert _detail() == "Atlas didn't send it again later (2 times)."
+
+
+def test_a_repeat_counts_only_on_the_send_it_repeated(database: sqlite3.Connection) -> None:
+    sam = "+15557654321"
+    first = _sent(database, "imessage.send", TEXT)
+    other = _sent(
+        database,
+        "imessage.send",
+        {**TEXT, "chat_id": "43", "to": sam, "conversation": "Sam Ortiz", "people": [sam]},
+    )
+    context = _context(database, at=NOW)
+    asyncio.run(
+        carry_out(_decide(_proposed(context, "imessage.send", TEXT), context), PROPOSED, context)
+    )
+
+    details = {entry.id: entry.detail for entry in trail_cards.decided_cards(database)}
+    assert details[f"card:{first.id}"] == "Atlas didn't send it again later."
+    assert details[f"card:{other.id}"] is None
 
 
 @pytest.mark.parametrize(
@@ -356,7 +361,6 @@ def test_an_email_reply_that_went_repeats_though_its_thread_grew_by_it(
     reply = {**EMAIL, "thread_id": "t-1", "replying_to": {**answering, "messages": 3}}
     _sent(database, "email.send", reply)
     context = _context(database, at=NOW)
-    # The thread now holds the reply that went too; it still answers Dana's email.
     again = _proposed(context, "email.send", {**reply, "replying_to": {**answering, "messages": 4}})
 
     assert isinstance(_decide(again, context), Repeats)
@@ -385,7 +389,6 @@ def test_a_held_comment_repeats_the_same_call_whatever_it_read_around_it(
 
 
 def _routine(database: sqlite3.Connection, *, made_by_atlas: bool = False) -> str:
-    """A daily routine posting a fixed message: the user's, or one Atlas made to follow up."""
     routine = routines.save(
         database,
         routine_id=None,

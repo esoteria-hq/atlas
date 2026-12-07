@@ -1,15 +1,12 @@
 // The Mac's end of the tunnel: each stream the cloud computer opens becomes a TCP connection from
-// this Mac to a public site (site-stream.ts), carried as tunnel frames
-// (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md). Stream ids only rise; at
-// most MAX_STREAMS are open at once; a ping is answered with its nonce.
+// this Mac to a public site (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
 import { decode, encode, type Frame } from "./frames";
 import { SiteStream, type SitePorts, type StreamFrame } from "./site-stream";
 
 export { IDLE_MS, type SitePorts } from "./site-stream";
 
-/** The most streams this Mac carries at once. Chrome keeps at most 32 connections to one proxy,
- * so this carries four of the cloud computer's browsers at full stretch while staying far inside
- * the file handles a Mac app may open. */
+/** The most streams this Mac carries at once: Chrome keeps at most 32 connections to one proxy, so
+ * this carries four of its browsers at full stretch, far inside a Mac app's file handles. */
 export const MAX_STREAMS = 128;
 
 export interface RouteStreams {
@@ -20,7 +17,6 @@ export interface RouteStreams {
   end(): void;
 }
 
-/** Carries the streams of one tunnel, sending each frame with `send`. */
 export function carryStreams(ports: SitePorts, send: (frame: Uint8Array) => void): RouteStreams {
   const streams = new Map<number, SiteStream>();
   let highest = 0;

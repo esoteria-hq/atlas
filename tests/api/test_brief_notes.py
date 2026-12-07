@@ -1,9 +1,5 @@
 """A lasting change to a brief is the user's own version of its skill
-(docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md): it loads wherever the skill does,
-in a chat's write-up as in the brief's own run, which a brief note never reached (2026-11-03
-verification, issue 61). Brief notes are retired: the tool no longer keeps one, and the notes kept
-before move into the user's version once. Which meetings get a brief stays a switch on What Atlas
-knows."""
+(docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md)."""
 
 import time
 from contextlib import closing
@@ -23,7 +19,6 @@ NEXT_STEPS_FIRST = "Put the Next Steps section first, before the topics."
 
 
 def morning_brief(rpc: Rpc, fake_openai: FakeOpenAI) -> Json:
-    """Ask for a morning brief now: the request its run made."""
     fake_openai.reply("# Your day\nCall Acme about their decision.")
     before = len(fake_openai.requests)
     rpc.call("brief.generate", {"kind": "morning"})
@@ -43,8 +38,6 @@ def personal_skills(rpc: Rpc) -> list[str]:
 
 
 def own_version(rpc: Rpc, fake_openai: FakeOpenAI, name: str, change: str) -> None:
-    """Save the user's own version of a built-in skill as the chat does: its body with the one
-    change the user asked for."""
     built_in = run_tool(fake_openai, rpc, "Skill", {"name": name}).result
     run_tool(
         fake_openai,
@@ -109,7 +102,6 @@ def test_notes_kept_before_move_into_the_users_own_version_once(rpc: Rpc) -> Non
     assert left == []
     assert write_up.count(NEXT_STEPS_FIRST) == 1 and WEATHER not in write_up
     assert morning.count(WEATHER) == 1
-    # The version keeps the built-in's sources, which the brief's runs take their tools from.
     assert 'sources: ["calendar", "email", "slack", "crm", "sales", "wiki", "transcript"]' in (
         write_up
     )
@@ -131,7 +123,6 @@ def test_a_kept_note_joins_the_users_own_version_already_there(
 
 
 def brief_points(rpc: Rpc) -> list[Json]:
-    """What "What Atlas knows" lists about the user's briefs."""
     return [p for p in rpc.call("memory.overview")["points"] if p["group"] == "briefs"]
 
 

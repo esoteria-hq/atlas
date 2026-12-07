@@ -78,8 +78,6 @@ export function startDrafts(window: BrowserWindow): () => Promise<void> {
         asking.delete(id);
         reject(new SaveNotAnswered("Drafts have not finished saving. Try again in a moment."));
       };
-      // The preload says at once that it heard (preload/edges/updates.ts): a page that hasn't
-      // is hung.
       let timeout = setTimeout(giveUp, HEARD_MS);
       asking.set(id, {
         heard: () => {

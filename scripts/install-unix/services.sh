@@ -1,0 +1,250 @@
+# The engine's service, which keeps it running: a LaunchAgent on a Mac, a systemd user unit on
+# Linux, each through the log writer, and waiting for the engine to answer.
+
+MAC_LABEL=ai.esoteria.atlas.engine
+MAC_EXIT_TIMEOUT=120
+LINUX_UNIT=atlas.service
+
+# The PATH the engine runs with: the user's own, so it finds their Claude Code, Codex and Node,
+# and the places those install to.
+service_path() {
+  path_out=""
+  saved_ifs=$IFS
+  IFS=:
+  for dir in $PATH "$HOME/.local/bin" /opt/homebrew/bin /usr/local/bin /usr/bin /bin /usr/sbin /sbin; do
+    case "$dir" in "" | *'"'* | *\\*) continue ;; esac
+    case ":$path_out:" in *":$dir:"*) ;; *) path_out="${path_out:+$path_out:}$dir" ;; esac
+  done
+  IFS=$saved_ifs
+  printf '%s' "$path_out"
+}
+
+# The address the engine listens on: every one of this computer's with --listen, so other computers
+# reach it, else this computer's own only.
+engine_host() { if [ -n "$listen" ]; then echo 0.0.0.0; else echo 127.0.0.1; fi; }
+
+xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+
+mac_plist() {
+  agents="$HOME/Library/LaunchAgents"
+  echo "$agents/$MAC_LABEL.plist"
+}
+mac_logs() { echo "$HOME/Library/Logs/Atlas"; }
+linux_unit() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$LINUX_UNIT"; }
+
+# launchd and atlas-service never rotate a log, so each service runs through this: it becomes the
+# service, keeping its process id and signals, and a reader it leaves behind writes what the
+# service and its children say to log $1, moving it aside at 5 MB and keeping three old ones.
+write_log_writer() {
+  cat >"$install_dir/log-writer" <<'EOF'
+"""Runs a command with its output in a log that stays within 20 MB, for scripts/install.sh.
+
+  python -I log-writer <log> <command> [<argument>...]
+
+It becomes the command, which keeps this process id, so launchd's and atlas-service's signals
+reach it. A reader forked first ignores those signals and writes until the command and every
+child holding its output have gone, so their last lines are kept."""
+
+import os
+import signal
+import sys
+
+LIMIT = 5 * 1024 * 1024
+KEPT = 3
+
+
+def rotate(log):
+    for number in range(KEPT, 0, -1):
+        try:
+            os.replace(f"{log}.{number - 1}" if number > 1 else log, f"{log}.{number}")
+        except FileNotFoundError:
+            pass
+
+
+def keep(reader, log):
+    for stop in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(stop, signal.SIG_IGN)
+    out = None
+    while chunk := os.read(reader, 65536):
+        try:
+            if out is not None and os.fstat(out).st_size + len(chunk) > LIMIT:
+                os.close(out)
+                out = None
+                rotate(log)
+            if out is None:
+                out = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            os.write(out, chunk)
+        except OSError:
+            pass  # A full disk loses these lines; the command still has somewhere to write.
+
+
+log, command = sys.argv[1], sys.argv[2:]
+reader, writer = os.pipe()
+if os.fork() == 0:
+    os.close(writer)
+    keep(reader, log)
+    os._exit(0)
+os.close(reader)
+os.dup2(writer, 1)
+os.dup2(writer, 2)
+os.close(writer)
+os.execvp(command[0], command)
+EOF
+}
+
+# The words that run a service through the log writer into log $1, one to a line.
+logged_to() { printf '%s\n' "$python" -I "$install_dir/log-writer" "$1"; }
+
+# Words one to a line, as a plist's strings.
+plist_strings() { while IFS= read -r word; do printf '    <string>%s</string>\n' "$(xml "$word")"; done; }
+
+write_mac_service() {
+  plist=$(mac_plist)
+  logs=$(mac_logs)
+  mkdir -p "$(dirname "$plist")" "$logs"
+  write_log_writer
+  # launchd has no EnvironmentFile, and `launchctl print` shows a job's environment, so the plist
+  # holds no key: a shell reads the profile's keys.env, and the Vault's key from the login
+  # Keychain when keys.env has none, and then becomes the engine (exec), so launchd still holds
+  # the engine's own process. With no Vault key it stops, and launchd starts it again. The log
+  # writer becomes it too; launchd's own output path is the same log, for a shell or writer that
+  # can't start to say why there.
+  launcher='set -a && . "$0" && set +a && if [ -z "${ATLAS_VAULT_KEY:-}" ]; then'
+  launcher="$launcher ATLAS_VAULT_KEY=\$(security find-generic-password -s $KEYCHAIN_SERVICE"
+  launcher="$launcher -a $(keychain_account) -w) || { echo \"Atlas has no Vault key: none in"
+  launcher="$launcher keys.env or the login Keychain.\" >&2; exit 78; }; export ATLAS_VAULT_KEY;"
+  launcher="$launcher fi; exec \"\$@\""
+  cat >"$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$MAC_LABEL</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>$(xml "$launcher")</string>
+    <string>$(xml "$atlas_home/keys.env")</string>
+$(logged_to "$logs/engine.log" | plist_strings)
+    <string>$(xml "$atlas")</string>
+    <string>serve</string>
+    <string>--host</string>
+    <string>$(engine_host)</string>
+    <string>--port</string>
+    <string>$port</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>ATLAS_HOME</key><string>$(xml "$atlas_home")</string>
+    <key>PATH</key><string>$(xml "$(service_path)")</string>
+  </dict>
+  <key>WorkingDirectory</key><string>$(xml "$atlas_home")</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ExitTimeOut</key><integer>$MAC_EXIT_TIMEOUT</integer>
+  <key>Umask</key><integer>63</integer>
+  <key>StandardOutPath</key><string>$(xml "$logs/engine.log")</string>
+  <key>StandardErrorPath</key><string>$(xml "$logs/engine.log")</string>
+</dict>
+</plist>
+EOF
+}
+
+write_linux_unit() {
+  unit=$(linux_unit)
+  mkdir -p "$(dirname "$unit")"
+  cat >"$unit" <<EOF
+# Atlas's engine for this user, written by scripts/install.sh: the same \`atlas serve\` as the
+# server's atlas-serve@.service, on $(engine_host), started at login and again whenever it stops.
+[Unit]
+Description=Atlas engine
+After=network-online.target
+
+[Service]
+Environment="ATLAS_HOME=$atlas_home"
+Environment="PATH=$(service_path)"
+EnvironmentFile=$atlas_home/keys.env
+WorkingDirectory=$atlas_home
+ExecStart="$atlas" serve --host $(engine_host) --port $port
+Restart=always
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=120
+WatchdogSec=5min
+NotifyAccess=main
+UMask=0077
+
+[Install]
+WantedBy=default.target
+EOF
+}
+
+# bootout returns while the engine is still stopping, and until launchd has dropped the job it
+# refuses to bootstrap the label again; it kills the engine once ExitTimeOut has passed.
+stop_mac_service() {
+  target="gui/$(id -u)/${1:-$MAC_LABEL}"
+  quietly launchctl bootout "$target"
+  deadline=$((SECONDS + MAC_EXIT_TIMEOUT + 10))
+  while launchctl print "$target" >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 0.2
+  done
+}
+
+start_service() {
+  say_step service "Starting the engine and keeping it running"
+  if [ "$os" = macos ]; then
+    write_mac_service
+    domain="gui/$(id -u)"
+    stop_mac_service ||
+      fail 8 "the engine from before didn't stop within $((MAC_EXIT_TIMEOUT + 10)) seconds, so the new one couldn't start."
+    quietly launchctl enable "$domain/$MAC_LABEL"
+    quietly launchctl bootstrap "$domain" "$(mac_plist)" ||
+      fail 8 "launchd wouldn't start the engine ($(mac_plist))."
+  elif [ "$supervisor" = processes ]; then
+    write_engine_process
+    write_atlas_service
+    quietly "$install_dir/atlas-service" stop engine
+    quietly "$install_dir/atlas-service" start engine ||
+      fail 8 "the engine couldn't be started ($install_dir/atlas-service)."
+    write_autostart
+  else
+    write_linux_unit
+    if ! { quietly systemctl --user daemon-reload &&
+      quietly systemctl --user enable "$LINUX_UNIT" &&
+      quietly systemctl --user restart "$LINUX_UNIT"; }; then
+      fail 8 "systemd wouldn't start the engine ($(linux_unit))."
+    fi
+  fi
+}
+
+engine_log_tail() {
+  if [ "$os" = macos ]; then
+    tail -n 30 "$(mac_logs)/engine.log" >>"$log" 2>&1
+  elif [ "$supervisor" = processes ]; then
+    tail -n 30 "$install_dir/logs/engine.log" >>"$log" 2>&1
+  else
+    journalctl --user -u "$LINUX_UNIT" -n 30 --no-pager </dev/null >>"$log" 2>&1
+  fi
+}
+
+# Up once /health answers: 200 with the token engine_client holds, any answer without one.
+wait_for_engine() {
+  token=""
+  [ -n "$engine_client" ] && token=$(client_field token "$engine_client")
+  tries=0
+  while [ "$tries" -lt 120 ]; do
+    if [ -n "$token" ]; then
+      status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:$port/health" 2>/dev/null)
+      [ "$status" = 200 ] && return 0
+    else
+      status=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health" 2>/dev/null)
+      case "$status" in "" | 000) ;; *) return 0 ;; esac
+    fi
+    tries=$((tries + 1))
+    sleep 1
+  done
+  engine_log_tail
+  fail 8 "the engine started but didn't answer on 127.0.0.1:$port within two minutes."
+}

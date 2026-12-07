@@ -1,5 +1,5 @@
-"""Only a card that waits on the rep notifies, saying what it needs: once when it first needs them,
-again only when it needs them afresh; a finished run never notifies."""
+"""Only a card that waits on the user notifies, saying what it needs: once when it first needs
+them, again only afresh."""
 
 import json
 import sqlite3
@@ -9,6 +9,7 @@ from contextlib import closing
 import pytest
 
 from atlas.store import (
+    connect_cards,
     connections,
     custom_mcp,
     execution_cards,
@@ -142,8 +143,6 @@ def test_a_chat_question_names_its_question_and_a_chat_wait_names_the_chat() -> 
 
 
 def test_work_with_no_card_and_no_chat_to_open_never_notifies() -> None:
-    """A round has no card and its session is no chat the user can open: its pause told them
-    only Atlas's own round instruction, live on 2026-10-22."""
     with closing(connect()) as database:
         session = uuid.uuid4().hex
         sessions.create_session(database, session, source="round", model="gpt-6-luna", now=1)
@@ -164,8 +163,6 @@ def test_work_with_no_card_and_no_chat_to_open_never_notifies() -> None:
 
 
 def test_a_chats_connect_card_is_told_as_stuck_by_its_own_heading() -> None:
-    """The Connect card reads "Stuck" and "Connect HubSpot": its notice says the same, never the
-    chat's title as a question."""
     with closing(connect()) as database:
         asking = card_work(database, card=False)
         _ask(database, asking.id, "Should I include last quarter?")
@@ -175,6 +172,39 @@ def test_a_chats_connect_card_is_told_as_stuck_by_its_own_heading() -> None:
         )
         tasks.finish(database, asking, "waiting", now=2, wait_reason="answer")
         assert _told(database, 3) == [("stuck", "Connect HubSpot")]
+
+
+def test_a_question_asked_after_a_connect_card_is_told_as_the_question() -> None:
+    with closing(connect()) as database:
+        asking = card_work(database, card=False)
+        database.execute(
+            "INSERT INTO task_steps VALUES(?,?,'AskToConnect',?,'completed','{}')",
+            (asking.id, uuid.uuid4().hex, json.dumps({"connector": "hubspot", "why": "a deal"})),
+        )
+        _ask(database, asking.id, "Should I include last quarter?")
+        tasks.finish(database, asking, "waiting", now=2, wait_reason="answer")
+        assert _told(database, 3) == [("question", "Should I include last quarter?")]
+
+
+def test_a_document_that_put_up_a_connect_card_is_told_as_stuck_by_the_cards_heading() -> None:
+    with closing(connect()) as database:
+        asking = card_work(database, card=False)
+        call = uuid.uuid4().hex
+        database.execute(
+            "INSERT INTO task_steps VALUES(?,?,'WriteDocument','{}','completed','{}')",
+            (asking.id, call),
+        )
+        connect_cards.ask(
+            database,
+            session_id=asking.session_id,
+            tool_call_id=call,
+            connector="google",
+            why="to put the plan in your drive",
+            now=2,
+            task_id=asking.id,
+        )
+        tasks.finish(database, asking, "waiting", now=2, wait_reason="answer")
+        assert _told(database, 3) == [("stuck", "Connect Google")]
 
 
 def test_a_connect_card_for_a_lost_custom_connection_is_told_by_its_own_name() -> None:
@@ -219,7 +249,6 @@ def test_a_card_needing_the_rep_twice_before_they_saw_it_is_one_notice_saying_wh
         stuck_cards.stuck(database, task.id, "HubSpot stopped answering.", now=2)
         _ask(database, task.id, "Should I try Salesforce instead?")
         tasks.finish(database, task, "waiting", now=3, wait_reason="answer")
-        # Still stuck: the stuck card is what it needs first, whatever came after it.
         assert _told(database, 4) == [("stuck", _TITLE)]
         stuck_cards.clear(database, [task.id])
         _ask(database, task.id, "Which owner should the deal have?")

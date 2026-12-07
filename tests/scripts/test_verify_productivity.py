@@ -104,8 +104,6 @@ assert.deepEqual(scenarioBody(['computer']), {{scenario: 'computer', action: 'st
 def test_the_fixture_clock_runs_as_far_ahead_after_an_engine_restart(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`fixture clock` keeps its lead beside the profile, so the engine `restart engine` starts
-    again meets the same time (features/comebacks.md, Deleted mid-way)."""
     root = Path(__file__).resolve().parents[2]
     monkeypatch.setattr(sys, "path", [str(root / ".claude/skills/verify-atlas"), *sys.path])
     factory = importlib.import_module("productivity-engine")

@@ -27,14 +27,12 @@ def test_a_description_that_fits_is_unchanged() -> None:
 @pytest.mark.parametrize(
     ("description", "longest", "expected"),
     [
-        # The second sentence says when to use the skill; the first doesn't fit beside it.
         (
             AUTOMATION_BUILDER,
             138,
             "Use when the user wants to build workflows, set up triggers, create drip sequences, "
             "or debug why an automation isn't working.",
         ),
-        # The first sentence fits beside it, the second (skipped) doesn't, and the end is dropped.
         (
             EXA_FETCH,
             110,
@@ -59,7 +57,6 @@ def test_a_cut_keeps_the_sentence_saying_when_to_use_the_skill(
 @pytest.mark.parametrize(
     ("description", "longest", "expected"),
     [
-        # A sentence end near the length.
         (
             MEETING_PREP,
             110,
@@ -72,16 +69,13 @@ def test_a_cut_keeps_the_sentence_saying_when_to_use_the_skill(
             "Transform conversations and discussions into structured documentation pages in "
             "Notion…",
         ),
-        # The "Use this skill for…" sentence is longer than the room, so the cut falls back.
         (CONFERENCE_CALLS, 64, "Build multi-party calls using Twilio Conference…"),
-        # A clause end: the comma after the examples in brackets, its comma dropped.
         (
             PROTO_CODEBASE,
             138,
             'When the user wants Atlas to learn their app before prototyping in it ("learn our '
             'codebase", "map our components and screens")…',
         ),
-        # A word end, its dangling "for a" dropped.
         (
             STATUS_REPORT,
             138,

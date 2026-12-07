@@ -1,8 +1,4 @@
-// A chat's hand-overs as cards: each helper's Take over card (`SignInCard`) sits under the reply
-// holding the Task call that started that helper, whatever turn came after, where it
-// was asked. Only one still waiting shows
-// Take over; one handed back keeps its settled line. A waiting one whose reply isn't read in sits
-// under the newest reply instead, so it is never lost; a settled one there shows nothing.
+// A chat's hand-overs as cards: each helper's Take over card under the reply that started it.
 import { useStore } from "@nanostores/react";
 import type { TaskView } from "../../../contract/generated";
 import { useScreenStore } from "../../store/screen";
@@ -10,8 +6,8 @@ import type { ShownReply } from "./AtlasAsks";
 import { SignInCard } from "./CloudComputerCard";
 import { waitsOnHandOver } from "./use-tasks";
 
-/** The hand-overs (`useHandOvers`) whose cards sit in reply `replyId` (null: after the thread);
- * `home` is the newest reply, or null while the user's message is last. */
+/** The hand-overs whose cards sit in reply `replyId` (null: after the thread); `home` is the newest
+ * reply, or null while the user's message is last. */
 export function HandOverCards({
   handOvers,
   replyId,
@@ -42,8 +38,6 @@ export function HandOverCards({
   ));
 }
 
-/** The calls that started the hand-overs still waiting: the replies a chat reads in so each one
- * waiting is reached (`useWaitingCardsRead`). */
 export const waitingHandOverCalls = (handOvers: readonly TaskView[]): string[] =>
   handOvers.flatMap((helper) =>
     waitsOnHandOver(helper) && helper.started_by ? [helper.started_by] : [],

@@ -1,11 +1,6 @@
 """The coding job card on the wire: under the latest message
 of Atlas's that lists the job
-(SendToUser `coding_jobs`), never in place of its words. It names the coding agent and where it
-runs, how the job stands, the Repository or "New project", a branch that reads as words (never
-Atlas's own `atlas/job-<id>`), its change counts, its pull request and that request's state, and
-the screenshots, recordings and files it saved; "Open" shows the job's own work as it goes
-(`coding_job.work`). It needs nothing from the user and carries no Grow, Save or Answer tag. It
-changes as the job moves (`coding_job.card`)."""
+(SendToUser `coding_jobs`), never in place of its words."""
 
 from typing import Literal
 
@@ -54,29 +49,40 @@ class CodingJobArtifact(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
     kind: CodingJobArtifactKind
-    # Its size in bytes; 0 when unknown.
-    bytes: int
+    bytes: int = Field(description="Its size in bytes; 0 when unknown.")
     path: str
     file_id: str | None = None
 
 
 class CodingJobCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # The job's id, which a message lists to show this card.
-    id: str
+    id: str = Field(description="The job's id, which a message lists to show this card.")
     session_id: str
     title: str
-    # The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex".
-    agent: str
+    agent: str = Field(
+        description=(
+            'The coding agent as the user reads it: "Atlas\'s coding agent", "Claude Code" '
+            'or "Codex".'
+        )
+    )
     where: CodingJobPlace
-    # The user's computer it runs on, by its platform; null on the cloud computer.
-    computer: CodingJobComputer | None = None
-    # The Repository as owner/name, the user's Project folder by its name, or "New project" for
-    # one not on GitHub (never a folder's path).
-    project: str
+    computer: CodingJobComputer | None = Field(
+        default=None,
+        description="The user's computer it runs on, by its platform; null on the cloud computer.",
+    )
+    project: str = Field(
+        description=(
+            "The Repository as owner/name, the user's Project folder by its name, or \"New "
+            "project\" for one not on GitHub (never a folder's path)."
+        )
+    )
     state: CodingJobState
-    # The branch it works on, when it reads as words; null for Atlas's own `atlas/job-<id>`.
-    branch: str | None = None
+    branch: str | None = Field(
+        default=None,
+        description=(
+            "The branch it works on, when it reads as words; null for Atlas's own `atlas/job-<id>`."
+        ),
+    )
     changes: CodingJobChanges | None = None
     pull_request: CodingJobPullRequest | None = None
     artifacts: list[CodingJobArtifact] = Field(default_factory=list[CodingJobArtifact])
@@ -130,12 +136,15 @@ class CodingJobStep(BaseModel):
     title: str
 
 
+type CodingJobRole = Literal["user", "assistant"]
+
+
 class CodingJobEntry(BaseModel):
     """One message of the job's conversation: what it was asked (`user`, Atlas's brief or a
     follow-up) or what the coding agent said, with the steps it took then."""
 
     model_config = ConfigDict(extra="forbid")
-    role: Literal["user", "assistant"]
+    role: CodingJobRole
     text: str
     steps: list[CodingJobStep] = Field(default_factory=list[CodingJobStep])
 

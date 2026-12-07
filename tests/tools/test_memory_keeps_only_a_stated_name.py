@@ -1,6 +1,5 @@
-"""Memory keeps the user's name or what to call them only as the user stated it in their own chat:
-a name read off a draft, an address or a computer is never saved (E020 saved "Dana" from one
-draft)."""
+"""Memory keeps the user's name or what to call them only as the user stated it in their own
+chat."""
 
 import asyncio
 import json
@@ -137,7 +136,6 @@ def test_a_name_quoted_alone_out_of_words_about_someone_else_saves_nothing() -> 
     with closing(connect()) as database:
         context = _chat(database, "Draft a reply to Dana Whitfield at Acme.")
 
-        # The model picks the quote: cut down to the name, it would read as the user's answer.
         refused = _write(context, "Name", "Dana Whitfield", users_word="Dana Whitfield")
 
         assert refused["success"] is False

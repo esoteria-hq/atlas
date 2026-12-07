@@ -1,7 +1,4 @@
-"""A round builds on what other work already did: it opens with when each app was last looked at
-(by a round that went over it, or a Wake-up that read it), the Wake-ups and checks that began,
-ended or changed since the last round with their results, the Open item changes they made, and the
-cards the user has in front of them, set aside or dismissed in the last few days."""
+"""A round builds on what other work already did."""
 
 from contextlib import closing
 from typing import Any
@@ -27,8 +24,6 @@ from tests.fakes.google_data import Mail
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -39,7 +34,6 @@ WATCHING = {"run_briefs": False, "own_work": {"rounds", "tidy_up"}, "observe_sou
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -51,7 +45,6 @@ def app_options() -> dict[str, Any]:
 def watched_gmail(
     rpc: Rpc, browser: TestClient, google: FakeGoogle, model: FakeOpenAI, clock: MovableClock
 ) -> str:
-    """The rep's Google account, connected and assessed at night, then the day's 09:00 round."""
     config.save_rep_timezone("UTC")
     model.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, google, "rep@acme.com")
@@ -81,7 +74,6 @@ def line_with(text: str, words: str) -> str:
 
 
 def part(opening: str, heading: str) -> str:
-    """The paragraph of a round's first message that opens with `heading`."""
     return next(each for each in opening.split("\n\n") if each.startswith(heading))
 
 

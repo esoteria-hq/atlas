@@ -1,8 +1,6 @@
 """The closed list of card kinds (`CardKind`) and each kind's facts, one record per kind
 (`facts`): the facts that are one value per kind and that the store, approvals, tools, harness and
-API all read. Each layer's per-kind behaviour (the wire body, the executor) stays in its own
-layer (.scratch/card-kinds/spec.md, Decisions 1). A leaf, so every layer may import it
-(`pyproject.toml`, import-linter)."""
+API all read. A leaf, so every layer may import it."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -32,35 +30,25 @@ type CardKind = Literal[
     "lessons.offer",
 ]
 
-# How a chat card holds the turn (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md):
-# a draft doesn't, and its Send wakes Atlas; a held action is an approval card (Deny,
-# Always allow, Allow once), and holds the turn; a payment spends money or credits (a
-# payment card): while one waits nothing else with an effect starts in the turn that raised it
-# (`auto_review_gate.locked`), the user's next message moves on from it, and its outcome wakes
-# Atlas; a rule is an "Add rule?" card, whose every press wakes Atlas; Atlas's own (a Sales
-# quote, whose Pay carries its own turn on, a skill to save and a Lessons offer) is none of these.
+AUTO_REVIEW_CARD: CardKind = "auto_review.action"
+
+# How a chat card holds the turn (docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md): a
+# draft doesn't; a held action and a payment do; a rule's every press wakes Atlas.
 type Family = Literal["draft", "held_action", "payment", "rule", "atlas_own"]
 
 
 @dataclass(frozen=True, kw_only=True)
 class KindFacts:
     family: Family
-    # Its Trail mark.
     trail_origin: str
     # A draft's name as the wake after its Send names it ("email draft").
     draft_name: str | None = None
-    # A spoken approve never decides it, only a click: it spends money or credits (a Sales
-    # quote's Pay and start too), changes a money app or buys something, or changes what Atlas
-    # may do on its own, which a misheard word must never do. A spoken approve decides every
-    # other kind (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md) but a card
-    # that spends (`approval_authority.click_only`); a send to many people still keeps its card
-    # (`atlas.tools.action_decision.floor`).
+    # A spoken approve never decides it, only a click: a misheard word must never spend or widen
+    # (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md).
     click_only: bool = False
     # A provider takes its effect and delivers it: done means the provider accepted it.
     handed_on: bool = False
-    # Its yes sends someone a message: once it went its card's line names who it reached
-    # (`api.outcome_views`). `handed_on` also holds Instantly and app launches, held actions whose
-    # card says its own yes gone through (Launched).
+    # Its yes sends someone a message: once it went its card's line names who it reached.
     messages_someone: bool = False
     # The connector on the user's Mac that carries it out ("apple_notes"); its connection_id is
     # the Device's id, its account the Device's name.
@@ -72,6 +60,9 @@ class KindFacts:
     account_providers: tuple[str, ...] = ()
     # Its yes launches a campaign, which reaches many people.
     launches_campaign: bool = False
+    # Its yes carries out an app's own action, such as a post to Buffer: with a message or a
+    # campaign, what Marketing's Going out lists.
+    publishes: bool = False
     # Its body already says where it acts (a website, a campaign's sending accounts, a money
     # app, a purchase, a provider request, a note or text on the Mac), so the card names no
     # account.
@@ -84,11 +75,8 @@ class KindFacts:
     # Written to people by address or number (`card_recipients.recipients`), whom the Rolodex's
     # Left out keeps it from: its yes is refused for someone Left out.
     writes_to_people: bool = False
-    # Its yes carries on the work that proposed it: Pay and start on a Sales quote starts the
-    # paid work, and Allow on a card asking to use an app on the user's Mac has the run make its
-    # call again, so even a chat turn that answered waits on it
-    # (`action_reviews.carries_on_waiting`). Every other kind's yes runs its own stored action,
-    # and the model hears how it went with the user's next message.
+    # Its yes carries on the work that proposed it (`action_reviews.carries_on_waiting`); every
+    # other kind's yes runs its own stored action.
     carries_on: bool = False
     # Its money goes out: it pays, so its tag is never Grow (`payment_tags`).
     money_goes_out: bool = False
@@ -100,9 +88,7 @@ class KindFacts:
     # What the user may change before approving it (`approvals.edited`); `files` is the
     # positions of the card's files that stay.
     editable: frozenset[str] = frozenset()
-    # The fields its card marks as changed by a revision, in the card's order (`card_views`), by
-    # their payload names: each one the user may edit, its files by `files_field` (a CRM change's,
-    # a website's and a credits spend's aren't marked yet: their faces mark none).
+    # The fields its card marks as changed by a revision, in the card's order, by payload names.
     revised_fields: tuple[str, ...] = ()
     # What words can change on it, said to the model (`revising`); None when words change nothing.
     revised_in_words: str | None = None
@@ -111,7 +97,6 @@ class KindFacts:
 
 
 def _record(kind: CardKind) -> KindFacts:
-    """Each kind's facts; a kind with no case fails type checking at `assert_never`."""
     match kind:
         case "email.send" | "calendar.change" | "slack.send" | "imessage.send" | "browser.send":
             return _draft_facts(kind)
@@ -151,8 +136,6 @@ def _record(kind: CardKind) -> KindFacts:
         case "skill.save":
             return KindFacts(family="atlas_own", trail_origin="skill.save")
         case "lessons.offer":
-            # Its yes may change what Atlas does on its own (an Allow rule), so a misheard word
-            # never decides it.
             return KindFacts(family="atlas_own", trail_origin="lessons.offer", click_only=True)
         case _:
             assert_never(kind)
@@ -203,8 +186,6 @@ def _draft_facts(
                 handed_on=True,
                 account_providers=("slack",),
                 permission_tool="SendSlackMessage",
-                # The words as the card shows them, and which of its files stay; where it goes,
-                # and a file to add, are changed by asking Atlas again.
                 editable=frozenset({"text", "files"}),
                 revised_fields=("text", "files"),
                 revised_in_words="a Slack message",
@@ -221,8 +202,6 @@ def _draft_facts(
                 names_account_in_body=True,
                 permission_tool="SendIMessage",
                 writes_to_people=True,
-                # The words, and which of its files stay; who it goes to, and a file to add, are
-                # changed by asking Atlas again.
                 editable=frozenset({"text", "files"}),
                 revised_fields=("text", "files"),
                 revised_in_words="a text message",
@@ -236,7 +215,6 @@ def _draft_facts(
                 messages_someone=True,
                 handed_on=True,
                 names_account_in_body=True,
-                # The words in its text fields, by label.
                 editable=frozenset({"fields"}),
                 revised_in_words="the text fields of a form on a website, by label",
             )
@@ -285,8 +263,6 @@ def _held_action_facts(
                 family="held_action",
                 trail_origin="crm",
                 permission_tool="EditCrmRecord",
-                # The new value of each field the card changes, and its note; which record and
-                # which fields are changed by asking Atlas again.
                 editable=frozenset(
                     {
                         "stage",
@@ -316,8 +292,6 @@ def _held_action_facts(
                 revised_in_words="words to add to a note in Apple Notes",
             )
         case "instantly.send":
-            # A launch is approved or dismissed as it stands: what it does is changed by asking
-            # Atlas again.
             return KindFacts(
                 family="held_action",
                 trail_origin="instantly",
@@ -336,7 +310,7 @@ def _held_action_facts(
                 kept_from_subagents=True,
             )
         case "tool.action":
-            return KindFacts(family="held_action", trail_origin="tool.action")
+            return KindFacts(family="held_action", trail_origin="tool.action", publishes=True)
         case "auto_review.action":
             return KindFacts(family="held_action", trail_origin="auto_review.action")
         case "mac_app.use":
@@ -360,8 +334,6 @@ def _payment_facts(kind: Literal["credits.spend", "finance.write", "finance.buy"
                 money_goes_out=True,
                 on_the_way=True,
                 kept_from_subagents=True,
-                # How many it covers, on a prospect list; what it spends on, and an app action,
-                # are changed by asking Atlas again.
                 editable=frozenset({"count"}),
                 revised_in_words="a credits spend: how many on the prospect list it covers",
             )

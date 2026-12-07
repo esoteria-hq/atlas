@@ -1,5 +1,5 @@
-// What needs the user reaches main for the Dock and the menu bar, and a yes or Not now from there
-// goes at once through the engine with no card on screen (ESO-101; no Undo since 2026-10-30).
+// What needs the user reaches main for the Dock and the menu bar, and a yes or Not now there goes
+// at once.
 import { act, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -88,7 +88,6 @@ it("a yes from the menu bar goes at once, as pressed", async () => {
   press({ cardId: "c-slack", contentRevision: 1, verb: "approve" });
 
   await waitFor(() =>
-    // The decision also carries the version the user reviewed (main's card reliability).
     expect(engine.decisions).toMatchObject([
       { approval_id: "c-slack", decision: "approve", by: "pressed" },
     ]),
@@ -110,4 +109,19 @@ it("an old notification cannot decide a newer card revision", async () => {
   );
   expect(engine.decisions).toEqual([]);
   expect(engine.cards.get(original.id)?.status).toBe("pending");
+});
+
+it("a yes from outside on a card only a click approves decides nothing", async () => {
+  const money = card("c-buy-link");
+  expect(money.click_only).toBe(true);
+  const { engine, published, press } = await withMenuBar([money]);
+  await waitFor(() => expect(published.at(-1)?.count).toBe(1));
+
+  press({ cardId: money.id, contentRevision: money.content_revision ?? 1, verb: "approve" });
+
+  await waitFor(() =>
+    expect(document.body).toHaveTextContent("Review the updated card in Needs you"),
+  );
+  expect(engine.decisions).toEqual([]);
+  expect(engine.cards.get(money.id)?.status).toBe("pending");
 });

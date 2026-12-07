@@ -1,11 +1,8 @@
-// The switch and the unknowns (FIX-SPEC-R6 S35): a connection's views switched off draw nothing
-// in any chat while other connections' still show; and whatever a view says that Atlas does not
-// know is answered or ignored, never thrown or drawn as an error.
+// The switch and the unknowns.
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
 import { answer, listedModes } from "../../src/renderer/app/cards/mcp-app-host";
-import { TEARDOWN_MS } from "../../src/renderer/app/views/view-keeper";
 import { $viewsOff, setViewsShown } from "../../src/renderer/store/views-off";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -35,7 +32,6 @@ async function chatWith(cards: { server: string; page?: boolean }[]) {
         tool_result: {},
       };
       engine.mcpApps.push(card);
-      // A card whose page is absent comes by the list alone, its page read as none.
       if (page) engine.publish(run.sessionId, "mcp_app.card", { card, page: PAGE });
     });
     engine.mcpAppPages.push(PAGE);
@@ -44,10 +40,9 @@ async function chatWith(cards: { server: string; page?: boolean }[]) {
   return opened;
 }
 
-afterEach(async () => {
+afterEach(() => {
   act(() => $viewsOff.set([]));
   cleanup();
-  await new Promise((done) => setTimeout(done, TEARDOWN_MS + 50));
   document.querySelectorAll("[data-view-parking]").forEach((each) => each.remove());
 });
 

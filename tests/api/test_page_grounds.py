@@ -1,6 +1,4 @@
-"""The ground of a page's suggestions, read from a seeded store: the user, their day, and the
-page's subject by kind (a meeting, a Rolodex page, a document, or a list's named people), looked
-up by its id, never read from the page's lines."""
+"""The ground of a page's suggestions, read from a seeded store."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -77,12 +75,8 @@ def test_the_user_part_holds_their_name_addresses_memory_apps_and_latest_chats(
 
     assert user.name == "Rowan"
     assert user.addresses == ("me@example.com",)
-    # Live 2026-11-18 the template's guidance, its empty fields and the block's header (with how
-    # full it is) took the memory part's lines: only what Atlas knows of the user goes.
     assert user.memory == ("Rowan is a founder and engineer, not in sales.",)
     assert user.apps == ("Google",)
-    # Atlas's own bundled skills say nothing of the user (live 2026-11-18 "about-atlas,
-    # accessibility-pass, …"): only the user's own.
     assert user.skills == ()
     assert user.recent_chats == ("Ramp and the funds",)
 
@@ -202,7 +196,6 @@ def test_a_document_s_ground_is_its_kind_and_its_meeting_s_people(
 
 
 def test_a_page_s_overview_is_its_words_not_its_shape(database: sqlite3.Connection) -> None:
-    """Live 2026-11-18 a page's overview went to the model as a Python dict."""
     sasha = {"name": "Sasha Mehta", "handles": ["sasha@example.com"], "colleague": True}
     page("people/sasha-mehta.md", "Runs the rollout.", **sasha)
     written = read("people/sasha-mehta.md")
@@ -224,7 +217,6 @@ def test_a_page_s_overview_is_its_words_not_its_shape(database: sqlite3.Connecti
     ).subject
 
     assert isinstance(subject, RolodexGround)
-    # Someone the user works with is said to be, so nothing is pitched to them.
     assert subject.page.relationship == "colleague"
     assert subject.page.overview == (
         "Sasha runs the Atlas rollout. He waits on your breakage plan (your move)."

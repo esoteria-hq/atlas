@@ -33,10 +33,7 @@ def lookup_problem(
     database: sqlite3.Connection, arguments: dict[str, Any], *, app_id: str, action: str
 ) -> str | None:
     """Targeted spending needs checkable identities; declared broad searches filter results.
-
-    Field aliases match supported API/MCP layouts. Icypeas's positional batch schema is explicit;
-    unknown positional or opaque personal inputs do not establish eligibility.
-    """
+    Unknown positional or opaque personal inputs do not establish eligibility."""
     excluded = left_out_people(database)
     if not excluded:
         return None
@@ -225,7 +222,6 @@ def campaign_problem(
     allowed: list[Prospect],
     limit: int,
 ) -> str | None:
-    """Use existing credit metadata and identity aliases, never a second vendor catalogue."""
     app = app_named(app_id)
     declared = (
         next((credit for credit in app.credits if credit.action == action), None) if app else None

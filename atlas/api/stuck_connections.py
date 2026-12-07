@@ -1,11 +1,4 @@
-"""One Stuck card per connection Atlas lost access to or stopped observing, keyed by the
-connection so losing it again makes no second card: the one notice for all the work lost access
-holds (`store.lost_access`), which the recovery loop carries on once the user connects it again,
-and for the cards waiting on it (`store.returned_cards`), whose yes goes once it is back.
-Lost access is stuck at once; a source that stays Interrupted, or reads Needs setup after Atlas had
-observed it, is stuck once it has stayed so past the collectors' own quiet retries (`GRACE`),
-counted while the engine runs: a restart counts it again. A Google source Atlas hasn't read for
-an hour (`quiet_sources`) is stuck at once: the hour was its grace."""
+"""One Stuck card per connection Atlas lost access to or stopped observing."""
 
 import asyncio
 import logging
@@ -49,7 +42,6 @@ def sync(agent: Agent, database: sqlite3.Connection, now: float) -> None:
         try:
             _sync_one(agent, database, account, health, now)
         except Exception:
-            # One connection Atlas can't check never keeps the others from their cards.
             logger.exception("Checking connection %s failed; the next pass retries", account.id)
     for key in watched_stuck_cards.keys(database, _KEY):
         if key.removeprefix(_KEY) not in accounts:
@@ -70,7 +62,6 @@ def _sync_one(
         watched_stuck_cards.settle(database, key, now)
         return
     title, text, at_once = wrong
-    # A source unread for an hour has outlasted its quiet retries already.
     at_once = at_once or bool(unread)
     if not at_once and now - watched_stuck_cards.since(database, key, now) < GRACE:
         return
@@ -120,8 +111,8 @@ def ensure_card(
     now: float,
 ) -> bool:
     """The connection's one open card, made the first time (its task never runs a model) and
-    reworded after, its fix Connect (opening `connector`) or Try again; True when the rep's Try
-    again found it still wrong. A card the rep stopped stays stopped until the connection is well
+    reworded after, its fix Connect (opening `connector`) or Try again; True when the user's Try
+    again found it still wrong. A card the user stopped stays stopped until the connection is well
     again."""
     task_id = watched_stuck_cards.open_task(database, key)
     if task_id is not None and watched_stuck_cards.stopped(database, task_id):
@@ -155,9 +146,6 @@ def ensure_card(
 def _what_is_wrong(
     account: connections.Connection, health: list[SourceHealth], unread: list[str]
 ) -> tuple[str, str, bool] | None:
-    """The card's heading and words, and whether it is stuck at once; None while all is well.
-    With a product unread for an hour, the heading names the first, as the need line does
-    (`stuck_needs.watching`), and the words lead with what is unread."""
     if account.state == "needs_reconnect":
         return (*_lost(account), True)
     failing = [
@@ -169,7 +157,6 @@ def _what_is_wrong(
     if not failing:
         return None
     if unread:
-        # An unread product's reason names it and the hour already.
         words = " ".join(
             each.reason if each.product in unread else f"{each.product}: {each.reason}"
             for each in sorted(failing, key=lambda each: each.product not in unread)
@@ -190,7 +177,6 @@ def _what_is_wrong(
 
 def _lost(account: connections.Connection) -> tuple[str, str]:
     name = account.app_name
-    # A custom connection is its own app: "for Company CRM" would say its name twice.
     whose = "" if account.custom else f" for {account.described}"
     return (
         f"{name} stopped letting Atlas in",
@@ -200,8 +186,6 @@ def _lost(account: connections.Connection) -> tuple[str, str]:
 
 
 def _check_again(database: sqlite3.Connection, connection_id: str, now: float) -> None:
-    """Try again: every source check of the connection that failed, and every reader of it
-    unread for an hour, runs on the next pass."""
     quiet_sources.read_now(database, connection_id, now)
     with transaction(database):
         database.execute(

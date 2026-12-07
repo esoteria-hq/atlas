@@ -1,42 +1,51 @@
-// People in the Rolodex's words (old Atlas apps/desktop/src/renderer/lib/rolodex.ts and
-// lib/person-words.ts; old Atlas ADR-1834, ADR-1997): days as a page says them, how long quiet is
-// going cold, when something is due, money, and a name, first name, initials and company as a
-// face says them; shared by the Rolodex, its pages and the pages that name people.
+// People in the Rolodex's words: days, going cold, due dates, money and names.
 import { preciseMoney } from "../../../shared/money";
+import { dayKeyIn, inSentence } from "../../lib/time";
 import type { Person } from "../../api/people";
 
 const DAY_MS = 86_400_000;
-/** Quiet this many days or more is going cold. */
 export const QUIET_DAYS = 12;
 
-export function daysSince(iso: string | null | undefined, now: number): number | null {
-  const t = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isFinite(t) ? Math.max(0, Math.floor((now - t) / DAY_MS)) : null;
+/** Days on the user's calendar from `day` (YYYY-MM-DD) to their day at `now`, as the engine counts
+ * them: in `zone`, the user's time zone, when given, else on this computer's clock; null for no
+ * day. */
+export function daysSince(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): number | null {
+  const then = Date.parse(`${(day ?? "").slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(then)) return null;
+  const today = Date.parse(`${dayKeyIn(now, zone)}T00:00:00Z`);
+  return Math.max(0, (today - then) / DAY_MS);
 }
 
-/** "Today", "Yesterday", "Sep 3", "Sep 3 2025". */
-export function dayLabel(iso: string | null | undefined, now: number): string {
-  if (!iso) return "";
-  const day = new Date(iso);
-  if (Number.isNaN(day.getTime())) return "";
-  const today = new Date(now);
-  const same = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
-  if (same(day, today)) return "Today";
-  if (same(day, new Date(now - DAY_MS))) return "Yesterday";
-  const md = day.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return day.getFullYear() === today.getFullYear() ? md : `${md} ${day.getFullYear()}`;
+export function dayLabel(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): string {
+  const key = (day ?? "").slice(0, 10);
+  const at = Date.parse(`${key}T12:00:00Z`);
+  if (Number.isNaN(at)) return "";
+  const today = dayKeyIn(now, zone);
+  if (key === today) return "Today";
+  if (daysSince(key, now, zone) === 1) return "Yesterday";
+  const md = new Date(at).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  return key.slice(0, 4) === today.slice(0, 4) ? md : `${md} ${key.slice(0, 4)}`;
+}
+export function dayWord(
+  day: string | null | undefined,
+  now: number,
+  zone: string | null | undefined,
+): string {
+  return inSentence(dayLabel(day, now, zone));
 }
 
-/** A day inside a sentence: "today", "yesterday", "Sep 3". */
-export function dayWord(iso: string | null | undefined, now: number): string {
-  const label = dayLabel(iso, now);
-  return label === "Today" || label === "Yesterday" ? label.toLowerCase() : label;
-}
-
-/** A step's day in words: "due today", "due tomorrow", "overdue since Sep 20", "due Sep 30". */
 export function dueWords(day: string | null | undefined, now: number): string | null {
   const due = day ? Date.parse(`${day}T12:00:00`) : Number.NaN;
   if (!Number.isFinite(due)) return null;
@@ -49,12 +58,10 @@ export function dueWords(day: string | null | undefined, now: number): string | 
   return days < 0 ? `overdue since ${md}` : `due ${md}`;
 }
 
-/** A deal's amount, never rounded (shared/money.ts): "$48,000", "$1,172.50", "€1,200". A deal
- * comes in dollars, not cents; its currency defaults to dollars. */
+/** A deal's amount, never rounded; `amount` is in whole currency units (dollars, not cents). */
 export function fmtAmount(amount: number, currency: string | null | undefined): string {
   const code = (currency ?? "USD").trim().toUpperCase() || "USD";
-  // A code from the data that Intl can't read ("US$", "dollars") prints after the figure, with
-  // its cents, rather than breaking the page.
+  // Intl throws on a currency code it can't read ("US$"), so such a code prints after the figure.
   const cents = Math.round(amount * 100);
   if (/^[A-Z]{3}$/.test(code)) {
     try {
@@ -72,7 +79,6 @@ export function fmtAmount(amount: number, currency: string | null | undefined): 
   return `${sign}${figure} ${code}`;
 }
 
-/** Words that stay lower case in a name typed all in lower case ("maria de la cruz"). */
 const PARTICLES = new Set([
   "da",
   "das",
@@ -90,13 +96,10 @@ const PARTICLES = new Set([
   "von",
   "y",
 ]);
-/** What can follow a comma in a name without it being "Last, First". */
 const NAME_TAIL = /^(jr|sr|ii|iii|iv|phd|md|dds|esq|cpa|mba|pmp|cfa|inc|llc|ltd|co|corp|gmbh)\.?$/i;
 const capWord = (w: string) =>
   w.replace(/(^|[-'’])(\p{Ll})/gu, (_m, at: string, c: string) => at + c.toUpperCase());
 
-/** A name as the page says it: "Last, First" put back in order, and one typed all in lower case
- * (or several words all in capitals) title-cased; a name in mixed case is the person's own. */
 function displayName(raw: string): string {
   let name = raw.trim().replace(/\s+/g, " ");
   const lastFirst = /^([^,]+),\s*([^,]+)$/.exec(name);
@@ -118,7 +121,6 @@ function displayName(raw: string): string {
 export const nameOf = (person: { name: string | null; email: string }) =>
   person.name?.trim() ? displayName(person.name) : person.email;
 
-/** Someone's first name; a first word that is an initial ("M.") keeps the whole name. */
 function firstName(person: { name: string | null; email: string }): string {
   const name = person.name?.trim() ? displayName(person.name) : "";
   if (!name) return person.email.split("@")[0] ?? person.email;
@@ -126,11 +128,9 @@ function firstName(person: { name: string | null; email: string }): string {
   return /^\p{L}\.$/u.test(word) ? name : word;
 }
 
-/** A first name from a name alone: "Dana Kim" is "Dana"; an address stays as it is written. */
 export const firstNameOf = (name: string) =>
   name.includes("@") ? name : firstName({ name, email: name });
 
-/** Two letters for a face: the name's initials. */
 export function initials(name: string): string {
   return name
     .replace(/\(.*?\)/g, "")
@@ -143,7 +143,6 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
-/** Mail providers name no company. */
 const FREEMAIL = new Set([
   "gmail",
   "googlemail",
@@ -167,8 +166,6 @@ const FREEMAIL = new Set([
   "mail",
 ]);
 
-/** Someone's company as a face says it: the company on record, else their mail's domain; nothing
- * for a mail provider's domain. */
 export function companyLine(
   person: Pick<Person, "email" | "company" | "companyDomain">,
 ): string | null {
@@ -182,7 +179,6 @@ export function companyLine(
   return FREEMAIL.has(domain.split(".")[0] ?? "") ? null : domain;
 }
 
-/** "A", "A and B", "A, B and C". */
 export function andList(words: readonly string[]): string {
   if (words.length <= 1) return words[0] ?? "";
   return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;

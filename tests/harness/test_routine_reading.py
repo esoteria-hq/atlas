@@ -25,7 +25,6 @@ NOW = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 
 
 async def read(fake_openai: FakeOpenAI, sentence: str) -> dict[str, Any]:
-    """What the reader is given for the sentence, as the model sees it."""
     fake_openai.reply(
         routine_reading_reply(name="Quiet deals"),
         when=lambda body: prompt_sent(body).startswith(INSTRUCTIONS),
@@ -73,9 +72,6 @@ async def test_the_reader_is_given_the_tools_a_routine_can_use(fake_openai: Fake
     assert "tools" not in json.loads(routine_reading_reply())
 
 
-# 2026-11-03 verification: saved instructions read "Deliver the result to the user… Home's Results…
-# delete this routine (action "delete")", and Routines shows them to the user. The
-# instruction names the user by name and the app's pages by their names now.
 async def test_the_reader_knows_the_users_name_to_write_the_instruction_in(
     fake_openai: FakeOpenAI,
 ) -> None:
@@ -84,7 +80,6 @@ async def test_the_reader_knows_the_users_name_to_write_the_instruction_in(
     assert (await read(fake_openai, "Every Monday, list quiet deals"))["name"] == "Dana Whitfield"
 
 
-# ESO-673: news about companies with connectable apps was read as needing all their apps.
 def test_the_reader_needs_an_app_only_for_the_users_own_data_there() -> None:
     needs = INSTRUCTIONS.split("- needs:", 1)[1].split("\n- ", 1)[0]
     assert "an app the sentence names" not in needs

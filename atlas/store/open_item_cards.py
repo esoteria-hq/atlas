@@ -1,30 +1,23 @@
 """An Open item's live cards as the work that reads the item sees them (its id, heading, what it
-asks the user and where it stands), so later news can join a card that already asks it and a card
-whose ask no longer applies can be withdrawn
-(.scratch/proactive-rounds/issues/04-news-joins-a-card-stale-cards-withdrawn.md); and an item that
-closes takes its cards with it, shown or still to come, or, merged into another, hands them on
-(`leave_with`)."""
+asks the user and where it stands)."""
 
 import sqlite3
 
 from atlas.store import approvals, card_liveness, execution_cards, open_items_file
 from atlas.store.lifecycles import TASKS
 
-# How much of a card's words say what it asks, when it gives no move of its own.
 _ASKS_CHARS = 300
 
 
 def live(database: sqlite3.Connection, item_id: str, *, now: float) -> list[dict[str, object]]:
-    """The item's cards in front of the user at `now` (`execution_cards.live_cards`), newest
-    first."""
+    """The item's cards in front of the user at `now`, newest first."""
     return [
         _view(database, card) for card in execution_cards.live_cards(database, item_id, now=now)
     ]
 
 
 def line(database: sqlite3.Connection, item_id: str, *, now: float) -> str:
-    """The item's live cards at `now` in one line of a run's first message; "" when it has
-    none."""
+    """The item's live cards in one line of a run's first message; "" when it has none."""
     cards = live(database, item_id, now=now)
     if not cards:
         return ""
@@ -65,20 +58,11 @@ def _view(database: sqlite3.Connection, card: execution_cards.Card) -> dict[str,
 
 
 def leave_with(database: sqlite3.Connection, item_id: str, closer: str, now: float) -> list[str]:
-    """The closed item's cards the user hasn't answered or dismissed, shown, set aside or still to
-    come (`card_liveness`, group `outstanding`: one set aside would come back,
-    and one still to come would be delivered, about a closed item), each withdrawn as Atlas's own
-    Dismiss (`execution_attention.withdraw`: its work stopped, its notices settled, the reason
-    kept, Bring back kept), saying the item closed and why; never the card of the work closing it
-    (`closer`, a task id or ""), which ends as it will, nor one already taken out of view with its
-    work. An item closed as done keeps a card that only reports
-    what happened
-    (a result or Finding, which ends at its own moment or the end of its day); a card still
-    waiting on the user (a question, a draft or change to approve, a stuck card) goes
+    """Withdraw the closed item's outstanding cards except the closer's (`closer`, a task id or
+    ""); a done item keeps its cards that only report
     (docs/adr/2026-11-07-a-done-items-result-card-stays.md). Returns the stopped tasks, whose
-    helpers, reviews and holds the caller lets go (.scratch/card-lifecycle/spec.md, "Code
-    withdraws when the item closes"). An item closed as merged into an open item hands those cards,
-    and the closing work's own, to that item instead, stopping nothing
+    helpers, reviews and holds the caller lets go. An item merged into an open item hands its cards
+    on instead, stopping nothing
     (docs/adr/2026-11-14-an-open-item-owns-its-works-card-from-the-first-write.md)."""
     from atlas.store import execution_attention
 
@@ -106,16 +90,11 @@ def leave_with(database: sqlite3.Connection, item_id: str, closer: str, now: flo
     ).fetchall():
         if row[0] == "fulfilled" and _only_reports(database, card):
             continue
-        try:
-            stopped += execution_attention.withdraw(database, card, now, reason)
-        except ValueError:
-            # A card no longer kept has nothing left to take off Home.
-            continue
+        stopped += execution_attention.withdraw(database, card, now, reason) or []
     return stopped
 
 
 def _open(database: sqlite3.Connection, item_id: str, besides: str) -> bool:
-    """Whether `item_id` is an open item other than `besides`."""
     found = database.execute(
         "SELECT 1 FROM open_items WHERE id=? AND id!=? AND status='open'", (item_id, besides)
     )
@@ -123,8 +102,6 @@ def _open(database: sqlite3.Connection, item_id: str, besides: str) -> bool:
 
 
 def _only_reports(database: sqlite3.Connection, card: str) -> bool:
-    """Whether the card only reports what happened: none of its work waits on the user's answer,
-    yes or fix, and no draft or change it prepared waits for their yes."""
     from atlas.store import card_expiry
 
     expiry = card_expiry.of(database, card)

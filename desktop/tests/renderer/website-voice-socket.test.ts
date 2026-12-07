@@ -1,12 +1,9 @@
-// The website's voice socket (web/voice.ts): a Dictate take sends the mic's audio through the real
-// worklet, gives back the server's final words, fails on the server's error whatever its code,
-// passes over what isn't a transcript, and lets the mic and socket go when it can't start.
+// The website's voice socket (web/voice.ts).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { webVoice } from "../../web/voice";
 
-/** The voice socket the page opens: it opens on the next microtask, and the test plays the server. */
 class ServerSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -27,7 +24,6 @@ class ServerSocket {
     });
   }
 
-  /** Every frame the page sent: its JSON events and the mic's audio. */
   readonly sent: (string | ArrayBuffer)[] = [];
 
   send(frame: string | ArrayBuffer): void {
@@ -45,8 +41,6 @@ class ServerSocket {
   }
 }
 
-/** The browser's audio graph, which a test can't run: the mic's samples come only when a test
- * plays them through the worklet (`hears`). `failing` makes loading the worklet throw. */
 class SilentAudioContext {
   static failing = false;
   readonly audioWorklet = {
@@ -70,8 +64,6 @@ interface Processor {
   process(inputs: Float32Array[][]): boolean;
 }
 
-/** The real worklet (src/renderer/public/pcm-capture.js) run in a stand-in AudioWorkletScope, so
- * the page has to speak its protocol to get any audio. */
 const processors: Processor[] = [];
 function realWorklet(): new () => Processor {
   let registered: (new () => Processor) | undefined;
@@ -79,7 +71,6 @@ function realWorklet(): new () => Processor {
     readonly port: Port = { onmessage: null, postMessage: () => undefined };
   }
   const source = readFileSync(join(__dirname, "../../src/renderer/public/pcm-capture.js"), "utf8");
-  // The worklet's own source, as a browser loads it.
   new Function("AudioWorkletProcessor", "registerProcessor", source)(
     AudioWorkletProcessor,
     (_name: string, processor: new () => Processor) => {
@@ -91,7 +82,6 @@ function realWorklet(): new () => Processor {
 }
 const PcmCapture = realWorklet();
 
-/** The page's end of the worklet: what it posts reaches the processor, and back. */
 class RealWorkletNode {
   readonly port: Port;
   constructor() {
@@ -106,14 +96,12 @@ class RealWorkletNode {
   }
 }
 
-/** The mic hears `samples` once: one block through the worklet. */
 function hears(samples: Float32Array): void {
   const processor = processors.at(-1);
   if (!processor) throw new Error("no worklet made");
   processor.process([[samples]]);
 }
 
-/** The browser's microphone: its tracks, stopped once the take lets it go. */
 let tracks: { stopped: boolean; stop(): void }[] = [];
 function microphone() {
   const track = {

@@ -41,9 +41,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   const [form, setForm] = useState<KeyFormOn | null>(null);
   const [using, setUsing] = useState<PlanName | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // The set-up a stage belongs to: Back or a new set-up leaves the last one's late answers unshown.
-  const run = useRef(0);
-  // Add a key's or Set it up's press, until the form it opens is drawn.
+  const currentSetUp = useRef(0);
   const opening = useRef(false);
   const open = (on: KeyFormOn) => {
     opening.current = form !== on;
@@ -64,11 +62,10 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
     setUsing(null);
   };
 
-  /** Installs the program if it's missing, then its own sign-in in the browser. */
   const setUp = async (name: PlanName, from: PlanProgram) => {
-    const mine = ++run.current;
+    const mine = ++currentSetUp.current;
     const show = (stage: Stage) => {
-      if (run.current === mine) setSetting({ name, stage });
+      if (currentSetUp.current === mine) setSetting({ name, stage });
     };
     const bridge = selfHosting();
     if (from === "missing") {
@@ -86,7 +83,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
 
   const back = () => {
     if (setting) void attempt(selfHosting().cancelPlanSignIn(setting.name));
-    run.current += 1;
+    currentSetUp.current += 1;
     setSetting(null);
     setProblem(null);
     void queries.invalidateQueries({ queryKey: ["self-hosting", "plan"] });
@@ -172,10 +169,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
       )}
       {form && (
         <div
-          // Drawn afresh for each row's button, so the form starts on that row's provider.
           key={form}
-          // The form opens below the plans: it comes into view, Save included, with the cursor in
-          // its first field, so the press shows its result where the user is looking.
           ref={(box) => {
             if (!box || !opening.current) return;
             opening.current = false;
@@ -192,14 +186,10 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   );
 }
 
-/** Which row opened the key form: An AI key, or My own model on the user's own model server. */
 type KeyFormOn = "key" | Extract<ModelProviderName, "model-server">;
 
-/** The providers an AI key may be for, as the engine names them: "A, B or C". */
 const PROVIDERS = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
-/** What An AI key's row says: the providers, who pays, and the ones whose models offered are
- * free within their free tier. The user's own model server has a row of its own. */
 function keyWords(model: ModelKeyView): string {
   const keyed = model.providers.filter((each) => !isModelServer(each));
   const names = PROVIDERS.format(keyed.map((each) => each.shown));

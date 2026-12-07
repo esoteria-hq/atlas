@@ -71,6 +71,7 @@ static JsonObject Handle(string line)
                 return reply;
             case "clock": return new JsonObject { ["ok"] = true, ["now_ns"] = Clock.NowNs() };
             case "secure-input": return new JsonObject { ["ok"] = true, ["enabled"] = Front.FocusIsPassword() };
+            case "screen-reader": return new JsonObject { ["ok"] = true, ["on"] = ScreenReader.On() };
             case "permissions":
                 var asked = request["request"];
                 if (asked is not null && (asked is not JsonValue ask || !ask.TryGetValue<string>(out var grant)

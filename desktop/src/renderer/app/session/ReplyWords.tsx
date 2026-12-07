@@ -1,7 +1,4 @@
-// An answer's words with its file cards where its MEDIA: lines name files. While it streams, the
-// words still being written are repaired so their markdown reads as it will once done. A link to a
-// place in the app (`place-links.ts`) opens it in the main window, at the row it names; one to a
-// Rolodex page by its path (`people/lena-fischer.md`, as the pages link each other) opens that page.
+// An answer's words with its file cards where its MEDIA: lines name files.
 import { use } from "react";
 import { type Follow, Markdown } from "../../components/markdown";
 import { repairStreaming } from "../../components/markdown-repair";
@@ -13,9 +10,7 @@ import { placeOfAnswerLink } from "./place-links";
 import { placeOfLink } from "../person";
 import { sectionOfPage } from "../rolodex";
 
-/** Where a link in an answer leads, one function per window's navigator: made here, not in
- * ReplyWords, where React's compiler would make it anew with the words, so every Markdown drew
- * again as an answer finished (tests/renders: a reply streaming in). */
+/** Made here, one per navigator: in ReplyWords, React's compiler would remake it with each word. */
 const openers = new WeakMap<Navigator, Follow>();
 const NOWHERE: Follow = () => null;
 
@@ -41,7 +36,6 @@ function openerOf(navigator: Navigator | null): Follow {
 }
 
 export function ReplyWords({ text, streaming }: { text: string; streaming: boolean }) {
-  // Null outside the main window, where a place link stays words.
   const follow = openerOf(use(NavigatorContext));
   const segments = splitMedia(text, streaming);
   return segments.map((segment, index) => {

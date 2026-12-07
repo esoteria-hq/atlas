@@ -1,7 +1,4 @@
-// A spoken word acts on the card as it read when the key went down (FIX-SPEC-PILL-2 P-R205). The
-// capsule fixes which card at key-down; this pins what it said: a card reworded while the key was
-// down is not decided by the word said to it. It waits as it now reads, with the error tone and
-// the window's own line for it (F1). "Not now" is exempt: it sets aside whatever the card reads.
+// A spoken word acts on the card as it read when the key went down.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposeAppActResult } from "../../src/contract/generated";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -33,7 +30,6 @@ async function drafted(): Promise<Harness> {
   return compose;
 }
 
-/** A press over the card whose words arrive after `meanwhile` happened with the key down. */
 async function sayOver(
   compose: Harness,
   words: string,
@@ -58,7 +54,7 @@ const reword = (compose: Harness) => () =>
 const card = (compose: Harness) =>
   (compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined)?.card;
 
-describe("a word acts on the card as it read at key-down (P-R205)", () => {
+describe("a word acts on the card as it read at key-down", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

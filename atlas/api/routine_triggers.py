@@ -51,7 +51,6 @@ def from_written(written: JsonObject) -> RoutineTrigger | None:
         try:
             return TRIGGER.validate_python({**cast(dict[str, Any], github), "kind": "github"})
         except ValidationError as error:
-            # What to change, in the trigger's own words, without the validator's dump.
             said = [each["msg"].removeprefix("Value error, ") for each in error.errors()]
             raise ValueError("The github trigger: " + " ".join(said)) from None
     if isinstance(at, (int, float)):

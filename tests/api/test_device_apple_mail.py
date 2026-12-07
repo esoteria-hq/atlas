@@ -1,7 +1,4 @@
-"""Mail.app on the user's Mac: mac_mail_search
-and mac_mail_read read every account set up there without marking anything read, times on the
-user's clock and the mail marked as other people's words; mac_mail_draft saves a draft in Drafts
-and says whether it showed there, never sending."""
+"""Mail.app on the user's Mac."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -105,11 +102,9 @@ def test_a_draft_the_mac_used_last_took_without_answering_isnt_asked_again_of_an
 ) -> None:
     arguments = {"to": ["sam@acme.com"], "subject": "Acme renewal", "body": "Thursday works."}
     with mac_on_the_line(client, "apple_mail", device_id="work-mac", name="Work MacBook") as other:
-        # The Mac on the line last is the one the user used last, so it is asked first.
         with mac_on_the_line(client, "apple_mail") as mac:
             start_run(fake_openai, rpc, "DraftMacMail", arguments)
             assert mac.next_ask()["method"] == "mail.draft"
-        # It went away without answering: it may have saved the draft.
         assert other.asks_nothing_for(1.0), other.strays
         rpc.events_until_complete()
 

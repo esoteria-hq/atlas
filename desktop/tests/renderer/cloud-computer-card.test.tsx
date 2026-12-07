@@ -1,6 +1,5 @@
-// The cloud computer's card in a chat is its hand-over card alone: Atlas asking the
-// user for a step there, which settles to one line with Open computer. Atlas's own browsing draws
-// no card; the chat's Cloud computer entry opens the Screen (chat-cloud-computer-entry.test.tsx).
+// The cloud computer's card in a chat is its hand-over card alone; Atlas's own browsing draws no
+// card.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ComputerState } from "../../src/contract/generated";
@@ -10,15 +9,12 @@ import { drawn } from "./fake-screen-view";
 import { openMainWindow } from "./open-main-window";
 import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
-/** The compact status card replies used to carry under Atlas's own browsing. */
 const compactCards = () => within(sessionLog()).queryAllByRole("group", { name: "Cloud computer" });
-/** The card Atlas's ask for a sign-in on the cloud computer is. */
 const signInCard = () =>
   within(sessionLog()).getByRole("region", { name: "Atlas needs you to sign in" });
 const screenPane = () => screen.queryByRole("complementary", { name: "Screen" });
 const openScreen = () => screen.getByRole("complementary", { name: "Screen" });
 
-/** A session whose run asks Atlas to `prompt`; the test drives the run. */
 async function asking(prompt: string) {
   const engine = new FakeEngine();
   const page = await openSessionPage(engine);
@@ -26,8 +22,6 @@ async function asking(prompt: string) {
   return { ...page, engine, run: await engine.nextRun() };
 }
 
-/** The engine's `computer.update`; on a page Atlas is using, it says Atlas holds the computer,
- * which the cloud computer answers Atlas a page only while it does. */
 const update = (engine: FakeEngine, run: FakeRun, state: ComputerState, text: string) =>
   engineDoes(() =>
     engine.publish(run.sessionId, "computer.update", {
@@ -35,12 +29,12 @@ const update = (engine: FakeEngine, run: FakeRun, state: ComputerState, text: st
       text,
       page_title: state === "ready" ? "Acme partner portal" : null,
       page_url: state === "ready" ? "https://portal.acme-example.com/sign-in" : null,
-      ...(state === "ready" ? { held_by: "atlas" as const } : {}),
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     }),
   );
 
-/** Atlas, in a session asking `prompt`, has the cloud computer up and asks the user for a step
- * on it (`browser_ask_user`) for `purpose`, saying `reason`. */
 async function askedFor(prompt: string, reason: string, purpose?: string) {
   const asked = await asking(prompt);
   const { engine, run } = asked;
@@ -48,18 +42,15 @@ async function askedFor(prompt: string, reason: string, purpose?: string) {
   await update(engine, run, "ready", "Using the cloud computer");
   await engineDoes(() => run.toolComplete("nav", "OpenUrl", true, "Opened the page"));
   await engineDoes(() =>
-    run.toolStart("ask", "browser_ask_user", purpose ? { reason, purpose } : { reason }),
+    run.toolStart("ask", "RequestTakeOver", purpose ? { reason, purpose } : { reason }),
   );
-  await engineDoes(() => run.toolComplete("ask", "browser_ask_user", true, "Asked you"));
+  await engineDoes(() => run.toolComplete("ask", "RequestTakeOver", true, "Asked you"));
   await engineDoes(() => run.complete());
   return asked;
 }
 
-/** The hand-over card's cap (`max-width:min(80%,560px,100% - 82px)`), which holds its 16:10
- * preview to 560 × 350 at most. */
 const HAND_OVER_CARD_WIDTH = "max-w-[min(80%,560px,100%_-_82px)]";
 
-/** The card's keys in order, its preview and Details left out. */
 const keysOf = (card: HTMLElement) =>
   within(card)
     .getAllByRole("button", { name: /^(Skip|I'm done|Take over)$/ })
@@ -114,7 +105,6 @@ describe("the cloud computer's ask", () => {
 
   it("mirrors the Screen while it draws, and draws the computer itself while the Screen is put away", async () => {
     const { user } = await askedFor("Open Sales Navigator", "Sign in to LinkedIn");
-    // Atlas browsing opened the Screen by itself: the preview shares its stream.
     await waitFor(() => expect(drawn).toHaveLength(1));
     await user.click(within(openScreen()).getByRole("button", { name: "Close" }));
 
@@ -288,8 +278,6 @@ describe("the cloud computer card", () => {
     },
   );
 
-  // Handed back somewhere else (another computer), the cloud computer is Atlas's again: the
-  // engine's update for a page Atlas is using says Atlas holds it.
   it("stops saying You're in control once Atlas uses the browser again", async () => {
     const { user, engine, run } = await asking("Open the partner portal");
     await update(engine, run, "ready", "Using the cloud computer");
@@ -351,7 +339,6 @@ describe("the cloud computer card", () => {
     await engineDoes(() => run.toolComplete("nav", "OpenUrl", true, "Opened the portal"));
     await engineDoes(() => run.toolStart("click", "ClickElement", { ref: 3 }));
     expect(compactCards()).toEqual([]);
-    // Atlas started browsing: the Screen opened by itself into the empty pane.
     await waitFor(() => expect(drawn).toHaveLength(1));
     const entry = screen.getByRole("button", { name: "Cloud computer" });
     await user.click(entry);

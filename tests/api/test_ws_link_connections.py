@@ -1,9 +1,6 @@
-"""Connecting Link: the rep signs in to their own Link wallet at login.link.com with Esoteria's
+"""Connecting Link: the user signs in to their own Link wallet at login.link.com with Esoteria's
 confidential Link client (OAuth 2.0 with PKCE, Esoteria's Stripe publishable key on the page and
-as the token endpoint's bearer), allowing purchases and who they are. Its connector says Link pays
-only for customers in the US and Canada. Atlas reads the rep's limits and saved cards there and
-changes nothing through ProposeFinanceChange. Without Esoteria's client in the key file Link isn't
-offered; it is off until the profile switches it on."""
+as the token endpoint's bearer), allowing purchases and who they are."""
 
 from urllib.parse import urlsplit
 

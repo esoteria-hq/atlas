@@ -36,7 +36,6 @@ internal sealed record AppAction(
     /// What one left click tries on an element, in order: a button, a check box, a list item or tab.
     public static readonly AppAction[] Presses = [Invoke, Toggle, Select];
 
-    /// The properties `ListedFor` reads, for a cache request.
     public static IEnumerable<AutomationProperty> CachedProperties =>
         All.Select(action => action.Available).Distinct().Append(ExpandCollapsePattern.ExpandCollapseStateProperty);
 

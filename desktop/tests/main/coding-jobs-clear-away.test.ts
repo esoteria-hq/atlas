@@ -1,8 +1,4 @@
-// A coding job's folder on this Mac cleared away: all of it when the job is deleted
-// (`coding.remove`), and a Project folder job's side copy alone once its Work branch is done, when
-// Atlas starts (`clearAway`), so side copies don't pile up and the user can delete the branch. The
-// branch itself always stays in the project
-// (.scratch/self-hosted-coding/issues/05-the-side-copy-is-cleared-away.md).
+// A coding job's folder on this Mac cleared away.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -23,7 +19,6 @@ import {
 
 afterEach(stopRunners);
 
-/** A finished job in a side copy of the user's billing project, its origin as `project` says. */
 async function finished(mode: string, project: "github" | "other" | "none") {
   const made = testComputer(mode, { project });
   await made.runner.handlers["coding.start"](IN_PROJECT);
@@ -34,12 +29,10 @@ async function finished(mode: string, project: "github" | "other" | "none") {
     project: join(made.home, PROJECT),
     folder,
     side: join(folder, "repo"),
-    /** Atlas starts again and clears away what is done. */
     restarted: () => made.reopen().clearAway(),
   };
 }
 
-/** The project's worktrees, its own checkout first. */
 function worktrees(project: string): string[] {
   return git(project, "worktree", "list", "--porcelain")
     .split("\n")
@@ -117,7 +110,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       expect(existsSync(side)).toBe(false);
 
       const read = await again.handlers["coding.transcript"]({ job_id: JOB });
-      await again.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+      await again.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix mobile too",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       expect(read.job_id).toBe(JOB);
@@ -204,7 +201,11 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       await again.clearAway();
       expect(existsSync(side)).toBe(false);
 
-      await again.handlers["coding.reply"]({ job_id: JOB, prompt: "Fix mobile too" });
+      await again.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: "Fix mobile too",
+        mode: "queue",
+      });
       await until(() => ended.length === 2);
 
       expect(ended[1]).toMatchObject({ state: "done", branch: "feature/renamed" });

@@ -1,8 +1,4 @@
-"""An owned provider sequence's lifecycle fences: a personalized launch is owned and reused, a pause
-and resume keep one campaign and a task's Stop pauses it, a recipient left out after launch pauses
-the owned queue, a failed Stop's pause is tried again until the provider confirms it, a check pauses
-again a stopped campaign the provider still sends, and deleting the task that owns a campaign stops
-it."""
+"""An owned provider sequence's lifecycle fences."""
 
 from contextlib import closing
 
@@ -32,7 +28,6 @@ def test_personalized_provider_launch_is_owned_and_reused(
     added = next(r for r in fake_instantly.requests if r.path.endswith("/leads/add"))
     assert added.body["leads"][0]["custom_variables"]["atlasSubject_0"] == "A question for Acme"
     assert added.body["leads"][0]["custom_variables"]["atlasBody_0"].startswith("Hi Priya,")
-    # A Stacked campaign's body is its drafts alone: no footer.
     made = next(r for r in fake_instantly.requests if (r.method, r.path) == ("POST", CAMPAIGNS))
     assert made.body["sequences"][0]["steps"][0]["variants"][0]["body"] == "{{atlasBody_0}}"
     again = requested(

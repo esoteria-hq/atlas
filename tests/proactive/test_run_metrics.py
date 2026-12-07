@@ -1,6 +1,4 @@
-"""Run counts for the server's alarms: after each look, the worker sends the CloudWatch agent how
-many runs ended since its last look, how many were failing, what they cost, and how many of the
-profile's newest runs in a row are failing."""
+"""Run counts for the server's alarms, sent to the CloudWatch agent after each look."""
 
 import asyncio
 from contextlib import closing
@@ -37,7 +35,6 @@ def _ran(at: datetime, ending: runs.Ending, cost: float = 0.01) -> str:
         )
         token = runs.current.set(run)
         try:
-            # Spend comes from the model calls: this run's one call cost `cost`.
             begun = traces.begin(
                 None, {"model": "gpt-6-luna"}, model="gpt-6-luna", now=at.timestamp()
             )
@@ -132,7 +129,6 @@ def test_a_run_that_answered_after_a_tool_error_is_not_failing() -> None:
 
     assert sent[1] == "atlas.runs_failing:3|c|#profile:dana"
     assert sent[3] == "atlas.failing_in_a_row:3|g|#profile:dana"
-    # A newer run that recovered from a tool error ends the streak.
     newest = _ran(START + timedelta(minutes=1, seconds=10), "answered")
     with closing(connect()) as database:
         run_marks.mark(database, newest, "tool_failure", 1, now=START.timestamp())
@@ -141,7 +137,6 @@ def test_a_run_that_answered_after_a_tool_error_is_not_failing() -> None:
     _look(clock, publish)
     assert sent[1] == "atlas.runs_failing:0|c|#profile:dana"
     assert sent[3] == "atlas.failing_in_a_row:0|g|#profile:dana"
-    # The developer's list of failing runs still shows both.
     with closing(connect()) as database:
         listed = {run.id for run in run_marks.failing(database)}
     assert {recovered, newest} <= listed
@@ -159,7 +154,6 @@ def test_each_look_says_how_long_the_oldest_copy_has_waited_and_how_many_were_re
 
     _look(MovableClock(START + timedelta(hours=2)), publish)
 
-    # The second run's copy was queued as it ended, 15 seconds in; the refused one is aside.
     assert sent[4:6] == [
         "atlas.langfuse_oldest_waiting_seconds:7185|g|#profile:dana",
         "atlas.langfuse_refused:1|g|#profile:dana",
@@ -220,7 +214,6 @@ def test_each_look_says_how_many_sources_atlas_hasnt_read_for_an_hour() -> None:
             now=START.timestamp(),
         )
         unread_sources.began(database, account.id, "mail", "Gmail", now=_at(3600))
-        # Two of the account's calendars unread are one product unread.
         for calendar in ("calendar:primary", "calendar:team"):
             unread_sources.began(database, account.id, calendar, "Calendar", now=_at(3600))
 

@@ -1,8 +1,6 @@
 """Rolodex notes: what a run that may not change Rolodex pages heard about a person, company or
-group (a Wake-up, a round, a routine's run, an Outside-woken run; the memory upkeep, from the
-user's own words to Atlas), kept until a reading applies it or rejects it with why
-(.scratch/atlas-memory/spec.md, The Rolodex;
-docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md)."""
+group, kept until a reading applies it or rejects it with why
+(docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md)."""
 
 import sqlite3
 import uuid
@@ -14,8 +12,6 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import ROLODEX_NOTES, RolodexNoteStatus
 
 type NoteKind = Literal["person", "company", "group"]
-# A run the user's own words started; the memory upkeep, from the user's own words; a run
-# someone else's message started.
 type LeftBy = Literal["users_run", "upkeep", "outside_run"]
 type Outcome = Literal["applied", "rejected"]
 KINDS: tuple[NoteKind, ...] = ("person", "company", "group")
@@ -28,10 +24,6 @@ _COLUMNS = (
 
 @dataclass(frozen=True)
 class Note:
-    """One note: whom it is about (a page's path or a name), the claim, the exact words it came
-    from and where, who left it from which session and task, when, and how a reading settled it
-    (`status` pending until then, with its reason, the reading's task and when)."""
-
     id: str
     about: str
     kind: NoteKind
@@ -48,8 +40,7 @@ class Note:
     settled_at: float | None = None
 
 
-class NotPending(Exception):
-    """A note that doesn't exist, or that a reading settled already."""
+class NotPending(Exception): ...
 
 
 def leave(
@@ -65,7 +56,6 @@ def leave(
     session_id: str | None = None,
     task_id: str | None = None,
 ) -> Note:
-    """Keep a note for the next reading."""
     note = Note(
         f"n_{uuid.uuid4().hex[:12]}",
         about,
@@ -109,7 +99,7 @@ def left_already(
     claim: str,
 ) -> bool:
     """Whether this subject, kind and claim were already noted from these source words, pending
-    or settled. Distinct claims sharing a quotation remain distinct notes."""
+    or settled."""
     row = database.execute(
         "SELECT 1 FROM rolodex_notes WHERE left_by = ? AND source = ? AND words = ?"
         " AND about = ? AND kind = ? AND claim = ? LIMIT 1",
@@ -162,8 +152,8 @@ def settle(
 
 
 def forget_holding(database: sqlite3.Connection, forgotten: Callable[[str], bool]) -> None:
-    """Forget every note, pending or settled, whose claim, words or the page it is about hold
-    what the user forgot on What Atlas knows (`forgotten`)."""
+    """Forget every note, pending or settled, whose claim, words or page hold what the user
+    forgot."""
     rows = database.execute("SELECT id, about, claim, words, why FROM rolodex_notes").fetchall()
     gone = [(row[0],) for row in rows if any(forgotten(str(text or "")) for text in row[1:])]
     with transaction(database):
@@ -171,13 +161,11 @@ def forget_holding(database: sqlite3.Connection, forgotten: Callable[[str], bool
 
 
 def holding(database: sqlite3.Connection, forgotten: Callable[[str], bool]) -> bool:
-    """Whether a note still holds what the user forgot."""
     rows = database.execute("SELECT about, claim, words, why FROM rolodex_notes").fetchall()
     return any(forgotten(str(text or "")) for row in rows for text in row)
 
 
 def forget_all(database: sqlite3.Connection) -> None:
-    """Forget every note, pending or settled: the user's Forget everything."""
     with transaction(database):
         database.execute("DELETE FROM rolodex_notes")
 

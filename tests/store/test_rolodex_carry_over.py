@@ -4,7 +4,12 @@ notes, corrections, Left out, what someone is to them, colleagues and CRM links.
 import datetime
 import sqlite3
 
-from atlas.store.rolodex_carry_over import carried_over, carry_over
+from atlas.store.rolodex_carry_over import (
+    OLD_TABLES,
+    carried_over,
+    carry_over,
+    forget_old_tables,
+)
 from atlas.store.rolodex_history import history
 from atlas.store.rolodex_pages import Change, read, write
 from atlas.store.rolodex_people import left_out_of
@@ -56,15 +61,14 @@ def test_the_users_words_land_on_pages_once(database: sqlite3.Connection) -> Non
     assert "**You said** (2025-10-22): Prefers calls" in priya.text
     (tom,) = left_out_of(["tom@fabrikam.com"]).values()
     assert (tom.by, tom.why) == ("user", "asked me not to")
-    assert read("people/lena-ito.md") is None  # nothing of hers is the user's word
+    assert read("people/lena-ito.md") is None
     assert history("people/priya-shah.md")[0].by == "user"
     assert carried_over()
     assert carry_over(database, today=TODAY) == 0
 
 
 def test_carrying_over_keeps_the_pages_own_fields_as_written(database: sqlite3.Connection) -> None:
-    # Fix brief 2026-11-16 (item 2): the page was read back with yaml.safe_load, so its
-    # `+14155550100` handle read as a number and the carry-over was refused.
+    # yaml.safe_load reads a `+14155550100` handle as a number.
     _old_rolodex(database)
     existing = (
         "---\nkind: person\nname: Priya Shah\nhandles: [priya@northwind.com, +14155550100]\n"
@@ -88,7 +92,6 @@ def test_carrying_over_again_after_a_crash_before_the_mark_adds_nothing_twice(
     carry_over(database, today=TODAY)
     log = read("log.md")
     assert log is not None
-    # As if it had stopped after writing the pages, before marking the log.
     unmarked = "".join(line for line in log.text.splitlines(True) if "carried over" not in line)
     write([Change("log.md", unmarked, log.version)], by="atlas", why="test")
 
@@ -98,3 +101,18 @@ def test_carrying_over_again_after_a_crash_before_the_mark_adds_nothing_twice(
     assert tom is not None
     assert tom.text.count("## What you said (carried over)") == 1
     assert carried_over()
+
+
+def test_emptying_the_old_tables_leaves_every_one_empty(database: sqlite3.Connection) -> None:
+    _old_rolodex(database)
+
+    forget_old_tables(database)
+
+    there = {name for (name,) in database.execute("SELECT name FROM sqlite_master")}
+    held = {
+        table: database.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        for table in OLD_TABLES
+        if table in there
+    }
+    assert "rolodex_changes" in held
+    assert {table: rows for table, rows in held.items() if rows} == {}

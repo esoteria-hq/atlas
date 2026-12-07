@@ -1,11 +1,4 @@
-// The rep's message (old Atlas `.you`): their words in an ink bubble on the right, the files they
-// sent with it under it: a picture the app draws as itself, anything else as a chip; every picture,
-// a HEIC or TIFF chip too, opens large (PictureViewer.tsx). Pointing at it shows its keys to the
-// left of the words, so no row under it pushes Atlas's answer down (developer, 2026-11-04): Edit,
-// which turns it into an editor, Copy, and Send again, the same arrow as an answer's Ask it again.
-// An edit or a send again has Atlas answer it, with the same files, in place of everything after
-// it. A message the engine doesn't have yet, or compression compacted, can't be edited or sent
-// again.
+// The user's message (old Atlas `.you`): their words in an ink bubble, and their files.
 import { type ReactNode, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { shownOf } from "../../api/engine-reads";
@@ -37,15 +30,11 @@ export function RepMessageView({
   onEdit,
 }: {
   message: RepMessage;
-  /** Edits can go now: connected, the session loaded and no run going. */
   canAct: boolean;
   editing: boolean;
   onEditing: (editing: boolean) => void;
-  /** False when the edit couldn't go; the editor then stays open. */
   onEdit: (text: string) => boolean;
 }) {
-  // Beside the words the keys take the narrow chat's width while the pane shows (the user,
-  // 2026-11-06): they step aside until it closes.
   const paneShowing = usePaneShowing(useSessionId());
   const { ref: barRef, onKeyDown: barKeys, onFocus: barFocus } = useToolbar<HTMLDivElement>();
   const place = usePlace();
@@ -74,11 +63,9 @@ export function RepMessageView({
       className="group/you flex max-w-[90%] flex-col items-end self-end"
     >
       <div className="flex min-w-0 flex-col items-end gap-1.5">
-        {/* What the rep sent sits above their words, as it did where they typed it. */}
         <SentFiles files={message.files} />
         <div className="flex min-w-0 items-center gap-1">
           {!paneShowing && (
-            // One Tab stop for the message's keys; the arrows move between them (R28).
             <div
               ref={barRef}
               role="toolbar"
@@ -87,9 +74,6 @@ export function RepMessageView({
               onFocus={barFocus}
               className="flex flex-none items-center gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within/you:opacity-100 group-hover/you:opacity-100"
             >
-              {/* Edit and Send again keep their places while the message is on its way, hidden
-                until the engine has it: added later, they narrowed the bubble beside them and
-                its words jumped (live 2026-11-06). */}
               <Button
                 variant="faint"
                 size="icon-sm"
@@ -125,9 +109,6 @@ export function RepMessageView({
   );
 }
 
-/** The files sent with a message, including a clarification during Atlas's reply: the pictures the
- * app draws as themselves, the rest as chips. Every picture, a HEIC or TIFF chip too, opens large
- * in one viewer, with ‹ › to the message's other pictures. */
 export function SentFiles({ files }: { files: MessageFile[] }) {
   const pictures = useSentPictures(files);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -177,8 +158,6 @@ export function SentFiles({ files }: { files: MessageFile[] }) {
 const isSentPicture = (file: MessageFile): file is MessageFile & { id: string } =>
   file.id !== null && drawsPicture(file.mediaType);
 
-/** The pictures among a message's files once the engine has them, in the order sent: one the app
- * draws read as itself, a HEIC or TIFF as the engine draws it. */
 function useSentPictures(files: MessageFile[]): { file: MessageFile; picture: ViewedPicture }[] {
   const engine = useEngine();
   const sources = useSources();
@@ -225,9 +204,6 @@ function Thumbnail({ picture, onOpen }: { picture: ViewedPicture; onOpen: () => 
   );
 }
 
-/** A file the rep sent that the app doesn't draw as a picture: a chip that opens a HEIC or TIFF
- * large (`onView`), opens another file beside the chat when the pane can show it (a PDF, words, a
- * workbook's sheets), else just its name and size. */
 function SentFileChip({ file, onView }: { file: MessageFile; onView: (() => void) | null }) {
   const sessionId = useSessionId();
   const chip =

@@ -1,8 +1,4 @@
-"""A meeting's write-up in parts: its summary, decisions, risks (each raised in the meeting, with
-its words, or Atlas's own reading), what the transcript didn't back, the promises made in it, the
-moments worth finding in its transcript, kept with the write-up and its meeting; the user's verdict
-on a write-up, the task Atlas runs for a promise the user asked it to do, and a rewrite's way back
-to the write-up it replaced. No network and no model."""
+"""A meeting's write-up in parts, kept with the write-up and its meeting."""
 
 import json
 import sqlite3
@@ -13,7 +9,6 @@ from atlas.store import briefs
 from atlas.store.db import transaction
 
 type PromiseWhose = Literal["user", "theirs", "unclear"]
-# Raised by someone in the meeting (its quote their words), or Atlas's own reading of it.
 type RiskBasis = Literal["said", "inferred"]
 type Verdict = Literal["up", "down"]
 
@@ -24,14 +19,10 @@ class Promise:
     who: str
     task: str
     quote: str
-    # A condition or hedge as said ("if legal signs off"); None for a firm promise.
     condition: str | None
-    # A YYYY-MM-DD day, or the words it was said in.
     due: str | None
     doer: Literal["atlas", "you"] | None
     needs: str | None
-    # The task Atlas runs for it once the user asked (Tell Atlas); where it stands is the API's
-    # reading (`api/promise_states`).
     filed_task: str | None = None
 
 
@@ -39,7 +30,6 @@ class Promise:
 class Risk:
     text: str
     basis: RiskBasis
-    # The transcript's words, for a risk someone said; None for Atlas's reading.
     quote: str | None
 
 
@@ -55,21 +45,15 @@ class WriteUpParts:
     summary: str
     decisions: list[str]
     risks: list[Risk]
-    # In the write-up's order; a promise's place is its index.
     promises: list[Promise]
     unbacked: list[Unbacked]
     verdict: Verdict | None = None
-    # A rewrite whose earlier write-up can be put back.
     rewritten: bool = False
-    # Questions that find a moment in the transcript, each backed by its words; None for a
-    # write-up read before Atlas wrote them.
     moments: list[str] | None = None
 
 
 @dataclass(frozen=True)
 class Unread:
-    """A finished meeting write-up not yet read into parts."""
-
     write_up_id: str
     meeting_id: str
     body: str
@@ -77,9 +61,8 @@ class Unread:
 
 
 def unread(database: sqlite3.Connection, now: float, limit: int = 4) -> list[Unread]:
-    """Finished meeting write-ups with no parts yet, oldest first: never read, or a failed
-    reading whose time to try again (`keep_failed(retry_at=)`) has come by `now`. One written
-    from the user's notes keeps no transcript to check its parts against, so it is never read."""
+    """Finished write-ups with no parts yet, oldest first; a failed one only once its retry time
+    has come by `now`."""
     rows = database.execute(
         "SELECT b.id, b.meeting_id, b.body, b.transcript_json FROM briefs b"
         " LEFT JOIN write_up_parts p ON p.write_up_id = b.id"
@@ -102,8 +85,8 @@ def tries(database: sqlite3.Connection, write_up_id: str) -> int:
 
 
 def keep(database: sqlite3.Connection, meeting_id: str, parts: WriteUpParts, *, now: float) -> None:
-    """Keep a write-up's parts and its meeting's promises, all at once, in place of a failed
-    reading of it."""
+    """Keep a write-up's parts and its meeting's promises at once, in place of a failed
+    reading."""
     with transaction(database):
         database.execute(
             "DELETE FROM write_up_parts WHERE write_up_id = ? AND state = 'failed'",
@@ -148,8 +131,7 @@ def keep(database: sqlite3.Connection, meeting_id: str, parts: WriteUpParts, *, 
 def keep_failed(
     database: sqlite3.Connection, write_up_id: str, *, now: float, retry_at: float | None = None
 ) -> None:
-    """Remember that a write-up couldn't be read into parts, counting the try: it is read again
-    at `retry_at`, never when that is None."""
+    """Count a failed reading; it is read again at `retry_at`, never when that is None."""
     with transaction(database):
         database.execute(
             "INSERT INTO write_up_parts (write_up_id, state, created_at, tries, retry_at)"
@@ -160,8 +142,7 @@ def keep_failed(
 
 
 def of_meeting(database: sqlite3.Connection, meeting_id: str) -> WriteUpParts | None:
-    """The parts of the meeting's newest finished write-up; None while it has none (not read
-    yet, or its reading failed), so its page shows the write-up's words."""
+    """The parts of the meeting's newest finished write-up; None while it has none."""
     newest = newest_written(database, meeting_id)
     row = (
         database.execute(
@@ -209,7 +190,6 @@ def newest_written(database: sqlite3.Connection, meeting_id: str) -> tuple[str, 
 
 
 def written_up(database: sqlite3.Connection) -> frozenset[str]:
-    """The meetings with a finished write-up: those `of_meeting` may find parts for."""
     rows = database.execute(
         "SELECT DISTINCT meeting_id FROM briefs WHERE kind = 'post' AND stale = 0 AND body != ''"
         " AND meeting_id IS NOT NULL"
@@ -228,8 +208,6 @@ def promise(database: sqlite3.Connection, write_up_id: str, position: int) -> Pr
 
 
 def filed_task(database: sqlite3.Connection, write_up_id: str, position: int) -> str | None:
-    """The task Atlas runs for the promise: its own, or, after a rewrite, the one filed for the
-    same words in another write-up of the meeting; None when none was."""
     row = database.execute(
         "SELECT twin.task_id FROM meeting_promises p JOIN meeting_promises twin"
         " ON twin.meeting_id = p.meeting_id AND twin.quote = p.quote"
@@ -244,7 +222,6 @@ def filed_task(database: sqlite3.Connection, write_up_id: str, position: int) ->
 def file_promise(
     database: sqlite3.Connection, write_up_id: str, position: int, task_id: str
 ) -> None:
-    """Remember the task Atlas runs for the promise."""
     with transaction(database):
         database.execute(
             "UPDATE meeting_promises SET task_id = ? WHERE write_up_id = ? AND position = ?",
@@ -260,7 +237,7 @@ def rate(
     *,
     now: float,
 ) -> None:
-    """Keep the rep's verdict on a write-up; None takes it back. A verdict without a note keeps
+    """Keep the user's verdict on a write-up; None takes it back. A verdict without a note keeps
     the note it had when the verdict stays the same."""
     with transaction(database):
         if verdict is None:
@@ -277,7 +254,7 @@ def rate(
 
 
 def recent_verdicts(database: sqlite3.Connection, limit: int = 5) -> list[tuple[Verdict, str]]:
-    """The rep's newest verdicts on write-ups, each with its note ('' without one)."""
+    """The user's newest verdicts on write-ups, each with its note ('' without one)."""
     rows = database.execute(
         "SELECT verdict, COALESCE(note, '') FROM write_up_verdicts ORDER BY at DESC LIMIT ?",
         (limit,),
@@ -286,9 +263,8 @@ def recent_verdicts(database: sqlite3.Connection, limit: int = 5) -> list[tuple[
 
 
 def undo_rewrite(database: sqlite3.Connection, meeting_id: str) -> str:
-    """Set the meeting's newest write-up aside when it is a rewrite (finished or still being
-    written), so the one it replaced is the newest again; the rewrite's task id. Raises
-    ValueError when the newest write-up replaced nothing still there."""
+    """Set the meeting's newest write-up aside when it is a rewrite; the rewrite's task id.
+    Raises ValueError when it replaced nothing still there."""
     row = database.execute(
         "SELECT b.id, b.task_id FROM briefs b JOIN briefs r ON r.id = b.replaces AND r.stale = 0"
         " WHERE b.id = (SELECT id FROM briefs WHERE meeting_id = ? AND kind = 'post'"
@@ -304,21 +280,17 @@ def undo_rewrite(database: sqlite3.Connection, meeting_id: str) -> str:
 
 
 def failed(database: sqlite3.Connection, meeting_id: str) -> bool:
-    """Whether the meeting's newest write-up couldn't be written (`briefs.state`): no words, and
-    its task failed, stuck or paused."""
     row = _newest(database, meeting_id)
     return bool(row) and briefs.state(*row) == "failed"
 
 
 def writing(database: sqlite3.Connection, meeting_id: str) -> bool:
-    """Whether Atlas is writing the meeting up now: its newest write-up is on its way
-    (`briefs.on_its_way`; one waiting on the user isn't, so Run now writes it afresh)."""
+    """Whether the newest write-up is on its way; one waiting on the user isn't."""
     row = _newest(database, meeting_id)
     return bool(row) and briefs.on_its_way(*row)
 
 
 def _newest(database: sqlite3.Connection, meeting_id: str) -> tuple[str, str, str | None] | None:
-    """The meeting's newest write-up's words, and its task's status and wait."""
     return database.execute(
         "SELECT b.body, t.status, t.wait_reason FROM briefs b JOIN tasks t ON t.id = b.task_id"
         " WHERE b.meeting_id = ? AND b.kind = 'post' AND b.stale = 0"

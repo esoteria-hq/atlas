@@ -1,6 +1,5 @@
-"""A Compose draft to someone Left out on their Rolodex page is refused before it reaches the user,
-and the refusal says how to change that only when the user is the one who left them out. The page's
-reason, kept about "the user", is said to them."""
+"""A Compose draft to someone Left out on their Rolodex page is refused before it reaches the
+user, and the refusal says how to change that only when the user is the one who left them out."""
 
 from typing import Literal
 

@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 def this_month(label: str | None, now: float) -> month_worth.Month:
-    """The rep's month `label` names ("2026-10"), or the one under way at `now`."""
+    """The user's month `label` names ("2026-10"), or the one under way at `now`."""
     return month_worth.month_of(label, now=now, zone=config.rep_timezone() or UTC)
 
 

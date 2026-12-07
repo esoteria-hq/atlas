@@ -1,18 +1,18 @@
-"""An Atlas card's about line (`CardAbout`): the rep's routine its work ran for and the app item
-the observation that started it was about. The work's result card and each approval card it
-prepared say it alike, each its own."""
+"""An Atlas card's about line (`CardAbout`): the user's routine its work ran for and the app item
+the observation that started it was about."""
 
 import json
 import sqlite3
 from typing import cast
 
-from atlas.api.contracts.approvals import AppItem, CardAbout
+from atlas.api.contracts.approval_actions import AppItem
+from atlas.api.contracts.approvals import CardAbout
 from atlas.store import app_items, connections, execution_cards, observations, routines
 
 
 def about(database: sqlite3.Connection, card: execution_cards.Card) -> CardAbout:
-    """The rep's routine the card's work ran for, by its name as it is now (as it was, once the
-    routine is gone; Atlas's own checks and the briefs are no routine of the rep's), and the app
+    """The user's routine the card's work ran for, by its name as it is now (as it was, once the
+    routine is gone; Atlas's own checks and the briefs are no routine of the user's), and the app
     item the observation that started it was about."""
     found = app_items.of_card(database, card.task_id)
     item = (
@@ -35,9 +35,6 @@ def about(database: sqlite3.Connection, card: execution_cards.Card) -> CardAbout
 
 
 def _connection(database: sqlite3.Connection, card: execution_cards.Card) -> AppItem | None:
-    """The app a connection's card is about, by its name ("Slack"; a custom connection by its own,
-    "Company CRM"); None for any other card. Live 2026-10-22 such a card read "About a
-    connection"."""
     if card.origin_kind != "connection" or not card.origin_id:
         return None
     account = connections.find_connection(database, card.origin_id)
@@ -48,9 +45,6 @@ def _connection(database: sqlite3.Connection, card: execution_cards.Card) -> App
 
 
 def _meeting(database: sqlite3.Connection, card: execution_cards.Card) -> AppItem | None:
-    """The meeting whose change started the card's work (its write-up ready, say), as the rep
-    knows it on the Calendar; None for work no meeting started. Live 2026-10-20 such a card read
-    "From something in your apps"."""
     if card.origin_kind != "event" or not card.origin_id:
         return None
     observation = observations.find(database, card.origin_id)

@@ -3,25 +3,6 @@
 sharing its receipt, Work branch, transcript, work bundle and the task's Stop
 (`coding_receipts.py`), each job one live session: one process of the program, a terminal command
 of the job's task, that stays up while the job works and takes every message it is told.
-
-The service tells the process through the job's inbox, numbered files it uploads in the home
-folder that the command feeds to the program's standard input (`own_agents.inbox_reader`), and
-reads back the JSON lines it writes. The first message is told once the program can take it; a
-follow-up told while it works is told at once to steer the running turn (`steer`), kept until the
-program is idle (`queue`), or told after its turn is stopped, the session kept (`interrupt`). Once
-the program is idle with nothing kept for it, the job ends as its last turn went, and the process
-stops. A follow-up told after the end starts a process again on the same session, as does one
-kept when the process ended on its own (it crashed): the new process is told what was kept. A
-process that ended before the turn of the last message it was told ended (it crashed during a
-follow-up) never ends the job done with an earlier turn's result: it failed, or was stopped.
-While it works, the receipt takes its change counts and the artifacts it saved every few looks.
-The job's lock holds its watch, a follow-up and a cancel apart, so a cancel that waited on an end
-answers that end.
-
-The user's command secrets (their key among them) come with the start and with each follow-up and
-are kept nowhere at rest: the process is given them when it starts, and a follow-up after the end
-must bring them again. A key or sign-in the provider refuses ends the job at its first retry rather
-than minutes later.
 """
 
 import asyncio
@@ -46,9 +27,7 @@ from cloud_computer.own_agents import Line, Outcome, Program, Shown, events, inb
 from cloud_computer.terminal import LONGEST, Terminal
 from cloud_computer.workspaces import Workspaces
 
-# The most of the program's own log a failure it didn't explain carries.
 _LOG_TAIL = 600
-# How many looks apart the receipt takes a working job's progress.
 _PROGRESS_LOOKS = 5
 
 
@@ -71,11 +50,9 @@ class OwnAgentJobs:
         )
         self._poll = poll
         self._keys: dict[str, dict[str, str]] = {}
-        # One change at a time to a job's receipt: its watch and a follow-up both change it.
         self._locks: dict[str, asyncio.Lock] = {}
 
     def holds(self, job_id: str) -> bool:
-        """Whether `job_id` is a job of this program's."""
         return self._receipts.read(job_id) is not None
 
     async def start(self, request: CodingJobStart) -> CodingJob:
@@ -143,21 +120,17 @@ class OwnAgentJobs:
                 raise Conflict(
                     f"The job has ended: a follow-up needs the user's {program.key} again."
                 )
-            # A follow-up with no secrets keeps those the job has, for a process started again.
             kept = self._keys.get(request.job_id, {})
             self._keys[request.job_id] = {**kept, **self._own(request.secrets)}
             message = self._message(
                 request.text, receipts.handed(request, Path(record["directory"]))
             )
             if record["state"] in ENDED:
-                # No process runs it until its turn comes: what it is told meanwhile is kept.
                 record.update(
                     ended_at=None, error=None, trouble=None, pending=[message], command=None
                 )
                 receipts.take_turn(record, lambda: self._process(request.job_id))
                 return answer(record)
-            # Before the first message was told, a steer or an interrupt waits behind it (the
-            # look then tells it as its mode says); after, it acts at once.
             message["mode"] = request.mode
             told = record["command"] is not None and record["told"] > 0
             if request.mode == "interrupt" and told:
@@ -186,7 +159,6 @@ class OwnAgentJobs:
             return answer(record)
 
     async def _failed(self, job_id: str) -> None:
-        """End the job failed, its watch having broken on an error nobody foresaw."""
         async with self._lock(job_id):
             record = self._receipts.loaded(job_id)
             if record["state"] not in ENDED:
@@ -204,15 +176,12 @@ class OwnAgentJobs:
         await self._receipts.aclose()
 
     async def _process(self, job_id: str) -> None:
-        """Start the job's process and watch it to the job's end."""
         async with self._lock(job_id):
             started = await self._started(self._receipts.loaded(job_id))
         if started:
             await self._watched(job_id)
 
     async def _started(self, record: dict[str, Any]) -> bool:
-        """Start the job's process on its session, told what the program is told first; whether
-        it started (with no key it ends the job). Called holding the job's lock."""
         program = self.program
         job_id = record["job_id"]
         secrets = self._keys.get(job_id, {})
@@ -246,7 +215,6 @@ class OwnAgentJobs:
                 task_id=record["task_id"],
                 folder=record["folder"],
                 command_id=record["command"],
-                # Its output, inbox and temporary files live in the home folder's coding-jobs/.
                 command=with_temporary_folder(
                     job_id,
                     program.command(
@@ -269,10 +237,6 @@ class OwnAgentJobs:
         return True
 
     def _again(self, record: dict[str, Any], status: str, went: Outcome) -> bool:
-        """Whether a process that ended starts again to be told the follow-ups kept for it: it
-        ended on its own, not refused or missing, after taking at least one message (so each
-        start tells one more and a process that dies at once is not started forever), with its
-        key still at hand."""
         program = self.program
         keyed = not program.needs_key or program.key in self._keys.get(record["job_id"], {})
         return (
@@ -284,9 +248,6 @@ class OwnAgentJobs:
         )
 
     async def _watched(self, job_id: str) -> None:
-        """Look at the job's process every poll until the job ends: answer what the program asks,
-        tell it the next message kept for it once it is idle, take the job's progress, and end the
-        job once it is idle with nothing kept, or its process ended or was refused."""
         while True:
             async with self._lock(job_id):
                 if await self._looked(job_id):
@@ -294,7 +255,6 @@ class OwnAgentJobs:
             await asyncio.sleep(self._poll)
 
     async def _looked(self, job_id: str) -> bool:
-        """One look at the job (`_watched`); whether it has ended."""
         program = self.program
         record = self._receipts.loaded(job_id)
         if record["state"] in ENDED:
@@ -348,8 +308,6 @@ class OwnAgentJobs:
             record["trouble"] = went.trouble
             await self._ended(record, went.state, error=went.error)
             return True
-        # A steer or an interrupt kept while the first message was told goes ahead of what
-        # was queued: the steer told now, the interrupt stopping the turn and told next.
         urgent = next(
             (m for m in record["pending"] if m.get("mode") in ("steer", "interrupt")), None
         )
@@ -367,9 +325,6 @@ class OwnAgentJobs:
         return False
 
     def _last_turn(self, said: list[Line], told: int, *, stopped: bool) -> Outcome:
-        """How the turn of the last of the `told` messages went, its process having ended: as the
-        program says, unless it ended before that turn did, when an earlier turn's result is not
-        this one's (it failed, or was stopped)."""
         program = self.program
         went = program.outcome(said, stopped=stopped)
         if program.idle(said, told) or went.trouble is not None or went.state == "failed":
@@ -380,14 +335,11 @@ class OwnAgentJobs:
         return replace(went, state="failed", error=cut)
 
     def _interrupted(self, record: dict[str, Any], message: dict[str, Any]) -> None:
-        """Stop the running turn for `message`, told next; a turn not yet seen running is stopped
-        at a later look."""
         stopping = self.program.interrupt(self._process_said(record), record["sent"] + 1)
         self._write(record, stopping)
         message["interrupted"] = bool(stopping)
 
     def _tell(self, record: dict[str, Any], message: dict[str, Any]) -> bool:
-        """Tell the process `message` now; whether it could be told yet."""
         said = self._process_said(record)
         told = self.program.tell(
             said, record["told"] + 1, str(message["text"]), self._shown(record, message)
@@ -399,7 +351,6 @@ class OwnAgentJobs:
         return True
 
     def _write(self, record: dict[str, Any], said: list[Line]) -> None:
-        """The next file of the job's inbox, holding `said`."""
         if not said:
             return
         record["sent"] += 1
@@ -414,7 +365,6 @@ class OwnAgentJobs:
         self._receipts.save(record)
 
     def _shown(self, record: dict[str, Any], message: dict[str, Any]) -> list[Shown]:
-        """The images a message shows, read from the job's repository as any file is read."""
         files = self._workspaces.files(record["task_id"], record["folder"])
         shown: list[Shown] = []
         images: list[dict[str, str]] = message.get("images") or []
@@ -427,8 +377,6 @@ class OwnAgentJobs:
         return shown
 
     def _message(self, text: str, handed: list[Delivered]) -> dict[str, Any]:
-        """A message as the job keeps it until it is told: its words naming the files it was
-        given, and its images by their home folder path and full path."""
         home = self._workspaces.home().resolve()
         images = [
             {
@@ -442,8 +390,6 @@ class OwnAgentJobs:
         return {"text": told(text, handed), "images": images}
 
     async def _ended(self, record: dict[str, Any], state: str, *, error: str | None = None) -> None:
-        """End the job (`Receipts.end`), then stop its process; a failure the program didn't
-        explain, or a failed install, carries the end of what it wrote besides its output."""
         self._keys.pop(record["job_id"], None)
         record["pending"] = []
         unexplained = record.get("trouble") in (None, "not_installed") and record["served"]
@@ -454,8 +400,6 @@ class OwnAgentJobs:
             await self._terminal.stop(record["session_id"], record["command"])
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:
-        """Those of the user's secrets the program reads; any other (a GitHub token) never
-        reaches it."""
         return {name: value for name, value in secrets.items() if name in self.program.secrets}
 
     def _lock(self, job_id: str) -> asyncio.Lock:
@@ -470,11 +414,9 @@ class OwnAgentJobs:
         return data.decode(errors="replace").strip()[-_LOG_TAIL:]
 
     def _messages(self, record: dict[str, Any]) -> list[dict[str, Any]]:
-        """What was said in the job: every message the program took and what it said and did."""
         return self.program.messages(self._said(record))
 
     def _said(self, record: dict[str, Any]) -> list[Line]:
-        """Every line the program wrote for the job, read without following a link."""
         files = self._workspaces.files(record["task_id"], record["folder"])
         try:
             data = files.artifact(self._output(record["job_id"])).content
@@ -483,7 +425,6 @@ class OwnAgentJobs:
         return events(data)
 
     def _process_said(self, record: dict[str, Any]) -> list[Line]:
-        """The lines the job's current process wrote."""
         return self._said(record)[record["from"] :]
 
     def _inbox(self, record: dict[str, Any]) -> str:
@@ -497,7 +438,6 @@ class OwnAgentJobs:
 
 
 def _records(program: Program) -> str:
-    """The program's own name on the data disk and in the job's files: claude-code, codex."""
     return program.agent.replace("_", "-")
 
 

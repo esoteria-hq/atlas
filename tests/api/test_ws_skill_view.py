@@ -14,7 +14,6 @@ CLOSING = "Call Skill with one of these names to load it."
 
 
 def _listed(rpc: Rpc, fake_openai: FakeOpenAI) -> str:
-    """The prompt's Skills section, as a new chat's first request carried it."""
     fake_openai.reply("Ready.")
     asked = len(fake_openai.requests)
     rpc.submit(rpc.call("session.create")["session_id"], "Ready?")
@@ -30,8 +29,6 @@ def test_a_query_returns_at_most_ten_lines_and_loads_nothing(
 
     text = result["matches"]
     assert text.endswith(CLOSING)
-    # Notion's guide and its fourteen connector skills all name it: ten of them come back, the
-    # guide for the app the words name first.
     assert all("notion" in name for name in skill_names(text))
     assert len(skill_names(text)) == 10
     assert skill_names(text)[0] == "using-notion"
@@ -66,8 +63,6 @@ def test_a_near_miss_name_gets_the_closest_skills_instead_of_an_error(
 def test_a_subagent_only_skill_is_never_offered_to_the_chat_but_loads_by_name(
     isolated_home: Path, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # A chat that searched "make a slide deck" got slides-executor, the builder's procedure,
-    # beside slides, its own (PR #262's review).
     root = isolated_home / "skills" / "diligence-checklist"
     root.mkdir(parents=True)
     (root / "SKILL.md").write_text(

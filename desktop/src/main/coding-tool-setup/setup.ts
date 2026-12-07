@@ -1,37 +1,27 @@
-// The user's Coding tool setup on this Mac (`coding_tools.read`, under Files), read only after the
-// user's Allow on its card in chat (FetchConnectedActivity).
-// Claude Code's MCP connectors, plugins, skills, commands and recent prompts from
-// `~/.claude` and `~/.claude.json` (or `$CLAUDE_CONFIG_DIR`), Codex's from `~/.codex` (or
-// `$CODEX_HOME`); names and the user's own prompts only, each shortened (`shortened.ts`), never a
-// value from a configuration, a session's contents or the assistant's replies
+// The user's Coding tool setup on this Mac (`coding_tools.read`), read only after the user's Allow
 // (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
 import type { Dirent, Stats } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import type {
-  CodingTool,
-  CodingToolsReadResult,
-  SetupItem,
-  SetupItemKind,
+import {
+  type CodingTool,
+  type CodingToolsReadResult,
+  MOST_ITEMS,
+  type SetupItem,
+  type SetupItemKind,
 } from "../../contract/generated";
 import type { DeviceHandlers } from "../device/asks";
 import { namespaced, shortened } from "./shortened";
 
-/** The bound: the most items one read gives, and the most of them the setup may take. */
-const MOST_ITEMS = 40;
 const MOST_SETUP_ITEMS = 24;
-/** Only the end of a history file is read. */
 const HISTORY_TAIL_BYTES = 256 * 1024;
-/** Session files counted at most, and entries read from one folder at most. */
 const MOST_SESSION_FILES = 500;
 const MOST_ENTRIES = 200;
-/** A prompt that is only a slash command (`/clear`) says nothing of the user's work. */
 const SLASH_COMMAND = /^\/[A-Za-z][\w:-]*(?:\s|$)/;
 /** Claude Code's stand-ins for what the user pasted. */
 const PASTED = /\[(?:Pasted text|Image) #\d+[^\]]*\]/g;
 
-/** `home`: the user's home folder; `env`: this app's environment, which may name the tools'
- * own folders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). */
+/** `env` may name the tools' own folders (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). */
 export interface SetupPorts {
   home: string;
   env: Readonly<Record<string, string | undefined>>;
@@ -100,7 +90,6 @@ function notFound(source: CodingTool): CodingToolsReadResult {
   return { source, found: false, session_count: 0, last_active_at_ms: null, items: [] };
 }
 
-/** The setup first (at most 24), then the newest prompts up to 40 in all. */
 function found(
   source: CodingTool,
   setup: SetupItem[],
@@ -140,8 +129,6 @@ function distinct(items: SetupItem[]): SetupItem[] {
   });
 }
 
-/** Claude Code's MCP connectors: each by name, with how it is reached, never its command's
- * folder, arguments, address or settings. */
 function mcpServers(servers: unknown): SetupItem[] {
   return Object.entries(asObject(servers)).map(([name, server]) => {
     const { command, url, type } = asObject(server);
@@ -164,9 +151,6 @@ const TOML_TABLE = /^\s*\[/;
 const TOML_COMMAND = /^\s*command\s*=\s*"([^"]*)"/;
 const TOML_URL = /^\s*url\s*=\s*"/;
 
-/** Codex's MCP connectors from its config.toml, read line by line: a server's own table names it
- * and its command or url says how it is reached; its sub-tables (`.env`) and every other table
- * are passed over. */
 function codexMcpServers(toml: string | undefined): SetupItem[] {
   if (toml === undefined) return [];
   const reached = new Map<string, string>();
@@ -191,7 +175,6 @@ function codexMcpServers(toml: string | undefined): SetupItem[] {
   return [...reached].map(([name, how]) => item("mcp_server", shortened(name), how));
 }
 
-/** A skills folder: each folder in it holding a SKILL.md, by its name. */
 async function skills(folder: string): Promise<SetupItem[]> {
   const named: SetupItem[] = [];
   for (const entry of await entries(folder)) {
@@ -203,8 +186,6 @@ async function skills(folder: string): Promise<SetupItem[]> {
   return named;
 }
 
-/** A commands (or prompts) folder: each .md file by its name, with the folders it sits in
- * `depth` deep as its namespace ("team:standup"). */
 async function commands(
   folder: string,
   depth: number,
@@ -222,8 +203,6 @@ async function commands(
   return named;
 }
 
-/** How many sessions the tool kept (its .jsonl files up to `depth` folders down, at most 500,
- * newest folders first) and when the newest changed; never what they hold. */
 async function sessionFiles(
   folder: string,
   depth: number,
@@ -247,8 +226,6 @@ async function sessionFiles(
   return { count, lastActiveMs };
 }
 
-/** The rows of the last 256 KB of a JSON-lines file; a row cut by the start, or not an object,
- * is left out. */
 async function historyTail(path: string): Promise<Record<string, unknown>[]> {
   let file;
   try {
@@ -294,8 +271,6 @@ async function readJson(path: string): Promise<unknown> {
   return text === undefined ? undefined : parsed(text);
 }
 
-/** A folder's entries by name (newest name first for sessions), at most 200; none when it can't
- * be read. */
 async function entries(folder: string, order: "name" | "newest" = "name"): Promise<Dirent[]> {
   let listed: Dirent[];
   try {

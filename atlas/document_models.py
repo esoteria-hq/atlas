@@ -115,7 +115,6 @@ class Slide(BaseModel):
 
     @model_validator(mode="after")
     def _a_table_has_cells(self) -> Self:
-        # A row of empty cells drew an empty header band over a slide's figures (PR #262's run).
         if self.table and not all(any(cell.strip() for cell in row) for row in self.table):
             raise ValueError(
                 "Each of a table's rows needs at least one cell with text: leave out a row "
@@ -150,13 +149,11 @@ class DocumentSpec(BaseModel):
     overwrite: bool = False
     font_size: int = Field(default=11, ge=6, le=40)
     mode: Literal["create", "edit", "inspect", "convert"] = "create"
-    # A deck's storyboard: its slides say what goes in each placeholder, which its look never
-    # fails it for (the storyboard the user approved showed as "Unfinished: its checks failed").
+    # A deck's storyboard: its slides say what goes in each placeholder, so its look never fails it.
     storyboard: bool = False
 
     @model_validator(mode="after")
     def _a_decks_text_size_is_its_layouts(self) -> Self:
-        # Atlas told the user a deck's body text was "a point larger": font_size did nothing.
         if "font_size" in self.model_fields_set and self.name.lower().endswith(".pptx"):
             raise ValueError(
                 "font_size sizes a PDF's or Word file's body text; a deck's text takes its sizes "
@@ -167,8 +164,6 @@ class DocumentSpec(BaseModel):
 
     @model_validator(mode="after")
     def _a_storyboard_is_only_its_plan(self) -> Self:
-        # Its look is spared the checks a deck gets, so a finished deck marked a storyboard
-        # would skip them (PR #262's re-review).
         if not self.storyboard:
             return self
         if not self.name.lower().endswith(".pptx"):
@@ -226,7 +221,6 @@ class Generated(BaseModel):
     verification: Verification
     images: list[str] = Field(default_factory=list)
     preview: str = ""
-    # A deck's layouts, which its slides are built on.
     layouts: list[SlideLayout] = Field(default_factory=list[SlideLayout])
     # Each of a deck's slides' own text as it reads back, a paragraph a line, its speaker notes
     # left out: what the placeholder check reads (`document_looks`).

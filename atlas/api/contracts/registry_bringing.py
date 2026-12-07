@@ -1,6 +1,5 @@
 """Settings › What Atlas brings you: the RPC descriptors that read the page and change each part
-of it. Every change answers the whole page as it now reads; a change Atlas didn't take is refused
-(invalid params) with why in words."""
+of it."""
 
 from atlas.api.contracts.bringing import (
     BringingCheckParams,
@@ -39,13 +38,14 @@ BRINGING_ADD_CHECK = MethodContract(
     "bringing.add_check",
     BringingCheckParams,
     BringingPage,
-    "Add a standing check in the user's words, as UpdateStandingChecks adds one.",
+    "Add a standing check in the user's words, as UpdateStandingChecks adds one; with an area, "
+    "it is that area's Tune and replaces the area's check.",
 )
 BRINGING_REMOVE_CHECK = MethodContract(
     "bringing.remove_check",
     BringingCheckParams,
     BringingPage,
-    "Take out the standing check saying these words.",
+    "Take out the standing check saying these words, the area's with an area.",
 )
 BRINGING_REMOVE_LESSON = MethodContract(
     "bringing.remove_lesson",

@@ -56,12 +56,6 @@ from atlas.tools.registry import (
 def _working(
     database: sqlite3.Connection, kind: RunKind, devices: object | None
 ) -> frozenset[str] | None:
-    """A sealed run's tools that work now (`registry.tools_connected`: a connection or a Mac with
-    the app on serves each), less the Mac tools no Mac on the device line serves now
-    (`registry.off_the_line`, as work the user didn't ask for), as it is pinned: it finds no other
-    tool and has nobody to ask to connect one, so a tool for a source that isn't there could only
-    fail, and its prompt names only the sources it can read. None for every other kind, whose run
-    reaches the rest through discovery."""
     if not kind.sealed:
         return None
     names = tools_connected(database, tools_in(kind.toolset)) - RETIRED
@@ -85,10 +79,6 @@ def frozen_size(database: sqlite3.Connection, session_id: str) -> PromptSize:
 def _sent(
     pinned: tuple[list[JsonObject], list[JsonObject]], kind: RunKind, size: PromptSize
 ) -> list[JsonObject]:
-    """The tools a session of `kind` sends on the prompt of `size`, of its `pinned` tools and
-    catalog: on the slim prompt, the catalog's core tools (`defined_tools`, the user's files
-    among them while Files serves them) and the two dynamic tools; every other tool stays in
-    the catalog, found with GetDynamicTools."""
     tools, catalog = pinned
     if size == "full":
         return tools
@@ -102,14 +92,11 @@ def on_the_line(
 ) -> tuple[list[JsonObject], ToolContext]:
     """A session's pinned tools as the run starting now offers them, and its tool context with the
     catalog it offers and the definitions it leaves out (`ToolContext.left_out`): each Mac tool no
-    Mac on the device line serves now (`registry.off_the_line`), so a sleeping Mac is never
-    called, and, in work the user didn't ask for (`ToolContext.asked_by_the_user`), the tools that
-    read the Mac's documents while none of its folders is open to Atlas; the same lists while every
-    one is served, so the prompt cache holds. Never stored: a later run offers them again once the
-    Mac is back or a folder opens, and this run runs a call to one once that is so. A run that
-    isn't Atlas's own work (`Run.atlas_own`) is offered no card's `quiet`, which only that work
-    may use (`registry.without_quiet`): tools are pinned before the work's origin is stored, and
-    a session's origin stays its own, so its every run is offered the same."""
+    Mac on the device line serves now (`registry.off_the_line`), so a sleeping Mac is never called,
+    and, in work the user didn't ask for (`ToolContext.asked_by_the_user`), the tools that read the
+    Mac's documents while none of its folders is open to Atlas; the same lists while every one is
+    served, so the prompt cache holds. Never stored: a later run offers them again once the Mac is
+    back or a folder opens, and this run runs a call to one once that is so."""
     if not run.run.atlas_own:
         tools, catalog = without_quiet(tools), without_quiet(catalog)
     names = capability_names(tools, catalog)
@@ -139,22 +126,8 @@ def frozen(
     from_atlas: bool = False,
     devices: object | None = None,
 ) -> tuple[str, list[JsonObject]]:
-    """The session's frozen prompt and pinned tools, made on its first run (a session stored
-    before any ran, such as a chat Atlas started to say something in, is made so too). The prompt
-    is built again, for the session's own start date, when the version of the main instructions
-    stored with the session isn't `prompt_version(size)` (the instructions' fingerprint, the token
-    trials switched on and `+slim` for the slim prompt) or `model` isn't the one it was frozen
-    for: its skill list is held to a share of that model's context window. A rebuilt session
-    takes the run's own `instructions` when the run gives them (a page's question always does),
-    so it reads the current words, not those it was first made with. A session pinned with a
-    tool's old name (`atlas.tool_names`) is pinned again with the tool as it is named now (a root
-    task's with its whole toolset), and its prompt built again. A sealed run is pinned only the
-    tools that work now, the Mac's only while a Mac in `devices` serves them (`_working`). The
-    tools are the user's own work's (`pinned_for_the_user`, `from_atlas` saying Atlas's words
-    begin the run) or other work's.
-    The user's chat on the user's own model server is built slim (`prompt_size`), and built
-    again at its next run when the user moves to or from one; until then it is what its stored
-    version says (`frozen_size`)."""
+    """The session's frozen prompt and pinned tools, made on its first run (a session stored before
+    any ran, such as a chat Atlas started to say something in, is made so too)."""
     session = find_session(database, session_id)
     users_own = pinned_for_the_user(
         database,
@@ -233,9 +206,6 @@ def _refreshed(
     subagent_type: str | None,
     users_own: bool,
 ) -> None:
-    """Pin a stored session's tools and build its prompt again when it is `stale` (frozen for
-    another model or prompt version) or pins a tool by an old name, for its kind
-    (`kind_tools`); else leave it be."""
     pinned = capability_names(
         frozen_tools(database, session_id), frozen_tool_catalog(database, session_id)
     )
@@ -277,11 +247,9 @@ def rebuilt(
     toolset: str | None = None,
     subagent: tuple[str | None, bool] = (None, False),
 ) -> str:
-    """The stored session's system prompt built afresh for `model`: memory and SOUL.md as they
-    are now, the session's own start date and trigger instructions, its pinned tools' sections,
-    and the connector guides of what the user has connected now. `toolset` is the run's, else its
-    current task's; a Subagent's type and readonly are `subagent`'s, else its current task's. The
-    user's chat is built slim on the user's own model server (`prompt_size`)."""
+    """The stored session's system prompt built afresh for `model`: memory and SOUL.md as they are
+    now, the session's own start date and trigger instructions, its pinned tools' sections, and the
+    connector guides of what the user has connected now."""
     session = find_session(database, session_id)
     assert session is not None, "only a stored session is rebuilt"
     tools = frozen_tools(database, session_id)
@@ -327,9 +295,6 @@ class _Home(TypedDict):
 
 
 def _home(database: sqlite3.Connection, session_id: str, now: datetime) -> _Home:
-    """Whether the profile has a cloud computer, and the session's task folder there: a
-    routine's is named when the routine is, a chat's only once the chat first uses the cloud
-    computer (`task_folders`)."""
     if not has_cloud_computer():
         return {"cloud_computer": False, "task_folder": None}
     return {

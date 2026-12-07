@@ -29,16 +29,9 @@ from atlas.store import execution_cards, notifications, routines, sessions, task
 from atlas.store.db import transaction
 from atlas.web_origins import web_address, web_origin
 
-# The routine scope of a card left by work no routine owns.
-ATLAS = "atlas"
-# What a card's sign-in work runs with: the browser, a saved login, the Secure Form and the Screen
-# hand-off.
+NO_ROUTINE = "atlas"
 TOOLSET = "sign_in"
-# The direction the user's Continue on the card gives its sign-in work: the record that they are
-# there, which a Vault fill needs (`tools.users_chat.user_is_there`).
 CONTINUED = "The user pressed Continue on the login card and is there to sign in."
-# How long the user's Dismiss holds off a new card for the same routine and site, in seconds: a
-# day, so a login the user set aside comes back once, the next day's run, rather than never.
 DISMISS_HOLDS = 24 * 60 * 60
 
 type Left = Literal["left", "open", "dismissed"]
@@ -47,32 +40,26 @@ type Left = Literal["left", "open", "dismissed"]
 @dataclass(frozen=True)
 class LoginCard:
     task_id: str
-    # What happened to this run's ask: a new card, the open one reused, or the user's Dismiss.
     left: Left
-    # The site's origin, such as https://app.acme.com.
     origin: str
 
 
 def key(routine: str, origin: str) -> str:
-    """The card's key: its routine scope and site, as its Atlas card's origin id."""
     return f"login:{routine}:{origin}"
 
 
 def leave(database: sqlite3.Connection, work: tasks.Task, address: str, *, now: float) -> LoginCard:
-    """Leave the login card for the site of `address` (an http(s) sign-in page) for the routine
-    `work`'s card belongs to: none while the user's Dismiss of the last holds it off (less than
-    `DISMISS_HOLDS` ago, the routine unchanged since), the open one reused while its work goes on,
-    else a new card waiting for the user to start its sign-in. Only the address's plain form
-    (`web_address`: origin and path) is kept and given to the card's sign-in run, so nothing written
-    into it becomes that run's words. ValueError for an address that isn't a website's."""
+    """No card while the user's last Dismiss holds it off, else the open one reused or a new one.
+    Only the address's plain form reaches the sign-in run. ValueError for an address that isn't a
+    website's."""
     address = web_address(address)
     if not address:
         raise ValueError("Give the sign-in page's address as written in the address bar.")
     origin = web_origin(address)
     card_id = execution_cards.owning_card(database, work.id, discussions=False)
     card = execution_cards.find(database, card_id) if card_id else None
-    routine = card.routine_id if card and card.routine_id else ATLAS
-    named = routines.find(database, routine) if routine != ATLAS else None
+    routine = card.routine_id if card and card.routine_id else NO_ROUTINE
+    named = routines.find(database, routine) if routine != NO_ROUTINE else None
     revision = named.revision if named else None
     with transaction(database):
         newest = database.execute(
@@ -97,8 +84,7 @@ def leave(database: sqlite3.Connection, work: tasks.Task, address: str, *, now: 
 
 
 def mark_signed_in(database: sqlite3.Connection, task_id: str, *, now: float) -> bool:
-    """Keep that the login card whose sign-in work is `task_id` saw its site signed in; False,
-    changing nothing, when `task_id` is no login card's work."""
+    """False, changing nothing, when `task_id` is no login card's work."""
     with transaction(database):
         marked = database.execute(
             "UPDATE login_cards SET signed_in_at=? WHERE task_id=?", (now, task_id)
@@ -107,9 +93,8 @@ def mark_signed_in(database: sqlite3.Connection, task_id: str, *, now: float) ->
 
 
 def signed_in(database: sqlite3.Connection) -> list[str]:
-    """Each login card whose sign-in work finished after reporting the site signed in
-    (`mark_signed_in`), or after the user dismissed its Secure Form, leaves Approvals, its notices
-    settled. A run that finished without either keeps its card. The cards that left, by id."""
+    """Each login card whose sign-in work finished after reporting the site signed in, or after
+    the user dismissed its Secure Form, leaves Approvals; returns the ids of those that left."""
     with transaction(database):
         done = [
             str(row[0])
@@ -127,8 +112,6 @@ def signed_in(database: sqlite3.Connection) -> list[str]:
     return done
 
 
-# The card `l`'s sign-in work last asked with a Secure Form the user dismissed, and never saw the
-# site signed in after.
 _FORM_DECLINED = (
     "SELECT 1 FROM secure_forms f WHERE f.task_id=l.task_id AND f.state='declined' "
     "AND l.signed_in_at IS NULL AND f.asked_at=(SELECT max(asked_at) FROM secure_forms "
@@ -137,8 +120,6 @@ _FORM_DECLINED = (
 
 
 def _dismissed_at(database: sqlite3.Connection, card_id: str) -> float | None:
-    """When the user dismissed the card, or the Secure Form its sign-in last asked with, while it
-    stays dismissed; None for one they didn't (Atlas withdrawing it is no Dismiss of theirs)."""
     row = database.execute(
         "SELECT d.dismissed_at FROM card_dismissals d "
         "JOIN execution_attention e ON e.task_id=d.card_id "
@@ -164,10 +145,8 @@ def _left(
     address: str,
     now: float,
 ) -> str:
-    """A new card, its earlier ones for the routine and site off Approvals, and its sign-in work
-    waiting for the user's Continue; in the caller's transaction."""
     site = urlsplit(origin).hostname or origin
-    named = routines.find(database, routine) if routine != ATLAS else None
+    named = routines.find(database, routine) if routine != NO_ROUTINE else None
     whose = f" for {named.name}" if named else ""
     title = f"Sign in to {site}{whose}"
     asks = (
@@ -194,7 +173,6 @@ def _left(
         "SELECT task_id FROM login_cards WHERE routine=? AND origin=?", (routine, origin)
     ).fetchall():
         execution_cards.hide(database, str(earlier[0]))
-    # Before the card, whose words come with it.
     execution_cards.status_card(database, task.id)
     database.execute(
         "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,origin_id,"

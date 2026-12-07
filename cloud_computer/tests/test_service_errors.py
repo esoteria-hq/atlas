@@ -25,8 +25,6 @@ def test_an_unreadable_request_is_invalid(service: TestClient) -> None:
 def test_an_error_inside_a_route_is_not_called_an_invalid_request(
     tmp_path: Path, pages: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Every /computer/ call answered "Invalid request." for an hour, so Atlas couldn't open
-    # the Terminal and nothing said why.
     async def broken(*_: object, **__: object) -> object:
         raise ValueError("a bug in the service")
 

@@ -1,16 +1,9 @@
-// Where passwords and sign-ins are kept on this Mac, and where macOS or a shell runs what it
-// finds (launch agents, shell startup files): off-limits to Files whatever the user asks
-// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md) and unreadable to
-// Commands' box (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md).
-// Where keys and sign-ins are kept is off-limits at any depth (a project's .ssh, a copy of an old
-// home folder among the user's documents), to Files, Commands' box and a coding job's box alike,
-// as on the engine's own Device (atlas/devices/local_folders.py), the names the Mac and the engine
-// share read from one list (atlas/devices/off_limits.json); the places a shell or macOS runs from
-// only at a home folder.
-// Checked on where a path really is, so a link into one of these is off-limits too, and on
-// /System/Volumes/Data's spelling of the same place. macOS compares names without case.
-// Atlas started with a stand-in HOME (a verify run's `--files`) still guards the account's own home
-// and reaches only the stand-in (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
+// Where passwords and sign-ins are kept on this Mac, and where macOS or a shell runs what it finds:
+// off-limits to Files whatever the user asks
+// (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md; allow-word: rep) and
+// unreadable to Commands' box
+// (docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md). Checked where a
+// path really is and by /System/Volumes/Data's spelling of it; macOS compares names without case.
 import { realpathSync } from "node:fs";
 import { basename, join } from "node:path/posix";
 import shared from "../../../../atlas/devices/off_limits.json";
@@ -21,8 +14,7 @@ import shared from "../../../../atlas/devices/off_limits.json";
 export const SECRETS: readonly string[] = [
   ...shared.secrets,
   "Library/Keychains",
-  // Browsers' profiles: saved passwords, cookies and sign-ins. Atlas's own Chrome (a self-hosted
-  // Atlas's) keeps its profile in <ATLAS_HOME>/atlas-chrome, off-limits with Atlas's own folders.
+  // Browsers' profiles: saved passwords, cookies and sign-ins.
   "Library/Safari",
   "Library/Cookies",
   "Library/Containers/com.apple.Safari",
@@ -117,10 +109,8 @@ export function isSecret(path: string): boolean {
   );
 }
 
-/** Where each shared place at `homes` really is when it is a link (a ~/.ssh kept in Dropbox, a
- * ~/.zshrc in a dotfiles folder), so what it leads to is off-limits too. Only the shared names,
- * all in the home folder itself: following ~/Library's could bring up macOS's prompt for another
- * app's data. */
+// Only the shared names in the home folder itself: following ~/Library's could bring up macOS's
+// prompt for another app's data.
 function linkedFrom(homes: readonly string[]): string[] {
   return homes.flatMap((home) =>
     [...shared.secrets, ...shared.at_roots].flatMap((place) => {

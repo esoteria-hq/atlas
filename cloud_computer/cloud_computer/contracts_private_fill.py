@@ -1,10 +1,7 @@
 """The private fill's request and receipt: values the engine holds in memory (a saved password,
 a code the user typed into a Secure Form) go into a page's fields, and only a receipt per field
-comes back. Each value is a SecretStr, so no text form of the request shows it, and each names
-its kind, the Secure Form's own (docs/specs/2026-10-29-cloud-computer.md, The Secure Form): the
-service types a password only into a password field, and no other secret into a search box or a
-text area, whose words a page shows or sends on. Its preflight checks the same targets on the live
-page before a Secure Form is shown, with no values at all."""
+comes back. A value's kind decides the fields it may go in
+(docs/specs/2026-10-29-cloud-computer.md, The Secure Form)."""
 
 from typing import Literal, Self
 from urllib.parse import urlsplit
@@ -42,8 +39,6 @@ type FieldKind = Literal[
 ]
 
 
-# The kinds that are secret: the Secure Form shows them hidden, and a page showing one of them
-# anywhere stays protected.
 SECRET_KINDS: frozenset[FieldKind] = frozenset(
     {"password", "otp", "card_number", "security_code", "other_secret"}
 )

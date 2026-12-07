@@ -1,4 +1,4 @@
-// The Screen: the rep's cloud computer live in the side pane while Atlas works in it.
+// The Screen: the user's cloud computer live in the side pane while Atlas works in it.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -9,7 +9,6 @@ import { type Drawn, drawn } from "./fake-screen-view";
 import { openMainWindow } from "./open-main-window";
 import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
-/** The `n`th view the Screen drew, counting from 0. */
 function view(n: number): Drawn {
   const found = drawn[n];
   if (!found) throw new Error(`the Screen drew ${drawn.length} views, not ${n + 1}`);
@@ -28,6 +27,9 @@ async function browsing(engine: FakeEngine) {
       text: "Using the cloud computer",
       page_title: "Acme pricing",
       page_url: PRICING,
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     }),
   );
   return { user, run };
@@ -53,6 +55,9 @@ describe("the Screen", () => {
         state: "ready",
         text: "Using the cloud computer",
         task_id: "native-task",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
 
@@ -67,6 +72,9 @@ describe("the Screen", () => {
         state: "ready",
         text: "Using the cloud computer",
         task_id: "native-task",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(drawn).toHaveLength(2);
@@ -101,6 +109,9 @@ describe("the Screen", () => {
         text: "Using the cloud computer",
         page_title: "Acme customers",
         page_url: "https://acme.com/customers",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
 
@@ -125,6 +136,9 @@ describe("the Screen", () => {
         text: "Starting the cloud computer…",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "starting",
       }),
     );
     expect(entry()).toHaveTextContent("Waking up…");
@@ -135,12 +149,14 @@ describe("the Screen", () => {
         text: outOfHours,
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "out_of_hours",
       }),
     );
 
     expect(entry()).toHaveTextContent("Can't be used");
     expect(entry()).toHaveAccessibleDescription(new RegExp(outOfHours));
-    // No second note of the stage beside it.
     expect(screen.queryByRole("status", { name: "The cloud computer" })).toBeNull();
     expect(screen.getAllByText(outOfHours).every((said) => entry().contains(said))).toBe(true);
     expect(screen.queryByRole("complementary", { name: "Screen" })).not.toBeInTheDocument();
@@ -160,6 +176,8 @@ describe("the Screen", () => {
         text: turn,
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
       }),
     );
 
@@ -175,12 +193,13 @@ describe("the Screen", () => {
     const pane = screen.getByRole("complementary", { name: "Screen" });
     expect(within(pane).getByText("Browsing from the cloud")).toBeInTheDocument();
 
-    // The Mac's route attached: the engine tells the session its last update again, on it.
     await engineDoes(() =>
       engine.publish(run.sessionId, "computer.update", {
         state: "ready",
         text: "Using the cloud computer",
         route: "mac",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(within(pane).getByText("Browsing from your Mac's connection")).toBeInTheDocument();
@@ -193,6 +212,8 @@ describe("the Screen", () => {
         state: "ready",
         text: "Using the cloud computer",
         route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(within(pane).getByText("Browsing from the cloud")).toBeInTheDocument();
@@ -245,6 +266,9 @@ describe("the Screen", () => {
         text: "Getting your cloud computer ready…",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "user",
+        lifecycle: "recovering",
       }),
     );
     expect(screen.getByRole("complementary", { name: "Screen" })).toHaveTextContent(
@@ -256,6 +280,9 @@ describe("the Screen", () => {
         text: "Your computer resumed.",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "user",
+        lifecycle: "ready",
       }),
     );
     expect(view(0).viewOnly).toBe(false);
@@ -285,6 +312,8 @@ describe("the Screen", () => {
         page_title: null,
         page_url: null,
         held_by: "atlas",
+        route: "cloud",
+        lifecycle: "ready",
       }),
     );
 
@@ -308,6 +337,8 @@ describe("the Screen", () => {
         page_title: null,
         page_url: null,
         held_by: "user",
+        route: "cloud",
+        lifecycle: "ready",
       }),
     );
 
@@ -332,7 +363,6 @@ describe("the Screen", () => {
     await engineDoes(() => view(0).pasted(40, 40));
     expect(pane).not.toHaveTextContent("were pasted");
 
-    // Handing back drops it too.
     await engineDoes(() => view(0).pasted(2_000, 9_500));
     expect(pane).toHaveTextContent("were pasted");
     await user.click(screen.getByRole("button", { name: "Hand back" }));
@@ -355,6 +385,9 @@ describe("the Screen", () => {
         text: "The cloud computer went to sleep.",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "sleeping",
       }),
     );
     expect(pane).toHaveTextContent("The cloud computer went to sleep.");
@@ -366,6 +399,9 @@ describe("the Screen", () => {
         text: "Your computer resumed.",
         page_title: null,
         page_url: null,
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
     expect(pane).not.toHaveTextContent("were pasted");
@@ -389,7 +425,6 @@ describe("the Screen", () => {
     );
     await engineDoes(() => run.complete());
 
-    // Take over lives on the Screen, not in the chat.
     expect(within(sessionLog()).queryByRole("button", { name: "Take over" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cloud computer" }));
     await user.click(await screen.findByRole("button", { name: "Take over" }));
@@ -410,12 +445,9 @@ describe("the Screen", () => {
 
 const ROSA = "https://www.linkedin.com/in/rosa-lima";
 
-/** Atlas's website card for removing Rosa, its page parked on the chat's cloud computer. */
 const REMOVAL: ApprovalCard = {
   ...PRICING_DRAFT,
   id: "rosa-card",
-  // A card in Rosa's chat is a chat card, as the engine places it: the FE pass keeps a chat card's
-  // keys as they are, never behind More (FIX-SPEC-R5 R4; merge B1).
   place: "chat",
   kind: "browser.send",
   account: "www.linkedin.com",
@@ -433,8 +465,6 @@ const REMOVAL: ApprovalCard = {
 
 const screenPane = () => screen.getByRole("complementary", { name: "Screen" });
 
-/** The chat "Rosa", whose run opened Rosa's profile on the cloud computer and, with `card`,
- * left its website card waiting on the user. */
 async function rosasChat(engine: FakeEngine, card = true) {
   const { user, messageBox } = await openSessionPage(engine);
   await user.type(messageBox(), "Remove Rosa Lima from my LinkedIn connections{Enter}");
@@ -446,6 +476,9 @@ async function rosasChat(engine: FakeEngine, card = true) {
       page_title: "Rosa Lima",
       page_url: ROSA,
       task_id: "rosa-task",
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
     });
     if (card) run.proposeCard("call-1", { ...REMOVAL, session_id: run.sessionId });
     run.complete(card ? "Removing Rosa waits on your card." : "Rosa's profile is open.");
@@ -454,7 +487,6 @@ async function rosasChat(engine: FakeEngine, card = true) {
   return { user, run };
 }
 
-/** The window reloads (it hears none of the chat's updates from before) and opens "Rosa". */
 async function reloaded(engine: FakeEngine) {
   cleanup();
   const { user } = await openMainWindow({ engine });
@@ -481,12 +513,13 @@ describe("the Screen after a reload", () => {
     await waitFor(() =>
       expect(within(screenPane()).getByRole("button", { name: "Hand back" })).toBeInTheDocument(),
     );
-    // Atlas tells the chat it uses the computer while the user still holds it, as the engine did
-    // in verify-atlas run 2026-11-11-05-01-32-20.
     await engineDoes(() =>
       engine.publish(run.sessionId, "computer.update", {
         state: "ready",
         text: "Using the cloud computer",
+        route: "cloud",
+        held_by: "atlas",
+        lifecycle: "ready",
       }),
     );
 

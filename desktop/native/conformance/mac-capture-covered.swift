@@ -24,7 +24,6 @@ func panel(_ frame: NSRect, _ color: NSColor, level: NSWindow.Level) -> NSWindow
     return window
 }
 
-/// Red, green and blue at a point a share of the way across and down a picture, 0 to 255.
 func color(in image: CGImage, x: Double, y: Double) -> [Int] {
     var pixel = [UInt8](repeating: 0, count: 4)
     let space = CGColorSpace(name: CGColorSpace.sRGB)!

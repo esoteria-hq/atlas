@@ -10,7 +10,6 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def junit(folder: Path, group: str, *files: str) -> None:
-    """A shard's JUnit for `group`: a top-level suite a file, each with a describe nested in it."""
     folder.mkdir(parents=True, exist_ok=True)
     case = '<testcase name="t" time="0.1"/>'
     suites = "".join(
@@ -36,7 +35,6 @@ def test_shards_that_ran_each_file_once_pass(tmp_path: Path) -> None:
     junit(tmp_path / "desktop-test-results-1", "node", "tests/a.test.ts")
     junit(tmp_path / "desktop-test-results-2", "dom", "tests/b.test.tsx")
 
-    # A describe nested in a file is not the file run again.
     assert problems(["tests/a.test.ts", "tests/b.test.tsx"], ran(tmp_path)) == []
 
 
@@ -52,7 +50,6 @@ def test_a_file_no_shard_ran_twice_or_unknown_is_named(tmp_path: Path) -> None:
 
 
 def test_the_check_fails_when_a_shard_left_files_out(tmp_path: Path) -> None:
-    # Every file the runner covers but one, as a lost shard would leave them.
     every = covered()
     junit(tmp_path / "desktop-test-results-1", "node", *every[1:])
 

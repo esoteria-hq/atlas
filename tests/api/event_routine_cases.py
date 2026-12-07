@@ -1,7 +1,5 @@
-"""What the event routine tests share (tests/api/test_event_routines_*.py and the other tests that
-save an event routine): the engine's options, an event routine saved on a Slack conversation, a
-connection warmed up so its first review is done, a Slack thread's payload, and a deal's Open item
-the user paused."""
+"""What the event routine tests share (tests/api/test_event_routines_*.py and the other tests
+that save an event routine)."""
 
 import pytest
 from fastapi.testclient import TestClient

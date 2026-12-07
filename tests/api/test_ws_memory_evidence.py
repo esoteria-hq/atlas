@@ -1,7 +1,4 @@
-"""Daily files and evidence over /ws: a fact the user says in chat is kept with the day and place
-it was learned, that day's daily file keeps their exact words and the message under the same
-learning id, RecallMemory finds a line with its day, place and words and searches the daily files,
-What Atlas knows' Recently learned reads them, and they never reach the prompt."""
+"""Daily files and evidence over /ws."""
 
 import json
 from datetime import UTC, date, datetime, timedelta
@@ -19,7 +16,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 
 SAID = "I'm moving to Delhi next month, the flat in Saket is booked"
-# 20:00 UTC on Friday, October 30 is 01:30 on Saturday, October 31 in Kolkata.
 SAID_AT = datetime(2026, 10, 30, 20, 0, tzinfo=UTC)
 USERS_DAY = date(2026, 10, 31)
 
@@ -31,7 +27,6 @@ def in_kolkata(clock: MovableClock) -> None:
 
 
 def say_im_moving(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """The user tells Atlas in chat; the model saves it. The session and the message's id."""
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply(
         ToolCall(
@@ -137,7 +132,13 @@ def test_recently_learned_lists_the_days_learnings_with_their_sources_and_words(
         "context",
         SAID,
     )
-    assert learned["source"] == {"kind": "chat", "title": "Moving", "to": None, "channel": None}
+    assert learned["source"] == {
+        "kind": "chat",
+        "title": "Moving",
+        "to": None,
+        "channel": None,
+        "computer": None,
+    }
     assert learned["at"] == SAID_AT.timestamp()
 
 

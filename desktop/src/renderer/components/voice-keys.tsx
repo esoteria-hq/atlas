@@ -1,7 +1,5 @@
-// The website's voice keys (window.atlas.voice; the desktop's voice is its keys and the capsule):
-// DictateKey in a chat box, which types what the rep says into it, and TalkKey in the top bar,
-// held (or Ctrl+Shift+Space held while the tab is in front) to work the page by voice as Compose
-// over Atlas's window does, a spoken yes deciding an everyday card only, by the engine's rule.
+// The website's voice keys: DictateKey in a chat box, and TalkKey in the top bar to work the page
+// by voice.
 import { useEffect, useRef, useState } from "react";
 import type { HeardOutcome, VoiceTake } from "../../preload/bridge";
 import { attempt } from "../lib/attempt";
@@ -52,7 +50,6 @@ export function DictateKey({
       disabled={disabled || (busy && !listening)}
       onClick={() => void press()}
     >
-      {/* Red while it listens, as a recording light is. */}
       <Icon
         name="mic"
         size="s"
@@ -132,7 +129,6 @@ export function TalkKey() {
   );
 }
 
-/** What a press did, said as the capsule says it on the desktop. */
 function say(outcome: HeardOutcome): void {
   if (outcome.kind === "acted" || outcome.kind === "refused") toast(outcome.notice);
   else if (outcome.kind === "which")

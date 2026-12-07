@@ -152,7 +152,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         self._key = KEY
         self._pages: dict[str, Page] = {}
         self._current = Page("about:blank", "", "")
-        # The tasks whose browser opened a page; another task's browser is still a blank tab.
         self._browsing: set[str] = set()
         self._refusals: dict[str, tuple[int, Json]] = {}
         self._notice: str | None = None
@@ -160,7 +159,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         self.picture = ""
         self.waits: list[float] = []
         self.demonstrations: dict[str, Json] = {}
-        # Each demonstration's start: who held its task as it gave the task to the user.
         self._demonstrated: dict[str, Json] = {}
         # Where Stop publishes a recording; None: the recording came out empty.
         self.demonstration_session: str | None = "~/teach-sessions/teach-20261102T120000Z-demo"
@@ -394,7 +392,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                         "status": "recording",
                         "partial": False,
                         "detail": None,
-                        "activity": [],
                         "session": None,
                     },
                 )
@@ -406,7 +403,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 if path.endswith("finish"):
                     demo.update(
                         status="captured",
-                        activity=[{"at": 1, "kind": "input"}],
                         session=self.demonstration_session,
                     )
                 return answer(200, {**demo, **self._control(body.get("task_id"))})
@@ -458,8 +454,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                 return answer(404, {"detail": "Not Found"})
 
     def _teaching_deleted(self, body: Json) -> httpx.Response:
-        """The user's Discard leaves the task with them; the engine's restart drop of one still
-        recording (`give_back`) gives it back, unless control switched since its start."""
         demo = self.demonstrations.pop(body["id"], None)
         if (
             body.get("give_back")
@@ -669,7 +663,6 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         )
 
     def _control(self, task_id: str | None) -> Json:
-        """Who holds `task_id`, as an answer that may have moved it says (`control`)."""
         return {"control": self.controls.state(task_id)}
 
     def _answer_tabs(self, body: Json) -> httpx.Response:

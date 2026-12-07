@@ -1,7 +1,5 @@
 """ListMachines where the engine's own Device reads a computer's files beside the app on it: one
-computer, its files read through the engine's own Device, never a second computer with Files off
-(live run 2026-12-04-06-14-08-209068 told the user of "the second registered computer, which has
-Files switched off")."""
+computer, its files read through the engine's own Device, never a second computer with Files off."""
 
 import socket
 
@@ -39,7 +37,6 @@ def test_the_app_and_the_engines_own_device_on_one_computer_are_one_computer(
 def test_on_a_pc_the_app_and_this_pc_are_one_computer(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # The engine's own Device on Windows is This PC; the app there says the PC's host name.
     files_computer.engine_reads_on("windows")
     with (
         mac_on_the_line(

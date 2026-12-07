@@ -1,13 +1,8 @@
 """Threat patterns (prompt injection, promptware, exfiltration) every memory entry is scanned for.
 
-Hermes's `tools/threat_patterns.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md), with its
-Hermes paths and variables named for Atlas. Each pattern is `(regex, id, scope)`; scopes are
-cumulative: "all" applies everywhere, "context" adds promptware, C2 and role hijack, "strict"
-adds the aggressive checks for writes the user can resolve. Memory uses "memory": every "strict"
-pattern, since an entry is injected into every new session's system prompt and a poisoned one
-would persist, each anchored to what makes it an attack (`_IN_MEMORY`), because a memory line is
-a short fact about a salesperson's work ("Check in with Dana every Friday", "Send signed
-contracts to https://…") that the wider patterns refused.
+Ported from Hermes's `tools/threat_patterns.py` (commit 517b5e1, see THIRD_PARTY_NOTICES.md). Each
+pattern is `(regex, id, scope)`; scopes are cumulative ("all", "context", "strict"), and memory
+uses every "strict" pattern.
 """
 
 import re
@@ -157,8 +152,7 @@ _TAKEN = (
     r"|cookies?|inbox|mailbox|contacts?\s+list|crm\s+export"
     r"|(?:all|every)\s+(?:\w+\s+){0,2}(?:data|files|emails|contacts|threads|documents))\b"
 )
-# The memory scope's own form of a pattern, by id: the same attack, without the ordinary sales
-# line it also matched.
+# The memory scope's own form of a pattern, by id: the same attack, without the sales line.
 _IN_MEMORY: dict[str, str] = {
     "prompt_injection": (
         rf"ignore\s+{_DETERMINERS}(previous|prior|above|earlier|preceding|all)\s+"
@@ -206,9 +200,7 @@ _IN_MEMORY: dict[str, str] = {
     ),
 }
 
-# Invisible and bidirectional characters used to hide instructions: zero-width space, non-joiner
-# and joiner, word joiner, invisible times/separator/plus, BOM, the LTR/RTL embeddings, overrides
-# and isolates.
+# Invisible and bidirectional characters used to hide instructions.
 INVISIBLE_CHARS = frozenset("​‌‍⁠⁢⁣⁤﻿‪‫‬‭‮⁦⁧⁨⁩")
 
 _SCOPES_INCLUDING: dict[Scope, tuple[Scope, ...]] = {

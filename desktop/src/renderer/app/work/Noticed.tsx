@@ -1,15 +1,16 @@
-// `Atlas noticed` (FIX-SPEC-AREAS 4.4, A-R7, A-R8): what the engine saw in this user's own work and
-// offers to do on a schedule. Two tiles at most, in the engine's order; the rest wait their turn.
-// No count, no badge. A tile is one button (FIX-SPEC-VISUAL section 3; DESIGN-ROUND-START-TILES 2.5):
-// the faces of the people the finding names lead it, two at most, else its sentence starts at its
-// left edge; then the engine's evidence sentence, then at rest one line: the repeat glyph at 13 px
-// in the third ink and the cadence, and its money when the engine sends a figure. The engine's
-// `what` is the opened card's (and the tile's description). No mark leads it: the shelf's own glyph
-// on every tile would only repeat its name. Raised only raises it. Pressed, it opens in place as the opening's card (R212), 760 px wide, directly
-// under the label, the tile not drawn while it is open: the sentence once as the heading, `Not now`
-// and `Add routine` (the black key). `Not now` retires it at once, before the engine answers.
-// The words are all the engine's: the desktop writes no suggestion (A-R8).
-// `Tune` is built and drawn only when areas ask 9 (V68) answers; nothing reads it today.
+// `Atlas noticed`: what the engine saw in this user's own work and offers to do on a schedule. Two
+// tiles at most, in the engine's order; the rest wait their turn. No count, no badge. A tile is one
+// button: the faces of the people the finding names lead it, two at most, else its sentence starts
+// at its left edge; then the engine's evidence sentence, then at rest one line: the repeat glyph at
+// 13 px in the third ink and the cadence, and its money when the engine sends a figure. The
+// engine's `what` is the opened card's (and the tile's description). No mark leads it: the shelf's
+// own glyph on every tile would only repeat its name. Raised only raises it. Pressed, it opens in
+// place as the opening's card, 760 px wide, directly under the label, the tile not drawn
+// while it is open: the sentence once as the heading, `Not now` and `Add routine` (the black key).
+// `Not now` retires it at once, before the engine answers. The words are all the engine's: the
+// desktop writes no suggestion. With nothing noticed it is not drawn at all; `Tune`, which
+// says what to bring here, stands beside the page's title (WorkPage.tsx), so an empty heading never
+// holds it.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -32,16 +33,14 @@ import { bringOpenedIntoView } from "../shell/open-in-view";
 import { addedRecord, noteAdded } from "./added-here";
 import type { Area } from "./areas";
 import { asSentence } from "./next-moves";
-import { COVER_AT_REST, GRID } from "./StartGallery";
+import { COVER_AT_REST, GRID } from "../make";
 import { MOST_SUBJECT_FACES } from "./starter-subject";
 import { ADD_ROUTINE, NOT_NOW, SECTION, TUNE } from "./work-words";
 
-/** The most noticed tiles drawn at once (A-R7). */
 export const MOST_NOTICED = 2;
-/** A noticed card is the width it is on Needs you (A-R2). */
 export const CARD_WIDTH = "max-w-[760px]";
 
-/** The people the engine's evidence names (areas ask 3, V28), read defensively: up to three. */
+/** The people the engine's evidence names, read defensively: up to three. */
 export function subjectsOf(opening: object): string[] {
   const subjects: unknown = Reflect.get(opening, "subjects");
   if (!Array.isArray(subjects)) return [];
@@ -53,7 +52,7 @@ export function subjectsOf(opening: object): string[] {
     .slice(0, 3);
 }
 
-/** The steering sentence the user gives an area (areas ask 9, V68). Nothing serves it today. */
+/** The steering sentence the user gives an area: its standing check (`useAreaBrief`). */
 export interface AreaBrief {
   text: string;
   save: (text: string) => void;
@@ -63,45 +62,20 @@ export function Noticed({
   area,
   openings,
   columns,
-  brief = null,
 }: {
   area: Area;
-  /** The area's openings in the engine's order (`nextFor`'s opening, then waiting). */
   openings: readonly RoutineSuggestion[];
-  /** How many tiles fit a row of the page's grid. */
   columns: number;
-  brief?: AreaBrief | null;
 }) {
   const [settled, setSettled] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [tuning, setTuning] = useState(false);
   const shown = openings.filter((one) => !settled.includes(one.id)).slice(0, MOST_NOTICED);
-  // With no evidence the shelf is not drawn, and nothing fills in for it (A-R7).
   if (!shown.length) return null;
   const opened = shown.find((one) => one.id === open) ?? null;
-  // Two columns where four or more fit; else the whole row, one over the other.
   const span = columns >= 4 ? "col-span-2" : "col-span-full";
   return (
     <section aria-label={SECTION.noticed} data-noticed="" className="flex flex-col gap-3">
-      <SectionLabel
-        as="h2"
-        after={
-          brief ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={tuning}
-              onClick={() => setTuning((was) => !was)}
-            >
-              {TUNE.key}
-            </Button>
-          ) : undefined
-        }
-      >
-        {SECTION.noticed}
-      </SectionLabel>
-      {tuning && brief && <TuneCard brief={brief} onClose={() => setTuning(false)} />}
+      <SectionLabel as="h2">{SECTION.noticed}</SectionLabel>
       {opened && (
         <OpeningCard
           key={opened.id}
@@ -149,8 +123,6 @@ function NoticedTile({
   span: string;
   onOpen: () => void;
 }) {
-  // One tile lit in the window (8.3 H14): keyboard-led, the one holding focus; else the one under
-  // the pointer.
   const { lit: raised, on } = useTileLit();
   const faces = subjectsOf(opening);
   return (
@@ -166,13 +138,11 @@ function NoticedTile({
         onClick={onOpen}
         {...on}
         className={cn(
-          // 96 px tall (A-R69); what leads it is its people, or nothing (2.5).
           "flex h-[96px] w-full items-start gap-3 rounded-[10px] bg-paper-2 p-4 text-left outline-offset-2",
           raised ? "raise" : COVER_AT_REST,
         )}
       >
         {faces.length > 0 && (
-          // Two at most, side by side, as a start shows them (M-15).
           <span data-noticed-faces="" className="flex flex-none gap-1">
             {faces.slice(0, MOST_SUBJECT_FACES).map((name) => (
               <span
@@ -193,8 +163,6 @@ function NoticedTile({
           >
             {opening.evidence}
           </span>
-          {/* Its second line at rest: the repeat glyph and the cadence, as the build rated 10 drew
-              it; the engine's `what` is the opened card's first line (7.5, ruling 2). */}
           <span className="flex min-w-0 items-center gap-2 text-faint text-ink-3">
             <span
               data-noticed-cadence=""
@@ -211,7 +179,6 @@ function NoticedTile({
   );
 }
 
-/** The opening opened in place: the lit card with `Not now` and `Add routine` (R161, R212). */
 function OpeningCard({
   area,
   opening,
@@ -234,8 +201,6 @@ function OpeningCard({
     bringOpenedIntoView(() =>
       document.querySelector<HTMLElement>(`main [data-card="${CSS.escape(key)}"]`),
     );
-    // Opened by the user's own act, the card takes focus, so the keyboard has a place in it; Tab
-    // goes on to its keys, Escape returns focus to the tile.
     place.current?.focus({ preventScroll: true });
     return () => dropRow(key);
   }, [key]);
@@ -243,7 +208,6 @@ function OpeningCard({
     act(opening);
     onSettled();
   };
-  /** A-R29: the routine added from this area is recorded at the press, for its `Routines` shelf. */
   const add = () => {
     noteAdded(queries, addedRecord(area.id, opening));
     settle(moves.add);
@@ -293,7 +257,6 @@ function OpeningCard({
   );
 }
 
-/** `Tune`'s card: one field holding the user's sentence, `Cancel` and `Save` (the black key). */
 export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => void }) {
   const [text, setText] = useState(brief.text);
   const save = (event: FormEvent) => {
@@ -302,8 +265,10 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
     onClose();
   };
   return (
-    <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
-      <OpenLayer onClose={onClose}>
+    // The layer holds the card's own element: CardFrame takes no ref, and a layer without one
+    // never hears Escape.
+    <OpenLayer onClose={onClose}>
+      <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
         <CardFrame id="tune" label={TUNE.heading} lit={false}>
           <CardHeading>{TUNE.heading}</CardHeading>
           <form onSubmit={save} className="flex flex-col gap-3">
@@ -311,6 +276,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
               aria-label={TUNE.placeholder}
               placeholder={TUNE.placeholder}
               value={text}
+              maxLength={300}
               onChange={(event) => setText(event.target.value)}
               className="w-full rounded-[6px] bg-paper px-3 py-2 text-body text-ink outline-none placeholder:text-ink-3"
             />
@@ -322,7 +288,7 @@ export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => 
             </div>
           </form>
         </CardFrame>
-      </OpenLayer>
-    </div>
+      </div>
+    </OpenLayer>
   );
 }

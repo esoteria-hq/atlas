@@ -1,5 +1,4 @@
-// The links in a Rolodex page's markdown (app/person/page-links.ts): [[links]] become markdown
-// links named by the linked page, and each link's place inside the app, however the page wrote it.
+// The links in a Rolodex page's markdown (app/person/page-links.ts).
 import { describe, expect, it } from "vitest";
 import { placeOfLink, withPageLinks } from "../../src/renderer/app/person/page-links";
 

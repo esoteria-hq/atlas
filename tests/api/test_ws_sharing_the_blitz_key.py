@@ -1,9 +1,5 @@
-"""Every Profile shares Esoteria's one Blitz key fairly, at the engine's socket with the fake Blitz:
-the operator's Blitz share in config.yaml paces the Profile's lookups to its requests a second; a
-Sales quote that could use more records than the share has left this month holds Pay back, and
-lookups stop at the share; Blitz's 429 waits as long as Blitz asks, charging nothing; its 402
-pauses Atlas's lookups, saying so on the quote, its receipt and to the model, and charges nothing
-more. Blitz is never named to the rep or the model."""
+"""Every Profile shares Esoteria's one Blitz key fairly, at the engine's socket with the fake
+Blitz."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -28,8 +24,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_blitz import KEY, FakeBlitz
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -46,7 +41,6 @@ ASK = "Find the work emails of these people"
 
 @pytest.fixture(autouse=True)
 def switched_on(monkeypatch: pytest.MonkeyPatch, fake_blitz: FakeBlitz) -> None:
-    """The server holds Esoteria's Blitz key and its price list; Blitz knows everyone's email."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list()
     for n, person in enumerate(PEOPLE, 1):
@@ -62,7 +56,6 @@ def find(people: list[Json], call_id: str = "f") -> ToolCall:
 
 
 def sent_after_the_first(fake_blitz: FakeBlitz) -> list[float]:
-    """When each request to Blitz went, in seconds after the first."""
     first = fake_blitz.requests[0].at
     return [request.at - first for request in fake_blitz.requests]
 
@@ -173,7 +166,6 @@ def test_lookups_stop_at_the_share_when_it_runs_out_while_they_work(
     fake_blitz.hold_after(2, third)
     decide(rpc, card, "approve")
     third.wait_reached()
-    # The operator gives the Profile less of the key while its third lookup is under way.
     price_list(share=(100, 3))
     third.release()
     replied(rpc, session_id, "Found 3: the share ran out.")
@@ -326,8 +318,6 @@ def test_while_atlass_lookups_are_paused_a_quote_holds_pay_back_until_the_pause_
 
 
 def paying(fake_openai: FakeOpenAI, rpc: Rpc, quote: Json, lookup: ToolCall) -> None:
-    """Atlas quotes `quote` in another chat and the rep pays it, the task carrying on to make
-    `lookup`; the events from Pay on are left for the test to read."""
     _, card = propose(fake_openai, rpc, quote, ASK)
     fake_openai.reply(lookup)
     fake_openai.reply("Done.")
@@ -335,7 +325,6 @@ def paying(fake_openai: FakeOpenAI, rpc: Rpc, quote: Json, lookup: ToolCall) -> 
 
 
 def held_back_update(rpc: Rpc, card_id: str, held: bool) -> Json:
-    """The next approval.update of the card that shows Pay held back (`held`) or not."""
     while True:
         event = rpc.event()
         card = event["payload"].get("card") if event["type"] == "approval.update" else None
@@ -347,7 +336,6 @@ def test_a_quote_on_screen_shows_pay_held_back_while_lookups_are_paused_and_paya
     fake_openai: FakeOpenAI, rpc: Rpc, fake_blitz: FakeBlitz, clock: MovableClock
 ) -> None:
     _, waiting = propose(fake_openai, rpc, emails(2), ASK)
-    # Another quote's lookup finds Blitz's allowance used up, which pauses every quote's lookups.
     fake_blitz.refuse_next(402, "Fair use limit reached")
     paying(fake_openai, rpc, emails(1), find(PEOPLE[:1]))
 

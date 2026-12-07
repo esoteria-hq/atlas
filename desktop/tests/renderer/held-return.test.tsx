@@ -1,11 +1,4 @@
-// S1 (the steward's safety condition for the gate-walk batch): Return, Space and a held Return on
-// a focused card, or on its head, only open the card. They never press its main key (Send,
-// Approve, Do it…), and never the chat's Send: reaching a main key is a move of its own.
-//
-// A held key is a fresh keydown followed by keydowns with `repeat` set, each sent to whatever has
-// focus at that moment; a browser presses a focused button on each Return keydown it is not told
-// to ignore, and on a Space let go over it. `heldRepeat` and `spaceUp` do what the browser does
-// (jsdom presses nothing by itself).
+// Return, Space and a held Return on a focused card, or on its head, only open the card.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -15,8 +8,10 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, rowOf } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
-/** One repeat of a held Return on `element`, as the browser sends it: a keydown with `repeat`
- * set and, unless it was refused, the press a button takes on Return. */
+/**
+ * As the browser sends it: a keydown with `repeat` set and, unless refused, the press a button
+ * takes on Return.
+ */
 function heldRepeat(element: Element) {
   const pressed = fireEvent.keyDown(element, { key: "Enter", code: "Enter", repeat: true });
   if (pressed && element instanceof HTMLButtonElement) element.click();
@@ -64,6 +59,8 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const OTHER: ApprovalCard = {
@@ -81,15 +78,12 @@ const OTHER: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-/** The requests that would decide a card or send a message. */
 const acts = (engine: FakeEngine) =>
   engine.requests
     .map((request) => request.method)
     .filter((method) => /decide|approve|allow|deny|send|ask$|message/i.test(method));
 
 describe("a main key is never pressed by a held or doubled key", () => {
-  // The window's fresh-press guard refuses the repeats (merge B1, R1): the main window, the pill and
-  // a Canvas put it on their window; a card drawn alone here gets it the same way.
   let off: () => void;
   beforeEach(() => {
     off = guardKeys(window);
@@ -115,7 +109,6 @@ describe("a main key is never pressed by a held or doubled key", () => {
 
   it("a Space that went down elsewhere and is let go on the main key presses nothing", () => {
     const { yes, key } = card();
-    // Space went down on the row that opened the card; focus then moved to the main key.
     fireEvent.keyDown(screen.getByRole("button", { name: "Not now" }), { key: " " });
     key.focus();
     spaceUp(key);
@@ -144,13 +137,11 @@ describe("a card opened by a held Return", () => {
     const row = await screen.findByRole("button", { name: rowOf(OTHER.summary) });
     act(() => row.focus());
     const before = acts(engine).length;
-    // Return goes down on the row and is held.
     await user.keyboard("{Enter>}");
     const opened = await screen.findByRole("region", { name: OTHER.summary });
     await waitFor(() => expect(opened.contains(document.activeElement)).toBe(true));
     for (let i = 0; i < 8; i++) heldRepeat(document.activeElement as Element);
     await user.keyboard("{/Enter}");
-    // A doubled Return: a second, separate press where focus now is.
     await user.keyboard("{Enter}");
     expect(document.activeElement?.matches("[data-main-key]")).toBe(false);
     expect(acts(engine).slice(before)).toEqual([]);
@@ -166,7 +157,6 @@ describe("a card opened by a held Return", () => {
     const row = await screen.findByRole("button", { name: rowOf(OTHER.summary) });
     act(() => row.focus());
     await user.keyboard("{Enter>}");
-    // A repeat that reaches the row before focus moves on: refused, so nothing shuts or reopens.
     const stillRow = screen.queryByRole("button", { name: rowOf(OTHER.summary) });
     if (stillRow) heldRepeat(stillRow);
     await user.keyboard("{/Enter}");
@@ -175,9 +165,6 @@ describe("a card opened by a held Return", () => {
 });
 
 describe("a chat opened by a held Return", () => {
-  // Two layers refuse these repeats: the window's guard (`fresh-press-guard.ts`) and the box's own
-  // check (`prompt-field.tsx`). This test passes on either alone, so it cannot say which refused;
-  // `held-return-layers.test.tsx` holds each alone (G1 the box, G2 the window's guard).
   it("the repeats that land in its composer never send the words waiting there", async () => {
     const engine = new FakeEngine();
     engine.seed(
@@ -195,8 +182,6 @@ describe("a chat opened by a held Return", () => {
     await railTo(user, "Calendar");
     await waitFor(() => expect(document.activeElement).toBe(document.querySelector("main")));
     const sent = engine.repMessageIds("acme").length;
-    // Return goes down on the chat's row in the rail and is held; the chat opens with focus in
-    // its composer, where the repeats land.
     const row = screen.getByRole("button", { name: "Acme" });
     act(() => row.focus());
     await user.keyboard("{Enter>}");

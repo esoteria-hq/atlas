@@ -8,14 +8,14 @@ import sqlite3
 from collections.abc import Iterable
 from typing import Literal
 
+from atlas.store import finished_work
 from atlas.store.db import transaction
 
 type SeenCardKind = Literal["atlas", "approval"]
 type SeenCard = tuple[str, SeenCardKind]
 
-# A mark outlives every card the Cards log can still read (Atlas's own finished work goes after 30
-# days, `finished_work.KEEP_DAYS`), then goes.
-KEEP_SECONDS = 60 * 24 * 3600.0
+# Twice as long as the longest a Cards log card lives.
+KEEP_SECONDS = 2 * finished_work.KEEP_DAYS * 24 * 3600.0
 
 
 def mark(database: sqlite3.Connection, cards: Iterable[SeenCard], *, now: float) -> None:
@@ -29,7 +29,6 @@ def mark(database: sqlite3.Connection, cards: Iterable[SeenCard], *, now: float)
 
 
 def first_seen(database: sqlite3.Connection, cards: Iterable[SeenCard]) -> dict[SeenCard, float]:
-    """When each of `cards` that was seen first came on screen, by card."""
     wanted = set(cards)
     if not wanted:
         return {}

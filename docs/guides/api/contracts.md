@@ -7,7 +7,12 @@ How a request, its answer and an event are declared and carried: contract models
   Atlas consumes and ignore unrelated provider extensions; they never grant routing or execution
   authority. Their fixtures follow the vendor's real wire shape (Gmail's push `historyId` is a
   JSON number), not the shape the code expects.
-  Name unions and literal sets with `type X = ...` so they reach TypeScript by name. After changing
+  Name unions and literal sets with `type X = ...` so they reach TypeScript by name. Say what a
+  field means on the wire in its `Field(description=...)`, never a `#` comment: the generator
+  writes it, and each model's and method's whole docstring, into the desktop's types. A contract
+  module's own upper-case int or str constant reaches the desktop by its name, with the `#` comment
+  right above it as its doc; two modules with a constant of the same name stop the generator, so
+  name it for its module. After changing
   a contract run `uv run python scripts/gen_contracts.py`: it rewrites
   `desktop/src/contract/generated.ts`, and `tests/scripts/test_gen_contracts.py` fails while that
   file is stale. It also writes a guard for each of the gateway's account answers (`AccountView`,
@@ -67,8 +72,8 @@ How a request, its answer and an event are declared and carried: contract models
   it changes with the clock. A page whose rows another part of the engine
   changes gets its own watched rows there.
 
-- `browser.health`, the health line's read of a Self-hosted Atlas whose own Chrome can't start
-  (ESO-751): `why`, `fix` and the `command` to run (Atlas's install command unless the note names
+- `browser.health`, the health line's read of a Self-hosted Atlas whose own Chrome can't start:
+  `why`, `fix` and the `command` to run (Atlas's install command unless the note names
   another), from `browsing_place.chrome_cant_start`; all null wherever a cloud computer browses.
 - `model.health`, the health line's read of a model nobody can call, reports only a raised problem
   (`model_holds.raised`): at once when a run the user started met it, else once a model call

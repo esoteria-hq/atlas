@@ -1,9 +1,4 @@
-"""A Clay connection keeps working, and says when it stops: a call carries the rep's key, a busy
-Clay is waited on for as long as it asks, a key Clay refuses later (401, or 403 on who it is)
-turns the connection to Reconnect with words naming the workspace, a 403 on anything else (the
-balance, for a member without billing access) is Clay's refusal of that alone and leaves it
-connected, and connecting the same workspace again with a new key mends it. A call here is what
-Clay's tools make: one request through the connection's `request`."""
+"""A Clay connection keeps working, and says when it stops."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -51,8 +46,6 @@ async def using(fake_clay: FakeClay, waits: list[float]) -> AsyncIterator[Using]
 
 
 async def connected(using: Using, key: str = KEY) -> Reach:
-    """Acme's Clay, connected as the key drawer connects it: the key tested, then the connection
-    and its key stored."""
     provider = using.providers.get("clay")
     assert provider is not None
     account = await check_key(provider, key, {"function_id": "t_research"})
@@ -134,7 +127,6 @@ async def test_a_key_refused_later_turns_the_connection_to_reconnect(
     assert lost.problem is not None and lost.problem.startswith(
         "Clay no longer accepts Atlas's key"
     )
-    # One request: a key is never refreshed, so it isn't tried again.
     assert len(fake_clay.requests) == 1
 
 

@@ -20,6 +20,35 @@ def test_an_old_desktop_cannot_use_the_api_but_can_read_compatibility(client: Te
     )
 
 
+def test_a_desktop_from_before_the_first_public_release_is_told_to_update(
+    client: TestClient,
+) -> None:
+    internal = {"X-Atlas-Client-Version": "0.1.9"}
+    refused = client.get("/openapi.json", headers=internal)
+    assert refused.status_code == 426
+    assert refused.headers["X-Atlas-Min-Client-Version"] == "0.1.10"
+    assert client.get("/client/compatibility", headers=internal).json()["min_version"] == "0.1.10"
+    with (
+        pytest.raises(WebSocketDenialResponse) as refusal,
+        client.websocket_connect("/ws", subprotocols=["atlas-client.0.1.9"]),
+    ):
+        pass
+    assert refusal.value.status_code == 426
+    assert client.get("/openapi.json", headers={"X-Atlas-Client-Version": "0.1.10"}).is_success
+    assert client.get("/openapi.json").is_success
+
+
+def test_a_floor_set_below_the_first_public_release_keeps_that_release_as_the_floor(
+    client: TestClient,
+) -> None:
+    paths.config_file().write_text("desktop:\n  min_version: 0.1.0\n")
+    assert client.get("/client/compatibility").json()["min_version"] == "0.1.10"
+    assert (
+        client.get("/openapi.json", headers={"X-Atlas-Client-Version": "0.1.9"}).status_code == 426
+    )
+    assert client.get("/openapi.json").status_code == 426
+
+
 def test_the_floor_refuses_old_and_unversioned_sockets(client: TestClient) -> None:
     paths.config_file().write_text("desktop:\n  min_version: 0.5.0\n")
     for protocols in ([], ["atlas-client.0.4.2"], ["atlas-client.bad"]):
@@ -34,7 +63,6 @@ def test_the_floor_refuses_old_and_unversioned_sockets(client: TestClient) -> No
 
 
 def test_the_website_the_gateway_names_needs_no_desktop_version(client: TestClient) -> None:
-    """The server serves the website itself, so it is always the server's own version."""
     paths.config_file().write_text("desktop:\n  min_version: 0.5.0\n")
     website = {"X-Atlas-Device": "dev_0123456789abcdef", "X-Atlas-Device-Kind": "website"}
 

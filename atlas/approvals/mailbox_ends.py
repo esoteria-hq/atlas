@@ -1,20 +1,5 @@
-"""Following a purchase of Atlas mailboxes to its end (`.scratch/stackless/spec.md`, Atlas
-mailboxes): the run of the job each placed order has of its own (`store.atlas_mailboxes.job_of`),
-which the engine runs (`atlas.api.engine_jobs`).
-
-`RENEW_BEFORE` the mailboxes end, Atlas posts one renewal Quote card (`mailbox_renewals`) in the
-chat that bought them, with its words and a notification, once the chat isn't replying (posting
-into a run would break its history). That chat deleted, Atlas speaks of them in the newest chat a
-renewal quote of theirs is in, else in a chat it starts for them ("Your Atlas mailboxes"), with a
-finished task of its own for the notification, which the rep can write in as in any chat. Paid,
-their end moves on and so does the job. At the end unrenewed: a renewal quote still waiting is
-withdrawn, every campaign still sending from them pauses (here, then at the supplier), they are
-ending (never sending again), Atlas tells the rep why in that chat and in each paused campaign's
-own chat, and the supplier cancels them, which
-deletes their mail there for good; the replies Atlas brought in stay in Atlas. Each is ended once
-the supplier's cancel answers it cancelled, or no longer lists it; then the job rests. A cancel
-that fails, or leaves any still ordered, is tried again by the job's backoff for those alone,
-never asked twice once it went: the supplier's ordered mailboxes are read first."""
+"""Following a purchase of Atlas mailboxes to its end: the run of the job each placed order has of
+its own."""
 
 import json
 import logging
@@ -52,20 +37,14 @@ from atlas.store.sessions import DisplayMetadata, Message, ToolCall
 
 logger = logging.getLogger(__name__)
 
-# The step a renewal quote is posted under in the chat: Atlas's own, never a tool the model calls.
 RENEWAL_STEP = "ProposeMailboxRenewal"
-# How soon Atlas tries again to say something in a chat that was replying, or to price a renewal
-# the price list couldn't, in seconds.
 _LATER = 60.0
 _UNPRICED_LATER = 3600.0
-# The title of a chat Atlas starts for a purchase whose chats are deleted.
 CHAT_TITLE = "Your Atlas mailboxes"
 
 
 @dataclass(frozen=True)
 class Chat:
-    """Where Atlas speaks of a purchase: the chat, and the task its notifications are on."""
-
     session_id: str
     task_id: str | None
 
@@ -77,14 +56,13 @@ class NotEnded(Exception):
 async def follow(
     using: Using, job_id: str, posted: Callable[[Card], None], changed: Callable[[Card], None]
 ) -> dict[str, int]:
-    """One run of the order's job: offer the renewal once it is due, end the mailboxes once
-    their end has come, and tell the rep what is waiting to be told; `posted` hears of a renewal
-    card, `changed` of a card it withdrew. Raises NotEnded (and the supplier's errors) while the
-    supplier hasn't ended mailboxes that are ending."""
+    """One run of the order's job; `posted` hears of a renewal card, `changed` of a card it
+    withdrew. Raises NotEnded (and the supplier's errors) while the supplier hasn't ended
+    mailboxes that are ending."""
     database, now = using.database, using.clock().timestamp()
     order = atlas_mailboxes.find_order(database, atlas_mailboxes.order_in(job_id))
     if order is None or order.state != "placed":
-        jobs.run_at(database, job_id, jobs.RESTING)
+        jobs.run_at(database, job_id, jobs.NEVER)
         return {"gone": 1}
     mine = atlas_mailboxes.mailboxes(database, order.id)
     live = [mailbox for mailbox in mine if mailbox.state in atlas_mailboxes.LIVE]
@@ -105,7 +83,7 @@ async def follow(
         counts["paused"] += len(lapsed)
     untold = _tell(using, order)
     counts["ended"] += await _end(using, order)
-    jobs.run_at(database, job_id, now + _LATER if untold else jobs.RESTING)
+    jobs.run_at(database, job_id, now + _LATER if untold else jobs.NEVER)
     return dict(counts)
 
 
@@ -117,9 +95,6 @@ def _renewal(
     job_id: str,
     posted: Callable[[Card], None],
 ) -> dict[str, int]:
-    """Post the renewal quote for the order's end `ends_at` in the chat that bought them (or, that
-    deleted, where Atlas speaks of them: `chat_of`), once, and not while one the rep asked for
-    waits; the job then runs again at the end."""
     database, now = using.database, using.clock().timestamp()
     offers = renewals.offers_for(database, order.id, ends_at)
     if any(not offer.asked for offer in offers) or mailbox_renewals.waiting(
@@ -148,8 +123,6 @@ def _renewal(
 def _posted(
     database: sqlite3.Connection, chat: Chat | None, payload: JsonObject, now: float
 ) -> Card:
-    """The renewal quote in `chat` (None: a chat Atlas starts for it), under Atlas's own step with
-    its words, and its notification on that chat's task."""
     call_id = f"renewal-{uuid.uuid4().hex}"
     session_id = chat.session_id if chat else _started(database, now)
     card = propose(database, session_id=session_id, tool_call_id=call_id, payload=payload, now=now)
@@ -190,7 +163,7 @@ def _posted(
 
 def chat_of(database: sqlite3.Connection, order: Order) -> Chat | None:
     """The chat Atlas speaks of the order in: the one that bought them, else the newest chat a
-    renewal quote of theirs is in; None once each is deleted, when Atlas starts one (`_started`)."""
+    renewal quote of theirs is in; None once each is deleted."""
     bought_with = cards.find_card(database, order.quote_id)
     if bought_with is not None:
         task = action_reviews.task_for(database, bought_with.id)
@@ -203,7 +176,6 @@ def chat_of(database: sqlite3.Connection, order: Order) -> Chat | None:
 
 
 def _started(database: sqlite3.Connection, now: float) -> str:
-    """A chat Atlas starts to speak of a purchase in, listed with the rep's as `CHAT_TITLE`."""
     session_id = uuid.uuid4().hex
     model = config.language_model().model
     sessions.create_session(database, session_id, source="chat", model=model, now=now)
@@ -212,7 +184,6 @@ def _started(database: sqlite3.Connection, now: float) -> str:
 
 
 def replying(database: sqlite3.Connection, session_id: str, now: float) -> bool:
-    """Whether a run is going in the chat now."""
     return any(
         task.status == "running" and task.lease_until > now
         for task in tasks.list_tasks(database, session_id)
@@ -226,10 +197,6 @@ def _lapse(
     ends_at: float,
     changed: Callable[[Card], None],
 ) -> list[Campaign] | None:
-    """The order's mailboxes reached their end unrenewed, in one write: each renewal quote still
-    waiting withdrawn, every campaign sending from them paused, the mailboxes ending, and what
-    to tell the rep kept for each chat it concerns. The campaigns it paused; None, changing
-    nothing, while the rep's Pay on a renewal is under way."""
     database, now = using.database, using.clock().timestamp()
     waiting = mailbox_renewals.waiting(database, order.id, ends_at)
     if any(card.status == "sending" for card in waiting):
@@ -258,9 +225,6 @@ def _keep_telling(
     count: int,
     ends_at: float,
 ) -> None:
-    """What to tell the rep of the end: in the chat Atlas speaks of them in (`chat_of`; none left:
-    a chat it starts, `_tell`), that they ended and which campaigns paused; in each paused
-    campaign's own chat besides, that it paused and why."""
     ended_on = day_of(ends_at)
     kept = " The replies Atlas already brought in stay in Atlas."
     chat = chat_of(database, order)
@@ -291,19 +255,13 @@ def _keep_telling(
 
 
 async def _paused_there(campaign: Campaign, using: Using) -> None:
-    """The campaign paused locally pauses at the supplier too; a pause that doesn't land there is
-    found by its next check, and the mailboxes' end stops it sending anyway."""
     try:
         await campaign_controls.pause(campaign.id, using)
     except Exception:
-        # The end goes on: cancelling the mailboxes stops what this pause didn't.
         logger.exception("pausing campaign %s at its supplier failed", campaign.id)
 
 
 def _tell(using: Using, order: Order) -> int:
-    """Say what is waiting to be told of the order's end in each chat not replying now, each with
-    its notification; one whose chat was deleted (or that had none left) in the chat Atlas speaks
-    of them in now, else one it starts. How many are still waiting."""
     database, now = using.database, using.clock().timestamp()
     left = 0
     for notice in renewals.untold(database, order.id):
@@ -322,10 +280,8 @@ def _tell(using: Using, order: Order) -> int:
 
 
 def say(database: sqlite3.Connection, chat: Chat | None, words: str, now: float) -> None:
-    """Atlas says `words` by itself in `chat` (None: a chat it starts for them, with a finished
-    task of its own the rep writes in), as a reply of its own; no notification, since nothing
-    waits on the rep (.scratch/card-system/spec.md decision 12). The chat isn't replying
-    (`replying`)."""
+    """Atlas says `words` by itself in `chat` (None: a chat it starts for them), with no
+    notification. The chat must not be replying (`replying`)."""
     with transaction(database):
         session_id = chat.session_id if chat else _started(database, now)
         said = Message("assistant", words, display_metadata=DisplayMetadata(posted=True))
@@ -335,10 +291,6 @@ def say(database: sqlite3.Connection, chat: Chat | None, words: str, now: float)
 
 
 async def _end(using: Using, order: Order) -> int:
-    """Have the supplier end the order's ending mailboxes, unless it already has (its ordered
-    mailboxes are read first, so a cancel that went is never asked again); how many ended: those
-    it no longer lists and those its cancel answered cancelled, no others. Raises NotEnded while
-    any is still ordered there, and ProviderError and httpx errors while it can't be asked."""
     database = using.database
     ending = [
         m.address for m in atlas_mailboxes.mailboxes(database, order.id) if m.state == "ending"

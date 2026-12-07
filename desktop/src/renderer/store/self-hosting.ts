@@ -1,7 +1,4 @@
-// How far setting Atlas up on this computer got, and how updating it after the app updated goes,
-// as main tells them (window.atlas.selfHosting): each read once into the window's query cache, then
-// each push main makes kept there, so every screen of this window that shows it reads the same and
-// a new window asks afresh.
+// How setting Atlas up on this computer, and updating it, goes, as main tells the window.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { selfHosting } from "../api/self-hosting";
@@ -15,7 +12,6 @@ const NOTHING_TO_UPDATE: EngineUpdate = { phase: "none" };
 export function useSetUp(): SetUp {
   const queries = useQueryClient();
   const bridge = window.atlas.selfHosting;
-  // Main's pushes are the newest word: a read still on its way is dropped for one.
   useEffect(
     () =>
       bridge?.onSetUp((state) => {

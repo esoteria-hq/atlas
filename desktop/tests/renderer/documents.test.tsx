@@ -1,14 +1,9 @@
-// Documents (old Atlas views/atlas/DocumentsScreen.tsx, DocumentsReader.tsx, HomeDocs.tsx): what
-// Atlas wrote for the rep, today's on top and each kind under its tab, a reader with its sections
-// and the others of its kind, unread marks that clear on opening, and Home's Today's output: the
-// morning brief open as a card while unread, every other document made today a row each, read or
-// not.
+// Documents: what Atlas wrote for the user, a reader, unread marks, and Home's Today's output.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
 import { openMainWindow, settle } from "./open-main-window";
 
-/** Friday Oct 9 2026, 9:30 am. */
 const NOW = new Date(2026, 9, 9, 9, 30);
 
 const FRIDAY_BRIEF: FakeDocument = {
@@ -39,7 +34,6 @@ const FRIDAY_BRIEF: FakeDocument = {
 const DOCS: FakeDocument[] = [
   FRIDAY_BRIEF,
   { id: "brief-thu", kind: "morning", title: "Your Thursday brief", hoursAgo: 27, readAt: "x" },
-  // A document from a chat is read from when it was made.
   { id: "plan-q4", kind: "document", title: "Territory plan for Q4", hoursAgo: 20, readAt: "x" },
   { id: "check", kind: "routine", title: "Pipeline check", hoursAgo: 50 },
 ];
@@ -72,20 +66,16 @@ describe("Home's Today's output", () => {
     const { user } = await openMainWindow({ sources: fake.sources });
     const written = await homeWritten();
     const brief = within(written).getByRole("button", { name: /^Your Friday brief, / });
-    // Unread at rest: the resting card, not the keyboard's raise (R134).
     expect(brief).toHaveClass("unread-rest");
     expect(brief).toHaveTextContent("Two renewals need you before noon.");
-    // R136: its printed heading, then its state; what it is goes in its description.
     expect(
       within(written).getByRole("button", { name: /^Deal desk summary/ }),
     ).toHaveAccessibleDescription(/Routine report/);
-    // What Atlas wrote before today is on Documents, read or not.
     expect(within(written).queryByRole("button", { name: /Your Thursday brief/ })).toBeNull();
     expect(within(written).queryByRole("button", { name: /Pipeline check/ })).toBeNull();
 
     await user.click(brief);
     expect(await reader("Your Friday brief")).toBeInTheDocument();
-    // Opened from Home, it goes back to Home (Rule B.4: a document to where it was opened from).
     expect(within(breadcrumb()).getByRole("button", { name: "Home" })).toBeInTheDocument();
     expect(within(breadcrumb()).queryByRole("button", { name: "Documents" })).toBeNull();
     expect(
@@ -93,7 +83,6 @@ describe("Home's Today's output", () => {
     ).toBeInTheDocument();
     await waitFor(() => expect(fake.reads).toEqual(["brief-fri"]));
 
-    // Read, the brief is a row like the rest of today's.
     await user.click(screen.getByRole("button", { name: "Back" }));
     const back = await homeWritten();
     expect(within(back).getByRole("button", { name: /^Deal desk summary/ })).toBeInTheDocument();
@@ -150,13 +139,8 @@ describe("the Documents page", () => {
   it("puts today's on top and each kind under its tab, the unread marked", async () => {
     const { user } = await openDocuments(new FakeDocuments(DOCS, NOW));
 
-    expect(
-      // R51: the raise says which are unread; the line says only what landed today.
-      screen.getByText("Atlas wrote 1 document for you today."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Atlas wrote 1 document for you today.")).toBeInTheDocument();
     const today = screen.getByRole("region", { name: "Today" });
-    // R101, R136: today's are rows, as every other list's; an unread row is named by its printed
-    // title, then `, unread`; its kind is in its description.
     const friday = within(today).getByRole("button", { name: /Your Friday brief/ });
     expect(friday).toHaveAccessibleName("Your Friday brief, unread");
     expect(friday).toHaveAccessibleDescription(/^Morning brief/);
@@ -172,15 +156,12 @@ describe("the Documents page", () => {
         .getAllByRole("button")
         .map((row) => row.textContent),
     ).toEqual(["Territory plan for Q41:30 pm", "Your Thursday brief6:30 am"]);
-    // The kind word is in the row's description, never drawn (R51); a read row's name is its
-    // printed title alone (R136).
     expect(within(yesterday).getAllByRole("button")[0]).toHaveAccessibleName(
       "Territory plan for Q4",
     );
     expect(within(yesterday).getAllByRole("button")[0]).toHaveAccessibleDescription(
       /^From your chats/,
     );
-    // The title leads each row and the time ends it; an unread title is weight 500, not bold.
     const [firstRow] = within(yesterday).getAllByRole("button");
     expect(firstRow).toHaveTextContent(/1:30 pm$/);
     const unread = within(today)
@@ -188,7 +169,6 @@ describe("the Documents page", () => {
       .querySelector(".font-medium");
     expect(unread).toHaveTextContent("Your Friday brief");
     expect(unread).not.toHaveClass("font-bold");
-    // The way back: the top bar names Home above Documents.
     expect(within(breadcrumb()).getByRole("button", { name: "Home" })).toBeInTheDocument();
 
     await user.click(within(tabs).getByRole("tab", { name: "From your chats 1" }));
@@ -203,7 +183,6 @@ describe("the Documents page", () => {
     const said = "Three deals slipped a stage this week; Globex is the largest.";
     const fake = new FakeDocuments(
       [
-        // A brief that names nothing but its kind is headed by its day.
         { ...FRIDAY_BRIEF, id: "brief", title: "Morning brief", hoursAgo: 1 },
         {
           id: "report",
@@ -230,23 +209,17 @@ describe("the Documents page", () => {
 
     const today = screen.getByRole("region", { name: "Today" });
     const [brief, report] = within(today).getAllByRole("button");
-    // R101: two-line rows; the kind is said by the mark and the row's name, the time shows on
-    // the row you are on, and the second line is the document's own first line.
     expect(brief).toHaveTextContent(
       /^Friday, October 9Two renewals need you before noon\.8:30 am$/,
     );
     expect(report).toHaveTextContent(`Pipeline check${said}7:30 am`);
     expect(brief).toHaveAccessibleName("Friday, October 9, unread");
     expect(brief).toHaveAccessibleDescription(/^Morning brief/);
-    // Sources stay in the reader, folded at the bottom.
     expect(today).not.toHaveTextContent(/Sources/);
     const page = within(screen.getByRole("region", { name: "Yesterday" })).getByRole("button");
-    // R51: two lines, never three: the heading over where it came from; the kind word is not
-    // drawn, and is in the row's name.
     expect(page).toHaveTextContent(/^IPL dashboardDashboard creation\d{1,2}:\d{2} [ap]m$/);
     expect(page).toHaveAccessibleName("IPL dashboard, unread");
     expect(page).toHaveAccessibleDescription(/^From your chats/);
-    // A web page has its own icon.
     expect(page.querySelector("[data-icon]")).toHaveAttribute("data-icon", "dashboard");
   });
 
@@ -256,7 +229,6 @@ describe("the Documents page", () => {
     await user.type(screen.getByRole("combobox", { name: "Search" }), "Documents");
     await user.keyboard("{Enter}");
 
-    // One line (R29).
     expect(
       await screen.findByRole("heading", { name: "Atlas hasn't written anything for you yet." }),
     ).toBeInTheDocument();
@@ -292,7 +264,7 @@ describe("the Documents page", () => {
   });
 });
 
-describe("a read that fails behind a list the page already had (R110)", () => {
+describe("a read that fails behind a list the page already had", () => {
   it("keeps the list, with no bare error over it", async () => {
     const fake = new FakeDocuments(DOCS, NOW);
     let failures = 0;
@@ -313,8 +285,6 @@ describe("a read that fails behind a list the page already had (R110)", () => {
     await toDocuments();
     expect(await screen.findAllByText(FRIDAY_BRIEF.title)).not.toHaveLength(0);
 
-    // Atlas stops answering; the user goes Home and comes back once the list is old enough to be
-    // read again, and that read fails.
     fake.failing = true;
     await user.click(
       within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
@@ -368,7 +338,6 @@ describe("the reader", () => {
         .map((b) => b.textContent),
     ).toEqual(["Top priority", "First move"]);
     expect(brief).toHaveTextContent("Call Acme before their board meets.");
-    // What Atlas read comes last, folded under its arrow until the user opens it (2026-10-22).
     const sources = within(brief).getByRole("region", { name: "Recorded sources" });
     const words = within(brief).getByText("Call Acme before their board meets.");
     expect(words.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -408,7 +377,7 @@ describe("the reader", () => {
   });
 });
 
-describe("Documents is rows (R101)", () => {
+describe("Documents is rows", () => {
   it("the tabs sit above everything, and no row is raised at rest: unread is weight", async () => {
     await openDocuments(new FakeDocuments(DOCS, NOW));
     const tabs = screen.getByRole("tablist", { name: "Kinds of document" });
@@ -420,7 +389,6 @@ describe("Documents is rows (R101)", () => {
       .getByRole("button", { name: /, unread$/ })
       .querySelector(".font-medium.text-ink");
     expect(unread).not.toBeNull();
-    // No tile grid is left.
     expect(document.querySelector("main .grid-cols-2")).toBeNull();
   });
 });
@@ -454,14 +422,13 @@ describe("where a document goes back to (Rule B.4, Rule C.6)", () => {
   });
 });
 
-describe("an open document is a reading page (R135)", () => {
+describe("an open document is a reading page", () => {
   it("rests focus on what scrolls it; the arrows scroll it, from rest too, and never enter the ask box", async () => {
     const { user } = await openDocuments(new FakeDocuments(DOCS, NOW));
     await user.click(screen.getByRole("button", { name: "Your Friday brief, unread" }));
     expect(await reader("Your Friday brief")).toBeInTheDocument();
     const main = screen.getByRole("main");
     await waitFor(() => expect(document.activeElement).toBe(main));
-    // From rest (a field gave focus up on Escape): the arrow puts focus on main and scrolls it.
     act(() => (document.activeElement as HTMLElement | null)?.blur());
     main.scrollTop = 0;
     await user.keyboard("{ArrowDown}");
@@ -471,7 +438,6 @@ describe("an open document is a reading page (R135)", () => {
     await user.keyboard("{ArrowUp}");
     expect(document.activeElement).toBe(main);
     expect(main.scrollTop).toBe(0);
-    // No arrow enters a field or a key: the ask box is reached by Tab only.
     await user.keyboard("{ArrowDown}{ArrowDown}");
     expect(document.activeElement).toBe(main);
   });

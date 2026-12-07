@@ -18,7 +18,7 @@ from tests.api.test_proactive_card_recovery import waiting_card
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.store.rolodex_page_records import keep, person
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def item_output(fake: FakeOpenAI) -> dict[str, Any]:
@@ -56,7 +56,6 @@ def test_rep_created_outcome_can_publish_a_useful_result_on_its_later_check(
     )
     fake_openai.reply("The claim follow-through is tracked.")
     if surface == "ask_box":
-        # A chat's item comes back to that chat instead (test_a_due_check_comes_back_in_its_chat).
         session = rpc.call("session.create")["session_id"]
         rpc.submit(session, "Prepare the claim and follow it through.")
         into_an_ask_box(session)
@@ -97,7 +96,6 @@ def test_rep_created_outcome_can_publish_a_useful_result_on_its_later_check(
 
 
 def seed_scope_promise() -> str:
-    """Priya's page holds the user's promise to send the scope; its name."""
     scope = {
         "who": "user",
         "what": "Send scope",
@@ -190,26 +188,28 @@ def test_obsolete_promise_question_does_not_cancel_the_advanced_outcome_check(
             )
         )
         fake_openai.reply("The renewed source stage was tracked quietly.")
-        # The reading that read the user's "I sent the scope" takes it off Priya's page.
         keep(person("Priya Shah", "priya@acme.com"))
-        deadline = time.monotonic() + HANG_GUARD
-        while len(fake_openai.requests) < 4 or any(
-            task["status"] in {"ready", "running"} for task in rpc.call("task.list")["tasks"]
-        ):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        until(
+            lambda: (
+                len(fake_openai.requests) >= 4
+                and not any(
+                    task["status"] in {"ready", "running"}
+                    for task in rpc.call("task.list")["tasks"]
+                )
+            )
+        )
         assert item_output(fake_openai)["revision"] == 2
         assert len(item_output(fake_openai)["source_refs"]) == 30
         rpc.call(
             "task.answer",
             {"task_id": card["id"], "question_id": question["question_id"], "text": "One year"},
         )
-        while (
-            rpc.call("execution.get", {"task_id": card["id"]})["card"]["task"]["status"]
-            != "stopped"
-        ):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        until(
+            lambda: (
+                rpc.call("execution.get", {"task_id": card["id"]})["card"]["task"]["status"]
+                == "stopped"
+            )
+        )
         time.sleep(0.7)
         session = rpc.call("session.create")["session_id"]
         current = perform(fake_openai, rpc, session, {"action": "get", "id": item["id"]})["item"]

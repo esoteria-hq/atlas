@@ -2,7 +2,7 @@
 user's Mac (`coding_on_the_mac`): the job followed once launched, found by its id in this chat
 (or, in a routine's run, among the jobs its routine's runs launched), and as the model reads it."""
 
-from atlas.coding_agent_kinds import AGENT_NAMES
+from atlas.coding_agent_kinds import AGENT_NAMES, LONGEST_JOB
 from atlas.coding_job_results import Artifact, Result
 from atlas.integrations.cloud_computer_coding import ReplyMode
 from atlas.store import coding_jobs
@@ -11,18 +11,13 @@ from atlas.tools.arguments import flag, text
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# The longest a job runs: the cloud computer kills its coding agent after a day, as the Mac does.
-LONGEST_JOB = 24 * 60 * 60
-# Past a job's longest run, how long its receipt is still read for how it ended.
 READ_ALLOWANCE = 600
 REPLY_MODES: tuple[ReplyMode, ...] = ("queue", "steer", "interrupt")
-# What a launch's result says to do next: acknowledge it with the job's card.
 SHOW_ITS_CARD = (
     " Tell the user you've handed it to a coding job in a text SendToUser that lists its job_id"
     " in coding_jobs,"
     " which shows its card under your words, and list it again each time you mention the job."
 )
-# A title made from the prompt when the launch names none.
 _TITLE_CHARS = 80
 
 

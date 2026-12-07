@@ -1,7 +1,4 @@
-"""What Auto Review reads beyond the chat excerpt, over /ws with a
-scripted reviewer: for work on the cloud computer, every earlier browser or computer input and
-text output since the user's request, as untrusted narration; and for a routine or trigger save,
-where the write came from (`write_provenance`), set by the engine from how the run started."""
+"""What Auto Review reads beyond the chat excerpt, over /ws with a scripted reviewer."""
 
 import json
 from contextlib import closing
@@ -53,8 +50,6 @@ def _section(body: Json, name: str) -> Any:
 
 
 def _browser_reviews(fake_openai: FakeOpenAI) -> list[Json]:
-    """The reviews of a computerUse Subagent's inputs on a page, not of starting it or of the
-    pages it opens."""
     return [
         body
         for body in reviewed(fake_openai)
@@ -98,8 +93,6 @@ def test_a_click_is_reviewed_with_every_earlier_computer_step_since_the_users_re
 
     assert proposed(clicked)["tool"] == "ClickElement"
     steps = [entry for entry in _narration(clicked) if entry["role"] == "computer"]
-    # Only this request's steps, oldest first, each input followed by its text output; the
-    # click under review is not one of them, nor the earlier request's visit to the pricing page.
     assert [step["kind"] for step in steps] == ["input", "output", "input", "output"]
     assert json.loads(steps[0]["content"].removeprefix("OpenUrl ")) == {"url": FORM}
     assert "Book a demo" in steps[1]["content"]
@@ -109,7 +102,6 @@ def test_a_click_is_reviewed_with_every_earlier_computer_step_since_the_users_re
     }
     assert all(PRICING not in step["content"] for step in steps)
     assert all("ClickElement" not in step["content"] for step in steps)
-    # The typing before it was reviewed with the visit to the form alone.
     assert [e["kind"] for e in _narration(typed) if e["role"] == "computer"] == ["input", "output"]
 
 
@@ -164,8 +156,6 @@ def test_a_routine_the_users_own_chat_saves_is_a_user_write(
 async def test_a_routine_saved_in_work_atlas_own_words_started_is_untrusted(
     fake_openai: FakeOpenAI,
 ) -> None:
-    """News Atlas carries into a chat starts its work with Atlas's words, outside text, never
-    the user's, so the save is judged as host persistence unless the user asked."""
     fake_openai.reply(ToolCall("UpdateRoutine", ROUTINE, call_id="call-1"))
     fake_openai.reply("Set up.")
     with closing(connect()) as connection:

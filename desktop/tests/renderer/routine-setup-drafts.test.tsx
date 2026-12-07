@@ -1,5 +1,4 @@
-// A half-written routine is kept per Profile and routine, under a key only its owner builds, so
-// clearing one can't wipe what another owner keeps.
+// A half-written routine is kept per Profile and routine, under a key only its owner builds.
 import { act, renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { clearSetupDraft, useSetupDraft } from "../../src/renderer/store/routine-setup-drafts";

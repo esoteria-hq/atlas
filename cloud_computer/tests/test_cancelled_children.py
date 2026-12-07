@@ -47,7 +47,6 @@ def test_timeout_cancels_queued_sdk_input_before_private_takeover(
 
     sdk_navigation.__name__ = "on_NavigateToUrlEvent"
     sdk_switch.__name__ = "on_SwitchTabEvent"
-    # The SDK is an external dependency. Inject its queueing fault; all requests remain real HTTP.
     monkeypatch.setattr(BrowserSession, "on_NavigateToUrlEvent", sdk_navigation)
     monkeypatch.setattr(BrowserSession, "on_SwitchTabEvent", sdk_switch)
     monkeypatch.setattr(CDPClient, "send_raw", chrome)

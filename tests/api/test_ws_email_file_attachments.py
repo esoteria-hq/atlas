@@ -1,6 +1,6 @@
-"""Files attached inside a saved email file the user sent (.eml from Mail, .msg from Outlook): the
+"""Files attached inside a saved email file the user sent (.eml from Mail,.msg from Outlook): the
 email lists them, and each is read by its own kind, and reaches any tool taking a file, through
-`inside` (.scratch/files-and-documents/issues/07-read-files-inside-saved-emails.md)."""
+`inside`."""
 
 import json
 from email.message import EmailMessage
@@ -42,7 +42,6 @@ def asked(fake_openai: FakeOpenAI, rpc: Rpc, name: str, content: bytes, call: Js
 
 
 def saved_email() -> bytes:
-    """A saved email with a spreadsheet's rows attached as CSV."""
     message = EmailMessage()
     message["From"] = "priya@northwind.io"
     message["Subject"] = "Q4 deals"

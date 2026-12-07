@@ -1,5 +1,4 @@
-// The draft bridge persists text and attachment bytes outside the installed application; saving
-// words never rewrites an attachment.
+// The draft bridge persists text and attachment bytes outside the installed application.
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -10,7 +10,7 @@ from email.utils import formataddr, getaddresses, parseaddr
 
 @dataclass(frozen=True)
 class SearchFields:
-    """What the rep is looking for; every field given must match."""
+    """What the user is looking for; every field given must match."""
 
     sender: str | None = None
     to: str | None = None
@@ -35,8 +35,8 @@ class ThreadSummary:
     unread: bool
     # The newest message's opening words.
     snippet: str
-    # Milliseconds since the epoch the newest message arrived, for sorting across accounts.
-    received: int
+    # Unix seconds the newest message arrived, for sorting across accounts.
+    received: float
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ class MailMessage:
     attachments: list[Attachment]
     # Its RFC Message-ID ("" when it has none), which keys its touch in the Rolodex.
     rfc_message_id: str = ""
-    # Its HTML as sent ("" for a plain-text email), for the rep to see it as its sender made it.
+    # Its HTML as sent ("" for a plain-text email), for the user to see it as its sender made it.
     html: str = ""
     # The pictures its HTML shows from inside itself; never among `attachments`.
     inside: list[InsidePicture] = field(default_factory=list[InsidePicture])
@@ -143,7 +143,7 @@ class ReplyTo:
 
 @dataclass(frozen=True)
 class Outgoing:
-    """An email to send or save as a draft, exactly as the rep approved it (or will see it)."""
+    """An email to send or save as a draft, exactly as the user approved it (or will see it)."""
 
     sender_name: str
     sender: str
@@ -158,7 +158,7 @@ class Outgoing:
     references: str | None = None
     # Each attachment as (name, MIME type, bytes).
     attachments: list[tuple[str, str, bytes]] = field(default_factory=list[tuple[str, str, bytes]])
-    # The rep's signature as their mail service keeps it (HTML), under the body; "" for none.
+    # The user's signature as their mail service keeps it (HTML), under the body; "" for none.
     signature: str = ""
     # A campaign Atlas runs ends every email with its footer (`atlas.business_address`), after the
     # signature; "" for any other email.

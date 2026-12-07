@@ -1,9 +1,5 @@
 """The files' lines whatever shape they are in, and the one-time move of Hermes's `§` files into
 sections (`convert`), under both files' locks, every line moved in the memory log.
-
-A converted file's old text is kept beside it as `<file>.bak.<time>`. A file Atlas can't decode is
-kept the same way and started again empty; one it can't open at all is left alone until the next
-try. Each is reported.
 """
 
 import logging
@@ -34,9 +30,8 @@ def lines_of(target: Target, raw: str) -> list[Line]:
 
 def convert_unlocked(*, every_time: bool = False) -> list[str]:
     """Convert what is still in Hermes's shape and give a missing file its empty layout; what it
-    couldn't do, in words. The caller holds the snapshot lock; this takes both files' locks, but
-    only when a file needs it (or `every_time`, at engine start, so a file it can't open is
-    reported), so readers never wait on a writer's file lock for nothing."""
+    couldn't do, in words. The caller holds the snapshot lock; this takes both files' locks only
+    when a file needs it (or `every_time`)."""
     reports: list[str] = []
     if not every_time and not any(map(_needs_converting, ("user", "memory"))):
         return reports
@@ -77,9 +72,6 @@ def convert_unlocked(*, every_time: bool = False) -> list[str]:
 
 @dataclass(frozen=True)
 class _Plan:
-    """What a file will hold (None: it can't be changed now) and the old entries' lines moved
-    into it, each with the entry it came from. `converting`: it is in Hermes's shape, or missing."""
-
     lines: list[Line] | None
     moves: list[tuple[Line, str]]
     converting: bool = False
@@ -97,16 +89,12 @@ class _Plan:
 
 
 def _keep_old(path: Path, raw: str | None) -> None:
-    """A copy of a file in Hermes's shape, `<file>.bak.<time>`, before it is converted: what a
-    rollback to a release that reads only that shape puts back."""
     if raw and raw.strip():
         backup = path.with_name(f"{path.name}.bak.{int(time.time())}")  # noqa: TID251 - names a backup file, nothing compares it
         backup.write_text(raw, encoding="utf-8", newline="")
 
 
 def _needs_converting(target: Target) -> bool:
-    """Whether a file is missing, not text, or still in Hermes's shape; not one Atlas can't open,
-    which is left alone."""
     path = path_of(target)
     if not path.exists():
         return True
@@ -123,8 +111,6 @@ def _logged(moved: list[tuple[Line, str]]) -> list[tuple[log.Operation, str, str
 
 
 def _raw(target: Target, reports: list[str]) -> str | None:
-    """The file's text ("" when missing), or None when it must be left alone. One that isn't
-    text is kept as a `.bak` copy and read as empty."""
     path = path_of(target)
     if not path.exists():
         return ""

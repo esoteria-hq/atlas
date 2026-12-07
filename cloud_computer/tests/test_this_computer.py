@@ -47,8 +47,6 @@ def on_this_computer(
     proxy: BrowserProxy | None = None,
     chrome: Path | None = None,
 ) -> TestClient:
-    """The service as `serve --this-computer` runs it; `proxy` stands in for its own only where
-    a test needs the local pages, which its own refuses as it refuses every loopback address."""
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),
@@ -61,7 +59,6 @@ def on_this_computer(
 
 
 def hosted(data_dir: Path) -> TestClient:
-    """The service as a cloud computer runs it, its proxy as there (loopback goes around it)."""
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),
@@ -74,15 +71,11 @@ def hosted(data_dir: Path) -> TestClient:
 
 @pytest.fixture
 def launches(tmp_path: Path) -> Path:
-    """Where the recording Chrome writes each launch's arguments, one launch a line."""
     return tmp_path / "chrome-launches.txt"
 
 
 @pytest.fixture
 def recording_chrome(tmp_path: Path, launches: Path) -> Path:
-    """Chrome, noting the arguments of every launch; it always runs headless itself, so a test
-    machine with no screen can run the window the service asks for, given none: the one
-    `a_screen` names isn't there."""
     wrapper = tmp_path / "recording-chrome"
     chrome = shlex.quote(str(find_chrome()))
     wrapper.write_text(
@@ -98,12 +91,10 @@ def recording_chrome(tmp_path: Path, launches: Path) -> Path:
 
 @pytest.fixture
 def a_screen(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A screen to show Atlas's browser on, as a Linux desktop session names its own."""
     monkeypatch.setenv("DISPLAY", ":0")
 
 
 def chrome_launches(launches: Path) -> list[str]:
-    """Each Chrome the service started, by its arguments (its `--version` asks left out)."""
     return [line for line in launches.read_text().splitlines() if "--user-data-dir=" in line]
 
 
@@ -123,9 +114,6 @@ def forget_seen(pages: str, signal: str) -> None:
 
 def navigate(service: TestClient, url: str, asker: dict[str, str] = TASK) -> Response:
     return service.post("/browser/navigate", json={**asker, "url": url})
-
-
-# Browsing: loopback, private networks and cloud metadata.
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "localhost"])
@@ -186,8 +174,6 @@ NEVER = [
 def _connections_tried(
     here: ThisComputer, host: str, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[bytes, list[str]]:
-    """What the proxy answers Chrome's CONNECT to `host`, and the addresses it tried to reach
-    (none can be: the test machine's network stands in as unreachable)."""
     tried: list[str] = []
 
     async def unreachable(addresses: list[str], port: int) -> Upstream:
@@ -249,13 +235,9 @@ def test_loopback_link_local_and_cloud_metadata_are_always_refused(
     assert tried == []
 
 
-# Starting it.
-
-
 def _served(
     arguments: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> dict[str, object]:
-    """What `cloud-computer serve <arguments>` builds the service with (it isn't served)."""
     built: dict[str, object] = {}
 
     def create_app(**given: object) -> None:
@@ -279,7 +261,6 @@ def test_serve_this_computer_starts_the_service_for_the_users_own_computer(
     allowing = _served(["--this-computer", "--allow-private-networks"], tmp_path, monkeypatch)
 
     assert built["this_computer"] == ThisComputer(private_networks=False)
-    # Chrome keeps the user's own clock: no lookup of where the machine is.
     assert built["cloud_exit"] is None
     assert built["desktop"] is None
     assert allowing["this_computer"] == ThisComputer(private_networks=True)
@@ -303,9 +284,6 @@ def test_serve_refuses_what_the_users_own_computer_has_no_use_for(
     assert refused.value.code == 2
 
 
-# The user agent (what a page reads of it: tests/test_chrome_on_each_platform.py).
-
-
 def test_the_user_agent_carries_the_major_version_chrome_reports(tmp_path: Path) -> None:
     chrome = tmp_path / "chrome"
     chrome.write_text('#!/bin/sh\necho "Google Chrome 158.0.8127.88 "\n')
@@ -322,9 +300,6 @@ def test_the_user_agent_carries_the_major_version_chrome_reports(tmp_path: Path)
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/158.0.0.0 Safari/537.36"
     )
-
-
-# Only the browser's routes.
 
 
 NOT_BROWSING = sorted(
@@ -400,7 +375,6 @@ def test_the_browser_and_the_screens_control_are_still_served(data_dir: Path) ->
             "atlas"
         )
         assert service.get("/browsing-route").json() == {"route": "cloud"}
-        # A website card's parked page is the browser's: refused here it would read as gone.
         for path in ("/parked/send", "/parked/release", "/parked/show"):
             answer = service.post(path, json={**TASK, "parked_id": "none"})
             assert answer.status_code != 403, (path, answer.text)
@@ -413,9 +387,6 @@ def test_there_is_no_screen_stream_on_this_computer(data_dir: Path) -> None:
 
     assert ticket.status_code == 503
     assert "ticket" not in ticket.json()
-
-
-# Take over shows the browser; Hand back hides it.
 
 
 def test_take_over_shows_the_tasks_chrome_on_its_page_and_hand_back_hides_it(
@@ -544,8 +515,6 @@ def profile_folder(data_dir: Path, task_id: str) -> Path:
 
 
 def users_own_navigation(data_dir: Path, task_id: str, url: str) -> None:
-    """The user, in the shown window, opens `url` and waits for it: through Chrome itself, past
-    Atlas, as a person's clicks would."""
     port = (profile_folder(data_dir, task_id) / "DevToolsActivePort").read_text().split()[0]
     with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as listed:
         page = next(each for each in json.load(listed) if each["type"] == "page")

@@ -1,8 +1,5 @@
-// A key that acts takes only a fresh press (fresh-press-guard.ts): one guard on each page's window
-// (the main window, the pill, a Canvas) refuses the repeats of a held Return, and of a held Space
-// on a key, before any button, link, form or field hears them. Ordinary held keys still work: a
-// held Space types spaces in a field, held arrows walk a list, a held letter or Backspace edits, and
-// a fresh press after a held one still presses once.
+// A key that acts takes only a fresh press: one guard per window refuses a held Return's or Space's
+// repeats.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,16 +19,15 @@ const repeat = (element: Element, init: Partial<KeyboardEventInit> = {}) =>
   fireEvent.keyDown(element, { key: "Enter", code: "Enter", repeat: true, ...init });
 const fresh = (element: Element) => fireEvent.keyDown(element, { key: "Enter", code: "Enter" });
 
-/** One repeat of a held Return, as the browser sends it: the keydown, then the press a button
- * takes on Return unless the keydown was refused (jsdom presses nothing itself). */
+/**
+ * One repeat of a held Return as the browser sends it; jsdom presses nothing itself, so this does.
+ */
 function heldRepeat(element: Element) {
   if (repeat(element) && element instanceof HTMLButtonElement) element.click();
 }
-/** A fresh Return on a button, as the browser sends it. */
 function freshPress(element: Element) {
   if (fresh(element) && element instanceof HTMLButtonElement) element.click();
 }
-/** Space let go over `element`: the browser presses a button then, unless refused. */
 function spaceUp(element: Element) {
   if (fireEvent.keyUp(element, { key: " ", code: "Space" }) && element instanceof HTMLButtonElement)
     element.click();
@@ -86,7 +82,6 @@ describe("one guard on the window: raw keys, links and forms", () => {
     expect(followed).not.toHaveBeenCalled();
     expect(repeat(screen.getByRole("textbox", { name: "One line" }))).toBe(false);
     expect(submitted).not.toHaveBeenCalled();
-    // A held Shift+Return in a text area only types new lines.
     const lines = screen.getByRole("textbox", { name: "Lines" });
     fireEvent.keyDown(lines, { key: "Enter", shiftKey: true });
     expect(repeat(lines, { shiftKey: true })).toBe(true);
@@ -107,7 +102,6 @@ describe("one guard on the window: raw keys, links and forms", () => {
     fireEvent.keyUp(book, { key: "Enter", code: "Enter" });
     freshPress(book);
     expect(pressed).toHaveBeenCalledTimes(2);
-    // A Space pressed and let go on the key presses it once.
     fireEvent.keyDown(book, { key: " ", code: "Space" });
     spaceUp(book);
     expect(pressed).toHaveBeenCalledTimes(3);
@@ -184,7 +178,6 @@ describe("one guard on the window: raw keys, links and forms", () => {
     };
     const box = screen.getByRole("textbox", { name: "Message Atlas" });
     expect(heldFrom(box)).toBe(false);
-    // Shift+Return types new lines in the composer, held or not.
     expect(heldFrom(box, { shiftKey: true })).toBe(true);
     const notes = screen.getByRole("textbox", { name: "Notes" });
     expect(heldFrom(notes, { metaKey: true })).toBe(false);
@@ -278,6 +271,8 @@ describe("the main window installs the guard itself", () => {
         attendees: ["buyer@example.com"],
         join_url: "https://meet.google.com/abc-defg-hij",
         transcript_state: "absent",
+        brief_state: "absent",
+        write_up_state: "absent",
       },
     ];
     engine.calendar.draftRefusal = "The engine said no.";
@@ -408,8 +403,7 @@ describe("a tile that presses its key on Return (merge B1)", () => {
   });
 });
 
-// F6 (SAFETY-READ-B1): a refused repeat stops there: no other window listener hears it either.
-describe("a refused repeat reaches no other window listener (F6)", () => {
+describe("a refused repeat reaches no other window listener", () => {
   let off: () => void;
   beforeEach(() => {
     off = guardKeys(window);

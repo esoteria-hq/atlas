@@ -1,17 +1,6 @@
-"""The apps that tell Atlas of a change, set up the moment the rep connects one and taken down when
-they disconnect it: Gmail, Google Calendar and Drive, Outlook, OneDrive and Teams, Slack, Linear,
-GitHub.
-Each asks the server's route broker to route its notices to this profile; nobody else sets
-anything up for the rep
-(docs/adr/2026-10-17-the-route-broker-routes-notices-by-verified-accounts.md).
-
-Setting up is idempotent: what is already set up stays, so it runs again safely at every start
-(a release that adds an app reaches reps connected before it). A step that fails is kept on the
-connection's source health (`instant:<provider>`) and tried again at the next start or connect;
-when another profile on the server holds the account (Gmail, Slack, Linear, GitHub: one door for
-all), the connection's notice says so on its tile until a setup works.
-Off the server there is no route broker, and nothing is set up.
-"""
+"""The apps that tell Atlas of a change, set up the moment the user connects one and taken down
+when they disconnect it
+(docs/adr/2026-10-17-the-route-broker-routes-notices-by-verified-accounts.md)."""
 
 import logging
 
@@ -54,8 +43,6 @@ class InstantSources:
         self._one_offs = one_offs
 
     def connected(self, connection_id: str) -> None:
-        """A sign-in just finished: set its app up in the background (a one-off task, set up
-        again once a Forget everything that cut it off has finished)."""
         if not self._broker.present():
             return
         self._one_offs.spawn(
@@ -63,7 +50,6 @@ class InstantSources:
         )
 
     def membership_changed(self, connection_id: str) -> None:
-        """The rep joined or left a Slack conversation: list their conversations again."""
         if not self._broker.present():
             return
         self._one_offs.spawn(
@@ -78,13 +64,12 @@ class InstantSources:
             await self._kept(reach, "instant:slack", instant_slack.refresh)
 
     async def install_all(self) -> None:
-        """Every connected app, as the engine starts."""
         if not self._broker.present():
             return
         for account in connections.list_connections(self._using.database):
             try:
                 await self.install(account.id)
-            except Exception:  # one app's surprise mustn't stop the others
+            except Exception:
                 logger.exception("setting up %s's notices failed", account.in_logs)
 
     async def install(self, connection_id: str) -> None:
@@ -95,8 +80,8 @@ class InstantSources:
         await self._kept(reach, "instant:" + reach.connection.provider, step)
 
     async def remove(self, connection_id: str) -> None:
-        """Before the rep's sign-in goes: stop each registration at the app, then forget every
-        route of the connection. Never raises; what can't be stopped expires at the app."""
+        """Stops each registration at the app, then forgets every route of the connection. Never
+        raises; what can't be stopped expires at the app."""
         reach = reach_by_id(self._using, connection_id)
         step = _REMOVE.get(reach.connection.provider) if reach else None
         if reach is None or step is None or not self._broker.present():
@@ -130,8 +115,6 @@ class InstantSources:
 
 
 def held_elsewhere_notice(provider: str) -> str:
-    """What a connection's tile says while another Atlas profile on the server holds its account,
-    so this one hears of none of its changes."""
     app = connections.PROVIDER_NAMES.get(provider, provider)
     return (
         f"This {app} account is connected to another Atlas profile too, so Atlas here won't hear "

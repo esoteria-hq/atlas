@@ -36,11 +36,8 @@ def recorded_call(
 def retain(
     database: sqlite3.Connection, task_id: str, call_id: str, answer: dict[str, Any]
 ) -> None:
-    """Keep exact observed JSON apart from display truncation, never overwrite a call's evidence.
-
-    Four million characters matches the existing saved-result bound. An oversized result stays
-    visible as partial; it cannot supply a complete import and must not justify repeating a spend.
-    """
+    """Keep exact observed JSON apart from display truncation, never overwriting a call's evidence;
+    an oversized result stays partial and can't supply a complete import."""
     encoded = json.dumps(answer, ensure_ascii=False)
     if len(encoded) > 4_000_000:
         return

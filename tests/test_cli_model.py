@@ -1,6 +1,5 @@
-"""`atlas model`: the line scripts/install.sh says in place of choosing a model when the profile's
-chats already run on one that works (the user's plan with its program on this computer, or their
-own key), with no problem raised since; nothing when none does."""
+"""`atlas model`: the line scripts/install.sh says in place of choosing a model when the
+profile's chats already run on one that works."""
 
 import base64
 from collections.abc import Iterator
@@ -20,7 +19,6 @@ NOW = 1_780_000_000.0
 
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A home folder with no Claude Code or Codex in it, on a PATH that has neither."""
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
     home = tmp_path / "home"
     (home / ".local" / "bin").mkdir(parents=True)

@@ -14,6 +14,7 @@ from atlas.integrations import google_channel_bindings as channels
 from atlas.integrations.tokens import write_private
 from atlas.source_event_route import MOST_BYTES
 from tests.api.google_accounts import connect_google
+from tests.api.loop_passes import Passes
 from tests.api.model_calls import wait_calls
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
@@ -73,7 +74,6 @@ def wait_watches(google: FakeGoogle, count: int) -> None:
 
 
 def calendar_tells_atlas(account: str, clock: MovableClock) -> None:
-    """The calendar channel's notice as its route hands it on: the calendar is read now."""
     from contextlib import closing
 
     from atlas.api.google_observers import position_key
@@ -126,7 +126,6 @@ def test_meetings_already_on_the_calendar_when_it_is_first_read_wake_nothing(
 
     calendar_read(fake_google)
 
-    # The connection's own review looked at the account; the first read only learns where it is.
     assert len(fake_openai.requests) == 1
     assert rpc.call("execution.list")["cards"] == []
 
@@ -213,7 +212,6 @@ def test_the_whole_drive_feed_covers_shared_drives_and_skips_a_drives_own_change
         {
             "newStartPageToken": "2",
             "changes": [
-                # A shared drive's own change names the drive, not a file.
                 {"changeType": "drive", "driveId": "0AShared", "removed": False},
                 {"changeType": "file", "fileId": "team-plan", "file": {"version": "4"}},
             ],
@@ -252,7 +250,6 @@ MAILBOX = "rep@acme.com"  # allow-word: rep - the fixture's mailbox, as gmail_do
 def gmail_door(
     rpc: Rpc, browser: TestClient, google: FakeGoogle, model: FakeOpenAI, clock: MovableClock
 ) -> tuple[str, str]:
-    """rep@acme.com connected, its mailbox bound to the Pub/Sub door: (callback, push sender)."""
     model.reply("Connected source assessed privately.")
     account = connect_google(rpc, browser, google, "rep@acme.com")
     wait_calls(rpc, model, 1)
@@ -280,7 +277,6 @@ def gmail_door(
 
 
 def pubsub_push(data: dict[str, Any], message_id: str, clock: MovableClock) -> dict[str, Any]:
-    """The push body as Pub/Sub sends it, both spellings of its message fields included."""
     import base64
 
     encoded = base64.b64encode(json.dumps(data).encode()).decode()
@@ -302,6 +298,7 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import base64
 
@@ -330,7 +327,6 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
     authorization = {"Authorization": "Bearer " + token(fake_google, callback, sender)}
     response = browser.post("/events/google/" + ROUTE, json=payload, headers=authorization)
     assert response.status_code == 202
-    # New mail may answer offered times: their job is due at once (live-test-fixes 09).
     from contextlib import closing
 
     from atlas.store import offers
@@ -365,7 +361,8 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
             for call in fake_google.calls("gmail.googleapis.com")
         )
 
-    time.sleep(0.6)
+    looks = Passes(monkeypatch, "atlas.api.source_observers.receive_promises")
+    looks.wait(more=3)
     before = reads()
     clock.now += timedelta(days=1, seconds=1)
     fake_google.answer(
@@ -375,9 +372,8 @@ def test_authenticated_gmail_pubsub_wakes_history_and_duplicate_notice_does_not_
         {"historyId": "4410924", "expiration": str(int((clock().timestamp() + 7 * 86400) * 1000))},
     )
     wait_watches(fake_google, 2)
-    # Renewing the watch reads no mail: a day with no notice earns one read anyway, no more.
     wait_until(lambda: reads() == before + 1)
-    time.sleep(0.6)
+    looks.wait(more=3)
     assert reads() == before + 1
 
 
@@ -391,7 +387,7 @@ def test_a_gmail_push_as_google_sends_it_is_accepted(
     from tests.api.google_push_tokens import token
 
     callback, sender = gmail_door(rpc, browser, fake_google, fake_openai, clock)
-    # A number for historyId, a field Google may add later, and Google's clock a little ahead.
+    # Google may send historyId as a number, add fields later, and run its clock a little ahead.
     notice = {"emailAddress": "rep@acme.com", "historyId": 4410925, "labelIds": ["INBOX"]}
     authorization = {
         "Authorization": "Bearer " + token(fake_google, callback, sender, issued_ahead=5)
@@ -549,8 +545,6 @@ def test_a_new_binding_revision_stops_the_superseded_calendar_channel(
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
-    import time
-
     configured(rpc, browser, fake_google, fake_openai, "calendar", ["primary"])
     fake_google.answer(
         "POST",
@@ -574,25 +568,13 @@ def test_a_new_binding_revision_stops_the_superseded_calendar_channel(
             if call.url.path.endswith(path)
         ]
 
-    def until(path: str, count: int) -> list[Any]:
-        deadline = time.monotonic() + HANG_GUARD
-        while len(found := requests(path)) < count:
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
-        return found
-
-    [first] = until("/events/watch", 1)
-    # The engine keeps the channel only after its watch answers and the binding is still the one
-    # it read; a revision written before then refuses that pass, which backs off a minute.
-    deadline = time.monotonic() + HANG_GUARD
-    while first["id"] not in {channel.id for channel in channels.for_route(ROUTE)}:
-        assert time.monotonic() < deadline
-        time.sleep(0.02)
+    [first] = wait_until(lambda: requests("/events/watch"))
+    wait_until(lambda: first["id"] in {channel.id for channel in channels.for_route(ROUTE)})
     binding["revision"] = 2
     binding_file.write_text(json.dumps(binding))
     clock.now += timedelta(minutes=1)
-    until("/events/watch", 2)
-    [stopped] = until("/channels/stop", 1)
+    wait_until(lambda: len(requests("/events/watch")) >= 2)
+    [stopped] = wait_until(lambda: requests("/channels/stop"))
     assert stopped == {"id": first["id"], "resourceId": "calendar-resource"}
 
 
@@ -637,8 +619,6 @@ def test_a_quiet_calendars_channel_is_renewed_before_it_lapses_without_any_chang
 
     until(1)
     before = reads()
-    # Inside the channel's last hour, with no change and no notice: renewing it reads nothing
-    # beyond the one read the quiet spell earns (`quiet_sources`).
     clock.now += timedelta(hours=23, minutes=30)
     until(2)
     assert reads() == before + 1

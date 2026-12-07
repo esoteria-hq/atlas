@@ -1,6 +1,4 @@
-// Let Atlas back in (old Atlas apps/desktop/src/renderer/views/atlas/GrantsScreen.tsx): a takeover
-// for the permissions macOS took away since they were allowed, usually in an update. The same
-// checklist as onboarding, only the lost ones; Not now (Done once all are back) goes Home.
+// Let Atlas back in: a takeover for the permissions macOS took away since they were allowed.
 import { useQuery } from "@tanstack/react-query";
 import type { GrantKey } from "../../../preload/bridge";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
@@ -13,8 +11,6 @@ import { ALL_SET, allAllowed, lostLead, lostRows, shownRows, switchStillOff } fr
 export function LetAtlasBackIn() {
   useScreenMeta({ crumbs: [["Permissions"]] });
   const navigator = useNavigator();
-  // Read once as the takeover opens: never again while it shows (staleTime), so a row the user
-  // turns back on stays, ticked; and afresh each visit (gcTime), never the last visit's rows.
   const lost: readonly GrantKey[] | undefined = useQuery({
     queryKey: ["grants-lost"],
     queryFn: () => window.atlas.grants.lost().catch((): GrantKey[] => []),
@@ -30,7 +26,6 @@ export function LetAtlasBackIn() {
       foot={
         <TakeoverFoot
           next={() => {
-            // Not now lets the ones still off go; until then each stays here, launch after launch.
             if (!done) void window.atlas.grants.letLostGo().catch(() => undefined);
             navigator.go("home");
           }}

@@ -1,14 +1,7 @@
 """Builds atlas/integrations/catalogues/zerobounce.json from ZeroBounce's API documentation
-(`https://www.zerobounce.net/docs`, read 2026-10-12), which publishes no OpenAPI description: each
-method below is written from its page, under its real-time API's base
-(`https://api.zerobounce.net/v2`), where every method takes the key as its `api_key` query
-parameter but the batch check, which takes it in its JSON body (`key_in_body`).
-
-Left out: its bulk file API (`bulkapi.zerobounce.net`: files sent as multipart uploads, results
-answered as CSV files, file deletes, and `return_url`, which has ZeroBounce call another address),
-its allow and block rule changes (sent only as forms, the key among the form's fields; deleting a
-rule is a delete), its list evaluator (a file too), and its Warmup API (another base and its own
-key; it sends email from the rep's mailboxes).
+(`https://www.zerobounce.net/docs`), which publishes no OpenAPI description: each method below is
+written from its page, where every method takes the key as its `api_key` query parameter but the
+batch check, which takes it in its JSON body (`key_in_body`).
 
 Run by hand when ZeroBounce's API changes (`uv run python scripts/build_zerobounce_catalogue.py`),
 and commit the result: Atlas never fetches anything at runtime.
@@ -38,9 +31,6 @@ def _method(
     hints: str = "",
     key_in_body: bool = False,
 ) -> Json:
-    """One method: its query parameters as `{name: "type: what it is"}`, those in `required`
-    required; its JSON body's fields alike. Every method only reads: none changes anything of the
-    rep's in ZeroBounce."""
     parameters: Json = {}
     for name, described in (query or {}).items():
         kind, _, words = str(described).partition(": ")

@@ -1,6 +1,4 @@
-// Every state of Make (FIX-SPEC-R6 S17; REDESIGN-R6 10): first run, loading (nothing before 300
-// ms, then four 4:3 tiles), a read that failed, and Atlas out of reach or its model off, each in
-// the spec's own words.
+// Every state of Make: first run, loading, a failed read, and Atlas out of reach or its model off.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";

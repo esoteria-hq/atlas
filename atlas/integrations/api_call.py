@@ -41,7 +41,6 @@ async def call(
         headers={"Authorization": f"Bearer {access_token}"},
     )
     if response.status_code == 400 and "revision" in response.text.lower():
-        # An edit naming the revision it was worked out from, after the file changed.
         raise ProviderError("failed", CHANGED_SINCE_READ)
     if response.is_error:
         raise provider_error(app.name, response)

@@ -1,5 +1,4 @@
-// The note card in the chat: words Atlas would add to a note others can see, the heading naming the
-// note, a click on its words to edit them only, then what became of it.
+// The note card in the chat.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -40,6 +39,8 @@ const ADDITION: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Add to note",
+  place: "approvals",
+  category: "answer",
 };
 
 const card = () => screen.getByRole("region", { name: ADDITION.summary });

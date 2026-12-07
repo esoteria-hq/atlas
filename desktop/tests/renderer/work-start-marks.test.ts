@@ -1,9 +1,4 @@
-// Each start's own glyph (DESIGN-ROUND-START-TILES 2.2, 2.6, 7.3): every one of the 50 rows has a
-// mark from the app's icon set; no area wears one glyph more than twice; no start's mark and no
-// kind's fallback mark is a glyph the app already uses to say a state, to ask or warn, or to name an
-// action, or one of the nine rail glyphs whose meaning a start must not borrow. The held list is not
-// typed alone: the states are read from card-state.tsx's own table, the rail's from nav.ts, and
-// every other held glyph is written with a file that draws it, which must still draw it.
+// Each start's own glyph.
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,24 +9,21 @@ import { STATE_LOOK } from "../../src/renderer/components/card-state";
 const RENDERER = join(__dirname, "..", "..", "src", "renderer");
 const read = (file: string) => readFileSync(join(RENDERER, file), "utf8");
 
-/** The icon set's names, from its own table. */
 const SET = (() => {
   const source = read("components/icon.tsx");
   const table = source.slice(source.indexOf("const PATHS = {"), source.indexOf("\n};"));
   return new Set([...table.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]));
 })();
 
-/** Rail glyphs a start may wear, because it means the same thing there (2.2). */
 const RAIL_KEPT = new Set(["cal", "people", "repeat", "sales"]);
-/** The rail's glyphs a start must not borrow: the nine of 2.2, read from the rail. */
+/** The rail's glyphs a start must not borrow: the nine of 2.2 and the Work row's, read from the
+ * rail. */
 const RAIL_HELD = [...PAGES, ...ACCOUNT_MENU]
   .map((page) => page.icon)
   .filter((g) => !RAIL_KEPT.has(g));
 
-/** Glyphs that say a state: card-state.tsx's table. */
 const STATES = Object.values(STATE_LOOK).map((look) => look.icon);
 
-/** Glyphs that ask, warn or name an action, each with a file that draws it (7.3). */
 const DRAWN_BY: Record<string, string> = {
   help: "app/cards/DidItGoThrough.tsx",
   info: "app/approvals/card-parts.tsx",
@@ -58,13 +50,11 @@ const DRAWN_BY: Record<string, string> = {
   mic: "app/calendar/DayRail.tsx",
   headset: "app/calendar/DayRail.tsx",
   sun: "app/documents/documents-words.ts",
-  // One stroke from `search`: the same glass with a cross in it.
   research: "api/engine-connectors.ts",
 };
 
 const HELD = new Set([...STATES, ...RAIL_HELD, ...Object.keys(DRAWN_BY)]);
 
-/** Every fault of `areas`' marks against the rules above. */
 function faultsOf(areas: readonly Pick<Area, "id" | "kinds" | "starters">[]): string[] {
   const faults: string[] = [];
   for (const area of areas) {
@@ -93,9 +83,20 @@ describe("each start's own glyph", () => {
     expect(faultsOf(WORK)).toEqual([]);
   });
 
-  it("holds the nine rail glyphs a start must not borrow, read from the rail", () => {
+  it("holds the ten rail glyphs a start must not borrow, read from the rail", () => {
     expect([...RAIL_HELD].sort()).toEqual(
-      ["finance", "gear", "home", "layers", "marketing", "ops", "pen", "plug", "yes"].sort(),
+      [
+        "finance",
+        "gear",
+        "home",
+        "layers",
+        "marketing",
+        "ops",
+        "pen",
+        "plug",
+        "work",
+        "yes",
+      ].sort(),
     );
   });
 

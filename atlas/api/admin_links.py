@@ -1,15 +1,6 @@
-"""Admin links (connection.invite and `GET /connect/<profile>.<random>`): a rep who may not connect
-a finance app themselves (only a Stripe admin installs Esoteria's app) sends their finance admin a
-link; opening it starts a fresh sign-in for this profile and provider, as `connection.start` would,
-and the connection lands here alone, recording who signed in (`atlas.api.sign_ins`).
+"""Admin links: a user who can't connect a finance app sends their finance admin a sign-in link.
 
-A link works for seven days, until a sign-in it started connects. Only its SHA-256 is stored, and
-it is never logged: it is the whole of the link's authority. The gateway forwards the path without
-a rep token, as it forwards sign-in returns; anything this profile didn't make, or that expired or
-connected already, gets the same expired-link page
-(docs/adr/2026-10-12-finance-apps-through-mcp-where-reps-can-sign-in-themselves.md). Opening a
-link doesn't use it up, so a chat app or mail scanner fetching it first doesn't spend it.
-"""
+See docs/adr/2026-10-12-finance-apps-through-mcp-where-reps-can-sign-in-themselves.md."""
 
 import logging
 import sqlite3
@@ -58,7 +49,7 @@ class AdminLinks:
         self._clock = clock
 
     def make(self, provider_name: str, public_url: str) -> ConnectionInviteResult:
-        """A new link for `provider_name` on the engine's address as the rep reached it. Raises
+        """A new link for `provider_name` on the engine's address as the user reached it. Raises
         NotSetUp for a connector without admin links, or one this server can't sign in to."""
         connector = find_connector(provider_name)
         name = PROVIDER_NAMES.get(provider_name, provider_name)

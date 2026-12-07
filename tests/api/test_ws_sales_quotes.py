@@ -1,9 +1,4 @@
-"""Atlas finds work emails itself, paid from the rep's Atlas balance: `ProposeSalesQuote` proposes a
-click-only Quote card (`sales.quote`) priced by the engine from the server's price list, never the
-model's figure; Pay and start sets the maximum aside and carries the task on at once;
-`FindProspectEmails` looks each person up on Esoteria's Blitz key, charging only what was found,
-and writes the emails onto a prospect list; when the task ends the quote settles and the card is
-the receipt. Blitz is never named to the rep."""
+"""Atlas finds work emails itself, paid from the user's Atlas balance."""
 
 import json
 from contextlib import closing
@@ -38,7 +33,6 @@ PEOPLE = [
     }
     for n in range(1, 26)
 ]
-# Blitz finds 15 of the 25: not the 2nd, 4th, 7th, 9th, 12th…
 FOUND = {
     str(person["linkedin"]): f"rep{n}@fintech{n}.com"
     for n, person in enumerate(PEOPLE, 1)
@@ -49,7 +43,6 @@ QUOTE = {"who": "The 25 people you listed", "lines": [{"step": "work_emails", "m
 
 @pytest.fixture(autouse=True)
 def switched_on(monkeypatch: pytest.MonkeyPatch, fake_blitz: FakeBlitz) -> None:
-    """The server holds Esoteria's Blitz key and its price list; Blitz knows 15 of the people."""
     monkeypatch.setenv(KEY_NAME, KEY)
     price_list()
     for url, email in FOUND.items():
@@ -57,13 +50,11 @@ def switched_on(monkeypatch: pytest.MonkeyPatch, fake_blitz: FakeBlitz) -> None:
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, quote: Json = QUOTE) -> tuple[str, Json]:
-    """A chat run in which the model asks for a quote; the session and the Quote card."""
     ask = "Find the work emails of these 25 people: " + json.dumps(PEOPLE)
     return propose_quote(fake_openai, rpc, quote, ask)
 
 
 def action_cards(body: Json) -> list[Json]:
-    """The reviewed cards the Task note of a run's request carries."""
     frame = task_note(body).partition("[CURRENT TASK]\n")[2]
     state, _ = json.JSONDecoder().raw_decode(frame[frame.index("{") :])
     return json.loads(state["action_cards"])
@@ -80,7 +71,6 @@ def updates_of(events: list[Json], card_id: str) -> list[Json]:
 def pay_and_find(
     fake_openai: FakeOpenAI, rpc: Rpc, session_id: str, card: Json, people: list[Json] = PEOPLE
 ) -> list[Json]:
-    """Pay and start, the task carrying on to look the people up; the events through its reply."""
     fake_openai.reply(
         ToolCall("FindProspectEmails", {"name": "Your 25 people", "people": people}, call_id="find")
     )

@@ -57,7 +57,6 @@ def test_a_run_the_engine_was_killed_during_is_not_shown_running_after_it_starts
         running = _running(database, task, now=10)
         token = runs.current.set(running)
         try:
-            # Killed mid-stream: neither the call nor the run is ended.
             traces.begin(database, {"model": "gpt-6-luna", "input": []}, model="gpt-6-luna", now=12)
         finally:
             runs.current.reset(token)
@@ -70,16 +69,13 @@ def test_a_run_the_engine_was_killed_during_is_not_shown_running_after_it_starts
         assert run is not None
         assert "running" not in trace_view.run_line(run)
         assert (run.ending, run.detail) == ("cancelled", run_record.ENGINE_STOPPED)
-        # It ended when it last did anything, not hours later when the engine came back.
         assert run.ended_at == 12
-        # Its Trace is copied to Langfuse, as every ended run's is.
         queued = database.execute(
             "SELECT 1 FROM trace_outbox WHERE what='run' AND run_id=?", (running.id,)
         ).fetchone()
         assert queued is not None
         (call,) = traces.calls(database, running.id)
         assert (call.status, call.ended_at) == ("cut", None)
-        # A run that ended keeps its ending.
         ended = runs.find(database, finished.id)
         assert ended is not None and (ended.ending, ended.ended_at) == ("answered", 6)
 
@@ -97,7 +93,6 @@ def test_a_hold_a_killed_model_call_left_counts_as_uncertain_as_a_call_cut_short
             "SELECT status, settled_at FROM call_allowances WHERE id=?", (held[1],)
         ).fetchone()
         assert (status, settled_at) == ("uncertain", RESTARTED.timestamp())
-        # Whether it was charged isn't known, so it stays counted at what it held.
         assert allowances.totals(database, task.id) == (0, pytest.approx(0.4))
 
 
@@ -106,7 +101,6 @@ def test_a_computer_hold_no_time_window_owns_stops_counting_against_the_cap_at_s
         task = card_work(database)
         allowances.set_spend_cap(database, task.id, 1.0)
         with _spending_for(database, task):
-            # A process killed between holding the cloud computer's time and admitting its window.
             allowances.reserve(0.9, kind=allowances.COMPUTER, profile=database)
             with pytest.raises(allowances.AllowanceExceeded):
                 allowances.reserve(0.5)
@@ -141,8 +135,6 @@ SPENT = Usage(input_tokens=1200, cached_tokens=300, output_tokens=80, cost_usd=0
 
 
 def _spent_then(database: sqlite3.Connection, task: tasks.Task, *, now: float) -> runs.Running:
-    """A run that made one model call, which failed after spending, and one tool call that
-    failed."""
     running = _running(database, task, now=now)
     token = runs.current.set(running)
     try:
@@ -209,7 +201,6 @@ def test_a_crashed_run_carries_what_its_calls_spent_its_marks_and_one_logged_tra
     [crash] = crashes
     assert (crash["run"], crash["session"]) == (running.id, task.session_id)
     assert "RuntimeError: the loop broke" in crash["exception"]
-    # Whoever catches it after knows it was logged, and logs no second traceback.
     assert run_record.logged_with_its_run(failure)
 
 
@@ -228,7 +219,6 @@ def test_a_run_the_engine_was_killed_during_carries_what_its_calls_spent_and_its
 
 
 def _with_a_picture(database: sqlite3.Connection, running: runs.Running, *, now: float) -> None:
-    """A picture GenerateImage made in the run, recorded as its paid call at $0.12."""
     token = runs.current.set(running)
     try:
         made = paid_calls.begin(
@@ -259,6 +249,4 @@ def test_a_crashed_or_killed_runs_total_is_its_model_calls_alone_as_an_ended_run
 
         for running in (crashed, killed):
             run = runs.find(database, running.id)
-            # The picture's cost is in its Trace, `atlas cost` and the spend alarm, not the run's
-            # line, which totals its model calls (docs/guides/harness/traces.md).
             assert run is not None and run.usage == SPENT

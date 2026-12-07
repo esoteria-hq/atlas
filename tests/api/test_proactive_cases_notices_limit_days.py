@@ -1,8 +1,6 @@
-"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices for
-cards Atlas brought unasked" and "Every card leaves on its own"), the day's limit of cards that
-ring: counted from the user's midnight, in UTC, New York or Tokyo. Each row is data, each card
-through a Linear change's Wake-up on the whole engine
-(`tests/api/proactive_cases_notices_limits.py`)."""
+"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices
+for cards Atlas brought unasked" and "Every card leaves on its own"), the day's limit of cards
+that ring."""
 
 import pytest
 from fastapi.testclient import TestClient

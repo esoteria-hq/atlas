@@ -1,8 +1,4 @@
-"""What a coding job on the user's Mac is handed with its launch and its follow-ups: the model the
-user named, the values of the saved secrets it names (on Ask every time only after the user's yes,
-and never a secret written in its prompt), and the files the user sent in the chat, while a
-secrets file or more than the Mac takes is refused before anything starts. Launching a job on the
-Mac, its end and reading its work are in `test_ws_coding_job_on_the_mac`."""
+"""What a coding job on the user's Mac is handed with its launch and its follow-ups."""
 
 import base64
 import json
@@ -70,8 +66,6 @@ def test_a_mac_job_takes_the_model_the_user_named_and_their_named_secrets(
 def test_ask_every_times_card_names_the_secrets_a_launch_hands_over_and_allow_sends_them(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A launch's secret_names are the names of the user's saved secrets, never their values: its
-    card shows them, and the values go to the Mac only on the user's yes."""
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
     rpc.call("secret.save", {"name": "STRIPE_TEST_KEY", "value": "sk_test_dana0123456789"})
     named = {**ON_THE_MAC, "secret_names": ["STRIPE_TEST_KEY"]}
@@ -101,8 +95,6 @@ def test_ask_every_times_card_names_the_secrets_a_launch_hands_over_and_allow_se
 def test_a_prompt_naming_an_environment_variable_gets_its_card_and_a_secret_is_refused(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, prompt: str, carded: bool
 ) -> None:
-    """The name of a variable that holds a secret is no credential, so a launch naming one goes to
-    its card; a secret's value written in the prompt is still refused."""
     with mac_on_the_line(client, "mac_commands"):
         ask(fake_openai, rpc, {**ON_THE_MAC, "prompt": prompt}, "Start it on my Mac", "Done.")
         rpc.events_until_complete()
@@ -135,7 +127,6 @@ def test_a_screenshot_and_a_file_the_user_sent_in_the_chat_reach_the_job_on_the_
         mac.answer(start, working(job_id))
         rpc.events_until_complete(session_id=session)
 
-        # Each goes with the start, to land in the job's folder on the Mac.
         assert start["params"]["attachments"] == [
             {"name": "broken-login.png", "data": base64.b64encode(PIXEL).decode(), "image": True},
             {
@@ -150,7 +141,6 @@ def test_a_screenshot_and_a_file_the_user_sent_in_the_chat_reach_the_job_on_the_
         ended(mac, done(job_id, pr_url=None))
         rpc.events_until_complete(session_id=session)
 
-        # A follow-up carries its file too.
         follow_up = {"action": "reply", "job_id": job_id, "prompt": "And this one"}
         fake_openai.reply(coding_agent({**follow_up, "files": [{"message_file_id": log}]}, "more"))
         fake_openai.reply("Sent it the log again.")

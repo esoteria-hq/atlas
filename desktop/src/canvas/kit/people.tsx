@@ -17,7 +17,6 @@ const initials = (name: string): string =>
     .map((word) => word[0]?.toUpperCase() ?? "")
     .join("");
 
-/** The same name always gets the same hue. */
 const hueOf = (name: string): number =>
   [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 3;
 

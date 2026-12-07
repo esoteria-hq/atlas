@@ -33,13 +33,8 @@ async def challenge_counts(computer: CloudComputer) -> list[ChallengeCount]:
     for this."""
     response = await computer.wake_recovery.read_awake("/challenges")
     answer = answered(response, response_object(response))
-    routes: dict[str, Any] = answer.get("routes") or {}
-    if not routes and answer.get("days"):
-        # A cloud computer from before routes met every challenge on the Cloud route.
-        routes = {"cloud": answer["days"]}
-    # Before outcomes were counted, a cloud computer answered none.
-    outcomes = _rows(answer.get("outcomes") or {})
-    met = _rows(routes)
+    outcomes = _rows(answer["outcomes"])
+    met = _rows(answer["routes"])
     return [
         ChallengeCount(
             *key,
@@ -56,7 +51,6 @@ type _Key = tuple[str, str, str, BrowsingRoute]
 
 
 def _rows(routes: dict[str, Any]) -> dict[_Key, Any]:
-    """Route, then day, site and kind, flattened to one value per (day, site, kind, route)."""
     return {
         (day, site, kind, route): value
         for name, days in routes.items()

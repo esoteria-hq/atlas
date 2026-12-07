@@ -1,18 +1,4 @@
-// A Quote card's body: a Sales quote, Atlas's own work for no more than its "up to". While it waits:
-// who it's for, each step with how many at most, the price each ("Free" for research and writing)
-// and the most it can cost (Atlas mailboxes a month each, their domains a year each), the total, for
-// a campaign Atlas runs the mailbox it sends from (the rep's own, or how many Atlas mailboxes) with
-// its sequence and the footer every email ends with, for Atlas mailboxes how many months to keep
-// them (the 1, 3 and 12 buttons, which the engine prices again: approval.quote_months) and, once
-// paid, how many of them are ready while they are getting ready to send; and the rep's Atlas
-// balance, what Pay and start sets aside and what it leaves (while Pay is held back too, which
-// card-bars.tsx says why). Once its work is done: the receipt, each step's found (mailboxes:
-// bought) of quoted with what it charged, how many weren't found (free), the total charged, what
-// went back, the balance now and when the Atlas mailboxes end; no status line says how it went
-// (.scratch/card-system/spec.md decision 5), and once settled it leaves Home. A renewal quote, which Atlas posts a week before the rep's Atlas mailboxes end, says when they
-// end, offers the months to renew them for and until when that keeps them, and its receipt says
-// they were renewed. It has no editor: Change asks Atlas in words, and the engine sends back a new
-// revision it priced afresh.
+// A Quote card's body: a Sales quote, Atlas's work for no more than its "up to", then its receipt.
 import type {
   QuoteLine,
   QuoteMailboxesReady,
@@ -28,9 +14,7 @@ import { fullDateOf } from "../../lib/time";
 import { Lines } from "./card-parts";
 
 const CELL = "py-1 pr-3 text-left align-baseline last:pr-0 last:text-right";
-// The months the card offers to keep Atlas mailboxes for; any other number is said in words.
 const MONTHS = [1, 3, 12] as const;
-// The steps whose lines are bought, not found.
 const BOUGHT: ReadonlySet<QuoteStep> = new Set(["mailboxes", "domains"]);
 
 /** `waiting`: the quote can still be paid, so its months can still change. */
@@ -142,32 +126,24 @@ function Offer({
   );
 }
 
-/** Whether the Atlas mailboxes a paid quote bought can send yet: "… getting ready: 2 of 6 are
- * ready, …" until every one is. */
 function readyWords({ ready, of }: QuoteMailboxesReady): string {
   if (ready === of) return "Your Atlas mailboxes are ready to send.";
   return `Your Atlas mailboxes are getting ready: ${ready.toLocaleString("en-US")} of ${of.toLocaleString("en-US")} are ready, and nothing is sent from them until every one is.`;
 }
 
-/** A line's price each: "$0.001 each", "$10.00 a month", or "Free". */
 function eachWords(line: QuoteLine): string {
   if (!line.price_each_micro_usd) return "Free";
   return `${dollars(line.price_each_micro_usd)} ${line.per ? `a ${line.per}` : "each"}`;
 }
 
-/** "1 month", "3 months". */
 function monthsWords(months: number): string {
   return months === 1 ? "1 month" : `${months.toLocaleString("en-US")} months`;
 }
 
-/** "1 Atlas mailbox", "6 Atlas mailboxes". */
 function countWords(count: number): string {
   return count === 1 ? "1 Atlas mailbox" : `${count.toLocaleString("en-US")} Atlas mailboxes`;
 }
 
-/** How long to keep the Atlas mailboxes (or, renewing them, how much longer): 1, 3 or 12 months a
- * click away, the engine pricing them again; months said in words show as chosen, no button
- * pressed. */
 function MonthsChoice({
   contentRevision,
   cardId,
@@ -212,9 +188,6 @@ function MonthsChoice({
   );
 }
 
-/** What a campaign Atlas runs sends, in the engine's words: "From dana@acme.com: 3 emails to each
- * person over 14 days", "From 6 Atlas mailboxes: …" when the Atlas mailboxes the quote buys send
- * it, or "From your 4 Atlas mailboxes: …" when the ones the rep already has do. */
 function sendingWords({
   mailbox,
   atlas_mailboxes,
@@ -229,7 +202,6 @@ function sendingWords({
   return `From ${from}: ${count} to each person ${over}`;
 }
 
-/** The lines every email of the campaign ends with, as recipients will read them. */
 function FooterPreview({ footer }: { footer: string }) {
   return (
     <div
@@ -245,7 +217,6 @@ function FooterPreview({ footer }: { footer: string }) {
   );
 }
 
-/** `renewed`: the receipt of a renewal quote, whose mailbox lines were renewed, not bought. */
 function Receipt({ receipt, renewed }: { receipt: QuoteReceipt; renewed: boolean }) {
   const missed = receipt.lines.reduce((sum, line) => sum + line.not_found, 0);
   return (

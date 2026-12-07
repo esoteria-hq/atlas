@@ -1,10 +1,9 @@
-// The fake engine's Atlas balance (`balance.read`): the $1,000.00 testing grant every Profile
-// starts with, until a test sets another read.
+// The fake engine's Atlas balance (`balance.read`): the $1,000.00 testing grant, until a test sets
+// another.
 import type { AtlasBalance } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
 export class FakeAtlasBalance {
-  /** What `balance.read` answers. */
   read: AtlasBalance = {
     available_micro_usd: 1_000_000_000,
     held_micro_usd: 0,

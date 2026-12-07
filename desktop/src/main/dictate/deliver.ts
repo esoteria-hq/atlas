@@ -1,4 +1,4 @@
-// Puts a take's text where the rep was typing, or on the clipboard when that isn't safe.
+// Puts a take's text where the user was typing, or on the clipboard when that isn't safe.
 import type { TakeOutcome } from "../../contract/generated";
 import type { CapsuleView } from "../../preload/bridge";
 import { pcKeyNames } from "../../shared/keys";
@@ -8,19 +8,16 @@ import type { ClipboardPort, DictateHelper } from "./take";
 export type Delivery =
   { outcome: TakeOutcome; notice?: string } | { outcome: null; notice: string };
 
-/** The keys that paste on the rep's computer, as the notices name them. */
 export type PasteKey = "⌘V" | "Ctrl+V";
 
-/** The paste key as this computer's keyboard names it (`pcKeyNames`). */
 export const pasteKeyFor = (platform: string): PasteKey => (pcKeyNames(platform) ? "Ctrl+V" : "⌘V");
 
-/** Copied because Atlas may not type yet (Accessibility off): `Allow typing` fixes it (P8). */
+/** Copied because Atlas may not type yet (Accessibility off): `Allow typing` fixes it. */
 export const NO_ACCESSIBILITY = "Copied. Atlas can't type here yet.";
 
-/** The words for text left on the clipboard for the user to paste: the done beat's (P4). */
 export const copiedWords = (paste: PasteKey): string => `Copied. Press ${paste}.`;
 
-/** What delivery says when it couldn't type (P8): eight words at most. */
+/** What delivery says when it couldn't type: eight words at most. */
 export const deliveryNotices = (paste: PasteKey) => ({
   copied: copiedWords(paste),
   noAccessibility: NO_ACCESSIBILITY,
@@ -31,12 +28,10 @@ export const deliveryNotices = (paste: PasteKey) => ({
 const PASTE_SETTLE_MS = 300;
 
 /**
- * Types through Accessibility, else pastes and gives the rep their clipboard back. Leaves the
- * text on the clipboard instead when the front app changed since `appAtStart` (the key went
- * down there) or Atlas may not type at all. Notices name `paste`, the computer's paste keys.
- * A string target adds native destination checks; null permits copying only. Errors settle
- * as a clipboard result or null outcome, including failed snapshot/read/write operations.
- * A null return cancels delivery before another side effect when active() becomes false.
+ * Types through Accessibility, else pastes and gives the user their clipboard back; leaves the
+ * text on the clipboard when the front app changed since `appAtStart` or Atlas may not type. A null
+ * target permits copying only; errors settle as a clipboard result or a null outcome, and a null
+ * return cancels delivery once `active()` turns false.
  */
 export async function deliver({
   text,
@@ -87,7 +82,7 @@ export async function deliver({
     if (!(await helper.paste(target))) return leaveOnClipboard(NOTICES.copied);
     if (keep) return { outcome: "pasted" };
     setTimeout(() => {
-      // The rep may have copied something new meanwhile; only undo our own write.
+      // The user may have copied something new meanwhile; only undo our own write.
       void clipboard
         .readText()
         .then((now) => (now === text ? clipboard.restore(saved) : undefined))
@@ -99,16 +94,14 @@ export async function deliver({
   }
 }
 
-/** What the capsule says once text went where the user was (P4): the check alone when it was
- * typed or pasted; `Copied. Press ⌘V.` beside it when it was left on the clipboard for them; else
- * the notice saying why it couldn't be typed. */
+/** What the capsule says once text went where the user was: the check alone when typed or pasted,
+ * `Copied. Press ⌘V.` beside it when left on the clipboard, else why it couldn't be typed. */
 export function deliveredView(
   delivery: { outcome: string; notice?: string },
   paste: PasteKey,
 ): CapsuleView {
   if (!delivery.notice) return { kind: "done", words: null };
   if (delivery.notice === copiedWords(paste)) return { kind: "done", words: delivery.notice };
-  // Atlas may not type yet: the key that lets it (P8).
   if (delivery.notice === NO_ACCESSIBILITY)
     return {
       kind: "notice",

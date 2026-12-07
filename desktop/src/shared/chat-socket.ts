@@ -1,7 +1,4 @@
-// The chat socket's lifecycle, declared once (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md):
-// every state the engine client's connection can be in, the moves between them, and what each
-// says to its listeners. How long it waits before dialling again is the rule every line to Atlas
-// keeps (redial.ts); a socket silent for 60 s is dropped.
+// The chat socket's lifecycle (docs/adr/2026-11-10-every-lifecycle-is-declared-once.md).
 import { CLOSED_BY_THE_ENGINE } from "./redial";
 
 /** What the connection says it is: `not-set-up`, main has no server for Atlas (no client.json)
@@ -15,21 +12,17 @@ export const CONNECTION_STATES = [
 ] as const;
 export type ConnectionState = (typeof CONNECTION_STATES)[number];
 
-/** Whether a value another process sent is a socket's state. */
 export function isConnectionState(value: unknown): value is ConnectionState {
   return CONNECTION_STATES.some((state) => state === value);
 }
 
 type Timer = ReturnType<typeof setTimeout>;
 
-/** Since the last `start()`: whether the socket was ever open (it then says `reconnecting`, not
- * `connecting`), and how many tries in a row failed since it was last open. */
 interface Tries {
   reconnect: boolean;
   failures: number;
 }
 
-/** The engine's socket, as much of a browser WebSocket as the client uses. */
 export type Socket = Pick<WebSocket, "send" | "close" | "addEventListener">;
 
 /**
@@ -73,7 +66,6 @@ export const MOVES: { readonly [K in LinkKind]: readonly LinkKind[] } = {
   waiting: ["asking", "waiting", "stopped"],
 };
 
-/** What a link says to whoever listens to the connection. */
 export function says(link: Link): ConnectionState {
   switch (link.kind) {
     case "unstarted":
@@ -129,7 +121,6 @@ export const HEARTBEAT_INTERVAL_MS = 15_000;
 export const SILENT_MS = 60_000;
 export const CONNECT_TIMEOUT_MS = 15_000;
 
-/** Whether a socket's close event is the engine closing it, rather than the network losing it. */
 export function closedByTheEngine(event: Event): boolean {
   return "code" in event && typeof event.code === "number" && CLOSED_BY_THE_ENGINE.has(event.code);
 }

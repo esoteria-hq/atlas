@@ -10,7 +10,6 @@ using ScreenPoint = System.Windows.Point;
 internal static class AppPointer
 {
     private const int DragSteps = 12;
-    /// One step of `amount`: a tenth of the visible area, about one notch of a scroll wheel.
     private const double StepOfVisible = 0.1;
     private const int ScrollAreaAncestors = 12;
     private const int ChildDepth = 32;
@@ -122,8 +121,6 @@ internal static class AppPointer
         return window.Contains(centre) ? centre : throw new Refusal("element_offscreen");
     }
 
-    /// The point in the window's own DPI terms; `fixedWindow` null means the deepest visible child
-    /// window under it, else that window.
     private static Target Locate(AppWindow window, ScreenPoint point, IntPtr? fixedWindow)
     {
         var previous = AppWin32.SetThreadDpiAwarenessContext(AppWin32.GetWindowDpiAwarenessContext(window.Handle));
@@ -187,7 +184,7 @@ internal static class AppPointer
             var vertical = Vertical(direction);
             var shown = vertical ? scroll.Current.VerticalViewSize : scroll.Current.HorizontalViewSize;
             var at = vertical ? scroll.Current.VerticalScrollPercent : scroll.Current.HorizontalScrollPercent;
-            if (shown >= 100) return true; // nothing to scroll: already where any scroll ends
+            if (shown >= 100) return true;
             var step = shown * StepOfVisible * amount / (100 - shown) * 100;
             var forward = direction is AppScrollDirection.Down or AppScrollDirection.Right;
             var next = Math.Clamp(at + (forward ? step : -step), 0, 100);

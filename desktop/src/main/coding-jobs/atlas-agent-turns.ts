@@ -23,20 +23,15 @@ import {
 } from "./turn";
 import { COMPUTER } from "../computer-word";
 
-// How long Atlas's coding agent's server has to start answering, how long its event stream may be
-// quiet before the server is checked on, and how long to wait again after it didn't answer.
 const READY_MS = 60_000;
 const QUIET_MS = 30_000;
 const AGAIN_MS = 200;
-// How much of what OpenCode wrote the app's log keeps when its server broke off a turn.
 const LOG_TAIL = 600;
 const STOPPED_WORKING = `Atlas's coding agent stopped working on this ${COMPUTER} before it finished; what it did so far is in the job's folder.`;
 
-/** Atlas's coding agent's work on the job: OpenCode served in the job's box, told the turn's
- * prompt in the job's session of the `atlas` agent (and what waited for it to answer), watched
- * through its event stream until its turn settles with nothing waiting; then its messages kept
- * as the job's events and the server stopped. Its model calls go through a forwarder in the app,
- * which adds the newest relay token the engine sent (`relay.ts`). */
+/** Atlas's coding agent's work on the job: OpenCode served in the job's box, watched through its
+ * event stream until its turn settles; its model calls go through a forwarder that adds the newest
+ * relay token (`relay.ts`). */
 export async function served(
   ports: TurnPorts,
   kept: Kept,
@@ -73,7 +68,6 @@ async function servedThrough(
     binary,
     repository,
     state: join(folder, STATE, "opencode"),
-    // What it writes reaches the job's log through the file the app opens for it (`Spawned`).
     log: "/dev/stderr",
     port,
     relay,
@@ -129,8 +123,6 @@ async function servedThrough(
         continue;
       }
       settled = news;
-      // From here a follow-up waits for the job's next turn; one told as the turn settled may
-      // have started the next turn here, which is watched on.
       state.ending = true;
       await state.telling;
       if ((await server.settled(session).catch(() => news)) !== null) break;
@@ -156,8 +148,6 @@ async function servedThrough(
   return brokeDown(kept, "OpenCode's server ended mid-turn.", log, logFrom);
 }
 
-/** A turn its server broke off: said to the user and the model in plain words, what OpenCode
- * said and wrote kept in the app's log. */
 function brokeDown(kept: Kept, why: string, log: string, logFrom: number): Outcome {
   const wrote = readText(log).slice(logFrom).trim().slice(-LOG_TAIL);
   console.warn(`[coding-jobs] ${kept.job_id}: ${why}${wrote ? ` It wrote: ${wrote}` : ""}`);
@@ -196,7 +186,6 @@ export async function tell(
   return told;
 }
 
-/** How a turn of Atlas's coding agent ended, in the shape every coding agent's turn ends in. */
 function settledAs(
   state: Outcome["state"],
   error: string | null,
@@ -206,7 +195,6 @@ function settledAs(
   return { state, error, trouble: null, session: kept.session, summary };
 }
 
-/** A port free on loopback now, for a server of the job's own. */
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer();

@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 
 from atlas.api.app import create_app
-from tests.api.loop_passes import notifications_of
+from tests.api.loop_passes import engine_passes, notifications_of
 from tests.api.rep_client import rep_client
 from tests.api.routine_tool_calls import creates
 from tests.api.rpc import Rpc
@@ -25,8 +25,6 @@ def shown(rpc: Rpc) -> list[str]:
 
 
 def failed_after_retries(rpc: Rpc, clock: MovableClock, routine_id: str) -> str:
-    """Run the routine while its watched page is down: it retries quietly, its card unseen, after
-    5 and 10 seconds, then fails."""
     task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
     wait_for(rpc, task_id, "waiting")
     assert task_id not in shown(rpc)
@@ -81,8 +79,6 @@ def test_a_passing_source_failure_retries_quietly_and_a_repeat_shows_the_routine
 
     repeated = failed_after_retries(rpc, clock, routine["id"])
 
-    # The repeat reaches the Coordinator, which shows the routine as stuck on Routines with Try
-    # again; nothing comes to Approvals, and it runs again only once it is fixed.
     stuck = until(lambda: rpc.call("routine.list")["routines"][0]["stuck"])
     assert stuck["fix"] == "try_again"
     assert shown(rpc) == []
@@ -115,8 +111,7 @@ def test_a_run_that_reached_the_model_and_failed_ends_quiet_however_often_it_rep
         wait_for(rpc, task_id, "failed")
         failed.append(task_id)
 
-    # Each failure is in routine memory for the next run to repair; none is a card.
-    time.sleep(0.5)
+    engine_passes(fake_openai)
     assert rpc.call("execution.list")["cards"] == []
     assert [notifications_of(task_id) for task_id in failed] == [0, 0, 0]
 

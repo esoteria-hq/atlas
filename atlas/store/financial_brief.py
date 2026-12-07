@@ -1,10 +1,4 @@
-"""What a money check reads first about the work behind its card. A context within BRIEF_CHARS
-is given whole, as it always was. A longer one is cut to fit: its sources share what the rest
-of it leaves, the newest of each kind the most, and a source within its share is given whole. A
-cut source shows its start, the lines of its cut middle that name money, and its end, and says
-where the whole of it is saved in the check's session and from which line to read on, for Read
-and SearchFiles. The whole context stays the evidence the check's quotes
-are checked against (`financial_evidence.remember`)."""
+"""What a money check reads first about the work behind its card."""
 
 import logging
 import re
@@ -19,16 +13,11 @@ from atlas.store.task_sources import lines_within
 
 logger = logging.getLogger(__name__)
 
-# The most of the context the check first reads. Live 2026-11-05..10 the context was ~80K
-# characters typically and 533K at most; one within this costs what it did before.
 BRIEF_CHARS = 40_000
-# A cut source's heading and the line saying where it is saved, and the least it shows.
 _POINTER_CHARS = 400
 _LEAST_CHARS = 1_500
-# A cut source's end, and how far a money line reaches either side of its figure.
 _END_CHARS = 1_000
 _AROUND = 160
-# A figure with a currency sign, code or word: a cut source's money lines.
 _MONEY = re.compile(
     r"[$€£¥₹]\s?\d"
     r"|\d(?:[\d,.]*\d)?\s?(?:k|m|bn)?\s?(?:USD|EUR|GBP|JPY|INR|CAD|AUD|dollars?|euros?|pounds?"
@@ -36,7 +25,6 @@ _MONEY = re.compile(
     r"|\b(?:USD|EUR|GBP|JPY|INR|CAD|AUD)\s?\d",
     re.IGNORECASE,
 )
-# The context's parts read as sources, each under its own heading.
 _SOURCES = {
     "source_material": "What the work behind the card read, newest first",
     "follow_through": "Its Open item as it changed, newest first",
@@ -55,9 +43,8 @@ class _Source:
 def brief(
     context: dict[str, Any], references: tuple[SourceRef, ...], session: str, now: float
 ) -> str:
-    """`context` (`financial.context` without its card) as the check first reads it, its cut
-    sources saved under `session` with the sources they came from; `references` are the whole
-    context's, which an Open item's snapshot carries."""
+    """`context` as the check first reads it, cut to BRIEF_CHARS with its cut sources saved under
+    `session`; `references` are the whole context's."""
     whole = readable(context)
     if len(whole) <= BRIEF_CHARS:
         return whole
@@ -94,8 +81,6 @@ def _sources(context: dict[str, Any], references: tuple[SourceRef, ...]) -> Iter
 
 
 def _shares(sizes: list[int], weights: list[float], room: int) -> list[int]:
-    """Each source's characters of `room`, by weight: one within its share is whole, and what it
-    leaves goes to the others."""
     shares = [0] * len(sizes)
     left, waiting = room, set(range(len(sizes)))
     while waiting:
@@ -125,12 +110,12 @@ def _shown(source: _Source, share: int, session: str, now: float) -> str:
     ending, end = _end(lines, min(_END_CHARS, share // 4))
     shown = min(lines_within(lines, share - len(end) - share // 3), ending - 1)
     money = _money(lines, shown, ending, share // 3)
-    # The start takes the room the money lines left.
     shown = min(lines_within(lines, share - len(end) - sum(len(m) + 1 for m in money)), ending - 1)
     money = [line for line in money if int(line.split("|", 1)[0]) > shown]
     pointer = (
         f"[Cut here: {saved.chars:,} characters in all, {len(lines):,} lines. Read"
-        f" saved/{saved.name}.txt with offset {shown + 1} for the rest, or SearchFiles in it."
+        f" {saved_results.saved_path(saved.name)} with offset {shown + 1} for the rest, or"
+        " SearchFiles in it."
     )
     return "\n".join(
         [
@@ -145,7 +130,6 @@ def _shown(source: _Source, share: int, session: str, now: float) -> str:
 
 
 def _end(lines: tuple[str, ...], chars: int) -> tuple[int, str]:
-    """The line (from 1) a source's last `chars` characters start in, and those characters."""
     taken = lines_within(lines[::-1], chars)
     if taken:
         return len(lines) - taken + 1, "\n".join(lines[-taken:])
@@ -153,9 +137,6 @@ def _end(lines: tuple[str, ...], chars: int) -> tuple[int, str]:
 
 
 def _money(lines: tuple[str, ...], shown: int, ending: int, room: int) -> list[str]:
-    """Within `room`, the stretches of lines after the first `shown` up to line `ending` that
-    name money, as `N|text`: each a figure's own line within an escaped JSON text, at most
-    _AROUND characters either side of it."""
     found: list[str] = []
     used = 0
     for number in range(shown + 1, ending + 1):

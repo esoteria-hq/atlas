@@ -1,7 +1,7 @@
 """What the pretend HubSpot's account holds, and how its CRM API answers over it: records of every
 object (contacts, companies, deals, and the activity: meetings, calls, notes, emails), their
 associations, the deal pipeline's stages, searches, batch reads and association reads, and the
-writes a change the rep approved makes: a record's properties updated (a deal's stage must be one
+writes a change the user approved makes: a record's properties updated (a deal's stage must be one
 of the pipeline's) and a record made with its associations.
 
     crm = HubSpotCrm(clock)
@@ -517,7 +517,6 @@ def _names(value: object) -> list[str]:
 
 @cache
 def _sortable(value: str) -> float:
-    """A property as search compares it: a time by its milliseconds, a number as itself."""
     if not value:
         return 0.0
     try:

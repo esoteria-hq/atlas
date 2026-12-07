@@ -1,7 +1,7 @@
 """What the pretend Salesforce org holds, and how its query and search answer over it: records of
 every object Atlas reads (Account, Contact, Lead, Opportunity with its contact roles, Event, Task,
 Note, ContentNote with its links, EmailMessage with its relations, and the users who own them and
-the opportunity stages), SOQL queries and SOSL searches, and a change the rep approved: a record's
+the opportunity stages), SOQL queries and SOSL searches, and a change the user approved: a record's
 fields updated (a stage must be one of the sales process's) and a record made.
 
     org = SalesforceOrg(clock)
@@ -347,7 +347,7 @@ class SalesforceOrg:
         return [r for r in self._records.values() if r.type == type and not _hidden(r)]
 
     def update(self, type: str, id: str, fields: Json) -> Json | None:
-        """Salesforce's update of one record's fields, as a change the rep approved sends them:
+        """Salesforce's update of one record's fields, as a change the user approved sends them:
         None when done, else its refusal (a stage the sales process lacks)."""
         record = self._records.get(id)
         if record is None or record.type != type:

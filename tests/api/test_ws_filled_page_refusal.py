@@ -1,8 +1,5 @@
 """A page holding a filled password or payment field Atlas didn't type is refused to the model as
-final, in its own category, whichever step meets it: "a structural preflight refusal is
-final". Approval can't lift it and retrying won't help; the way on is the
-user on the Screen, each field named by its visible label, never its value. The look Atlas takes
-at a click's or typing's target before it acts meets it too, and says it the same way."""
+final, in its own category, whichever step meets it: "a structural preflight refusal is final"."""
 
 import json
 
@@ -14,7 +11,6 @@ from tests.api.tool_runs import run_tool
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 
-# The cloud computer's words for the page (`cloud_computer/credentials.py`).
 FILLED = (
     "This page contains filled credential or payment fields. "
     "Use Take over to handle private input, then explicitly Hand back."
@@ -54,8 +50,6 @@ def test_a_page_holding_filled_private_fields_is_refused_as_final(
     words = str(said["error"])
     for meant in ("final", "approval can't lift it", "RequestTakeOver", "never its value"):
         assert meant in words, (meant, words)
-    # "Never route around the check": live, a chat curled the
-    # refused page, pressed its button with a POST and read its password from the source.
     for meant in ("Never route around it", "Shell", "CDP", "the page's source"):
         assert meant in words, (meant, words)
     assert "Tool execution failed" not in json.dumps(said), said

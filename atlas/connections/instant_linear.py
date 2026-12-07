@@ -1,6 +1,5 @@
-"""Linear telling Atlas of a change: the Linear app's one webhook serves every workspace that
-installed it, and the route broker routes this rep's organization to a route of the profile's own,
-confirmed with their own sign-in. The profile keeps only issues the rep is part of."""
+"""Linear telling Atlas of a change: the route broker routes this user's organization to a route
+of the profile's own."""
 
 import logging
 import secrets
@@ -43,4 +42,4 @@ async def install(reach: Reach, broker: RouteBroker) -> None:
 
 async def remove(reach: Reach, broker: RouteBroker) -> None:
     """Nothing to stop at Linear: its app webhook serves every workspace; forgetting the routes is
-    what stops this rep's events."""
+    what stops this user's events."""

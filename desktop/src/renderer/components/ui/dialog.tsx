@@ -1,11 +1,8 @@
-// shadcn/ui's Dialog and AlertDialog (new-york-v4, on Radix) on old Atlas's layers: a faint ink
-// scrim that fades in, and a paper panel with a pop shadow. Radix keeps focus inside and closes on
-// Escape or a click outside.
+// shadcn/ui's Dialog and AlertDialog (new-york-v4, on Radix) on old Atlas's layers.
 import { AlertDialog as Alert, Dialog as Primitive } from "radix-ui";
 import type * as React from "react";
 import { cn } from "@renderer/lib/utils";
 
-/** Under Reduce Transparency the scrim drops its blur for a solid, deeper dim. */
 const SCRIM =
   "fixed inset-0 z-60 bg-[rgba(18,17,23,0.22)] backdrop-blur-[2px] animate-scrim-in motion-reduce:animate-none reduce-transparency:bg-[rgba(18,17,23,0.5)] reduce-transparency:backdrop-blur-none";
 
@@ -31,7 +28,7 @@ const AlertDialogTitle = Alert.Title;
 const AlertDialogDescription = Alert.Description;
 const AlertDialogCancel = Alert.Cancel;
 
-/** A question asked once before something that can't be undone (old Atlas `.sconfirm`). */
+/** A question asked once before something that can't be undone. */
 function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof Alert.Content>) {
   return (
     <Alert.Portal>

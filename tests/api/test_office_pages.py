@@ -1,6 +1,5 @@
 """An Office file published with no pages to show gets them the first time its preview asks
-(`atlas/api/office_pages.py`): drawn once at a time, within the desktop's wait, and never again for
-a file that can't be drawn."""
+(`atlas/api/office_pages.py`)."""
 
 import asyncio
 import base64
@@ -29,9 +28,6 @@ from tests.fakes.office_pages import pdf_of
 
 
 def renders(monkeypatch: pytest.MonkeyPatch, pdf: bytes) -> list[DocumentSpec]:
-    """The document worker makes files as it does where LibreOffice is missing (no pages), and
-    renders `pdf` when it is asked to look at a published file, as it does where it is installed.
-    Returns what it was asked to look at."""
     made = document_runtime.generate
     looked: list[DocumentSpec] = []
 
@@ -41,8 +37,6 @@ def renders(monkeypatch: pytest.MonkeyPatch, pdf: bytes) -> list[DocumentSpec]:
             result.preview = ""
             return result
         if spec.source is not None:
-            # Publishing checks the file; here its pages couldn't be kept, so the preview draws
-            # them when first asked.
             return Generated(
                 content=base64.b64encode(source).decode(),
                 verification=Verification(content="not_applicable", layout="unavailable"),
@@ -73,8 +67,6 @@ def test_a_published_deck_with_no_pdf_copy_gets_its_pages_when_first_previewed(
     assert previewed(rpc, deck["id"]) == (pdf_of(2), None)
     assert previewed(rpc, deck["id"]) == (pdf_of(2), None)
     assert [spec.name for spec in looked] == ["Acme deck.pptx"]
-    # Drawing its pages later changes nothing of the checks publishing kept: unfinished, its
-    # layout not looked at.
     checks = rpc.call("artifact.get", {"id": deck["id"]})["file"]["verification"]
     assert checks["layout"] == "unavailable"
 
@@ -185,7 +177,6 @@ def test_pages_that_cant_be_kept_arent_drawn_again_at_once(
 
     async def generate(spec: DocumentSpec, source: bytes = b"", *_: object) -> Generated:
         asked.append(spec.name)
-        # Not a PDF: the checks store refuses to keep it.
         return Generated(content="", verification=Verification(), preview=b64(b"pages"))
 
     monkeypatch.setattr(document_runtime, "generate", generate)
@@ -264,7 +255,6 @@ def test_pages_still_drawing_past_the_wait_are_there_for_the_next_read(
             with pytest.raises(ValueError, match="still drawing"):
                 await office_pages.pages(database, deck, one_offs, wait=0.05)
             held["gate"].set()
-            # The next read waits as the desktop's does, however long keeping the pages takes.
             return await office_pages.pages(database, deck, one_offs)
 
     assert asyncio.run(twice())[0] == pdf_of(3)
@@ -277,8 +267,6 @@ def test_forget_everything_leaves_the_pages_being_drawn_to_finish(
     rpc: Rpc,
     fake_cloud_computer: FakeCloudComputer,
 ) -> None:
-    # The user's files are kept (`store.forget_everything_tables`), so a preview open as Forget
-    # everything starts still gets its pages, not a cancelled read.
     held = drawing_held(monkeypatch, pdf_of(2))
     deck = published(monkeypatch, fake_openai, rpc, fake_cloud_computer, "work/Acme deck.pptx")
 
@@ -305,9 +293,6 @@ def published(
     fake_cloud_computer: FakeCloudComputer,
     path: str,
 ) -> str:
-    """`path` published from a chat's task with no PDF copy, its publish checks unable to keep its
-    pages (as where they couldn't be drawn then); its id."""
-
     async def checked(context: ToolContext, file: PublishedFile, content: bytes) -> Verification:
         checks = Verification(content="not_applicable", layout="unavailable")
         document_checks.save(context.database, file.id, checks.model_dump_json())
@@ -320,8 +305,6 @@ def published(
 
 
 def drawing_held(monkeypatch: pytest.MonkeyPatch, pdf: bytes) -> dict[str, Any]:
-    """The document worker draws `pdf` once `held["gate"]` is set; `held["drawn"]` counts how
-    often it was asked."""
     held: dict[str, Any] = {"drawn": 0}
 
     async def generate(spec: DocumentSpec, source: bytes = b"", *_: object) -> Generated:

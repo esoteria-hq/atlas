@@ -1,5 +1,4 @@
-// The rep's words in an ink bubble on the right (old Atlas `.you`); a correction they sent while
-// Atlas worked wears it too, and so does the pill of Atlas's reaction under it.
+// The user's words in an ink bubble on the right (old Atlas `.you`).
 import { prepare, type PreparedText } from "@chenglou/pretext";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { fittedWidth } from "./bubble-fit";
@@ -16,10 +15,7 @@ export function Bubble({ children }: { children: string }) {
   );
 }
 
-/** Holds the bubble to its widest line once its words wrap. Its own size gives the room it has
- * while its width is the browser's, and how many lines the browser drew in it; a change in the
- * log's width hands the width back to the browser, and the bubble's next size fits it again. Both
- * arrive in the frame's resize pass, so nothing paints at the wrong width and no layout is forced. */
+/** Holds the bubble to its widest line, sized in the resize pass so no layout is forced. */
 function useFittedWidth(text: string): RefObject<HTMLDivElement | null> {
   const bubble = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -35,8 +31,7 @@ function useFittedWidth(text: string): RefObject<HTMLDivElement | null> {
       const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const letterSpacing = Number.parseFloat(style.letterSpacing) || 0;
       if (!document.fonts.check(font, text)) {
-        // Widths taken before the face loads are the fallback's.
-        // Its layout size, as the observer reports it: a scaled ancestor doesn't change it.
+        // Widths before the font loads are the fallback's; offset sizes ignore a scaled ancestor.
         void document.fonts.load(font, text).then(() => {
           if (live) fit({ inlineSize: element.offsetWidth, blockSize: element.offsetHeight });
         });
@@ -87,7 +82,6 @@ function useFittedWidth(text: string): RefObject<HTMLDivElement | null> {
   return bubble;
 }
 
-/** Atlas's tapback on the user's message, a pill tucked under the bubble's corner. */
 export function ReactionPill({ emoji }: { emoji: string }) {
   return (
     <span

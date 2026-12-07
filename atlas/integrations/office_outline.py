@@ -69,7 +69,7 @@ def comparable(office: Office, made: Outline) -> bool:
 
 def lost(office: Office, made: Outline, converted: Outline) -> list[str]:
     """What `converted`, the file Atlas `made` as it came out of a conversion, lost, each as a
-    sentence the rep reads; nothing when it kept everything that was known."""
+    sentence the user reads; nothing when it kept everything that was known."""
     if office == "spreadsheet":
         return _sheets_lost(made, converted)
     if office == "presentation" and converted.slides < made.slides:
@@ -108,7 +108,6 @@ def _pages(count: int) -> str:
 
 
 def _sheets(package: zipfile.ZipFile) -> list[tuple[str, str]]:
-    """Each sheet's title and the part holding its cells, in the workbook's order."""
     workbook = _xml(package, "xl/workbook.xml")
     targets = {
         str(link.get("Id")): str(link.get("Target", ""))

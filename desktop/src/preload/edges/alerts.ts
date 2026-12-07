@@ -1,5 +1,5 @@
-// window.atlas.alerts: Atlas's notifications on this computer, and what needs the user for the
-// Dock's badge and the menu bar. Main answers in main/task-alerts.ts (`answerAlerts`).
+// window.atlas.alerts: Atlas's notifications on this computer and what needs the user. Main
+// answers in main/task-alerts.ts.
 import type { NotificationTarget, TaskNotification } from "../../contract/generated";
 import type { NeedsAct, NeedsSummary } from "../../shared/needs-summary";
 import { edge, event, invoke, send } from "../edge";
@@ -12,8 +12,7 @@ declare module "../bridge" {
        * Atlas's work up rings (Needs you's Now). */
       show(notice: TaskNotification): Promise<boolean>;
       onOpen(listener: (target: NotificationTarget) => void): () => void;
-      /** What needs the user, for the Dock's badge and the menu bar (ESO-101); the desktop app's
-       * alone (a website has neither). */
+      /** What needs the user, for the Dock's badge and the menu bar; the desktop app's alone. */
       publishNeeds?(summary: NeedsSummary): void;
       /** A yes or Not now from the menu bar or a notification, for the window to carry out. */
       onNeedsAct?(listener: (act: NeedsAct) => void): () => void;

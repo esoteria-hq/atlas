@@ -1,9 +1,7 @@
-// Connecting GitHub on a downloaded Atlas that carries Esoteria's desktop GitHub app: Connect shows
-// the code to type on GitHub's page, to copy, and opens that page only when the user asks; the
-// drawer closes once GitHub says yes, says GitHub's no in plain words, and stops waiting when the
-// code runs out.
+// Connecting GitHub with a device code: the code to type on GitHub's page, its yes, its no, its
+// expiry.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { DEVICE_CODE } from "./fake-connections-engine";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
@@ -73,16 +71,16 @@ describe("Connectors → GitHub's code", () => {
   });
 
   it("stops waiting when the code runs out, not after the browser sign-in's three minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const codeLastsS = 60;
     const engine = new FakeEngine();
-    engine.offerGitHubByCode(1);
+    engine.offerGitHubByCode(codeLastsS);
     const { drawer } = await connectGitHub(engine);
     await within(drawer).findByLabelText("Code for GitHub");
 
-    // The code lasts a second here, as GitHub's runs out: Atlas gives up then.
-    await waitFor(() =>
-      expect(statuses()).toContain(
-        "Atlas stopped waiting for that sign-in. Nothing changed; press Connect to try again.",
-      ),
+    await act(() => vi.advanceTimersByTimeAsync(codeLastsS * 1000));
+    expect(statuses()).toContain(
+      "Atlas stopped waiting for that sign-in. Nothing changed; press Connect to try again.",
     );
     expect(within(drawer).queryByLabelText("Code for GitHub")).toBeNull();
     expect(within(drawer).getByRole("button", { name: "Connect GitHub" })).toBeEnabled();

@@ -1,6 +1,5 @@
 """Pictures in a Canvas: `canvas_image` copies one into the Canvas's own store, by its bytes'
-kind and within its limits, and the Canvas shows it as
-`asset:<name>`, carried inside its page (.scratch/live-pages/issues/03)."""
+kind and within its limits, and the Canvas shows it as `asset:<name>`, carried inside its page."""
 
 import base64
 import shutil
@@ -95,7 +94,6 @@ def test_a_canvas_holds_at_most_twenty_pictures(fake_openai: FakeOpenAI, rpc: Rp
 def test_a_canvas_holds_at_most_eight_megabytes_of_pictures_in_all(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A shared page carries every picture inline, so their total is capped, not just each one."""
     from atlas.tools import canvas_images
 
     monkeypatch.setattr(canvas_images, "MOST_TOTAL_BYTES", 2 * len(PNG) + 10)

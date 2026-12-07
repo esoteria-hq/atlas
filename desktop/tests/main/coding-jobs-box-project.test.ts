@@ -1,14 +1,5 @@
-// A Project folder job's box on real macOS: in its side copy of the user's project it commits,
-// amends, resets, stashes, tags, makes and moves branches (the user's among them) and rebases in
-// the project's git folder, but it rewrites no packed-refs, so deleting a packed branch or tag and
-// packing refs fail, and it moves no branch the user or another job has checked out, by git, by
-// hand or by moving a folder; and it writes none of what would run code or point git elsewhere
-// outside the box, nor what isn't the job's: not the project's git settings, hooks or ignore list
-// (which git outside the box reads), not what names where the side copy and the project's git
-// folder are, not a place to read objects from, not the user's checkout's own HEAD and index or
-// its submodules' git folders, not another worktree's folder, not the git folder itself, and not
-// the user's checkout; git config keeps the job's own settings in a file of the job's, which only
-// git in the box reads. Runs only on a Mac (CI's macos job)
+// A Project folder job's box on real macOS: git works in its side copy, but it rewrites no
+// packed-refs and moves no branch checked out elsewhere, by git, by hand or by moving a folder
 // (docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { execFileSync, spawnSync } from "node:child_process";
 import {

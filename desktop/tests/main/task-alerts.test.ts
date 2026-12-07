@@ -1,6 +1,4 @@
-// A notification says what its card needs and the card's heading, once per notice on this Device,
-// and clicking it opens that card; none shows while Atlas's window is in front, and nothing is read
-// or written at launch.
+// A notification says what its card needs and the card's heading, once per notice on this Device.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -180,7 +178,7 @@ describe("notifications", () => {
   });
 });
 
-describe("an everyday card's keys (ESO-101)", () => {
+describe("an everyday card's keys", () => {
   beforeEach(() => {
     native.shown = [];
   });
@@ -244,7 +242,6 @@ describe("an everyday card's keys (ESO-101)", () => {
     expect(native.shown.at(-1)?.actions?.map((one) => one.text)).toEqual(["Send", "Not now"]);
     native.shown.at(-1)?.action(0);
     expect(pressed).toEqual([0]);
-    // A question or a click-only card has none: it opens Atlas.
     shown.show(notice({ id: "notice-2", kind: "question", card_id: "c-slack" }));
     expect(native.shown.at(-1)?.actions).toBeUndefined();
   });

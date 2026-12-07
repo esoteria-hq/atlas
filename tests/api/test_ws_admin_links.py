@@ -1,8 +1,5 @@
-"""The admin link (connection.invite): a rep who can't connect a finance app themselves sends their
-finance admin a link to the gateway, `/connect/<profile>.<random>`, good for seven days. Opening it
-starts a fresh sign-in for that rep's profile and provider; the admin signs in, and the connection
-lands in that rep's Atlas, recording who signed in. Only the link's hash is stored, and it connects
-once."""
+"""The admin link (connection.invite): a user who can't connect a finance app themselves sends
+their finance admin a link to the gateway, `/connect/<profile>.<random>`, good for seven days."""
 
 import getpass
 import logging
@@ -40,7 +37,6 @@ def invite(rpc: Rpc, provider: str = "stripe") -> dict[str, object]:
 
 
 def link_parts(url: object) -> tuple[str, str]:
-    """The profile an admin link names, and its random part."""
     match = LINK.fullmatch(str(url))
     assert match, url
     return match[1], match[2]
@@ -51,7 +47,6 @@ def path_of(url: object) -> str:
 
 
 def open_link(browser: TestClient, url: object) -> str:
-    """The admin opens the link: where their browser is sent next."""
     response = browser.get(path_of(url), follow_redirects=False)
     assert response.status_code == 303, response.text
     return response.headers["location"]
@@ -86,8 +81,6 @@ def test_the_admin_link_starts_a_fresh_sign_in_and_the_connection_records_who_si
 def test_a_self_hosted_atlas_s_link_and_its_sign_in_name_nobody_and_still_connect(
     rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe
 ) -> None:
-    # No gateway serves this profile, so its name in a link is `atlas`, never the computer's
-    # login: no gateway reads it, and the profile takes only a link and a state it made.
     sent = invite(rpc)
     consent = open_link(browser, sent["url"])
     page = browser.get("/oauth/callback", params=fake_stripe.returned(consent, ACME)).text
@@ -102,7 +95,6 @@ def test_an_admin_link_opens_once_a_minimum_desktop_version_is_set(
     rpc: Rpc, browser: TestClient, fake_stripe: FakeStripe
 ) -> None:
     sent = invite(rpc)
-    # The admin's browser is no desktop: it carries no desktop version.
     with paths.config_file().open("a") as config:
         config.write("desktop:\n  min_version: 0.5.0\n")
 

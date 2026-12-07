@@ -28,8 +28,6 @@ const shown = (sessionId: string): McpAppCard => ({
   tool_result: resultOf("Priya"),
 });
 
-/** A chat whose run read Priya from the CRM, which answered with its app: the card's frame, what
- * the window posts into it, and a way for the frame to speak. */
 async function appInTheChat() {
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
@@ -101,7 +99,6 @@ it("tells the app its tool's answer once it is ready", async () => {
 
   frameSays({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
 
-  // The server's CallToolResult as it sent it.
   expect(posted).toContainEqual({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",

@@ -1,13 +1,8 @@
-"""The Secure Form through the chat socket: a run asks for private values with RequestUserForm,
-the cloud computer checks every target first, and the card waits; the user's values go on their
-own request, the engine fills the page with them and carries the run on with a receipt per
-field, and no value reaches a model message, history, Trace, log line or file under ATLAS_HOME
-(docs/specs/2026-10-29-cloud-computer.md, The Secure Form)."""
+"""The Secure Form through the chat socket."""
 
 import base64
 import json
 import logging
-import threading
 import time
 from contextlib import closing
 from pathlib import Path
@@ -67,8 +62,6 @@ def computer(fake_cloud_computer: FakeCloudComputer) -> None:
 
 
 def _asked(fake_openai: FakeOpenAI, rpc: Rpc, form: Json = LOGIN_FORM) -> tuple[str, Json]:
-    """A chat where Atlas opened the sign-in page and asked for `form`: its session and the card
-    the event carried."""
     script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": SIGN_IN}, call_id="open"))
     fake_openai.reply(ToolCall("RequestUserForm", form, call_id="form"))
     session = rpc.call("session.create")["session_id"]
@@ -86,13 +79,11 @@ def _outputs(request: Json) -> dict[str, Json]:
 
 
 def _told(fake_openai: FakeOpenAI) -> str:
-    """The user's latest words as the model read them."""
     users = [item for item in conversation(fake_openai.requests[-1]) if item.get("role") == "user"]
     return str(users[-1]["content"])
 
 
 def _receipt(fake_openai: FakeOpenAI) -> Json:
-    """The receipt the run was told of its form's fill, as the user's answer."""
     for item in reversed(conversation(fake_openai.requests[-1])):
         if item.get("role") == "user" and str(item["content"]).startswith('{"secure_form"'):
             return json.JSONDecoder().raw_decode(str(item["content"]))[0]
@@ -237,8 +228,6 @@ def test_submit_after_fill_is_only_for_a_single_line_field(
 def test_submit_after_fill_is_only_for_a_one_time_code(
     kind: str, fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # A lone password or security code pressed in would submit a form half made: a payment with
-    # no card number, say.
     lone = {
         "origin": "https://app.acme-widgets.example",
         "reason": "Confirm the payment",
@@ -385,10 +374,6 @@ def test_a_second_submit_while_the_first_fills_types_nothing_and_says_so(
     hold = fake_cloud_computer.private_fill_hold = Hold()
     first = rpc.send("secure_form.submit", answer)
     hold.wait_reached()
-    # Without the claim the second would reach the fill too: let it go after a while so a test
-    # of the old behaviour fails instead of hanging.
-    safety = threading.Timer(10, hold.release)
-    safety.start()
     try:
         with pytest.raises(RpcError, match="already being submitted"):
             rpc.call("secure_form.submit", answer)
@@ -396,7 +381,6 @@ def test_a_second_submit_while_the_first_fills_types_nothing_and_says_so(
             rpc.call("secure_form.dismiss", {"form_id": asked["id"]})
     finally:
         hold.release()
-        safety.cancel()
     filled = rpc.answer(first)["form"]
     rpc.events_until_complete(session_id=session)
 
@@ -498,7 +482,6 @@ def test_a_missed_field_is_remapped_from_its_held_value_and_dropped_once_the_run
     assert told["fields"][1]["status"] == "missing"
     assert "password" in told["next"] and "RemapSecureFormFields" in told["next"]
     first, second = _fills(fake_cloud_computer)
-    # The remap carries the field's kind, so the password still goes only into a password field.
     assert second["fields"] == [
         {"id": "password", "kind": "password", "target": {"ref": 5}, "value": PASSWORD}
     ]
@@ -513,9 +496,7 @@ def test_a_missed_field_is_remapped_from_its_held_value_and_dropped_once_the_run
 def test_a_background_runs_sign_in_is_a_login_cards_form_on_approvals(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Atlas's own check never shows a form itself: it leaves a login card, whose own sign-in
-    work holds the form on Approvals and carries on with the user's Submit
-    (docs/specs/2026-10-29-cloud-computer.md, Routines and logins)."""
+    """Routines and logins (docs/specs/2026-10-29-cloud-computer.md)."""
     card_id, form = _login_card_form(fake_openai, rpc)
     card = rpc.call("execution.get", {"task_id": card_id})["card"]
 
@@ -539,8 +520,6 @@ def test_a_background_runs_sign_in_is_a_login_cards_form_on_approvals(
 
 
 def _login_card_form(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, Json]:
-    """A routine's run that left a login card for the Acme sign-in, the user's Continue on it, and
-    the card's own sign-in work waiting on its Secure Form: the card's id and the form."""
     routine = rpc.call(
         "routine.save",
         {
@@ -580,8 +559,6 @@ def test_a_login_cards_sign_in_fills_the_login_saved_for_its_site_once_the_user_
     fake_cloud_computer: FakeCloudComputer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A routine wakes its chat, which signs in with the saved Vault login first: the
-    card's own sign-in work does the same once the user's Continue puts them there."""
     monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
     login = {"sites": [SIGN_IN], "username": USERNAME, "password": PASSWORD}
     entry_id = rpc.call("vault.save_login", {"login": login})["id"]
@@ -632,7 +609,6 @@ def test_a_login_cards_sign_in_fills_the_login_saved_for_its_site_once_the_user_
 
 
 def _signing_in(body: Json) -> bool:
-    """A request of a login card's own sign-in work, the one background run that shows a form."""
     return any(tool.get("name") == "RequestUserForm" for tool in body.get("tools", []))
 
 
@@ -678,8 +654,6 @@ def test_a_held_value_is_dropped_once_the_run_it_was_handed_to_ends(
 def test_a_background_tasks_held_value_is_dropped_once_the_task_ends(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer, clock: MovableClock
 ) -> None:
-    """A login card's sign-in work runs in the background: when it ends, the value held for a
-    remap goes with it, not when the window passes."""
     card_id, form = _login_card_form(fake_openai, rpc)
     fake_cloud_computer.private_fill = PrivateFillReceipt(
         fields=(

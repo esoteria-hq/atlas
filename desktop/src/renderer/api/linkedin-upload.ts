@@ -1,9 +1,4 @@
-// LinkedIn's connections file, asked of the engine (rolodex.upload_linkedin, rolodex.linkedin_file):
-// the zip LinkedIn sends opened here and its Connections.csv taken out (or that file dropped
-// itself), sent as its text; a file of more than `PART_ROWS` connections goes in parts, each with
-// the header and continuing the one before, so no one request holds the engine long. What each
-// part landed is added up. Every Atlas on an engine takes a CSV and LinkedIn's file, so both boxes
-// show wherever the engine answers, the last LinkedIn file read under its box.
+// LinkedIn's connections file, sent to the engine in parts of at most `PART_ROWS` connections.
 import { answerOf } from "../../shared/engine-client";
 import type { RolodexUploadLinkedinResult } from "../../contract/generated";
 import type { LinkedInFile, LinkedInRead, Refused } from "./connectors";
@@ -12,12 +7,9 @@ import type { EngineClient } from "../../shared/engine-client";
 import { refusedOr } from "./csv-upload";
 import type { AtlasSources } from "./sources";
 
-/** What the engine takes of LinkedIn's file, and which files this Atlas takes. */
 export type LinkedInUpload = "addLinkedInConnections" | "waysIn";
 
-/** The most connections one request carries. */
 export const PART_ROWS = 1000;
-/** The file inside LinkedIn's zip. */
 const CONNECTIONS = "Connections.csv";
 
 export function linkedInSources(engine: EngineClient): Pick<AtlasSources, LinkedInUpload> {
@@ -50,8 +42,6 @@ export function linkedInSources(engine: EngineClient): Pick<AtlasSources, Linked
   };
 }
 
-/** Connections.csv's name and text: the file itself, or out of LinkedIn's zip; refused in words
- * when the zip can't be opened or hasn't the file. */
 async function connectionsFile(file: File): Promise<{ name: string; text: string } | Refused> {
   if (!/\.zip$/i.test(file.name) && !/zip/.test(file.type))
     return { name: file.name, text: await file.text() };
@@ -72,11 +62,6 @@ async function connectionsFile(file: File): Promise<{ name: string; text: string
   }
 }
 
-/** The text as it is when it holds no more than `PART_ROWS` connections; else its header with
- * each `PART_ROWS` rows under it, LinkedIn's notes above the header left out, and how many of the
- * file's records come before a part's rows beyond those before its own (so the engine's row
- * numbers become the file's). Records are split at line ends outside quotes. A text with no
- * LinkedIn header goes as it is, for the engine to refuse. */
 function partsOf(text: string): { text: string; before: number }[] {
   const records = recordsOf(text);
   const header = records.findIndex((r) => /^first name,last name,url\b/i.test(r.trim()));
@@ -90,8 +75,6 @@ function partsOf(text: string): { text: string; before: number }[] {
   return parts;
 }
 
-/** The text's records, each without its line end; a line end inside quotes stays in its record.
- * Blank lines after the last record are dropped. */
 function recordsOf(text: string): string[] {
   const records: string[] = [];
   let quoted = false;

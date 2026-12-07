@@ -1,5 +1,5 @@
 """Chat runs that call tools, for the tests of one tool: what a run is offered, one call and what
-it gave the model and the rep, and what any call gave back."""
+it gave the model and the user, and what any call gave back."""
 
 import json
 import uuid
@@ -63,8 +63,8 @@ def describe_tools(fake_openai: FakeOpenAI, rpc: Rpc, *names: str) -> dict[str, 
 
 @dataclass(frozen=True)
 class Called:
-    """One tool call in a chat run: what the tool gave the model, the rep's step for it, and
-    the run's session."""
+    """One tool call in a chat run: what the tool gave the model, the user's step for it, and the
+    run's session."""
 
     result: Json
     step: Json
@@ -77,8 +77,6 @@ def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> C
     if name in drives_the_screen():
         return _run_in_computer_use(fake_openai, rpc, name, arguments)
     session_id = rpc.call("session.create")["session_id"]
-    # Routed to this chat: another chat's run, woken after these are scripted (a background
-    # command's news wakes the chat that started it), would take an unrouted one first.
     fake_openai.reply(ToolCall(name, arguments, call_id="call-1"), when=in_session(session_id))
     fake_openai.reply("Done.", when=in_session(session_id))
     rpc.submit(
@@ -96,10 +94,8 @@ def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> C
 
 
 def steps(session_id: str) -> list[Json]:
-    """The steps a session's runs took, oldest first, as the run's Trace keeps them and a chat's
-    clients are never sent them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md):
-    each call's `tool_call_id`, `name`, whether it was `ok` and its `summary`, the fields
-    tool.complete gives."""
+    """Steps a chat's clients are never sent
+    (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
     with closing(connect()) as database:
         rows = database.execute(
             "SELECT tool_call_id, tool_name, display_metadata FROM messages"
@@ -125,21 +121,17 @@ def in_computer_use(body: Json) -> bool:
 
 def _run_in_computer_use(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> Called:
     asked = "Perform " + name + " with these requested arguments: " + json.dumps(arguments)
-
-    def chat(body: Json) -> bool:
-        return not in_computer_use(body) and not is_side_call(body)
-
+    session_id = rpc.call("session.create")["session_id"]
     start = {
         "subagent_type": "computerUse",
         "description": "The page",
         "prompt": asked,
         "run_in_background": False,
     }
-    fake_openai.reply(ToolCall("Task", start, call_id="start"), when=chat)
+    fake_openai.reply(ToolCall("Task", start, call_id="start"), when=in_session(session_id))
     fake_openai.reply(ToolCall(name, arguments, call_id="call-1"), when=in_computer_use)
     fake_openai.reply("Status: done", when=in_computer_use)
-    fake_openai.fallback_reply("Done.", when=chat)
-    session_id = rpc.call("session.create")["session_id"]
+    fake_openai.fallback_reply("Done.", when=in_session(session_id))
     rpc.submit(session_id, asked)
     *_, child = (task for task in rpc.call("task.list")["tasks"] if task["parent_id"])
     [recorded] = [s for s in child["steps"] if s["call_id"] == "call-1"]
@@ -159,8 +151,6 @@ def _run_in_computer_use(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments
         for item in conversation(body)
         if item.get("call_id") == "call-1" and item["type"] == "function_call_output"
     )
-    # The step's summary as the chat's own step said it: the call's words, not the Task panel's
-    # 200-character line.
     said = result.get("message", result.get("error", recorded["summary"]))
     step = {"name": name, "ok": "error" not in result, "summary": shown_summary(str(said))}
     return Called(result, step, child["session_id"])
@@ -235,7 +225,7 @@ def subagent_steps(rpc: Rpc) -> list[Json]:
 
 def once_answered(call_id: str, meanwhile: Callable[[], object]) -> Matcher:
     """Matches the run's request after the call `call_id` answered, doing `meanwhile` (what the
-    rep did in their drive in the meantime) as it matches."""
+    user did in their drive in the meantime) as it matches."""
 
     def answered(body: Json) -> bool:
         if is_side_call(body) or not any(

@@ -1,6 +1,4 @@
-"""The sources table's shared reads (tests/api/test_proactive_cases_sources_*.py): what a provider
-hears for each delivery, the Wake-up inbox's rows from a source, the Wake-ups that ran, and what
-the first was told. A row is data: what is delivered, then what callers see."""
+"""The sources table's shared reads (tests/api/test_proactive_cases_sources_*.py)."""
 
 import json
 from collections.abc import Callable

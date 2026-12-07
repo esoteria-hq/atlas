@@ -1,8 +1,4 @@
-"""Atlas recalls earlier sessions with `SearchPastChats`: a query finds a past session with the
-messages around its match, only the best match comes with its context, one to ten sessions are
-found, every source is searched with job sessions below the user's own, the current session and
-messages an edit replaced are left out, a query takes the hint's OR, NOT, phrase and prefix and
-survives a NUL, and no arguments browse the most recent sessions."""
+"""Atlas recalls earlier sessions with `SearchPastChats`."""
 
 from datetime import UTC, datetime
 
@@ -71,7 +67,6 @@ def test_a_query_finds_a_past_session_with_the_messages_around_its_match(
         "count": 1,
         "hint": SCROLL_HINT,
     }
-    # The past session's one model call, then the search turn's two: the search itself makes none.
     _, calls_search, answers = fake_openai.requests
     assert [tool["name"] for tool in calls_search["tools"]] == offered_in_chat()
     assert answers["tools"] == calls_search["tools"]
@@ -80,7 +75,6 @@ def test_a_query_finds_a_past_session_with_the_messages_around_its_match(
 def test_only_the_best_match_comes_with_its_context_the_rest_with_their_matching_message(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A match in a shorter message ranks higher.
     asks = [
         "Acme?",
         "How is Acme doing?",
@@ -167,7 +161,7 @@ def test_the_best_match_shows_five_messages_either_side_and_the_sessions_first_a
 def test_every_source_is_searched_and_job_sessions_rank_below_the_reps_own(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    yesterday = 1_791_451_800.0  # 2026-10-08 09:30 UTC
+    yesterday = 1_791_451_800.0
     stored_session("job-1", "job", ("user", "Daily check: Priya Priya Priya"), now=yesterday)
     chat = past_session(
         fake_openai, rpc, ("Did Priya answer the pricing email we sent on Tuesday?", "Not yet.")
@@ -235,7 +229,6 @@ def test_a_query_takes_the_or_not_phrase_and_prefix_the_hint_offers(
     acme = past_session(fake_openai, rpc, ("Acme wants a deployment plan", "Drafted it."))
     globex = past_session(fake_openai, rpc, ("Globex signed the pricing page", "Great news."))
     both = past_session(fake_openai, rpc, ("Compare Acme and Globex pricing", "They differ by $5."))
-    # One asking session: each search's own call is stored, and would match the next query.
     asking: str = rpc.call("session.create")["session_id"]
 
     def found(query: str) -> set[str]:
@@ -320,7 +313,6 @@ def test_no_arguments_browses_the_most_recent_sessions_of_every_source_but_the_c
             "session_id+around_message_id to scroll."
         ),
     }
-    # The first browse's session is now the most recent past one.
     assert [hit["session_id"] for hit in more["results"]][1:] == [
         acme,
         globex,

@@ -6,7 +6,7 @@
 // (docs/adr/2026-10-22-a-connect-card-is-a-row-under-the-answer.md), its keys in the same order,
 // and so is a saved login's fill, with no keys (`saved-login.test.tsx`).
 // The key card and the Connect row keep Not now in a chat: it is the Connect card's own answer,
-// telling Atlas to carry on without the app (`.scratch/card-parity/issues/12-api-key-card.md`).
+// telling Atlas to carry on without the app.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {
@@ -20,27 +20,21 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, shownCard, cardOf, actOf } from "./open-main-window";
 import { engineDoes, messageBox, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
-/** When it happened, in this computer's zone, and the time no top line shows. */
 const AT = new Date(2026, 10, 2, 14, 14).getTime() / 1000;
 const CLOCK = "2:14 pm";
 
-/** A card's top line: its words before its title. */
 const topLineOf = (card: HTMLElement) => {
   const text = card.textContent ?? "";
   return text.slice(0, text.indexOf(within(card).getAllByRole("heading")[0]?.textContent ?? ""));
 };
 
-/** The main key's variants: its book's dot, or none without a figure. */
 const MAIN = ["yes", "save", "primary"];
 
-/** The card's keys and links, in order, by their words; Details is a fold, not a key. */
 const keysOf = (card: HTMLElement) =>
   [...card.querySelectorAll<HTMLElement>("button, a")]
     .map((key) => key.textContent)
     .filter((words) => words !== "Details");
 
-/** The card reads in the one layout: `top` first, then its title, then its keys ending in `keys`,
- * the last a main key wearing its book's dot when it is one. */
 function inLayout(
   card: HTMLElement,
   { top, title, keys, main = true }: { top: string; title: string; keys: string[]; main?: boolean },
@@ -56,7 +50,6 @@ function inLayout(
 
 type Run = Awaited<ReturnType<FakeEngine["nextRun"]>>;
 
-/** The user asks; Atlas's run does `step` and ends with `words`. */
 async function asked(step: (engine: FakeEngine, run: Run) => void, words = "") {
   const engine = new FakeEngine();
   const { user } = await openSessionPage(engine);
@@ -131,6 +124,7 @@ const BASE: ApprovalCard = {
   no_word: "Don't allow",
   always_allow: true,
   place: "chat",
+  category: "answer",
 };
 
 describe("in a chat", () => {
@@ -218,7 +212,6 @@ describe("in a chat", () => {
       title: "Also use your Acme login on login.acme-widgets.example?",
       keys: ["Don't allow", "Allow"],
     });
-    // No time on any card.
     expect(topLineOf(card)).not.toContain(CLOCK);
   });
 
@@ -345,7 +338,6 @@ describe("in a chat", () => {
     });
   });
 
-  // One row: Connect alone, no Not now (the user, 2026-11-06).
   it("the Connect card is a row by decision, with Connect alone", async () => {
     await asked((engine, run) => {
       run.toolStart("call-1", "ask_to_connect", {});
@@ -355,7 +347,6 @@ describe("in a chat", () => {
 
     const row = await screen.findByRole("region", { name: cardOf("Connect HubSpot") });
     expect(keysOf(row)).toEqual(["Connect"]);
-    // Black, like every card's main key.
     expect(within(row).getByRole("button", { name: "Connect" })).toHaveAttribute(
       "data-variant",
       "primary",
@@ -364,8 +355,6 @@ describe("in a chat", () => {
 });
 
 describe("on Home", () => {
-  // A Finding is a row that names it Found and where it came from; opened, the row grows into its
-  // body and keys, with no second top line or heading (FIX-SPEC F9).
   it("a result card, a Finding: its row's description names Found and its routine, and opens in place", async () => {
     const engine = new FakeEngine();
     routineRun(engine, "monday-run", "Weekly prospects", {
@@ -375,14 +364,11 @@ describe("on Home", () => {
     await openMainWindow({ engine });
 
     const body = await shownCard("Three deals went quiet");
-    // Its mark says Found; the row's description says it and its routine (REDESIGN-R5 P4).
     expect(
       screen.getByRole("button", { name: actOf("Three deals went quiet") }),
     ).toHaveAccessibleDescription(/^Found, Weekly prospects routine/);
     expect(body.querySelector("[data-card-top]")).toBeNull();
     expect(within(body).queryByRole("heading")).toBeNull();
-    // Three word keys (R86). A routine the user made is their own work: no Stop bringing these,
-    // so no More.
     const keys = ["Not now", "Dismiss", "Ask Atlas"];
     expect(keysOf(body).slice(-keys.length)).toEqual(keys);
     expect(within(body).queryByRole("button", { name: "More" })).toBeNull();
@@ -405,13 +391,12 @@ describe("on Home", () => {
     await openMainWindow({ engine });
 
     const card = await shownCard("Atlas can't read the pilot thread");
-    // Where it came from, then its Paused pill; its kind word ("Retry") is left out once that is
-    // named (docs/adr/2026-11-06-cards-say-each-thing-once.md).
+    // Its kind word is left out once where it came from is named
+    // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
     expect(topLineOf(card)).not.toMatch(/^Retry/);
     inLayout(card, {
       top: "An app's change",
       title: "Atlas can't read the pilot thread",
-      // Stop says what its decline does: Atlas stops that work (the user, 2026-11-06).
       keys: ["Not now", "Stop", "Try again"],
     });
     expect(topLineOf(card)).not.toContain(CLOCK);
@@ -419,8 +404,6 @@ describe("on Home", () => {
 });
 
 describe("on Needs you", () => {
-  // The user, 2026-11-06: chat is the reactive part; its question is answered in the chat, and
-  // Needs you holds Atlas's own work's cards only.
   it("a chat's question stays in its chat, never on Needs you", async () => {
     const engine = new FakeEngine();
     engine.tasks.set("job", job({ wait_reason: "answer", updated_at: AT }));
@@ -440,6 +423,7 @@ describe("on Needs you", () => {
             question: "Which contract version should the renewal follow?",
             options: ["Current", "Previous"],
             answer_kind: "choice" as const,
+            presentation: "question",
           },
         ],
       });

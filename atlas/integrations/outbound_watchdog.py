@@ -332,7 +332,6 @@ _STEPS: tuple[tuple[type[httpx.HTTPError], str], ...] = (
 
 
 def _failed(error: httpx.HTTPError, address: str) -> str:
-    """Why a request failed, naming the step and host: a timeout of httpx's carries no message."""
     step = next((step for kind, step in _STEPS if isinstance(error, kind)), "asking")
     said = f": {error}" if str(error) else ""
     return f"{type(error).__name__} {step} to {_host(address)}{said}"

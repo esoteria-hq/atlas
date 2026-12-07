@@ -3,11 +3,12 @@
 // Failed), with no keys. A Vault login on a website it isn't saved for asks first, a small card
 // with the lookalike warning under it and Don't allow · Allow; once answered it shows the fill's
 // row, or shrinks to its settled line.
-import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { SavedLoginRow } from "../../src/contract/generated";
+import { UNDO_MS } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, openSessionPage } from "./open-session";
+import { engineDoes, openSessionPage, wait } from "./open-session";
 
 const EMAIL = "dana@acme-widgets.example";
 const WARNING =
@@ -33,7 +34,8 @@ const ASKING = (sessionId: string): Omit<SavedLoginRow, "asked_at"> => ({
   state: "asking",
 });
 
-/** The user asks; Atlas's run fills a saved login (`row`) in its browser_fill step. */
+afterEach(() => void vi.useRealTimers());
+
 async function filling(engine: FakeEngine, row = FILLING) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Sign in to Acme for me{Enter}");
@@ -106,6 +108,31 @@ it("a new website asks first, with the lookalike warning under the card", async 
     "Allow",
   ]);
   expect(screen.getByText(WARNING)).toBeVisible();
+});
+
+it("a new website's Allow is a click only: no words are offered or taken for it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { compose } = await filling(engine, ASKING);
+  const card = await screen.findByRole("region", {
+    name: "Also use your Acme login on login.acme-widgets.example?",
+  });
+  expect(card.querySelector("[data-card-say]")?.textContent ?? "").toBe("");
+
+  for (const [words, key] of [
+    ["Allow", "Allow"],
+    ["allow it", "Allow"],
+    ["yes", "Allow"],
+    ["Don't allow", "Don't allow"],
+  ] as const) {
+    engine.reader.fits(words, key);
+    const heard = await act(() => compose.say(words, { confirm: false }));
+    expect(heard.kind).not.toBe("acted");
+  }
+  await wait(UNDO_MS);
+
+  expect(engine.savedLogins.pressed).toEqual([]);
+  expect(within(card).getByRole("button", { name: "Allow" })).toBeEnabled();
 });
 
 it("Allow fills it there and the card becomes the fill's row; the chat carries on", async () => {

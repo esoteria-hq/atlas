@@ -11,17 +11,13 @@ from typing import Any, cast
 from atlas import files_computer
 from atlas.coding_agent_kinds import AGENT_NAMES
 
-# The states a job is in once it has ended.
 ENDED = frozenset({"done", "failed", "stopped", "unknown"})
-# How a coding agent's summary marks the question it ends its turn on, for the user to answer
-# (round-2 decision 4: it asks nobody while it works).
+# How a coding agent's summary marks the question it ends its turn on, for the user to answer.
 QUESTION_MARK = "Question for the user:"
 # The most screenshots and recordings a job's end lists.
 MOST_ARTIFACTS = 12
 _VIDEOS = (".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi")
-# What every job's brief says of what it shows and its summary, wherever it runs: both machines
-# read its artifacts from `atlas-artifacts/` and leave that folder out of its commits
-# (cloud_computer/cloud_computer/coding_files.py, desktop/src/main/coding-jobs/progress.ts).
+# What every job's brief says of what it shows and its summary, wherever it runs.
 SHOW_IT_AND_SUM_UP = (
     " When the change shows on a screen, save screenshots (png) or a short recording (mp4 or"
     " webm) of it working in atlas-artifacts/ in the repository, which git leaves out of your"
@@ -91,17 +87,10 @@ def question_in(summary: str) -> str | None:
 
 @dataclass(frozen=True)
 class Result:
-    """How a coding job stands, as its coding agent reports it: its state (waiting its turn,
-    starting, working, or how it ended: done, failed, stopped, unknown), its branch, the commits it
-    made there (sha and subject, oldest first), its own summary of its last turn, and why it
-    failed; and, for a job in a picked Repository that is done, its pull request's address once
-    the server opened it
-    (`pr_url`), or why nothing was pushed (`not_pushed`), and for a Mac job in a Project folder
-    how many of the user's own commits its push took to the remote for the first time
-    (`pushed_users_commits`); and, once it ended, where its full
-    transcript was written on the machine it ran on (`transcript`) and where the screenshots and
-    recordings its summary names are there (`artifacts`); and
-    what it changed as git counts it (`changes`), when that was read."""
+    """How a coding job stands, as its coding agent reports it: its state, its branch, the commits
+    it made there (oldest first), its own summary of its last turn, why it failed, its pull
+    request's address (`pr_url`) or why nothing was pushed (`not_pushed`), where its transcript and
+    artifacts are on the machine it ran on, and what it changed (`changes`)."""
 
     state: str
     branch: str | None = None
@@ -125,7 +114,6 @@ class Result:
         return question_in(self.summary) if self.ended else None
 
 
-# What the run is told when the user's own coding agent couldn't work on the Mac, by why.
 _ON_THE_MAC = {
     "not_installed": "{agent} isn't installed on the user's {computer}",
     "not_signed_in": (

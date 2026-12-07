@@ -126,7 +126,7 @@ permitted enabled folders and names missing coverage in optional `incomplete_fol
 checks omit paths whose location is unknown and name them in `unknown_paths`, rather than saying
 gone. Exact fetch/scope requests recheck their current permission before sending bytes; sibling
 folder denial does not block a permitted file. Older Devices may still refuse whole reads as
-`no_permission`. See `.scratch/reading-improvements/spec.md`.
+`no_permission`.
 `filter.ts` is Filter 1 by where a file really is, so Desktop and Documents kept in iCloud Drive
 go by their own switches; every ask applies it through `files.ts`'s `look`, one place. Files'
 folder names, for main's refusals and On this Mac, are `src/shared/mac-folders.ts`.
@@ -381,7 +381,7 @@ gets focus, and main opens Files' folders again then. Renderer tests drive it th
 `FakeComputer`'s `macApps` (none unless a test adds them), `macRefuses`, `allowMac`, `addFiles`,
 `macFolderRefuses` and `macFoldersOff`.
 
-The Mac route (`.scratch/route-through-mac/spec.md`) starts with `src/main/mac-route/frames.ts`,
+The Mac route starts with `src/main/mac-route/frames.ts`,
 the codec for the tunnel frames the cloud computer and this Mac exchange through the engine
 unread (`docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md`); it and the cloud
 computer's `tunnel_frames.py` both pass `cloud_computer/tests/tunnel_frames.json`
@@ -422,7 +422,7 @@ checked by hand that private browser windows are skipped (decided 2026-12-03). W
 no Accessibility, so the helper's grants read true there and nothing waits. The rest of this
 section holds for both.
 
-`main/glances/` (`.scratch/glances/spec.md`): while this Mac's Glances switch (`mac_glances`,
+`main/glances/`: while this Mac's Glances switch (`mac_glances`,
 on unless the user turns it off in Settings › Privacy › On this Mac, through
 `settings/MacPermissions.tsx`; `window.atlas.mac.glances`/`switchGlances`, kept in device.json by
 `device/index.ts`; a new Mac starts with it on, and one kept before gets it switched on once,
@@ -440,25 +440,25 @@ accounts are `connection.list`'s, read over Compose's connection when it opens a
 `connections.changed`, none known until it answers or after a read fails (`UNREAD`), when a page
 that isn't mail goes only if its address names no workspace or account. A mail page (`MAIL_PAGES`:
 Gmail, Outlook on the web but for `/calendar`) is dropped unless its title or address names one of
-the user's accounts on that app and no other address (ESO-240), so a mailbox that doesn't say which
+the user's accounts on that app and no other address, so a mailbox that doesn't say which
 account it is never leaves. A mail app's window is held to the same rule against the user's Google
 and Microsoft accounts: a Mac mail app by its bundle id, or by its name when the helper knows no
 bundle id, since a Mac app has no address (`MAIL_APPS`: Apple Mail, Outlook for Mac, Superhuman,
 Mimestream, Spark and Spark Classic, Airmail, HEY, Canary Mail and Thunderbird), and a mail site
-that is no app Atlas connects by its host (`MAIL_SITES`: `mail.superhuman.com`, `app.hey.com`)
-(ESO-567, ESO-572). A new mail app is one entry in either list. In Apple Mail and Outlook for Mac
+that is no app Atlas connects by its host (`MAIL_SITES`: `mail.superhuman.com`, `app.hey.com`).
+A new mail app is one entry in either list. In Apple Mail and Outlook for Mac
 only a mailbox window's title names the account (`Inbox – <address>` with an en or em dash, Apple
 Mail's counts after it, or `Inbox • <address>`, the mailbox's name holding no colon): a message
 opened in its own window is titled by its subject, so it stays on the Mac whatever address the
 subject names, unless the subject has a mailbox title's very shape (`Invoice – <address>`), which
-the title alone can't tell apart (ESO-571). Apple Mail titles a mailbox by
+the title alone can't tell apart. Apple Mail titles a mailbox by
 its account's description, `Google` or `iCloud` unless the user named it by its address, so
 most of its windows name no address and stay on the Mac, a connected account's included: that is
 the rule leaning to keeping, not a lost Glance. Any other page of an app goes unless its address
-names a workspace or account the user didn't connect on that app (decision B; ESO-580): Slack's
+names a workspace or account the user didn't connect on that app: Slack's
 team id (`app.slack.com/client/T…`) or workspace host against the connection's `workspace` id or
-address, HubSpot's portal id (the path's second part) against its `crm_account` id (`PAGE_SIGNS`;
-ESO-566), a Linear page's workspace key (`linear.app/<key>/…`; ESO-568) against its `workspace`
+address, HubSpot's portal id (the path's second part) against its `crm_account` id (`PAGE_SIGNS`),
+a Linear page's workspace key (`linear.app/<key>/…`) against its `workspace`
 address, and an address in Google's `authuser=` or `/u/<address>/` or Microsoft's `login_hint=`
 (`ACCOUNT_PARAMS`) against the connected addresses. An address in its title never counts; a page
 with no sign (GitHub's, Notion's, Google Calendar's) goes, as does a page of an app the user

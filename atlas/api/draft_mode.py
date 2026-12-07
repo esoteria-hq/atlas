@@ -1,17 +1,9 @@
-"""What a card reaching people shows of how it goes out (.scratch/approvals-auto-review/spec.md,
-"How a send goes out", Q4, Q21): on an email or Slack draft card, its mode, "draft" while the
-account's sends wait on their draft card and "send" once the user chose Send without a draft from
-now on (Drafts off, `store.permission_levels`), and while it is "draft" the Allow automatically
-rule its menu offers for exactly this card's recipients, which only the user's click saves (source
-`draft_card`): at once (`save_send_rule`), or as Allow these recipients carried by their Send and
-added only once that send went (`send_rule_to_carry`, `settle_send_rule`); on a text card, what
-became of the person its Always allow carried (`text_always`); and on any card a block brought the
-user instead of letting it go at once, the reviewer's reason (`store.auto_review_blocks`) and the
-user's Ask first rule that paused it, which withholds Always allow (`held_actions`)."""
+"""What a card reaching people shows of how it goes out: draft or send, and its rule offers."""
 
 import sqlite3
 from typing import Literal
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import (
     auto_review_blocks,
     auto_review_rules,
@@ -27,7 +19,6 @@ from atlas.store.lifecycles import APPROVALS
 from atlas.tools.action_decision.floor import MANY_PEOPLE
 from atlas.tools.action_decision.send_rules import conversation, send_rule, slack_place
 from atlas.tools.action_decision.sends import draft_sends
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
 
 type DraftMode = Literal["draft", "send"]
 
@@ -48,7 +39,6 @@ def draft_fields(database: sqlite3.Connection, card: Card) -> dict[str, object]:
         and auto_review_rules.allows(database, rule, conversation=conversation(card)),
         "draft_rule_outcome": draft_rule_choices.outcome(database, card.id),
         "allowed_recipient_outcome": text_allowances.outcome(database, card.id),
-        # An Auto Review card shows its reason itself (`auto_review_views`).
         "auto_review_reason": block.reason if block and card.kind != AUTO_REVIEW_CARD else None,
     }
 

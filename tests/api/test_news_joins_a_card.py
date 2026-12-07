@@ -1,8 +1,4 @@
-"""Later news about what a live card already asks joins that card: its own work gets the news as
-Atlas's own message and carries on with it (with the user's decision when it waits on one; when
-it is still at work, the run with the news waits for it first), and the run that found it brings
-no card of its own. Only the item's own live cards can be named (`test_stale_cards_withdrawn.py`:
-withdrawing a card whose ask no longer applies)."""
+"""Later news about what a live card already asks joins that card."""
 
 import json
 import re
@@ -40,7 +36,6 @@ UPDATED = {**RESULT, "text": "The pilot handoff now covers the pricing sheet Dan
 
 
 def live_card(request: Json) -> str:
-    """The id of the first live card the latest UpdateOpenItems read in this request shows."""
     for part in reversed(request.get("input", [])):
         if part.get("type") != "function_call_output":
             continue
@@ -56,7 +51,6 @@ def said_to_the_model(request: Json) -> list[str]:
 
 
 def carried_on(rpc: Rpc, card_id: str, text: str) -> Json:
-    """The card once a follow-up of its own work finished saying `text`."""
     deadline = time.monotonic() + HANG_GUARD
     while True:
         card: Json = rpc.call("execution.get", {"task_id": card_id})["card"]
@@ -97,7 +91,6 @@ def test_news_about_what_a_live_card_asks_joins_it_and_its_work_carries_on_with_
     [followup] = card["followups"]
     told = said_to_the_model(fake_openai.requests[-1])
     assert any(NEWS in words and "not a message from the user" in words for words in told)
-    # The earlier look is still the conversation it carries on.
     assert any(RESULT["text"] in json.dumps(part) for part in fake_openai.requests[-1]["input"])
     with closing(connect()) as database:
         task = tasks.find(database, followup["id"])
@@ -110,12 +103,6 @@ def test_news_about_what_a_live_card_asks_joins_it_and_its_work_carries_on_with_
 def test_news_for_a_card_waiting_on_the_users_decision_never_waits_behind_that_decision(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, named: str
 ) -> None:
-    """Live run 2026-11-15-19-46-15-40107: DocuSign's "All parties have completed" joined the
-    card of a reply to Dana still promising the signed copy by Thursday. Its work would read the
-    news only once the user decided that draft, so the user saw the wrong draft. The join is
-    refused, saying to withdraw the card and bring this work's own with what holds now. Naming
-    the card's draft instead withdraws the card the same way, so its work never wakes to redraft
-    beside the run with the news (live run 2026-11-15-21-22-35-75457: four drafts to Dana)."""
     hold_what_reaches_people(fake_openai)
     ambient(rpc, browser)
     account = rpc.call("connection.list")["connections"][-1]["id"]
@@ -247,7 +234,6 @@ def test_an_items_check_starts_knowing_the_items_live_cards(
 
 
 def last_output(request: Json) -> Json:
-    """The latest tool result this request carries, as the model reads it."""
     for part in reversed(request.get("input", [])):
         if part.get("type") == "function_call_output":
             return cast(Json, json.loads(part["output"]))
@@ -255,7 +241,6 @@ def last_output(request: Json) -> Json:
 
 
 def publishes(request: Json) -> list[Json]:
-    """What each PublishResultCard call this request carries answered, in order."""
     calls = {
         part["call_id"]
         for part in request.get("input", [])
@@ -271,8 +256,6 @@ def publishes(request: Json) -> list[Json]:
 def test_work_waiting_on_the_user_follows_each_refusal_to_an_accepted_card_in_one_retry(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    """Live run 2026-11-14-23-51-44-89437: a Wake-up whose own draft waited on the user was told
-    to join its item's card, then, joining it, to publish without join_card, four times over."""
     hold_what_reaches_people(fake_openai)
     ambient(rpc, browser)
     account = rpc.call("connection.list")["connections"][-1]["id"]
@@ -316,19 +299,16 @@ OTHER_ISSUE = "33333333-3333-4333-8333-333333333333"
 
 
 def another_issue(when: float) -> bytes:
-    """A change to another Linear issue, one the item doesn't cite."""
     event = json.loads(body(when=when))
     event["data"]["id"] = OTHER_ISSUE
     return json.dumps(event).encode()
 
 
 def told_later(request: Json) -> bool:
-    """The request of the run carrying the later news on, which it reads as Atlas's message."""
     return any(LATER in words for words in said_to_the_model(request))
 
 
 def parked() -> bool:
-    """Whether a call of a run waited for other work on its Open item before it ran."""
     with closing(connect()) as database:
         return bool(
             database.execute(
@@ -338,7 +318,6 @@ def parked() -> bool:
 
 
 def carries_on_after_waiting(request: Json) -> bool:
-    """A request of a run that waited for other work on its Open item and now carries on."""
     return "is working on Open item" in json.dumps(conversation(request))
 
 
@@ -399,7 +378,6 @@ def test_news_doesnt_start_a_cards_work_again_while_the_queue_is_full(
     fake_openai.reply(ToolCall("PublishResultCard", on_its_item(RESULT)))
     first = wake_up(rpc, browser, "one", time.time())
     item = added_item(fake_openai.requests[-1])
-    # Only the run that found the news fits in the queue.
     paths.config_file().write_text("execution:\n  queued_tasks: 1\n")
     joining = {"join_card": first["id"], "open_item": item, "text": NEWS}
     fake_openai.reply(ToolCall("PublishResultCard", joining))
@@ -414,13 +392,11 @@ def test_news_doesnt_start_a_cards_work_again_while_the_queue_is_full(
         time.sleep(0.02)
 
     assert any("queue is full" in refused for refused in refusals(fake_openai))
-    # Nor can it put the news on a second card: the item has its one.
     assert any("already has its card" in refused for refused in refusals(fake_openai))
     assert rpc.call("execution.get", {"task_id": first["id"]})["card"]["followups"] == []
 
 
 def learned_quietly() -> None:
-    """A lesson to bring a kind quietly, the reason a quiet card needs."""
     at = datetime.now(UTC)
     lessons.edit(
         [
@@ -441,11 +417,6 @@ def learned_quietly() -> None:
 def test_a_quiet_cards_work_carrying_on_with_news_decides_again_how_its_card_arrives(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, again: str
 ) -> None:
-    """Live run 2026-11-19-16-06-55-78590: a podcast invitation's card came quietly for a lesson,
-    the user then took the lesson back, and the next invitation's news joined that card. Its
-    work drafted the reply with no notice, the old quiet still standing. Quiet was Atlas's word
-    for the card as it was: the run that carries it on with news decides again, and rings under
-    the day's number unless it says quiet once more."""
     hold_what_reaches_people(fake_openai)
     ambient(rpc, browser)
     account = rpc.call("connection.list")["connections"][-1]["id"]

@@ -1,4 +1,5 @@
-// `watch-focus` on Windows: focus.app, focus.window and focus.title events as the user moves between apps, windows and tabs.
+// `watch-focus` on Windows: focus.app, focus.window and focus.title events as the user moves
+// between apps, windows and tabs.
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -32,6 +33,15 @@ internal static class FocusWatch
     private static IntPtr window;
     private static int pid;
     private static string? lastTitle;
+    // A Store app's frame that came to the front holding no app: one coming back from minimized,
+    // before the frame takes the app's window back. It is read again every FrameLookEvery ms while
+    // it stays in front, for up to FrameWait.
+    private static IntPtr emptyFrame;
+    private static DateTime waitUntil;
+    private static UIntPtr waitTimer;
+    private const uint FrameLookEvery = 50;
+    private static readonly TimeSpan FrameWait = TimeSpan.FromSeconds(2);
+    private const uint WM_TIMER = 0x0113;
 
     /// On: follows the front window from now; a second `on` changes nothing. Off: stops all three
     /// events.
@@ -70,9 +80,15 @@ internal static class FocusWatch
             ready.Set();
             while (Win32.GetMessage(out var message, IntPtr.Zero, 0, 0) > 0)
             {
+                if (message.message == WM_TIMER && message.hwnd == IntPtr.Zero && message.wParam == (IntPtr)waitTimer)
+                {
+                    LookAgain();
+                    continue;
+                }
                 Win32.TranslateMessage(ref message);
                 Win32.DispatchMessage(ref message);
             }
+            StopWaiting();
             UnhookWinEvent(foreground);
             Follow(IntPtr.Zero);
             pid = 0;
@@ -94,15 +110,37 @@ internal static class FocusWatch
             return;
         }
         if (eventType != EVENT_SYSTEM_FOREGROUND || changed == window) return;
-        Win32.GetWindowThreadProcessId(changed, out var owner);
-        Process app;
-        try
+        StopWaiting();
+        if (Front.AppOf(changed) is { } app) Announce(changed, app);
+        else
         {
-            app = Process.GetProcessById((int)owner);
-            if (app.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
-                app = Front.HostedApp(changed, app.Id) ?? app;
+            emptyFrame = changed;
+            waitUntil = DateTime.UtcNow + FrameWait;
+            waitTimer = SetTimer(IntPtr.Zero, UIntPtr.Zero, FrameLookEvery, IntPtr.Zero);
         }
-        catch (ArgumentException) { return; } // gone already
+    }
+
+    private static void LookAgain()
+    {
+        if (emptyFrame == IntPtr.Zero) return;
+        if (Win32.GetForegroundWindow() != emptyFrame || DateTime.UtcNow > waitUntil) StopWaiting();
+        else if (Front.AppOf(emptyFrame) is { } app)
+        {
+            var frame = emptyFrame;
+            StopWaiting();
+            Announce(frame, app);
+        }
+    }
+
+    private static void StopWaiting()
+    {
+        if (waitTimer != UIntPtr.Zero) KillTimer(IntPtr.Zero, waitTimer);
+        waitTimer = UIntPtr.Zero;
+        emptyFrame = IntPtr.Zero;
+    }
+
+    private static void Announce(IntPtr changed, Process app)
+    {
         Follow(changed);
         if (app.Id == pid)
         {
@@ -141,4 +179,11 @@ internal static class FocusWatch
 
     [DllImport("user32.dll")]
     private static extern bool UnhookWinEvent(IntPtr hook);
+
+    // A thread timer: no window and no callback, its WM_TIMER read off the watch thread's queue.
+    [DllImport("user32.dll")]
+    private static extern UIntPtr SetTimer(IntPtr window, UIntPtr id, uint milliseconds, IntPtr callback);
+
+    [DllImport("user32.dll")]
+    private static extern bool KillTimer(IntPtr window, UIntPtr id);
 }

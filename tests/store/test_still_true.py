@@ -1,6 +1,5 @@
-"""Still true? (.scratch/proactivity/spec.md): a card that waited is withdrawn instead of shown when
-the user wrote on the thread that woke it after the card was made. Two emails on one thread are one
-thread, though each is its own message: `test_thread_runs.py`."""
+"""Still true?: a card that waited is withdrawn instead of shown when the user wrote on its
+thread after the card was made."""
 
 from contextlib import closing
 from datetime import UTC, datetime

@@ -1,5 +1,4 @@
-"""Agent.run's trigger instructions, at the harness's public face: no API method passes them yet
-(chat passes none), so jobs and events will be their first callers."""
+"""Agent.run's trigger instructions, at the harness's public face."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -39,7 +38,6 @@ async def test_every_surface_prepares_before_asking_and_limits_review_to_the_act
     prompt = prompt_sent(fake_openai.requests[0])
     assert "Commit only after the rep's card click" not in prompt
     if trigger in {"chat", "compose"}:
-        # v2's Autonomy: reversible requested work goes ahead; what can't be undone asks first.
         assert "Act without asking when the action is reversible and inside what the user" in prompt
         assert "deleting, sending messages, submitting forms, purchasing" in prompt
         if trigger == "compose":
@@ -47,7 +45,6 @@ async def test_every_surface_prepares_before_asking_and_limits_review_to_the_act
             assert "finish what doesn't depend on it, then ask with AskUserQuestion" in prompt
         return
     if trigger == "event":
-        # A Wake-up reads the chat's prompt with its own sections (prompt._wake).
         assert "finish unaffected work" in prompt
         assert "Act without asking when the action is reversible and inside what the user" in (
             prompt
@@ -235,8 +232,6 @@ async def test_a_large_first_source_is_a_saved_result_whose_middle_can_be_read_l
         for item in conversation(fake_openai.requests[-1])
         if item.get("type") == "function_call_output" and item.get("call_id") == "page"
     )
-    # A page is read whole, never saved again, and within about 40,000 characters, the size
-    # for a result the model reads; live pages reached 94K.
     assert 25_000 < len(page) <= 40_000 and not page.startswith("[Saved result")
     assert all(tool["name"] != "ReadRetainedSource" for tool in fake_openai.requests[-1]["tools"])
 

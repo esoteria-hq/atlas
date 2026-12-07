@@ -1,14 +1,11 @@
-"""An app's actions as one connection reaches them, kept an hour per connection: an MCP app's tool
-list is read again after that, so a tool the server adds appears by itself within the hour, and
-one it drops goes. Reconnecting invalidates the kept list. Kept for the process, by the
-connection's id and last connection time."""
+"""An app's actions as one connection reaches them, kept an hour per connection."""
 
 from dataclasses import dataclass
 
 from atlas.connections.reach import Reach
 from atlas.integrations.app_actions import AppAction
 
-# How long, in seconds, a connection's actions are kept before they are read again.
+# Seconds a connection's actions are kept before they are read again.
 KEPT_FOR = 3600.0
 
 
@@ -23,9 +20,8 @@ _KEPT: dict[str, _Kept] = {}
 
 
 async def actions(reach: Reach) -> tuple[AppAction, ...]:
-    """The connection's app's actions, read within the last hour and since its last connect,
-    else read now. Raises ProviderError, httpx errors when the app doesn't answer; nothing is
-    kept then."""
+    """Kept for `KEPT_FOR` and until the next connect. Raises ProviderError, or httpx errors when
+    the app doesn't answer; nothing is kept then."""
     now = reach.now()
     kept = _KEPT.get(reach.connection.id)
     if (

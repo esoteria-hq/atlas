@@ -1,7 +1,4 @@
-// The user as the engine knows them: named on Home, the rail and Account, renamed in
-// place, their computers listed with this one marked, and Sign out forgetting this computer; their
-// Atlas balance and their Atlas mailboxes with when each ends (atlas_mailbox.list); the morning
-// brief's switch and time on Routines; and Settings offering only the controls this Atlas backs.
+// The user as the engine knows them: their name, computers, balance, mailboxes, brief and Settings.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasMailboxState, BalanceEntryKind } from "../../src/contract/generated";
@@ -44,7 +41,6 @@ const tabs = () => screen.getByRole("navigation", { name: "Settings" });
 
 describe("the rep's name and Account", () => {
   it("names the rep on Home and in the rail", async () => {
-    // Home draws its greeting among those true of the moment; a morning's are named.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 13, 9, 30));
     await openMainWindow({ engine: priya() });
@@ -108,8 +104,6 @@ describe("the rep's name and Account", () => {
     expect(engine.rep.devices.map((d) => d.id)).toEqual(["win-1"]);
   });
 
-  // ESO-582: the window holds a press made while its socket first opens; one held when the user
-  // signed out went once a socket already on its way opened, after they had left.
   it("a rename pressed while Atlas connects and held when the user signs out never reaches Atlas", async () => {
     const shelf = memoryShelf();
     const first = await openMainWindow({ engine: priya(), pageCopy: shelf });
@@ -137,7 +131,6 @@ describe("the rep's name and Account", () => {
         },
       },
     });
-    // The field opens for a rename once the page copy has the settings.
     await waitFor(
       () => expect(screen.getByRole("textbox", { name: "Name" })).not.toHaveAttribute("readonly"),
       { timeout: 5_000 },
@@ -233,7 +226,7 @@ describe("the rep's name and Account", () => {
         files: {
           saveToDownloads: async (name: string, bytes: Uint8Array) => {
             saved.push({ name, text: new TextDecoder().decode(bytes) });
-            return true;
+            return `/Users/you/Downloads/${name}`;
           },
         },
       },
@@ -349,7 +342,6 @@ describe("the Atlas balance on Billing (balance.read)", () => {
     await user.click(within(tabs()).getByRole("button", { name: "Billing" }));
     return within(await screen.findByRole("region", { name: "Atlas balance" }));
   };
-  /** The History's entries, each as what it is, then its amount. */
   const history = () =>
     within(
       within(screen.getByRole("region", { name: "History" })).getByRole("list", {
@@ -376,7 +368,6 @@ describe("the Atlas balance on Billing (balance.read)", () => {
       quote_id: quote,
     });
     engine.atlasBalance.read = {
-      // $1,000 − $5.00 + $3.91 − $106.20
       available_micro_usd: 892_710_000,
       held_micro_usd: 106_200_000,
       entries: [
@@ -391,8 +382,6 @@ describe("the Atlas balance on Billing (balance.read)", () => {
     const balance = await account(engine);
     expect(await balance.findByText("$892.71")).toBeVisible();
     expect(balance.getByText(/\$106\.20 is set aside/)).toBeVisible();
-    // A hold takes from what is available and a return gives back; a charge is paid from its
-    // quote's hold, so it moves nothing by itself.
     expect(history()).toEqual([
       ["Charged", "$0.412"],
       ["Set aside for a quote", "−$106.20"],

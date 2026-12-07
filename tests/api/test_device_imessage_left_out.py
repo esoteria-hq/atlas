@@ -1,8 +1,4 @@
-"""Someone Left out on their Rolodex page is never texted, however their number is written: a text
-Atlas proposes to them is refused before any card, a text Always allow or Text anyone without
-asking would let go is refused the same, and Send on a text card made before they were Left out
-is refused with nothing reaching the Mac. The page keeps why about "the user"; the model reads it
-so, and the user reads it said to them."""
+"""Someone Left out on their Rolodex page is never texted, however their number is written."""
 
 from typing import Any
 
@@ -54,8 +50,6 @@ def _leave_nora_out() -> None:
 
 
 def _texted(fake_openai: FakeOpenAI, rpc: Rpc, mac: FakeMac, tool: str, arguments: Json) -> None:
-    """A run that texts with `tool`; the Mac reads the conversation `arguments` names (Nora's,
-    the deal team's for its chat_id)."""
     start_run(fake_openai, rpc, tool, arguments)
     ask = mac.next_ask()
     assert ask["method"] == "imessage.read"

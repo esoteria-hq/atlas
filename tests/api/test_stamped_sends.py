@@ -32,7 +32,6 @@ type Json = dict[str, Any]
 
 GMAIL = "rep@acme.com"
 TO_PRIYA = {"to": ["priya@acme.com"], "subject": "Contract", "body": "Hi Priya,\n\nThursday."}
-# The engine's clock in these tests (`tests/api/conftest.py`), in Unix seconds.
 NOW = 1791558000
 OUTLOOK = "rep@northwind.io"
 MEETING = {
@@ -50,13 +49,10 @@ PAST_GMAILS_LAG = timedelta(minutes=5)
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds each invitation and comment here on its card, which these tests read
-    (`test_ws_sends_now.py`: one the user asked for goes after review)."""
     hold_what_reaches_people(fake_openai)
 
 
 def _proposed(rpc: Rpc, fake_openai: FakeOpenAI, tool: str, arguments: Json) -> tuple[str, Json]:
-    """A chat card the model proposed with `tool`: its session and the card."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="call-1"))
     fake_openai.reply("Ready for your yes.")
     session = rpc.call("session.create")["session_id"]
@@ -78,7 +74,6 @@ def _wait_for(done: Callable[[], bool]) -> None:
 
 
 def _shown(rpc: Rpc, session: str, card: Json) -> Json:
-    """The card as its chat shows it now."""
     history = rpc.call("session.history", {"session_id": session})
     return next(
         part["card"]
@@ -97,7 +92,6 @@ def _shown_when(rpc: Rpc, session: str, card: Json, done: Callable[[Json], bool]
 
 
 def _scans(fake_google: FakeGoogle) -> int:
-    """How many times the engine read the list of mail sent around a try."""
     return sum("in:sent" in r.url.params.get("q", "") for r in fake_google.gmail_reads(GMAIL))
 
 
@@ -116,8 +110,6 @@ def test_a_gmail_send_whose_answer_was_lost_is_found_in_sent_and_shows_sent(
     [sent] = fake_google.sent(GMAIL)
     assert sent.message["Message-ID"] == f"<{card['id']}@acme.com>"
     assert _stored(card).outcome == {"said": FOUND_IN_SENT}
-    # Send then woke Atlas in a turn of its own (`api/chat_wakes.py`); the drafting turn's send
-    # is settled.
     [task] = rpc.call("task.list", {"task_id": asked["id"]})["tasks"]
     assert task["wait_reason"] != "reconciliation"
 
@@ -153,8 +145,6 @@ def test_a_send_gmail_never_took_shows_not_sent_once_it_could_no_longer_land(
 
     decide(rpc, card, "approve")
     _wait_for(lambda: _scans(fake_google) == 1)
-    # Not there yet, but it could still land: the card says at once that Atlas is checking, and
-    # the user isn't asked.
     updates = [e["payload"]["card"] for e in rpc.received() if e["type"] == "approval.update"]
     checking = updates[-1]
     assert (checking["status"], checking["checking"], checking["problem"]) == (
@@ -194,7 +184,6 @@ def test_try_again_on_a_send_that_landed_late_sends_nothing_more(
     _wait_for(lambda: _scans(fake_google) == 1)
     clock.now += PAST_GMAILS_LAG
     assert updates_until_settled(rpc)[-1]["status"] == "failed"
-    # Gmail finished the send after all, later than it ever should.
     fake_google.mailbox(GMAIL).add(
         Mail(
             "t-late",
@@ -230,11 +219,9 @@ def test_try_again_soon_after_a_send_that_didnt_go_waits_until_the_last_try_coul
 
     decide(rpc, card, "try_again")
 
-    # Gmail may still list the last try: until it no longer could, Atlas only checks.
     checking = _shown_when(rpc, session, card, lambda shown: bool(shown.get("checking")))
     assert checking["status"] == "sending"
     assert fake_google.sent(GMAIL) == []
-    # The last try went after all, and Gmail lists it only now.
     fake_google.mailbox(GMAIL).add(
         Mail(
             "t-late",
@@ -255,7 +242,6 @@ def test_try_again_soon_after_a_send_that_didnt_go_waits_until_the_last_try_coul
 def _failed_after_a_dropped_send(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle, clock: MovableClock
 ) -> Json:
-    """An email card whose send Gmail never took, settled failed once it could no longer land."""
     _, card = _proposed(rpc, fake_openai, "email_send", {"account": GMAIL, **TO_PRIYA})
     fake_google.drop_sends = True
     decide(rpc, card, "approve")
@@ -299,12 +285,10 @@ def test_a_try_again_hours_later_looks_only_around_the_last_try(
     fake_google.gmail_makes_message_ids = True
     card = _failed_after_a_dropped_send(rpc, fake_openai, fake_google, clock)
     clock.now += timedelta(hours=3)
-    # The user has sent plenty since, more than Atlas reads through one by one.
     for each in range(60):
         later = (NOW + 3600 + each * 60) * 1000
         mailbox = fake_google.mailbox(GMAIL)
         mailbox.add(Mail(f"t-{each}", sender=GMAIL, subject="Hi", received=later, labels=("SENT",)))
-    # And Gmail did send the card's email, late, under a Message-ID of its own.
     fake_google.mailbox(GMAIL).add(
         Mail(
             "t-late",
@@ -358,9 +342,6 @@ def test_an_outlook_send_whose_answer_was_lost_is_found_in_sent_items(
 
 
 def _still_checking(rpc: Rpc, session: str, card: Json) -> bool:
-    """Whether the card's chat goes on showing Atlas checking (`unknown`, `checking`) while Atlas
-    has time to glance at the moved clock."""
-
     def settled() -> bool:
         shown = _shown(rpc, session, card)
         return (shown["status"], shown["checking"]) != ("unknown", True)
@@ -382,16 +363,13 @@ def test_an_outlook_send_the_outbox_held_for_six_minutes_goes_once(
     decide(rpc, card, "approve")
     _wait_for(lambda: len(fake_microsoft.calls("/me/mailFolders/sentitems/messages")) == 1)
 
-    # Past two minutes, the email is still in the Outbox: Atlas keeps checking, so the user
-    # isn't told it didn't go, and has no Try again to send it twice.
     clock.now += timedelta(minutes=2, seconds=30)
     assert _still_checking(rpc, session, card)
     with pytest.raises(RpcError, match="Only a card that didn.t go can be tried again"):
         decide(rpc, card, "try_again")
-    # Past Gmail's four minutes, Outlook's Outbox may still hold it: still checking.
+    # Past Gmail's four minutes, Outlook's Outbox may still hold it.
     clock.now += timedelta(minutes=3, seconds=30)
     assert _still_checking(rpc, session, card)
-    # Exchange sends it past six minutes.
     for mail in fake_microsoft.mailbox(OUTLOOK).mail:
         mail.folder = "sentitems" if mail.folder == "outbox" else mail.folder
     clock.now += timedelta(minutes=4, seconds=30)
@@ -418,7 +396,6 @@ def test_a_gmail_send_its_search_lists_three_minutes_late_goes_once(
 
     clock.now += timedelta(minutes=2, seconds=30)
     assert _still_checking(rpc, session, card)
-    # Gmail's search lists it at three minutes.
     fake_google.mailbox(GMAIL).searched_until = None
     clock.now += PAST_GMAILS_LAG
 
@@ -444,9 +421,8 @@ def test_try_again_after_outlook_refused_a_send_waits_only_until_a_cut_off_send_
 
     decide(rpc, card, "try_again")
 
-    # Outlook refused the last try, so its Outbox holds nothing: Atlas checks only until a send
-    # cut off in flight could have landed, not through Outlook's lag too.
     _shown_when(rpc, session, card, lambda shown: bool(shown.get("checking")))
+    # Outlook refused the last try, so its Outbox holds nothing and Outlook's lag isn't waited out.
     clock.now += timedelta(minutes=2, seconds=30)
     settled = _shown_when(rpc, session, card, lambda shown: shown["status"] != "sending")
     assert settled["status"] == "sent"
@@ -499,7 +475,6 @@ def test_a_send_the_engine_stopped_during_is_found_after_it_starts_again(
         fake_google.send_hold = held
         decide(first, card, "approve")
         held.wait_reached()
-    # Gmail sent it as the engine stopped.
     fake_google.send_hold = None
     fake_google.mailbox(GMAIL).add(
         Mail(
@@ -524,8 +499,7 @@ def test_a_send_the_engine_stopped_during_is_found_after_it_starts_again(
 def test_a_send_found_after_the_engine_starts_again_wakes_atlas_in_its_chat(
     fake_openai: FakeOpenAI, fake_google: FakeGoogle, clock: MovableClock
 ) -> None:
-    """formal/chat_cards found it (WokenWithItsOutcome): the look at start settled the card and
-    published it, but never woke the chat, as `_execute`'s own look does."""
+    """Found by formal/chat_cards (WokenWithItsOutcome)."""
     held = Hold()
     app = create_app(
         openai=fake_openai.client(), providers=Providers(fake_google.provider()), clock=clock
@@ -618,7 +592,6 @@ def test_a_crash_settling_a_found_send_leaves_its_card_and_step_agreeing(
     def crashes(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("the engine stopped here")
 
-    # The engine stops after Atlas found the email, part way through recording it.
     monkeypatch.setattr("atlas.store.approvals.settle_unknown", crashes)
     fake_google.heal_gmail(GMAIL)
     fake_google.mailbox(GMAIL).add(
@@ -645,5 +618,4 @@ def test_a_crash_settling_a_found_send_leaves_its_card_and_step_agreeing(
 
 
 def _looked_up(fake_google: FakeGoogle) -> int:
-    """How many times the engine looked for a sent email by its Message-ID."""
     return sum("rfc822msgid" in r.url.params.get("q", "") for r in fake_google.gmail_reads(GMAIL))

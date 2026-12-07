@@ -1,6 +1,4 @@
-// What Memory edits with (old Atlas apps/desktop/src/renderer/views/atlas/MemoryLineEditor.tsx
-// and MemoryScreen.tsx `AddLine`): a line's words in a box with Save and Cancel, and a box that
-// adds a line to a section, where a question is asked rather than kept.
+// What Memory edits with: a line's words in a box, and a box that adds a line to a section.
 import type { FormEvent } from "react";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -8,7 +6,6 @@ import { Textarea } from "../../components/ui/textarea";
 import { useOffline } from "../../store/reach";
 import { isQuestion, OFF } from "./memory-parts";
 
-/** A line's words in a box: Save, or Cancel to leave it as it was. */
 export function LineEditor({
   label,
   text,
@@ -18,7 +15,6 @@ export function LineEditor({
   onSave,
   onCancel,
 }: {
-  /** What the line is, which names the box ("Edit About you"). */
   label: string;
   text: string;
   onText: (text: string) => void;
@@ -57,9 +53,7 @@ export function LineEditor({
   );
 }
 
-/** A line added to a section, with the section's own key (Add, Remember, Keep it). A line that
- * ends in "?" is a question: it is asked (`onAsk`, true once on its way, which empties the box),
- * never kept as a line Atlas reads. */
+/** A line added to a section; one ending in "?" is asked (`onAsk`) instead, never kept. */
 export function AddLine({
   value,
   onValue,

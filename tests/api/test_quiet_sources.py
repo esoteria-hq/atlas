@@ -37,7 +37,6 @@ def _account(database: sqlite3.Connection, *, push: bool = True) -> connections.
     )
     door = "https://atlas.example.com/events/google/"
     if push:
-        # A Gmail binding is always pushed; without push, Gmail has none (a run on a Mac).
         google.save(
             "a" * 32,
             google.Binding(
@@ -62,7 +61,6 @@ def _account(database: sqlite3.Connection, *, push: bool = True) -> connections.
 def _read(
     database: sqlite3.Connection, account: connections.Connection, key: str, at: float
 ) -> None:
-    """A good read of `key` at `at`, resting until Google tells Atlas of the next change."""
     source_positions.save(
         database, account.id, key, "marker", None, at, again_at=source_positions.UNTIL_WOKEN
     )
@@ -182,7 +180,6 @@ def test_an_unread_reader_no_longer_set_up_ends_its_episode() -> None:
     quiet_sources.check_unread(database, account, T0 + quiet_sources.UNREAD_AFTER)
     assert unread_sources.products(database, account.id) == {"Gmail", "Calendar"}
 
-    # The user's calendars changed: the one unread is no longer read at all.
     door = "https://atlas.example.com/events/google/"
     google.save("b" * 32, google.Binding(account.id, "calendar", ("work",), 1, door + "b" * 32))
     quiet_sources.check_unread(database, account, T0 + quiet_sources.UNREAD_AFTER + 60)
@@ -232,7 +229,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _resting(account: str) -> bool:
-    """Whether the account's mail was read and waits for the next notice."""
     with closing(connect()) as database:
         position = source_positions.find(database, account, "mail")
         return bool(
@@ -326,7 +322,6 @@ def test_an_account_atlas_isnt_meant_to_read_is_never_counted_unread(
     clock.now += timedelta(seconds=quiet_sources.UNREAD_AFTER + 60)
     until(lambda: _unread() == 1)
 
-    # Proactivity off: nothing is meant to read it, so nothing is unread.
     settings = paths.config_file().read_text() if paths.config_file().exists() else ""
     paths.config_file().write_text(settings + "proactivity:\n  enabled: false\n")
     until(lambda: _unread() == 0)
@@ -335,7 +330,6 @@ def test_an_account_atlas_isnt_meant_to_read_is_never_counted_unread(
     paths.config_file().write_text(settings)
     until(lambda: _unread() == 1)
 
-    # An account that needs reconnecting has its own card; its readers aren't unread.
     with closing(connect()) as database:
         found = connections.find_connection(database, account)
         assert found is not None

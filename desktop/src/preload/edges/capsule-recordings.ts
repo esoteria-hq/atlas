@@ -1,5 +1,5 @@
-// window.atlas.capsuleRecordings: whether screen recordings show the capsule. Main
-// answers in main/capsule-recordings.ts (`answerCapsuleRecordings`).
+// window.atlas.capsuleRecordings: whether screen recordings show the capsule. Main answers in
+// main/capsule-recordings.ts.
 import { edge, invoke } from "../edge";
 
 declare module "../bridge" {

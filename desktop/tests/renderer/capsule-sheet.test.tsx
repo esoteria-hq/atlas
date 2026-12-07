@@ -1,5 +1,4 @@
-// The capsule leaving and its small motions (the exit, the wave, the bead, the done beat), the
-// answer written out, and the sheet's rules (FIX-SPEC-PILL P7, P8, P10, P11, P14).
+// The capsule leaving and its small motions, the answer written out, and the sheet's rules.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -178,7 +177,6 @@ describe("the user's words", () => {
 });
 
 describe("the wave", () => {
-  /** A mic that opens at once, as the capsule's Microphone drives it. */
   function stubMic() {
     vi.stubGlobal(
       "AudioContext",
@@ -254,7 +252,6 @@ describe("the bead (key down)", () => {
     capsule.view({ kind: "listening" });
 
     expect(glass()[0]).not.toHaveAttribute("data-bead");
-    // Already up: nothing fades in again; only the lane unfurls.
     expect(glass()[0]).not.toHaveAttribute("data-opening");
     expect(document.querySelector(".capsule-lane")).toHaveAttribute("data-opening");
   });
@@ -298,7 +295,7 @@ describe("the done beat", () => {
   });
 });
 
-describe("the sheet's grammar (P7)", () => {
+describe("the sheet's grammar", () => {
   const foot = () => document.querySelector(".sheet-foot");
   const mainKeys = () => document.querySelectorAll("[data-main-key]");
   const invites = () => document.querySelectorAll("[data-invite]");
@@ -311,7 +308,14 @@ describe("the sheet's grammar (P7)", () => {
       {
         kind: "questions" as const,
         lead: "",
-        questions: [{ question: "Which?", options: ["A", "B"], answer_kind: "choice" as const }],
+        questions: [
+          {
+            question: "Which?",
+            options: ["A", "B"],
+            answer_kind: "choice" as const,
+            presentation: "question" as const,
+          },
+        ],
         line: null,
       },
     ]) {
@@ -366,14 +370,13 @@ describe("the sheet's grammar (P7)", () => {
     expect(document.querySelectorAll("[aria-current]")).toHaveLength(1);
     expect(screen.getByText("$48,000")).toHaveAttribute("data-book", "grow");
     capsule.view(drafted({ book: null, figure: null, id: "card-3" }));
-    // With no dollar the light is ink, never plum: plum is for working (P-R198).
     expect(document.querySelector(".sheet-wrap")).toHaveAttribute("data-lit", "ink");
     capsule.view(drafted({ waiting: false, outcome: "Set aside.", id: "card-4" }));
     expect(document.querySelector(".sheet-wrap")).not.toHaveAttribute("data-lit");
     expect(document.querySelectorAll("[aria-current]")).toHaveLength(0);
   });
 
-  it("asks the engine's confirm question above the keys, with yes to say and the sheet's hairline (P-R204)", () => {
+  it("asks the engine's confirm question above the keys, with yes to say and the sheet's hairline", () => {
     const capsule = openCapsule();
     capsule.view(
       drafted({
@@ -383,7 +386,6 @@ describe("the sheet's grammar (P7)", () => {
     const question = screen.getByText("Send it to Priya?");
     const keys = document.querySelector(".sheet-keys");
     expect(keys).not.toBeNull();
-    // The question sits above the keys.
     expect(
       question.compareDocumentPosition(keys as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -402,7 +404,14 @@ describe("the sheet's grammar (P7)", () => {
     capsule.view({
       kind: "questions",
       lead: "",
-      questions: [{ question: "Which?", options: ["A", "B"], answer_kind: "choice" as const }],
+      questions: [
+        {
+          question: "Which?",
+          options: ["A", "B"],
+          answer_kind: "choice" as const,
+          presentation: "question",
+        },
+      ],
       line: null,
     });
     expect(mainKeys()[0]).toHaveTextContent("Answer");
@@ -432,7 +441,6 @@ describe("the sheet's grammar (P7)", () => {
     const capsule = openCapsule();
     capsule.view(drafted({ yes: "Send" }));
     const invite = invites()[0] as HTMLElement;
-    // The window: <span>{how}</span>, a Keycap per cap, <span>and say</span>, “{words}”.
     const window = readFileSync(
       join(__dirname, "../../src/renderer/components/card-frame.tsx"),
       "utf8",
@@ -446,7 +454,7 @@ describe("the sheet's grammar (P7)", () => {
   });
 });
 
-describe("a notice's key (P8)", () => {
+describe("a notice's key", () => {
   it("draws one key at the line's end; a press tells main once", async () => {
     const capsule = openCapsule();
     capsule.view({
@@ -462,7 +470,7 @@ describe("a notice's key (P8)", () => {
   });
 });
 
-describe("the heard line (P10)", () => {
+describe("the heard line", () => {
   it("draws what Atlas heard in the line's place, its start giving way, as a note", () => {
     const capsule = openCapsule();
     const long = `${"please ".repeat(26)}send the review to Priya by Friday`;
@@ -480,7 +488,7 @@ describe("the heard line (P10)", () => {
   });
 });
 
-describe("the gesture, taught (P11)", () => {
+describe("the gesture, taught", () => {
   it("prints it beside the wave, and nothing else while listening", () => {
     const capsule = openCapsule();
     capsule.view({ kind: "listening", teach: "hold" });
@@ -500,7 +508,7 @@ describe("the gesture, taught (P11)", () => {
   });
 });
 
-describe("one voice (P14)", () => {
+describe("one voice", () => {
   const said = () => screen.getByRole("status");
   it("has exactly one live region, which says each state once", () => {
     const capsule = openCapsule();
@@ -516,7 +524,14 @@ describe("one voice (P14)", () => {
         {
           kind: "questions",
           lead: "",
-          questions: [{ question: "Which deck?", options: ["A"], answer_kind: "choice" as const }],
+          questions: [
+            {
+              question: "Which deck?",
+              options: ["A"],
+              answer_kind: "choice" as const,
+              presentation: "question",
+            },
+          ],
           line: null,
         },
         "Atlas asks: Which deck?",
@@ -531,7 +546,7 @@ describe("one voice (P14)", () => {
   });
 });
 
-describe("the Sounds switch (P14)", () => {
+describe("the Sounds switch", () => {
   it("off, a cue makes no AudioContext", async () => {
     const { CuePlayer } = await import("../../src/renderer/app/capsule/cue-player");
     let made = 0;

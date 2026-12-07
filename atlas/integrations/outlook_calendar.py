@@ -1,6 +1,6 @@
 """Outlook calendar over Microsoft Graph: events in a range (each with the zone it was set in),
 free/busy and working hours (getSchedule), and changes.
-Graph tells an event's guests of every change itself; a change the rep must approve first reaches
+Graph tells an event's guests of every change itself; a change the user must approve first reaches
 this module only after they have."""
 
 from dataclasses import dataclass
@@ -55,7 +55,7 @@ class Schedules:
 async def events(
     http: httpx.AsyncClient, access_token: str, *, start: datetime, end: datetime
 ) -> EventListing:
-    """The rep's events between `start` and `end` on their calendar, up to 250."""
+    """The user's events between `start` and `end` on their calendar, up to 250."""
     params = {
         "startDateTime": _utc(start),
         "endDateTime": _utc(end),
@@ -82,8 +82,8 @@ async def busy(
     start: datetime,
     end: datetime,
 ) -> Schedules:
-    """Each person's busy times (the rep's own address included); None for one whose calendar
-    the rep can't see, or whose schedule Graph couldn't give for any part of the window, as a
+    """Each person's busy times (the user's own address included); None for one whose calendar
+    the user can't see, or whose schedule Graph couldn't give for any part of the window, as a
     part with no answer is not free time; and each one's working hours where Graph gives them.
     Graph answers for up to 20 people and under 62 days at once, so more people or a longer
     window are asked in parts."""
@@ -116,8 +116,6 @@ async def busy(
 
 
 def _working_hours(given: object) -> WorkingHours | None:
-    """Graph's workingHours as Atlas keeps them; None when absent, or in a zone or shape Atlas
-    can't read (a custom zone)."""
     if not isinstance(given, dict):
         return None
     hours = cast(Json, given)
@@ -134,7 +132,6 @@ def _working_hours(given: object) -> WorkingHours | None:
 
 
 def _parts(start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
-    """The window in parts getSchedule takes, in order."""
     starts = [start]
     while starts[-1] + _SCHEDULE_SPAN < end:
         starts.append(starts[-1] + _SCHEDULE_SPAN)
@@ -201,7 +198,7 @@ async def update(
 async def cancel(
     http: httpx.AsyncClient, access_token: str, event_id: str, *, tell_guests: bool
 ) -> str:
-    """Take it off the rep's calendar. A meeting the rep organizes is cancelled for its guests
+    """Take it off the user's calendar. A meeting the user organizes is cancelled for its guests
     (time with nobody else is just removed); one they were invited to is declined, telling its
     organizer, as Graph lets only the organizer cancel."""
     path = f"/me/events/{segment(event_id)}"
@@ -303,15 +300,12 @@ def graph_name(email: Json) -> str:
 
 
 def _when(value: Json) -> datetime:
-    """A Graph date-time in UTC (as asked for with Prefer)."""
     text = str(value.get("dateTime", "1970-01-01T00:00:00"))[:26]
     parsed = datetime.fromisoformat(text)
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _wall(moment: datetime, zone: ZoneInfo | None) -> Json:
-    """The moment as Graph's date-time: the clock in the zone of Graph's that keeps `zone`'s,
-    named; UTC when there is none, which still names the same moment."""
     graphs = outlook_zone(zone, moment) if zone else None
     if graphs is None:
         return {"dateTime": _utc(moment), "timeZone": "UTC"}

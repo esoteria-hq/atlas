@@ -1,6 +1,4 @@
-// Charts, drawn as SVG from the theme's data colours: bars, columns, series of columns, lines, a
-// pie, stacked bars, a scatter, a heatmap, a calendar heatmap and a legend. Three series hues,
-// then gray; one emphasised bar in the accent, the rest quiet.
+// Charts, drawn as SVG from the theme's data colours: three series hues, then gray.
 import type { ReactNode } from "react";
 import { placed } from "./place";
 import { seriesColour, useCanvasTheme } from "./theme";
@@ -11,12 +9,10 @@ const plain = (value: number): string =>
     ? value.toLocaleString("en-US", { maximumFractionDigits: 1 })
     : String(value);
 
-/** The largest of `values`, and at least `least`: folded, as spreading a big export's values into
- * `Math.max` overflows the stack. */
+// Folded: spreading a big export's values into `Math.max` overflows the stack.
 const largest = (least: number, values: number[]): number =>
   values.reduce((most, value) => Math.max(most, value), least);
 
-/** The smallest of `values`, and at most `most`. */
 const smallest = (most: number, values: number[]): number =>
   values.reduce((least, value) => Math.min(least, value), most);
 
@@ -131,7 +127,6 @@ function ticks(floor: number, ceiling: number): number[] {
   return [0, 1, 2, 3, 4].map((index) => floor + step * index);
 }
 
-/** A chart's five gridlines from `floor` to `ceiling`, each with its value at the left. */
 function Gridlines(props: {
   floor: number;
   ceiling: number;
@@ -148,7 +143,6 @@ function Gridlines(props: {
   ));
 }
 
-/** A dashed line across the plot at a value, named at its right end. */
 function ReferenceMark({ reference, y }: { reference: ReferenceLine; y: number }): ReactNode {
   return (
     <g>
@@ -239,8 +233,6 @@ export function ColumnSeries(props: {
   );
 }
 
-/** One label's columns, side by side or stacked, centred on `x`; with `emphasis`, every other
- * label's in the series' rest colour. */
 function ColumnBars(props: {
   label: string;
   index: number;

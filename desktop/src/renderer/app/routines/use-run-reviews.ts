@@ -1,14 +1,11 @@
-// Which routine runs left something waiting for the user on Needs you (a held draft, a question, a
-// fix only they can make), and where each one's Review opens it: read from the same list Needs you
-// draws (`needsOf`), so a run's Review and Needs you always agree.
+// Which routine runs left something waiting for the user on Needs you, read from the list Needs you
+// draws.
 import { useStore } from "@nanostores/react";
 import { useExecutionCards } from "../../api/executions";
 import { needsOf } from "../../api/needs";
 import { stuckParts, useApprovals, waitingParts } from "../../store/approvals";
 import type { RunReview } from "./RoutineSheets";
 
-/** Where Review opens a run's waiting card, by the run's task id; undefined for a run that left
- * nothing waiting for the user. */
 export function useRunReviews(): (taskId: string) => RunReview | undefined {
   const state = useStore(useApprovals().$approvals);
   const works = useExecutionCards().data?.cards ?? [];

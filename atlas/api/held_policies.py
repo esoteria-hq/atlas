@@ -1,10 +1,4 @@
-"""How each held action reads and what its Always allow does (`KindPolicy`), the part of each
-kind's entry in `kind_views` that `held_actions` reads: a card holding one action the user's
-permission level held (`HELD`) is a question naming the app and the change, Deny, and
-Allow once beside Always allow, which switches the account's action; an Auto Review card saves its
-rule; a card asking to use an app on the user's Mac allows that app from now on; a text carries its
-one person with the send; an "Add rule?" card keeps its own title and yes. Any other card reads as
-its own and takes no Always allow (`OWN`)."""
+"""How each held action reads and what its Always allow does (`KindPolicy`)."""
 
 import sqlite3
 from collections.abc import Callable
@@ -88,7 +82,6 @@ def computer_of(card: Card) -> str | None:
 
 
 def _level_offered(card: Card) -> bool:
-    """A card the user's permission level held, clear of the floor."""
     if computer_of(card) is not None:
         return True
     return (
@@ -99,8 +92,6 @@ def _level_offered(card: Card) -> bool:
 
 
 def _check_level_always(database: sqlite3.Connection, card: Card) -> None:
-    """Refuses Always allow on a card it isn't offered on, and on one whose account isn't
-    connected any more, saying how to connect it again: a level belongs to a connected account."""
     if not _level_offered(card):
         raise approvals.CardRefused(ALWAYS_ON_THE_FLOOR)
     if card.connection_id is not None and computer_of(card) is None:
@@ -111,7 +102,6 @@ def _check_level_always(database: sqlite3.Connection, card: Card) -> None:
 
 
 def _level_always(database: sqlite3.Connection, card: Card, now: float) -> None:
-    """Its account's action switched to Always allow."""
     if (computer := computer_of(card)) is not None:
         mac_execution.set_mode(database, computer, "always", now=now)
         return
@@ -123,13 +113,10 @@ def _level_always(database: sqlite3.Connection, card: Card, now: float) -> None:
 
 
 def _level_kept(_view: ApprovalCard) -> str:
-    """The setting its Always allow switched: the account's action on Connectors."""
     return LEVEL_SET
 
 
 def _level_always_allowed(database: sqlite3.Connection, card: Card) -> bool:
-    """Its Auto Review block says the user pressed Always allow, or its account's action is
-    Always allow now it went."""
     block = auto_review_blocks.of_card(database, card.id)
     if block is not None:
         return block.decision == "always_allowed"
@@ -145,7 +132,6 @@ def _level_always_allowed(database: sqlite3.Connection, card: Card) -> bool:
     )
 
 
-# The risk line of each kind of effect the floor keeps.
 _KEPT_RISK: dict[KeptEffect, str] = {
     "access_change": CHANGES_ACCESS,
     "many_people": EMAILS_EVERYONE,
@@ -160,14 +146,6 @@ def _floor_risk(card: Card) -> str | None:
 
 
 def _call_risk(payload: JsonObject) -> str | None:
-    """The risk line of the call an Auto Review card holds (its `tool`, `arguments` and `context`),
-    read as the floor reads that tool's own card: a raw request runs exactly as written, and a write
-    or app change the floor keeps says what keeps it when it stands out (a delete for good or a
-    replace can't be undone; an access change changes who can see the user's files; a move to the
-    Trash, which gives it back, says nothing). Any other call Auto Review checks is clear of the
-    floor by then, the floor keeping or refusing the rest first (`action_decision.edits`,
-    `action_decision.sends`, `floor.command_clear`), or acts on the cloud computer, Atlas's own
-    workspace."""
     tool = current_name(str(payload.get("tool") or ""))
     if tool in RAW_REQUESTS:
         return RAW_REQUEST

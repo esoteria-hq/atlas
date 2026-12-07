@@ -22,8 +22,6 @@ from tests.fakes.fake_reddit_research import answer, configure
 def connected_reddit(
     fake_openai: FakeOpenAI, requests: list[httpx.Request]
 ) -> Generator[tuple[Rpc, dict[str, Any]]]:
-    """A chat socket on an engine whose Reddit answers as `answer` does, and the rep's Reddit
-    connection once they accept Reddit's consent."""
     configure()
     app = OAuthApp(
         "reddit",
@@ -88,11 +86,8 @@ def test_reddit_official_consent_and_public_discussion_are_contract_gated(
             {"query": "demo tools", "connection": connection["id"]},
         )
         assert [post["id"] for post in found["posts"]] == ["t3_abc123"]
-        # In a chat each post is a headline card the model shows by its id.
         assert len(found["posts"][0]["card"]) == 5
         assert "list its id in SendToUser cards" in found["cards"]
-        # And once Reddit is connected, the chat is sent the tools that find posts with every
-        # request, not left to look them up.
         sent = {tool["name"] for tool in fake_openai.requests[-1]["tools"]}
         assert {"SearchReddit", "ListSubredditPosts"} <= sent
         assert found["left_out"] == 1

@@ -1,18 +1,5 @@
-"""Cost cards (`credits.spend` on the wire): spending the rep's credits in an app on a prospect
+"""Cost cards (`credits.spend` on the wire): spending the user's credits in an app on a prospect
 list, after Approve (docs/adr/2026-10-10-a-campaigns-launch-approval-covers-its-record-keeping.md).
-The card's payload holds the app, what it does (`work`), the list, how many it covers (`count`, the
-first that many still to do; at most `most`), the estimate (`credits_each` for each) and the balance
-when Atlas proposed it (with Clay, its actions left too). The rep may change only the count; an
-estimate over a known balance, or more than the actions left, can't be approved until the count is
-cut. A cost card whose work is an app action runs one action of an app of the apps table instead,
-and can't be changed (`app_spends`).
-
-Executing one never calls the model and never retries: each piece of work is done once, written
-onto the list as it comes back, and the outcome says what came back and the credits spent (as
-the app reported them, else as the balance dropped). Anyone on the list the rep left out is
-dropped from it first, at proposal and again before spending, and the card and its outcome say how
-many. A piece cut off mid-way, or failing on the app's side (a 5xx), ends the card `unknown`,
-since the app may have spent on it; only a clear refusal fails it.
 """
 
 import logging
@@ -40,10 +27,8 @@ UNKNOWN_SPEND = (
 
 
 def warnings(payload: JsonObject) -> list[str]:
-    """What the rep should know before approving: a balance the app wouldn't say (in its
-    `balance_problem` words when it refused), an estimate over the balance, or more than the
-    app's `actions` left (Clay's, a plan limit no top-up lifts); for an app action, an estimate
-    Atlas can't make."""
+    """What the user should know before approving: a balance the app wouldn't say, an estimate over
+    the balance, or more than the app's `actions` left (Clay's is a plan limit no top-up lifts)."""
     if payload["work"] == app_spends.WORK:
         return app_spends.warnings(payload)
     app, balance = str(payload["app"]), payload.get("balance")
@@ -54,8 +39,6 @@ def warnings(payload: JsonObject) -> list[str]:
 
 
 def _over(payload: JsonObject) -> list[str]:
-    """Why the spend can't be approved as it stands: an estimate over the balance the app gave,
-    or more than its actions left."""
     over = _over_actions(payload)
     balance = payload.get("balance")
     if balance is None or float(payload["estimated_credits"]) <= float(balance):
@@ -83,23 +66,21 @@ def _over_actions(payload: JsonObject) -> list[str]:
     ]
 
 
-# Each unit a spend counts, said of one.
 _ONE = {"people": "person", "companies": "company"}
 
 
 def approved(payload: JsonObject, edits: JsonObject) -> JsonObject:
-    """The spend as the rep approved it, with their `edits`: an app action exactly as proposed,
-    else covering the count (`counted`). Raises ValueError, in the rep's words, for an edit the
-    card can't take."""
+    """The spend as the user approved it, with their `edits`. Raises ValueError, in the user's
+    words, for an edit the card can't take."""
     if payload["work"] == app_spends.WORK:
         return app_spends.approved(payload, edits)
     return counted(payload, edits.get("count", payload["count"]))
 
 
 def counted(payload: JsonObject, count: object) -> JsonObject:
-    """The spend covering `count` (the rep's edit, or as proposed), its estimate worked out again.
-    Raises ValueError, in the rep's words, for a count that isn't 1 to `most`, an estimate over
-    the balance the app gave, or more than its actions left."""
+    """The spend covering `count`, its estimate worked out again. Raises ValueError, in the user's
+    words, for a count that isn't 1 to `most`, an estimate over the balance the app gave, or more
+    than its actions left."""
     most = int(payload["most"])
     if not isinstance(count, int) or isinstance(count, bool) or not 1 <= count <= most:
         raise ValueError(f"Say how many: 1 to {most:,}.")
@@ -114,26 +95,22 @@ def counted(payload: JsonObject, count: object) -> JsonObject:
 
 
 async def execute(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
-    """Do the spend the approved card says, through `reach`. Never raises for the app's sake."""
+    """Do the spend the approved card says. Never raises for the app's sake."""
     work = _WORK[str(card.payload["work"])]
     return await work(card, reach, database)
 
 
 def under_way(database: sqlite3.Connection) -> list[str]:
-    """Approved spends a previous engine left part way that can be carried on (a research whose
-    runs Clay may still be working on), by card id."""
     return clay_research.under_way(database)
 
 
 async def carry_on(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
-    """Carry on a spend `under_way` named, after the engine started again: never redoing what
-    may have been done. Never raises for the app's sake."""
+    """Carry on a spend `under_way` named after a restart, never redoing what may have been done.
+    Never raises for the app's sake."""
     return await clay_research.carry_on(card, reach, database)
 
 
 async def _apollo_emails(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
-    """Apollo's bulk match on the first `count` kept rows without an email, ten at a time, each
-    ten's emails written onto the list as they come back."""
     payload = card.payload
     list_id, count = str(payload["list_id"]), int(payload["count"])
     selected = [int(row) for row in payload.get("rows", [])]
@@ -169,14 +146,11 @@ async def _apollo_emails(card: Card, reach: Reach, database: sqlite3.Connection)
 
 @dataclass
 class _Tally:
-    """What a spend did so far, and how many it covered were dropped first as left out."""
-
     count: int
     dropped: int = 0
     looked_up: int = 0
     found: int = 0
     reported: float = 0.0
-    # Every piece done said what it spent.
     all_reported: bool = True
     cut_off: bool = False
 
@@ -236,7 +210,6 @@ def _affordable(payload: JsonObject) -> int:
     return math.floor(float(payload["balance"]) / float(payload["credits_each"]))
 
 
-# Each piece of work a cost card may do, by its payload's `work`.
 _WORK: Mapping[str, Callable[[Card, Reach, sqlite3.Connection], Awaitable[Spent]]] = {
     "apollo.emails": _apollo_emails,
     "clay.research": clay_research.research,

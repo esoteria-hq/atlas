@@ -1,9 +1,4 @@
-"""A website card the user chose to send themselves says so at each stage, never "Dismissed"
-(`.scratch/ci-runs-per-pr/issues/19-a-card-you-send-yourself-says-so.md`): while they hold the
-Screen it says they're sending it, and once their Hand back ends the hand-over it says how it
-ended, the same live, in the chat read again after a reload, and on any later read. It names the
-state the card hands to the user ("Opened in Mail. Press Send there.") rather than calling it
-discarded."""
+"""A website card the user chose to send themselves says so at each stage, never "Dismissed"."""
 
 from contextlib import closing
 from typing import Any, cast
@@ -11,13 +6,13 @@ from typing import Any, cast
 import pytest
 
 from atlas.store import db
+from tests.api.loop_passes import engine_acted
 from tests.api.rpc import Rpc
 from tests.api.test_ws_browser_hand_back import (
     handing_back,
     rosas_and_danas_cards,
     sent_it_myself,
     sent_myself,
-    settled,
     woken_by_the_hand_back,
 )
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
@@ -31,7 +26,6 @@ type Json = dict[str, Any]
 
 
 def in_the_chat(rpc: Rpc, card: Json) -> Json:
-    """`card` as the chat shows it when it is opened again (`session.history`)."""
     history = rpc.call("session.history", {"session_id": card["session_id"]})
     found: list[Json] = []
 
@@ -52,7 +46,6 @@ def in_the_chat(rpc: Rpc, card: Json) -> Json:
 
 
 def last_heard(rpc: Rpc, card: Json) -> Json | None:
-    """The newest approval.update every client heard for `card`, of those not yet read."""
     heard = [
         event["payload"]["card"]
         for event in rpc.received()
@@ -100,7 +93,7 @@ def test_once_the_user_hands_back_their_card_says_how_it_ended(
     rpc.received()
 
     rpc.call("screen.hand_back", {**handing_back(card, card["id"]), "ending": ending})
-    settled(fake_openai)
+    engine_acted(fake_openai)
 
     heard = last_heard(rpc, card)
     assert heard is not None, "nobody heard the card change at the Hand back"
@@ -113,11 +106,10 @@ def test_once_the_user_hands_back_their_card_says_how_it_ended(
 def test_a_hand_back_marks_no_run_as_a_failed_tool_step(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Atlas never carried the card out, so the run that proposed it keeps no failed step for it."""
     card = sent_it_myself(fake_openai, rpc, fake_cloud_computer)
 
     rpc.call("screen.hand_back", handing_back(card, card["id"]))
-    settled(fake_openai)
+    engine_acted(fake_openai)
 
     assert says(in_the_chat(rpc, card)) == ("handed_back", "Handed back")
     with closing(db.connect()) as database:
@@ -130,13 +122,11 @@ def test_a_hand_back_marks_no_run_as_a_failed_tool_step(
 def test_a_hand_back_that_finds_its_hand_over_ended_keeps_the_first_ones_ending(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    """Two Hand backs at once (the button, and the Screen closing as it hides): the first ends the
-    hand-over and keeps its ending; the second finds none, so it changes nothing on the card."""
     card = sent_it_myself(fake_openai, rpc, fake_cloud_computer)
 
     rpc.call("screen.hand_back", handing_back(card, card["id"]))
     rpc.call("screen.hand_back", {**handing_back(card, card["id"]), "ending": "closed"})
-    settled(fake_openai)
+    engine_acted(fake_openai)
 
     endings = rpc.call("screen.endings", {"session_id": card["session_id"]})["endings"]
     assert [(e["ask"], e["ending"]) for e in endings] == [(card["id"], "done")], (
@@ -162,7 +152,7 @@ def test_each_card_sent_yourself_in_one_hand_over_says_so(
     ] * 2
 
     rpc.call("screen.hand_back", handing_back(danas, danas["id"]))
-    settled(fake_openai)
+    engine_acted(fake_openai)
 
     assert [says(in_the_chat(rpc, each)) for each in (rosas, danas)] == [
         ("handed_back", "Handed back")

@@ -1,7 +1,4 @@
-// T7 (A-HELD-5 ruling 6): coming back to a page whose row that was left has not drawn yet, with
-// nothing touched. Rule C.6 says focus goes back to the row that was left. Another row now sitting
-// at its old place must not take it meanwhile and end the watch, or the row left never gets focus
-// back once it draws.
+// Coming back to a page whose row that was left has not drawn yet, with nothing touched.
 import { useStore } from "@nanostores/react";
 import { act, render, screen } from "@testing-library/react";
 import { atom, type WritableAtom } from "nanostores";
@@ -10,7 +7,6 @@ import { afterEach, expect, it } from "vitest";
 import { useKeepPlace } from "../../src/renderer/app/shell/keep-place";
 import { back, navigate, navInit, type NavState } from "../../src/renderer/app/shell/nav-stack";
 
-/** Home: the row left (keyed, drawn once its read lands) above a row that is always drawn. */
 function Window({ $nav, $drawn }: { $nav: WritableAtom<NavState>; $drawn: WritableAtom<boolean> }) {
   const main = useRef<HTMLElement>(null);
   useKeepPlace(main, $nav);
@@ -58,9 +54,6 @@ it("coming back with nothing touched, the row that was left takes focus once it 
   act(() => key("Calendar").focus());
   act(() => $nav.set(navigate($nav.get(), "calendar")));
   await frame();
-  // Home comes back before its first row's read lands: Call Acme now sits where it was.
-  // Led by the keyboard, so the row itself takes focus back (10.8: in a window the pointer led, a
-  // come-back with no key gives the row as its list's stop instead).
   document.documentElement.dataset.keyboard = "";
   act(() => $drawn.set(false));
   act(() => $nav.set(back($nav.get(), "home")));

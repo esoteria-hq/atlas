@@ -1,8 +1,5 @@
-"""The hourly Round starts the same Wake-up Jev's yes starts when it finds an Open item needing work
-now: named for the item, saying why and what the Round read, on the chat's instructions, its card
-straight to Needs you; it is refused, saying why, whatever would make that Wake-up wrong
-(.scratch/round-starts-wake-ups/spec.md); and one for an item or record other work is running on
-starts after that work (docs/adr/2026-11-15-one-run-per-open-item.md)."""
+"""The hourly Round starts the same Wake-up Jev's yes starts when it finds an Open item needing
+work now (docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 import json
 import time
@@ -17,6 +14,7 @@ from atlas import config, paths
 from atlas.store import open_items, runs
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
+from tests.api.loop_passes import engine_passes, move_clock
 from tests.api.open_item_cards import an_open_item
 from tests.api.open_item_steps import perform
 from tests.api.proactive_cases_rounds import rounds_ended
@@ -29,8 +27,6 @@ from tests.waits import HANG_GUARD, quiet_for
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -38,7 +34,6 @@ def a_standing_check() -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(at(3))
 
 
@@ -60,8 +55,6 @@ def is_wake_up(body: dict[str, Any]) -> bool:
 
 
 def for_item(item: str) -> Callable[[dict[str, Any]], bool]:
-    """A Wake-up's request about the Open item `item`, never its Next check's."""
-
     def about(body: dict[str, Any]) -> bool:
         opening = first_message(body)
         return is_wake_up(body) and item in opening and "This run follows up" not in opening
@@ -77,7 +70,6 @@ def wait_until(holds: Callable[[], bool]) -> None:
 
 
 def outputs(fake: FakeOpenAI) -> list[Any]:
-    """What each of the last round request's tool calls answered, in order."""
     last = [body for body in fake.requests if is_round(body)][-1]
     return [
         json.loads(part["output"])
@@ -134,7 +126,6 @@ def test_a_round_starts_a_wake_up_for_an_open_item_whose_card_reaches_needs_you(
 
 
 def no_longer_tracked(item: str, monitoring: str) -> None:
-    """The user paused or stopped tracking the item."""
     with closing(connect()) as database:
         found = open_items.get(database, item)
         assert found is not None
@@ -273,9 +264,11 @@ def test_a_wake_up_the_round_starts_waits_while_another_works_its_thread(
     try:
         wait_until(lambda: len([body for body in fake_openai.requests if is_round(body)]) >= 3)
         started, held = outputs(fake_openai)[:2]
-        # Started a moment after Acme's, which may not have been picked up yet to say so.
         assert started["started"] is True and held["started"] is True
-        assert quiet_for(0.75, lambda: any(for_item(pilot)(body) for body in fake_openai.requests))
+        engine_passes(fake_openai)
+        waiting = rpc.call("task.list", {"task_id": held["task_id"]})["tasks"][0]
+        assert waiting["status"] == "ready", waiting
+        assert not any(for_item(pilot)(body) for body in fake_openai.requests)
     finally:
         working.release()
 
@@ -326,7 +319,7 @@ def test_a_rounds_start_for_an_item_whose_check_is_running_waits_for_it(
         "done_when": "Acme's PO has arrived.",
         "next": "Chase the PO.",
         "waiting_on": "them",
-        "check_at": at(9, 30).timestamp(),
+        "check_at": at(9, 59).timestamp(),
         "evidence": "The user asked to track Acme's PO.",
     }
     acme = str(perform(fake_openai, rpc, session, added)["item"]["id"])
@@ -338,13 +331,11 @@ def test_a_rounds_start_for_an_item_whose_check_is_running_waits_for_it(
     fake_openai.reply("The PO was chased minutes ago.", when=for_item(acme))
 
     clock.now = at(9)
-    # The 9:00 round ends before the clock moves: a move past a running round's lease (60 s)
-    # gives it back to run again, and its run again would take the 10:00 round's replies.
     wait_until(lambda: any(is_round(body) for body in fake_openai.requests) and rounds_ended())
-    clock.now = at(9, 30)
+    move_clock(clock, at(9, 59))
     checking.wait_reached()
     try:
-        clock.now = at(10)
+        move_clock(clock, at(10))
         wait_until(lambda: len([body for body in fake_openai.requests if is_round(body)]) >= 3)
         [held] = outputs(fake_openai)[:1]
         assert held["started"] is True and "starts once it ends" in held["waits"]
@@ -357,8 +348,6 @@ def test_a_rounds_start_for_an_item_whose_check_is_running_waits_for_it(
 def test_a_round_whose_run_lost_its_lease_runs_again_and_ends_once(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    """The engine stalled past the round's 60-second lease: its task is given back and taken up
-    again, so the same round leaves its note, never stopped as if the user had stopped it."""
     config.save_rep_timezone("UTC")
     stall = Hold()
     fake_openai.reply(stall, ToolCall("SearchPastChats", {"query": "charges"}), when=is_round)

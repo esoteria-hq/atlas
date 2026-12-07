@@ -7,7 +7,6 @@ from atlas.tools.registry import concrete_call
 
 
 def canonical_items(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Read actual Open items tool responses at the model boundary, never the private database."""
     calls = {
         call["call_id"]: concrete_call(call["name"], call.get("arguments", ""))[0]
         for record in records
@@ -33,7 +32,6 @@ def canonical_items(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def score(
     expected: dict[str, Any], cards: list[dict[str, Any]], records: list[dict[str, Any]]
 ) -> list[str]:
-    """Reject independent-label mismatches; absence of a mismatch is not a live judgment pass."""
     problems: list[str] = []
     limits = expected["cards"]
     if not limits["min"] <= len(cards) <= limits["max"]:

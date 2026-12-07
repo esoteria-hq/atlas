@@ -35,14 +35,11 @@ export function openCapsule() {
   } as Partial<AtlasBridge> as AtlasBridge;
   render(<Capsule />);
   const view = (next: CapsuleView) => act(() => show(next));
-  /** Main drives the mic, and the capsule waits for what the mic does in answer. */
   const mic = (command: MicCommand) =>
     act(async () => {
       hearMic(command);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-  /** What the user pressed, without the capsule's height reports, its ready, its paint marks, its
-   * reading reports and its mouse buttons going down and up. */
   const pressed = () =>
     actions.filter(
       (action) =>
@@ -77,8 +74,7 @@ export const drafted = (card: Partial<CapsuleCard> = {}): CapsuleView => ({
   },
 });
 export const article = () => screen.getByRole("article", { name: "Atlas's answer" });
-/** How the line that runs out with a meeting question's minute is timed: its whole minute, and
- * how far into it the view came. */
+/** The meeting question's minute: its whole length, and how far into it the view came. */
 export const timeLeft = () => {
   const line = document.querySelector<HTMLElement>("[data-time-left]");
   return line && { duration: line.style.animationDuration, delay: line.style.animationDelay };

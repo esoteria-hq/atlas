@@ -1,6 +1,5 @@
-// What a coding job's box profile lets be read, decided from its text as sandbox-exec decides it,
-// so it runs anywhere; what macOS itself does with the profile is coding-jobs-box.test.ts's, on a
-// Mac (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+// What a coding job's box profile lets be read, decided from its text as sandbox-exec decides it
+// (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import { describe, expect, it } from "vitest";
 import type { MacCodingAgent } from "../../src/contract/generated";
 import { jobBoxProfile, macJobBox } from "../../src/main/coding-jobs/box";
@@ -187,8 +186,10 @@ describe("a coding job's box profile", () => {
   });
 });
 
-/** Whether a profile lets a path be read, as sandbox-exec decides: the last `file-read*` rule
- * whose regex or subpath matches wins, and `(allow default)` when none does. */
+/**
+ * As sandbox-exec decides: the last `file-read*` rule whose regex or subpath matches wins, else
+ * `(allow default)`.
+ */
 function readsFile(profile: string): (path: string) => boolean {
   const filter = /\((regex #"((?:[^"\\]|\\.)*)"|subpath "((?:[^"\\]|\\.)*)")\)/g;
   const rules = profile.split("\n").flatMap((line) => {

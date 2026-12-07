@@ -12,11 +12,12 @@ from typing import Any, cast
 
 import mac_app_driving
 import windows_app_driving
+import windows_app_launch
 from run import ALL, CASES
 
 UNKNOWN_COMMAND = {"ok": False, "error": "unknown_command"}
 # What run.py's main() drives on each platform beside CASES; each module asks its commands itself.
-DRIVERS = {"macos": (mac_app_driving,), "windows": (windows_app_driving,)}
+DRIVERS = {"macos": (mac_app_driving,), "windows": (windows_app_driving, windows_app_launch)}
 
 
 def asks() -> dict[str, list[str]]:
@@ -28,7 +29,7 @@ def asks() -> dict[str, list[str]]:
             line = None
         command = cast(dict[str, Any], line).get("cmd") if isinstance(line, dict) else None
         if not isinstance(command, str):
-            continue  # a malformed line names no command
+            continue
         try:
             covers = not check(UNKNOWN_COMMAND)
         except (KeyError, TypeError):

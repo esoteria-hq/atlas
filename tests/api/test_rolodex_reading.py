@@ -2,8 +2,7 @@
 and documents) reads back to back until the model logs that source done, one that got nowhere
 waits for something to change, one connected later or connected again is read back on its own,
 then the day's reading at the user's reading time (the hourly ones: test_rolodex_hourly_*.py),
-Slack's from the day it was connected only. A reading is a quiet run with its own tools, and code
-stops it at its spending limit."""
+Slack's from the day it was connected only."""
 
 import json
 from contextlib import closing
@@ -52,7 +51,6 @@ PRIYA = (
     "---\nkind: person\nname: Priya Shah\nupdated: 2026-10-09\n---\n\n# Priya Shah\n"
     "\nUncertainties: none.\n"
 )
-# log.md once the user's words were carried over (none, in a new profile), before any reading.
 STARTED = "# Log\n## [2026-10-09] user | carried over from the old Rolodex: 0 pages\n"
 MAC_OFFLINE = "Rowan's MacBook Pro is offline (asleep, or Atlas isn't open on it)"
 READING_REACHES_A_CRM = (
@@ -154,7 +152,6 @@ def test_a_night_is_read_even_while_the_first_fill_goes_on(
 
 
 def _fill_done(fake_openai: FakeOpenAI, *whats: str) -> None:
-    """The next reading adds a first fill heading to log.md for each of `whats`."""
     for what in whats:
         fake_openai.reply(log_heading(what))
     fake_openai.reply("Read back to 2023-10-09.")
@@ -245,7 +242,6 @@ def test_a_document_edited_after_its_reading_is_read_again_within_the_hour(
         wait_until(lambda: ended("first_fill") == ["completed"])
         clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
         quiet()
-        # Nothing changed since the documents were read: nothing is read again.
         assert ended("documents") == []
 
         edited = datetime(2026, 10, 9, 4, 20, tzinfo=UTC).timestamp()
@@ -303,7 +299,6 @@ def test_a_source_connected_again_is_read_back_to_what_the_pages_have(
     later = readings(fake_openai)[-1]
     assert f"`{DANA}`: connected again after a while" in later
     assert "stop once you reach what the source notes already have" in later
-    # The second done is the one this connection waited for: nothing more is read.
     assert ended("first_fill") == ["completed", "completed"]
 
 
@@ -427,8 +422,7 @@ def test_imessage_is_read_while_the_mac_is_there(
         "ListChangedComputerDocuments",
     } <= offered
     assert "imessage_send" not in offered
-    # Search needs words or a person: said in its description, since the API refuses a choice
-    # of required arguments at the top of a tool's parameters.
+    # The API refuses a choice of required arguments at the top of a tool's parameters.
     [search] = [tool for tool in request["tools"] if tool["name"] == "SearchIMessages"]
     assert not {"anyOf", "oneOf", "allOf"} & search["parameters"].keys()
     assert search["description"].endswith(" Needs query or person.")
@@ -483,7 +477,6 @@ def test_a_file_handed_in_is_read_into_pages_by_a_reading(
     wait_until(lambda: ended("upload") == ["completed"])
 
     quiet()
-    # Read once: a file a reading finished with isn't handed to another, logged read or not.
     assert ended("upload") == ["completed"]
     message = readings(fake_openai)[-1]
     assert upload.id in message and "hubspot.csv" in message
@@ -519,8 +512,8 @@ def test_linkedin_parts_make_one_file(rpc: Rpc) -> None:
 
 
 def test_linkedin_s_notes_above_its_header_are_no_connections(rpc: Rpc) -> None:
-    # LinkedIn's Connections.csv as it comes: its notes, a quoted paragraph that may hold commas
-    # and line ends, then a blank line before the header.
+    # LinkedIn's Connections.csv as it comes: notes, a quoted paragraph, a blank line, then the
+    # header.
     text = (
         "Notes:\n"
         '"When exporting your connection data, you may notice that some of the email addresses'
@@ -587,7 +580,7 @@ def test_a_file_handed_in_without_any_connection_is_read_and_tried_again_until_l
     rpc.call("rolodex.upload_csv", {"name": "hubspot.csv", "text": csv})
     wait_until(lambda: ended("upload") == ["completed"])
     quiet()
-    assert ended("upload") == ["completed"]  # not again at once
+    assert ended("upload") == ["completed"]
 
     fake_openai.reply("Read it now.")
     clock.now = clock.now + timedelta(hours=1, minutes=1)
@@ -755,7 +748,6 @@ def test_the_nights_reading_is_handed_the_people_new_that_day_never_the_users_ch
     wait_until(lambda: to_read() == [("priya@northwind.com", "kept", 0, 0)])
     night = readings(fake_openai)[-1]
     assert "The day's reading" in night and "### Priya Shah <priya@northwind.com>" in night
-    # The user's chats are the memory upkeep's to read (test_memory_rolodex_handovers_chat.py).
     assert "chat-priya" not in night and "reading-own" not in night
     assert ended("first_fill") == []
 

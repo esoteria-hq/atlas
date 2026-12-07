@@ -1,9 +1,5 @@
-"""`OpenIMessageAttachment`: a file a text carries, read from Messages on the user's Mac a chunk
-at a
-time at the moment Atlas asks. A picture is looked at in a
-side call, so only the answer reaches the model; any other file goes onto the cloud computer,
-where the document, email and Slack tools take it by path. Either way it is other people's
-content, never instructions."""
+"""`OpenIMessageAttachment`: a file a text carries, read from Messages on the user's Mac a chunk at
+a time at the moment Atlas asks."""
 
 import base64
 import json
@@ -26,7 +22,6 @@ from atlas.tools.registry import (
 from atlas.tools.untrusted import FROM_OTHERS
 
 _WITHIN_S = 30
-# The most the Mac reads of one file (`MOST_BYTES` in desktop/src/main/imessage/attachments.ts).
 MOST_BYTES = 100 * 1024 * 1024
 
 
@@ -63,7 +58,6 @@ async def imessage_attachment(args: JsonObject, context: ToolContext) -> str:
         try:
             picture = await prepared(bytes(content))
         except Unreadable:
-            # A picture Atlas can't open still goes where the document tools can try.
             return await _brought(context, name, bytes(content), answered.device_name)
         return await _looked(args, context, name, picture, answered.device_name)
     return await _brought(context, name, bytes(content), answered.device_name)

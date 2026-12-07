@@ -19,10 +19,7 @@ import type { Environment } from "../login-environment";
 import type { EsoteriaApps } from "./esoteria-apps";
 import { killTreeNow } from "../mac-commands/shell";
 
-/** The installer's exit code for an Atlas installed and running whose own Chrome didn't start
- * (scripts/install.sh, its head): setting up is done, with the installer's words for why (its
- * `failed` line) for the screen to show beside Next; holding the user here over the browser alone
- * would keep them from the rest of Atlas. */
+/** The installer's exit code for an Atlas installed and running whose own Chrome didn't start. */
 const CHROME_DIDNT_START = 10;
 /** The installer's exit code for a computer Atlas can't run on; a PC's `failed` line says why. */
 const CANT_RUN_HERE = 4;
@@ -82,9 +79,7 @@ export interface InstallerPorts {
   /** The IDs of Esoteria's desktop apps the build carries, added to its environment alone (not the
    * plans' programs'), for it to keep in the profile's key file. */
   readonly apps?: EsoteriaApps;
-  /** Source override for development runs. */
   readonly from?: string;
-  /** A packaged app installs the engine from its matching release tag. */
   readonly releaseVersion?: string;
   /** The desktop's log: what the installer said, which the user never reads. */
   log(line: string): void;
@@ -95,11 +90,9 @@ export interface InstallerPorts {
 
 export interface Installer {
   state(): SetUp;
-  /** Each change of `state()`; returns the unsubscribe. */
   onChange(listener: (state: SetUp) => void): () => void;
   /** Starts the installer, or joins the run going; resolves with how it ended. */
   run(): Promise<SetUp>;
-  /** Whether it is running. */
   busy(): boolean;
   /** Stops a run before returning: Atlas quitting. */
   stopAll(): void;
@@ -133,8 +126,8 @@ export function installer(ports: InstallerPorts): Installer {
       from: ports.from,
       ref: ports.releaseVersion && `refs/tags/desktop-v${ports.releaseVersion}`,
     });
-    // ATLAS_INSTALL_PARTS would have install.ps1 run steps from elsewhere than the ones the app
-    // carries beside it; Windows reads a name in any case.
+    // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
+    // carries beside it (install-unix/, install-windows/); Windows reads a name in any case.
     const env: Environment = Object.fromEntries(
       Object.entries({ ...(await ports.environment()), ...ports.apps }).filter(
         ([name]) => name.toUpperCase() !== "ATLAS_INSTALL_PARTS",

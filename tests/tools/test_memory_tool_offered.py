@@ -1,7 +1,5 @@
-"""UpdateMemory offers forget only to work the user's own words started: work someone else's
-message started is always refused a forget (docs/adr/2026-10-30-who-may-change-memory.md), so
-it is never offered there. A Subagent is offered what its root work is: a chat's Subagent may
-forget, a Wake-up's may not."""
+"""UpdateMemory offers forget only to work the user's own words started
+(docs/adr/2026-10-30-who-may-change-memory.md)."""
 
 import sqlite3
 from contextlib import closing
@@ -28,7 +26,6 @@ def _update_memory(database: sqlite3.Connection, session_id: str) -> dict[str, A
 async def _pinned(
     fake_openai: FakeOpenAI, trigger: Trigger, toolset: str, *, subagent: bool
 ) -> dict[str, Any]:
-    """UpdateMemory as a run of this kind is pinned it, or as its Subagent is."""
     with closing(connect()) as database:
         agent = Agent(
             database, fake_openai.client(), language_model=language_model(), profile="dana"

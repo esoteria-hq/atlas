@@ -21,9 +21,6 @@ class ComputerUsage(Protocol):
     def out_of_hours(self) -> bool: ...
 
 
-# The window of computer time each family holds while it uses the computer, renewed by each use
-# near its end. It only accounts: what work actually uses is counted (`allocate`), and a window
-# that closes pauses nothing (`retire_closed`).
 RESERVE_SECONDS = 1200
 
 
@@ -55,9 +52,6 @@ def admit(database: sqlite3.Connection, usage: ComputerUsage) -> None:
         allowances.ExecutionAllowance(database, root.id if root else None)
     )
     try:
-        # The old window's hold is released, so the cap doesn't count it beside its replacement,
-        # and the new one held and admitted, all together: a refusal or a crash leaves the old
-        # window as it was, never a hold no window owns.
         with transaction(database):
             if existing:
                 _release(database, existing[0], now)
@@ -73,8 +67,6 @@ def admit(database: sqlite3.Connection, usage: ComputerUsage) -> None:
 
 
 def _release(database: sqlite3.Connection, reservation: str, now: float) -> None:
-    """Release a time window's hold: billed at nothing, its time billed from the broker's
-    intervals instead (`allocate`)."""
     ALLOWANCES.move(
         database,
         reservation,
@@ -85,8 +77,7 @@ def _release(database: sqlite3.Connection, reservation: str, now: float) -> None
 
 
 def settle_interrupted(database: sqlite3.Connection, *, now: float) -> None:
-    """At start: a hold of the cloud computer's that no time window owns (its task deleted, or a
-    process killed between holding it and admitting its window) is released, as an ended
+    """At start: a hold of the cloud computer's that no time window owns is released, as an ended
     window's is; one a window owns waits for its window to end (`allocate`)."""
     with transaction(database):
         left = database.execute(
@@ -109,9 +100,6 @@ def allocate(database: sqlite3.Connection, usage: ComputerUsage, now: float) -> 
             "SELECT seconds,observed_at FROM computer_cost_checkpoint WHERE machine_id=?",
             (usage.machine_id,),
         ).fetchone()
-        # Seconds that didn't move cost nothing and write nothing: the broker reports them every
-        # pass, asleep or not, and a write each pass would have the page watcher read every page
-        # again each second (`page_changes.STILL_EVERY`).
         if previous and usage.seconds <= previous[0]:
             return
         database.execute(
@@ -169,7 +157,6 @@ def breakdown(database: sqlite3.Connection, task_id: str | None) -> dict[str, fl
 
 
 def using(database: sqlite3.Connection) -> list[str]:
-    """The families holding a window of computer time: the work using the computer now."""
     return [
         row[0]
         for row in database.execute(
@@ -192,6 +179,6 @@ def retire_admission(database: sqlite3.Connection, task_id: str, *, now: float) 
 
 def retire_closed(database: sqlite3.Connection, now: float) -> None:
     """Forget the windows that closed with no use renewing them, after `allocate` counted their
-    last use: work that stopped using the computer holds none, and goes on as it was."""
+    last use."""
     with transaction(database):
         database.execute("DELETE FROM computer_admissions WHERE expires_at<=?", (now,))

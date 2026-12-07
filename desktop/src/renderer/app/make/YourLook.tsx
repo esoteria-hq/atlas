@@ -1,8 +1,4 @@
-// Your look (FIX-SPEC-R6 S15; REDESIGN-R6 5.6): one flat row at Make's foot. Until the engine
-// serves the brand kit as a read (`brand.get`, an engine ask: V35), the desktop cannot tell whether
-// one was learned, so the row claims nothing: `Teach Atlas your look`, whose Teach puts the start of
-// the ask in the box for the user to finish. With the read, the row shows the kit (palette as
-// squares, never dots: dots are the books' and the light's), and opens it in place.
+// Your look: one flat row at Make's foot that teaches Atlas the brand kit, or shows it.
 import { useState } from "react";
 import { useSources } from "../../api/sources";
 import { Section } from "../../components/page";
@@ -11,8 +7,6 @@ import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
 import { learnedFrom, MAKE_WORDS } from "./make-words";
 
-/** The brand kit as `brand.get` will serve it (engine ask 6). Built against this typed shape;
- * nothing in the product feeds it yet. */
 export interface BrandKit {
   palette: readonly string[];
   type: readonly string[];
@@ -28,11 +22,8 @@ export function YourLook({
   onTeach,
   disabled,
 }: {
-  /** The kit when the engine serves one; null with no read, or none learned. */
   kit: BrandKit | null;
-  /** Puts `Learn our brand from ` in the box, kind Anything, focus there; nothing is sent. */
   onTeach: () => void;
-  /** Atlas can't be reached: Teach waits. */
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -103,8 +94,6 @@ function Logo({ fileId, size, dark = false }: { fileId: string; size: number; da
   );
 }
 
-/** The kit opened in place: the palette with its values, the type, the logo on light and on dark,
- * and one key to teach it again. */
 function Kit({
   kit,
   onTeach,

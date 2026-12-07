@@ -1,6 +1,6 @@
 """One run's turns: call the model, run the tools it calls, and repeat until it answers or is
 stopped; a history grown too large is compressed before the call that would carry it, and the
-rep's corrections are taken in as they come."""
+user's corrections are taken in as they come."""
 
 import logging
 import sqlite3
@@ -98,11 +98,9 @@ from atlas.tools.registry import (
 
 logger = logging.getLogger(__name__)
 
-# The longest answer a run may write, before the transport's reasoning headroom: room for a
-# full account brief or a long table. Output is billed as produced, so the cap costs nothing.
+# Output is billed as produced, so the cap costs nothing.
 RUN_ANSWER_TOKENS = 16_000
 
-# What a Rerun answers a tool call with, by its tool's name and arguments, in place of running it.
 type ToolAnswers = Callable[[str, str], ToolOutcome]
 
 
@@ -110,7 +108,7 @@ type ToolAnswers = Callable[[str, str], ToolOutcome]
 class RunContext:
     """What one run's turns share: the session and the database it is stored in, the model they
     call and what every call sends besides the history (compression swaps the instructions), the
-    tools' context, and the control through which the rep stops the run or corrects it."""
+    tools' context, and the control through which the user stops the run or corrects it."""
 
     connection: sqlite3.Connection
     transport: OpenAITransport
@@ -119,61 +117,37 @@ class RunContext:
     tools: Sequence[JsonObject]
     effort: Effort
     clock: Callable[[], datetime]
-    # The rep's timezone, which dates each correction's sent copy; None while unknown.
     zone: ZoneInfo | None
     tool_context: ToolContext
     control: RunControl
     compressor: Compressor
-    # Pictures sent with a stored message on this run's calls, by the message's id; never stored.
     pictures: Mapping[int, Sequence[Picture]] = field(default_factory=dict[int, Sequence[Picture]])
 
-    # A surface may validate generated text before it is stored or delivered.
     answer_filter: Callable[[str], str] | None = None
-    # A Rerun's: each tool call is answered by this (its tool's name and arguments), never run.
     tool_answers: ToolAnswers | None = None
     skill_note: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
     reasoning_summary: ReasoningSummary = "none"
 
     checkpoint_revision: str | None = None
-    # The next call's note carries TODO_REMINDER (Hermes's stop gate).
     reminding: bool = False
-    # The next call asks, without tools, for the answer a card ended the run before.
     answering: bool = False
-    # The last call's reply reached its output limit: the next carries OUTPUT_LIMIT_NOTE.
     output_limited: bool = False
-    # A run told to delegate: its rounds of tool calls of its own, whether it started a Subagent,
-    # and the note its newest tool result gets (`delegating_prompt.DELEGATE_NOW`, `HANDED_OFF`).
     own_rounds: int = 0
     handed_off: bool = False
     delegate_note: str = ""
-    # The silence reminder its newest tool result gets (`silence_reminders`).
     reminder: str = ""
-    # The guide reminders its newest tool result gets (`guide_reminders`).
     guide_reminders: list[str] = field(default_factory=list[str])
-    # The undelivered-reply reminder the next call's note carries (`undelivered_reply`).
     owes_send: str = ""
-    # Hermes's loop guardrails for the run's Task, and the run's web searches.
     guard: LoopGuard = field(init=False)
-    # What the quantum's closing (grace) call is: a private checkpoint, a Check-in, a limit.
     closing: Closing = "checkpoint"
-    # Characters of tool results sent for the latest model response's calls, within TURN_CHARS.
     turn_chars: int = 0
-    # The Task note was written into the conversation since the run started or last took in the
-    # user's words, and the requests it has carried this run.
     noted: bool = False
     asked: set[str] = field(default_factory=set[str])
-    # The message the run's newest Task note follows.
     note_on: int | None = None
-    # The run talks to the user only through SendToUser, so what it writes is stored private
-    # (`speaking`); the message its latest model call was stored as.
     speaks: bool = False
     last_reply_id: int | None = None
-    # The session's newest message when the run began: what a run a helper's report woke wrote
-    # comes after it (`undelivered_reply.due`).
     began_after: int | None = None
-    # What a Compose press's latest answer with words said it is (`declared_kind`): text to type,
-    # words to read, or None when it said neither.
     to_type: bool | None = None
 
     def __post_init__(self) -> None:
@@ -184,10 +158,7 @@ class RunContext:
 
 
 async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
-    """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield. A run
-    offered SendToUser talks only through it (`speaking.spoken`). On the user's Claude
-    or ChatGPT subscription the run's turn runs on Claude or Codex (`claude_subscription.turns`,
-    `codex_subscription.turns`, `on_subscription`)."""
+    """Run one quantum, ending with an answer, blocker, Stop or private checkpoint yield."""
     offered = capability_names(run.tools, run.tool_context.tool_catalog)
     run.speaks = SEND_TO_USER in offered
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
@@ -214,8 +185,6 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
             async for event in events:
                 yield event
     finally:
-        # A word handed to the run after its last look is refused, never left waiting on a run
-        # that is over: a parent's MessageSubagent waits for it to be read.
         run.control.end()
 
 
@@ -231,7 +200,7 @@ def on_subscription(run: RunContext) -> SubscriptionName | None:
 async def wrap_up(run: RunContext, total: Usage) -> AsyncGenerator[RunEvent]:
     """The quantum's closing call once its steps are spent, as the loop makes it: a private
     checkpoint the task carries on from, a Check-in with the user, or a Subagent's report at its
-    limit (`closing_kind`). A run's turn on Claude ends here at its step cap."""
+    limit (`closing_kind`)."""
     run.closing = closing_kind(run.connection, run.tool_context.task)
     reply = None
     async for event in _reply_events(run, True, total):
@@ -250,8 +219,7 @@ async def compress_due(
     run: RunContext, *, grace: bool = False
 ) -> AsyncIterator[Compacting | Compacted]:
     """Compress the history first when the run's next call would reach the threshold; a failed
-    compression is logged and the call goes as it is. A run's turn on Claude does it before each
-    Claude session."""
+    compression is logged and the call goes as it is."""
     plan = run.compressor.plan(run.session_id, request=_request(run, grace))
     if plan is None:
         return
@@ -267,15 +235,11 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
     budget = Budget(
         max_iterations=execution_policy().iterations, spent=task.iterations if task else 0
     )
-    if run.tool_answers is None:  # a Rerun's tools answer from the record and wake nothing
+    if run.tool_answers is None:
         early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
     reminded = False
-    # The answer a to-do reminder followed: its files are published too, and it stands when the
-    # last call wrote nothing (Hermes keeps it as the fallback).
     held = ""
-    # The words a run ended on before the undelivered-reply reminder, which goes once, and
-    # the reminder.
     owed: tuple[str, undelivered_reply.Due] | None = None
     while True:
         lost = task is not None and task_endings.lost(
@@ -316,7 +280,6 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
         _save_reply(run, reply)
         run.reminding = run.output_limited = False
         run.delegate_note = run.reminder = run.owes_send = ""
-        # The answer a card was owed ends the run as the card did, with no to-do reminder after it.
         ends_run, run.answering = run.answering, False
         ended_by: set[str] = set()
         started = False
@@ -337,7 +300,6 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
             run.reminder = silence_reminders.after_step(
                 run.connection, run.session_id, delegates="Task" in offered
             )
-        # A restart yield ends the run where it is, too: the Connect card waits on the user.
         interrupted = (
             run.control.stop_requested
             or run.control.has_corrections
@@ -348,8 +310,6 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
             continue
         if (not reply.tool_calls or ends_run) and not run.control.has_corrections:
             if after_step.needs_reminder(run, ends_run, reminded, budget.grace):
-                # Hermes's stop gate: the answer stays as written; one more call settles the list.
-                # Never when the quantum's next call is its checkpoint, which would yield it.
                 reminded = run.reminding = True
                 held = reply.text
                 continue
@@ -368,10 +328,6 @@ def _answered(
     *,
     to_type: bool | None,
 ) -> MessageComplete:
-    """The run's ending on `reply` (which ended the run when it made calls): its words, else the
-    to-do reminder's `held` answer, else the words `owed` before the undelivered-reply reminder.
-    Words after that reminder are sent for it, unless the reminder keeps them private
-    (`undelivered_reply.Due`, `speaking`)."""
     text = reply.text if reply.text.strip() or not held else held
     told: Literal["sent", "private"] | None = None
     if owed is not None and owed[1].private:
@@ -390,10 +346,6 @@ def _answered(
 
 
 def _model_off(run: RunContext, task: tasks.Task, error: ModelNotSetUp, *, pressed: bool) -> bool:
-    """The run met a model nobody can call: the problem is kept, and its task waits for the model
-    unless a Compose press ran it. The user's own run raises it for their line at once; work
-    nobody asked for waits a minute, as one failed background call is no outage (`model_holds`).
-    Whether the task now waits."""
     raises = run.tool_context.run.users_words
     if pressed:
         model_holds.noted(
@@ -407,8 +359,6 @@ def _model_off(run: RunContext, task: tasks.Task, error: ModelNotSetUp, *, press
 
 
 def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:
-    """Whether the run's failed call is set to be tried later (`task_progress.defer`), as often
-    as its route allows a model too busy (`ModelError.most_tries`)."""
     most = error.most_tries(execution_policy().model_api_attempts, side=False)
     return task_progress.defer(
         run.connection, task, now=run.now(), asked=error.retry_after, most=most
@@ -421,12 +371,8 @@ async def _reply_events(
     task = run.tool_context.task
     call = SoFar(run.transport.model)
     deltas: list[str] = []
-    # The words this call streamed to the user, taken back when the call is given up.
     said = ""
-    # A Check-in, or the answer once searching is over, is said to the user as it comes; a
-    # checkpoint or a Subagent's report never is.
     shown = not grace or run.closing in {"check-in", "searched"}
-    # Words that wait for the whole call, to be checked or have a press's opening line taken off.
     held_back = run.answer_filter is not None or run.tool_context.run.in_compose
     try:
         async for part in _model_call(run, grace=grace):
@@ -446,13 +392,12 @@ async def _reply_events(
                     pass
     except ModelError as error:
         if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
-            # Asked again at once, never later: the same request would stop at the same place.
             run.output_limited = True
             if said:
                 yield MessageRetract(said)
             return
-        # A Compose press never waits: its pill shows no answer that comes later, so it says why
-        # at once (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
+        # A Compose press never waits
+        # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
         pressed = run.tool_context.run.in_compose
         if isinstance(error, UsedUpUntil):
             if not grace and (waiting := plan_limit.waits(run, total, error.resets_at)):
@@ -518,17 +463,12 @@ async def _reply_events(
 
 
 def _delivered(run: RunContext, text: str) -> str:
-    """A call's words as the user is shown them and the session keeps them: a Compose press's
-    without the opening line saying what kind of answer it is, then through the surface's
-    filter."""
     if run.tool_context.run.in_compose:
         text = declared_kind(text)[1]
     return run.answer_filter(text) if run.answer_filter else text
 
 
 def _checkpoint_events(run: RunContext, reply: ModelReply, total: Usage) -> list[RunEvent]:
-    """End the quantum with its closing call's reply: a private checkpoint the task yields with,
-    or the answer of a Check-in or a Subagent's limit, saved and shown as the run's own."""
     valid = checkpoints.fits(reply.text) and not reply.tool_calls
     answers = run.closing != "checkpoint"
     if not answers or not valid or run.control.stop_requested or run.control.has_corrections:
@@ -569,8 +509,6 @@ def _record_closing(run: RunContext, reply: ModelReply) -> None:
 
 
 def _closing_answer(run: RunContext, reply: ModelReply) -> bool:
-    """Save a Check-in's or a Subagent's closing reply as the run's answer; a Check-in is also
-    saved as the task's checkpoint, and the task then waits on the rep. False saves nothing."""
     task = run.tool_context.task
     with transaction(run.connection):
         if run.closing == "check-in" and not (
@@ -620,7 +558,6 @@ async def _tool_round(
                 yield event
             break
         if len(batch) > 1:
-            # Reads of the web only (`tool_batches.TOGETHER`): they run at the same time.
             for call in batch:
                 yield tool_start(call, at=run.now())
             async for event in together([run_tool(run, call, offered) for call in batch]):
@@ -659,14 +596,6 @@ async def _tool_round(
 async def _model_call(
     run: RunContext, *, grace: bool
 ) -> AsyncIterator[StreamPart | Compacting | Compacted | CorrectionTaken]:
-    """One model call on the active history, as `control.model_call` streams it.
-
-    The history is compressed first when the request would reach the threshold; a request
-    OpenAI refuses as too large is compressed and sent once more. A compression that fails
-    before the call is logged and the call goes as it is; after a refusal it ends the run. The
-    summary call is never cut short (Hermes keeps compression atomic): a stop meanwhile is seen
-    as the model call starts, and a correction waits for it. Raises ModelError and CallCancelled.
-    """
     async for event in compress_due(run, grace=grace):
         yield event
     try:
@@ -700,9 +629,6 @@ async def _compress(
 
 
 async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | CorrectionTaken]:
-    """Take in the corrections waiting, then stream the model call that reads them. The slim
-    prompt lists no skills, so a session built with it isn't sent the list as changed: about
-    20,000 tokens."""
     run.skill_note = (
         ""
         if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim"
@@ -734,18 +660,14 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
             cut_when_stuck=run.transport.reports_events,
         )
     )
-    # Closed however this ends, so the call's stream is never left for the garbage collector.
     async with aclosing(stream) as parts:
         async for part in parts:
             yield part
 
 
 def _request(run: RunContext, grace: bool) -> ModelRequest:
-    """The next call: the frozen system prompt and the active history, well formed, with what
-    was written into the conversation; each call is the one before plus what happened since
-    (docs/adr/2026-10-22-the-conversation-is-written-once.md). On the grace call the wrap-up
-    request, with tools it may not call; a private checkpoint's goes after the history."""
-
+    """Each call is the one before plus what happened since
+    (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
     return ModelRequest(
         run.instructions,
         model_history(run),
@@ -761,7 +683,6 @@ def _request(run: RunContext, grace: bool) -> ModelRequest:
 
 
 def _save_reply(run: RunContext, reply: ModelReply) -> None:
-    """Save a finished reply with its usage, which names the message it was stored as."""
     now = run.now()
     with transaction(run.connection):
         if run.tool_context.task and not tasks.same_execution(

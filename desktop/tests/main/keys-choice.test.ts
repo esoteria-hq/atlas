@@ -1,6 +1,4 @@
-// The rep's choice of keys on a Mac: chords read off a key press, named as macOS names them, and
-// refused where macOS, typing or the other key would take them (old Atlas renderer/lib/
-// shortcuts.ts, dictation-key.ts; old Atlas ADR-352, ADR-1349, ADR-1350).
+// The user's choice of keys on a Mac.
 import { describe, expect, it } from "vitest";
 import {
   type Chord,
@@ -130,8 +128,8 @@ describe("a chord refused", () => {
         refusal({ chord: chord("KeyE", { ctrl: true }), which: "dictate", other, platform }),
       ).toBe("Ctrl+E moves or edits text when you type.");
     }
-    // The key with the logo is Super on Linux, Win on Windows (where Win with a letter is the
-    // system's own).
+    // The logo key is Super on Linux and Win on Windows, where Win with a letter is the system's
+    // own.
     expect(
       refusal({
         chord: chord("KeyC", { meta: true }),

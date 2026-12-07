@@ -24,7 +24,6 @@ def connection_of(card: Card, connected: Sequence[Connection]) -> Connection | N
     elif kind.mac_app:
         providers = {kind.mac_app}
     elif (namespace := registry.namespace_of(str(card.payload.get("tool") or ""))) == "apps":
-        # An app's action names its app in its call: a custom connection's is "custom_mcp".
         arguments = card.payload.get("arguments")
         providers = _named(
             cast(JsonObject, arguments).get("app") if isinstance(arguments, dict) else None

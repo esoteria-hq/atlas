@@ -1,11 +1,5 @@
-"""The memory upkeep's records: its job (`memory.upkeep`, hourly, which the engine runs), how far it
-has read each session the user's own words started, and the messages past that
-(.scratch/atlas-memory/spec.md, Memory upkeep), and how far it has read the Glances (its own mark,
-a Glance's `seq`, which Forget everything keeps: a `seq` is never reused). Progress only moves
-forward, so a pass that dies before recording it is read again by the next, never skipped. While
-Forget everything runs no run starts (`store.forget_hold`), and the run going is cut off
-(`cut_off`), so it finds it is no longer running (`jobs.still_running`) and keeps nothing of what
-was just forgotten."""
+"""The memory upkeep's records: its job, how far it has read each session the user's own words
+started, and how far it has read the Glances."""
 
 import sqlite3
 from collections.abc import Collection, Generator, Mapping
@@ -17,22 +11,15 @@ from atlas.store import jobs
 from atlas.store.db import transaction
 from atlas.store.forgetting import Phase, Step
 from atlas.store.question_steps import SEND_TO_USER
+from atlas.store.sessions import shown
 
-# The upkeep's job: a built-in one, its id its kind.
 JOB = "memory.upkeep"
-# What a run Forget everything cut off says.
 FORGOTTEN_DURING = "Forget everything ran during it"
 
-# Where the user said it: their chat, Compose, or their discussion of one of Atlas's cards.
 type Where = Literal["chat", "compose", "card_discussion"]
 
-# A message is read when it is shown in its session: not edited away, compression's summaries
-# aside (`sessions.SHOWN`).
-_SHOWN = "((m.active = 1 OR m.compacted = 1) AND m.summary = 0)"
-# What Atlas said to the user, as the chat list tells it (`chat_list`): its words with no call to
-# make, never those a run that talks only through SendToUser kept to itself, or the result of a
-# SendToUser call that sent
-# (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+_SHOWN = shown("m")
+# What Atlas said to the user (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 _SAID_BY_ATLAS = (
     "((m.role = 'assistant' AND m.tool_calls IS NULL AND m.content <> ''"
     " AND (COALESCE(json_extract(m.chat_display_metadata, '$.private'), 0) = 0"
@@ -40,7 +27,6 @@ _SAID_BY_ATLAS = (
     f" OR (m.role = 'tool' AND m.tool_name = '{SEND_TO_USER}' AND json_valid(m.content)"
     "  AND json_extract(m.content, '$.sent') = 1))"
 )
-# The words a SendToUser call sent, read from the call its result `m` answers.
 _SENT_WORDS = (
     "(SELECT CASE WHEN json_valid(json_extract(c.value, '$.arguments'))"
     " THEN json_extract(json_extract(c.value, '$.arguments'), '$.content') END"
@@ -53,8 +39,7 @@ _SENT_WORDS = (
 
 @dataclass(frozen=True)
 class NewMessage:
-    """A message past the upkeep's progress: the user's own words, or the start of Atlas's reply
-    beside them (`by` "atlas"), with where and when it was said."""
+    """The user's own words, or the start of Atlas's reply beside them (`by` "atlas")."""
 
     id: int
     session_id: str
@@ -66,8 +51,8 @@ class NewMessage:
 
 @contextmanager
 def cut_off(database: sqlite3.Connection, *, now: float) -> Generator[None]:
-    """Forget everything's part for the upkeep: the run going cut off (`jobs.cut_off_run`), which
-    then keeps nothing, and the upkeep due again once it ends (`release`)."""
+    """The run going is cut off and keeps nothing; the upkeep is due again once Forget everything
+    ends."""
     jobs.cut_off_run(database, JOB, now=now, error=FORGOTTEN_DURING)
     try:
         yield
@@ -76,32 +61,24 @@ def cut_off(database: sqlite3.Connection, *, now: float) -> Generator[None]:
 
 
 def release(database: sqlite3.Connection, *, now: float) -> None:
-    """The upkeep due again, its progress as it is: Forget everything ended, or stopped short."""
     jobs.set_due_now(database, JOB, now=now)
 
 
 def checked_at(database: sqlite3.Connection) -> float | None:
-    """When the upkeep last looked for something new (its job's last run); None before it ever
-    did."""
+    """None before the upkeep ever looked."""
     return jobs.last_started(database, JOB)
 
 
 def next_at(database: sqlite3.Connection) -> float:
-    """When the upkeep looks next: its job's next run."""
     return jobs.find_job(database, JOB).next_run_at
 
 
 def new_messages(
     database: sqlite3.Connection, discussions: Collection[str], *, budget: int, reply_chars: int
 ) -> list[NewMessage]:
-    """The messages past each session's progress, oldest first, in every session the user's own
-    words started (a root task their chat or Compose began, or their discussion of a card, told by
-    its toolset among `discussions`): the user's own words, never Atlas's carried into a chat,
-    and what Atlas said to them (`_SAID_BY_ATLAS`), each reply's first `reply_chars` characters.
-    Stops once their words pass `budget` characters, after a whole message, so the rest waits for
-    the next pass."""
+    """Oldest first, each of Atlas's replies cut to `reply_chars`. Stops once the words pass
+    `budget` characters, after a whole message."""
     marks = ",".join("?" * len(discussions))
-    # Read a row at a time: a backlog past the budget is never loaded.
     rows = database.execute(
         "WITH own AS ("
         " SELECT s.id, s.source, EXISTS (SELECT 1 FROM tasks t WHERE t.session_id = s.id"
@@ -126,7 +103,7 @@ def new_messages(
         for id_, session_id, role, said, at, source, discussion in rows:
             by: Literal["user", "atlas"] = "user" if role == "user" else "atlas"
             if not isinstance(said, str) or not said:
-                continue  # a SendToUser that sent a file or a question alone
+                continue
             words = said if by == "user" else said[:reply_chars]
             if found and used + len(words) > budget:
                 break
@@ -139,15 +116,12 @@ def new_messages(
 
 
 def exists(database: sqlite3.Connection, message_id: int) -> bool:
-    """Whether the message is still kept: a chat the user deleted, or Forget everything, takes
-    its messages."""
     row = database.execute("SELECT 1 FROM messages WHERE id = ?", (message_id,)).fetchone()
     return row is not None
 
 
 def mark_read(database: sqlite3.Connection, read_to: Mapping[str, int], now: float) -> None:
-    """Each session read up to its message in `read_to`; progress never moves back. A session
-    deleted meanwhile is skipped."""
+    """Progress never moves back; a session deleted meanwhile is skipped."""
     with transaction(database):
         for session_id, message_id in read_to.items():
             database.execute(
@@ -160,13 +134,13 @@ def mark_read(database: sqlite3.Connection, read_to: Mapping[str, int], now: flo
 
 
 def glances_read_to(database: sqlite3.Connection) -> int:
-    """The `seq` of the last Glance the upkeep has learned from; 0 before it read any."""
+    """0 before the upkeep read any Glance."""
     row = database.execute("SELECT read_to FROM memory_upkeep_glances WHERE id = 1").fetchone()
     return 0 if row is None else int(row[0])
 
 
 def mark_glances_read(database: sqlite3.Connection, read_to: int, now: float) -> None:
-    """Glances read up to `read_to` (a `seq`); the mark never moves back."""
+    """The mark never moves back."""
     with transaction(database):
         database.execute(
             "INSERT INTO memory_upkeep_glances (id, read_to, read_at) VALUES (1, ?, ?)"
@@ -177,15 +151,11 @@ def mark_glances_read(database: sqlite3.Connection, read_to: int, now: float) ->
 
 
 def forget_all(database: sqlite3.Connection, *, now: float) -> None:
-    """Forget everything: the upkeep's progress goes, and it is due again to read from the
-    start."""
     with transaction(database):
         database.execute("DELETE FROM memory_upkeep_read")
     release(database, now=now)
 
 
-# Its progress last, while Forget everything holds new work (`forget_hold.holding`) and has the
-# run going cut off (`cut_off`).
 FORGETTING = (
     Step(
         "memory upkeep",

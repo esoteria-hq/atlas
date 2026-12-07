@@ -1,19 +1,17 @@
-"""A chat's approval card nobody answered in time (`chat_approvals.expire`): what it tells the
-model, and Always allow next time on an expired Auto Review card that came with a rule,
-which saves that rule to Allow automatically, runs nothing and wakes nobody
-(`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`, amended 2026-11-02). A card
-counts as expired as `store.card_expiries` kept it, never by its words."""
+"""A chat's approval card nobody answered in time, and Always allow next time on one.
+
+See docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md."""
 
 import sqlite3
 from typing import Literal, cast
 
 from atlas.api import auto_review_cards, draft_mode, held_actions
 from atlas.approvals import approvals
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import action_permissions, auto_review_rules, card_expiries, sessions
 from atlas.store.approvals import Card
 from atlas.store.mac_app_grants import MAC_APP_CARD
 from atlas.tool_names import current_arguments, current_name
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
 from atlas.tools.tool_effects import on_users_computer
 
 EXPIRED = "Error: {tool} did not run: its approval card expired before anyone answered it."

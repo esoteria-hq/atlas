@@ -1,5 +1,4 @@
-// The desktop's own log on this computer: every line kept, rotated by size, never more files than
-// it keeps.
+// The desktop's own log on this computer.
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,8 +40,6 @@ describe("the desktop's log file", () => {
   });
 });
 
-// The log belongs to whoever is signed in: signing out empties it, so the next user's debug report
-// never carries the last one's lines.
 describe("the log emptied at sign-out", () => {
   it("keeps none of what was written before, and goes on writing after", () => {
     const dir = folder();

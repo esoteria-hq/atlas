@@ -1,5 +1,4 @@
-// A row of a first launch's choice (Which AI, Connect your mail and calendar): the choice's mark,
-// its name over a line of what it is or where it stands, and its key on the right.
+// A row of a first launch's choice (Which AI, Connect your mail and calendar).
 import type { ReactNode } from "react";
 
 export function ChoiceRow({

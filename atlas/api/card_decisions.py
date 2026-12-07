@@ -1,9 +1,6 @@
 """Card decisions and their durable acknowledgement: one identity admits one exact request, and
 the same decision sent again under another identity (Compose's and the window's) is answered as
-the first (`_decided_alike`); a Try again never is, as each one is a new attempt. A decision on a
-version of the card the window no longer showed is refused, and every window then hears the card
-as it stands (`told_as_it_stands`). A card group's one press (`decide_all`) is each of its
-cards' own decision, one after another."""
+the first (`_decided_alike`); a Try again never is, as each one is a new attempt."""
 
 from __future__ import annotations
 
@@ -47,8 +44,6 @@ from atlas.store.db import transaction
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# Decisions that only move a card in the user's attention read none of its words, so a revision
-# the user never saw can't make them wrong (Needs you's Set aside list sends none).
 _READS_NO_CONTENT: frozenset[ApprovalDecision] = frozenset({"dismiss", "not_now", "back_now"})
 # A decision id sent again with another decision.
 ANOTHER_DECISION = "This identity already belongs to a different decision."
@@ -76,11 +71,6 @@ def told_as_it_stands(connection: RpcConnection, card_id: str) -> None:
 
 
 def _decided_alike(database: sqlite3.Connection, card_id: str, request: str) -> bool:
-    """Whether the card was already decided as `request` asks, under another identity: Compose
-    and the main window each give a decision their own, so the same yes from both is one yes,
-    the second answered with the card as the first left it. Who gave it (`by`) doesn't count.
-    A Try again never is: each one on a card that failed again is a new attempt, and one while
-    the card is still going is refused as the desk refuses it."""
     asked = _without_by(request)
     if asked["decision"] == "try_again":
         return False
@@ -110,8 +100,8 @@ async def status(
 
 async def decide(connection: RpcConnection, params: ApprovalDecideParams) -> ApprovalDecideResult:
     database, desk = connection.database, connection.accounts.desk
-    # The passkey is checked on its own: each try signs a new challenge, so it is no part of
-    # which decision this is, and a Try again on a card that spends is the same decision.
+    # The passkey is left out: each try signs a new challenge, so a Try again on a card that spends
+    # is the same decision.
     request = json.dumps(
         params.model_dump(mode="json", exclude={"decision_id", "passkey", "lit", "confirm_id"}),
         sort_keys=True,
@@ -135,8 +125,6 @@ async def decide(connection: RpcConnection, params: ApprovalDecideParams) -> App
         if result is not None:
             return ApprovalDecideResult(card=result)
         handover = params.decision_id is not None
-        # Opening the user's Screen, or saving to their mailbox, awaits the provider and must not
-        # hold a database transaction.
         if params.decision == "save_draft":
             return ApprovalDecideResult(card=await desk.save_to_drafts(params))
         card = await desk.rep_sends_it(
@@ -183,7 +171,6 @@ def _admit(
                 raise CardRefused("This card is no longer available.")
             _record(connection, params, request)
             return None
-        # Read before this decision's own receipt is written, which would match itself.
         alike = _decided_alike(database, params.approval_id, request)
         if current and current.status != "pending" and alike:
             _record(connection, params, request)
@@ -223,8 +210,6 @@ def _admit(
             )
             if isinstance(admission, spoken_approval.ConfirmRequired):
                 return admission
-        # Written before the decision schedules its send, so a receipt that fails rolls back a yes
-        # nothing has started, its confirm and count with it.
         _record(connection, params, request)
         try:
             return desk.decide(params)

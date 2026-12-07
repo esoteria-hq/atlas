@@ -32,9 +32,9 @@ images; an audio file after a memo in the same turn is refused,
 `docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md`), `end_turn`. A file made
 in other work is refused. With no cloud computer a `file://` path is refused saying there is none
 and to attach a file Atlas made by its id. A helper's working files (task toolset `child`) stay
-out of What Atlas did until handed over (issue 57). Each file a send carries is recorded as sent
+out of What Atlas did until handed over. Each file a send carries is recorded as sent
 (`published_files.mark_sent`), so What Atlas did lists it as finished and leaves out the working
-copies its task made on the way (issue 76). Words that point at a card (a card or button below
+copies its task made on the way. Words that point at a card (a card or button below
 or above, "connecting Gmail below", "here's a card you can edit", "I've put it up as a card", "your
 draft card", "when you approve") are refused, nothing sent, unless a call of the turn made a card
 or one of the chat's approval or Connect cards waits; words about cards in general ("a draft card
@@ -42,7 +42,7 @@ is…") or about a card that couldn't be made ("it can't sit as a card yet") pas
 are refused the other way while an approval or money card the turn raised still waits
 (`card_claims.holds_the_turn`, the turn lock `auto_review_gate.locked` reads too): the card is the
 whole ask and nothing is said about it while it waits
-(`CARD_SPEAKS_FOR_ITSELF`; ticket 33: "waits on your OK to run" went out under a held launch).
+(`CARD_SPEAKS_FOR_ITSELF`).
 `PublishResultCard` refuses the same words unless an approval or question of its work waits
 (`card_claims.py`, `docs/adr/2026-11-07-words-about-a-card-need-a-card.md`). A text
 message of 30 words or more that is 80% the same, word for word, as one sent since the user's

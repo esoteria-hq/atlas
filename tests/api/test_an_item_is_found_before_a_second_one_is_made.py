@@ -1,9 +1,4 @@
-"""An Open item is found before a second one is made
-(.scratch/acts-ahead/issues/02-an-item-is-found-before-a-second-one-is-made.md): work Atlas started
-itself that adds an item citing a source an open item already cites adds nothing and is shown that
-item, to write onto or, when it really is another thing, to add again naming it as separate. The
-user's own chat, a source no open item cites, a closed item and a source naming a whole account
-never stop an add, nor does an item the run wrote itself."""
+"""An Open item is found before a second one is made."""
 
 import json
 import time
@@ -25,7 +20,6 @@ from tests.api.tracked_items import TRACKED
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.waits import until
 
-# The issue every Linear change in these tests is about (`test_linear_events.body`).
 ISSUE = "22222222-2222-4222-8222-222222222222"
 OTHER_ISSUE = "33333333-3333-4333-8333-333333333333"
 
@@ -41,19 +35,15 @@ def wake_up_writes(
     delivery: str,
     *writes: tuple[str, Json | Callable[[Json], Json]],
 ) -> list[Json]:
-    """A Wake-up on the issue making these UpdateOpenItems calls, by call id, then ending quietly:
-    each call's result."""
     for call_id, arguments in writes:
         fake_openai.reply(ToolCall("UpdateOpenItems", file_call(arguments), call_id=call_id))
     fake_openai.reply("Nothing else needs doing.")
-    # Each later delivery is a later change of the issue.
     later = {"one": 0, "two": 60}[delivery]
     assert post(browser, body(when=time.time() + later), delivery=delivery).status_code == 200
     return [output_of(fake_openai, call_id) for call_id, _ in writes]
 
 
 def separately(fields: Json, *items: str) -> Callable[[Json], Json]:
-    """A write adding `fields` as a new item, naming `items` as other things."""
     made = file_call(fields)
     assert callable(made)
     return lambda request: {**made(request), "separate_from": list(items)}
@@ -183,22 +173,18 @@ def test_a_source_naming_a_whole_account_never_stops_a_new_item(
 
 
 def another_issue(when: float) -> bytes:
-    """A change to another Linear issue, one no item cites."""
     event = json.loads(body(when=when))
     event["data"]["id"] = OTHER_ISSUE
     return json.dumps(event).encode()
 
 
 def about(issue: str) -> Callable[[Json], bool]:
-    """The requests of the Wake-up on `issue`."""
     return lambda request: issue in json.dumps(request.get("input", []))
 
 
 def started_before_the_item(
     fake_openai: FakeOpenAI, browser: TestClient, *writes: tuple[str, Json | Callable[[Json], Json]]
 ) -> tuple[str, list[Json]]:
-    """A Wake-up on another issue starts, then a Wake-up on the issue adds an item while it works,
-    and then the first makes these writes: that item's id and each write's result."""
     hold = Hold()
     on_other = about(OTHER_ISSUE)
     first, *rest = writes
@@ -232,9 +218,6 @@ def started_before_the_item(
 def test_a_wake_up_is_shown_an_item_other_work_made_since_it_started_before_adding_its_own(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI
 ) -> None:
-    """Live run 2026-11-15-20-02-39-56862: Dana's email and DocuSign's "Completed" woke Atlas
-    seconds apart, on two threads. Neither run found an item when it started, and each added one
-    for the one deal. The run adding second is shown the item made meanwhile instead."""
     linear_account(rpc, browser)
 
     item, [second] = started_before_the_item(fake_openai, browser, ("second", SECOND))

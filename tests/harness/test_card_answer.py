@@ -14,7 +14,6 @@ def test_no_answer_call_after_words_for_another_tool_on_the_last_call_or_once_in
         {"AskToConnect"}, "It's in legal.", last_call=False, interrupted=False
     )
     assert not card_answer.owed({"AskUserQuestion"}, "", last_call=False, interrupted=False)
-    # The quantum's last call is its checkpoint; a Stop or a correction takes the turn.
     assert not card_answer.owed({"AskToConnect"}, "", last_call=True, interrupted=False)
     assert not card_answer.owed({"AskToConnect"}, "", last_call=False, interrupted=True)
 

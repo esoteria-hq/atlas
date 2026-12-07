@@ -1,11 +1,5 @@
-"""The engine with the user's GitHub connected and acme/private picked (acme/other is not), for the
-coding job tests: bind `github`, `fake_providers` and `picked` in a test module to use them, and
-`commit` for the coding agent's commits in a job's checkout.
-
-    github = picked_repository.github
-    fake_providers = picked_repository.fake_providers
-    picked = picked_repository.picked
-"""
+"""The engine with the user's GitHub connected and acme/private picked (acme/other is not), for
+the coding job tests."""
 
 import os
 import subprocess
@@ -20,7 +14,7 @@ from atlas.integrations.providers import Provider
 from tests.api.rpc import Rpc
 from tests.fakes.fake_github import FakeGitHub
 
-# The one Repository the user picked, by its full name.
+# Bind `github`, `fake_providers` and `picked` in a test module to use these fixtures.
 PICKED = "acme/private"
 
 

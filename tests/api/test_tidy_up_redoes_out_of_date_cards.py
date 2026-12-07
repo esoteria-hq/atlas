@@ -1,9 +1,5 @@
-"""The hourly tidy-up redoes a card that is out of date: it starts a Wake-up for the card's Open
-item saying what changed (`StartWakeUp`, the Round's own admission), and that Wake-up's card
-replaces the old one, which leaves Home marked "Updated: …". A card the user is working on is never
-replaced: the Wake-up adds a note to it instead, and a card holding a waiting draft is never redone
-(.scratch/card-lifecycle/issues/05-the-tidy-up-redoes-out-of-date-cards.md;
-docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md)."""
+"""The hourly tidy-up redoes a card that is out of date
+(docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.md)."""
 
 import json
 import time
@@ -37,7 +33,6 @@ def app_options() -> dict[str, Any]:
 
 
 def tidy_up(request: dict[str, Any]) -> bool:
-    """The tidy-up's own model call; a Wake-up it started names the tidy-up too."""
     return tidying(request) and not is_wake_up(request)
 
 
@@ -50,8 +45,6 @@ def until(check: Callable[[], Any]) -> Any:
 
 
 def answers(fake: FakeOpenAI, which: Callable[[dict[str, Any]], bool]) -> list[Any]:
-    """What each tool call of the latest request `which` picks answered, in order; none before
-    the first such request."""
     picked = [body for body in fake.requests if which(body)]
     sent: list[dict[str, Any]] = picked[-1]["input"] if picked else []
     return [
@@ -93,13 +86,11 @@ def test_the_tidy_up_redoes_an_out_of_date_card_whose_new_card_replaces_it_marke
 
 
 def _record(rpc: Rpc, identifier: str) -> Any:
-    """What Atlas did's record by its id, once it is there."""
     records = {each["id"]: each for each in rpc.call("trail.list", {})["records"]}
     return records.get(identifier)
 
 
 def discussed(card: str) -> None:
-    """The user opened a discussion of the card with Atlas."""
     with closing(connect()) as database:
         database.execute(
             "UPDATE execution_cards SET discussion_session_id='talking-it-over' WHERE task_id=?",
@@ -117,7 +108,6 @@ def test_a_card_the_user_is_discussing_is_not_replaced_and_gets_a_note_instead(
     fake_openai.reply(start(item, MOVED), when=tidy_up)
     fake_openai.reply("Started a redo.", when=tidy_up)
     fake_openai.reply(ToolCall("PublishResultCard", REDONE), when=is_wake_up)
-    # Joining another card ends the run: the note is its last step.
     fake_openai.reply(
         ToolCall("PublishResultCard", {"join_card": card, "open_item": item, "text": note}),
         when=is_wake_up,
@@ -197,7 +187,6 @@ def test_a_wake_up_the_round_started_never_replaces_the_items_card(
 
 
 def waits_on_a_draft(card: str) -> str:
-    """The card's work waits on a reply it drafted, offering a time an hour away: its draft."""
     with closing(connect()) as database:
         task = tasks.find(database, card)
         assert task is not None
@@ -257,7 +246,6 @@ def test_for_a_real_change_in_its_source_the_tidy_up_withdraws_a_draft_and_start
 
     until(lambda: titles(rpc) == [corrected["title"]])
     refused, withdrawn, started = answers(fake_openai, tidy_up)[:3]
-    # The refusal tells the tidy-up how a real change still reaches the user.
     assert "withdraw the card saying what changed, then start a Wake-up" in refused["error"]
     assert withdrawn["withdrawn"] is True
     assert started["started"] is True

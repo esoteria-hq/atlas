@@ -86,7 +86,6 @@ it("canceling an answer delivery before the app check finishes inserts nothing",
 });
 
 it("reads a read-only highlight after release without treating its context token as insertion permission", async () => {
-  // On Windows Tab still copies an answer with no field; a Mac never takes Tab then (P21).
   const compose = composeHarness({ platform: "win32" });
   compose.helper.capture = { app: "Google Chrome", selectionTarget: "read-only-context" };
   let readTarget = "";
@@ -104,7 +103,7 @@ it("reads a read-only highlight after release without treating its context token
   expect(compose.clipboard.text).toBe("Rewritten words.");
 });
 
-describe("what stays on this computer (REVIEW-1-3 CP2-1, CP2-2)", () => {
+describe("what stays on this computer", () => {
   it("never sends a capture's bundle id or never-look host", async () => {
     const { screenOf } = await import("../../src/main/compose/context");
     const sent = screenOf({ app: "Firefox", bundleId: "org.mozilla.firefox", host: "zz.example" });

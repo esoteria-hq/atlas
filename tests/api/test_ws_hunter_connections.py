@@ -1,7 +1,4 @@
-"""Connecting Hunter, the first app of the apps table to sign in through its MCP server: its tile
-on Find people, the profile registering itself with Hunter's sign-in server once, Hunter's page
-asked for with PKCE and the resource Hunter's metadata names, the sign-in's return reading who
-signed in through Hunter's MCP server, one connection per Hunter team and user, and removing it."""
+"""Connecting Hunter, the first app of the apps table to sign in through its MCP server."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -22,7 +19,6 @@ type Json = dict[str, Any]
 
 PRIYA = VendorUser("Priya@Acme.com", name="Priya Rao", team="1001")
 RETURN = "http://testserver/oauth/callback"
-# Unix seconds of the test clock (2026-10-09 15:00 UTC).
 NOW = 1_791_558_000.0
 
 

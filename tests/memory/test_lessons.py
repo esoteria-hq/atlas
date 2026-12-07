@@ -1,5 +1,5 @@
-"""LESSONS.md's one writer (.scratch/proactivity-lessons/spec.md, LESSONS.md): each edit and Undo,
-what it refuses, the cap, the change log and the lines the user removed."""
+"""LESSONS.md's one writer: each edit and Undo, what it refuses, the cap, the change log and the
+lines the user removed."""
 
 import json
 from datetime import UTC, date, datetime
@@ -134,8 +134,6 @@ def test_a_line_that_breaks_the_layout_or_holds_a_threat_or_credential_is_refuse
 def test_a_line_that_cant_read_as_you_on_the_page_is_refused_saying_how_to_word_it(
     words: str,
 ) -> None:
-    # Live, the page showed "Bring you drafted replies to podcast guest invitations rarely;
-    # they left or dismissed all five.": "you" and "they" for one person.
     three()
 
     with pytest.raises(LessonsRefused) as refused:

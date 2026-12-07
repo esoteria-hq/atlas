@@ -1,14 +1,14 @@
-// Billing's Your plan, as Claude's Billing shows it: "Atlas · $259 a month", when it renews (or
-// that it's cancelled and until when, with Keep my plan undoing that in Atlas), its state, the next
-// charge, since when it's been paid and who it's billed to; or free from Esoteria, until a date or
-// for good. Nothing shows where no gateway answers (development).
+// Billing's Your plan: the Plan, when it renews or ends, its next charge and who it's billed to.
 import type { PlanView } from "../../../contract/generated";
 import { dayOf, useAccountView, usePlan } from "../../api/plan";
+import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import { CARD, Group } from "./settings-parts";
 
 export function PlanSection({ onKeep }: { onKeep: () => void }) {
-  const plan = usePlan().data;
+  const read = usePlan();
+  const outOfDate = useOutOfDate([read]);
+  const plan = read.data;
   const email = useAccountView().data?.email ?? null;
   if (!plan) return null;
   const paid = plan.kind === "paid";
@@ -38,6 +38,7 @@ export function PlanSection({ onKeep }: { onKeep: () => void }) {
           </dl>
         )}
       </div>
+      {outOfDate && <OutOfDateNote />}
     </Group>
   );
 }

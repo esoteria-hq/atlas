@@ -1,7 +1,5 @@
 """What the user was shown and picked of Atlas's suggestions (`suggestion.shown`,
-`suggestion.picked`), and what page.suggest makes of it: a suggestion ignored in a place is never
-returned there and Atlas is told not to offer it, and what the user picked anywhere lately is in
-every page's ground."""
+`suggestion.picked`), and what page.suggest makes of it."""
 
 from contextlib import closing
 from datetime import UTC, datetime, timedelta

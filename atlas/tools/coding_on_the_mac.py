@@ -26,7 +26,15 @@ from dataclasses import dataclass
 from typing import cast
 
 from atlas import config, files_computer, model_relay_route
-from atlas.coding_agent_kinds import ATLAS, KINDS, MAC, TAKES_CODING_JOBS, CodingAgentName, NoModel
+from atlas.coding_agent_kinds import (
+    ATLAS,
+    KINDS,
+    LONGEST_JOB,
+    MAC,
+    TAKES_CODING_JOBS,
+    CodingAgentName,
+    NoModel,
+)
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
@@ -41,7 +49,6 @@ from atlas.tools import coding_attachments
 from atlas.tools.arguments import flag, text
 from atlas.tools.cloud_computer_asks import saved_secrets
 from atlas.tools.coding_job_views import (
-    LONGEST_JOB,
     READ_ALLOWANCE,
     SHOW_ITS_CARD,
     follow,
@@ -58,14 +65,9 @@ from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
 CODING_AGENT = "CodingAgent"
-# How long the Mac has to take a start, a follow-up or a stop: the clone and the coding agent run
-# after it answers.
 _ANSWER_S = 60
-# How long the Mac has to say how a job stands: its counts are git's read of the job's folder.
 _STATUS_S = 30
-# How long the Mac has to say which Project folders it has: a walk of the home folder.
 _PROJECTS_S = 30
-# How long the Mac has to remove a job's folder: its repository's dependencies and builds with it.
 _REMOVE_S = 120
 _OFFER = " Offer to run it on the cloud computer instead (launch again with where: cloud_computer)."
 # What a job of the user's own coding agent that a Mac couldn't start offers with no cloud computer.
@@ -76,14 +78,11 @@ _ONLY_A_MAC = (
     "Coding jobs run only on a Mac or a Linux computer, and the user's computer with Commands on"
     " is {computer}, so nothing started."
 )
-# The coding skills a coding job is given wherever it runs (cloud_computer/coding_agent/skills/,
-# which the desktop app carries too), named in its brief.
 _SKILLS = (
     " Your coding skills fit this work: systematic-debugging, test-driven-development,"
     " code-review, simplify-code, spike, fix-ci and fix-merge-conflicts."
 )
-# How a job on a Mac takes its screenshots: Chrome's own sandbox can't start inside the job's box
-# (desktop/src/main/coding-jobs/box.ts), and Docker and other daemons are refused there.
+# Chrome's own sandbox can't start inside the job's box.
 _BROWSER = (
     " Take screenshots with headless Chrome or Chromium started with --no-sandbox (Playwright"
     " does this itself); Chrome's own sandbox can't start inside this job's."
@@ -110,7 +109,6 @@ _BRIEF = (
     " settings in a file of this job's own and reads only that file (git remote -v names the"
     " remotes)." + _SKILLS + SHOW_IT_AND_SUM_UP + "{browser}" + ASK_THE_USER
 )
-# How the branch goes, whichever it is: over Atlas's own push of it, else only made or moved on.
 _HOW_IT_GOES = (
     " A branch Atlas pushed before goes as it stands, amended or rebased commits included, unless"
     " someone else pushed to it since; a branch Atlas never pushed goes when it adds to what the"
@@ -123,8 +121,6 @@ _PUSHED = (
     " you have no GitHub sign-in here." + _HOW_IT_GOES
 )
 _STAYS = " This repository is new and stays in its folder; there is nothing to push."
-# A Project folder's job: its branch ends in the user's project, whose git data the side copy
-# shares with the user's own checkout.
 _IN_THE_PROJECT = (
     " When you're done, the branch is in the user's project, and Atlas pushes the branch the side"
     " copy is on, this Work branch or another you made, with the user's own sign-in when the"
@@ -161,10 +157,8 @@ async def launch(
     model: str | None = None,
     secrets: dict[str, str] | None = None,
 ) -> str:
-    """Start the job on the user's Mac once its Execution setting lets it: the card first under
-    Ask every time, nothing under Never allow. The user's own coding agent runs on `model` when
-    they named one; Atlas's coding agent gets the user's named `secrets` in its environment
-    there."""
+    """Start the job on the user's Mac once its Execution setting lets it: the card first under Ask
+    every time, nothing under Never allow."""
     task = context.task
     if task is None:
         return tool_error("A coding job needs a task to belong to.")
@@ -275,10 +269,6 @@ class NotOnTheMac(LookupError):
 async def _where_it_works(
     args: JsonObject, context: ToolContext, computer: OnTheLine
 ) -> str | InAFolder | None:
-    """Where the job works: the Project folder `folder` names; a picked Repository, cloned as
-    before (as GitHub names it); else the Project folder on the Mac whose origin is the `repo`
-    named; None for a new project. Raises `NotOnTheMac` when no one folder there is it, and
-    `NotPicked` or `NotConnected` when GitHub refused the Repository for another reason."""
     folder, repo = text(args, "folder"), text(args, "repo")
     if folder is not None:
         return InAFolder(folder)
@@ -304,8 +294,6 @@ async def _where_it_works(
 
 
 async def _project_folders_of(repo: str, context: ToolContext, computer: OnTheLine) -> list[str]:
-    """The paths of the Project folders on the Mac whose origin is the GitHub repository `repo`;
-    none when the Mac couldn't say."""
     answered = await asked_projects(context, computer)
     if isinstance(answered, str):
         return []
@@ -333,10 +321,6 @@ async def asked_projects(context: ToolContext, computer: OnTheLine) -> Answered 
 def _placed(
     place: str | InAFolder | None, args: JsonObject, job_id: str
 ) -> tuple[JsonObject, str, str | None]:
-    """Where the job works as `coding.start` says it, as the job's `repo` keeps it (its Repository,
-    a Project folder's name, or a new project's folder, beside the job's record and transcript)
-    and its Project folder. A Repository's clone or a Project folder's side copy starts from the
-    launch's `starting_ref`; a new project has none to start from."""
     ref = text(args, "starting_ref")
     if isinstance(place, InAFolder):
         sent: JsonObject = {"repo": None, "folder": place.path, "starting_ref": ref}
@@ -522,8 +506,8 @@ async def dump(job: Job, context: ToolContext) -> str:
 
 
 async def remove(job: Job, context: ToolContext) -> str | None:
-    """Remove the job's folder on its Mac (`coding.remove`): its record and its repository, or
-    its side copy of a Project folder, whose git is told it is gone; its Work branch stays in the
+    """Remove the job's folder on its Mac (`coding.remove`): its record and its repository, or its
+    side copy of a Project folder, whose git is told it is gone; its Work branch stays in the
     project. Why nothing was deleted, else None."""
     answered = await ask_mac(
         context,
@@ -578,7 +562,6 @@ def _computer(args: JsonObject, context: ToolContext) -> OnTheLine | str:
 
 
 async def _attachments(args: JsonObject, context: ToolContext) -> list[JsonObject] | str:
-    """The call's images and files, read and checked to go with it to the Mac."""
     named = coding_attachments.named(args)
     if isinstance(named, str):
         return named
@@ -590,8 +573,6 @@ def _mode(computer: OnTheLine, context: ToolContext) -> str:
 
 
 def _held(computer: OnTheLine, context: ToolContext) -> str | None:
-    """Why the computer's Execution setting refuses the job: Never allow holds even for a card
-    decided earlier."""
     if _mode(computer, context) == "never":
         return tool_error(NEVER_ALLOWED.format(mac=computer.name) + _offer())
     return None
@@ -600,9 +581,6 @@ def _held(computer: OnTheLine, context: ToolContext) -> str | None:
 async def _relay(
     agent: CodingAgentName, job_id: str, task_id: str, context: ToolContext, now: float
 ) -> JsonObject | None:
-    """The model relay with a fresh token, for Atlas's coding agent only: at its public address,
-    else at its path alone, which the Mac reads against the engine's address it reaches; and the
-    API its calls go through, the one the user's model speaks (`ToolContext.coding_wire`)."""
     if not KINDS[agent].relayed:
         return None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())

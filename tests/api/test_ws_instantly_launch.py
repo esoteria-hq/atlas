@@ -1,8 +1,4 @@
-"""Launching a campaign on the rep's yes: `LaunchInstantlyCampaign` proposes an `instantly.send`
-card for a campaign Atlas made (its emails, how many people, the sending accounts and the schedule)
-and starts nothing; Approve activates it in Instantly without the model and reads it back; Dismiss
-sends nothing. Adding people to a campaign that is sending, and activating through the general
-call, are cards too; pausing prepares an Apply card."""
+"""Launching a campaign on the user's yes."""
 
 import json
 from contextlib import closing
@@ -24,8 +20,7 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_instantly import FakeInstantly
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 
-# Observed through the step events a run without SendToUser streams; a chat's own run never
-# sends them (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# A chat's own run streams no steps (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -39,7 +34,6 @@ UNKNOWN = (
 
 @pytest.fixture(autouse=True)
 def acme(fake_instantly: FakeInstantly, rpc: Rpc) -> FakeInstantly:
-    """Priya's Instantly workspace, Acme Outbound, connected."""
     fake_instantly.add_workspace("ws-acme", "Acme Outbound", key=ACME_KEY)
     connect_instantly(rpc, fake_instantly)
     return fake_instantly
@@ -48,7 +42,6 @@ def acme(fake_instantly: FakeInstantly, rpc: Rpc) -> FakeInstantly:
 def propose(
     fake_openai: FakeOpenAI, rpc: Rpc, tool: str, arguments: Json
 ) -> tuple[str, list[Json]]:
-    """A chat run in which the model calls `tool` once; the session and the run's events."""
     fake_openai.reply(ToolCall(tool, arguments, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
     session_id = rpc.call("session.create")["session_id"]
@@ -131,7 +124,6 @@ def test_approve_activates_the_campaign_without_the_model_and_says_it_is_sending
     assert acme.campaign(campaign)["status"] == 1
     assert updates[-1]["campaign"]["outcome"] == "Sending: “Atlas: Germany” is active."
     assert updates[-1]["problem"] is None
-    # Instantly takes the launch on: the user sees it launched, as the model hears it accepted.
     assert updates[-1]["outcome"]["word"] == "Launched"
     assert fake_openai.asked_nothing_new_since(requests_before)
 
@@ -249,7 +241,6 @@ def test_the_outcome_is_what_instantly_says_of_the_campaign_after_the_launch(
     if after_activating == "keeps it a draft":
         acme.answer("POST", f"/api/v2/campaigns/{campaign}/activate", {"id": campaign})
     else:
-        # The campaign reads well at Approve, and fails only once the launch went.
         acme.hold("POST", f"/api/v2/campaigns/{campaign}/activate", activating)
 
     decide(rpc, card_of(events), "approve")
@@ -326,7 +317,6 @@ def test_the_outcome_reaches_the_session_that_proposed_it_with_its_next_message(
 ) -> None:
     campaign = atlas_campaign(fake_openai, rpc, acme)
     _, events = propose(fake_openai, rpc, "LaunchInstantlyCampaign", {"campaign": campaign})
-    # A chat's held action: its Allow wakes Atlas with what the launch did (`api/chat_wakes.py`).
     fake_openai.reply("It's live.")
     commit(fake_openai, rpc, events)
 
@@ -338,7 +328,6 @@ def test_the_outcome_reaches_the_session_that_proposed_it_with_its_next_message(
 def add_leads(
     fake_openai: FakeOpenAI, rpc: Rpc, campaign: str, leads: list[Json]
 ) -> tuple[str, list[Json]]:
-    """A chat run in which the model adds `leads` to the campaign through RunInstantlyMethod."""
     arguments = {"method": "bulkAddLeads", "body": {"campaign_id": campaign, "leads": leads}}
     return propose(fake_openai, rpc, "RunInstantlyMethod", arguments)
 
@@ -454,7 +443,6 @@ def test_pausing_a_launched_campaign_waits_for_apply(
 ) -> None:
     campaign = atlas_campaign(fake_openai, rpc, acme)
     _, events = propose(fake_openai, rpc, "LaunchInstantlyCampaign", {"campaign": campaign})
-    # The launch's own receipt turn is answered and finished, or it could take the pause's reply.
     commit(fake_openai, rpc, events)
     acme.requests.clear()
 
@@ -520,7 +508,7 @@ def test_adding_people_the_rep_has_all_left_out_since_sends_nothing(
 def test_a_chat_task_leaves_the_launch_card_waiting_and_sends_only_on_approve(
     fake_openai: FakeOpenAI, rpc: Rpc, acme: FakeInstantly
 ) -> None:
-    """Requested external actions wait for their exact review click, including campaign Launch
+    """Launch waits for its click
     (docs/adr/2026-10-12-external-actions-wait-for-exact-review.md)."""
     campaign = atlas_campaign(fake_openai, rpc, acme)
 

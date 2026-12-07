@@ -1,11 +1,5 @@
 """An Open item that closes takes its live card with it, in code, whoever closed it (the tidy-up,
-the Round, a chat): the card is withdrawn saying "Its Open item closed" and why, and Bring back
-still works; one merged into another hands it on instead
-(`test_wake_up_merging_an_item_hands_its_card_on.py`). An item closed as
-done keeps a card that only reports what happened, which ends on its own; a card still waiting on
-the user goes (docs/adr/2026-11-07-a-done-items-result-card-stays.md). The card's own work
-closing its item is never stopped by it
-(.scratch/card-lifecycle/issues/01-a-closed-open-items-card-leaves-at-once.md)."""
+the Round, a chat) (docs/adr/2026-11-07-a-done-items-result-card-stays.md)."""
 
 import time
 from collections.abc import Callable
@@ -98,8 +92,6 @@ def test_an_item_closed_as_done_takes_a_card_still_waiting_on_the_user_which_can
 def test_the_work_closing_its_item_keeps_its_own_draft_for_the_user(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    """Live run 2026-11-25-15-21-00-1366966 (ESO-281): a Wake-up drafted a thanks for an
-    accepted quote and left the item open, believing the close would take its draft away."""
     card, draft, item = a_card_with_a_draft(clock.now)
     with closing(connect()) as database:
         found = open_items.get(database, item)
@@ -128,8 +120,6 @@ def test_a_round_closing_an_item_withdraws_its_card(
     fake_openai.reply(ToolCall("UpdateOpenItems", closing_it), when=is_round)
     fake_openai.reply(ToolCall("WriteRoundNote", {"note": "Closed PR #94's item."}), when=is_round)
 
-    # With the user's day known and something to go over, this hour's Round starts. The clock
-    # stays put: a jump past its lease while it waits on a reply would hand its task back.
     config.save_rep_timezone("UTC")
     heartbeat_file.add("Watch for any charge over $100")
 
@@ -140,7 +130,6 @@ def test_a_round_closing_an_item_withdraws_its_card(
 
 
 def a_routine_report(clock: MovableClock) -> str:
-    """A saved routine's report on Home, a document of no Open item."""
     routine_id = routine("Friday pipeline", clock.now)
     run = run_of(routine_id, clock.now)
     card_of_run(run, routine_id, clock.now)

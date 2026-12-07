@@ -474,7 +474,7 @@ def cards(database: sqlite3.Connection, world: world_data.World, google: str, no
     return len(world.cards)
 
 
-# The seller's area pages (ESO-217 decision 9): a money app connected, so Finance offers a weekly
+# The seller's area pages: a money app connected, so Finance offers a weekly
 # money read; and apps not connected whose signed-in sites she had in front on her Mac, by how
 # many days ago, so a connect tile says why (3 or more days). Instantly's is the one area connect
 # tile with a site, so it is over the threshold: Sales' tile says `Open on 4 days in the past month.`

@@ -1,8 +1,4 @@
-"""What becomes of an approved Slack card that shares files: Failed, with nothing shared, when any
-step before Slack is asked to share goes wrong (a file that can't be fetched, an upload Slack
-refuses or doesn't answer, an upload address off Slack's files host, too many bytes); Failed with
-Slack's reason when it refuses to share; Couldn't confirm when the sharing was cut off, never
-tried again; and the card's link when Slack is slow to say where the files went."""
+"""What becomes of an approved Slack card that shares files."""
 
 from typing import Any
 
@@ -41,8 +37,6 @@ def connected(
 
 
 def approved(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json = WITH_THE_DECK) -> Json:
-    """The card the model proposed, approved and settled."""
-
     _, _events = propose(fake_openai, rpc, arguments)
 
     return action_outcome(_events)
@@ -160,8 +154,6 @@ def test_uncertain_file_share_pauses_without_uploading_again(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_slack: FakeSlack
 ) -> None:
     fake_slack.drop("files.completeUploadExternal")
-    # Nor can Slack then say whether it went: one Atlas finds by its words shows sent
-    # (`tests/api/test_checked_slack_sends.py`).
     fake_slack.fail("conversations.history", "internal_error")
     session, _ = propose(fake_openai, rpc, WITH_THE_DECK)
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]

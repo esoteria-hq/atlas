@@ -25,7 +25,7 @@ class OAuthApp:
     """One provider's OAuth client and the endpoints and scopes Atlas uses with it."""
 
     provider: str
-    # The provider as the rep knows it, for messages: "Google", "Microsoft".
+    # The provider as the user knows it, for messages: "Google", "Microsoft".
     name: str
     client_id: str
     client_secret: str
@@ -49,7 +49,7 @@ class OAuthError(Exception):
 
 class AccountRefused(OAuthError):
     """The provider won't let this account connect at all (a Salesforce org whose plan has no API
-    access): `words` tell the rep so, and what to do instead."""
+    access): `words` tell the user so, and what to do instead."""
 
     def __init__(self, error: str, words: str) -> None:
         super().__init__(error, words)
@@ -57,11 +57,11 @@ class AccountRefused(OAuthError):
 
 
 class SignedOut(OAuthError):
-    """A refresh refused because the rep's sign-in is gone: only connecting again brings it
+    """A refresh refused because the user's sign-in is gone: only connecting again brings it
     back. Any other refusal (the provider failing, Atlas's own client) may pass."""
 
 
-# The refusals of a refresh that mean the rep's sign-in is gone.
+# The refusals of a refresh that mean the user's sign-in is gone.
 _SIGNED_OUT = frozenset({"invalid_grant", "interaction_required", "consent_required"})
 
 
@@ -137,7 +137,7 @@ async def exchange_code(
 async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float) -> Tokens:
     """Fresh tokens for `tokens`, `now` being Unix seconds. A provider that sends no new refresh
     token (Google) or scopes keeps the old ones; one that rotates it (Microsoft) replaces it.
-    Raises SignedOut (`invalid_grant`: the rep took Atlas's access away), OAuthError for any
+    Raises SignedOut (`invalid_grant`: the user took Atlas's access away), OAuthError for any
     other refusal."""
     form = {
         "grant_type": "refresh_token",

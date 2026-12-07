@@ -1,12 +1,11 @@
-// Settings › What Atlas brings you (.scratch/proactivity-lessons/spec.md, The page): the user's one
-// place for what Atlas brings them unasked, read in one call and changed part by part
-// (`api/bringing.ts`), each change answering the whole page. Six groups in order: how much Atlas
-// brings (the level), when Atlas may write to them (hours and the number a day), what Atlas watches
-// for them (standing checks), what they told Atlas (their Preferences, read here and changed on
-// What Atlas knows), what Atlas noticed from what they did with its cards (each line with its
-// record, Correct and Remove), and this week (the number in one sentence, each change with Undo).
+// Settings › What Atlas brings you: the user's one place for what Atlas brings them unasked.
 import { type FormEvent, useState } from "react";
-import type { BringingLesson, BringingPage, LessonChange } from "../../../contract/generated";
+import type {
+  BringingLesson,
+  BringingPage,
+  LessonChange,
+  StandingCheck,
+} from "../../../contract/generated";
 import {
   type BringingLevel,
   useBringing,
@@ -20,10 +19,20 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
+import { areaLabel } from "../work";
 import { SettingsFrame } from "./SettingsPage";
-import { Group, NOTE, NotReady, notSaved, OffNote, Row, ROWS, VALUE } from "./settings-parts";
+import {
+  Group,
+  NOTE,
+  NotReady,
+  notSaved,
+  OffNote,
+  Row,
+  ROWS,
+  useOneChange,
+  VALUE,
+} from "./settings-parts";
 
-/** A box typed in, on a row or under a group's box: Auto-review's rule box, on the box's paper. */
 const FIELD =
   "h-8 min-w-0 rounded-[10px] bg-paper-3 px-3 text-meta text-ink tabular-nums outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
 
@@ -33,7 +42,6 @@ export const LEVELS: readonly (readonly [level: BringingLevel, name: string, lin
   ["eager", "Eager", "Anything that might help, even when it's a long shot."],
 ];
 
-/** A lesson's section, as the page names it. */
 const SECTIONS: Readonly<Record<BringingLesson["section"], string>> = {
   bring_less: "Bring less or quietly",
   keep_bringing: "Keep bringing",
@@ -45,21 +53,17 @@ export const NOTHING_NOTICED =
 
 type Change = ReturnType<typeof useBringingChange>;
 
-/** One change at a time across the page: a second press while the first lands would flicker it. */
-function useOneChange() {
+function useOneBringingChange() {
   const change = useBringingChange();
-  const offline = useOffline();
-  const [busy, setBusy] = useState(false);
+  const { one, locked } = useOneChange();
   const run: Change = async (method, params) => {
-    setBusy(true);
-    const done = await attempt(change(method, params));
-    setBusy(false);
+    const done = await one(change(method, params));
     if (!done.ok) {
       toast(notSaved(done.error, { refusals: true }));
       throw done.error;
     }
   };
-  return { run, locked: busy || offline };
+  return { run, locked };
 }
 
 export function BringingTab() {
@@ -79,7 +83,7 @@ export function BringingTab() {
 }
 
 function BringingGroups({ page }: { page: BringingPage }) {
-  const { run, locked } = useOneChange();
+  const { run, locked } = useOneBringingChange();
   const tried = (made: Promise<void>) => void attempt(made);
   return (
     <>
@@ -122,7 +126,6 @@ function BringingGroups({ page }: { page: BringingPage }) {
   );
 }
 
-/** The three levels as rows of the group's box, the chosen one ticked. */
 function LevelChoice({
   level,
   locked,
@@ -156,7 +159,6 @@ function LevelChoice({
   );
 }
 
-/** "09:00" as typed into a time box; "" when there are no hours. */
 const timeOf = (hours: WritingHours | null, end: "start" | "end") => hours?.[end] ?? "";
 
 function WritingFirstRows({
@@ -276,7 +278,7 @@ function StandingChecks({
   locked,
   run,
 }: {
-  checks: readonly string[];
+  checks: readonly StandingCheck[];
   locked: boolean;
   run: Change;
 }) {
@@ -294,19 +296,25 @@ function StandingChecks({
         <p className={NOTE}>Nothing yet.</p>
       ) : (
         <ul aria-label="What Atlas watches for you" className={ROWS}>
-          {checks.map((check) => (
-            <Row key={check} title={check}>
-              <Button
-                size="sm"
-                variant="quiet"
-                aria-label={`Remove ${check}`}
-                disabled={locked}
-                onClick={() => void attempt(run("bringing.remove_check", { check }))}
-              >
-                Remove
-              </Button>
-            </Row>
-          ))}
+          {checks.map(({ check, area }) => {
+            // An area's check is what the user asked its page's Tune to bring them.
+            const where = area ? areaLabel(area) : undefined;
+            return (
+              <Row key={`${area ?? ""}:${check}`} title={check} sub={where}>
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  aria-label={where ? `Remove ${check}, in ${where}` : `Remove ${check}`}
+                  disabled={locked}
+                  onClick={() =>
+                    void attempt(run("bringing.remove_check", area ? { check, area } : { check }))
+                  }
+                >
+                  Remove
+                </Button>
+              </Row>
+            );
+          })}
         </ul>
       )}
       <form onSubmit={(event) => void add(event)} className="flex flex-wrap items-center gap-2.5">
@@ -451,14 +459,12 @@ function Correcting({
 
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** This week's number in one sentence: "Atlas brought 12 cards; you saw 9 and acted on 4." */
 export function weekSentence({ brought, seen, acted_on, dismissed }: BringingPage["week"]) {
   if (brought === 0) return "Atlas brought you no cards of its own this week.";
   const left = dismissed ? `, and dismissed ${dismissed}` : "";
   return `Atlas brought ${counted(brought, "card", "cards")}; you saw ${seen} and acted on ${acted_on}${left}.`;
 }
 
-/** Who made a change and what it did, as a change's line says it. */
 function changeWords({ op, by }: LessonChange): string {
   const who = by === "review" ? "Atlas" : by === "chat" ? "You, in chat" : "You";
   switch (op) {

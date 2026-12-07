@@ -1,22 +1,6 @@
 """What the memory upkeep learned from the user's own words (`atlas.harness.memory_upkeep`), applied
-through the one memory writer (.scratch/atlas-memory/spec.md, Memory upkeep;
-docs/adr/2026-10-30-who-may-change-memory.md).
-
-Every learning is a line of the day's daily file, but a retirement, which is no learning of the
-words it takes out: the memory log keeps it. Only one scoped "always" enters USER.md or
-MEMORY.md: about the user to USER.md, a fact to Facts (or How you sell), a preference (every
-correction and dislike) to Preferences. Something someone else said about the user waits in Heard,
-not yet kept; one about another person is handed to the Rolodex. An update or a retirement of a
-saved line obeys the conflict rule (`may_change`): words said before the line's never change it,
-and what Atlas inferred never beats what the user said outright. An update naming a line in
-Archived memory rather than the file brings it back, updated, under the same rule. A learning is
-known by its message and words, so a pass run again after a crash adds nothing twice. A learning
-on something the user said to forget is left out wherever it would go, checked again under the
-writer's lock, so a Forget made while a pass was under way holds
-(docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md). So is one whose line the
-user took out with Remove after saying its words (`taken_out`): what they say after it is learned
-as usual. A preference that says only how much Atlas brings is the level, which only the user's
-chat sets, and never a line (`how_much`).
+through the one memory writer (docs/adr/2026-10-30-who-may-change-memory.md,
+docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
 """
 
 import logging
@@ -39,17 +23,10 @@ from atlas.memory.store import KeptOut, MemoryRefused, RepChange, change_for_rep
 
 logger = logging.getLogger(__name__)
 
-# About the user themself; a fact of their work or life; a rule for how Atlas works; about another
-# person, company or group; something someone else said about the user, passed on by the user.
 type Kind = Literal["about_user", "fact", "preference", "about_someone_else", "heard"]
 # True from now on; true of one deal, account or project; only for the task at hand.
 type Scope = Literal["always", "this_project", "this_once"]
 type Change = Literal["add", "update", "retire"]
-# What became of a learning: a line added, updated or retired; kept in the daily file only (a
-# narrower scope); left as it was (the conflict rule); waiting in Heard; handed to the Rolodex;
-# known already (memory holds the line, or this pass ran before); refused by the writer; left
-# out as something the user said to forget; left out as a line the user took out with Remove
-# after saying it; left out as a preference that says only how much Atlas brings (the level).
 type Outcome = Literal[
     "added",
     "updated",
@@ -104,11 +81,8 @@ def apply(
     forgotten: Forgotten = lambda _: False,
 ) -> list[Outcome]:
     """Apply each learning in turn through the memory writer, under its lock, and say what became
-    of it. A learning whose source, words, section and fact were committed is known; an archived
-    replacement is complete only once its old active value is gone. One
-    whose line or words are `forgotten`, or whose line the user has `taken_out` since, is left
-    out, nothing of it kept anywhere; one whose line or whose evidence `kept_out` refuses (a
-    detail the user's Vault holds) is refused, nothing of it kept either."""
+    of it. One whose line or words are `forgotten`, or whose line the user has `taken_out` since,
+    is left out; one `kept_out` refuses is refused."""
     with file_lock(snapshot_lock()):
         committed = saved_learnings.committed()
         completed = {_key(each) for each in daily.newest_first() if each.id in committed}
@@ -158,8 +132,6 @@ def apply(
 
 
 def _replacement_pending(learning: Learning, section: Section) -> bool:
-    """An archived learning may precede its memory write. Its old active value must have gone
-    before the replacement is complete."""
     target = RULES[section].target
     line = layout.place(target, learning.line, RULES[section].title)
     if isinstance(line, str):
@@ -173,7 +145,6 @@ def _replacement_pending(learning: Learning, section: Section) -> bool:
 
 
 def _finish_archive(learning: Learning, section: Section) -> None:
-    """Finish an archived update whose memory write committed before its cleanup did."""
     if (
         learning.change != "update"
         or learning.scope != "always"
@@ -218,10 +189,8 @@ def may_change(line: Line, said: Said) -> bool:
 
 
 def taken_out(learning: Learning) -> bool:
-    """Whether the user took the learning's line out with Remove on What Atlas knows after
-    saying its words, and hasn't put it back: that line or one on its topic, as Forget reads a
-    line's topic (`forget.Forgetting.holds`). Words the user says after the Remove are their word
-    again. The caller holds the writer's lock when a write rests on the answer."""
+    """Whether the user took the learning's line out with Remove after saying its words, and
+    hasn't put it back. The caller holds the writer's lock when a write rests on the answer."""
     said_at = learning.said.at.timestamp()
     removed = [each for each in log.removes_standing(log.read() or []) if said_at < each.at]
     if not removed:
@@ -251,7 +220,6 @@ def _apply(
     target = RULES[section].target
     said = learning.said
     if (refusal := kept_out([learning.line, *said.evidence_texts()])) is not None:
-        # Not heard or noted either: What Atlas knows shows those lines too.
         logger.info("Memory upkeep: a learning memory may not keep: %s", refusal)
         return "refused"
     if learning.kind == "about_someone_else":
@@ -325,7 +293,6 @@ def _apply(
     except MemoryRefused as refused:
         logger.info("Memory upkeep: the memory writer refused a learning: %s", refused.refusal)
         if refused.refusal == "full":
-            # Kept in the day's file, so making room later can still find it.
             _note(line.text, target, section, said)
         return "refused"
     if outcome[-1] == "left" and learning.change != "retire":
@@ -342,7 +309,6 @@ def _archive_allows(line: Line, learning: Learning) -> bool:
 
 
 def _changed(lines: list[Line], line: Line, learning: Learning) -> tuple[Outcome, RepChange]:
-    """What a learning scoped always makes of the file's `lines`."""
     unchanged = RepChange(lines, [])
     if learning.change != "retire" and any(held.text == line.text for held in lines):
         return "known", unchanged
@@ -365,9 +331,6 @@ def _changed(lines: list[Line], line: Line, learning: Learning) -> tuple[Outcome
 def _from_archive(
     lines: list[Line], line: Line, learning: Learning
 ) -> tuple[Outcome, RepChange, str | None] | None:
-    """An archived update or retirement, including a new answer to an archived one-value field;
-    an unchanged archived fact is known. Updates carry earlier evidence. None when nothing
-    archived is named; left when the conflict rule says no."""
     if learning.change == "add":
         if any(
             each.target == line.target and each.line.text == line.text for each in archive.held()
@@ -395,8 +358,6 @@ def _from_archive(
 
 
 def _replaced(lines: list[Line], line: Line, learning: Learning) -> int | None:
-    """Where the saved line a learning changes stands: the one its `replaces` names, else the
-    field or How you sell answer that holds one value only, which a new value updates."""
     if learning.change != "add" and learning.replaces and learning.replaces.strip():
         index, _ = find_unique_match([held.text for held in lines], learning.replaces.strip())
         if index is not None:
@@ -410,7 +371,6 @@ def _replaced(lines: list[Line], line: Line, learning: Learning) -> int | None:
 
 
 def _note(text: str, target: Target, section: Section, said: Said) -> None:
-    """Keep a learning in the day's daily file alone, under the writer's lock."""
     try:
         with file_lock(snapshot_lock()):
             if daily.recorded(text, target, section, said) is None:
@@ -432,11 +392,6 @@ def _key(learned: daily.Learned) -> tuple[str, str | None, str | None, str, Sect
 
 
 def _said_before(said: Said, held: Evidence) -> bool:
-    """Whether `said` came before a line's own words, whatever the source (the upkeep runs up to
-    an hour behind, and hands over an email or Slack message the user wrote hours before). The
-    same message is the same saying. Otherwise the moment each was said decides, never its day
-    alone: the user's time zone may have changed between the two. A line whose evidence holds no
-    time is ordered by its day, and that day, or at the same moment, by the profile's messages."""
     if said.message_id is not None and said.message_id == held.message:
         return False
     if held.at is not None:
@@ -448,7 +403,6 @@ def _said_before(said: Said, held: Evidence) -> bool:
 
 
 def _earlier(message_id: str | None, than: str | None) -> bool:
-    """Whether one message came before another, both kept in the profile's messages."""
     if message_id is None or than is None or not (message_id.isdigit() and than.isdigit()):
         return False
     return int(message_id) < int(than)

@@ -1,7 +1,6 @@
 """The file, deck and board apps of the apps table (`atlas.apps`), on the Connectors page's
-Documents shelf after Atlas's own Figma and Notion, in the order it lists them: each reached
-through the vendor's own MCP server (`.scratch/vendor-mcp-apps/spec.md`; each server's live
-metadata and tools, `.scratch/vendor-mcp-apps/research/`, 2026-10-15)."""
+Documents shelf after Atlas's own Figma and Notion, each reached through the vendor's own MCP
+server."""
 
 from atlas.apps_entry import App, CreditAction, McpRoute
 
@@ -16,11 +15,9 @@ DOCS_APPS: tuple[App, ...] = (
         name="Dropbox",
         what="Your files and folders",
         shelf="docs",
-        # Its own scopes for files, folders and links; never its team, admin or permanent delete.
-        # Its server registers only the clients it trusts, so Atlas signs in as Esoteria's app in
-        # Dropbox's App Console (registered 2026-10-20, development status: 500 reps at most,
-        # production review past 50), asking to stay signed in, as its short tokens refresh only
-        # then; its revocation is an RPC taking the access token.
+        # Dropbox's server registers only the clients it trusts, so Atlas signs in as Esoteria's
+        # app; its short tokens refresh only offline, and its revocation is an RPC taking the access
+        # token.
         route=McpRoute(
             "https://mcp.dropbox.com/mcp",
             scopes=(
@@ -43,8 +40,6 @@ DOCS_APPS: tuple[App, ...] = (
             *("ListFileRequests", "ListFileRevisions", "ListRestoreEvents", "GetTranscript"),
             *("GetMarkdown", "DownloadLink"),
         ),
-        # Sharing a link by email and asking anyone for files, rewinding a whole folder, and the
-        # team's usage.
         never=("CreateSharedLink", "CreateFileRequest", "RestoreFolder", "GetUsageAndQuota"),
     ),
     App(
@@ -52,8 +47,7 @@ DOCS_APPS: tuple[App, ...] = (
         name="Gamma",
         what="Decks, docs and pages made with AI",
         shelf="docs",
-        # Gamma's `generate` scope is the one that makes and edits; its metadata names its host as
-        # the resource.
+        # Gamma's `generate` scope is the one that makes and edits.
         route=McpRoute("https://mcp.gamma.app/mcp", scopes=("generate",)),
         connects_by="sign_in",
         reads="your gammas, themes, folders, comments and who viewed them",
@@ -75,8 +69,7 @@ DOCS_APPS: tuple[App, ...] = (
             CreditAction("edit_gamma", None, in_words="Gamma credits for the work the edit does"),
             CreditAction("export_gamma", None, in_words="Gamma credits, where your plan charges"),
         ),
-        # Its generations' `sharingOptions` email the deck to whoever they name and set who else
-        # may see or edit it.
+        # Its generations' `sharingOptions` email the deck to whoever they name.
         never_arguments=("sharingOptions",),
     ),
     App(
@@ -84,9 +77,8 @@ DOCS_APPS: tuple[App, ...] = (
         name="Canva",
         what="Designs, presentations and brand templates",
         shelf="docs",
-        # Canva's address for clients made in its Developer Portal, whose sign-in server
-        # (www.canva.com) registers none: Atlas signs in as the app Esoteria made there
-        # (2026-10-20), which must have each of these scopes set.
+        # Canva's sign-in server (www.canva.com) registers no clients: Atlas signs in as Esoteria's
+        # app.
         route=McpRoute(
             "https://api.canva.com/connect/v1/mcp",
             client=("ATLAS_CANVA_CLIENT_ID", "ATLAS_CANVA_CLIENT_SECRET"),
@@ -119,7 +111,6 @@ DOCS_APPS: tuple[App, ...] = (
             CreditAction("separate-image-layers", None, in_words=_CANVA_CREDITS),
             CreditAction("resize-design", None, in_words=_CANVA_CREDITS),
         ),
-        # Publishing a template to the whole organization, and the draft that only leads to it.
         never=("publish-brand-template", "create-brand-template-draft"),
     ),
     App(

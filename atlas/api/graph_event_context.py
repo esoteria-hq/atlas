@@ -70,7 +70,6 @@ async def read(
             context.get("current_event") or {},
             graph_current.fingerprint(context),
         )
-    # A meeting coming near is news even when the event itself hasn't changed.
     approaching = observation.version.startswith("approaching:")
     if not approaching and graph_state_receipts.duplicate(using, task, observation, context):
         raise Settled

@@ -1,6 +1,4 @@
-"""Chat reads files posted in Slack: ReadConnectedFile takes the file id or link a Slack result
-gave, asks Slack about the file, downloads it from files.slack.com only, and reads it as text as
-it reads any other file."""
+"""Chat reads files posted in Slack."""
 
 from typing import Any
 
@@ -26,7 +24,6 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def downloads(fake_slack: FakeSlack) -> list[str]:
-    """Every address the engine downloaded from, off Slack's Web API."""
     return [str(r.url) for r in fake_slack.requests if r.url.host != "slack.com"]
 
 

@@ -1,6 +1,4 @@
-// The microphone's switch where Electron has no call to read it (Linux, the verify container):
-// "unknown", never a throw. The tray asked at start and the main process logged an unhandled
-// rejection on every Linux run (2026-11-09).
+// The microphone's switch where Electron has no call to read it (Linux, the verify container).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ systemPreferences: {} }));

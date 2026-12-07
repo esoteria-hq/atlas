@@ -31,8 +31,7 @@ class EvaluationBudget:
         output = request.get("max_output_tokens")
         if not isinstance(output, int) or isinstance(output, bool) or output <= 0:
             return False
-        # UTF-8 bytes bound input tokens conservatively. Reserve the higher context rates,
-        # including cache-write prices, and all requested output/reasoning room.
+        # UTF-8 bytes bound input tokens; reserve the higher context and cache-write rates too.
         reserved = (
             len(body) * max(price.input, price.cache_write) * price.long_context_input
             + output * price.output * price.long_context_output
@@ -72,8 +71,7 @@ class BoundedTransport(httpx.AsyncBaseTransport):
 
 
 def bounded_client(key: str, budget: EvaluationBudget, *, base_url: str) -> AsyncOpenAI:
-    """A real client on the model's API (`base_url`, its Model API's) whose calls, retries and
-    side calls share an evaluator-owned ceiling."""
+    """A real client on the model's API whose calls, retries and side calls share one ceiling."""
     return AsyncOpenAI(
         api_key=key,
         base_url=base_url,

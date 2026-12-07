@@ -1,9 +1,4 @@
-// What a press never looks at (FIX-SPEC-PILL P24, FIX-SPEC-PILL-2 P-R203). A press never takes a
-// picture of a password manager, an authenticator or a sign-in page (`COMPOSE_NEVER_LOOKS` is
-// "sign-in", now a law, L6), nor of any window of a browser Atlas cannot check for private mode
-// (Firefox and its editions by name; Orion by its bundle id). For any such window only the app's
-// name leaves this computer: no title, address, highlight, picture or target, and the highlight is
-// never asked for afterwards. The desktop decides this from its own lists, whatever the helper said.
+// What a press never looks at.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTURE_BLOCKLIST } from "../../src/contract/generated";
 import {
@@ -20,7 +15,7 @@ import { FakeHelperChild } from "./fake-helper";
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-describe("the never-look lists (P24, P-R203)", () => {
+describe("the never-look lists", () => {
   it("normalizes a terminal DNS dot without widening host boundaries", () => {
     for (const host of [
       "accounts.google.com.",
@@ -48,7 +43,6 @@ describe("the never-look lists (P24, P-R203)", () => {
     expect(neverLookOf({ app: "Orion RC", bundleId: "com.kagi.kagimacOS.RC" })).toBe(
       "unchecked_browser",
     );
-    // A name alone never says Orion: another app may be called that.
     expect(neverLookOf({ app: "Orion" })).toBeNull();
     expect(neverLookOf({ app: "Zen", bundleId: "app.zen-browser.zen" })).toBe("unchecked_browser");
     expect(neverLookOf({ app: "Zen" })).toBeNull();
@@ -80,7 +74,7 @@ describe("the never-look lists (P24, P-R203)", () => {
   });
 });
 
-describe("the helper's capture for a press (P24, P-R203)", () => {
+describe("the helper's capture for a press", () => {
   function helper() {
     const child = new FakeHelperChild();
     const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
@@ -119,13 +113,12 @@ describe("the helper's capture for a press (P24, P-R203)", () => {
   });
 });
 
-describe("a press over a never-look window (P-R203)", () => {
+describe("a press over a never-look window", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
   it("sends the engine only the app's name, asks no highlight, rings nothing, says no Can't see", async () => {
     const compose = composeHarness();
-    // As the helper hands it on: already cut down to the name.
     compose.helper.capture = { app: "Firefox", noImage: "unchecked_browser" };
     let selections = 0;
     compose.helper.captureSelection = async () => {
@@ -176,7 +169,7 @@ describe("a press over a never-look window (P-R203)", () => {
   });
 });
 
-describe("a never-look page is named by its host, kept on this computer (REVIEW-1-3 F1)", () => {
+describe("a never-look page is named by its host, kept on this computer", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

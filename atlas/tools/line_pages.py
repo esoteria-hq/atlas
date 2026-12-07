@@ -4,10 +4,6 @@ within a size, saying where to read on."""
 
 from atlas.tools.registry import JsonObject
 
-# How many characters one read gives back at most, and how many lines it reads unless asked: a
-# page and its JSON, mostly within the 40,000 bytes other results reach the model whole
-# (`task_sources.SOURCE_BYTES`); live 2026-11-05..10 a 100,000-character page re-read saved
-# results whole.
 READ_CHARS = 32_000
 READ_LINES = 2_000
 

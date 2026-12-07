@@ -1,8 +1,5 @@
-"""Every tool in one format (.scratch/atlas-harness-v2/spec.md, Tools: One format): named
-PascalCase with the verb first or one of the bare nouns, described, and every
-argument described, every registered tool with none excepted
-(docs/adr/2026-11-02-every-tool-takes-one-format.md). Every old tool name (`atlas.tool_names`)
-reaches a registered tool, none is registered, and engine code names none."""
+"""Every tool in one format: named PascalCase, verb first, described, every argument described
+(docs/adr/2026-11-02-every-tool-takes-one-format.md)."""
 
 import ast
 import json
@@ -29,25 +26,13 @@ from atlas.tools.discovery import DynamicCall, named_call
 from atlas.tools.registry import JsonObject, register, registered_names, schema_of, unregister
 
 BARE_NOUNS = frozenset({"Shell", "Read", "Skill", "Screenshot", "Task", "Computer"})
-# Old names the engine also uses for something else, which the scan for old names can't tell
-# apart: "routine" is also a toolset, a run's surface and a card's origin. Their renames are
-# checked by hand (`rg '"routine"' atlas`).
 ALSO_A_WORD = frozenset({"routine"})
-# The verb, then the rest of the name a capitalised word at a time ("ReadFeed", "ReadXPost").
 _VERB_FIRST = re.compile(r"[A-Z][a-z]+(?:[A-Z][a-z0-9]*)+")
-# When not to use it: a sentence that opens "Not" ("Not URLs (WebFetch,
-# curl)"), or says "not for", "don't use", "instead" or "prefer" ("Prefer this tool over
-# grepping memory folders.").
 _WHEN_NOT = re.compile(
     r"(?:^|[.!?:;]\s+|\n\s*)Not\b|\bnot for\b|\bdon't use\b|\bdo not use\b|\binstead\b|\bprefer\b",
     re.IGNORECASE,
 )
-# What it returns: a sentence that says "returns" ("Returns its status, how long it has been
-# running, …").
 _RETURNS = re.compile(r"\breturns?\b", re.IGNORECASE)
-# Descriptions that say what comes back without the word: Task's "Its final
-# message comes back to you", StopSubagent's "this tool's result is the confirmation, and it lists
-# exactly which ids were stopped".
 _SAYS_WHAT_COMES_BACK = frozenset({"Task", "StopSubagent"})
 
 
@@ -73,7 +58,6 @@ def _problems(name: str) -> Iterator[str]:
 
 
 def format_problems() -> list[str]:
-    """What breaks the format, for every registered tool."""
     return [problem for name in sorted(registered_names()) for problem in _problems(name)]
 
 
@@ -182,9 +166,7 @@ def test_a_call_by_old_names_reads_as_its_tool_takes_it_now() -> None:
 
     assert name == "MessageSubagent"
     assert json.loads(arguments) == {"subagent_id": "t1", "message": "Only the current contract."}
-    # A call already in the names now goes byte for byte as it was written.
     assert current_call("Task", '{"prompt":  "x"}') == ("Task", '{"prompt":  "x"}')
-    # Given under both names, the name now wins.
     assert current_arguments("CheckSubagent", {"task_id": "old", "subagent_id": "new"}) == {
         "subagent_id": "new"
     }
@@ -194,7 +176,6 @@ def test_every_merged_old_name_stands_for_an_action_its_tool_takes_now() -> None
     for old, implied in OLD_TOOL_ACTIONS.items():
         properties = (schema_of(OLD_TOOL_NAMES[old]) or {})["parameters"]["properties"]
 
-        # Most stand for an `action`; document_edit for WriteDocument's `mode` edit.
         for argument, value in implied.items():
             assert value in properties[argument]["enum"], old
 
@@ -204,12 +185,10 @@ def test_a_call_by_a_merged_old_name_is_the_action_that_tool_was() -> None:
 
     assert name == "UpdateRolodex"
     assert json.loads(arguments) == {"action": "log", "kind": "lint", "what": "two pages merged"}
-    # The old name did one thing, so its action wins over one the call gives.
     assert current_arguments("rolodex_forget", {"action": "write", "why": "asked"}) == {
         "action": "forget",
         "why": "asked",
     }
-    # Called by the name now, the call's own action stands.
     assert current_arguments("UpdateRolodex", {"action": "undo"}) == {"action": "undo"}
 
 
@@ -218,7 +197,6 @@ def test_an_old_copy_goes_to_download_file_or_copy_to_cloud_computer_by_its_file
     sent = {"message_file_id": "m1"}
 
     assert current_tool_call("copy_to_cloud_computer", drive) == ("DownloadFile", drive)
-    # Its `path` was a file on the cloud computer, never computer_path on the user's Mac.
     for named in (sent, {"path": "~/uploads/prices.csv"}):
         assert current_tool_call("copy_to_cloud_computer", named) == (
             "CopyToCloudComputer",
@@ -232,7 +210,6 @@ def test_an_old_copy_goes_to_download_file_or_copy_to_cloud_computer_by_its_file
 def test_an_old_mac_tools_call_naming_no_mac_still_goes_to_the_users_mac(
     old: str, now: str, device: object
 ) -> None:
-    # A blank device_id names no Mac; left blank it would take the call to the cloud computer.
     name, arguments = current_tool_call(old, {"command": "ls", "device_id": device})
 
     assert (name, arguments["machineId"]) == (now, USERS_MAC)
@@ -255,12 +232,6 @@ def test_a_merged_old_name_called_through_call_dynamic_tool_is_its_action() -> N
     )
 
 
-# Old names the engine also uses for something else, which the scan can't tell apart: "memory" is
-# MEMORY.md's target and What Atlas knows' link; "prospect_list" a credits card's field;
-# "your_voice" a background job's task; "brief_note" a What Atlas knows item's kind and a kept
-# note's result; "open_items" the table and a thread's related work; "patch" an HTTP verb and the
-# cloud computer's file action; "standing_checks" what a Lessons offer changes and a key of the
-# Lessons review's message. Their renames were checked by hand.
 _ALSO_NOT_A_TOOL = frozenset(
     {
         "memory",
@@ -275,8 +246,6 @@ _ALSO_NOT_A_TOOL = frozenset(
 
 
 def test_engine_code_names_no_tool_by_an_old_name() -> None:
-    """A renamed tool keeps no old name in a toolset, a group, a set of effects or a lookup, where
-    a name nothing calls by would quietly drop the tool or its checks."""
     engine = Path(atlas.__file__).parent
     named = [
         f"{path.relative_to(engine.parent)}:{node.lineno} {node.value}"
@@ -292,10 +261,6 @@ def test_engine_code_names_no_tool_by_an_old_name() -> None:
     assert not named, "Name these tools as they are now:\n" + "\n".join(named)
 
 
-# Words that are an old tool's name and, here, something else: the old Rolodex's full-text table,
-# which the carry-over still empties; a cost card's prospect list, a field its stored payload
-# keeps; and each paid research request's operation, which names its price and bound in the
-# user's research_rates in config.yaml (`config_supplies.research_rate`).
 _PAID_RESEARCH_OPERATIONS = {
     "atlas/api/paid_tools.py": ("web_search",),
     "atlas/config_supplies.py": ("reddit_read",),
@@ -318,7 +283,6 @@ _PAID_RESEARCH_OPERATIONS = {
 _NOT_TOOLS = frozenset(
     {
         ("atlas/store/rolodex_carry_over.py", "rolodex_search"),
-        # Forget everything's ledger names stored tables, including names that tools once had.
         ("atlas/store/forget_everything_tables.py", "routine_progress"),
         ("atlas/store/forget_everything_tables.py", "messaging_events"),
         ("atlas/store/forget_everything_tables.py", "rolodex_search"),
@@ -327,8 +291,6 @@ _NOT_TOOLS = frozenset(
         ("atlas/api/card_bodies.py", "prospect_list"),
         ("atlas/tools/prospects_enrich.py", "prospect_list"),
         ("atlas/tools/prospects_research.py", "prospect_list"),
-        # An app the cloud computer opens; a CRM vendor's own tools, and GitHub's MCP action,
-        # which keep their ids however Atlas's tools were once named.
         ("atlas/tools/computer.py", "terminal"),
         ("atlas/apps_crm.py", "read_file"),
         ("atlas/apps_crm.py", "search_files"),

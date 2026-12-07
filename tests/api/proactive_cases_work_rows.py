@@ -1,6 +1,5 @@
 """The Wake-up's work proof suite: its rows and fixtures, which
-tests/api/test_proactive_cases_work_*.py run, one file a group of tables. What each proves is
-in its file."""
+tests/api/test_proactive_cases_work_*.py run, one file a group of tables."""
 
 from collections.abc import Callable, Mapping
 from contextlib import closing
@@ -55,8 +54,6 @@ RAJ = Mail(
 )
 WAKES = {"ask_or_promise": 0.8, "buyer": 0.7}
 ON_DANAS_THREAD = {"source": "mail.thread", "connection_id": "{account}", "resource": "dana"}
-
-# What the run's model does, as data.
 
 
 def _item(world: World, request: Json, label: str) -> str:
@@ -152,7 +149,6 @@ def _card(
     join: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> Json:
-    """PublishResultCard's arguments for `publish`."""
     named = {"open_item": _item(world, request, item)} if item else {}
     joined = {"join_card": live_card(world.item(join))} if join else {}
     return {
@@ -220,9 +216,7 @@ MANY = tuple(f"buyer{n}@northwind.io" for n in range(12))
 
 
 def sending_cases() -> list[Case]:
-    """An email Atlas's own work writes (atlas/tools/action_decision/sends.py): a draft waits,
-    ringing unless its call said quiet; the direct send goes once Auto Review lets it, else waits on
-    its card; the floor keeps the card for a send to many people whatever Auto Review says
+    """An email Atlas's own work writes
     (docs/adr/2026-11-01-atlas-own-actions-go-through-auto-review.md)."""
     return [
         case(
@@ -284,10 +278,8 @@ def sending_cases() -> list[Case]:
 
 
 def rule_cases() -> list[Case]:
-    """A draft of Atlas's own work to only the people the user's Allow automatically rule names
-    goes as its direct send would, once Auto Review, told nobody asked, lets it, as a Result; to
-    anyone else, or linking a private file, it waits on its card whatever the rule says
-    (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md, Amended 2026-11-20)."""
+    """A draft to an Allow rule's people
+    (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
     return [
         case(
             "a-draft-to-the-person-the-users-rule-covers-goes-as-a-result",
@@ -384,7 +376,6 @@ def case(
 
 DANA_ITEM = Item("dana", "Northwind pilot: Dana's order form", sources=(ON_DANAS_THREAD,))
 RAJ_ITEM = Item("raj", "Globex renewal: two-year price")
-# An item whose card the earlier work showed, for news to join or a run to withdraw.
 
 
 def items_cases() -> list[Case]:
@@ -729,7 +720,8 @@ NEVER_TOLD = ("wait for a yes", "Never start it on your own", "Offer or create o
 
 
 def prompt_cases() -> list[Case]:
-    """What a Wake-up is told about acting ahead (docs/adr: work nobody asked for)."""
+    """What a Wake-up is told about acting ahead
+    (docs/adr/2026-11-14-work-nobody-asked-for-does-first.md)."""
     return [
         case(
             f"a-wake-up-is-told-{i}",

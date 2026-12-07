@@ -102,7 +102,6 @@ class MeetingRuntime {
       show: (view) => {
         if (view.kind === "meeting-offer") this.escape.arm(() => this.controller.dismiss());
         else this.escape.disarm();
-        // A meeting's views may open the capsule by themselves (D1, P13).
         this.capsule.show(view, "meeting");
       },
       rest: (view) => this.capsule.rest(view),
@@ -155,7 +154,6 @@ class MeetingRuntime {
       this.outbox.release(live.recording_id);
       throw error;
     });
-    // When the rep talked to Atlas during the take, from the audio's start (live-test-fixes 21).
     const zero = Date.now();
     const asides = new TakeAsides(zero);
     const unlisten = this.capsule.onMic((open) => asides.mic(open, Date.now()));
@@ -202,7 +200,6 @@ class MeetingRuntime {
       );
       this.controller.tick(meetings, reading.signal, reading);
     } catch {
-      // Unknown capture ownership cannot end an active call. The time limit still applies.
       if (this.controller.state.state === "recording")
         this.controller.tick([], null, { known: false });
     } finally {

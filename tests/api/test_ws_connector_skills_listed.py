@@ -1,7 +1,5 @@
-"""A connector skill, a plugin skill for a connector Atlas has, is listed only
-while that connector is connected, as its connector guide is: a chat with nothing connected lists
-none of Notion's, connecting Notion mid-chat names them in the skills-changed note with the frozen
-prompt as it was, and each loads by name and is found by a query whatever is connected."""
+"""A connector skill, a plugin skill for a connector Atlas has, is listed only while that
+connector is connected, as its connector guide is."""
 
 from contextlib import closing
 
@@ -16,7 +14,6 @@ SKILLS_CHANGED = "Skills changed since this chat began"
 
 
 def _listed(instructions: str) -> set[str]:
-    """The skills the prompt lists."""
     return set(skill_names(skill_list(instructions)))
 
 

@@ -1,8 +1,4 @@
-"""The Rolodex and the Mac's folders: while Files is on but macOS lets Atlas into none of its
-folders, the first fill owes no Mac documents and its reading is offered no tool that reads them;
-once a folder opens, the next first fill reads them on the next pass, not a day or an hour later,
-and only that reading does. Live, the first fill logged the documents not read and waited a day
-(2026-11-17); the documents were read only when changed-file notes happened to come."""
+"""The Rolodex and the Mac's folders."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -32,7 +28,6 @@ type Json = dict[str, Any]
 
 FILES_LOCKED = "Files is on for Rowan's MacBook Pro, but no folder is open to Atlas yet"
 FOLDER_TOOLS = {"ListChangedComputerDocuments", "SearchComputerFiles", "ListComputerFolder"}
-# How long the open folders stay as they are before the first fill reads them.
 SETTLED = timedelta(minutes=1)
 
 
@@ -106,8 +101,6 @@ def test_the_macs_documents_wait_for_a_folder_and_are_read_back_once_one_opens(
         assert not {tool["name"] for tool in locked["tools"]} & FOLDER_TOOLS
         assert FILES_LOCKED in _notes(locked)
 
-        # The folders hold only documents older than the connection, which no changed-file note
-        # brings; a minute is the least between two first fills, not a wait for the next hour.
         fake_openai.reply("Read the documents.")
         clock.now += timedelta(minutes=1)
         mac.switch("mac_files", files_open=["documents"])
@@ -137,8 +130,6 @@ def test_folders_allowed_one_after_another_are_read_by_one_fill_once_they_stay_o
         wait_until(lambda: ended("first_fill") == ["completed"])
         quiet()
 
-        # Live, the fill began as Desktop opened and missed Downloads, allowed seconds later
-        # (2026-11-17): it read two of the three documents and was done.
         fake_openai.reply("Read the documents.")
         clock.now += timedelta(minutes=1)
         mac.switch("mac_files", files_open=["desktop"])
@@ -175,9 +166,6 @@ def test_a_folder_allowed_after_the_documents_were_read_back_is_read_whole_once(
         assert changed["method"] == "files.changed"
         mac.answer(changed, {"files": [], "cursor": None})
 
-        # Live, Downloads allowed after the fill was done was never read: its call notes, older
-        # than any change since, were not among the changed documents asked for each hour
-        # (2026-11-17).
         fake_openai.reply("Read the documents in Downloads.")
         clock.now += timedelta(minutes=20)
         mac.switch("mac_files", files_open=["desktop", "documents", "downloads"])

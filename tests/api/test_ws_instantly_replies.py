@@ -1,6 +1,4 @@
-"""Reading replies from Instantly in chat: `ListInstantlyReplies` reads what leads sent back, newest
-first, with the person, the campaign and their words as plain text on the rep's clock, narrowed
-to a campaign, a person, unread ones or a time, a page at a time."""
+"""Reading replies from Instantly in chat."""
 
 from typing import Any
 
@@ -18,7 +16,6 @@ type Json = dict[str, Any]
 
 @pytest.fixture
 def acme(fake_instantly: FakeInstantly, rpc: Rpc) -> FakeInstantly:
-    """Priya's Instantly workspace, Acme Outbound; Priya works in Berlin."""
     fake_instantly.add_workspace("ws-acme", "Acme Outbound", key=ACME_KEY)
     config.save_rep_timezone("Europe/Berlin")
     return fake_instantly

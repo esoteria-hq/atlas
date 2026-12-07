@@ -1,6 +1,4 @@
-"""Every fix the engine can't carry out says what to do instead: a card the user can do nothing
-with isn't stuck, so the work goes out as a result (live 2026-10-24, a Try again nothing would
-change)."""
+"""Every fix the engine can't carry out says what to do instead."""
 
 from contextlib import closing
 

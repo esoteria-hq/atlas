@@ -1,8 +1,4 @@
-// The card for what Atlas proposes that isn't an approval card: a routine (or a change to one), a
-// suggestion, a promise from a meeting, in the frame every card wears (card-frame.tsx). Every one works the same way. The card Atlas would act on wears the dot light
-// and leads with the words to say; a spoken "approve" or "not now" lands on it after the undo; its
-// keys are the quiet fallback. The approval card (ApprovalCardView) shares the spoken half from
-// here.
+// The card for what Atlas proposes that isn't an approval card: a routine, a suggestion, a promise.
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import type { DecisionBy, OnScreen } from "../../contract/generated";
@@ -26,9 +22,7 @@ import { Icon, type IconName } from "./icon";
 import { type Sayable, UndoBar } from "./say";
 import { after } from "../lib/timers";
 
-/** What Atlas heard for this card, carried out after the undo: "Heard “add it”. Saving in 4 s".
- * `doing` says what a yes or a figure does ("Sending", "Setting it to $30,000"); a no is
- * "Dismissing", a change opens the editor. */
+/** What Atlas heard for this card, carried out after the undo: "Heard “add it”. Saving in 4 s". */
 export function SpokenBar({
   heard,
   doing,
@@ -62,8 +56,6 @@ export function SpokenBar({
   );
 }
 
-/** A caller's own wait puts its Undo on ⌘Z's stack while its bar shows (the voice store's waits
- * push their own, `store/voice.ts`). */
 function useUndoWhileShown(heard: Heard, undo: { label: string; run: () => void } | null) {
   const run = useRef(undo?.run);
   useEffect(() => {
@@ -81,8 +73,10 @@ function useUndoWhileShown(heard: Heard, undo: { label: string; run: () => void 
   }, [heard, label]);
 }
 
-/** Carries out a spoken or pressed verb for this card once its undo has run out (a revision
- * opens at once), saying which it was. */
+/**
+ * Carries out a spoken or pressed verb for this card once its undo has run out; a revision opens at
+ * once.
+ */
 export function useSpokenAfterUndo(
   heard: Heard | null,
   run: (verb: SpokenVerb, by: DecisionBy, heard: Heard) => void,
@@ -103,16 +97,11 @@ export function useSpokenAfterUndo(
     });
     return () => {
       wait();
-      // Leaving the screen with its countdown still running: the store finishes it on time.
       if ($heard.get()[heard.target] === heard) finishOffScreen(heard, offScreen);
     };
   }, [heard, run, offScreen]);
 }
 
-/** A waiting card Atlas put forward, on screen: registered for a spoken verb (store/voice.ts)
- * before the first paint, so it shows lit as it appears; lit once as it shows when `aimOnShow`, so
- * what it says changing never takes the light from a card the rep lit; and a verb heard for it
- * carried out after its Undo. Whether it is lit, and the verb waiting out its Undo. */
 function useOnScreen({
   id,
   waiting,
@@ -131,10 +120,7 @@ function useOnScreen({
   const litCard = useLitCard();
   const lit = waiting && litCard === id;
   const mine = useStore($heard)[id];
-  // A figure is a draft's alone (approval.value); a proposal or a suggestion never takes one.
   const heard = waiting && mine && mine.verb !== "value" ? mine : null;
-  // A yes whose card left the screen mid-Undo is still this card's to carry out: the window's
-  // decide is an approval card's, and the engine knows no proposal by its id.
   const verb = useRef(onVerb);
   useEffect(() => {
     verb.current = onVerb;
@@ -168,7 +154,6 @@ function useOnScreen({
   return { lit, heard };
 }
 
-/** A proposal or suggestion from Atlas, in the card every proactive thing wears. */
 export function ProposalCard({
   id,
   icon,
@@ -193,24 +178,20 @@ export function ProposalCard({
   /** Its id for the voice layer: what "this" means while it's lit. */
   id: string;
   icon: IconName;
-  /** "Routine", "Suggestion". */
   kind: string;
-  /** After the kind: when, where from. */
   meta?: ReactNode;
   title: ReactNode;
   /** What Atlas saw that made it offer this, in one line. */
   why?: ReactNode;
-  /** Still for the rep to rule on; once ruled, the card just says what happened (`status`). */
+  /** Still for the user to rule on; once ruled, the card just says what happened (`status`). */
   waiting: boolean;
   /** Lit as it appears (a card Atlas just made in the chat). */
   aimOnShow?: boolean;
   /** The words that work while it's lit, each also a click. */
   say: readonly Sayable[];
-  /** The quiet keys that do the same. */
   keys: ReactNode;
   /** What a spoken yes does, for the undo bar: "Saving routine". */
   doing: string;
-  /** A spoken verb, after its undo. */
   onVerb: (verb: SpokenVerb) => void;
   /** Whether "not now" puts it aside (Actable.putsAside); false refuses a spoken one. */
   putsAside?: boolean;
@@ -251,7 +232,6 @@ export function ProposalCard({
           {keys}
         </CardFoot>
       )}
-      {/* A row of its own, so a chip keeps to its words' width in the card's stretching column. */}
       {!waiting && status && <div className="flex">{status}</div>}
     </CardFrame>
   );

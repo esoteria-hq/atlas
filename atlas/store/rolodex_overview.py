@@ -1,13 +1,6 @@
 """A Rolodex page's overview: the few short lines the app shows first, under "At a glance", kept
 in the page's top block as `overview`
-(docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md).
-Who they are, where things stand (two or three points, each marked whose move it is), the next
-step, a short preview of each of the page's sections, the date it was written and the fingerprint
-of the page's words it was written from (`of`), so a page whose words changed since shows no
-overview until a fresh one is written. One that says nothing (no who, standing, next or
-sections) is the writer finding nothing beyond the page's heading: kept so those words aren't
-asked about again, and shown as no overview. Its limits are checked with the top block, on every
-write, whoever writes it. Pure: no files, no model."""
+(docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md)."""
 
 import hashlib
 import re
@@ -18,8 +11,6 @@ from typing import Any, Literal, cast
 Move = Literal["user", "them", "none"]
 
 MOVES: frozenset[str] = frozenset({"user", "them", "none"})
-# The upper limits, in words; the writer is asked for four to five lines in all (fewer for a thin
-# page), never the whole story (the user, 2026-11-07).
 WHO_WORDS = 40
 STANDING_POINTS = 3
 STANDING_WORDS = 25
@@ -42,20 +33,18 @@ class Overview:
     who: str
     standing: tuple[Standing, ...]
     next: str | None
-    # Each section's preview, by its heading as the page writes it.
     sections: Mapping[str, str]
     written: str
     of: str
 
     @property
     def says_nothing(self) -> bool:
-        """Whether the page said nothing beyond its heading: no who, standing, next or sections."""
         return not (self.who or self.standing or self.next or self.sections)
 
 
 def fingerprint(words: str) -> str:
-    """The fingerprint of a page's words (below its top block, without the Touches section code
-    keeps), which an overview names as what it was written from."""
+    """The fingerprint an overview names as what it was written from; `words` are the page's below
+    its top block, without the Touches section."""
     plain = "\n".join(line.rstrip() for line in words.strip().splitlines())
     return hashlib.sha256(plain.encode("utf-8")).hexdigest()[:12]
 
@@ -105,13 +94,11 @@ def _says_nothing(fields: Mapping[str, Any]) -> bool:
 
 
 def fitting(previews: Mapping[str, str]) -> dict[str, str]:
-    """The section previews within their limit, the rest left out."""
     return {heading: line for heading, line in previews.items() if _within(line, PREVIEW_WORDS)}
 
 
 def of_top(fields: Mapping[str, Any]) -> Overview | None:
-    """The page's overview from its top block; None when it has none (its shape was checked when
-    the page was written)."""
+    """The page's overview from its top block, its shape already checked; None when it has none."""
     value = fields.get("overview")
     if not isinstance(value, dict):
         return None
@@ -137,7 +124,6 @@ def of_top(fields: Mapping[str, Any]) -> Overview | None:
 
 
 def as_field(overview: Overview) -> dict[str, Any]:
-    """The overview as its top block field holds it."""
     field: dict[str, Any] = {
         "who": overview.who,
         "standing": [{"move": point.move, "text": point.text} for point in overview.standing],

@@ -29,7 +29,6 @@ export function RenameField({
   return (
     <input
       aria-label={`Rename ${name}`}
-      // The rep asked to rename: the field takes the keyboard straight away.
       autoFocus
       maxLength={100}
       value={draft}

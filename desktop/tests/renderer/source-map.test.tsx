@@ -1,5 +1,4 @@
-// Who serves each of the window's reads (api/source-map.ts): each group's servers give that
-// group's members and no other's, and a packaged build reads no sample data.
+// Who serves each of the window's reads (api/source-map.ts).
 import { beforeEach, describe, expect, it } from "vitest";
 import type { EngineClient } from "../../src/renderer/api";
 import { engineConnectors } from "../../src/renderer/api/engine-connectors";
@@ -13,7 +12,6 @@ import {
 import { DEV_SERVER, fakeBridge } from "./fake-bridge";
 import { FakeComputer } from "./fake-grants";
 
-// Building the sources asks nothing of the engine; only calling a read would.
 const engine = {} as EngineClient;
 const BUILDS: readonly Build[] = ["packaged", "dev", "tests"];
 
@@ -25,7 +23,6 @@ beforeEach(() => {
   });
 });
 
-/** The groups whose servers give each member. */
 function owners(): Map<string, Set<string>> {
   const wiring: Wiring = {
     engine,

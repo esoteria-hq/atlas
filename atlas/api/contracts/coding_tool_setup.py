@@ -1,9 +1,7 @@
 """The user's Coding tool setup over the device line (`coding_tools.read`, under Files;
 `desktop/src/main/coding-tool-setup/`): a bounded summary of their Claude Code or Codex on their
 Mac, read by FetchConnectedActivity as a local source
-(docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md). The Mac never
-sends a secret, link, file path, email or the assistant's replies, only names and the user's own
-prompts, shortened."""
+(docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md)."""
 
 from typing import Annotated, Literal
 
@@ -33,8 +31,9 @@ class SetupItem(BaseModel):
     kind: SetupItemKind
     title: Annotated[str, Field(max_length=LONGEST_TEXT)]
     excerpt: Annotated[str, Field(max_length=LONGEST_TEXT)] | None
-    # When it happened, Unix milliseconds; null when the tool doesn't say.
-    occurred_at_ms: Annotated[int, Field(ge=0)] | None
+    occurred_at_ms: Annotated[int, Field(ge=0)] | None = Field(
+        description="When it happened, Unix milliseconds; null when the tool doesn't say."
+    )
 
 
 class CodingToolsReadResult(BaseModel):
@@ -44,7 +43,12 @@ class CodingToolsReadResult(BaseModel):
 
     source: CodingTool
     found: bool
-    # Its sessions on this Mac, at least as many as the recent prompts read.
-    session_count: Annotated[int, Field(ge=0)]
+    session_count: Annotated[
+        int,
+        Field(
+            ge=0,
+            description="Its sessions on this Mac, at least as many as the recent prompts read.",
+        ),
+    ]
     last_active_at_ms: Annotated[int, Field(ge=0)] | None
     items: Annotated[list[SetupItem], Field(max_length=MOST_ITEMS)]

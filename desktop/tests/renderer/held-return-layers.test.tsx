@@ -1,8 +1,5 @@
 // A held Return's repeats in a box that sends on Return are refused by two layers, each tested
-// alone here (A-HELD-5 ruling 3): the box's own check (`components/ui/prompt-field.tsx`, G1) with
-// no window guard at all, and the window's guard (`components/fresh-press-guard.ts`, G2) on a
-// marked box that has no check of its own (the meeting write-up's Tell Atlas box). Each test fails
-// when its one layer is switched off, whatever the other does.
+// alone.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PromptField } from "../../src/renderer/components/ui/prompt-field";
@@ -12,7 +9,7 @@ const repeat = (element: Element) =>
   fireEvent.keyDown(element, { key: "Enter", code: "Enter", repeat: true });
 const fresh = (element: Element) => fireEvent.keyDown(element, { key: "Enter", code: "Enter" });
 
-it("G1: the chat box alone, with no window guard, sends nothing on six repeats and once on a fresh Return", () => {
+it("the chat box alone, with no window guard, sends nothing on six repeats and once on a fresh Return", () => {
   const submitted = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
   render(
     <form aria-label="Chat" onSubmit={submitted}>
@@ -27,7 +24,7 @@ it("G1: the chat box alone, with no window guard, sends nothing on six repeats a
   expect(submitted).toHaveBeenCalledTimes(1);
 });
 
-describe("G2: the window's guard on a marked box with no check of its own", () => {
+describe("the window's guard on a marked box with no check of its own", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);

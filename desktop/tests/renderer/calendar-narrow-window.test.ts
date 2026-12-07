@@ -1,6 +1,5 @@
-// Calendar puts the month under the day in a small window (ESO-380). jsdom cannot lay out a
-// page: this reads the sheet in order, as the browser does at a given window width, and takes
-// each property's last declaration that applies.
+// Calendar puts the month under the day in a small window.
+// jsdom cannot lay out a page, so this reads the sheet's rules in order for a given width.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";

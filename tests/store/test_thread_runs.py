@@ -1,7 +1,5 @@
-"""One run per Open item at a time, read at pickup (docs/adr/2026-11-15-one-run-per-open-item.md):
-a ready Wake-up waits while another on its thread or its Open item is at work, a helper of it
-included; never for work waiting on the user, work only queued, work an engine that stopped left
-running, for its own helpers, or as the user's chat."""
+"""One run per Open item at a time, read at pickup
+(docs/adr/2026-11-15-one-run-per-open-item.md)."""
 
 from contextlib import closing
 from datetime import UTC, datetime

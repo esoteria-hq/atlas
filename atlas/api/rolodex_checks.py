@@ -1,13 +1,6 @@
-"""A Rolodex reading's check (.scratch/rolodex-wiki/spec.md, Checking a reading;
-docs/adr/2026-11-25-a-rolodex-readings-changes-are-checked-before-they-land.md): a reading writes
-into a held copy of the Rolodex (`store.rolodex_held`), and once it ends, however it ends, code
-starts a quiet run of Atlas's own over that copy (toolset rolodex_check, surface rolodex, on the
-reading's model), told the reading's changes page by page, which checks each claim against its
-source; once the check ends, however it ends, code applies the copy onto the Rolodex. A reading
-that changed no page lands at once; one whose limit can't pay for its check lands unchecked, its
-log saying why; a copy that can't be read is dropped, and its people are read again by the next
-reading. The check spends the reading's limit (the day's, or the first fill's), the share a
-reading leaves for it (`rolodex_readings.READING_SHARE`) and what the reading didn't spend."""
+"""A Rolodex reading's check: its held copy is checked claim by claim before it lands.
+
+See docs/adr/2026-11-25-a-rolodex-readings-changes-are-checked-before-they-land.md."""
 
 import asyncio
 import contextlib
@@ -33,8 +26,6 @@ from atlas.store.rolodex_top_block import is_page_path
 logger = logging.getLogger(__name__)
 
 _HEADING = "Rolodex check"
-# How much of the reading's changes the check's message shows as diffs, in characters; the pages
-# past it are listed for the check to read whole.
 _SHOWN = 30_000
 
 # What comes next for a held copy: its reading still at work (or waiting on its card) holds up
@@ -44,7 +35,6 @@ type Step = Literal["reading", "drop", "check", "checking", "apply"]
 
 
 def _step(row: Held | None, broken: Callable[[], bool]) -> Step:
-    """`broken` is asked only of a copy about to be checked or applied: it reads git."""
     if row is not None and not row.ended:
         return "reading"
     if row is not None and row.check is not None and not row.checked:
@@ -60,10 +50,7 @@ class RolodexChecks:
     def __init__(self, agent: Agent, database: sqlite3.Connection) -> None:
         self._agent, self._database = agent, database
         self._applying: asyncio.Task[tuple[str, Applied | None]] | None = None
-        # The reading whose copy `_applying` lands, until what applying did is recorded.
         self._landing: str | None = None
-        # Each applied reading's pages that kept the Rolodex's words over its own, by its task,
-        # until its batch settles: the people on them go back to the list to be read again.
         self.clashed: dict[str, set[str]] = {}
 
     def tick(self, local: datetime) -> bool:
@@ -102,8 +89,6 @@ class RolodexChecks:
         return waiting
 
     def _check(self, task: str, row: Held, local: datetime) -> None:
-        """Start the reading's check, or apply its copy at once: with no page changed, nothing
-        to check; with its limit spent, unchecked."""
         changed = [each for each in rolodex_held.changes(task) if is_page_path(each.path)]
         if not changed:
             self._apply(task, row, local, None)
@@ -134,7 +119,6 @@ class RolodexChecks:
             )
 
     def _apply(self, task: str, row: Held, local: datetime, said: str | None) -> None:
-        """Apply the held copy off the event loop, its log first saying `said` of its check."""
         at = local.strftime("%Y-%m-%d %H:%M")
         heading = f"{_name(row, local)}: {said}" if said else None
         self._landing = task
@@ -154,14 +138,10 @@ class RolodexChecks:
         self.clashed.clear()
 
 
-# What the log says of a check that ended before it finished.
 _STOPPED = "stopped before it finished; what it didn't check landed as the reading wrote it"
 
 
 def _land(task: str, heading: str | None, at: str) -> tuple[str, Applied | None]:
-    """Log `heading` in the held copy, then apply it onto the Rolodex: the reading's task and
-    what applying did. A copy that fails to apply is dropped, so no reading waits on it for
-    ever."""
     try:
         if heading is not None:
             with rolodex_held.held(task), contextlib.suppress(Refused):
@@ -182,8 +162,6 @@ def _land(task: str, heading: str | None, at: str) -> tuple[str, Applied | None]
 
 
 def _left(database: sqlite3.Connection, row: Held) -> float | None:
-    """What is left of the limit the reading spent (None: no limit, as for Glances' or on a
-    self-hosted Atlas)."""
     settings = config.rolodex_settings()
     if row.kind == "glances":
         return None
@@ -195,14 +173,11 @@ def _left(database: sqlite3.Connection, row: Held) -> float | None:
 
 
 def _name(row: Held, local: datetime) -> str:
-    """The reading as the check's log heading names it: its kind and when it began."""
     began = datetime.fromtimestamp(row.started_at, local.tzinfo)
     return f"{LOGGED[row.kind]} of {began.strftime('%Y-%m-%d %H:%M')}"
 
 
 def _words(name: str, changed: list[FileChange]) -> str:
-    """The check's message: each page the reading made or changed as its diff, up to `_SHOWN`
-    characters, then the pages past it by path."""
     shown: list[str] = []
     listed: list[str] = []
     used = 0
@@ -227,6 +202,5 @@ def _words(name: str, changed: list[FileChange]) -> str:
 
 
 def _hunks(diff: str) -> str:
-    """A unified diff from its first hunk on, without git's header lines."""
     start = diff.find("\n@@")
     return (diff[start + 1 :] if start >= 0 else diff).rstrip("\n")

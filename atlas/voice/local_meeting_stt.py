@@ -25,8 +25,7 @@ from atlas.voice.meeting_stt import (
 
 logger = logging.getLogger(__name__)
 
-# Parakeet attends to the whole window. The overlap gives boundary words context without
-# increasing the model's memory with the length of the meeting.
+# Parakeet attends to the whole window; the overlap gives boundary words context.
 _WINDOW = 90 * RATE
 _OVERLAP = 2 * RATE
 
@@ -122,7 +121,6 @@ async def _prepare(
     try:
         return await asyncio.shield(work)
     except asyncio.CancelledError:
-        # The worker may still be writing into the temporary recording directory.
         with suppress(Exception):
             await work
         raise

@@ -1,7 +1,4 @@
-"""Only the user's own chat (or their reply on a card: tests/api/test_brief_format.py) saves or
-removes a skill, so nothing Atlas reads in work the user didn't start, such as an incoming email,
-can rewrite how Atlas does a kind of work. No other run, Compose and a helper included, is offered
-the tool."""
+"""Only the user's own chat (or their reply on a card) saves or removes a skill."""
 
 import base64
 import json
@@ -24,11 +21,7 @@ _SKILL_MD = (
     "---\nOpen with the renewal date."
 )
 _WORKFLOW: dict[str, object] = {"files": {"SKILL.md": _SKILL_MD}}
-# Every other run isn't offered UpdateSkill (`offered_toolsets.OfferedToolsets`), so dispatch
-# refuses the call before its handler, whose own check refuses it there too.
 _REFUSED = "Tool 'UpdateSkill' does not exist."
-# What a run that may save a skill is told (prompt_text.LASTING_WAYS_OF_WORKING, the
-# skill-authoring load-first rule), and no other run is.
 _SAVE_IT = "save it with UpdateSkill"
 _AUTHORING = "Before saving, rewriting, or deleting a skill, load the `skill-authoring` skill"
 
@@ -36,8 +29,6 @@ _AUTHORING = "Before saving, rewriting, or deleting a skill, load the `skill-aut
 async def _save_in(
     fake_openai: FakeOpenAI, trigger: Trigger, toolset: str, *, helper: bool = False
 ) -> dict[str, object]:
-    """One run of this kind (a helper's: under a chat's task) that calls `UpdateSkill`; what the
-    call gave back to the model."""
     return await _call_in(fake_openai, trigger, toolset, "UpdateSkill", _WORKFLOW, helper=helper)
 
 
@@ -50,10 +41,7 @@ async def _call_in(
     *,
     helper: bool = False,
 ) -> dict[str, object]:
-    """One run of this kind (a helper's: under a chat's task) that calls `tool`; what the call
-    gave back to the model."""
     with closing(connect()) as database:
-        # The suite's reviewer allows the save, as a run's real one is always there.
         agent = Agent(
             database,
             fake_openai.client(),
@@ -95,7 +83,6 @@ def _skills() -> set[str]:
 
 
 def _made_by_the_user() -> str:
-    """A skill the user made, saved in their own chat earlier; its version."""
     identity = management.install({"SKILL.md": base64.b64encode(_SKILL_MD.encode()).decode()})
     return catalog.resolve(identity, inspection=True).version
 
@@ -128,7 +115,6 @@ async def test_a_helper_cannot_save_a_skill(fake_openai: FakeOpenAI) -> None:
 async def test_the_users_own_chat_saves_a_skill(fake_openai: FakeOpenAI) -> None:
     result = await _save_in(fake_openai, "chat", "chat")
 
-    # The result is said in the user's words, with no skill id (issue 62).
     assert "personal:" not in str(result["message"])
     assert "personal:renewal-follow-up" in _skills()
 
@@ -175,9 +161,7 @@ async def test_the_users_own_chat_removes_a_skill_they_made(fake_openai: FakeOpe
 
 
 async def _instructions(fake_openai: FakeOpenAI, trigger: Trigger, toolset: str) -> str:
-    """The instructions one run of this kind gave the model."""
     with closing(connect()) as database:
-        # The suite's reviewer allows the save, as a run's real one is always there.
         agent = Agent(
             database,
             fake_openai.client(),
@@ -215,7 +199,6 @@ async def test_work_that_cannot_save_a_skill_is_never_told_to(
 async def test_the_users_own_chat_is_told_how_to_save_a_skill(fake_openai: FakeOpenAI) -> None:
     told = await _instructions(fake_openai, "chat", "chat")
 
-    # v2's Skills section (atlas/harness/chat_sections.py).
     assert "Saving a clearly reusable multi-step task as a skill is a normal autonomous" in told
     assert '(UpdateSkill, action "write")' in told
     assert _AUTHORING in told

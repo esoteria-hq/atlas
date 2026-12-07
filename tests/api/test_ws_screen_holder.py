@@ -1,6 +1,4 @@
-"""Who holds the cloud computer, as `computer.update` says it every time: a Hand back made on
-another device reaches every window, and opening the Screen learns the holder from the cloud
-computer itself, so "You're in control" never outlives the user's control."""
+"""Who holds the cloud computer, as `computer.update` says it every time."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,7 +33,6 @@ def test_a_hand_back_from_another_device_says_atlas_holds_the_cloud_computer(
 def test_opening_the_screen_while_the_user_holds_it_says_the_user(
     rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # The user took over before this engine started, so only the cloud computer knows.
     fake_cloud_computer.controls.default = "rep"  # allow-word: rep - the cloud computer's own word
     session = rpc.call("session.create")["session_id"]
 
@@ -49,8 +46,6 @@ def test_opening_the_screen_while_the_user_holds_it_says_the_user(
 def test_a_recording_that_pauses_tells_the_window_the_user_holds_the_task_at_once(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # The cloud computer paused the recording and gave the task to the user itself; the window
-    # hears it without opening the Screen.
     fake_cloud_computer.file("downloads/screen-demo.mp4", b"guarded-encoded-frames")
     fake_cloud_computer.recording_paused = True
     fake_openai.reply(ToolCall("RecordScreen", {"seconds": 10}, call_id="record-call"))

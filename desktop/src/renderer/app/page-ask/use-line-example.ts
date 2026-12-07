@@ -1,9 +1,4 @@
-// The one sentence a list's Atlas line offers (N1; .scratch/personal-suggestions/spec.md, decision
-// 7): the page's first suggestion from Atlas (`page.suggest`), shown by its label and asking its
-// whole question in a new chat, said or clicked; the page's fixed sentence while none has arrived
-// or when the page earns none. Asked of Atlas on its own, as the ask box's suggestions are asked
-// only once it opens. It asks the model, so with the model off there is none (R31), and while a
-// card is lit its words are the screen's one invitation, so there is none either (P10).
+// The one sentence a list's Atlas line offers: Atlas's first suggestion, else the page's own.
 import type { LineExample } from "../../components/page";
 import { useModelOff } from "../../api/health";
 import { usePlaceReports } from "../../api/suggestion-reports";
@@ -21,7 +16,6 @@ export function useLineExample(spec: PageAskSpec): LineExample | undefined {
   const modelOff = useModelOff();
   const quiet = lit || modelOff;
   const [chip] = useSuggestedAsks(spec.page, { given: spec.asks, enabled: !quiet });
-  // The suggestion offered is reported shown in the list's own place, and picked by click or voice.
   const pick = usePlaceReports(placeOf(spec.page), chip && !quiet ? [chip] : []);
   if (quiet) return undefined;
   if (chip) {

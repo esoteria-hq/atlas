@@ -16,9 +16,6 @@ from tests.fakes.side_calls import is_side_call, is_vision_call
 
 
 def _looks_pass_storyboards_only(fake_openai: FakeOpenAI) -> None:
-    """A look passes a slide asked about as a storyboard's and fails any other for its plan
-    text, as the look failed the storyboard the user approved."""
-
     def as_storyboard(body: Json) -> bool:
         return is_vision_call(body) and "storyboard slide" in json.dumps(body)
 
@@ -88,9 +85,6 @@ def _sent(events: list[Json]) -> list[str]:
 def test_the_chat_hears_a_decks_first_step_before_it_loads_slides(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The chat's first message names its first step, sent before any skill loads; asked for a
-    # deck it said "Building the four-slide deck now", though a deck starts with an outline the
-    # user approves (PR #262's third run, 2 of 2).
     fake_openai.reply("Ready.", when=_chat)
     rpc.submit(rpc.call("session.create")["session_id"], "Make me a four-slide Q4 pipeline deck")
 
@@ -107,8 +101,6 @@ def test_the_chat_hears_a_decks_first_step_before_it_loads_slides(
 def test_a_chat_cant_brief_a_new_decks_build_past_an_unanswered_storyboard(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Told "go ahead, your own style", the chat briefed its builder "do NOT stop for template or
-    # storyboard approval" (PR #262's third run).
     brief = {
         "subagent_type": "knowledgeWork",
         "description": "Q4 pipeline deck build",
@@ -130,8 +122,6 @@ def test_a_chat_cant_brief_a_new_decks_build_past_an_unanswered_storyboard(
 def test_a_storyboard_sent_is_named_a_plan_and_never_ends_the_turn(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # A one-shot, one-slide deck went to the user as its storyboard, its plan text standing for the
-    # deck (PR #262's run): sent, a storyboard says it is the plan, and the turn goes on.
     _looks_pass_storyboards_only(fake_openai)
 
     def attach_and_end(_: Json) -> Json:
@@ -157,8 +147,6 @@ def test_a_storyboard_sent_is_named_a_plan_and_never_ends_the_turn(
 def test_a_storyboard_inspected_for_its_layouts_is_never_failed_for_bracketed_plan_lines(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The deck's builder inspects the storyboard with WriteDocument to read its layouts (run
-    # 2026-11-10-09-20-57-14407); its plan lines may name what goes there in brackets.
     _looks_pass_storyboards_only(fake_openai)
     planned = {
         **STORYBOARD,
@@ -185,9 +173,6 @@ def test_a_storyboard_inspected_for_its_layouts_is_never_failed_for_bracketed_pl
 def test_a_storyboard_sent_is_never_a_document_or_a_made_file_only_the_deck_is(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Sent, the plan was recorded as delivered: Documents listed it until the deck replaced it,
-    # and forever when the user never approved it. A plan is a step of the work, never listed;
-    # the chat's card still shows it, named a plan.
     def attach(storyboard: bool):
         def attaching(_: Json) -> Json:
             with closing(connect()) as database:

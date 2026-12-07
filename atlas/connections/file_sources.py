@@ -1,23 +1,5 @@
 """File sources: the one way a tool names a file Atlas can reach, and the one way a card fetches it
-after Approve. Every tool names a file in the file shape (`SHAPE`, one JSON schema they share):
-exactly one of a message file of the asking session, or one given with the answer to its card's
-question (`message_file_id`), a published file (`published_id`), a file in the task's cloud
-computer folders (`path`), a Drive or OneDrive file or a file posted in Slack (`file_id`, told
-apart by its shape, with the `account` or workspace it is in), or an email's attachment
-(`message_id` and `attachment_id`, with its `account`).
-
-`pin` resolves one now into the entry a card's payload keeps: where it is, its name, size and
-media type, and its digest where the source has a fixed one (message, published and cloud
-computer files); `total_over` says what pinned files come to when it is more than a card
-carries, as far as their sizes are known. `fetch` reads a pinned entry's bytes after Approve,
-checked against that digest, and `fetch_all` every file a card sends, within its most.
-`bytes_now` pins and fetches at once, for private work. An entry's `source` is `message_file`
-(with its session), `published`, `cloud_computer` (with its task and epoch, and its task folder
-when the task has one), `file` (Drive or OneDrive), `email` or `slack`, the last three with the
-connection they are in; one a card made before file sources, with no connection id, is fetched
-through the card's own connection.
-`ONE_FILE`, `REACHABLE` and `NAMING` are how the tools taking files describe them to the
-model."""
+after Approve."""
 
 import asyncio
 import hashlib
@@ -50,9 +32,7 @@ from atlas.store import message_files, published_files, task_folders, task_input
 from atlas.store.approvals import JsonObject
 from atlas.store.connections import PROVIDER_NAMES
 
-# The keys that each name a file one way; `message_id` goes with `attachment_id`.
 _WAYS = ("message_file_id", "published_id", "path", "file_id", "message_id")
-# The most a published file's read gives at once.
 _CHUNK = 1024 * 1024
 MB = 1024 * 1024
 
@@ -62,12 +42,10 @@ ONE_FILE = (
     " account} a Drive or OneDrive file from SearchConnectedFiles or a Slack file's id (F…) or"
     " link, or {message_id, attachment_id, account} an email's attachment from ReadEmailThread."
 )
-# What a tool taking files takes, for its description: "It attaches any file Atlas can reach (…)."
 REACHABLE = (
     "any file Atlas can reach (one the user sent in this chat, one Atlas made, or one on the cloud"
     " computer, in Drive or OneDrive, in an email or in Slack)"
 )
-# How a parameter taking files in the file shape names each, for its description.
 NAMING = f"{ONE_FILE} Docs, Sheets and Slides go as PDF."
 
 SHAPE: JsonObject = {
@@ -111,30 +89,23 @@ SHAPE: JsonObject = {
 }
 
 
-class Refused(Exception):
-    """The file can't be named as asked; the message tells the model why."""
+class Refused(Exception): ...
 
 
 @dataclass(frozen=True)
 class Asking:
-    """Who names a file: the run's connections and cloud computer, its session (whose message
-    files it reaches) and its task (whose cloud computer folders it reaches, and the message
-    files given with the answers to its card's questions)."""
-
     using: Using
     session_id: str
     task_id: str | None = None
     epoch: int | None = None
-    # The connection the file is for (an email's account), which a file in one of several
-    # accounts is looked for in when none is named.
     near: Reach | None = None
 
 
 async def pin(named: JsonObject, asking: Asking) -> JsonObject:
-    """The payload entry for the file `named` names, resolved now. Raises Refused for a shape
-    naming no file or several, a file another session sent (unless it answered the task's card's
-    question) or not wholly sent, a file Atlas no longer keeps, no cloud computer, an account
-    that isn't connected or didn't let Atlas in, and a provider's refusal or silence."""
+    """Raises Refused for a shape naming no file or several, a file another session sent (unless
+    it answered the task's card's question) or not wholly sent, a file Atlas no longer keeps, no
+    cloud computer, an account that isn't connected or didn't let Atlas in, and a provider's
+    refusal or silence."""
     way = way_of(named)
     if way is None:
         raise Refused(ONE_FILE)
@@ -159,10 +130,9 @@ async def pin(named: JsonObject, asking: Asking) -> JsonObject:
 
 
 async def fetch(entry: JsonObject, using: Using, card: Reach | None = None) -> FileContent:
-    """The bytes of the file a payload entry names, read now, checked against the digest it was
-    pinned with; `card` is the card's own connection, which an entry with no connection id (made
-    before file sources) is fetched through. Raises ProviderError saying which file changed, is
-    gone or couldn't be read."""
+    """Checked against the digest it was pinned with; an entry with no connection id is fetched
+    through `card`. Raises ProviderError saying which file changed, is gone or couldn't be
+    read."""
     if (inside := entry.get("inside")) is not None:
         return await _taken_out(await fetch(entry["of"], using, card), str(inside))
     name = str(entry["name"])
@@ -191,10 +161,9 @@ async def fetch_all(
     too_big: str,
     nothing: str,
 ) -> list[FileContent]:
-    """Every file a card sends, fetched now in its order as `fetch` fetches each (`card` the
-    card's own connection), stopping once they come to more than `most_bytes`. Nothing has gone
-    yet: raises ProviderError saying which file changed, is gone or couldn't be read, followed by
-    `nothing` ("Nothing was sent."), or saying `too_big` once they come to too much."""
+    """In the card's order, stopping once they come to more than `most_bytes`. Raises
+    ProviderError saying which file changed, is gone or couldn't be read, followed by `nothing`,
+    or saying `too_big` once they come to too much."""
     fetched: list[FileContent] = []
     for entry in entries:
         try:
@@ -211,9 +180,6 @@ async def fetch_all(
 
 
 async def _inside(of: JsonObject, inside: str, using: Using) -> JsonObject:
-    """The entry for the file named `inside` attached in the saved email file `of` pins: `of`
-    itself, fetched again (and checked) whenever the file is, and the attached file's name, size
-    and media type as taken out now. Raises Refused."""
     try:
         found = await _taken_out(await fetch(of, using), inside)
     except ProviderError as error:
@@ -229,8 +195,6 @@ async def _inside(of: JsonObject, inside: str, using: Using) -> JsonObject:
 
 
 async def _taken_out(email_file: FileContent, inside: str) -> FileContent:
-    """The file named `inside` attached in `email_file`. Raises ProviderError when it isn't a
-    saved email file or holds no file named so."""
     kind = file_text.readable(email_file.mime_type, email_file.name) or ""
     try:
         name, media_type, content = await asyncio.to_thread(
@@ -242,8 +206,7 @@ async def _taken_out(email_file: FileContent, inside: str) -> FileContent:
 
 
 def way_of(named: JsonObject) -> str | None:
-    """The one way `named` names a file (`message_file_id`, `published_id`, `path`, `file_id`, or
-    `message_id` with its `attachment_id`); None when it names none or several."""
+    """None when `named` names no file or several."""
     ways = [way for way in _WAYS if _text(named, way) is not None]
     if len(ways) != 1 or (ways == ["message_id"] and _text(named, "attachment_id") is None):
         return None
@@ -253,9 +216,8 @@ def way_of(named: JsonObject) -> str | None:
 async def bytes_now(
     named: JsonObject, asking: Asking, *, most_bytes: int | None = None
 ) -> FileContent:
-    """The file `named` names and its bytes, for private work: pinned and fetched at once; with
-    `most_bytes`, a larger file is refused, before it is fetched when its size is known. Raises
-    Refused."""
+    """With `most_bytes`, a larger file is refused, before it is fetched when its size is known.
+    Raises Refused."""
     entry = await pin(named, asking)
     within(str(entry["name"]), int(entry.get("size") or 0), most_bytes)
     try:
@@ -267,7 +229,7 @@ async def bytes_now(
 
 
 def within(name: str, size: int, most_bytes: int | None) -> None:
-    """Refuses a file of `size` bytes over `most_bytes`, when there is a most."""
+    """Raises Refused for a file of `size` bytes over `most_bytes`."""
     if most_bytes is not None and size > most_bytes:
         raise Refused(
             f"{name} is {size / MB:.0f} MB, more than the {most_bytes // MB} MB Atlas takes here."
@@ -275,17 +237,13 @@ def within(name: str, size: int, most_bytes: int | None) -> None:
 
 
 def total_over(entries: Sequence[JsonObject], most_bytes: int) -> str | None:
-    """What pinned files come to in all ("26 MB") when that is more than `most_bytes`, as far as
-    their sources said their sizes (a Doc's PDF is weighed only when it is made, after Approve),
-    for the caller to refuse them before any card; None when they fit."""
+    """None when they fit, as far as their sources said their sizes (a Doc's PDF is weighed only
+    after Approve)."""
     total = sum(int(entry.get("size") or 0) for entry in entries)
     return f"{total / MB:.0f} MB" if total > most_bytes else None
 
 
 def _message_file(asking: Asking, file_id: str) -> JsonObject:
-    """A file the rep sent in the asking session, or one they gave with the answer to a question
-    of the asking task's card (`task_inputs`, as `ReadMessageFile` reads it), pinned with the
-    session it is kept in."""
     database = asking.using.database
     file = message_files.in_session(database, asking.session_id, file_id)
     if file is None and asking.task_id and (task := tasks.find(database, asking.task_id)):
@@ -378,7 +336,6 @@ async def _slack(asking: Asking, link: FileLink, account: str | None) -> JsonObj
     if not connected:
         raise Refused(nothing_does("slack"))
     near = asking.near.connection.id if asking.near else None
-    # The workspace the file is for is looked in first.
     connected.sort(key=lambda reach: reach.connection.id != near)
     try:
         there, found = await slack_files.posted(connected, link, account)
@@ -393,9 +350,6 @@ async def _slack(asking: Asking, link: FileLink, account: str | None) -> JsonObj
 
 
 def _account(asking: Asking, account: str | None, kind: str) -> Reach:
-    """The connection a file is in: the account named; else the only one that lets Atlas use
-    `kind` ("files", "mail"), or of several the one the file is for. Raises Refused and
-    NotConnected."""
     using = asking.using
     if account is not None:
         reach = reach_for(using, account, kind)
@@ -420,8 +374,6 @@ def _account(asking: Asking, account: str | None, kind: str) -> Reach:
 def _entry(
     reach: Reach, source: str, name: str, size: int | None, media_type: str, **where: str
 ) -> JsonObject:
-    """A file in a connection: where it is (the connection, named as the rep knows it, and its
-    id there), its name, its size when the provider says, and its media type."""
     connection = reach.connection
     account = f"{connection.workspace_name} workspace" if connection.workspace else reach.account
     return {
@@ -520,9 +472,8 @@ def _refused(reach: Reach, error: ProviderError | httpx.HTTPError) -> Refused:
 
 
 def guessed(name: str) -> str:
-    """The media type a file named `name` goes as when nothing else says: Atlas's own for words it
-    reads (a `.ts` is TypeScript, not the video the common table makes it), else the common
-    guess."""
+    """Atlas's own media type for words it reads, since the common table takes a `.ts` for video;
+    else the common guess."""
     own = message_files.media_type_of(name, "")
     if own and own.startswith("text/"):
         return own

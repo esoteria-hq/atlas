@@ -1,10 +1,4 @@
-"""The example week as Maya's HubSpot holds it (.scratch/rolodex/spec.md, Testing Decisions): her
-account northwind.io, where she is owner 301 and Jordan, her teammate, owner 302. Maya owns Acme
-(company 88120), Priya (contact 5512) and the Acme pilot (deal 18273645, "Presentation scheduled",
-20,000 USD), which Dan (contact 5513, Jordan's) is on too. Jordan owns Globex, Nina and the Globex
-renewal. On the pilot: the Oct 3 kickoff, which HubSpot marks completed; Maya's call with Priya on
-Oct 7 and one Priya didn't answer on Oct 8; Maya's note of Oct 6; and her Oct 1 proposal, logged
-from Gmail. Plus how to connect HubSpot as Maya."""
+"""The example week as Maya's HubSpot holds it."""
 
 from contextlib import closing
 

@@ -58,24 +58,19 @@ export { asksWhatNeedsMe } from "./what-needs-me";
 
 export { RETURNED_MS } from "./controller-base";
 
-/** A follow-up press over another app captures again (P22, FIX-SPEC-PILL ask 49 amends ADR
- * 2026-10-26). A different ruling is this one line. */
+/** A follow-up press over another app captures again
+ * (docs/adr/2026-10-26-compose-keeps-its-context-and-destination.md). */
 const FOLLOW_UP_LOOKS_AGAIN = true;
 
-/** On a Mac, Tab types only into the field the helper proved at the press (P21). A different
- * ruling is this one line. */
+/** On a Mac, Tab types only into the field the helper proved at the press. */
 const TAB_NEEDS_TARGET = true;
 
 export class ComposeController extends ComposeBase {
   private readonly listening: Listening;
-  /** Screen Recording being off is said once per run of the app. */
   private toldCantSee = false;
-  /** Whose computer this is: a Mac's capture names its field, Windows' does not (P21). */
   private get platform(): NodeJS.Platform {
     return this.ports.platform ?? process.platform;
   }
-  /** When the key was let go for the press now going (P26: release to the answer shown); for an
-   * ask with no key to let go (verify-atlas's say, an answer to questions), when it was made. */
   private releasedAt: number | undefined;
   private readonly pressTime = new PressTime();
 
@@ -113,7 +108,6 @@ export class ComposeController extends ComposeBase {
         this.letGo();
         const phase = this.phase;
         if (phase.kind === "listening") {
-          // A follow-up that said nothing loses nothing: what stood comes back (P-R201).
           if (quiet && phase.stood) this.bringBack(phase.stood, phase.cameForward === true, line);
           else {
             if (phase.stood) this.leave(phase.stood);
@@ -183,7 +177,6 @@ export class ComposeController extends ComposeBase {
       if (app !== expectedApp)
         throw new Error(`Expected ${expectedApp} in front; found ${app ?? "no app"}`);
     }
-    // verify-atlas's say is a press the user started (P13), timed as the key's is.
     this.pressTime.start();
     this.releasedAt = Date.now();
     this.ports.capsule.pressOpen?.();
@@ -194,7 +187,7 @@ export class ComposeController extends ComposeBase {
     return this.pressTime.endedIn(await this.untilHeld(this.hear(words, expectedApp ?? null)));
   }
 
-  /** The rep answered the questions in the capsule: the answer is their next press. */
+  /** The user answered the questions in the capsule: the answer is their next press. */
   answered(answers: string[]): void {
     if (this.phase.kind !== "questions") return;
     const { app, context } = this.phase;
@@ -208,12 +201,9 @@ export class ComposeController extends ComposeBase {
     if (phase.kind === "working") {
       this.ports.resetGesture();
       if (KEY_STOPS_WORK) {
-        // The key while Atlas works stops it, and this press listens to nothing.
         this.stop(phase);
         return;
       }
-      // Nothing is lost: the bar says Atlas is still on the last ask, then shows its Status line
-      // again; no sound, nothing stopped. Esc alone stops work.
       clearTimeout(phase.still);
       phase.still = setTimeout(() => {
         phase.still = undefined;
@@ -222,12 +212,9 @@ export class ComposeController extends ComposeBase {
       this.showWorking(phase);
       return;
     }
-    // A new press says the words again: those held for review go unsent.
     if (phase.kind === "review") phase.decide(false);
     this.pressTime.start();
     this.latch(this.ports.atlasWindow.inFront());
-    // Inside Atlas the lit card's light answers the key while it is down (P12); over another app,
-    // the ring does.
     if (this.phase.kind === "listening" && this.phase.inAtlas) {
       this.pressingTold = true;
       this.ports.atlasWindow.pressing?.(true);
@@ -237,23 +224,14 @@ export class ComposeController extends ComposeBase {
     );
   }
 
-  /** The key went down: where the words go is settled now. The capsule comes first while what it
-   * shows holds the words: questions, or a drafted card waiting (acted on first), with Atlas's
-   * window in front or not. An answer alone holds them only over another app; with Atlas's window
-   * in front the window takes them and the answer leaves (P-R199 b). */
   private latch(atlasInFront: boolean): void {
     let stood = this.shown();
-    // With Atlas's window in front, an answer alone does not hold the key: the window takes it,
-    // and the answer leaves at this press (P-R199 b). Questions and a waiting card keep it.
     if (atlasInFront && stood?.kind === "answer" && !stood.card?.view.waiting) {
       this.leave(stood);
       stood = undefined;
     }
     const under = stood?.kind === "answer" && stood.text ? stood.text : undefined;
-    // A drafted card waiting in the answer is what the words act on first: it stays followed.
     const over = stood?.kind === "answer" && stood.card?.view.waiting ? stood : undefined;
-    // What stood is kept, its clock stopped and Tab given back, until the words say whether it is
-    // followed up (P-R201).
     if (stood?.kind === "answer") clearTimeout(stood.tabTimer);
     this.phase = {
       kind: "listening",
@@ -264,18 +242,14 @@ export class ComposeController extends ComposeBase {
       ...(stood && { stood }),
       context: stood?.context,
     };
-    // Paused once the phase has moved, so its last-seconds call re-shows nothing.
     stood?.timer.pause();
     this.syncKeys();
   }
 
-  /** The words heard for the press latched: to the capsule's card, Atlas's window or an ordinary
-   * press. */
   private hear(text: string, app: string | null): Promise<PressOutcome> {
     const phase = this.phase;
     if (phase.kind === "listening" && phase.over)
       return this.onCard(phase.over, text, app, phase.context, phase.saidTo);
-    // Words came: what stood under the press has had its turn.
     const follow = phase.kind === "listening" && phase.stood !== undefined;
     if (phase.kind === "listening" && phase.stood) this.leave(phase.stood);
     return this.run({
@@ -290,19 +264,10 @@ export class ComposeController extends ComposeBase {
   private captureAtPress(app: string | null): void {
     const phase = this.phase;
     if (phase.kind !== "listening" || phase.inAtlas) return;
-    // A follow-up looks again (P22): a press over another app always captures, at its own
-    // key-down, and the new capture replaces the kept context only when it saw something (a
-    // picture or a field), so "warmer" on a draft still works when the helper could not look. An
-    // answer to questions keeps its context (ADR 2026-10-26). Follow-ups need the key: the capsule
-    // never takes focus, so it cannot be typed into, and a microphone left open after an answer
-    // would be Atlas listening unasked. A typed follow-up belongs to the window, through the door
-    // (P47).
     const kept = phase.context;
     if (kept && (!FOLLOW_UP_LOOKS_AGAIN || phase.stood?.kind !== "answer")) return;
     phase.context = this.ports.helper
       .captureScreen(app)
-      // Only the app's name of a never-look window, checked again here (P-R203): no picture, so no
-      // ring.
       .then(onlyTheName)
       .then((capture) => {
         const current = this.phase;
@@ -321,7 +286,6 @@ export class ComposeController extends ComposeBase {
       );
   }
 
-  /** Atlas is working on the rep's words from now: the capsule says so, Esc stops it. */
   private working({
     app,
     context,
@@ -333,7 +297,6 @@ export class ComposeController extends ComposeBase {
       held: new HeldLine(null, (line) => {
         if (this.phase !== working) return;
         working.line = line === null ? null : shownLine(line);
-        // The heard line stays its least time before a Status line replaces it.
         const wait = working.heardUntil - Date.now();
         clearTimeout(working.heardTimer);
         if (working.line !== null && wait > 0)
@@ -358,7 +321,6 @@ export class ComposeController extends ComposeBase {
     return working;
   }
 
-  /** Resolves once the press is sent, or with why it wasn't. */
   private async run({
     text,
     app,
@@ -372,9 +334,7 @@ export class ComposeController extends ComposeBase {
     context?: Promise<Capture>;
     follow?: boolean;
   }): Promise<PressOutcome> {
-    // Over any other app, "what needs me?" is answered from Needs you, never sent as a request.
     if (!inAtlas && this.ports.needsNow && asksWhatNeedsMe(text)) return this.whatNeedsMe(app);
-    // The final words replace the last partial in the heard line (P10).
     const working = this.working({ app, context, heard: text });
     working.follow = follow;
     const workingAt = Date.now();
@@ -402,13 +362,10 @@ export class ComposeController extends ComposeBase {
       this.toldCantSee = true;
       working.line = CANT_SEE;
     }
-    // What the press looked at (P17): the desktop knows the picture was taken and sent; whether
-    // the engine kept it is engine ask 41. None for a press about Atlas's own window.
     working.seen = inAtlas ? null : seenOf(capture);
     if (working.seen?.state === "seen" && working.line === null)
       working.line = lookingAt(working.seen.name);
     working.going = true;
-    // What Atlas heard keeps its least time before `Looking at` replaces it (P10, P25).
     const wait = working.heardUntil - Date.now();
     if (working.line !== null && working.heard && wait > 0) {
       this.ports.capsule.show({ kind: "working", going: true, line: null, heard: working.heard });
@@ -455,10 +412,6 @@ export class ComposeController extends ComposeBase {
     return { went: "press" };
   }
 
-  /** Hands the words to Atlas's window and says what they did there, once the press is over; null
-   * when they run as an ordinary press (the window left them, or didn't take them in time: then it
-   * is told to drop them, so they are never handled twice). A window that took them and never
-   * answers has gone away: the press fails, since it may have acted. */
   private async toAtlasWindow(
     working: Working,
     words: string,
@@ -488,13 +441,11 @@ export class ComposeController extends ComposeBase {
       return this.failWith(NOTICES.failed);
     }
     if (outcome.kind === "unhandled") return null;
-    // Words the window would put in as the user's own wait for their Send, then go in as they are.
     if (outcome.kind === "review") {
       if (confirmed) return null;
       if (!(await this.review(working, words))) return STOPPED;
       return this.toAtlasWindow(working, words, true);
     }
-    // A press handled in Atlas's window leaves one beat (P26), with no session.
     this.pressTime.beatPressed(this.ports.beat, null, windowDetail(outcome.kind));
     const { view, cue } = capsuleSays(outcome);
     if (cue) this.ports.capsule.cue(cue);
@@ -503,11 +454,6 @@ export class ComposeController extends ComposeBase {
     return { went: "window", outcome, notice: said };
   }
 
-  /** Words said while the answer's drafted card waited: "approve" or "not now" decide that card
-   * (after its Undo, `by: "spoken"`), a change rewrites it and a figure sets its worth (after its
-   * Undo too), and the answer shows again with the card still the one card; anything else ("show
-   * me the next one" included) runs as a follow-up, with what this press looked at (P22).
-   * Resolves once the card says what became of them. */
   private async onCard(
     over: Answer,
     text: string,
@@ -516,7 +462,6 @@ export class ComposeController extends ComposeBase {
     saidTo?: number,
   ): Promise<PressOutcome> {
     const card = over.card;
-    // Its stopped clock is replaced: the card gets its own afresh, or leaves.
     over.timer.cancel();
     clearTimeout(over.tabTimer);
     const reading = this.working({ app, context });
@@ -526,7 +471,6 @@ export class ComposeController extends ComposeBase {
       if (this.phase === reading) this.close();
       return STOPPED;
     }
-    // While a spoken yes is being confirmed, any word but yes only drops it back to the card.
     if (card?.confirming && act?.verb !== "approve") {
       this.phase = { ...over, timer: this.clock(CARD_MS) };
       this.syncKeys();
@@ -547,8 +491,6 @@ export class ComposeController extends ComposeBase {
     return { went: "card", card: card.view };
   }
 
-  /** What the words ask of the capsule's card; null when they can't be read, so they run as an
-   * ordinary press. */
   private async readAct(words: string, yesWord: string): Promise<ComposeAppActResult | null> {
     try {
       return await this.ports.engine.appAct(words, yesWord);
@@ -576,7 +518,7 @@ export class ComposeController extends ComposeBase {
         status: done.status,
         shown: working.questions?.length
           ? "questions"
-          : // A card waits in Needs you, not here, with Atlas's window in front (P-R199 a).
+          : // A card waits in Needs you, not here, with Atlas's window in front.
             working.drafted.some(stillWaiting) && !this.ports.atlasWindow.inFront()
             ? "card"
             : "answer",
@@ -589,14 +531,12 @@ export class ComposeController extends ComposeBase {
       return;
     }
     if (done.status === "error") {
-      // Unless the user moved on to another press while Settings › Model was read.
       sayFailed(done, this.ports.engine, (text, act) => {
         if (this.phase === working) this.failWith(text, act);
       });
       return;
     }
     this.ports.capsule.cue("success");
-    // A card decided in Approvals while the run worked isn't offered: the press's line says so.
     const waiting = working.drafted.filter(stillWaiting);
     const proposed = working.drafted.length > 0;
     const line = draftedLine(working.drafted.length, waiting.length);
@@ -614,24 +554,15 @@ export class ComposeController extends ComposeBase {
       this.showQuestions();
       return;
     }
-    // A card proposed is said in its one line, not in Atlas's words about it. After an action the
-    // answer says what happened, and a Check-in asks whether to keep going: words to read, never
-    // to type in.
     const text = proposed ? "" : done.text.trim();
-    // Tab only where there is somewhere to type (P21): on a Mac the capture's field (the helper's
-    // target); never an answer the engine says is not to type (engine ask 44).
     const insertable =
       text !== "" &&
-      // An answer asking to connect an app is not text to type (P20).
       working.connect === undefined &&
       !done.acted &&
       !done.checked_in &&
       (!TAB_NEEDS_TARGET || this.platform !== "darwin" || working.hasTarget === true) &&
       toTypeOf(done) !== false;
-    // A card never arrives over Atlas's own window (REVIEW-1-3 F2, P-R199 a): there the answer is
-    // its line alone, and the card waits in Needs you.
     const first = this.ports.atlasWindow.inFront() ? undefined : waiting[0];
-    // A card waits for a click: up to a minute here, as long as it likes in Approvals.
     const timer = this.clock(first ? CARD_MS : readingMs(text || (line ?? "")));
     const answer = {
       kind: "answer" as const,
@@ -657,10 +588,6 @@ export class ComposeController extends ComposeBase {
     this.showAnswer();
   }
 
-  /** "What needs me?" over any app (ESO-101): how many things need the user and how many hold
-   * Atlas up, and the first in front of them. An approval card is the capsule's card, decided as
-   * a drafted one is (its yes or Not now, clicked or said; a click-only one offers Open
-   * in Needs you); anything else is named, for Needs you. */
   private async whatNeedsMe(app: string | null): Promise<PressOutcome> {
     const working = this.working({ app, context: Promise.resolve({}) });
     const summary = this.ports.needsNow?.() ?? { count: 0, now: 0, items: [] };
@@ -685,17 +612,14 @@ export class ComposeController extends ComposeBase {
       app,
       timer,
       line: head,
-      // Nothing was captured: "what needs me?" never reads the screen.
       context: Promise.resolve({}),
     };
-    // A card "what needs me?" brings was not asked for in this press (P6).
     this.phase = card ? { ...answer, card: this.draftedCard(card, false) } : answer;
     this.syncKeys();
     this.showAnswer();
     return { went: "press" };
   }
 
-  /** The first card a press drafted, shown in its answer until the capsule leaves it. */
   private draftedCard(card: ApprovalCard, asked: boolean): DraftedCard {
     const drafted = new DraftedCard(
       card,
@@ -714,7 +638,6 @@ export class ComposeController extends ComposeBase {
           phase.timer.cancel();
           phase.timer = this.clock(readingMs(words));
         },
-        // The decision went: the check alone, then the capsule leaves (P4).
         left: () => {
           const phase = this.phase;
           if (phase.kind !== "answer" || phase.card !== drafted) return;
@@ -726,7 +649,6 @@ export class ComposeController extends ComposeBase {
     return drafted;
   }
 
-  /** Retain an accepted task while the engine client reconnects and replays. */
   private lost(working: Working): void {
     if (this.phase !== working) return;
     if (working.sessionId !== undefined) {
@@ -747,9 +669,9 @@ export class ComposeController extends ComposeBase {
     } else this.ports.engine.interrupt(working.sessionId);
   }
 
-  /** Tab: the answer typed where the user was, or left on the clipboard. It acts once per answer
-   * (P-R200): Tab is disarmed before anything is awaited, so a held Tab the system repeats finds
-   * nothing to do, and an answer it could not put in comes back without Tab. */
+  /**
+   * Tab: the answer typed where the user was, or left on the clipboard. Disarmed before anything is
+   * awaited, so a held Tab the system repeats finds nothing to do. */
   protected async insert(): Promise<void> {
     const phase = this.phase;
     if (phase.kind !== "answer" || !phase.insertable) return;

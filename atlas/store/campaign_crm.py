@@ -10,9 +10,7 @@ from atlas.store.campaign_lifecycles import CAMPAIGN_OPERATIONS
 from atlas.store.connections import find_connection
 from atlas.store.db import transaction
 
-# Only actual sends and replies reach the CRM; a bounce or opt-out is never an activity note
-# and never makes a new contact
-# (docs/adr/2026-10-14-campaign-activity-keeps-the-selected-crm-current.md).
+# Why only these: docs/adr/2026-10-14-campaign-activity-keeps-the-selected-crm-current.md
 RECORDED_KINDS = "('sent','reply')"
 
 

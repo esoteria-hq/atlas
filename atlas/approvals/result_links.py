@@ -1,8 +1,5 @@
-"""Where the rep sees, in its own app, what an approved card did once it went (`ApprovalCard.link`):
-the sent email in its thread, the calendar event, the CRM record, or the item a tool's write made
-(a Linear issue, a Notion page, a GitHub pull request), wherever the provider gives a way there.
-Slack's posted message link is `slack_sends`'s. Finding a link never fails the card: what went
-went, with or without one."""
+"""Where the user sees, in its own app, what an approved card did once it went
+(`ApprovalCard.link`)."""
 
 import json
 import logging
@@ -20,15 +17,11 @@ from atlas.store.approvals import JsonObject
 
 logger = logging.getLogger(__name__)
 
-# Why reading a link back failed; the card went all the same (a check of its authority after it
-# went included).
 _NO_LINK = (ProviderError, AuthorityChanged, httpx.HTTPError, KeyError, ValueError)
-# The fields a tool's answer names its item's web address in, the item's own first.
 _ADDRESS_FIELDS = ("html_url", "url", "web_url", "webUrl", "permalink", "link")
 
 
 async def of_email(reach: Reach, message_id: str) -> str | None:
-    """The sent message, in its thread, in its mail app."""
     try:
         return _web(await mail.link(reach, message_id)) if message_id else None
     except _NO_LINK as error:
@@ -37,8 +30,8 @@ async def of_email(reach: Reach, message_id: str) -> str | None:
 
 
 async def of_event(reach: Reach, payload: JsonObject, event_id: str) -> str | None:
-    """The event a calendar card made, moved or answered, as its calendar links it; none for one
-    it cancelled, which is gone."""
+    """The event a calendar card made, moved or answered, as its calendar links it; None for a
+    cancel."""
     if payload.get("action") == "cancel" or not event_id:
         return None
     calendar_id = str(payload.get("calendar_id") or reach.account)
@@ -50,8 +43,7 @@ async def of_event(reach: Reach, payload: JsonObject, event_id: str) -> str | No
 
 
 def of_crm_record(reach: Reach, payload: JsonObject, record_id: str) -> str | None:
-    """The record a CRM card changed, at its CRM (`item_links.crm_record`), by the CRM's word for
-    it ("lead"), else the card's subject; none for any other CRM."""
+    """The record a CRM card changed, at its CRM; None for any other CRM."""
     account = reach.connection.crm
     if account is None:
         return None
@@ -62,8 +54,8 @@ def of_crm_record(reach: Reach, payload: JsonObject, record_id: str) -> str | No
 
 
 def of_tool_answer(answer: str) -> str | None:
-    """The web address of the item a tool's write made or changed, as its answer gives it: at its
-    top, or on the one item it holds (Linear's `{"issue": {"url": …}}`)."""
+    """The web address of the item a tool's write made or changed: at the answer's top, or on the
+    one item it holds (Linear's `{"issue": {"url": …}}`)."""
     try:
         found: object = json.loads(answer)
     except ValueError:
@@ -80,7 +72,6 @@ def of_tool_answer(answer: str) -> str | None:
 
 
 def _web(link: object) -> str | None:
-    """A link the rep's browser can open: https, with a host."""
     if not isinstance(link, str):
         return None
     parts = urlsplit(link)

@@ -1,8 +1,5 @@
-// A meeting's page (old Atlas views/atlas/MeetingScreen.tsx, MeetingDocs.tsx, MeetingIdentity.tsx):
-// opened from the Calendar on the document pressed, from ⌘K, a document, a person's page or a link;
-// the brief with the invite and Join before the call; after it the write-up led by what the rep
-// promised, the holes in the recording, the transcript with its speakers, renaming, the verdict and
-// its note, and what the rep asked about it, which is kept. One scroll: no tabs.
+// A meeting's page (ported from old Atlas MeetingScreen.tsx, MeetingDocs.tsx and
+// MeetingIdentity.tsx).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Meeting } from "../../src/renderer/api/meetings";
@@ -37,7 +34,6 @@ afterEach(() => vi.useRealTimers());
 describe("a meeting's page", () => {
   it("opens from the Calendar on the document pressed, under the Calendar", async () => {
     await openAcme(calendar(), {}, "The transcript");
-    // Pressed from the Calendar, the transcript (otherwise folded behind Show) is open.
     expect(screen.getByRole("heading", { level: 2, name: "Transcript" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
     const line = within(panel("Transcript"))
@@ -46,7 +42,6 @@ describe("a meeting's page", () => {
     expect(line).not.toBeNull();
     expect(within(line as HTMLElement).getByText("3:01")).toBeInTheDocument();
     expect(within(line as HTMLElement).getByRole("button", { name: "Priya Shah" })).toBeVisible();
-    // The bar names where the page sits (Calendar); the page's own heading names the meeting.
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("button", { name: "Calendar" })).toBeInTheDocument();
     expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent("Acme");
@@ -67,8 +62,6 @@ describe("a meeting's page", () => {
     )[0] as HTMLElement;
     expect(within(when).getByText("Today")).toBeInTheDocument();
     expect(within(when).getByText("2:30 to 3:00")).toBeInTheDocument();
-    // R98: the brief is ready and on the page under the head: no line restating the head, and no
-    // key that opens the document the user is already reading.
     expect(screen.queryByText(/The brief is ready/)).toBeNull();
     expect(screen.queryByRole("button", { name: "What should I push for?" })).toBeNull();
     const brief = panel("Brief");
@@ -84,8 +77,6 @@ describe("a meeting's page", () => {
   });
 
   it("a name with a colon is said whole, in the bar and the page's line", async () => {
-    // Live 2026-11-03 "Acme: pricing — debrief" showed as "Acme" in the window's title and as
-    // "Acme ended at 1:31" on its page.
     const { user } = await openAcme(calendar());
     await user.click(screen.getByRole("button", { name: "Rename" }));
     const name = screen.getByRole("textbox", { name: "Meeting name" });
@@ -100,7 +91,6 @@ describe("a meeting's page", () => {
   });
 
   it("a meeting on another day shows its call link, and Join only on its day", async () => {
-    // Live 2026-11-03 a meeting booked for tomorrow with a Meet link showed no link at all.
     const later: Meeting = {
       ...GLOBEX,
       id: "globex-next",
@@ -115,7 +105,6 @@ describe("a meeting's page", () => {
     await railTo(user, "Calendar");
     await user.click(await screen.findByRole("button", { name: /^Saturday, October 10/ }));
     const day = within(screen.getByRole("complementary", { name: "The day" }));
-    // The day's one meeting is open already.
     await user.click(day.getByRole("button", { name: /Open the meeting/ }));
     await heading("Globex follow-up");
     expect(screen.getByText("The link on the invite: meet.example.")).toBeInTheDocument();
@@ -126,7 +115,6 @@ describe("a meeting's page", () => {
     const { user } = await openMainWindow({ engine: rolodex(), sources: sources() });
     await railTo(user, "Calendar");
     const day = within(await screen.findByRole("complementary", { name: "The day" }));
-    // Today's next meeting is open already.
     await user.click(await day.findByRole("button", { name: /Open the meeting/ }));
     await heading("Globex renewal call");
     await user.keyboard("{Escape}");
@@ -185,7 +173,6 @@ describe("a meeting's page", () => {
         name: "Ask Atlas to do it: Send the multi-year price in writing",
       }),
     );
-    // Filed after the yes's undo (none in tests); the card says so in place, no toast.
     await within(writeUp).findByText("Atlas is on it");
     expect(within(writeUp).getByText("Atlas is on it")).toBeInTheDocument();
     expect(meetings.calls).toEqual(["tell rec-acme 0 Go ahead."]);
@@ -223,21 +210,17 @@ describe("a meeting's page", () => {
     const writeUp = panel("Write-up");
     expect(within(writeUp).getByText("Waiting on you")).toBeInTheDocument();
     expect(within(writeUp).queryByText("Done")).toBeNull();
-    // Atlas has it already: no key asks it again.
     expect(
       within(writeUp).queryByRole("button", {
         name: "Ask Atlas to do it: Send the multi-year price in writing",
       }),
     ).toBeNull();
-    // Still open, so the page's line leads with it.
     expect(
       screen.getByText("Yours from this call: send the multi-year price in writing."),
     ).toBeInTheDocument();
   });
 
   it("a promise wears a check only once it is done, and its state is a chip, not a box", async () => {
-    // Issue 41 of .scratch/verification-2026-11-03: an open promise wore a check mark, and
-    // Waiting on you stretched across the card like a text field.
     const yours = RECORD.yours.map((c) => ({
       ...c,
       filed: c.index === 0 ? ("waiting" as const) : ("done" as const),
@@ -249,8 +232,6 @@ describe("a meeting's page", () => {
     const done = card("Share the pilot results deck");
     expect(open.querySelector("[data-icon]")).not.toHaveAttribute("data-icon", "check");
     expect(done.querySelector("[data-icon]")).toHaveAttribute("data-icon", "check");
-    // The state sits in a row of its own, keeping to its words' width, never a direct child of
-    // the card's column, which stretches it edge to edge.
     const chip = within(open).getByText("Waiting on you");
     expect(chip.parentElement).not.toBe(open);
     expect(chip.parentElement).toHaveClass("flex");
@@ -269,8 +250,6 @@ describe("a meeting's page", () => {
       within(writeUp).getByRole("textbox", { name: "Which deck?" }),
       "The June one{Enter}",
     );
-    // The same words the engine's own filing shows: the promise picked and the user's answer,
-    // nothing Atlas read out of the meeting put in their mouth.
     await waitFor(() =>
       expect(
         engine.requests.flatMap((r) =>
@@ -318,7 +297,6 @@ describe("a meeting's page", () => {
 
   it("a recording renamed off the calendar meeting Atlas filed it under opens on its own page", async () => {
     const meetings = calendar();
-    // The engine takes the recording off the meeting it guessed into an unscheduled one of its own.
     const renameMeeting = async (recordId: string, name: string) => {
       meetings.calls.push(`rename ${recordId} ${name}`);
       meetings.meetings.push({ ...ACME, id: "recording-rec-acme", title: name, offCalendar: true });
@@ -384,35 +362,77 @@ describe("a meeting's page", () => {
     await waitFor(() => expect(chat()).toHaveTextContent("Priya leads procurement."));
   });
 
-  it("says when the meeting can't be read, with the way back", async () => {
-    const trail = new FakeTrail(
-      [
-        {
-          id: "m",
-          kind: "did",
-          text: "Wrote up the Acme call",
-          link: { to: "meeting", id: "acme" },
-          hoursAgo: 3,
-        },
-      ],
-      NOW,
-    );
-    const unreachable = async () => {
-      throw new Error("Atlas can't be reached");
+  it("a meeting that can't be read waits for Try again rather than a timer", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    let reads = 0;
+    let reachable = false;
+    const meeting = async (id: string) => {
+      reads += 1;
+      if (!reachable) throw new Error("Atlas can't be reached");
+      return (await meetings.sources.meeting?.(id)) ?? null;
     };
     const { user } = await openMainWindow({
-      sources: { ...sources(), ...trail.sources, meeting: unreachable },
+      engine: rolodex(),
+      sources: sources(meetings, { meeting, createMeeting: async () => null }),
     });
-    await searchTo(user, "What Atlas did");
-    await unfoldTrail(user);
-    await user.click(await screen.findByRole("button", { name: /Wrote up the Acme call/ }));
-    expect(
-      await screen.findByText(
-        "Atlas can't reach your calendar right now, so it can't show this meeting.",
-      ),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Back to Calendar" }));
-    expect(await heading("Calendar, October 2026")).toBeInTheDocument();
+    await railTo(user, "Calendar");
+    await user.click(await screen.findByRole("button", { name: /^Thursday, October 8/ }));
+    await user.click(
+      within(screen.getByRole("complementary", { name: "The day" })).getByRole("button", {
+        name: /The write-up/,
+      }),
+    );
+    const failed = (await screen.findByText(/Atlas couldn.t read this meeting/)).closest("p");
+    if (!failed) throw new Error("The failure has no line of its own");
+    const before = reads;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(reads).toBe(before);
+
+    reachable = true;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    expect(await heading("Acme check-in")).toBeInTheDocument();
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+  });
+
+  it("a meeting on screen that can't be read again stays, with Try again as one line", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    let reads = 0;
+    let reachable = true;
+    const meeting = async (id: string) => {
+      reads += 1;
+      if (!reachable) throw new Error("Atlas can't be reached");
+      return (await meetings.sources.meeting?.(id)) ?? null;
+    };
+    const { user } = await openAcme(meetings, { meeting, createMeeting: async () => null });
+    reachable = false;
+    await railTo(user, "Calendar");
+    await toAcme(user);
+    const failed = (await screen.findByText(/Atlas couldn.t refresh this meeting/)).closest("p");
+    if (!failed) throw new Error("The failure has no line of its own");
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+    const before = reads;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(reads).toBe(before);
+
+    reachable = true;
+    await user.click(within(failed).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText(/Atlas couldn.t refresh/)).toBeNull());
+    expect(reads).toBe(before + 1);
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
   });
 
   it("says the holes in the recording, and folds what the check took out", async () => {
@@ -448,7 +468,6 @@ describe("a meeting's page", () => {
     const headphones =
       "Atlas heard your speakers in your microphone on this call. Headphones next time give a cleaner transcript.";
     const { user } = await openAcme(acmeWith({ speakerBleed: true }));
-    // The section the page scrolls to for its Transcript: its label, the line, then the turns.
     const transcript = document.getElementById("meeting-transcript");
     if (!transcript) throw new Error("the meeting page has no transcript section");
     const label = within(transcript).getByRole("heading", { level: 2, name: "Transcript" });
@@ -485,6 +504,27 @@ describe("a meeting's page", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await settle();
     expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+  });
+
+  it("a meeting with nothing still landing is read once, not again on a timer", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+    vi.setSystemTime(NOW);
+    const meetings = calendar();
+    let reads = 0;
+    const meeting = async (id: string) => {
+      reads += 1;
+      return (await meetings.sources.meeting?.(id)) ?? null;
+    };
+    await openAcme(meetings, { meeting, createMeeting: async () => null });
+    expect(within(panel("Write-up")).getByText(RECORD.summary)).toBeInTheDocument();
+    const before = reads;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(reads).toBe(before);
   });
 
   it("a recording no longer on the calendar says so, without its scheduled times", async () => {
@@ -558,7 +598,7 @@ describe("a meeting's page", () => {
     expect(good).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("a thumbs down leads to the box; the line offers no second way to ask (R98)", async () => {
+  it("a thumbs down leads to the box; the line offers no second way to ask", async () => {
     const { user } = await openAcme(calendar(), keptAsks().sources);
     expect(screen.queryByRole("button", { name: /Ask about this meeting$/ })).toBeNull();
 
@@ -571,7 +611,6 @@ describe("a meeting's page", () => {
   it("what was asked about the meeting is kept for the next visit", async () => {
     const asks = keptAsks();
     const { user } = await openAcme(calendar(), asks.sources);
-    // R98: nothing restates the ask box before the first ask.
     expect(chat()).toBeEmptyDOMElement();
     await user.type(
       screen.getByRole("textbox", { name: "Ask about this call" }),
@@ -614,7 +653,7 @@ describe("a meeting's page", () => {
     expect(await within(day).findByText("In the call")).toBeInTheDocument();
   });
 
-  it("R98: a brief being written draws one sentence that does not repeat the head", async () => {
+  it("a brief being written draws one sentence that does not repeat the head", async () => {
     const meetings = new FakeMeetings([{ ...GLOBEX, brief: { state: "drafting" } }]);
     const { user } = await openMainWindow({ sources: sources(meetings) });
     await openFromSearch(user, "Globex renewal call", "Meeting");
@@ -623,7 +662,7 @@ describe("a meeting's page", () => {
     expect(screen.queryByText(/brief for Globex/)).toBeNull();
   });
 
-  it("R98: people are plain rows, never chips; past three the rest fold under one row", async () => {
+  it("people are plain rows, never chips; past three the rest fold under one row", async () => {
     const many = ["Marcus Lee", "Ana Ruiz", "Ben Ito", "Cy Park", "Di Moss"];
     const meetings = new FakeMeetings([{ ...GLOBEX, attendees: many }]);
     const { user } = await openMainWindow({ sources: sources(meetings) });
@@ -631,7 +670,6 @@ describe("a meeting's page", () => {
     await heading("Globex renewal call");
     const guests = screen.getByRole("group", { name: "Guests" });
     const rows = () => within(guests).getAllByRole("listitem");
-    // Three people and the fold row.
     expect(rows()).toHaveLength(4);
     for (const row of rows()) expect(row.className).not.toMatch(/shadow-\[inset/);
     expect(guests.querySelector('[class*="rounded-3xl"]')).toBeNull();

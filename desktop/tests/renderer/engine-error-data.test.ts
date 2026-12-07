@@ -1,6 +1,5 @@
-// An answered JSON-RPC error keeps its `data` on the EngineError (FIX-SPEC-QUEUE batch 3, the
-// seventh piece; REVIEW-1-2 section 2): V7's 4015 brings its confirm id, question and expiry
-// there. A request that never got an answer has none.
+// An answered JSON-RPC error keeps its `data` on the EngineError; a request never answered has
+// none.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcRequest } from "../../src/contract/generated";
 import { EngineClient, EngineError } from "../../src/shared/engine-client";

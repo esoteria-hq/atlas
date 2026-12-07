@@ -1,7 +1,4 @@
-// VERIFY-FIX-R205, side note: "The card changed. Say it again." was still in the window's status
-// region about four minutes after it was said. The region is read once per outcome (R28); what it
-// holds after that is stale, and a reader that finds it later takes it as news. A notice now
-// leaves the region once it has been read, `HEARD_NOTICE_MS` after it came.
+// A notice leaves the window's status region once it has been read.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CARD_CHANGED, NEEDS_A_CLICK } from "../../src/renderer/app/shell/heard";
 import { $heardNotice, HEARD_NOTICE_MS, noteHeard } from "../../src/renderer/app/shell/use-heard";

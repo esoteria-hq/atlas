@@ -56,15 +56,12 @@ it("shows one precise natural-period figure and never adds a raw rate to draft t
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   const card = await screen.findByRole("region", { name: PRICING_DRAFT.summary });
-  // The figure and its book, the tag at the end of the card's top line.
   expect(card).toHaveTextContent("$20.25/month Save");
   expect(card).not.toHaveTextContent("About");
   expect(card).not.toHaveTextContent("In play");
   expect(card.textContent?.match(/\$20\.25/g)).toHaveLength(1);
   expect(screen.queryByText(/\$20.*rides on them/)).not.toBeInTheDocument();
-  // The tag is a label: how the figure was worked out stays Atlas's own.
   expect(within(card).queryByRole("button", { name: /^(Grow|Save)$/ })).toBeNull();
-  // How it was worked out is folded under the card's Details (R131), out of sight until opened.
   expect(within(card).getByText("The next covered invoice is unknown.")).not.toBeVisible();
   await railTo(user, "Home");
   expect(
@@ -86,7 +83,6 @@ it("keeps a built-in brief's stuck card an Answer without money even when stale 
   });
   await openMainWindow({ engine });
   const card = await screen.findByRole("region", { name: "Premeeting notes" });
-  // No money and no money word: its pill says Paused alone (`pillSays`).
   expect(card).not.toHaveTextContent("Answer");
   expect(card).not.toHaveTextContent("Save");
   expect(card).not.toHaveTextContent("$");
@@ -94,7 +90,7 @@ it("keeps a built-in brief's stuck card an Answer without money even when stale 
 
 it("refreshes Home's line on a financial event without an approval event", async () => {
   const engine = new FakeEngine();
-  engine.financial = {
+  engine.money.financial = {
     month: "2026-10",
     in_play: [{ book: "grow", currency: "USD", amount_cents: 50000 }],
     realized: [],
@@ -102,7 +98,7 @@ it("refreshes Home's line on a financial event without an approval event", async
   await openMainWindow({ engine });
   expect(await screen.findByRole("group", { name: "In play · Grow $500" })).toBeVisible();
   await act(async () => {
-    engine.financial = {
+    engine.money.financial = {
       month: "2026-10",
       in_play: [],
       realized: [{ book: "grow", currency: "USD", amount_cents: 50000 }],
@@ -120,7 +116,6 @@ it("refreshes Home's line on a financial event without an approval event", async
 });
 
 it("How? reads what it assumes as sentences, never with '.;' between them", async () => {
-  // Live 2026-11-07 Assumes read "…new revenue.; 22,500 USD is…".
   const assumptions = [
     "The figure is the pilot's price.",
     "No cost is known.",
@@ -136,7 +131,6 @@ it("How? reads what it assumes as sentences, never with '.;' between them", asyn
 });
 
 it("How? keeps each row's words inside its own box, however long a word in them", async () => {
-  // Live 2026-11-07 a long source ran out of How?'s row into the receipt beside it.
   const long = `HubSpot: ${"Acme-pilot-pricing-".repeat(8)}`;
   const assessment = RATE.assessment && { ...RATE.assessment, sources: [long] };
   render(<FinancialLine value={{ ...RATE, assessment }} />);

@@ -1,5 +1,4 @@
-// Developer mode on a team member's install: scripts/desktop-developer-mode writes the developer
-// file where an installed Atlas looks for it, and takes it away again.
+// Developer mode on a team member's install.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -20,11 +20,8 @@ from atlas.tool_names import current_names
 MAX_FILE = 512 * 1024
 MAX_PACKAGE = 8 * 1024 * 1024
 MAX_FILES = 256
-# The most skill packages Atlas looks for in one personal or checkout root: its folder walk stops
-# past four folders a package. The bundled tree Atlas ships is never bounded, and what the prompt
-# lists is held only to its budget (`instruction_parts.skill_list`).
+# Most skill packages looked for in one personal or checkout root; the bundled tree is unbounded.
 MAX_ROOT_PACKAGES = 256
-# The most package scans kept between catalog builds before the cache starts again.
 _SCANS_KEPT = 1024
 SUPPORT = {"references", "scripts", "templates", "assets"}
 
@@ -157,9 +154,6 @@ def catalog(
 
 
 def _as_asked(skill: Skill, offered: frozenset[str] | None, blocked: set[str]) -> Skill:
-    """The listed skill as this ask sees it: missing a tool not `offered` (named as they are now),
-    or switched off. A tool the skill names by an old name is the tool as it is named now
-    (`atlas.tool_names`)."""
     problem = skill.problem
     if offered is not None and (missing := current_names(skill.requires_tools) - offered):
         problem = "Missing tools: " + ", ".join(sorted(missing))
@@ -170,8 +164,6 @@ def _as_asked(skill: Skill, offered: frozenset[str] | None, blocked: set[str]) -
 
 
 def _root_listed(origin: str, root: Path) -> list[Skill]:
-    """One root's skills, kept per root, whatever the tools offered or the skills switched off: a
-    profile's own home, new for each profile, leaves the bundled tree they share as it was found."""
     kept = _built.get((origin, root))
     now = time.monotonic()  # real clock: a cache's freshness: the bundled skills' tree
     if origin == "bundled" and kept is not None and now - kept[1] < _BUNDLED_LOOKED_AT_EVERY:
@@ -185,7 +177,6 @@ def _root_listed(origin: str, root: Path) -> list[Skill]:
         security.keep_bundled({skill.version for skill in result})
     if tree is not None:
         if len(_built) >= 64:
-            # The homes go; the bundled tree they all share stays listed.
             homes = [key for key in _built if key[0] != "bundled"]
             for kept_root in homes or list(_built):
                 del _built[kept_root]
@@ -193,18 +184,11 @@ def _root_listed(origin: str, root: Path) -> list[Skill]:
     return result
 
 
-# Each root's last listing, with the tree it was built from and when that tree was last looked at:
-# an unchanged tree is the same listing, found in one look over the tree rather than a look over
-# it and another over each package.
 _built: dict[tuple[str, Path], tuple[tuple[object, ...], float, list[Skill]]] = {}
-# The bundled tree changes only with a release or a developer's edit, and looking over its
-# thousands of files took most of a chat turn: it is looked at again at most this often (seconds).
 _BUNDLED_LOOKED_AT_EVERY = 5.0
-# Past this many entries under a root, its listing is built again every time.
 _TREE_AT_MOST = 20_000
 
 
-# The trees looked at inside `one_look`, by their root; None outside one.
 _ONE_LOOK: ContextVar[dict[Path, tuple[object, ...] | None] | None] = ContextVar(
     "skill_catalog_one_look", default=None
 )
@@ -213,9 +197,7 @@ _ONE_LOOK: ContextVar[dict[Path, tuple[object, ...] | None] | None] = ContextVar
 @contextmanager
 def one_look() -> Generator[None]:
     """Every catalog inside shares one look over the skill folders, for a caller that builds
-    many prompts at once (Forget everything rebuilding every session's: a look over a root is
-    milliseconds, and 1,000 sessions took 35 s). A skill changed inside may not be seen until the
-    next look."""
+    many prompts at once. A skill changed inside may not be seen until the next look."""
     if _ONE_LOOK.get() is not None:
         yield
         return
@@ -227,7 +209,6 @@ def one_look() -> Generator[None]:
 
 
 def _looked(root: Path) -> tuple[object, ...] | None:
-    """The tree under `root` (`_tree`), looked at once inside `one_look`."""
     looks = _ONE_LOOK.get()
     if looks is None:
         return _tree(root)
@@ -237,8 +218,6 @@ def _looked(root: Path) -> tuple[object, ...] | None:
 
 
 def _tree(root: Path) -> tuple[object, ...] | None:
-    """Every entry under the root as it is, links not followed, as `_fingerprint` sees each
-    package; None past `_TREE_AT_MOST`, while anything is settling, or if it can't be looked at."""
     settled = time.time_ns() - _SETTLING_NS
     try:
         entries: list[object] = [_entry(str(root), settled)]
@@ -254,8 +233,7 @@ def _tree(root: Path) -> tuple[object, ...] | None:
     return tuple(entries)
 
 
-class _Settling(Exception):
-    """An entry changed within `_SETTLING_NS`."""
+class _Settling(Exception): ...
 
 
 def _entry(path: str, settled: int) -> tuple[object, ...]:
@@ -276,14 +254,12 @@ def _entry(path: str, settled: int) -> tuple[object, ...]:
 
 
 def _listed(origin: str, root: Path) -> list[Skill]:
-    """The root's skills as scanned, each enabled, before any ask's tools or switches."""
     result: list[Skill] = []
     if not root.is_dir() or root.is_symlink():
         return result
     visited = 0
     for directory, folders, names in os.walk(root, followlinks=False):
         visited += 1
-        # Atlas ships the bundled tree, so only the others are bounded.
         if visited > MAX_ROOT_PACKAGES * 4 and origin != "bundled":
             break
         folders[:] = sorted(
@@ -316,17 +292,12 @@ def _listed(origin: str, root: Path) -> list[Skill]:
 
 type _Scan = tuple[dict[str, Any], str, str | None]
 
-# Each package's last scan, with the fingerprint it was made at. The catalog is built for every
-# model request, and reading and hashing every bundled file each time took half a second.
 _scans: dict[tuple[str, Path], tuple[tuple[object, ...], _Scan]] = {}
-# File times move in coarse ticks, so a second same-size write in the tick of the first leaves
-# the fingerprint as it was: a package changed this recently is read in full every time.
+# File times move in coarse ticks, so a package changed this recently is read in full every time.
 _SETTLING_NS = 2_000_000_000
 
 
 def _scanned(origin: str, folder: Path) -> _Scan:
-    """The package's frontmatter, version and problem, read again only once its fingerprint
-    changes."""
     seen = _fingerprint(folder)
     kept = _scans.get((origin, folder))
     if seen is not None and kept is not None and kept[0] == seen:
@@ -342,7 +313,6 @@ def _scanned(origin: str, folder: Path) -> _Scan:
         data = parse(instructions)
         if origin.startswith("checkout-") and (folder / ".atlas-unavailable").exists():
             raise ValueError(read_member(folder, ".atlas-unavailable").decode())
-        # YAML escapes are decoded before these fields become model-visible instructions.
         metadata = "\n".join(
             [
                 data["name"],
@@ -365,9 +335,6 @@ def _scanned(origin: str, folder: Path) -> _Scan:
 
 
 def _fingerprint(folder: Path) -> tuple[object, ...] | None:
-    """Every entry under the package as it is, links not followed: any write, replacement, link
-    or new file changes its inode, size or change time. None past the package's bounds, while it
-    is settling, or if it changed while being looked at, so the full scan runs and reports it."""
     settled = time.time_ns() - _SETTLING_NS
     entries: list[object] = []
     try:

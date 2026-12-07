@@ -1,8 +1,4 @@
-"""The user's Slack for the Slack draft card's tests: Rowan in Esoteria's workspace, a team channel,
-a
-channel shared with Acme holding Priya's question, and a chat run in which the model calls
-DraftExternalMessage once for Slack, with the approval card it proposed and what became of
-it."""
+"""The user's Slack for the Slack draft card's tests."""
 
 import json
 from typing import Any
@@ -21,7 +17,6 @@ ESOTERIA = SlackWorkspace("T0ESO", "Esoteria", "esoteria")
 ROWAN = SlackMember("U0ROWAN", "rowan@example.com", real_name="Rowan Holland", handle="rowan")
 PRIYA = SlackMember("U0PRIYA", "priya@acme.com", real_name="Priya Rao", handle="priya")
 SAM = SlackMember("U0SAM", "sam@example.com", real_name="Sam Lee", handle="sam")
-# 2026-10-09 14:00 UTC, an hour before the test clock, and a reply to it a minute later.
 ASKED = "1791554400.000100"
 ANSWERED = "1791554460.000100"
 TEAM = (

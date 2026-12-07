@@ -14,7 +14,6 @@ import { useEngine } from "../../api/engine-context";
 import { attempt } from "../../lib/attempt";
 
 export type McpSetupTarget =
-  // `server`: the address (and a name for it) a Connect card asked for, filled in.
   | { kind: "new-custom"; server?: { url: string; name: string } }
   | { kind: "new-preset"; preset: McpPresetView }
   | {
@@ -36,7 +35,6 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
       ? target.preset
       : catalog.data?.presets.find((p) => p.id === initial?.preset_id);
   const reconnect = target.kind === "existing" && target.mode === "reconnect";
-  // Another account of a connection starts unnamed: its old name would make a twin of it.
   const another = target.kind === "existing" && target.mode === "another";
   const engine = useEngine();
   const queries = useQueryClient();
@@ -44,8 +42,6 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
   const [name, setName] = useState(
     another ? "" : (initial?.name ?? preset?.name ?? asked?.name ?? ""),
   );
-  // A name another connection has already: two tiles the user couldn't tell apart (live
-  // 2026-11-03 Add another account made an exact duplicate).
   const taken = (useCustomMcp().data?.connections ?? []).find(
     (c) =>
       !(reconnect && c.id === initial?.id) &&

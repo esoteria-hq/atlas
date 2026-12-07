@@ -19,7 +19,6 @@ def service(data_dir: Path) -> Iterator[TestClient]:
 def gesture(
     service: TestClient, pages: str, points: list[dict[str, int]], query: str = ""
 ) -> dict[str, object]:
-    """Obtain an actual one-use receipt for an isolated supported gesture control."""
     assert service.post("/tasks/claim", json=OWNER).status_code == 200
     opened = service.post(
         "/browser/navigate", json={**OWNER, "url": f"{pages}/visual-gestures.html{query}"}

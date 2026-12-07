@@ -1,7 +1,4 @@
-"""Bounded delegation to durable child tasks: each Subagent has a type, whose kind's tools
-(`registry.subagent_tools`) narrow the parent's, and its assignment
-(`assignment.instructions`); Atlas's own lookups only while the task family has a paid quote that
-still covers lookups."""
+"""Bounded delegation to durable child tasks."""
 
 import asyncio
 import contextlib
@@ -56,13 +53,8 @@ from atlas.tools.registry import subagent_tools as kind_subagent_tools
 
 logger = logging.getLogger(__name__)
 
-# The switch that lets a command run on one of the user's computers (`devices.CONNECTOR_NAMES`).
 _MAC_COMMANDS = "mac_commands"
 
-# How long MessageSubagent waits for a running helper to read its words, to hear if it handed the
-# Screen to the user first. A helper reads only between steps, and a step (a command, a browser
-# action, a model call) can run for minutes: past this its words stay queued for its next step and
-# the chat's turn goes on. Tests shorten it.
 READ_WITHIN_SECONDS = 10.0
 
 
@@ -126,12 +118,9 @@ class Delegations:
             try:
                 steered = self.steer(child.id, said)
                 if steered is not None:
-                    # Read at its run's next step, or refused when the run ends first; still
-                    # unread after `READ_WITHIN_SECONDS`, it stays queued for that next step.
                     with contextlib.suppress(TimeoutError):
                         await asyncio.wait_for(asyncio.shield(steered.taken), READ_WITHIN_SECONDS)
             except HandedOver:
-                # It asked for Take over before it read the words: they are dropped.
                 return tool_error(_not_sent(child.id))
             except CorrectionRefused:
                 steered = None
@@ -141,8 +130,6 @@ class Delegations:
                 if waits.on_hand_back(again.status, again.wait_reason):
                     return tool_error(_not_sent(child.id))
             if steered is None:
-                # Not running in this engine now (waiting, or queued): it starts again with the
-                # words in its history, its instruction as it was so it reads them once.
                 with transaction(self.database):
                     tasks.correct(
                         self.database,
@@ -159,7 +146,6 @@ class Delegations:
                         task_id=child.id,
                     )
                 self.stop(child.id)
-        # The Subagent named, of any turn of the conversation, else this task's own.
         shown = (
             [found for c in selected if (found := tasks.find(self.database, c.id))]
             if child_id
@@ -167,7 +153,6 @@ class Delegations:
         )
         checked = name == "CheckSubagent"
         if checked:
-            # Results Atlas has read itself are not delivered again as a batch's message.
             subagent_reports.mark_reported(
                 self.database, [c.id for c in shown if tasks.terminal(c)]
             )
@@ -181,8 +166,6 @@ class Delegations:
         )
 
     def _of_the_conversation(self, parent: tasks.Task) -> list[tasks.Task]:
-        """Every Subagent a task of `parent`'s conversation started, oldest first: a workstream
-        outlasts the reply that began it."""
         return [
             child
             for task in tasks.list_tasks(self.database, parent.session_id)
@@ -191,8 +174,6 @@ class Delegations:
         ]
 
     def _stopped(self, args: JsonObject, ours: list[tasks.Task], selected: list[tasks.Task]) -> str:
-        """Stop the Subagent named, or with `all` every one of the conversation, with what each
-        started; what stopped, what had already finished and what could not be stopped."""
         if args.get("all") is True:
             selected = ours
         elif not args.get("subagent_id"):
@@ -212,7 +193,6 @@ class Delegations:
                 held.append(child.id)
                 outcome["not_stopped"].append(child.id)
                 continue
-            # A helper under it waiting on Hand back stays, and so does it, waiting on that one.
             stopped = tasks.stop(self.database, child.id, now=self.now(), keeping_hand_overs=True)
             self.stop(child.id)
             below = [
@@ -323,7 +303,6 @@ class Delegations:
             )
         subagent_reports.mark_reported(self.database, [child.id])
         if child.status in TASKS.group("not_done"):
-            # Waited for, so the step says it didn't finish, as one the user stopped does.
             said = "was stopped" if child.status == "stopped" else "failed"
             return tool_error(
                 f"The Subagent {said} before it finished.", **self._view(parent, child), **lacks
@@ -331,8 +310,6 @@ class Delegations:
         return json.dumps({**self._view(parent, child), **lacks})
 
     def _past_a_stop(self, parent: tasks.Task, prompt: str) -> str | None:
-        """Why the brief `prompt` passes a stop the user hasn't answered (`deck_stops`), in the
-        user's own chat, where they are there to answer it; else None."""
         if parent.parent_id or not kind_of(parent.toolset, parent.subagent_type).users_chat:
             return None
         return deck_stops.unapproved_build(
@@ -340,9 +317,6 @@ class Delegations:
         )
 
     def _not_here(self, parent: tasks.Task, context: ToolContext) -> str | None:
-        """Why a userComputerUse Subagent can't start from `parent`; None when it can: only in
-        the user's own chat (never a routine, round, Wake-up or Open item's check), and only
-        while a computer with Apps switched on is on the device line."""
         root = tasks.root(self.database, parent)
         if not kind_of(root.toolset, root.subagent_type).users_chat:
             return (
@@ -363,8 +337,6 @@ class Delegations:
         return None
 
     def _driving(self, parent: tasks.Task, resumed: tasks.Task | None) -> tasks.Task | None:
-        """The computerUse Subagent still working in `parent`'s browser, other than one being
-        resumed: only one drives a task's browser at a time."""
         return next(
             (
                 child
@@ -379,9 +351,6 @@ class Delegations:
     def _resumed(
         self, resume: object, subagent_type: SubagentType, parent: tasks.Task
     ) -> tasks.Task | str | None:
-        """The finished Subagent a start continues, or why it can't; None for a new one. It may be
-        one any task of `parent`'s conversation started, as a workstream outlasts the reply that
-        began it, and is continued as its own session's latest task, of its own type."""
         if resume is None:
             return None
         named = tasks.find(self.database, resume) if isinstance(resume, str) else None
@@ -402,8 +371,6 @@ class Delegations:
         return latest
 
     async def _waited(self, child: tasks.Task, seconds: float) -> tasks.Task:
-        """`child` once it finishes, waits (on the user: a sign-in, a card, an answer) or gives
-        its work back after running (a restart's yield), or as it stands `seconds` later."""
         # real clock: a time limit on waiting for the Subagent
         deadline, queued = time.monotonic() + seconds, child.epoch
         while (
@@ -419,7 +386,6 @@ class Delegations:
         return child
 
     def _view(self, parent: tasks.Task, child: tasks.Task, *, steps: bool = False) -> JsonObject:
-        """What Atlas reads of a Subagent; with `steps`, its most recent steps too."""
         references = task_sources.references(self.database, child)
         inherit_sources(references)
         recent = (
@@ -473,16 +439,10 @@ def subagent_tools(
 
 
 def _runs_commands(database: sqlite3.Connection) -> bool:
-    """Whether a command has somewhere to run: a cloud computer, or one of the user's
-    registered computers with Commands switched on, where Shell takes its machineId. With
-    neither, a helper offered Shell only spends a call learning it
-    can't run one (issue 74 of `.scratch/verification-2026-11-03/issues/`)."""
     return config.has_cloud_computer() or bool(devices.with_connector(database, _MAC_COMMANDS))
 
 
 def _media(given: object, subagent_type: SubagentType) -> list[Picture] | str:
-    """The pictures and videos a Subagent sees with its prompt, as `subagents` read them; or why
-    they can't go: a video goes only to a video Subagent, which needs one and its model."""
     media = [
         Picture(str(each["media_type"]), str(each["data"]))
         for each in cast(list[JsonObject], given or [])
@@ -504,14 +464,11 @@ def _media(given: object, subagent_type: SubagentType) -> list[Picture] | str:
 
 
 def _cut(step: JsonObject, child: tasks.Task) -> str:
-    """A step's status as `CheckSubagent` reads it: one still started in a Subagent that stopped
-    or failed was cut off by it, not running."""
     if step["status"] == "started" and child.status in TASKS.group("not_done"):
         return child.status
     return str(step["status"])
 
 
-# computerUse drives the cloud computer's browser, which a profile without one doesn't have.
 _NO_BROWSER = (
     "This profile has no cloud computer, so there is no browser for a computerUse Subagent: "
     "Atlas can't open a website or a sign-in page here."
@@ -519,12 +476,8 @@ _NO_BROWSER = (
 
 _FINISHED = "That Subagent has finished: continue it with Task and resume."
 
-# The steps `CheckSubagent` shows of each Subagent: its recent actions.
 _RECENT_STEPS = 5
 
-# A hand-over ends only on the user's press (Hand back, Skip, I'm done, or closing the Screen):
-# a Subagent waiting on it takes no message and no stop from the chat, refused as not running.
-# Live run 2026-11-17-07-41-04-32650: a message woke such a Subagent and its card went.
 _REVIVED = "You're revived automatically with its result when it finishes, so don't wait on it."
 
 
@@ -547,9 +500,6 @@ def _held_by_the_user(held: list[str]) -> str:
 def _started(
     args: JsonObject, offered: frozenset[str]
 ) -> tuple[SubagentType, str, str, bool] | str:
-    """The type, title, prompt and readonly of a Subagent to start, or why it is refused: an
-    assignment handing work to a coding job (`_hands_off_code`, the parent having `offered` it), or
-    readonly for any but an executor."""
     subagent_type, description, prompt = (
         args.get("subagent_type"),
         args.get("description"),
@@ -573,15 +523,10 @@ def _started(
     return subagent_type, description.strip(), prompt.strip(), readonly
 
 
-# A tool's name, told from a word: two capitalised parts or more (SendEmail).
 _TOOL_SHAPED = re.compile(r"^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$")
 
 
 def _hands_off_code(prompt: str, offered: frozenset[str]) -> str | None:
-    """Why an assignment naming CodingAgent, which the parent has and no Subagent does, starts no
-    Subagent: handing work to a coding job is the parent's own step, and a helper sent to make it
-    only hunts for the tool (ticket 31's executor looked it up nine times and wrote a brief to the
-    home folder). None for any other assignment."""
     if CODING_AGENT not in offered or not re.search(rf"\b{CODING_AGENT}\b", prompt):
         return None
     return (
@@ -593,9 +538,6 @@ def _hands_off_code(prompt: str, offered: frozenset[str]) -> str | None:
 def _lacks(
     prompt: str, subagent_type: SubagentType, readonly: bool, withheld: frozenset[str]
 ) -> dict[str, str]:
-    """The dispatch notice, as `notice`: the `withheld` tools (the parent's that the
-    Subagent lacks) its prompt names, each with why it lacks it, and that the parent does those
-    steps; {} when the prompt names none."""
     manifest = subagent_manifest(subagent_type, readonly=readonly)
     named = sorted(
         (tool, reason)

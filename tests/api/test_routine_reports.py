@@ -1,8 +1,4 @@
-"""A file a routine's run made is a Routine report in Documents (`.scratch/documents/spec.md`):
-named for its routine, unread until opened, the newest copy of a name per routine only, listed
-seven days and never deleted; a run that made no file adds nothing, and a brief is no routine's
-report. A file Atlas's own work made (a change it noticed, a new connection's look) is listed too,
-named for its card."""
+"""A file a routine's run made is a Routine report in Documents."""
 
 from contextlib import closing
 from datetime import UTC, datetime
@@ -43,7 +39,6 @@ def test_a_file_a_routine_made_is_an_unread_routine_report_named_for_its_routine
     )
     assert shown["read_at"] is None
     assert shown["file_id"] == report
-    # Its run's card is the work it belongs to, so Home doesn't show both.
     assert shown["task_id"] == run.id
     assert shown["routine_id"] == pipeline
     stamp = rpc.call("document.read", {"id": report})["read_at"]
@@ -73,8 +68,6 @@ def test_a_routine_run_with_no_file_adds_nothing(rpc: Rpc, clock: MovableClock) 
 def test_only_the_files_a_routine_run_gave_the_user_are_reports(
     rpc: Rpc, clock: MovableClock
 ) -> None:
-    """A run's result links the files it prepared for the user (`prepared_files`); a file it
-    made on the way stays the run's own."""
     clock.now = RAN
     pipeline = routine("Pipeline check", RAN)
     run = run_of(pipeline, RAN)
@@ -110,9 +103,9 @@ def test_a_routine_report_is_listed_seven_days_and_still_opens_after(
     config.save_rep_timezone("Asia/Kolkata")
     clock.now = RAN
     report = published(run_of(routine("Pipeline check", RAN), RAN), "Pipeline check.pdf", RAN)
-    clock.now = datetime(2026, 10, 15, 18, 0, tzinfo=UTC)  # 15 Oct, 23:30 in Kolkata
+    clock.now = datetime(2026, 10, 15, 18, 0, tzinfo=UTC)
     assert report in listed(rpc)
-    clock.now = datetime(2026, 10, 15, 18, 31, tzinfo=UTC)  # 16 Oct in Kolkata
+    clock.now = datetime(2026, 10, 15, 18, 31, tzinfo=UTC)
     assert report not in listed(rpc)
     assert rpc.call("document.get", {"id": report})["document"]["kind"] == "routine"
 

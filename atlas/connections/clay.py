@@ -1,5 +1,4 @@
-"""Clay's clients: Clay's own kind of work ("clay": one request to its public API with the rep's
-key), and none of the kinds email, calendars, files, people and Slack go through."""
+"""Clay's clients: one request to its public API with the user's key."""
 
 from typing import Any
 

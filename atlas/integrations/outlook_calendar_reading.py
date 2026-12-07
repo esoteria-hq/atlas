@@ -103,7 +103,6 @@ def _meetings(found: Json, account: str) -> list[CalendarMeeting]:
 
 
 def _meeting(item: Json, account: str) -> CalendarMeeting:
-    """An event as reading takes it; the rep's own answer is the calendar's (responseStatus)."""
     if "@removed" in item or item.get("isCancelled"):
         return CalendarMeeting(str(item["id"]), 0.0, "", None, (), cancelled=True)
     own = RESPONSES.get(str(cast(Json, item.get("responseStatus") or {}).get("response")))
@@ -130,8 +129,6 @@ def _meeting(item: Json, account: str) -> CalendarMeeting:
 
 
 def _attendee(found: Json, response: str) -> Attendee | None:
-    """Someone on an event (an attendee or the organizer), with their answer as Atlas names it
-    (`response` when given, else theirs); None without an address."""
     email = cast(Json, found.get("emailAddress") or {})
     address = str(email.get("address") or "")
     if "@" not in address:
@@ -141,7 +138,6 @@ def _attendee(found: Json, response: str) -> Attendee | None:
 
 
 def _seconds(value: Json) -> float:
-    """A Graph date-time in UTC (as asked for with Prefer), as Unix seconds."""
     text = str(value.get("dateTime") or "1970-01-01T00:00:00")[:26]
     parsed = datetime.fromisoformat(text)
     return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).timestamp()

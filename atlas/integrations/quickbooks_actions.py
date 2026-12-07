@@ -1,17 +1,7 @@
-"""Atlas's catalogue of QuickBooks Online's accounting API, the allow-list
-(`.scratch/finance-connections/catalogue.md`, QuickBooks Online): what the rep may read (the
-company, customers, invoices and whether they're paid, a payment, items, the profit and loss and
-aged receivables reports) and the changes each made on a Finance card (a customer made, an invoice
-made, an invoice emailed). Paths are under the company's own address (`/v3/company/<realmId>`).
-
-Never in it: QuickBooks Payments (charges, refunds, eChecks: it moves money), payments, bill
-payments, transfers, deposits, purchases, refund or sales receipts, journal entries, sending
-anything but an invoice, and any update or delete.
-
-Atlas's arguments name ids as `<record>_id` and money as `{amount_minor, currency}`; QuickBooks'
-are its own (`CustomerRef`, a line's `UnitPrice` in whole units). Searches are QuickBooks' query
-language, each value quoted with its `'` escaped. What each change's card shows, and the words
-once it is made, are in `quickbooks_cards`.
+"""Atlas's catalogue of QuickBooks Online's accounting API, the allow-list: what the user may read
+and the changes each made on a Finance card (a customer made, an invoice made, an invoice emailed).
+Never in it: QuickBooks Payments (it moves money), and any update or delete. What each change's
+card shows is in `quickbooks_cards`.
 """
 
 from collections.abc import Callable
@@ -46,15 +36,14 @@ def quoted(text: object) -> str:
     return "'" + str(text).replace("\\", "").replace("'", "\\'") + "'"
 
 
-def _select(entity: str, *where: str, order: str = "") -> str:
+def _select(entity: str, *where: str, order: str = "", start: int = 1) -> str:
     condition = f" WHERE {' AND '.join(where)}" if where else ""
     ordered = f" ORDERBY {order}" if order else ""
-    return f"SELECT * FROM {entity}{condition}{ordered} MAXRESULTS {_MOST}"
+    from_row = f" STARTPOSITION {start}" if start > 1 else ""
+    return f"SELECT * FROM {entity}{condition}{ordered}{from_row} MAXRESULTS {_MOST}"
 
 
 def _rows(entity: str) -> Callable[[Json, Json], Json]:
-    """How a query's answer is read: its rows of `entity`, none when QuickBooks found none."""
-
     def read(arguments: Json, answer: Json) -> Json:
         found = cast(Json, answer.get("QueryResponse") or {})
         return {entity: found.get(entity) or []}
@@ -63,8 +52,6 @@ def _rows(entity: str) -> Callable[[Json, Json], Json]:
 
 
 def _record(entity: str) -> Callable[[Json, Json], Json]:
-    """How a read of one record is read: the record itself."""
-
     def read(arguments: Json, answer: Json) -> Json:
         return cast(Json, answer.get(entity) or {})
 
@@ -92,7 +79,8 @@ def _invoices_query(arguments: Json) -> Json:
         where.append(f"CustomerRef = {quoted(arguments['customer_id'])}")
     if arguments.get("unpaid_only"):
         where.append("Balance > '0'")
-    return {"query": _select("Invoice", *where, order="TxnDate DESC")}
+    start = int(arguments.get("start_position") or 1)
+    return {"query": _select("Invoice", *where, order="TxnDate DESC", start=start)}
 
 
 async def _items_search(send: Send, arguments: Json) -> Json:
@@ -209,7 +197,9 @@ _READS = (
     _read("invoices_list", QUERY,
           "Invoices, newest first, of a customer or all, or only those not fully paid: number,"
           " total, balance still owed, due date and whether emailed. \"Has Acme paid?\"",
-          arguments=_object({"customer_id": _ID, "unpaid_only": {"type": "boolean"}}),
+          arguments=_object({"customer_id": _ID, "unpaid_only": {"type": "boolean"},
+                             "start_position": {"type": "integer", "description":
+                                                "The row to start from, 1 first; 100 a page."}}),
           server_arguments=_invoices_query, answer=_rows("Invoice")),
     _read("invoice_get", "GET /invoice/{invoice_id}",
           "One invoice with its lines: total, balance owed, due date, email status, bill email.",

@@ -1,11 +1,5 @@
-"""What a month's work is worth (.scratch/brand-v5/spec.md, Worth): Home's month line, What Atlas
-did's doors and each routine's worth on Routines. Only cards that went out count (sent, decided in
-the month); each deal counts once, at its latest amount (the worth kept with its newest card that
-went out, the rep's own figure where they gave one), summed in each book and in each currency on
-its own, never converted or added across currencies. A rep's figure on a card no deal is behind
-counts on its own, once. Answers are the rep's own chat and Compose runs that finished in the
-month. Months are the rep's calendar months, in the zone the caller gives. No network and no
-model."""
+"""What a month's work is worth: Home's month line, What Atlas did's doors and each routine's worth
+on Routines."""
 
 import json
 import re
@@ -13,6 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import card_worth
 from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN
 from atlas.store.card_recipients import KEEPS_WITH_ATLAS
@@ -20,11 +15,8 @@ from atlas.store.lifecycles import APPROVALS
 from atlas.store.worth import Book, amount_words, book_named
 
 _LABEL = re.compile(r"(\d{4})-(0[1-9]|1[0-2])")
-# How many deals a figure names before "and N more".
 _NAMED = 3
 
-# The cards a routine's runs proposed (`{runs}` picks the routines): in the session of a run or of
-# any task delegated under it, or bound to one of those tasks as an action it reviewed or requested.
 _ROUTINE_CARDS = """
 WITH RECURSIVE tree(id) AS (
     SELECT task_id FROM routine_runs WHERE {runs} AND task_id IS NOT NULL
@@ -37,23 +29,12 @@ UNION SELECT action_id FROM requested_actions WHERE task_id IN tree
 """
 
 
-# An Auto Review card's kind (`tools.auto_review_gate.KIND`).
-AUTO_REVIEW = "auto_review.action"
-# The decided cards (`a`) What Atlas did lists (`trail_cards.decided_cards`): sent, failed or may
-# have gone. An Auto Review card's yes is the card it held, which says what it did; or, for a call
-# only Atlas's run makes, that call's own receipt once the run made it (`trail_reviewed`).
 DECIDED = (
     f"a.status IN {APPROVALS.sql('send_ended')}"
     " AND NOT (a.kind = ? AND (json_extract(a.payload, '$.holds') IS NOT NULL"
     " OR json_extract(a.payload, '$.tool') IN (SELECT value FROM json_each(?))))"
 )
-DECIDED_PARAMS = (AUTO_REVIEW, json.dumps(sorted(RETRIED_IN_ITS_RUN)))
-# The month's answers: decided cards that went with no Grow or Save figure, the cards whose tag
-# reads Answer. A chat reply is none (the user, 2026-11-06: "25 answers" counted every chat turn).
-# A card on a financial benefit reads that benefit's figure, as its tag does (`financial.views`,
-# FinancialLine's `hasFigure`); only one not yet valued reads the figure kept when it was proposed
-# (live 2026-11-06 the Answers door read 3 while its list, by the tags, held none). A card that
-# changed only what the user keeps with Atlas (a Rolodex delete) is none: it answered nobody.
+DECIDED_PARAMS = (AUTO_REVIEW_CARD, json.dumps(sorted(RETRIED_IN_ITS_RUN)))
 ANSWERED = (
     f"a.status = 'sent' AND NOT {KEEPS_WITH_ATLAS}"
     " AND CASE WHEN EXISTS (SELECT 1 FROM financial_cards f"
@@ -69,7 +50,7 @@ ANSWERED = (
 
 @dataclass(frozen=True)
 class Month:
-    """One of the rep's calendar months: its label ("2026-10") and its bounds, start included."""
+    """One of the user's calendar months: its label ("2026-10") and its bounds, start included."""
 
     label: str
     start: float
@@ -78,8 +59,7 @@ class Month:
 
 @dataclass(frozen=True)
 class Figure:
-    """What went out in one book and one currency is worth: whole cents of `currency` (ISO 4217),
-    the deals it rests on in a few words ("Acme pilot and Globex renewal") and how it adds up."""
+    """Worth in one book and one currency, in whole cents of `currency` (ISO 4217)."""
 
     book: Book
     currency: str
@@ -89,8 +69,8 @@ class Figure:
 
 
 def month_of(label: str | None, *, now: float, zone: tzinfo) -> Month:
-    """The month `label` names ("2026-10"), or the one `now` falls in, as the rep's clock in
-    `zone` keeps it; ValueError when `label` names no month."""
+    """The month `label` names ("2026-10"), or the one `now` falls in, in `zone`; ValueError when
+    `label` names no month."""
     if label is None:
         today = datetime.fromtimestamp(now, zone)
         year, month = today.year, today.month
@@ -114,16 +94,13 @@ def went_out(
     routine_id: str | None = None,
     every_routine: bool = False,
 ) -> list[Figure]:
-    """What the cards that went out in `month` are worth (only those `routine_id`'s runs proposed,
-    when given; with `every_routine`, those any routine's runs proposed, switched off or deleted
-    since): one figure per book and currency, dollars first, Grow before Save. A deal counts once,
-    in the book and at the amount kept with its newest card that went out."""
+    """One figure per book and currency, dollars first, Grow before Save. A deal counts once, in the
+    book and at the amount kept with its newest card that went out."""
     only = ""
     if routine_id is not None:
         only = "AND a.id IN (" + _ROUTINE_CARDS.format(runs="routine_id = ?") + ")"
     elif every_routine:
         only = "AND a.id IN (" + _ROUTINE_CARDS.format(runs="1") + ")"
-    # A rep's figure on a card with a deal is that deal's amount; on one without, its own.
     rows = database.execute(
         "SELECT COALESCE(w.deal_id, 'card:' || w.card_id), w.amount_cents, w.currency, w.book,"
         " w.basis FROM approvals a JOIN card_worth w ON w.card_id = a.id"
@@ -149,8 +126,7 @@ def went_out(
 
 
 def answers(database: sqlite3.Connection, month: Month) -> int:
-    """How many cards went in `month` with no money to point to: its answers, the same cards What
-    Atlas did's Answers door lists."""
+    """The same cards What Atlas did's Answers door lists."""
     (count,) = database.execute(
         "SELECT COUNT(*) FROM approvals a JOIN sessions s ON s.id = a.session_id"
         f" WHERE {DECIDED} AND {ANSWERED}"
@@ -179,7 +155,6 @@ def _figure(book: Book, currency: str, deals: list[tuple[int, str]], cards: int)
 
 
 def _last_two(words: list[str]) -> list[list[str]]:
-    """["a", "b", "c"] as [["a", "b"], ["c"]]: what joins with a comma, then what with "and"."""
     return [words[:-1], words[-1:]] if len(words) > 1 else [words]
 
 

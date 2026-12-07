@@ -1,6 +1,4 @@
-// An email card's body: the email exactly as it would go (its words as they will arrive, the email
-// a reply answers, readable whole in the card, the files it carries, which come off with ✕), its
-// fields editable in place while it waits (`in-place.tsx`).
+// An email card's body: the email exactly as it would go, its fields editable while it waits.
 import { useState } from "react";
 import { useDraftFields } from "../../store/card-drafts";
 import type { ApprovalCard, EmailDraft, EmailEdits } from "../../../contract/generated";
@@ -19,10 +17,6 @@ import {
   useReport,
 } from "./in-place";
 
-/** The email as it would go, under the card's heading: who it goes from (when the rep has more
- * than one account) and to, its subject, the email a reply answers, the words as they will arrive
- * under the rep's own signature (and a campaign's footer), and the files it carries (those `off` hasn't taken off). Sent
- * after the rep's edits, it can show what they changed. */
 export function EmailShown({
   card,
   email,
@@ -33,7 +27,6 @@ export function EmailShown({
   off: FilesOff;
 }) {
   const lines: [string, string][] = [
-    // Only when the rep has more than one account it could go from.
     ["From", card.acts_from ?? ""],
     ["To", email.to.join(", ")],
     ["Cc", email.cc.join(", ")],
@@ -56,7 +49,6 @@ export function EmailShown({
   );
 }
 
-/** What the rep changed in an email before it went: each part as Atlas wrote it, a tap away. */
 export function WhatChanged({ before, after }: { before: EmailDraft; after: EmailDraft }) {
   const [open, setOpen] = useState(false);
   const attached = (email: EmailDraft) =>
@@ -100,9 +92,7 @@ export function WhatChanged({ before, after }: { before: EmailDraft; after: Emai
 
 const ADDRESS_FIELDS = ["to", "cc", "bcc"] as const;
 
-/** The email as it would go, its fields editable in place while it waits, its words shown as they
- * will arrive until clicked into: Send and Save to Drafts
- * use the fields the user changed and the files still shown. */
+/** Send and Save to Drafts use the fields the user changed and the files still shown. */
 export function EmailInPlace({
   card,
   email,
@@ -111,14 +101,9 @@ export function EmailInPlace({
   onSend,
   marked,
 }: InPlaceProps & { card: ApprovalCard; email: EmailDraft; off: FilesOff }) {
-  // What the user changed is measured against the email as it showed when they began: a change
-  // in words landing meanwhile is never undone by fields they didn't touch.
-  const [opened] = useState(email);
-  // Its words show as they will arrive until the user clicks into them,
-  // and again once they leave them: after the click that took them away has landed.
+  const [asOpened] = useState(email);
   const [writing, setWriting] = useState(false);
   const leave = useLeaveAfterPress(() => setWriting(false));
-  // An empty Cc stays out of the way until the user adds someone (the user, 2026-11-06).
   const [ccOpen, setCcOpen] = useState(false);
   const [draft, setDraft] = useDraftFields({
     to: email.to.join(", "),
@@ -135,13 +120,12 @@ export function EmailInPlace({
   const edits: EmailEdits = {};
   for (const field of ADDRESS_FIELDS) {
     const addresses = addressesIn(field);
-    if (addresses.join(", ") !== opened[field].join(", ")) edits[field] = addresses;
+    if (addresses.join(", ") !== asOpened[field].join(", ")) edits[field] = addresses;
   }
-  if (draft.subject !== opened.subject) edits.subject = draft.subject;
-  if (draft.body !== opened.body) edits.body = draft.body;
+  if (draft.subject !== asOpened.subject) edits.subject = draft.subject;
+  if (draft.body !== asOpened.body) edits.body = draft.body;
   useReport({ edits, ready: true }, report);
   const field = (name: keyof typeof draft, label: string, placeholder?: string) => {
-    // An address line suggests people from the Rolodex as the user types in it.
     const Field = name === "subject" ? InPlaceField : AddressField;
     return (
       <Field
@@ -155,7 +139,6 @@ export function EmailInPlace({
   };
   return (
     <div className="flex flex-col gap-2" onKeyDown={sendsOnModEnter(onSend)}>
-      {/* Only when the user has more than one account it could go from. */}
       {card.acts_from && <p className="m-0 text-meta text-ink-3">From {card.acts_from}</p>}
       {field("to", "To")}
       {email.cc.length > 0 || draft.cc || ccOpen ? (

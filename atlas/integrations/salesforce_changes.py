@@ -1,4 +1,4 @@
-"""What Atlas may change on a Salesforce record when the rep approves it, and how: an opportunity's
+"""What Atlas may change on a Salesforce record when the user approves it, and how: an opportunity's
 stage (`StageName`, by the stage's API name among the CRM account's active opportunity stages),
 amount, close date and next step (`NextStep`); a contact's or lead's title and phone, and a lead's
 company (a contact's company is its Account, which Atlas doesn't move); and a note (a Note on the
@@ -9,7 +9,15 @@ from decimal import Decimal
 from typing import Any, cast
 
 from atlas.integrations import salesforce_records
-from atlas.integrations.crm_types import CrmDeal, CrmEditable, CrmField, CrmObject, CrmPerson
+from atlas.integrations.crm_types import (
+    CrmDeal,
+    CrmEditable,
+    CrmField,
+    CrmObject,
+    CrmPerson,
+    amount_text,
+    day_text,
+)
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.salesforce import soql_text
 
@@ -76,8 +84,8 @@ def editable(
         labels = {api_name: label for label, api_name in stages.items()}
         values: dict[CrmField, str] = {
             "stage": labels.get(record.stage_label, record.stage_label),
-            "amount": record.amount,
-            "close_date": record.close_date,
+            "amount": amount_text(record.amount),
+            "close_date": day_text(record.close_date),
             "next_step": text("NextStep"),
         }
         return CrmEditable(object.word, record, record.name, owner_name, values, stages)

@@ -1,7 +1,4 @@
-"""Atlas's own work recorded for the Cards log tests the way the engine records it: an app's change
-admitted as a Wake-up with its card (as `proactive.events.enqueue` does), a Finding shown, a
-question asked, the drafts and Results its work made, the user's replies on the thread, a change
-the Decision model left asleep, a chat of the user's and a routine's run."""
+"""Atlas's own work recorded for the Cards log tests the way the engine records it."""
 
 import json
 import sqlite3
@@ -76,9 +73,6 @@ def wake_up(thread: str, *, at: float = NOW, title: str = "Dana asked about pric
 
 
 def _recorded_work(database: sqlite3.Connection, title: str, at: float) -> tasks.Task:
-    """A Wake-up's work as history, in the caller's transaction: a running engine never sees it
-    half made, and its lease runs far ahead, so the engine's recovery never takes it up and runs
-    it (as `toolset` "event", which no run has, it would fail into a card of its own)."""
     session = uuid.uuid4().hex
     sessions.create_session(database, session, source="event", model="gpt", now=at)
     sessions.set_title(database, session, title, source="rep")

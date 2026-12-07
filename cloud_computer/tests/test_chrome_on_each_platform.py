@@ -32,8 +32,6 @@ WINDOWS_FOLDERS = {
     "PROGRAMFILES": r"C:\Program Files",
 }
 ONLY_MAC_OR_LINUX = {"--use-mock-keychain", "--password-store=basic", "--disable-dev-shm-usage"}
-# What the engine sends with every browser request, once it has claimed the task
-# (atlas/integrations/cloud_computer.py).
 AS_THE_ENGINE_ASKS = {"session_id": "s1", "trigger": "chat", "task_id": "t1", "epoch": 1}
 PLATFORM_TOKENS = {
     "darwin": "Macintosh; Intel Mac OS X 10_15_7",
@@ -52,14 +50,10 @@ def install_chrome(root: Path) -> Path:
 def started_on(
     platform: str, tmp_path: Path, environment: dict[str, str] | None = None
 ) -> tuple[list[str], dict[str, str]]:
-    """The command line and environment a task's Chrome starts with on `platform`."""
     chrome = Chrome(
         tmp_path / "profile", headless=True, executable=Path("chrome"), environment=environment
     )
     return chrome.command(platform)
-
-
-# Where Chrome is found.
 
 
 def test_on_windows_chrome_is_found_where_its_installer_puts_it(
@@ -95,9 +89,6 @@ def test_the_chrome_the_installer_names_is_the_one_run(tmp_path: Path) -> None:
         tmp_path / "profile", headless=True, executable=chrome_for_testing
     ).command("win32")
     assert arguments[0] == str(chrome_for_testing)
-
-
-# The command line and environment.
 
 
 @pytest.mark.parametrize(
@@ -151,9 +142,6 @@ def test_on_a_mac_or_linux_chrome_gets_none_of_windows_folders(
     assert environment["TZ"] == "Asia/Tokyo"
 
 
-# Starting on this computer.
-
-
 def a_free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -195,7 +183,6 @@ def test_serve_this_computer_starts_and_answers_only_its_key(tmp_path: Path) -> 
 
 
 def atlas_chrome(data_dir: Path) -> TestClient:
-    """`serve --this-computer` on `data_dir`, its proxy carrying the local test pages too."""
     app = create_app(
         data_dir=data_dir,
         key_hash=hash_of(KEY),

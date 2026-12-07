@@ -36,7 +36,6 @@ class _Text(HTMLParser):
         self.pieces: list[str] = []
         self._skipping = 0
         self._link_addresses = link_addresses
-        # The open link's address and where its words start in `pieces`.
         self._link: tuple[str, int] | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:

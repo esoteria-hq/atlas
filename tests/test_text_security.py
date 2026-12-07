@@ -2,10 +2,10 @@
 CLI logins print (GitHub's, GitLab's, npm's) and the keys their config files keep them under."""
 
 import json
-import time
 
 import pytest
 
+from atlas import text_security
 from atlas.credential_values import remember
 from atlas.text_security import redact, redact_screen
 
@@ -23,8 +23,7 @@ GITHUB = "gho_FakeGitHubTokenForTests0000000000000"
         "github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyzABCD",
         "glpat-AbCdEfGhIjKlMnOpQrSt",
         "npm_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
-        # DeepSeek's keys are lower-case hex, which the mixed-case `sk-` shape missed (a terminal
-        # or editor showing one on screen reaches a Glance).
+        # DeepSeek's keys are lower-case hex.
         "sk-0123456789abcdef0123456789abcdef",
     ],
 )
@@ -113,29 +112,35 @@ def test_a_value_remembered_after_a_text_was_scrubbed_is_masked_in_it_next_time(
     assert redact(text) == "Acme's renewal note mentions [REDACTED] twice: [REDACTED]."
 
 
-def test_the_history_every_model_call_sends_again_is_not_scrubbed_again() -> None:
-    history = [f"Turn {n}: renew 40 seats for Acme; Bearer abc{n}def. " * 400 for n in range(60)]
-    start = time.perf_counter()
-    first = [redact(message) for message in history]
-    once = time.perf_counter() - start
+def test_the_history_every_model_call_sends_again_is_not_scrubbed_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scrubbed = 0
+    match = text_security.redact_values
 
-    start = time.perf_counter()
+    def counted(text: str) -> str:
+        nonlocal scrubbed
+        scrubbed += 1
+        return match(text)
+
+    monkeypatch.setattr(text_security, "redact_values", counted)
+    history = [f"Turn {n}: renew 40 seats for Acme; Bearer abc{n}def. " * 400 for n in range(60)]
+    first = [redact(message) for message in history]
+    once = scrubbed
     for _ in range(20):
         for message in history:
             redact(message)
-    # Twenty more calls cost less than the first: before, each cost as much as the first.
-    assert time.perf_counter() - start < once
+
+    assert once >= len(history)
+    assert scrubbed == once, "a model call sending the history again scrubbed it again"
     assert [redact(message) for message in history] == first
 
 
-# Made-up keys of the shapes a notes page of vendor keys held in a verify run (2026-11-05): no
-# prefix any pattern knows, labels with spaces.
 _SCREEN_KEYS = (
     "9f3c2a71e4b85d06c1a7f2e93b4d58a0c6e1f7b2d93a4c58e0f1b2c3d4e5f6a7",
     "Qx7Lm2Np9Rt4Vw8Yz3Bc6Df1Gh5Jk0MnPqRsTuVwXyZaBcDeFgHiJkLmNoPq12",
     "1b8e4c2d-7f3a-4e9b-a6c5-0d2f8e1a3b7c",
     "jev_0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
-    # Words before a random part (Linear's `lin_api_`) don't make it a slug.
     "lin_api_7Hq2Xk9Lm4Np8Rt3Vw6Yz1Bc5Df0GjKsQe",
 )
 

@@ -1,7 +1,5 @@
-// The browser preview's world (desktop/preview) over the main window, as the tests open it: every
-// kind of card the engine proposes waits on Approvals, a routine's question leads them, and the
-// chats hold a durable task, files and a question, so a design review in the preview sees them all.
-import { screen, waitFor, within } from "@testing-library/react";
+// The browser preview's world (desktop/preview) over the main window, as the tests open it.
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { seedWorld } from "../../preview/world";
@@ -19,7 +17,6 @@ import {
 } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
-/** Every kind of card: the contract gaining one fails the typecheck here until it is listed. */
 const KINDS: Record<ApprovalCard["kind"], true> = {
   "email.send": true,
   "calendar.change": true,
@@ -53,8 +50,7 @@ async function openWorld(served?: Served) {
 }
 
 describe("the preview's world", () => {
-  // The world is seeded hours before now, and Today's output shows only today's: mid-afternoon,
-  // every seed meant for today is today's. Only the date is faked, so typing still works.
+  // Only the date is faked, so typing still works.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 10, 15));
@@ -85,19 +81,12 @@ describe("the preview's world", () => {
     await openWorld();
 
     await openFromRail("Q4 territory research");
-    // The job's plan is Atlas's own working state, like its steps: never shown in the chat.
     expect(screen.queryByRole("region", { name: cardOf("Plan") })).toBeNull();
-    // The file's own card, with Open preview: until the chat's file list arrives, the same name
-    // shows on a waiting card that the real one then replaces, so a card found too early is gone
-    // from the page by the time it is checked (CI 2026-11-07, three runs in a row).
-    await waitFor(() =>
-      expect(
-        within(within(sessionLog()).getByRole("group", { name: "Q4 territory.xlsx" })).getByRole(
-          "button",
-          { name: "Open preview" },
-        ),
-      ).toBeInTheDocument(),
-    );
+    const file = await within(sessionLog()).findByRole("group", {
+      name: "Q4 territory.xlsx",
+      busy: false,
+    });
+    expect(within(file).getByRole("button", { name: "Open preview" })).toBeInTheDocument();
     expect(await shownCard("Count Wingtip's contractors too?")).toBeInTheDocument();
   });
 
@@ -108,14 +97,11 @@ describe("the preview's world", () => {
         expect(within(await openCard(user, name)).getAllByText(from)[0]).toBeVisible();
         return;
       }
-      // On Home a Finding's row says where it came from in its description; opened, its body
-      // grows under it.
       await shownCard(name);
       expect(screen.getByRole("button", { name: actOf(name) })).toHaveAccessibleDescription(
         new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
       );
     };
-    // Findings are lines in Today's output on Home, each opening in place (ESO-101 C2).
     await about("Acme's staging is blocked on an API key from you", "Linear · ENG-412");
     await user.click(screen.getByRole("button", { name: actOf("Four deals have no next step") }));
     await about("Four deals have no next step", "Pipeline check routine");
@@ -127,7 +113,6 @@ describe("the preview's world", () => {
     ).toHaveTextContent("· Estimate");
 
     await railTo(user, /^Needs you/);
-    // One open at a time on Needs you, each opened from its line (ESO-101).
     await about("Which region?", "Weekly prospects routine", true);
     await about(
       "Marcus asked for the revised terms. Which contract should the reply follow?",
@@ -143,7 +128,6 @@ describe("the preview's world", () => {
     );
     await about("Email to priya@acme.com: Re: Acme staging: when can we start?", "Gmail", true);
 
-    // A routine changed in a chat shows no card there (the user, 2026-11-06).
     await openFromRail("Deals gone cold setup");
     await screen.findByRole("heading", { level: 1, name: /Deals gone cold/ });
     expect(screen.queryByRole("region", { name: cardOf("Deals gone cold") })).toBeNull();

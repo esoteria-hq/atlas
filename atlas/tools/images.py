@@ -1,9 +1,5 @@
-"""`GenerateImage`: a picture OpenAI's image model makes from a description when the user asks
-for one, published as the task's file, which the chat shows
-under the answer, and costed as a model call: held and settled against the task's spending
-(`allowances`), and recorded as a traced call of its run (`paid_calls`), which the run's Trace,
-`atlas cost` and the spend alarm read
-(docs/adr/2026-11-02-atlas-makes-pictures-with-openais-image-model.md)."""
+"""`GenerateImage`: a picture OpenAI's image model makes from a description when the user asks for
+one (docs/adr/2026-11-02-atlas-makes-pictures-with-openais-image-model.md)."""
 
 import asyncio
 import hashlib
@@ -71,7 +67,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         )
         return tool_error(str(failed))
     except BaseException:
-        # Stopped or broken mid-call: whether OpenAI charged is unknown, so it stays uncertain.
         allowances.settle(reservation, None)
         paid_calls.cut(traced, now=context.clock().timestamp())
         raise
@@ -82,8 +77,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         usage=Usage(
             input_tokens=made.tokens_in,
             output_tokens=made.tokens_out,
-            # A delivered picture was charged: with no usage reported, at what it was held at,
-            # which its task's spending keeps as uncertain.
             cost_usd=held if made.cost_usd is None else made.cost_usd,
         ),
         now=context.clock().timestamp(),
@@ -108,7 +101,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         {
             "file": asdict(file),
             "message": f"Made {name}; it shows in the chat.",
-            # The model's alone: the step shows only `message`.
             "card": "It shows in the chat by itself; put no MEDIA: line for it.",
         },
         ensure_ascii=False,
@@ -116,8 +108,6 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _references(ids: object, context: ToolContext) -> list[Reference] | str:
-    """The pictures `ids` name, each one the user sent in this chat or one Atlas published; else
-    why not, naming the first that isn't."""
     if ids is None:
         return []
     if not isinstance(ids, list):
@@ -135,8 +125,6 @@ async def _references(ids: object, context: ToolContext) -> list[Reference] | st
 
 
 async def _reference(file_id: str, context: ToolContext) -> Reference | str:
-    """The picture `file_id` names: one the user sent in this chat (or with the card this task
-    works on), else one Atlas published, read whole."""
     found = reached(file_id, context)
     if found is None:
         return (
@@ -153,7 +141,6 @@ async def _reference(file_id: str, context: ToolContext) -> Reference | str:
 
 
 def _file_name(asked: str | None, context: ToolContext) -> str:
-    """The model's name for the file without any folder, as a PNG; else the time it was made."""
     stem = Path(Path(asked or "").name).stem.strip(" .")
     if not stem:
         stem = "picture-" + context.clock().astimezone(UTC).strftime("%Y%m%d-%H%M%S")

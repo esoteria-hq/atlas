@@ -1,7 +1,4 @@
-"""Every document card reads the same way (.scratch/home-today-output/issues/04): its heading is a
-real title, never a file name with its extension nor the kind its top line already says, and the
-line under it says what the document says: a brief's first words, a file's line Atlas wrote when it
-saved it, else the file's first sentence, else nothing."""
+"""Every document card reads the same way."""
 
 import io
 from datetime import UTC, datetime
@@ -49,7 +46,6 @@ def test_a_files_heading_is_the_title_inside_it_else_its_name_without_the_ending
     assert shown[plan]["title"] == "Territory plan"
     assert shown[untitled]["title"] == "Call notes"
     assert shown[office]["title"] == "Q4 territory plan"
-    # The reader opens it under the same heading, and its name still says what kind of file it is.
     opened = rpc.call("document.get", {"id": page})["document"]
     assert (opened["title"], opened["file_name"]) == ("IPL & dashboard", "ipl.html")
 
@@ -77,7 +73,6 @@ def test_a_files_line_is_its_first_sentence_headings_and_greetings_skipped_else_
     assert shown[notes]["preview"] == "Three deals slipped a stage this week."
     assert shown[page]["preview"] == "Run rates for all ten teams, as of last night."
     assert shown[plan]["preview"] == ""
-    # Where it was made stays its own, for the card's top line.
     assert shown[notes]["made_in"] == "Pipeline"
 
 
@@ -140,8 +135,6 @@ def test_a_briefs_heading_drops_the_kind_its_top_line_already_says(
         title="Post-meeting brief: Globex renewal call",
         body="Globex wants the multi-year price in writing by Friday.",
     )
-    # A morning brief names nothing but its kind, and its sections' headings are no title: it
-    # keeps its kind, which the card heads by its day.
     morning = brief(
         "morning",
         for_date="2026-11-04",

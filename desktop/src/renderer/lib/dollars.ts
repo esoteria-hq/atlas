@@ -1,6 +1,5 @@
-// Amounts of the Atlas balance as the rep reads them: exact millionths of a dollar, in dollars.
+// Amounts of the Atlas balance as the user reads them: exact millionths of a dollar, in dollars.
 
-/** Millionths of a dollar in a cent. */
 const CENT = 10_000;
 
 /** `micro` millionths of a dollar in dollars: whole cents with two decimals ("$1,000.00"), a

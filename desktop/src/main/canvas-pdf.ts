@@ -1,6 +1,5 @@
-// A Canvas as a PDF of the version it shows (.scratch/files-and-documents/issues/19): its sealed
-// page (canvas-frames.ts, on its atlas-page: address) drawn in a hidden window that runs nothing
-// but it and goes nowhere else, printed once the kit has drawn it, and saved to Downloads.
+// A Canvas as a PDF of the version it shows: its sealed page drawn in a hidden window that goes
+// nowhere else, printed once the kit has drawn it, and saved to Downloads.
 import { BrowserWindow } from "electron";
 import type { ShownCanvas } from "../preload/bridge";
 import { within } from "./within";
@@ -17,7 +16,6 @@ const DRAWN_MS = 5_000;
 const PRINT_MS = 30_000;
 
 export interface Printer {
-  /** The page at `url`, drawn, as PDF bytes. */
   print(url: string): Promise<Uint8Array>;
 }
 
@@ -64,7 +62,6 @@ export async function drawn(children: () => Promise<unknown>, most = DRAWN_MS): 
   return false;
 }
 
-/** `title` as a PDF's name: what a file name can't hold dropped. */
 export function pdfName(title: string): string {
   const printable = [...title].filter((letter) => letter >= " ").join("");
   const named =
@@ -75,8 +72,8 @@ export function pdfName(title: string): string {
   return `${named.slice(0, 120)}.pdf`;
 }
 
-/** The Canvas drawn as it shows, printed and saved to Downloads as `title`'s PDF; false when it
- * couldn't be. `serve` gives its sealed page's address. */
+/** The Canvas drawn as it shows, printed and saved to Downloads as `title`'s PDF: the path of the
+ * copy, or null when it couldn't be. `serve` gives its sealed page's address. */
 export async function saveCanvasPdf(
   canvas: ShownCanvas & { title: string },
   {
@@ -86,19 +83,17 @@ export async function saveCanvasPdf(
   }: {
     serve: (canvas: ShownCanvas) => string;
     printer: Printer;
-    save: (name: string, bytes: Uint8Array) => Promise<boolean>;
+    save: (name: string, bytes: Uint8Array) => Promise<string | null>;
   },
-): Promise<boolean> {
+): Promise<string | null> {
   try {
     const pdf = await printer.print(serve(canvas));
     return await save(pdfName(canvas.title), pdf);
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** window.atlas.canvases (preload/edges/pages.ts): each drawn in a sealed page kept in `pages`, and
- * a PDF of one saved to this computer's Downloads. */
 export function answerCanvases(pages: SealedPages, downloads: () => string): void {
   const serve = ({ module, theme, sources, pictures }: ShownCanvas) =>
     pages.serve(canvasPage(canvasRuntime(), module, theme, { sources, pictures }));
@@ -117,6 +112,6 @@ export function answerCanvases(pages: SealedPages, downloads: () => string): voi
               save: (name, bytes) => saveToDownloads(downloads(), name, bytes),
             },
           )
-        : false,
+        : null,
   });
 }

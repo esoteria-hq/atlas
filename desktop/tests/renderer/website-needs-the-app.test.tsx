@@ -1,6 +1,4 @@
-// The website says what needs the Atlas app where it would be, and nothing it offers can only fail:
-// a Mac file is read from the Mac that has it through the engine (mac_file.read) and downloads,
-// never opens in Finder; Settings has no keys or updates; Connectors and meetings point at the app.
+// The website says what needs the Atlas app where it would be, and nothing it offers can only fail.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeAccount } from "./fake-bridge";
@@ -10,7 +8,6 @@ import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session
 
 const NOTES = "~/Documents/Acme call notes.md";
 
-/** The rep's Account at a server that has published the Mac app. */
 const PUBLISHED = new FakeAccount({
   email: "priya@acme.com",
   signed_in_with: "google",
@@ -41,7 +38,9 @@ describe("a Mac file at the website", () => {
   it("is read from the rep's Mac through Atlas, previews, and downloads", async () => {
     const { user, engine } = await atTheWebsite(`Here they are.\n\nMEDIA:${NOTES}`);
     engine.macFiles[NOTES] = new TextEncoder().encode("# Acme\n\nPriya wants a pilot.");
-    const saved = vi.fn<(name: string, bytes: Uint8Array) => Promise<boolean>>(async () => true);
+    const saved = vi.fn<(name: string, bytes: Uint8Array) => Promise<string | null>>(
+      async (name) => name,
+    );
     window.atlas.files.saveToDownloads = saved;
     await openFromRail("Acme");
 
@@ -149,7 +148,6 @@ describe("what the website leaves to the app", () => {
     const tabs = within(screen.getByRole("navigation", { name: "Settings" }));
     expect(tabs.queryByRole("button", { name: "Voice and keys" })).toBeNull();
     expect(tabs.queryByRole("button", { name: "Updates" })).toBeNull();
-    // The app's order, less what the website leaves to the app.
     expect(tabs.getAllByRole("button").map((tab) => tab.textContent)).toEqual([
       "Account",
       "Auto-review",

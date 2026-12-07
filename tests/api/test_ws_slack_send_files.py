@@ -1,7 +1,4 @@
-"""Sharing files in a Slack message: slack_send takes files from Drive, OneDrive, an email or Slack
-itself (any other file in the file shape: `test_ws_slack_send_any_file.py`), the card lists their
-names, and Approve uploads them through Slack's three steps so the words and the files arrive as
-one message, in the thread when it is a reply."""
+"""Sharing files in a Slack message."""
 
 from typing import Any
 
@@ -41,7 +38,6 @@ def esoteria(rpc: Rpc, browser: TestClient, fake_slack: FakeSlack) -> None:
 
 @pytest.fixture
 def drive(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> None:
-    """Rowan's Google account, whose Drive holds the Acme proposal."""
     connect_google(rpc, browser, fake_google, REP)
     fake_google.drive(REP).add(
         DriveFile("d2", "Acme proposal.pdf", "application/pdf", content=DECK)

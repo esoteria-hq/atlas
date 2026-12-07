@@ -12,8 +12,6 @@ from atlas.tools.action_context import Refused
 from atlas.tools.cloud_computer_asks import ask_cloud_computer, run_asker
 from atlas.tools.registry import JsonObject, ToolContext
 
-# What the model is told when an input names no look of its own: "Take a fresh
-# browser_snapshot and use a ref from it".
 LOOK_FIRST = {
     "browser": (
         "That observation_id isn't from your latest look at this page. Look at the page with "
@@ -123,9 +121,6 @@ async def _evidence(name: str, args: JsonObject, context: ToolContext) -> JsonOb
 
 
 def _latest_look(context: ToolContext, task_id: str, screen: str | None) -> JsonObject:
-    """What the task's latest completed look returned: a `Computer` screenshot (`screen`), whose
-    inputs share its name, so only a look's output holds an observation_id; else a
-    `LocatePageTarget`. A step stored before its tool was renamed counts under its name then."""
     look = screen or "LocatePageTarget"
     names = (look, *old_names(look))
     marks = ", ".join("?" for _ in names)
@@ -143,17 +138,12 @@ def _latest_look(context: ToolContext, task_id: str, screen: str | None) -> Json
     return json.loads(row[0]) if row else {}
 
 
-# What of a file the check reads with the command that runs it, and how much in all.
 _FILE_BYTES = 256 * 1024
 _FILE_CHARS = 16000
 _ALL_CHARS = 32000
 
 
 async def _named_files(command: str, context: ToolContext) -> list[JsonObject]:
-    """The task's files a command names, as they are now: the script it runs, the data it
-    reads. A check can then judge what the command does instead of asking Atlas to read the
-    script again. Commands start in the task folder (`report.py` is `~/chats/<name>/report.py`),
-    or in work/ for a task with no folder in the home folder (`report.py` is work/report.py)."""
     try:
         words = shlex.split(command, comments=True)
     except ValueError:
@@ -182,7 +172,7 @@ async def _named_files(command: str, context: ToolContext) -> list[JsonObject]:
                 ),
             )
         except (CloudComputerError, ValueError):
-            continue  # not one of the task's files: a program, a flag, a URL
+            continue
         try:
             text = content.decode()
         except UnicodeDecodeError:

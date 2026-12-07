@@ -18,7 +18,6 @@ from atlas.store.db import transaction
 class McpAppPage:
     id: str
     html: str
-    # The https origins the app declared it reaches, and loads scripts, styles and pictures from.
     connect_domains: tuple[str, ...]
     resource_domains: tuple[str, ...]
 
@@ -29,7 +28,6 @@ class McpAppCard:
     session_id: str
     tool_call_id: str
     connection_id: str
-    # How the connection is named ("Company CRM"), and the tool that answered.
     server: str
     tool: str
     page_id: str
@@ -61,8 +59,8 @@ def add(
     tool_result: dict[str, Any],
     now: float,
 ) -> McpAppCard:
-    """The card for the step `tool_call_id`, a step's first card kept; its page is the one already
-    kept for this connection, address and content, else a new one."""
+    """A step's first card is kept; its page is the one already kept for this connection, address
+    and content, else a new one."""
     connect, resource = json.dumps(connect_domains), json.dumps(resource_domains)
     digest = hashlib.sha256("\0".join((html, connect, resource)).encode()).hexdigest()
     with transaction(database):

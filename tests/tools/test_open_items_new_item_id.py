@@ -1,7 +1,4 @@
-"""Atlas gives a new Open item its id. A new item's block whose heading carries an id the model made
-up ("new", "wonka-renewal", one shaped like the list's) is added with Atlas's own id; a write
-meant for an item that exists carries the version its read gave, so a made-up id there is still
-refused and nothing is written."""
+"""Atlas gives a new Open item its id."""
 
 import json
 from contextlib import closing
@@ -24,7 +21,6 @@ WONKA = {
 
 
 def written(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> Json:
-    """What UpdateOpenItems answered the model's one call in a chat."""
     fake_openai.reply(ToolCall("UpdateOpenItems", arguments, call_id="write"))
     fake_openai.reply("Done.")
     rpc.submit(rpc.call("session.create")["session_id"], "Track the Wonka renewal for me.")
@@ -44,8 +40,6 @@ def with_heading_id(identifier: str, text: str = "Wonka renewal, 2 February") ->
 def test_a_new_items_made_up_id_is_dropped_and_atlas_gives_it_its_own(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live runs 2026-11-25-14-37-17-97613 and 2026-11-25-15-36-12-59643: "(id: new)",
-    # "(id: wonka-renewal)", "(id: none)" and a 32-character id each refused, then written again.
     for made_up in ("new", "wonka-renewal", "096f228be2754d81a7ede130ba092fc9"):
         text = f"Wonka renewal, written with {made_up}"
         answer = written(

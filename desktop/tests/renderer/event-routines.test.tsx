@@ -82,9 +82,7 @@ it("reads who and what a new email routine waits for and saves them with its tri
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await user.click(
-    await screen.findByRole("button", { name: /^Say a routine and Atlas sets it up/ }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Make the routine" }));
   const drawer = within(await screen.findByRole("dialog", { name: "New routine" }));
   await user.type(
     drawer.getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -99,7 +97,6 @@ it("reads who and what a new email routine waits for and saves them with its tri
   expect(saved?.trigger).toEqual(trigger);
 });
 
-/** New routine with Atlas reading the user's sentence as an exact event workflow. */
 async function newEventRoutine(engine: FakeEngine) {
   engine.handlers["routine.read"] = (_params, { answer }) =>
     answer({
@@ -116,9 +113,7 @@ async function newEventRoutine(engine: FakeEngine) {
     });
   const page = await openMainWindow({ engine });
   await railTo(page.user, "Routines");
-  await page.user.click(
-    await screen.findByRole("button", { name: /^Say a routine and Atlas sets it up/ }),
-  );
+  await page.user.click(await screen.findByRole("button", { name: "Make the routine" }));
   const drawer = await screen.findByRole("dialog", { name: "New routine" });
   await page.user.type(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -266,6 +261,7 @@ it("shows the next workflow choice page as a fresh question card even if its clo
     files: [],
     followups: [],
     discussion: [],
+    category: "answer",
   });
   let page = 0;
   engine.handlers["task.questions"] = (_params, { answer }) =>
@@ -278,6 +274,7 @@ it("shows the next workflow choice page as a fresh question card even if its clo
           options:
             page === 0 ? ["One", "Two", "Three", "Show more workflows"] : ["Four", "Five", "Six"],
           answer_kind: "choice",
+          presentation: "question",
         },
       ],
     });
@@ -308,7 +305,6 @@ it("shows the next workflow choice page as a fresh question card even if its clo
   expect(engine.calls).not.toContain("prompt.submit");
 });
 
-// A routine saved in a chat shows no card there (the user, 2026-11-06); Routines says when it runs.
 it("an event routine saved in a chat shows no card there", async () => {
   const engine = new FakeEngine();
   engine.seed("event-chat", [["rep", "Use the selected Slack thread"]], "Event setup");

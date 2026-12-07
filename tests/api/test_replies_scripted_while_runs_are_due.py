@@ -1,7 +1,5 @@
-"""A reply a test scripts goes to the work the test starts next, never to a run already due to call
-the model: such a run, woken late on a busy machine (a card's chat carrying on, a request owed its
-Subagents' reports, a background command's news, a round still writing its note), took the reply
-and left the test's own request with the wrong one (docs/flaky-tests.md, 2026-11-08)."""
+"""A reply a test scripts goes to the work the test starts next, never to a run already due to
+call the model."""
 
 import asyncio
 import json
@@ -13,7 +11,7 @@ from contextlib import closing
 import httpx2
 import pytest
 
-from atlas.api import engine_work, routine_monitoring
+from atlas.api import routine_monitoring
 from atlas.store import routines, tasks
 from atlas.store.db import connect, transaction
 from tests.api.cloud_computers import name_cloud_computer
@@ -29,9 +27,6 @@ from tests.waits import HANG_GUARD, until
 def late_until_scripted(
     monkeypatch: pytest.MonkeyPatch, fake: FakeOpenAI, when: Callable[[Json], bool]
 ) -> threading.Event:
-    """Hold each request `when` accepts until the test starts scripting a reply: a run woken
-    late, calling the model just as the test scripts for its next one. The event is set once
-    such a request has come."""
     scripting, came = threading.Event(), threading.Event()
     reply, handle = fake.reply, fake.handle_async_request
 
@@ -105,7 +100,6 @@ def test_a_run_the_test_holds_takes_the_reply_scripted_for_its_next_call(
     rpc.call("prompt.submit", {"session_id": session, "text": "Remember Acme renews on Friday."})
     hold.wait_reached()
 
-    # The held run is the test's own: scripting meanwhile doesn't wait for it to end.
     fake_openai.reply("Noted: Acme renews on Friday.")
     hold.release()
 
@@ -116,7 +110,6 @@ def test_a_run_the_test_holds_takes_the_reply_scripted_for_its_next_call(
 def test_the_settle_sees_the_engine_make_its_passes_and_read_its_commands(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # The settle hooks the engine's own steps; renamed or moved, it would wait for nothing.
     settle = fake_openai.settle
     assert isinstance(settle, Settle)
     fake_openai.reply("Acme renews on Friday.")
@@ -135,8 +128,6 @@ def behind(
     first: Callable[[Json], bool],
     then: Callable[[Json], bool],
 ) -> None:
-    """Hold each request `then` accepts until a request `first` accepts has come: the test's own
-    request, on a busy machine, arriving after a run woken late."""
     came = threading.Event()
     handle = fake.handle_async_request
 
@@ -170,7 +161,6 @@ def test_a_reply_scripted_as_a_background_command_ends_goes_to_the_request_the_t
     fake_cloud_computer.background_command("make build", output="compiling\n")
     run_tool(fake_openai, rpc, "Shell", {"command": "make build", "block_until_ms": 2000})
     behind(monkeypatch, fake_openai, _tells_command_news, _asks_when_acme_renews)
-    # The run that started it is told once the engine reads the end: just after the test scripts.
     fake_cloud_computer.end_command("make build", exit_code=0, output="compiling\nbuilt\n")
 
     fake_openai.reply("Acme renews on Friday.")
@@ -179,8 +169,6 @@ def test_a_reply_scripted_as_a_background_command_ends_goes_to_the_request_the_t
 
 
 def _held_reading_its_source(monkeypatch: pytest.MonkeyPatch, routine: str) -> Hold:
-    """The routine's run reads a source before it starts, and that reading waits at the hold:
-    a fake's hold reached while the engine prepares a task, outside any run."""
     reading = Hold()
     has_source, prepare = routine_monitoring.has_source, routine_monitoring.prepare
 
@@ -201,8 +189,6 @@ def _held_reading_its_source(monkeypatch: pytest.MonkeyPatch, routine: str) -> H
 def _ready_until_passes_after_scripting(
     monkeypatch: pytest.MonkeyPatch, fake: FakeOpenAI, routine: str, passes: int
 ) -> None:
-    """The routine's run sits ready until `passes` engine passes after the test starts scripting
-    a reply, then starts: work queued just as the test scripts, on a busy machine."""
     scripting = threading.Event()
     looked = 0
     reply, too_soon = fake.reply, routines.too_soon
@@ -234,7 +220,6 @@ def test_a_hold_reached_preparing_one_task_leaves_another_sessions_ready_work_du
     behind(monkeypatch, fake_openai, _reviews_the_pipeline, _asks_when_acme_renews)
     rpc.call("routine.run", {"routine_id": pipeline})
 
-    # The held reading is the test's; the pipeline's run, ready in its own session, is due.
     fake_openai.reply("Acme renews on Friday.")
 
     assert _chat(rpc, "When does Acme renew?") == "Acme renews on Friday."
@@ -247,10 +232,10 @@ def test_a_reply_scripted_just_after_the_test_makes_a_run_due_waits_for_it(
     settle = fake_openai.settle
     assert isinstance(settle, Settle)
     until(lambda: settle.engine.ended)
-    # Passes long enough that what the test does next lands within one.
-    monkeypatch.setattr(engine_work, "PASS_EVERY", 1.0)
+    pipeline = _saved_routine(rpc, "Pipeline", "Review the pipeline")
     fake_openai.reply("Reviewed the pipeline.")
-    _started_routine(rpc)
+    _ready_until_passes_after_scripting(monkeypatch, fake_openai, pipeline, passes=1)
+    rpc.call("routine.run", {"routine_id": pipeline})
 
     fake_openai.reply("Acme renews on Friday.")
 

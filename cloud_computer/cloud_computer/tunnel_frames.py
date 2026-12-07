@@ -1,9 +1,5 @@
-"""The Mac route's tunnel frames: their one binary layout, encoded and decoded.
-
-The layout is written in docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md and
-pinned by tests/tunnel_frames.json, which the desktop's codec (desktop/src/main/mac-route/
-frames.ts) must pass too. Every frame is a one-byte type and a four-byte big-endian stream id,
-then that type's fields. These are opaque bytes to the engine, not a contract model.
+"""The Mac route's tunnel frames: their one binary layout
+(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md), encoded and decoded.
 """
 
 import re
@@ -118,7 +114,6 @@ class _Kind(IntEnum):
 _HEADER = struct.Struct(">BI")
 _UINT32 = struct.Struct(">I")
 _OPEN_FIELDS = struct.Struct(">HB")
-# DNS names and bare IP literals; nothing that could be read as anything else.
 _HOST = re.compile(rb"[A-Za-z0-9._:-]{1,%d}" % MAX_HOST)
 
 

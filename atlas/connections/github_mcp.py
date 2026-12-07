@@ -1,10 +1,5 @@
-"""GitHub's own MCP server reached on the user's GitHub connection: its tools as the shared app
-tools offer them, each call checked against `atlas.github_sheet` and the Repositories the user
-picked, read again on every call, before anything is sent. A merge is sent only while GitHub says
-the pull request merges cleanly and every check on its head (its check runs and its commit
-statuses) has passed, read before its card is made and again just before it is sent; a pull
-request with no checks at all only when the user's own words named it and said to merge it anyway.
-A check GitHub fails to answer sends nothing and says so, never that the call may have run."""
+"""GitHub's own MCP server reached on the user's GitHub connection, each call checked against
+`atlas.github_sheet` and the Repositories the user picked before anything is sent."""
 
 from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -32,16 +27,13 @@ if TYPE_CHECKING:
 type CheckState = Literal["passed", "failed", "waiting"]
 
 _HEADERS = GITHUB.route.headers
-# How a completed check run ends without holding a merge back (GitHub's check run conclusions).
 _PASSED = frozenset({"success", "neutral", "skipped"})
-# How a commit status stands, by its state (GitHub's commit statuses).
 _STATUS: dict[str, CheckState] = {
     "success": "passed",
     "failure": "failed",
     "error": "failed",
     "pending": "waiting",
 }
-# Pages read of a commit's check runs or statuses, 100 each, before GitHub's listing is given up.
 _PAGES = 10
 
 
@@ -56,10 +48,9 @@ class GitHubActions:
         ]
 
     async def waits_on_card(self, line: Line, action: str, arguments: dict[str, Any]) -> bool:
-        """Whether the change waits on the user's exact click whatever the request covers: what
-        other people see, and closing or reopening an issue someone else opened. Raises
-        ProviderError for a call never sent (`not_allowed`, a merge GitHub's checks hold back
-        among them), or one whose check GitHub didn't answer."""
+        """What other people see, and closing or reopening an issue someone else opened, waits.
+        Raises ProviderError for a call never sent (`not_allowed`, a merge GitHub's checks hold
+        back among them), or one whose check GitHub didn't answer."""
         reach = cast("Reach", line)
         await _checking(_refuse(reach, action, arguments))
         if action in GITHUB.seen_by_others:
@@ -75,8 +66,6 @@ class GitHubActions:
 
 
 async def _checking[T](check: Awaitable[T]) -> T:
-    """What `check` found, before anything is sent. Raises ProviderError, never one that says the
-    call may have run: GitHub failing on its side, or not answering, sent nothing yet."""
     try:
         return await check
     except ProviderError as error:
@@ -90,8 +79,6 @@ async def _checking[T](check: Awaitable[T]) -> T:
 
 
 async def _refuse(line: "Reach", action: str, arguments: dict[str, Any]) -> None:
-    """Raises ProviderError (`not_allowed`) for a call Atlas never sends: what GitHub's sheet
-    refuses, a Repository the user didn't pick, or a merge GitHub's checks hold back."""
     if (why := refused(action, arguments, await _picked(line))) is not None:
         raise ProviderError("not_allowed", why)
     if action == MERGE and (why := await _merge_held(line, arguments)) is not None:
@@ -99,9 +86,7 @@ async def _refuse(line: "Reach", action: str, arguments: dict[str, Any]) -> None
 
 
 async def _merge_held(line: "Reach", arguments: dict[str, Any]) -> str | None:
-    """Why the pull request isn't merged now, else None: it isn't open, GitHub hasn't worked out
-    whether it merges cleanly or says it doesn't, a check on its head failed or hasn't finished,
-    or it has no checks at all and the user didn't name it and say to merge it anyway
+    """Why the pull request isn't merged now, else None
     (docs/adr/2026-11-07-atlas-merges-a-pull-request-when-its-checks-pass.md)."""
     from atlas.connections import github
 
@@ -141,9 +126,6 @@ async def _merge_held(line: "Reach", arguments: dict[str, Any]) -> str | None:
 
 
 async def _checks_on(line: "Reach", name: str, head: str) -> list[tuple[str, CheckState]]:
-    """Every check on the commit `head`, by its name and how it stands: its check runs (the
-    latest of each name) and its commit statuses (the latest of each context), as GitHub lists
-    them."""
     runs = await _listed(line, f"/repos/{name}/commits/{head}/check-runs", "check_runs")
     statuses = await _listed(line, f"/repos/{name}/commits/{head}/status", "statuses")
     checks: list[tuple[str, CheckState]] = [(str(r.get("name")), _run_state(r)) for r in runs]
@@ -154,7 +136,6 @@ async def _checks_on(line: "Reach", name: str, head: str) -> list[tuple[str, Che
 
 
 async def _listed(line: "Reach", path: str, key: str) -> list[dict[str, Any]]:
-    """Every item of GitHub's paged listing at `path`, under `key` in each page."""
     from atlas.connections import github
 
     items: list[dict[str, Any]] = []
@@ -174,15 +155,13 @@ def _run_state(run: dict[str, Any]) -> CheckState:
 
 
 def _checks(names: list[str]) -> str:
-    """`names` as a sentence names them: "check test", "checks lint and test"."""
     if len(names) == 1:
         return f"check {names[0]}"
     return f"checks {', '.join(names[:-1])} and {names[-1]}"
 
 
 async def _opened_by_someone_else(line: "Reach", arguments: dict[str, Any]) -> bool:
-    """Whether the issue was opened by anyone but the user, by GitHub's own id for them (which a
-    renamed login keeps)."""
+    """By GitHub's id for the user, which a renamed login keeps."""
     read = await _call(
         line,
         "issue_read",
@@ -207,10 +186,6 @@ async def _call(line: "Reach", action: str, arguments: dict[str, Any]) -> dict[s
 
 
 async def _picked(line: "Reach") -> dict[str, str]:
-    """Each Repository the user picked that GitHub still grants, by its lower-case full name,
-    with its default branch."""
-    # Imported here: GitHub's connection module reaches connections through `reach`, which
-    # builds this module's actions.
     from atlas.connections import github
 
     selected = set(store.selected(line.using.database, line.connection.id))

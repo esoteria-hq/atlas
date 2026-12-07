@@ -25,15 +25,13 @@ from cloud_computer.browsers import Browsers
 from tests.test_working_a_page import ref_of
 
 
-class LateChromeEvent(BaseEvent[None]):
-    """What Chrome reports after browser-use stopped listening, e.g. a tab it closed."""
+class LateChromeEvent(BaseEvent[None]): ...
 
 
 def test_an_event_after_the_session_stops_never_keeps_the_service_from_shutting_down(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # bubus starts a stopped bus again on any dispatch, and its loop swallows the cancel that
-    # ends `asyncio.run`, so a bus left running holds the service's shutdown forever.
+    # bubus restarts a stopped bus on any dispatch, and its loop swallows `asyncio.run`'s cancel.
     stop = BrowserSession.stop
 
     async def stop_then_hear_chrome(session: BrowserSession) -> None:

@@ -26,7 +26,6 @@ type Json = dict[str, Any]
 
 
 async def scored(case: Any, model: str, openai: AsyncOpenAI) -> Json:
-    """One case through the review's call and code's checks, scored."""
     from atlas import config
     from atlas.api.lessons_review import answered, request
     from atlas.harness.openai_transport import OpenAITransport

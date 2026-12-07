@@ -10,8 +10,6 @@ export type MailProvider = "google" | "microsoft";
 
 const MAIL: readonly MailProvider[] = ["google", "microsoft"];
 
-/** A provider Connect your mail and calendar offers: connected (as `account`, when the engine
- * says whom), or not yet. */
 export type MailOffer =
   | { readonly provider: MailProvider; readonly connected: false }
   | { readonly provider: MailProvider; readonly connected: true; readonly account: string | null };
@@ -27,12 +25,10 @@ export interface OnboardingReads {
   readonly selfHosted: boolean | undefined;
   readonly model: ModelKeyView | null | undefined;
   readonly connectors: readonly Connector[] | null | undefined;
-  /** The user pressed Not now or Next on Connect your mail and calendar. */
   readonly pastMail: boolean;
 }
 
-/** The screen due now. A read that failed skips what it would have asked, so onboarding never
- * stops on it. */
+/** The screen due now; a read that failed skips what it would have asked. */
 export function onboardingStep(reads: OnboardingReads): OnboardingStep {
   if (reads.selfHosted === undefined) return { kind: "reading" };
   if (!reads.selfHosted) return { kind: "permissions" };

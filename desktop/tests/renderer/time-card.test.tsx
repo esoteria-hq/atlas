@@ -1,8 +1,4 @@
-// The time card in the sheet (FIX-SPEC-PILL P48): in the questions' place, a lead line and three or
-// four times best first, each with a dot (filled when everyone is free, hollow with a conflict),
-// the time in the user's zone, the other side's when it differs, and the reason in words. Choosing
-// one shows Offer by email (quiet) and Book last as the main key; either answers the question, so
-// the engine decides what acts (no path of the capsule's own). Without the field: words and chips.
+// The time card in the sheet.
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -47,7 +43,7 @@ const view = (times: unknown): CapsuleView => ({
   line: null,
 });
 
-describe("the time card's data (P48)", () => {
+describe("the time card's data", () => {
   it("keeps up to four well-formed options and drops a malformed set whole", () => {
     expect(timeOptionsOf({ time_options: options })).toHaveLength(3);
     expect(timeOptionsOf({ time_options: [{ label: "x" }] })).toBeNull();
@@ -55,7 +51,7 @@ describe("the time card's data (P48)", () => {
   });
 });
 
-describe("the time card (P48)", () => {
+describe("the time card", () => {
   it("draws the rows best first, each dot saying its state in words too", () => {
     openCapsule().view(view(options));
     const rows = document.querySelectorAll(".time-card-row");
@@ -86,7 +82,7 @@ describe("the time card (P48)", () => {
   });
 });
 
-describe("the time card's foot is one row (REVIEW-FINAL section 6)", () => {
+describe("the time card's foot is one row", () => {
   it("puts the close key on the invitation's row before a time is chosen", () => {
     openCapsule().view(view(options));
     const close = screen.getByRole("button", { name: "Close" });

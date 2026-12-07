@@ -1,6 +1,4 @@
-"""The notices tables' rows and driver (tests/api/test_proactive_cases_notices_*.py): a row's
-steps (cards Atlas brings, the clock's moves, a Device's claims and what Home and What Atlas did
-show), and the world that drives each through a Linear change's Wake-up on the whole engine."""
+"""The notices tables' rows and driver (tests/api/test_proactive_cases_notices_*.py)."""
 
 import json
 from collections.abc import Callable
@@ -31,7 +29,6 @@ from tests.waits import HANG_GUARD, quiet_for, until
 
 type Kind = Literal["question", "result", "stuck", "draft", "quiet", "chat"]
 
-# 15:00 UTC on Friday 9 October 2026: 11:00 in New York, midnight in Tokyo.
 START = datetime(2026, 10, 9, 15, 0, tzinfo=UTC)
 UNANSWERED = "went unanswered"
 
@@ -48,7 +45,6 @@ class Card:
     quiet: str = ""
     deadline: timedelta | None = None
     useful_until: str = ""
-    # A moment already past first, refused, then the card without one.
     late_moment: str = ""
 
 
@@ -161,8 +157,6 @@ class Row:
     day_end_hour: int | None = None
     settle: float = 0.0
     xfail: str = ""
-    # A line of LESSONS.md's Bring less or quietly, the reason a quiet card needs
-    # (`card_arrival.NO_REASON`).
     lesson: str = ""
 
 
@@ -252,7 +246,6 @@ def _replies(world: World, card: Card) -> list[tuple[Any, ...]]:
         **({"urgent": card.urgent} if card.urgent and not card.quiet else {}),
         **({"quiet": card.quiet} if card.quiet else {}),
     }
-    # A card naming both is refused first, then brought quiet alone.
     both = card.urgent and card.quiet
     if card.kind == "question":
         late = (
@@ -299,8 +292,6 @@ def _replies(world: World, card: Card) -> list[tuple[Any, ...]]:
         comment = ToolCall("CreateLinearComment", arguments)
         quiet = ToolCall("CreateLinearComment", {**arguments, "quiet": card.quiet})
         if card.quiet and card.kind == "chat":
-            # Quiet is Atlas's own work's word: the chat's call naming it is refused, then made
-            # again without it.
             return [(quiet,), (comment,), ("The comment waits for your review.",)]
         return [(quiet if card.quiet else comment,), ("The comment waits for your review.",)]
     return [("Nothing to tell.",)]
@@ -313,8 +304,6 @@ def _cards(world: World) -> list[Json]:
 def _bring(world: World, card: Card) -> None:
     known = {c["id"] for c in _cards(world)}
     tasks_before = {t["id"] for t in world.rpc.call("task.list")["tasks"]}
-    # Each Wake-up's change carries its own moment, which every request of its run holds, so its
-    # replies go to it whatever order the runs call the model in.
     stamp = world.clock().timestamp() - len(world.cards)
     mark = str(int(stamp * 1000))
     for reply in _replies(world, card):
@@ -441,7 +430,6 @@ def _draft_gone(world: World, step: DraftGone) -> None:
 
 def drive(world: World) -> None:
     row = world.row
-    # The engine's own passes remember when they last ran, so its clock only moves on.
     assert row.start >= world.clock.now, "a row starts no earlier than the engine did"
     world.clock.now = row.start
     _configure(row)
@@ -500,7 +488,6 @@ def drive(world: World) -> None:
 H = timedelta(hours=1)
 M = timedelta(minutes=1)
 
-# 11:00 in New York: its working day ends at 20:00 there, nine hours on.
 DAY_END = 9 * H
 
 
@@ -512,7 +499,6 @@ def utc(day: int, hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 10, day, hour, minute, tzinfo=UTC)
 
 
-# The fixtures every notices table's file takes (`from ... import linear_clock as linear_clock`).
 @pytest.fixture
 def linear_clock(clock: MovableClock) -> MovableClock:
     return clock

@@ -1,6 +1,4 @@
-// The people the Rolodex and person tests share, on Friday Oct 9 2026 at 9:30 am: Dana, a client
-// the rep owes a step; Marta, a client gone quiet; M. Ruiz, who looks like Marta; and Lee, a
-// prospect.
+// The people the Rolodex and person tests share, on Friday Oct 9 2026 at 9:30 am.
 import type { Person } from "../../src/renderer/api/people";
 
 export const NOW = new Date(2026, 9, 9, 9, 30);

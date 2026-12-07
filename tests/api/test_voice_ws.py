@@ -23,7 +23,6 @@ def test_a_take_streams_audio_to_speech_to_text_and_answers_the_trimmed_text() -
         "take_id": "take-1",
         "text": "Hi Sarah, see you Tuesday.",
     }
-    # The take names itself, so the line it leaves as it ends does.
     assert stt.opened == [("dictation", "take-1")]
 
 

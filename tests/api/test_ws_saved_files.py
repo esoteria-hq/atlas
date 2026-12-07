@@ -1,11 +1,9 @@
-"""`read_file` and `SearchFiles` over the session's saved results (`saved/`): always offered,
-seeing only this session's saved results and nothing else on the server; the results go when the
-session is deleted."""
+"""`read_file` and `SearchFiles` over the session's saved results (`saved/`)."""
 
 import pytest
 
 from atlas.store import saved_results
-from atlas.tools.saved import saved_path
+from atlas.store.saved_results import saved_path
 from atlas.tools.untrusted import FROM_OTHERS
 from tests.api.rpc import Rpc
 from tests.api.test_ws_web import ask

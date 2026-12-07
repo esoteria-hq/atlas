@@ -1,6 +1,4 @@
-// The Slack card in the chat: the workspace, where the message goes (and the message a reply
-// answers), the words as Slack shows them, the warnings above the buttons, the words alone
-// edited in place; once it went, a link to the message in Slack and never a status line.
+// The Slack card in the chat.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, SlackMessage } from "../../src/contract/generated";
@@ -56,6 +54,8 @@ const REPLY: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
+  place: "approvals",
+  category: "answer",
 };
 
 const GROUP_DM: ApprovalCard = {
@@ -82,7 +82,6 @@ const LINK = "https://esoteria.slack.com/archives/C0ACME/p1791558000000001";
 
 const card = (summary = REPLY.summary) => screen.getByRole("region", { name: summary });
 
-/** The rep asks, and Atlas's run proposes `proposed` after its DraftExternalMessage step. */
 async function proposed(engine: FakeEngine, proposed: ApprovalCard = REPLY) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Tell Priya on Slack{Enter}");
@@ -265,7 +264,6 @@ describe("the Slack card", () => {
 
   it("a failed post has no link: it stays a stuck card saying why, with Not now, Discard and Try again", async () => {
     const engine = new FakeEngine();
-    // Slack is still connected: the channel, not the connection, is the problem.
     engine.connectSlack("rowan@example.com", "Rowan", {
       name: "Northwind",
       address: "northwind.slack.com",
@@ -283,7 +281,6 @@ describe("the Slack card", () => {
       within(card())
         .getAllByRole("button")
         .map((button) => button.textContent),
-      // Its workspace folds under Details, on the keys' line (FIX-SPEC-R5 R8).
     ).toEqual(["Details", "Not now", "Discard", "Try again"]);
   });
 

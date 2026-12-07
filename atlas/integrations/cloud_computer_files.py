@@ -138,7 +138,6 @@ async def search_files(
         got += given
         if given < asked or got >= wanted:
             break
-    # A content search names every file it matched in, and counts each, on every page.
     first = pages[0]
     return FileSearch(
         total=first.total,

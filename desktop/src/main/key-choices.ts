@@ -13,9 +13,8 @@ import {
 } from "../shared/keys";
 
 const KEY_NAMES: readonly KeyName[] = ["compose", "dictate"];
-/** Why a shortcut no system shortcut can hold (modifiers alone, a mouse button) is refused while
- * the keyboard helper isn't listening, by platform. Linux has no helper: a press there reaches
- * Atlas as a system shortcut only, and one another app grabbed arrives as its modifiers alone. */
+// Linux has no helper: a press arrives as a system shortcut, and one another app grabbed as its
+// modifiers.
 const NEEDS_ITS_PERMISSIONS =
   "This shortcut needs Atlas's keyboard helper. Allow its keyboard permissions, then try again.";
 const NEEDS_THE_HELPER: Record<string, string> = {
@@ -37,11 +36,9 @@ export interface KeyChoicePorts {
   write(choices: KeyChoices): void;
   compose: { shortcut: KeyShortcut; gesture: KeyGesture };
   dictate: { shortcut: KeyShortcut; gesture: KeyGesture };
-  /** Arms the helper's tap on these keys. */
   arm(choices: KeyChoices): Promise<HelperReply>;
   /** Whether the tap is armed now; one that isn't arms on the current keys when it does. */
   tapArmed(): boolean;
-  /** Every window hears the new keys. */
   changed(choices: KeyChoices): void;
   /** Settings started (true) or stopped listening for a new chord: Dictate's backup lets go of
    * its chord meanwhile (keys.ts `KeyWatch`). */
@@ -58,7 +55,6 @@ export class KeyChoicesRunner {
   private holding = false;
   private capturingNow = false;
   private choosing = false;
-  /** The keys whose chord another app held when last tried. */
   private readonly takenKeys = new Set<KeyName>();
 
   constructor(private readonly ports: KeyChoicePorts) {
@@ -73,7 +69,7 @@ export class KeyChoicesRunner {
     return this.current;
   }
 
-  /** The rep is pressing a new chord in Settings: key events then start nothing. */
+  /** The user is pressing a new chord in Settings: key events then start nothing. */
   get capturing(): boolean {
     return this.capturingNow;
   }
@@ -149,8 +145,6 @@ export class KeyChoicesRunner {
         (next.dictate !== "fn" && systemAccelerator({ chord: next.dictate }) === null))
     )
       return NEEDS_THE_HELPER[this.ports.platform] ?? NEEDS_ITS_PERMISSIONS;
-    // A chord pressed in Settings: the current keys are held again first, so the new one is
-    // really tried; the picker listens on when another app has it.
     const wasCapturing = this.capturingNow;
     this.capture(false);
     if (this.holding) {
@@ -201,9 +195,6 @@ export class KeyChoicesRunner {
     }
   }
 
-  /** Moves the held chords to `next`'s; the name of a newly chosen one another app holds, with
-   * every chord put back, or null. A key left as it was stays as it was, though another app holds
-   * it. */
   private rebind(next: KeyChoices): string | null {
     const was = this.current;
     if (
@@ -224,8 +215,6 @@ export class KeyChoicesRunner {
     return keyNameFor({ key: next.dictate, platform: this.ports.platform });
   }
 
-  /** Holds `chord` for `which` (fn, and a chord only the helper hears, need nothing held); false
-   * when another app has it. */
   private bind({ which, chord }: { which: KeyName; chord: DictateKey }): boolean {
     const accelerator =
       chord === "fn" ? null : systemAccelerator({ chord: chord, platform: this.ports.platform });

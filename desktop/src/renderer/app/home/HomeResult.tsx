@@ -1,14 +1,4 @@
-// A Result opened in place in Home's Today's output (.scratch/home-today-output/issues/02): the row
-// grows (`bare`), its body starting under the row's title, the row already saying what it is, what
-// let it go and its tag. As a card (no `bare`): its frame, its kind and its app ("Email · Gmail"),
-// what happened in the ink done mark What Atlas did wears (R105, no green pill) with its worth
-// after a dot ("Sent · $14,000 Grow", issues/05), its heading. Then what went (to, subject, the
-// words), and a rule box saying what let it go without asking, with Edit rule when one of the
-// user's rules did and Settings still has a rule in its words (the record keeps the rule's words,
-// not its id), or "You asked for this". Its keys: Ask me first next time on the left (only for
-// what a check let go), Open the record (its receipt on What Atlas did) and Open in its app, the
-// main key, when it has a link there. Opening it marks it seen (`trail.read`); read, it stays in
-// Today at the lighter weight and is still counted (R104).
+// A Result opened in place in Home's Today: what went, what let it go, and its keys.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { AutoReviewSettings } from "../../../contract/generated";
@@ -43,7 +33,6 @@ import { iconOf } from "../trail";
 
 const NOT_SAVED = "Atlas couldn't save that rule. Nothing changed.";
 
-/** `bare`: its body alone, no frame, top line or heading, as the row above already says those. */
 export function HomeResult({ record, bare = false }: { record: TrailRecord; bare?: boolean }) {
   const navigator = useNavigator();
   useSeenOnOpening(record.id);
@@ -54,13 +43,10 @@ export function HomeResult({ record, bare = false }: { record: TrailRecord; bare
   const byRule = bare && record.by?.kind === "rule";
   const body = (
     <>
-      {/* Where its figure comes from, first under its Details (R131). */}
       <FigureSource of={{ financial: record.financial, worth }} />
       {record.sent && <Sent sent={record.sent} />}
       {letGo && (
         <CardRuleBox
-          // R174: open under its row, a Result a rule let go quotes the rule once, in the row's
-          // line; its box says it went by the rule and keeps Edit rule.
           label={byRule ? "Went without asking, by your rule." : letGo.label}
           action={
             rule ? (
@@ -82,7 +68,6 @@ export function HomeResult({ record, bare = false }: { record: TrailRecord; bare
           Open the record
         </Button>
         {opens && (
-          // Main opens it in its app or the user's browser, never in this window.
           <CardMainKey onClick={() => window.atlas.links.open(opens.url)}>
             Open in {opens.app}
           </CardMainKey>
@@ -114,8 +99,6 @@ export function HomeResult({ record, bare = false }: { record: TrailRecord; bare
   );
 }
 
-/** What let it go, with the user's own rule, quoted, marked as their content (R133, R145): "your
- * rule “Don't ask me before emailing Dana.”" counts as Atlas's words only up to the quote. */
 export function ownWordsMarked(words: string | null | undefined) {
   const quoted = words ? /^(.*?)(“[^”]*”)(.*)$/s.exec(words) : null;
   if (!quoted) return words;
@@ -128,8 +111,6 @@ export function ownWordsMarked(words: string | null | undefined) {
   );
 }
 
-/** What went, as it went: who to, the subject, the words. They are the user's own email, so they
- * are content (R133, R145: `data-content`); the labels are Atlas's. */
 function Sent({ sent }: { sent: NonNullable<TrailRecord["sent"]> }) {
   const to = sent.to?.join(", ");
   return (
@@ -152,8 +133,6 @@ function Sent({ sent }: { sent: NonNullable<TrailRecord["sent"]> }) {
   );
 }
 
-/** The rule in `words` as Settings keeps it, matched as Settings matches Edit rule's words; null
- * while the rules are being read or when none has those words now (edited or removed since). */
 function useSavedRule(words: string | null | undefined): string | null {
   const settings = useAutoReview().data;
   if (!words || !settings) return null;
@@ -161,17 +140,13 @@ function useSavedRule(words: string | null | undefined): string | null {
   return saved.some((each) => each.text === words) ? words : null;
 }
 
-/** Tells the engine the user has seen the Result, once, as it opens. */
 function useSeenOnOpening(id: string) {
   const sources = useSources();
   useEffect(() => {
-    // One the engine didn't take stays on Home, unseen, until it is opened again.
     sources.markTrailRead([id]).catch(() => undefined);
   }, [sources, id]);
 }
 
-/** Ask me first next time: the user's click saves an Ask first rule naming the action and whom it
- * reached, with the cards' Undo; a rule with those words already saved is said, not saved twice. */
 function AskFirst({ record }: { record: TrailRecord }) {
   const engine = useEngine();
   const queries = useQueryClient();

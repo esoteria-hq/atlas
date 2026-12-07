@@ -1,8 +1,4 @@
-// Pieces every card's body uses: labelled lines, what to know before saying yes (in the warning
-// colour), a quiet line, a labelled text field for the editor, and the
-// editor of a card whose words are all the rep may change (a note's addition, a text); those of a
-// card that runs an app's action: what it runs on, and what the app answered; and a tool's write,
-// line by line as the engine drew it from its call.
+// Pieces every card's body uses: labelled lines, warnings, a quiet line, fields and editors.
 import { useDraftFields } from "../../store/card-drafts";
 import { type ReactNode, use, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -12,9 +8,7 @@ import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
 import { CardDetails, CardFold, CardMainKey } from "../../components/card-frame";
 
-/** Labelled lines, leaving out the empty ones. With `atFold`, only the lines it names stay in
- * sight (the ones that decide the yes: who it reaches, when, how much; REDESIGN-R5 P4); the rest
- * fold under the card's Details, closed at rest, which opens over the card's keys. */
+/** Labelled lines, leaving out empty ones; with `atFold`, only the lines it names stay in sight. */
 export function Lines({
   lines,
   marked = [],
@@ -22,13 +16,10 @@ export function Lines({
   alsoFolded = [],
 }: {
   lines: [string, ReactNode][];
-  /** The labels of lines this revision changed, marked (`Changed`). A marked line is always in
-   * sight, whatever `atFold` says: a change is never approved unseen (R38). */
+  /** Labels this revision changed, marked; a marked line stays in sight whatever `atFold` says. */
   marked?: readonly string[];
   /** The labels that stay in sight; the others fold. Absent: nothing folds. */
   atFold?: readonly string[];
-  /** Lines drawn under Details only, besides what folds (a long note's whole words, its first
-   * line in sight). */
   alsoFolded?: [string, ReactNode][];
 }) {
   const filled = lines.filter(([, value]) => value);
@@ -48,10 +39,8 @@ export function Lines({
       {above.length > 0 && <LineList lines={above} marked={marked} />}
       {folds &&
         (panel ? (
-          // Drawn into the foot's panel, which stays hidden until Details opens it.
           createPortal(<LineList lines={below} marked={marked} />, panel)
         ) : (
-          // No foot to fold into (a settled card read back): Details in place.
           <CardDetails>
             <LineList lines={below} marked={marked} />
           </CardDetails>
@@ -62,7 +51,6 @@ export function Lines({
 
 function LineList({ lines, marked }: { lines: [string, ReactNode][]; marked: readonly string[] }) {
   return (
-    // One label column as wide as the card's longest label, so every line starts at one place.
     <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-0.5 text-meta leading-[18px]">
       {lines.map(([label, value]) => (
         <div key={label} className="contents">
@@ -76,7 +64,6 @@ function LineList({ lines, marked }: { lines: [string, ReactNode][]; marked: rea
   );
 }
 
-/** What this revision of a card changed, marked ("Changed in this revision"). */
 export function Changed({ children, block = false }: { children: ReactNode; block?: boolean }) {
   return (
     <mark className={`rounded-[4px] bg-paper-3 text-ink ${block ? "block" : "px-0.5"}`}>
@@ -85,7 +72,6 @@ export function Changed({ children, block = false }: { children: ReactNode; bloc
   );
 }
 
-// Each field a revision may change, as its card labels it (the engine's `changed_in_revision`).
 const REVISED: Record<string, string> = {
   to: "To",
   cc: "Cc",
@@ -103,27 +89,21 @@ const REVISED: Record<string, string> = {
   files: "Files",
 };
 
-/** The labels of the fields `changed` names, once each, in the card's order. */
 export function revisedLabels(changed: readonly string[] | undefined): string[] {
   return [...new Set((changed ?? []).map((field) => REVISED[field] ?? field))];
 }
 
-/** "Changed in this revision: Subject, Body", on a card Atlas redrafted or changed in words. */
 export function ChangedInRevision({ changed }: { changed: readonly string[] | undefined }) {
   const labels = revisedLabels(changed);
   if (labels.length === 0) return null;
   return <p className={QUIET}>Changed in this revision: {labels.join(", ")}</p>;
 }
 
-/** A quiet line under a card's facts. */
 export const QUIET = "m-0 text-meta text-ink-3";
 
-/** An editor's field: a select or a number as every text field is. */
 export const FIELD =
   "h-8 rounded-[10px] bg-paper-2 px-2.5 text-body shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]";
 
-/** What to know before saying yes, above the keys: grey with an info mark, never red (the user,
- * 2026-11-06); nothing when none. */
 export function Warnings({ warnings }: { warnings: readonly string[] }) {
   if (warnings.length === 0) return null;
   return (
@@ -141,7 +121,6 @@ export function Warnings({ warnings }: { warnings: readonly string[] }) {
   );
 }
 
-/** Each argument an app's action runs with, by its name; nothing when it has none. */
 export function RunsOn({ runsOn }: { runsOn: ActionArgument[] }) {
   if (runsOn.length === 0) return null;
   return (
@@ -151,8 +130,6 @@ export function RunsOn({ runsOn }: { runsOn: ActionArgument[] }) {
   );
 }
 
-/** A tool's write, each line as the engine drew it from the call: what it sets, from what it
- * holds now where it changes something. Words keep their line breaks. */
 export function ToolActionShown({ action }: { action: ToolAction }) {
   return (
     <section aria-label={`In ${action.app}`} className="mt-1">
@@ -173,7 +150,6 @@ export function ToolActionShown({ action }: { action: ToolAction }) {
   );
 }
 
-/** What an app answered to its action, as words or JSON, scrolling when long. */
 export function CameBack({ answer }: { answer: string }) {
   return (
     <pre
@@ -210,9 +186,7 @@ export function Field({
   );
 }
 
-/** The words as the rep edits them, under what the card shows of where they go (`where`) and
- * above `after`; Approve sends them only when changed, and only with words unless `mayBeEmpty`
- * (a text whose files still go). */
+/** Approve sends the words only when changed, and never empty unless `mayBeEmpty`. */
 export function WordsEditor({
   label,
   action,
@@ -226,7 +200,6 @@ export function WordsEditor({
   onCancel,
 }: {
   label: string;
-  /** The card's yes word, on the editor's yes. */
   action: string;
   words: string;
   rows: number;

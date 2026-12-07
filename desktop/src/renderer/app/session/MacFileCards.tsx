@@ -15,33 +15,27 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { CodingJobComputer, FilesOpenParams } from "../../../contract/generated";
 import type { MacFileHere } from "../../../preload/bridge";
-import { MOST_PREVIEWED, macFileId, previewOf } from "../../api/mac-file-sources";
+import { macFileId, previewOf } from "../../api/mac-file-sources";
 import { useSources } from "../../api/sources";
 import { type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { inHomeFolder } from "../../lib/cloud-path";
-import { deviceWord, onLinux, onMac } from "../../lib/platform";
+import { MOST_PREVIEWED } from "../../../shared/mac-file-kinds";
+import { deviceWord, onLinux, showInFolderWord } from "../../lib/platform";
 import { sizeOf } from "../files/file-words";
 import { PictureViewer } from "../files/PictureViewer";
 import { usePaneToggle } from "../side-pane/pane-toggle";
 
-/** A path on the user's Mac as Atlas's Mac file tools spell it, not the cloud computer's: a `~/`
- * path into one of the home folder's own folders, or into a folder one of `projects` moved to, is
- * the cloud computer's (`media_lines.is_mac_path`). */
+/** A path on the user's Mac as the engine's `media_lines.is_mac_path` reads it. */
 export const isMacPath = (path: string, projects?: ReadonlySet<string>): boolean =>
   (path.startsWith("~/") && !inHomeFolder(path, projects)) || path.startsWith("/Volumes/");
 
-/** A coding job's folder on the Mac (`~/Atlas/coding-jobs/<job id>`), its repository `repo` in it
- * (engine's `coding_on_the_mac`), and the rest of a path after them. */
 const JOB_FOLDER = /(?:^|\/)coding-jobs(?:\/job-[0-9a-f]+(?:\/repo)?)?(?=\/|$)/i;
 
-/** The coding job whose folder has `path`, by its id; null for a file in none. */
 export const codingJobOf = (path: string): string | null =>
   /(?:^|\/)coding-jobs\/(job-[0-9a-f]+)(?=\/|$)/i.exec(path)?.[1] ?? null;
 
-/** The folder a tile shows: a coding job's file's place in its repository ("" at its top), since
- * the job's folder means nothing to the user; any other folder as it is. */
 function shownFolder(folder: string): string {
   const found = JOB_FOLDER.exec(folder);
   return found ? folder.slice(found.index + found[0].length).replace(/^\//, "") : folder;
@@ -56,7 +50,6 @@ export function MacFileCard({
   path: string;
   /** What the user calls the computer that has it, where the window isn't on it (the website). */
   computer?: CodingJobComputer;
-  /** The class every file card in an answer shares. */
   card: string;
   tile: (icon: IconName) => React.ReactNode;
 }) {
@@ -69,7 +62,6 @@ export function MacFileCard({
   const pane = usePaneToggle({ kind: "file", id: macFileId(path), name: here?.name ?? name });
   const previews =
     !!here && here.kind !== "folder" && here.size <= MOST_PREVIEWED && !!previewOf(here.name);
-  // A picture opens large in the middle of the window; anything else beside the chat.
   const isPicture = !!here && previewOf(here.name)?.kind === "image";
   const [viewing, setViewing] = useState(false);
   const open = async (how: FilesOpenParams["how"]) => {
@@ -134,7 +126,7 @@ export function MacFileCard({
                 className="flex-none"
                 onClick={() => void open("finder")}
               >
-                {onMac() ? "Show in Finder" : "Show in folder"}
+                {showInFolderWord()}
               </Button>
             </>
           ) : (

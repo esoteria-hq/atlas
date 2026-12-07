@@ -1,8 +1,4 @@
-"""A chat signs in with the user's password manager on the cloud computer: the model reads which
-manager is connected, unlocked and set to stay unlocked, has it fill the sign-in form, and learns
-only which fields now hold a value; it connects one only once the user says they use it, and asks
-them to set Bitwarden never to lock as they sign in, so later tasks find it unlocked
-(docs/specs/2026-10-29-cloud-computer.md, Password managers, Sign-in order)."""
+"""A chat signs in with the user's password manager on the cloud computer."""
 
 import json
 from collections.abc import Iterator
@@ -32,13 +28,10 @@ def computer(fake_cloud_computer: FakeCloudComputer) -> Iterator[None]:
 
 
 def _chat(fake_openai: FakeOpenAI, rpc: Rpc, *calls: tuple[str, Json]) -> list[Json]:
-    """A chat asking to sign in, where the model makes `calls` in turn: what each tool answered."""
     return _chat_in(fake_openai, rpc, *calls)[0]
 
 
 def _chat_in(fake_openai: FakeOpenAI, rpc: Rpc, *calls: tuple[str, Json]) -> tuple[list[Json], str]:
-    """`_chat`'s answers, and the chat's session."""
-
     def chat(body: Json) -> bool:
         return not in_computer_use(body) and not is_side_call(body)
 
@@ -156,7 +149,6 @@ def test_connecting_loads_the_manager_and_hands_the_sign_in_to_the_user(
 
     assert connected["manager"]["name"] == "bitwarden"
     assert "RequestTakeOver" in connected["next"]
-    # Bitwarden's own setting keeps it unlocked for later tasks; the user decides as they sign in.
     assert "Vault timeout" in connected["next"] and "Never" in connected["next"]
     assert any(
         each.path == "/browser/password-managers/connect" and each.body["manager"] == "bitwarden"
@@ -193,12 +185,8 @@ def test_the_instructions_offer_a_manager_only_to_a_user_who_said_they_use_one(
     assert "UsePasswordManager" not in offered_names
     assert described["name"] == "UsePasswordManager"
     offered = described["description"]
-    # The rule: at a username-and-password sign-in no Vault login fits, check the status;
-    # follow a connected manager; offer to connect one only when the user has said they use it,
-    # otherwise never mention it.
     assert "no Vault login fits" in offered
     assert "If one is connected, follow it" in offered
     assert "only when the user has said they use 1Password or Bitwarden" in offered
     assert "otherwise never mention password managers" in offered
-    # A locked manager is unlocked by the user with Take over; Bitwarden can be set to stay so.
     assert "stays_unlocked" in offered

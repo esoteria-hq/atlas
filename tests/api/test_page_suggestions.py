@@ -1,6 +1,4 @@
-"""What Atlas suggests asking on a page: from what the page shows and what Atlas knows about the
-user and the page's subject, kept until a fact a suggestion rests on changes; a call that fails is
-refused as unavailable, so the page keeps what it showed, and is asked again on the next visit."""
+"""What Atlas suggests asking on a page."""
 
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -57,14 +55,11 @@ def test_atlas_suggests_from_what_the_page_shows_and_keeps_it_until_the_page_cha
     fake_openai.reply({"asks": [NUDGE]}, when=is_page_suggestions_call)
 
     assert rpc.call("page.suggest", {"page": DANA_PAGE}) == {"asks": [NUDGE]}
-    # The page's lines went as material.
     assert "Deal: Keel renewal" in str(conversation(suggestions_asked(fake_openai)[0]))
 
-    # The same page again: what Atlas suggested is kept, with no second call.
     assert rpc.call("page.suggest", {"page": DANA_PAGE}) == {"asks": [NUDGE]}
     assert len(suggestions_asked(fake_openai)) == 1
 
-    # What the page shows changed: Atlas looks again, and may find nothing worth asking.
     fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
     replied = {**DANA_PAGE, "lines": [*PAGE["lines"], "Dana replied today"]}
     assert rpc.call("page.suggest", {"page": replied}) == {"asks": []}
@@ -74,9 +69,6 @@ def test_atlas_suggests_from_what_the_page_shows_and_keeps_it_until_the_page_cha
 def test_a_failed_call_is_refused_not_answered_with_none_and_the_next_visit_asks_again(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """ESO-484, run 2026-11-26-04-46-11-35: a failed call answered no suggestions, which the page
-    took as Atlas's answer and drew an empty Say line over what it suggested last. Refused, the
-    page keeps those."""
     fake_openai.fail(500, when=is_page_suggestions_call)
 
     with pytest.raises(RpcError) as refused:
@@ -90,8 +82,6 @@ def test_a_failed_call_is_refused_not_answered_with_none_and_the_next_visit_asks
 def test_atlas_is_told_who_the_user_is_so_their_own_name_on_a_page_is_them(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-03 a meeting's suggestions asked "Who is Rowan at Esoteria?" of Rowan's own
-    meeting. The name is the one Account shows: here the Account Rowan signed in to Atlas with."""
     with closing(connect()) as database:
         sign_in_name.remember(database, "Rowan")
         save_connection(
@@ -141,16 +131,12 @@ def test_the_page_is_sent_as_material_its_fence_never_closed_by_its_own_lines(
     assert sent.count("<<<PAGE") == 1
     assert sent.count("GROUND>>>") == 1
     assert sent.count("<<<GROUND") == 1
-    # A long line goes cut short, not whole.
     assert "x" * 1000 not in sent
 
 
 def test_a_page_that_shows_no_words_is_never_sent_for_suggestions(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-16 a Rolodex page with a top block and nothing below it sent the model an empty
-    page (`<<<PAGE` then `PAGE>>>`): its ask sends no line for it. An empty list, What Atlas did
-    with nothing done, is the same. What Atlas knows about its subject doesn't earn it one."""
     fake_openai.reply({"asks": [NUDGE]}, when=is_page_suggestions_call)
     empty_page: Json = {
         "kind": "rolodex",
@@ -191,8 +177,6 @@ def test_a_page_with_a_subject_is_sent_with_what_atlas_knows_about_it_and_the_us
     sent = str(conversation(asked))
     assert "Rowan is a founder and engineer, not in sales." in sent
     assert "## The page's subject: a person" in sent
-    # Live 2026-11-18 "last touch 2026-10-28" read as a call: "Find notes from my last Victor
-    # Hale call", when Atlas knew of no call.
     assert (
         "Person: Dana Kim; Director of Operations; last in touch 2026-11-09 by any means;" in sent
     )
@@ -221,8 +205,6 @@ def test_a_changed_memory_line_asks_again_and_a_new_chat_alone_does_not(
 def test_an_overview_written_between_two_visits_asks_nothing_more_and_new_words_do(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Case 2 on 2026-11-19: a first visit to Dana Whitlock's page cost two calls, as the
-    overview written during it changed the person's facts the key held."""
     seed_dana()
     fake_openai.reply({"asks": [NUDGE]}, when=is_page_suggestions_call)
     assert rpc.call("page.suggest", {"page": DANA_PAGE}) == {"asks": [NUDGE]}
@@ -308,7 +290,6 @@ def test_a_list_page_asks_again_at_most_every_thirty_minutes(
     moved = {**calendar, "lines": ["Today: 14:00 Keel renewal"]}
     clock.now += timedelta(minutes=29)
     assert rpc.call("page.suggest", {"page": moved}) == {"asks": [NUDGE]}
-    # A page with a subject is unaffected: what it shows changed, so it asks again.
     fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
     assert rpc.call("page.suggest", {"page": DANA_PAGE}) == {"asks": []}
     assert len(suggestions_asked(fake_openai)) == 2
@@ -359,8 +340,6 @@ def test_a_meetings_promise_done_is_in_its_ground_and_asks_again(
     [_, again] = suggestions_asked(fake_openai)
     assert f"{promise}; done" in str(conversation(again))
 
-    # Live 2026-11-18 a person's page still offered a promise done after their call: the page's
-    # "you owe" line outlives it, so the person's ground says where the promise stands.
     priya: Json = {
         "kind": "rolodex",
         "title": "Priya Shah",
@@ -379,8 +358,6 @@ def test_a_meetings_promise_done_is_in_its_ground_and_asks_again(
 def test_a_recorded_meeting_where_nothing_was_decided_or_promised_is_never_sent(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """Live 2026-11-18 the stand-up where nothing was discussed got chips on two runs of three,
-    each from its people or its words, though its write-up's reading found nothing to act on."""
     with closing(connect()) as database:
         held = a_meeting(database, "Team stand-up", NOW - timedelta(days=1), "sofia@lumora.io")
         seeded_write_up(database, held, "# Team stand-up\nNothing else was discussed.", ())
@@ -405,9 +382,6 @@ def test_a_recorded_meeting_where_nothing_was_decided_or_promised_is_never_sent(
 def test_the_prompt_names_the_rules_a_page_s_suggestions_keep(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """The round-two verdict on 2026-11-18 (ESO-217): chips came from the day, not the page;
-    drafted what already waited on Needs you or proposed the brief the page was; prepared for a
-    meeting under way; invented a meeting; and 15 of 90 labels were cut with "…"."""
     seed_dana()
     fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
 
@@ -467,10 +441,6 @@ def test_the_prompt_names_the_rules_a_page_s_suggestions_keep(
 def test_the_request_carries_the_rules_the_final_verdict_asked_for(
     rule: str, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    """The verdict on 2026-11-19 (62 pages, `22303d76`): the skipped stand-up's "catch up
-    tomorrow" got two chips, "Plan getting terms to Dana by Friday" beside its waiting draft,
-    "List Brightwell renewal signers" beside the chat that asked it, and "Summarize unread
-    documents" on both users' Documents."""
     seed_dana()
     fake_openai.reply({"asks": []}, when=is_page_suggestions_call)
 

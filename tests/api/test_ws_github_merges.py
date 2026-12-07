@@ -1,7 +1,4 @@
-"""Merging a pull request through GitHub's own MCP server (`.scratch/coding-agents/spec.md`,
-Merging): Atlas first reads the pull request's mergeable state and its check runs and refuses,
-saying why, when either isn't clear; a merge the user asked for goes without a card, any other
-waits on its approval card, and work nobody asked for never merges
+"""Merging a pull request through GitHub's own MCP server
 (docs/adr/2026-11-07-atlas-merges-a-pull-request-when-its-checks-pass.md)."""
 
 import json
@@ -32,8 +29,6 @@ HEAD = "a" * 40
 def a_pull_request(
     github: FakeGitHub, *, mergeable: bool | None = True, checks: list[Json] | None = None
 ) -> None:
-    """acme/private's pull request #9, from atlas/fix-typo into main, with its head's check
-    runs (one that passed, unless given)."""
     github.pulls[9] = {
         "number": 9,
         "state": "open",
@@ -53,7 +48,6 @@ def merges(github: FakeGitHub) -> list[tuple[str, Json]]:
 
 
 def did(rpc: Rpc) -> list[Json]:
-    """What Atlas did with cards behind it, newest first, as What Atlas did lists it."""
     records = rpc.call("trail.list", {"kind": "did"})["records"]
     return [record for record in records if record["id"].startswith("card:")]
 
@@ -129,8 +123,6 @@ UNASKED = "Nobody asked for pull request #9 to be merged."
 
 
 def merge_nobody_asked_for(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A chat in which Atlas merges #9 though the user didn't ask: Auto Review blocks it, and
-    Atlas's retry asks for its approval card, which is returned."""
     review(fake_openai, unasked(UNASKED, "everyone working in acme/private"))
     fake_openai.reply(ToolCall("RunAppAction", MERGING, call_id="call-1"))
     retry = {**MERGING, "request_approval": True, "block_reason": UNASKED}
@@ -177,7 +169,6 @@ NOT_ASKED = (
 
 
 def routine(rpc: Rpc, instruction: str) -> str:
-    """A routine the user saves, running every weekday on `instruction`."""
     return rpc.call(
         "routine.save",
         {
@@ -189,7 +180,6 @@ def routine(rpc: Rpc, instruction: str) -> str:
 
 
 def run_merging(rpc: Rpc, fake_openai: FakeOpenAI, routine_id: str) -> Json:
-    """The routine run once, its model merging #9: what the merge gave back."""
     fake_openai.reply(ToolCall("RunAppAction", MERGING, call_id="call-1"))
     fake_openai.reply("Done.")
     task = settled(rpc, rpc.call("routine.run", {"routine_id": routine_id})["task_id"])
@@ -229,7 +219,6 @@ def test_a_routine_the_user_set_up_to_merge_merges_once_the_checks_pass(
     "instruction",
     [
         "Each weekday, tell me how pull request #9 in acme/private is doing.",
-        # The word, but no instruction to merge: forbidden, or a state to wait for or report.
         "Watch pull request #9 in acme/private, but never merge it.",
         "Don't merge pull request #9 in acme/private; tell me when it's green.",
         "Babysit pull request #9 in acme/private until merged.",
@@ -288,7 +277,6 @@ NO_CHECKS = "Not merged: pull request #9 has no checks at all."
 
 
 def merge_asked_in(fake_openai: FakeOpenAI, rpc: Rpc, words: str) -> Json:
-    """A chat in which the user says `words` and Atlas merges #9: what the merge gave back."""
     fake_openai.reply(ToolCall("RunAppAction", MERGING, call_id="call-1"))
     fake_openai.reply("Done.")
     rpc.submit(rpc.call("session.create")["session_id"], words)
@@ -348,7 +336,6 @@ def test_a_pull_request_with_no_checks_merges_when_the_user_named_it_and_said_me
 def test_work_atlas_started_itself_never_merges_though_it_says_to(
     fake_openai: FakeOpenAI, rpc: Rpc, github: FakeGitHub
 ) -> None:
-    """A Wake-up's follow-up, as a Round's and a Wake-up's own work is: Atlas's own."""
     a_pull_request(github)
     routine_id = routine(rpc, "Merge pull request #9 in acme/private once it's green.")
     with closing(connect()) as database:

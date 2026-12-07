@@ -1,4 +1,5 @@
-// Capture the actual original before publication; publish or restore without clobbering a rep save.
+// Capture the actual original before publication; publish or restore without clobbering a user's
+// save.
 import { link, lstat, rename, unlink } from "node:fs/promises";
 import { basename } from "node:path";
 import { createChecked } from "./create";
@@ -53,7 +54,6 @@ async function restore(file: string, captured: string): Promise<void> {
     await link(captured, file);
     await unlink(captured);
   } catch {
-    // Never replace a concurrently saved public note, nor discard the captured original.
     const present = await lstat(file).catch(() => undefined);
     throw new DeviceRefused(
       "changed",

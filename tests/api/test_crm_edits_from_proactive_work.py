@@ -1,5 +1,5 @@
 """A CRM edit goes straight through from a routine and from work Atlas started itself, as from
-chat, and shows in What Atlas did on what let it go: Auto Review, which checked it
+chat, and shows in What Atlas did on what let it go
 (docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md)."""
 
 from contextlib import closing
@@ -31,7 +31,6 @@ def app_options() -> dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def week(fake_hubspot: FakeHubSpot) -> None:
-    """Maya's HubSpot, and the pages linking the Acme pilot, Priya and Dan to it."""
     fake_hubspot.crm.add(*MAYAS_RECORDS)
     seed_pages(fake_hubspot)
 
@@ -48,7 +47,6 @@ def titles_routine(rpc: Rpc, name: str = "Titles") -> str:
 
 
 def run_it(rpc: Rpc, fake_openai: FakeOpenAI, routine_id: str) -> dict[str, object]:
-    """The routine run once, its model changing Priya's title in HubSpot."""
     fake_openai.reply(ToolCall("EditCrmRecord", PRIYAS_TITLE))
     fake_openai.reply("Priya's title is current.")
     return settled(rpc, rpc.call("routine.run", {"routine_id": routine_id})["task_id"])
@@ -65,8 +63,6 @@ def test_a_routine_that_changes_the_crm_is_saved_and_its_edit_runs_at_once(
     assert rpc.call("approval.list")["cards"] == []
     [did] = [r for r in rpc.call("trail.list")["records"] if r["id"].startswith("card:")]
     assert did["text"] == "Updated Priya Shah in HubSpot"
-    # Auto Review checked the routine's edit and let it go: its receipt says so
-    # (.scratch/approvals-auto-review/issues/07).
     assert did["by"] == {"kind": "auto_review", "name": None}
 
 
@@ -74,8 +70,6 @@ def test_an_edit_from_atlas_s_own_check_runs_at_once_and_shows_auto_review_let_i
     rpc: Rpc, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
 ) -> None:
     routine_id = titles_routine(rpc, "Follow unfinished outcome")
-    # An Open item's check Atlas scheduled from its own wake-up: work Atlas started itself,
-    # which no rep request covers.
     with closing(connect()) as database:
         routines.made_by_atlas(database, routine_id, "atlas_initiated", "a-wake-up")
         database.execute(

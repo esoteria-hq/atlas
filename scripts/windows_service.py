@@ -1,17 +1,11 @@
 """Runs one of a self-hosted Atlas's programs on Windows (the engine, or Atlas's Chrome's service)
 for the Scheduled Task scripts/install.ps1 registers, and starts it again whenever it ends, as
-launchd's KeepAlive and systemd's Restart=always do on a Mac and Linux. A Scheduled Task can't
-set an environment, so this gives the program the profile's key file (keys.env, as the Mac's
-/bin/sh does) and Python's UTF-8 mode, which the engine's text files need on Windows. Run by the
-install's pythonw.exe, so no console window shows; the program gets a hidden console of its own,
-which every program it starts shares. Everything it starts goes when this process goes, however
-it ends, so the task's End and an uninstall leave nothing running.
+launchd's KeepAlive and systemd's Restart=always do. A Scheduled Task can't set an environment, so
+this gives the program the profile's key file and Python's UTF-8 mode.
 
-    pythonw.exe windows_service.py --log <file> --cwd <folder> [--keys <keys.env>]
-        [--atlas-home <folder>] [--path <folder>]... -- <program> <its arguments>...
-
---path puts a folder first on the program's PATH, where Windows looks for what it starts: the
-install's own git, for the engine."""
+pythonw.exe windows_service.py --log <file> --cwd <folder> [--keys <keys.env>]
+[--atlas-home <folder>] [--path <folder>]... -- <program> <its arguments>...
+"""
 
 import argparse
 import os
@@ -132,6 +126,7 @@ def main(argv: list[str]) -> int:
     args.log.parent.mkdir(parents=True, exist_ok=True)
     if refused := _go_down_together():
         _say(args.log, refused)
+    # Under pythonw the program gets a hidden console, which every program it starts then shares.
     hidden = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     while True:
         _rotate(args.log)

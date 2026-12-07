@@ -16,14 +16,8 @@ from atlas.tools.registry import ToolOutcome, concrete_call, from_others, parse_
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
-# One model response's tool results together; past it a result is sent as a short preview, or
-# only where it is saved, within the room kept for that.
 TURN_CHARS = 200_000
 _POINTER_CHARS = 1_000
-# Tools whose results are saved again only past TURN_CHARS: Read and SearchFiles give bounded
-# pages already, a catalog of tools or actions cut in the middle would hide the ones there
-# (each takes a query to narrow it), and a skill cut in the middle would hide its rules: a
-# skill may run to tens of KB (Skill keeps each file under 512 KiB).
 _READ_IN_PAGES = frozenset({"Read", "SearchFiles", "GetDynamicTools", "SearchAppActions", "Skill"})
 
 
@@ -62,7 +56,6 @@ def save_result(
         call_id=call.call_id,
         name=name,
         arguments=arguments,
-        # As the model gets it: wrapped as evidence with its sources as saved (`openai_transport`).
         output=outcome.recorded_output
         if outcome.recorded_output is not None
         else tool_result(

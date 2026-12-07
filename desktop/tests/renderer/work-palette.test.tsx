@@ -1,5 +1,4 @@
-// The doors to the areas (FIX-SPEC-R6 S18): ⌘K finds each drawn area by its label and its other
-// names, and what a test proves Atlas does there by its title, under "Atlas does".
+// The doors to the areas.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { rankRows, type PaletteRow } from "../../src/renderer/app/shell/palette-rows";
@@ -49,6 +48,16 @@ describe("⌘K and the areas", () => {
     );
   });
 
+  it("tells Atlas a starter's chat is its area's once the rest of the sentence is sent", async () => {
+    const engine = engineWithSkills();
+    const { user } = await search(engine, "battlecard");
+    await user.click(await within(results()).findByRole("option", { name: /A battlecard/ }));
+    await user.type(await screen.findByRole("textbox", { name: "Message Atlas" }), "Globex{Enter}");
+    await waitFor(() => expect(engine.calls).toContain("prompt.submit"));
+    const created = engine.requests.find(({ method }) => method === "session.create");
+    expect(created?.params).toMatchObject({ area: "sales", starter: "competitor-battlecard" });
+  });
+
   it("lists at most five starters", () => {
     const rows: PaletteRow[] = Array.from({ length: 8 }, (_, i) => ({
       key: `starter:${i}`,
@@ -64,7 +73,6 @@ describe("⌘K and the areas", () => {
     const engine = new FakeEngine();
     publish(engine, { name: "Q4 pipeline review.pptx", kind: "office" });
     const { user } = await openMainWindow({ engine });
-    // Make has not been opened, and nothing was read ahead: ⌘K reads the gallery as it opens.
     await user.keyboard("{Meta>}k{/Meta}");
     await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "pipeline");
     const option = await within(results()).findByRole("option", { name: /Q4 pipeline review/ });

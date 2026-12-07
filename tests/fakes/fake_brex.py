@@ -1,7 +1,7 @@
 """Scripted fake of Brex's MCP server and its sign-in (`fake_finance_mcp`'s machinery).
 
-Brex answers as its server's live metadata did (read 2026-10-12, `.scratch/finance-connections/
-catalogue.md`): the MCP server at `https://api.brex.com/mcp`, whose protected-resource metadata
+Brex answers as its server's live metadata did:
+the MCP server at `https://api.brex.com/mcp`, whose protected-resource metadata
 names `https://api.brex.com` first among its authorization servers; that server's metadata names
 the authorize, token and revocation endpoints on `accounts-api.brex.com` and dynamic registration
 at `https://api.brex.com/v3/clients`. `get_user_myself` answers who signed in, as Brex's

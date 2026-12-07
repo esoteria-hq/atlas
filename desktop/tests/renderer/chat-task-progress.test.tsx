@@ -1,7 +1,5 @@
-// A chat's long job (ChatTaskProgress.tsx): inside Atlas's reply, whose keys wait for the job, a line
-// for where it stands (never its plan as a checklist), a helper job's sign-in as the cloud computer
-// card (HandOverCards.tsx), and a step Atlas couldn't confirm as a question; helper jobs and
-// engine words never show.
+// A chat's long job inside Atlas's reply: a line for where it stands, a helper's sign-in, a
+// question.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
@@ -28,7 +26,6 @@ const job = (overrides: Partial<TaskView>): TaskView => ({
   ...overrides,
 });
 
-/** The Acme chat opened; its reply holds the calls `calls` (a helper's `started_by`). */
 async function openAcme(engine: FakeEngine, calls?: string[]) {
   engine.seed(
     "acme",
@@ -95,13 +92,11 @@ it("writing in the chat carries a pause on, and its card goes though the read is
   await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "Keep going{Enter}");
   await engine.nextRun();
   expect(screen.queryByRole("button", { name: "Keep going" })).not.toBeInTheDocument();
-  // The one Stop is the message box's square; the plan's line has none.
   const progress = screen.getByRole("region", { name: "Task progress" });
   expect(within(progress).queryByRole("button", { name: /Stop|Continue/ })).toBeNull();
   expect(screen.getAllByRole("button", { name: "Stop" })).toHaveLength(1);
 });
 
-// No card shows a time (the user, 2026-11-06): its top line is its kind alone.
 it("a pause's card's top line shows no time", async () => {
   const engine = new FakeEngine();
   const paused = new Date(2026, 10, 2, 14, 14).getTime() / 1000;
@@ -119,7 +114,6 @@ it("a pause's card's top line shows no time", async () => {
   expect(card?.textContent).not.toMatch(/2:14 pm/);
 });
 
-// Live 2026-10-22: Stop and Continue on the plan's line repeated Escape and the chat itself.
 it("a job working between runs leaves its reply without keys or a plan; the box's square stops it", async () => {
   const engine = new FakeEngine();
   engine.tasks.set(
@@ -148,11 +142,9 @@ it("a job working between runs leaves its reply without keys or a plan; the box'
   ) as HTMLElement;
   await waitFor(() => expect(engine.calls).toContain("task.list"));
   expect(within(reply).queryByRole("button", { name: /copy/i })).toBeNull();
-  // Its plan is Atlas's own, like its steps: no checklist, count or Stop on a line.
   expect(screen.queryByRole("region", { name: "Task progress" })).toBeNull();
   expect(sessionLog()).not.toHaveTextContent(/Check their emails|1 of 2 done/);
   expect(sessionLog()).not.toHaveTextContent(/subagent|Waiting: children/i);
-  // No run goes in this window, but the job works: the message box's square stops it.
   await user.click(await screen.findByRole("button", { name: "Stop" }));
   await waitFor(() =>
     expect(engine.requests.find((r) => r.method === "session.interrupt")?.params).toEqual({
@@ -162,8 +154,6 @@ it("a job working between runs leaves its reply without keys or a plan; the box'
 });
 
 it("a job working between runs keeps the orb and Status line under its reply, as a run does", async () => {
-  // Live 2026-11-03 a job waiting on its helpers for six minutes, or reopened after a reload,
-  // showed only the Stop key: it looked dead.
   const engine = new FakeEngine();
   engine.tasks.set("job", job({ status: "waiting", wait_reason: "provider" }));
   await openAcme(engine);
@@ -174,9 +164,6 @@ it("a job working between runs keeps the orb and Status line under its reply, as
 });
 
 it("a turn that ended on its helpers says so on the Status line while they work", async () => {
-  // Live 2026-11-09 the Nike research ran 4.5 minutes behind the orb and dots alone, until the
-  // user asked "what's happening?". Now the Status line
-  // reads "is running background tasks".
   const engine = new FakeEngine();
   engine.tasks.set("job", job({ status: "waiting", wait_reason: "children" }));
   await openAcme(engine);
@@ -202,7 +189,6 @@ it("the helpers' Status line follows the engine's turn state: at work it shows, 
     await within(reply).findByRole("status", { name: "Atlas is running background tasks" }),
   ).toBeVisible();
 
-  // The helpers reported and the woken run answered: the turn is over.
   await engineDoes(() => sayTurn(engine, "acme", { state: "idle", ended: "answered" }));
   await waitFor(() =>
     expect(within(reply).queryByRole("status", { name: /^Atlas / })).not.toBeInTheDocument(),
@@ -225,7 +211,6 @@ it("Escape stops a job working between runs, but never while words wait in the b
   const { user } = await openAcme(engine);
   const box = await screen.findByRole("textbox", { name: "Message Atlas" });
   await screen.findByRole("button", { name: "Stop" });
-  // The box wears no dot light while Atlas works: the dots drew over its words.
   expect(box.closest("form")).not.toHaveClass("dotlight");
   await user.type(box, "Only agencies under 20");
   await user.keyboard("{Escape}");
@@ -253,7 +238,6 @@ it("Escape does nothing while Atlas waits on the user's answer", async () => {
   expect(engine.requests.some((r) => r.method === "session.interrupt")).toBe(false);
 });
 
-/** A chat whose job's helper waits for the user to sign in on its own cloud computer. */
 async function helperSigningIn(human_control?: TaskView["human_control"]) {
   const engine = new FakeEngine();
   engine.tasks.set("job", job({}));
@@ -269,7 +253,6 @@ async function helperSigningIn(human_control?: TaskView["human_control"]) {
       started_by: "research-call",
     }),
   );
-  // Started by the reply's Task call: handed back, its card keeps its settled line there.
   const opened = await openAcme(engine, ["research-call"]);
   const card = await within(sessionLog()).findByRole("region", { name: /^Atlas needs you/ });
   return { ...opened, engine, card };
@@ -294,7 +277,6 @@ it("a helper job's sign-in is the cloud computer's ask card, whose Take over tak
   await waitFor(() => expect(card).toHaveTextContent("You're in control"));
   const pane = await screen.findByRole("complementary", { name: "Screen" });
   await user.click(await within(pane).findByRole("button", { name: "Hand back" }));
-  // Taken over for the helper job because Atlas asked: handing back carries that job on.
   await waitFor(() =>
     expect(engine.screenControl).toEqual([
       { asked: "take_over", session: "helper-session" },
@@ -429,8 +411,6 @@ it("a helper's question set aside comes back with the toast's Undo", async () =>
     "helper",
     job({ id: "helper", parent_id: "job", session_id: "helper-session", wait_reason: "answer" }),
   );
-  // As the engine's chat question (atlas/api/card_attention.py): Not now sets it aside, back_now
-  // brings it back, and its questions read when it is back.
   let until: number | null = null;
   engine.handlers["task.questions"] = (_params, { answer }) =>
     answer({
@@ -441,6 +421,7 @@ it("a helper's question set aside comes back with the toast's Undo", async () =>
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -482,6 +463,7 @@ it("a helper's question whose Undo the engine refuses says it couldn't come back
           question: "Which region should Atlas look in?",
           options: ["Europe"],
           answer_kind: "choice" as const,
+          presentation: "question",
         },
       ],
     });
@@ -533,8 +515,6 @@ it("asks whether a step it couldn't confirm went through, and records the rep's 
   const ask = await screen.findByRole("region", { name: "Did this go through?" });
   expect(ask).toHaveTextContent("Did this go through: Message Rosa Lima on LinkedIn?");
   expect(sessionLog()).not.toHaveTextContent(/reconciliation|Record completed outcome/i);
-  // A question card: its key answers Atlas and says so, never "Send", which is a message's yes;
-  // with no Grow or Save figure behind it there is no grey Answer tag repeating the key.
   expect(within(ask).queryByRole("button", { name: /send/i })).toBeNull();
   expect(
     within(ask)
@@ -542,7 +522,6 @@ it("asks whether a step it couldn't confirm went through, and records the rep's 
       .filter((said) => !said.closest("button")),
   ).toEqual([]);
   await user.click(within(ask).getByRole("button", { name: "Yes, it went through" }));
-  // A pick chooses; Answer tells Atlas, as on every question card.
   expect(engine.requests.some((r) => r.method === "task.resolve")).toBe(false);
   await user.click(within(ask).getByRole("button", { name: "Answer" }));
   await waitFor(() =>
@@ -613,7 +592,6 @@ it("a campaign waiting for its Atlas mailboxes says they are getting ready, neve
 });
 
 it("shows the answer keys once the job is done, never while it still works", async () => {
-  // Live 2026-10-18 the thumbs sat under a long job's first part while it worked on below.
   const engine = new FakeEngine();
   engine.tasks.set("job", job({ status: "running", wait_reason: null }));
   await openAcme(engine);
@@ -673,8 +651,6 @@ it("shows the keys of a reply that failed, even while the job reads as working",
   expect(within(reply).getByRole("button", { name: "Ask it again" })).toBeVisible();
 });
 
-// Live 2026-11-09 (run 2026-11-09-04-13-52-17): a run held by Forget everything showed the moving
-// dots beside its waiting line, and an answer clicked on a question card showed only the dots.
 const HELD = "Atlas will start on this once Forget everything has finished.";
 
 it("a job Forget everything holds says so once, with no working dots, and the box's square stops it", async () => {

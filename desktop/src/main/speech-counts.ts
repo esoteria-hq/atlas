@@ -1,12 +1,6 @@
-// How often the user speaks to Atlas, counted on this computer (his D-2: counts only, local;
-// FIX-SPEC-QUEUE Q2, Q-R1, Q-R2, Q-R14). Every press timing already goes through one door on its
-// way to the engine (`Beats.beat`); the count is taken there, so it holds the same events as the
-// engine's count (V4) and keeps counting while the engine is out of reach.
-//
-// Numbers only, by day: never a word the user said, a window's title, an address, an app's name,
-// a session id or a time of day. No screen reads the file and nothing sends it anywhere. The user
-// reads it himself, in Terminal: `cat ~/.atlas/speech-counts.json`. So it is written for a person:
-// two-space indent, newest day first, each day's keys in alphabetical order, one key to a line.
+// How often the user speaks to Atlas, counted on this computer by day: numbers only, never words,
+// titles, addresses, app names, session ids or times, and nothing sends it anywhere. Written for a
+// person to read (`cat ~/.atlas/speech-counts.json`): newest day first, each day's keys sorted.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isFiniteNumber, isRecord, readJson } from "../shared/narrow";
@@ -31,13 +25,11 @@ export interface Tally {
 }
 
 const FILE = "speech-counts.json";
-/** The detail's names a press's beats may keep, each with a short plain value. */
 const NAMES = new Set(["where", "look", "follow", "shown", "outcome"]);
 const VALUE = /^[a-z0-9_]{1,24}$/;
 const STATUS = /^[a-z_]{1,24}$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** The computer's own calendar day of a moment. */
 export function localDay(atMs: number): string {
   const date = new Date(atMs);
   const two = (n: number) => String(n).padStart(2, "0");
@@ -158,7 +150,6 @@ export function createTally(options: Partial<TallyOptions> = {}): Tally {
 
 let own: Tally | null = null;
 
-/** This computer's counter, made the first time a beat is counted, into Atlas's home folder. */
 export const tallySpeech = (kind: string, detail: string, atMs: number): void => {
   own ??= createTally();
   own.tally(kind, detail, atMs);

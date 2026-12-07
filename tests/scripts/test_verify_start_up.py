@@ -1,7 +1,5 @@
-"""What `up` sets up before a run starts: the run's evidence and logs, on the Mac's shared folder
-when the container gives one, and whether the desktop's last build still matches what `desktop/`
-holds, so a run with nothing changed skips the build; and what the app said when it couldn't
-start, which `doctor` fails on."""
+"""What `up` sets up before a run starts: its evidence and logs, a skipped build when nothing
+changed, and what the app said when it couldn't start."""
 
 import json
 import subprocess
@@ -115,8 +113,6 @@ assert.equal(desktopBuildCurrent(desktop), false, 'a change that only deletes a 
 
 
 def test_an_edit_stamped_before_the_build_still_makes_it_stale(tmp_path: Path) -> None:
-    """The container's clock can run ahead of the Mac's: an edit made on the Mac after the build
-    can carry a time before it. No clock is compared."""
     desktop = desktop_tree(tmp_path)
     node(f"""
 import assert from 'node:assert/strict';
@@ -132,9 +128,6 @@ assert.equal(desktopBuildCurrent(desktop), false, 'an edit whose time is before 
 """)
 
 
-# Lines of a real run's desktop.log (2026-11-14, `answerPageCopy();` deleted from main's start):
-# main threw and the could-not-start window showed, while the hidden main window's page still
-# answered the driver, so `doctor` and the smoke case passed.
 THREW = "Error: [main] window.atlas asks main for what nothing answers:"
 OWED = (
     'window.atlas.pageCopy.erase ("atlas:page-copy-erase", an invoke) has no answer in main: '
@@ -176,7 +169,6 @@ def failed_starts(log: Path) -> list[str]:
 
 
 def test_a_start_that_failed_is_told_in_what_main_said(tmp_path: Path) -> None:
-    """`doctor`, and so the smoke case, fail a run whose app couldn't start, whatever failed it."""
     log = tmp_path / "desktop.log"
     log.write_text("\n".join(FAILED_START) + "\n")
     assert failed_starts(log) == [

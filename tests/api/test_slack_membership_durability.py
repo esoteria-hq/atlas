@@ -1,4 +1,4 @@
-"""Slack membership changes retain accepted work in conversations the rep can still read."""
+"""Slack membership changes retain accepted work in conversations the user can still read."""
 
 import hashlib
 import hmac
@@ -74,7 +74,6 @@ def test_membership_refresh_preserves_only_still_covered_accepted_changes(
     assert received.status_code == 202
     route_broker.slack_channels = ("C0DEAL", "C0NEW") if still_member else ("C0NEW",)
     signed_slack_membership(browser, account, key, int(clock().timestamp()))
-    # The listing replaces the channels; the user's DM is kept, as a DM can't be left.
     eventually(
         lambda: slack_events.for_connection(account),
         lambda found: found[0][1].channel_ids == (*route_broker.slack_channels, "D0REP"),
@@ -151,9 +150,7 @@ def test_a_first_dm_is_read_and_kept_through_a_list_refresh_while_slacks_list_la
     assert signed(browser, key, account, raw, int(clock().timestamp())).status_code == 202
     wait_calls(rpc, fake_openai, 2)
     assert "pilot start to Monday" in str(fake_openai.requests[-1]["input"])
-    # A message in an unlisted conversation never asks Slack for the whole list again.
     assert len(route_broker.ops("slack")) == listed
-    # A later refresh whose listing doesn't show the DM yet keeps it.
     signed_slack_membership(browser, account, key, int(clock().timestamp()))
     eventually(lambda: len(route_broker.ops("slack")), lambda count: count > listed)
     [(_key, refreshed)] = slack_events.for_connection(account)

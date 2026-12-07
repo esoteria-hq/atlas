@@ -1,6 +1,5 @@
 """Every Round slot of the user's day is accounted for: it ran, or it was skipped (and why), or
-it was missed while Atlas wasn't running. A Round that ends without its note says so, and an Open
-item check a Round set going names that Round."""
+it was missed while Atlas wasn't running."""
 
 import asyncio
 from contextlib import closing
@@ -17,20 +16,20 @@ from atlas.proactive.worker import Worker
 from atlas.store import rounds, runs
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
+from tests.api.loop_passes import engine_acted
 from tests.api.open_item_steps import into_an_ask_box, perform
 from tests.api.open_item_writes import file_call
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
-from tests.api.test_rounds import at, openings, quiet, wait_rounds, wait_until
+from tests.api.test_rounds import at, openings, wait_rounds
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangfuse
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.waits import until
 
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
-    """A round goes over apps that can't tell Atlas of changes and standing checks; give it one,
-    so these rounds have something to do."""
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
@@ -38,7 +37,6 @@ def a_standing_check() -> None:
 
 @pytest.fixture
 def clock() -> MovableClock:
-    # Night in UTC, so the engine's first pass has no round to do.
     return MovableClock(datetime(2026, 10, 9, 3, 0, tzinfo=UTC))
 
 
@@ -48,7 +46,6 @@ def app_options() -> dict[str, Any]:
 
 
 def _skipped(day: int = 9) -> dict[str, tuple[str, str]]:
-    """Each slot of the day that didn't run: its hour, whether skipped or missed, and why."""
     with closing(connect()) as database:
         return {
             f"{int((slot.slot_at % 86400) // 3600):02d}:00": (slot.state, slot.reason)
@@ -65,7 +62,7 @@ def test_a_slot_with_proactivity_off_is_skipped_saying_so(
     config.save_rep_timezone("UTC")
 
     clock.now = at(9)
-    quiet()
+    engine_acted(fake_openai)
 
     assert _skipped() == {"09:00": ("skipped", "proactivity is off")}
 
@@ -73,9 +70,8 @@ def test_a_slot_with_proactivity_off_is_skipped_saying_so(
 def test_no_slot_is_taken_before_the_users_time_zone_is_known(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    # 14:02 UTC is inside a UTC day but 19:32 in Kolkata, the user's zone the desktop saves next.
     clock.now = at(14, 2)
-    quiet()
+    engine_acted(fake_openai)
 
     assert _skipped() == {}
     assert openings(fake_openai) == []
@@ -85,7 +81,6 @@ def test_no_slot_is_taken_before_the_users_time_zone_is_known(
     wait_rounds(fake_openai, 1)
     with closing(connect()) as database:
         last = rounds.last(database)
-    # The user's own 19:00 slot, never a UTC 14:00 one.
     assert last is not None and last.occurrence == "round:2026-10-09T13:30:00+00:00"
     assert _skipped() == {}
 
@@ -100,7 +95,7 @@ def test_a_slot_held_by_a_round_still_at_work_says_so_until_it_runs(
     hold.wait_reached()
     try:
         clock.now = at(10, 5)
-        quiet()
+        engine_acted(fake_openai)
         assert _skipped() == {"10:00": ("skipped", "the last Round is still at work")}
         fake_openai.reply("Nothing needs the user.")
     finally:
@@ -117,7 +112,7 @@ def test_the_days_first_slot_waiting_for_the_morning_brief_says_so(
     rpc.call("brief.configure", {"morning_time": "08:30"})
 
     clock.now = at(8, 5)
-    quiet()
+    engine_acted(fake_openai)
 
     assert _skipped() == {"08:00": ("skipped", "the day's first Round waits for the morning brief")}
 
@@ -165,7 +160,7 @@ def test_a_round_that_left_no_note_says_so_in_its_outcome(
         with closing(connect()) as database:
             return [run for run in runs.recent(database, trigger="round") if run.outcome]
 
-    wait_until(lambda: bool(ended()))
+    until(lambda: bool(ended()))
     [run] = ended()
     assert (run.outcome_reason or "").startswith("it left no Round note")
 
@@ -215,10 +210,10 @@ def test_a_check_a_round_set_going_names_the_round_in_its_trace(
             return [run for run in runs.recent(database, toolset=toolset) if run.ending]
 
     clock.now = at(9)
-    wait_until(lambda: bool(ended("round")))
+    until(lambda: bool(ended("round")))
     clock.now = at(9, 30)
-    wait_until(lambda: bool(rpc.call("execution.list")["cards"]))
-    wait_until(lambda: bool(ended("wake_up")))
+    until(lambda: bool(rpc.call("execution.list")["cards"]))
+    until(lambda: bool(ended("wake_up")))
 
     paths.config_file().write_text(f"profile: dana\nlangfuse:\n  address: {ADDRESS}\n")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", PUBLIC_KEY)

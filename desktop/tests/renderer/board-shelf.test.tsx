@@ -1,5 +1,4 @@
-// A board shelf (FIX-SPEC-AREAS A-R15): one row of tiles, `All N` only when more exist, `Fewer`
-// folds them back, a shelf that goes elsewhere goes there, and nothing is drawn when it is empty.
+// A board shelf: one row of tiles, `All N` only when more exist, `Fewer` folds them back.
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -80,7 +79,7 @@ describe("a shelf", () => {
     expect(tracksOf("none")).toBe(0);
   });
 
-  it("folds to its label and count from the label, kept per area (A-R64)", async () => {
+  it("folds to its label and count from the label, kept per area", async () => {
     const user = userEvent.setup();
     const inArea = (area: string) => <BoardAreaContext value={area}>{shelf(3)}</BoardAreaContext>;
     const { redraw, client } = draw(inArea("sales"));
@@ -92,7 +91,6 @@ describe("a shelf", () => {
     const region = screen.getByRole("region", { name: "Campaigns" });
     expect(within(region).getByText("3")).toBeVisible();
     expect(client.getQueryData(FOLDS_KEY)).toEqual({ "sales:test": true });
-    // The same shelf on another area keeps its own fold.
     redraw(inArea("finance"));
     expect(tiles()).toHaveLength(3);
     redraw(inArea("sales"));

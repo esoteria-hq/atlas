@@ -1,10 +1,4 @@
-"""How approvals carries out each kind of approved card, one `Carrying` per kind (`carrying`):
-where it goes once the checks every card takes have passed (its own module, the user's Mac, a
-website, a provider's API through the card's connection, or Atlas's own service), what it says
-when its carrying out was cut off or its connection removed, what it lets go of when dismissed and
-so can't bring back, and how its edits are checked. A kind with no entry fails type checking
-(.scratch/card-kinds/spec.md, Decisions 1); the facts every layer reads are `atlas.card_kinds`'s.
-`approvals` runs the checks every card takes and reads this map."""
+"""How approvals carries out each kind of approved card, one `Carrying` per kind."""
 
 import logging
 import sqlite3
@@ -63,17 +57,13 @@ UNKNOWN_CHANGE = "Atlas can't tell whether it was done: check before trying agai
 UNKNOWN_NOTE = "Atlas can't tell whether it was added: check the note in Notes."
 UNKNOWN_TEXT = "Atlas can't tell whether it went: check the conversation in Messages."
 UNKNOWN_ON_SITE = "Atlas can't tell whether it went: check the site before trying again."
-# A send the provider still refused as too many once Atlas stopped waiting.
 STILL_RATE_LIMITING = "is still rate limiting, so nothing was sent. Try again in a few minutes."
 # Gmail takes up to 25 MB a message, encoding included.
 MAX_ATTACHED = 24 * 1024 * 1024
 _DEVICE_WITHIN_S = 30
 
-# Carries out an approved card once the checks every card takes have passed (`approvals.execute`),
-# ending with how it went.
 type Route = Callable[[Card, Using, Devices], Awaitable[Card]]
-# A card's payload with the user's edits merged in, checked as its kind allows; raises
-# CardRefused, in the user's words, for an edit it can't take.
+# Raises CardRefused, in the user's words, for an edit the card can't take.
 type CheckEdits = Callable[[Card, JsonObject, Mapping[str, Any]], JsonObject]
 
 
@@ -95,12 +85,9 @@ def _as_edited(_card: Card, payload: JsonObject, _edits: Mapping[str, Any]) -> J
 
 @dataclass(frozen=True, kw_only=True)
 class Carrying:
-    """How one kind of approved card is carried out. `waits_for` is what it waits on before its
-    authority is checked (a Sales quote, the run that proposed it replying); `unknown` what it
-    says when its carrying out was cut off, by where the user can check; `disconnected` what it
-    says when its connection was removed before Approve; `release` what a dismissed one lets go
-    of (never raises); `let_go` what of it was let go when it was dismissed, said to the user, so
-    it can't be brought back, None when nothing was."""
+    """How one kind of approved card is carried out. `waits_for` runs before its authority is
+    checked; `unknown` and `disconnected` are what it says when cut off or its connection was
+    removed; `release` never raises; `let_go` is None when dismissing it let nothing go."""
 
     route: Route
     waits_for: Callable[[Card, Using], Awaitable[None]] = _waits_for_nothing
@@ -113,17 +100,14 @@ class Carrying:
 
 @dataclass(frozen=True)
 class _Done:
-    """What an executed card did: the provider's id for it, where the user can see it, and what of
-    it didn't happen though it was done (a CRM change made without its note)."""
-
     result_id: str
     link: str | None = None
     problem: str | None = None
 
 
 def finish(card: Card, using: Using, status: Any, **outcome: Any) -> Card:
-    """How `card`'s send ended. One that failed, nothing gone, while its connection needs
-    reconnecting waits for the user again instead (`returned_cards`)."""
+    """How `card`'s send ended; a failed one whose connection needs reconnecting waits for the
+    user again instead."""
     if status == "failed" and (
         back := returned_cards.turn_back(using.database, card, now=using.clock().timestamp())
     ):
@@ -132,17 +116,13 @@ def finish(card: Card, using: Using, status: Any, **outcome: Any) -> Card:
     return finished or cards.find_card(using.database, card.id) or card
 
 
-# What takes an email's send, as the user knows it, by its provider's name.
 _MAILBOXES = {"Google": "Gmail", "Microsoft": "Outlook"}
 
 
 def taking_the_send(card: Card, provider: str) -> str:
-    """Who takes `card`'s send, as the user knows it: an email's mailbox ("Gmail", "Outlook"),
-    else the provider (`provider`, as `Reach.named` says it: "Slack")."""
+    """The send's taker as the user knows it: the mailbox ("Gmail", "Outlook") for an email, else
+    the provider."""
     return _MAILBOXES.get(provider, provider) if card.kind == "email.send" else provider
-
-
-# ---- through the card's connection -------------------------------------------------------------
 
 
 def _through_connection(
@@ -150,9 +130,6 @@ def _through_connection(
     *,
     first: Callable[[Card, Using], Awaitable[str | None]] | None = None,
 ) -> Route:
-    """Carried out through the card's connection, once nobody it writes to is left out and `first`
-    found no reason it mustn't go."""
-
     async def route(card: Card, using: Using, _devices: Devices) -> Card:
         if facts(card.kind).writes_to_people and (
             held := left_out_among(recipients(card.kind, card.payload, card.account))
@@ -173,8 +150,6 @@ def _by_its_module(
         [Card, Reach, sqlite3.Connection], Awaitable[Spent | Sent | Changed | Paid]
     ],
 ) -> Route:
-    """Carried out by its own module after Approve, ending with how it went and what it did."""
-
     async def carry(card: Card, reach: Reach, using: Using) -> Card:
         done = await carry_out(card, reach, using.database)
         logger.info("executed a %s card: %s", card.kind, done.status)
@@ -188,11 +163,9 @@ def _by_provider(
     *,
     first: Callable[[Card, Using], Awaitable[str | None]] | None = None,
 ) -> Route:
-    """Carried out by `call` to its provider: a checked send tried before is looked for first,
-    and a provider that failed on its own side after taking it leaves it unknown."""
-
     async def carry(card: Card, reach: Reach, using: Using) -> Card:
-        if (looked_first := await checked_sends.before_trying(card, using)) is not None:
+        looked_first = await checked_sends.before_trying(card, using)
+        if looked_first != checked_sends.SEND_IT:
             return looked_first
         unknown = carrying(card.kind).unknown
         try:
@@ -207,7 +180,6 @@ def _by_provider(
                 return finish(card, using, "unknown", problem=unknown)
             checked_sends.refused(card, using)
             if error.kind == "rate_limited":
-                # Atlas waited as long as it waits and the provider still refused: nothing went.
                 problem = f"{taking_the_send(card, reach.named)} {STILL_RATE_LIMITING}"
                 return finish(card, using, "failed", problem=problem)
             return finish(card, using, "failed", problem=str(error))
@@ -230,9 +202,6 @@ def _by_provider(
 
 
 async def _replied_since(card: Card, using: Using) -> str | None:
-    """Why a campaign follow-up mustn't go: its person replied since the last check, as a fresh
-    read of their earlier thread shows, or that thread can't be read now. None for any other
-    email, and for a follow-up that may go."""
     bound = campaign_cards.mailbox_recipient(using.database, card.id)
     if bound is None:
         return None
@@ -278,9 +247,7 @@ async def _change_crm(card: Card, reach: Reach) -> _Done:
 
 
 async def outgoing(card: Card, reach: Reach) -> Outgoing:
-    """The email an email card shows, its files fetched, as it goes or is saved to Drafts."""
     payload = card.payload
-    # As the card pinned each, one with no connection id through the card's own account.
     files = await file_sources.fetch_all(
         payload.get("attachments", []),
         reach.using,
@@ -310,7 +277,6 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
 
 
 async def _request(reach: Reach, payload: JsonObject) -> str:
-    """A provider API change exactly as the card shows it; the id of what it made or changed."""
     provider = reach.connection.provider
     method = provider_catalogues.methods(provider)[payload["method"]]
     if method.refused is not None:
@@ -330,14 +296,8 @@ async def _request(reach: Reach, payload: JsonObject) -> str:
     return next((str(answer[field]) for field in made if answer.get(field)), "")
 
 
-# ---- on the user's Mac -------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class _DeviceAsk:
-    """What the Mac is asked to do for a card carried out there: the method, its params from the
-    card's payload, what to say when nothing was done, and what was done from its answer."""
-
     method: str
     params: Callable[[JsonObject], JsonObject]
     nothing_done: str
@@ -345,10 +305,6 @@ class _DeviceAsk:
 
 
 def _on_device(ask: _DeviceAsk) -> Route:
-    """Carried out by the user's Mac's connector for its kind (`facts(kind).mac_app`). A text's
-    files are staged on its Mac first (`text_files`); a Mac that can't say each file went leaves
-    the card unknown, never retried."""
-
     async def route(card: Card, using: Using, devices: Devices) -> Card:
         mac_app = facts(card.kind).mac_app
         assert mac_app is not None
@@ -405,19 +361,13 @@ _SEND_TEXT = _DeviceAsk(
 )
 
 
-# ---- a website, and Atlas's own service --------------------------------------------------------
-
-
 async def _on_site(card: Card, using: Using, _devices: Devices) -> Card:
-    """Sent on the website whose page the cloud computer holds."""
-    # Its own module imports approvals' checks.
     from atlas.approvals.site_sends import send_on_site
 
     return await send_on_site(card, using)
 
 
 async def _let_the_page_go(card: Card, using: Using) -> None:
-    """A dismissed website card's parked page, let go on the cloud computer."""
     if using.cloud_computer is None:
         return
     from atlas.approvals.site_sends import browser_of
@@ -433,17 +383,12 @@ async def _its_run_replied(card: Card, using: Using) -> None:
 
 
 async def _pay_quote(card: Card, using: Using, _devices: Devices) -> Card:
-    """A Sales quote's Pay and start, through Atlas's own service: no connection of the user's to
-    reach; its Atlas mailboxes are then bought (`mailbox_orders`), or a renewal quote renews
-    them (`mailbox_renewals`)."""
     if card.payload.get("renewing"):
         return mailbox_renewals.pay(card, using)
     return await mailbox_orders.order(sales_quotes.pay(card, using), using)
 
 
 def _saved(save: Callable[[Card, Using], Card]) -> Route:
-    """Saved by Atlas itself: the user's Auto Review rules and skills are Atlas's own too."""
-
     async def route(card: Card, using: Using, _devices: Devices) -> Card:
         return save(card, using)
 
@@ -455,19 +400,12 @@ def _is_link(card: Card) -> bool:
 
 
 async def _cancel_at_link(card: Card, using: Using) -> None:
-    """A purchase card's spend request, cancelled at Link; a Ramp purchase holds nothing until
-    Approve."""
     if _is_link(card):
         await link_purchases.cancel(card, using)
 
 
-# ---- edits -------------------------------------------------------------------------------------
-
-
 def _email_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> JsonObject:
-    """Raises CardRefused for an email the edits break: no one to send to, an address that isn't
-    one, no subject on a new email, or a reply's subject changed (Gmail files a reply under
-    another subject as a new conversation)."""
+    """A reply's subject can't change: Gmail files a reply under another subject as a new thread."""
     before = card.payload
     if not payload.get("to"):
         raise CardRefused("An email needs at least one recipient.")
@@ -485,9 +423,6 @@ def _email_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> J
 
 
 def _calendar_edits(_card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> JsonObject:
-    """Raises CardRefused for a calendar change the edits break: a cancel or an answer changed
-    at all, notes Atlas only has a preview of, a time that isn't one (with its offset), or an end
-    not after its start. The fields changed are kept on the payload (`changed`)."""
     if not edits:
         return payload
     if payload.get("action") in ("cancel", "respond"):
@@ -536,8 +471,6 @@ def _crm_edits(card: Card, _payload: JsonObject, edits: Mapping[str, Any]) -> Js
 
 
 def _field_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> JsonObject:
-    """A website card's fields with the user's words (label -> words) in them; a field that holds
-    one line takes no line break."""
     if "fields" not in edits:
         return payload
     fields: list[JsonObject] = card.payload["fields"]
@@ -555,12 +488,7 @@ def _field_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> J
     return payload
 
 
-# ---- each kind's entry -------------------------------------------------------------------------
-
-
 def _gone(what: str) -> Callable[[Card], str]:
-    """A connection removed before Approve, named from the card's payload's `what`."""
-
     def said(card: Card) -> str:
         return f"{card.payload[what]} was disconnected, so nothing was sent."
 
@@ -575,10 +503,6 @@ async def _carried_by_its_run(card: Card, _using: Using, _devices: Devices) -> C
     raise CarriedByItsRun(f"A {card.kind} card is carried out by the run that made it, not here.")
 
 
-# A tool's write, an Auto Review card's action and a card asking to use an app on the user's Mac
-# are carried out by the run's tools (`api/approval_cards._carry_out`, `tools/receipt_execution`)
-# or carried on in their run. Reaching here with one is refused by its kind at once, where it once
-# took an email's path, whose payload it can't fill.
 _BY_ITS_RUN = Carrying(route=_carried_by_its_run)
 _EMAIL = Carrying(
     route=_by_provider(_send_email, first=_replied_since),
@@ -632,8 +556,7 @@ _MONEY_APP = Carrying(
     unknown=finance_cards.UNKNOWN_FINANCE,
     disconnected=lambda card: f"{card.payload['app']} was disconnected, so nothing was changed.",
 )
-# Only a Ramp purchase is ever approved: a Link one's Approve is refused, and Link cancels it when
-# it is dismissed.
+# Only a Ramp purchase is approved here: Link's own Allow is a Link purchase's yes.
 _PURCHASE = Carrying(
     route=_by_its_module(ramp_purchases.execute),
     unknown=purchases.UNKNOWN_PURCHASE,
@@ -649,7 +572,6 @@ _QUOTE = Carrying(route=_pay_quote, waits_for=_its_run_replied, unknown=sales_qu
 
 
 def _record(kind: CardKind) -> Carrying:
-    """Each kind's entry; a kind with no case fails type checking at `assert_never`."""
     match kind:
         case "email.send":
             return _EMAIL

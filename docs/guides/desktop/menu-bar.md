@@ -6,8 +6,8 @@ The tray's menu and its connection state, the Mac's menu bar and Dock menu, and 
 user clicks the Mac icon (Windows: right click; left click opens Atlas). Linux's tray reports no
 click and opens the menu set on the icon, so there the menu is set on the icon and set again each
 time the meeting, an update, Needs you, the connection or the keys change. It shows status, Open
-Atlas, Dictate, Compose, manual meeting recording, Connectors…, Settings…, a ready update's
-Restart to update, and Quit Atlas. Needs you adds the waiting list and a count of Now items,
+Atlas, Start dictation, Compose, Record a meeting, Connectors, Settings, off a Mac Save a debug
+report…, a ready update's Restart to update, and Quit Atlas. Needs you adds the waiting list and a count of Now items,
 inside the menu: the icon in the menu bar stands alone, with no number beside it (the user,
 2026-11-07). Voice starts wait until
 the native menu closes, then use the existing latched gestures; the next hotkey tap or menu Stop
@@ -27,7 +27,7 @@ which permission caused it.
 On a Mac, `main/app-menu.ts` installs the menu bar (App with Settings… ⌘,; Edit with the app's
 own Undo and Redo, named through `window.atlas.menu.setUndo`, else typing's; View with the rail's
 five pages ⌘1 to ⌘5, Back ⌘[, Forward ⌘], Toggle Sidebar ⌃⌘S and full screen, Reload and the
-developer tools only in developer mode; Atlas with the tray's `voiceItems` and Connectors…;
+developer tools only in developer mode; Voice with the tray's `voiceItems` and Connectors…;
 Window; Help with Save a debug report…, `main/debug-report.ts`, which the tray's menu offers
 off a Mac) and the Dock's menu (the same voice and meeting items). On Linux it takes away the
 File, Edit, View and Window menus Electron gives every window, so a Linux window has no menu bar;
@@ -42,4 +42,4 @@ spelling and the edit items (`context-menu.ts`). The main window opens where the
 `window.atlas.mainWindow.takeNavigation` and `onNavigate`; only that window can consume it.
 `MainWindow.tsx` routes through its existing navigator, keeping Back and the onboarding, lost
 permission and Signed out takeovers. Updates use the same guarded install as Settings, and Quit
-the ordinary draft/recording shutdown. See `.scratch/menu-bar/spec.md`.
+the ordinary draft/recording shutdown.

@@ -1,16 +1,9 @@
-// The side pane beside a session's chat: which item it shows (a published file's preview, the
-// Screen, a connected app's view, or a coding job's work), the items the user opened in each session (its switcher),
-// whether the user closed it there (nothing opens it by itself again in that session until they
-// open something), and
-// whether it fills the page there. A file it shows gives way to a newer version of it Atlas sends
-// (`follow`). Kept in memory for the window's life, per session; the width
-// the rep drags it to is one for every session, kept on this computer.
+// The side pane beside a session's chat: what it shows, each session's switcher, and its width.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 
 const WIDTH_KEY = "atlas.sidePane.width";
 
-/** The width the rep dragged the pane to, kept on this computer; null until they do. */
 function storedWidth(): number | null {
   try {
     const width = Number(localStorage.getItem(WIDTH_KEY));
@@ -21,7 +14,6 @@ function storedWidth(): number | null {
 }
 import { createContext, use } from "react";
 
-/** One thing the pane can show. */
 export interface PaneFile {
   kind: "file";
   id: string;
@@ -32,7 +24,6 @@ export interface PaneScreen {
   id: "screen";
   name: "Cloud computer";
 }
-/** A coding job's own work as it goes (`app/cards/CodingJobView.tsx`), the card's Open. */
 export interface PaneCodingJob {
   kind: "coding_job";
   id: string;
@@ -40,30 +31,24 @@ export interface PaneCodingJob {
   jobId: string;
 }
 export type PaneItem = PaneFile | PaneScreen | PaneView | PaneCodingJob;
-/** A connected app's view, moved beside the chat with its live frame (FIX-SPEC-R6 S29). */
 export interface PaneView {
   kind: "view";
-  /** The card's id. */
   id: string;
-  /** The connection's name. */
   name: string;
 }
 
-/** A view's card, as the pane shows it. */
 export const viewItem = (card: { id: string; server: string }): PaneView => ({
   kind: "view",
   id: card.id,
   name: card.server,
 });
 
-/** A published file, as the pane shows it. */
 export const fileItem = (file: { id: string; name: string }): PaneFile => ({
   kind: "file",
   id: file.id,
   name: file.name,
 });
 
-/** A coding job's work, as the pane shows it, named by its title. */
 export const codingJobItem = (job: { id: string; title: string }): PaneCodingJob => ({
   kind: "coding_job",
   id: `coding-job:${job.id}`,
@@ -71,14 +56,13 @@ export const codingJobItem = (job: { id: string; title: string }): PaneCodingJob
   jobId: job.id,
 });
 
-/** The Screen, as the pane shows it. */
 export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen", name: "Cloud computer" };
 
 export interface SessionPane {
   showing: PaneItem | null;
-  /** What the rep opened in this session, in the order first opened. */
+  /** What the user opened in this session, in the order first opened. */
   opened: PaneItem[];
-  /** The rep put the pane away in this session. */
+  /** The user put the pane away in this session. */
   closed: boolean;
   /** The pane fills the page, the chat hidden. */
   expanded: boolean;
@@ -90,7 +74,6 @@ export interface SidePaneState {
 
 const NONE: SessionPane = { showing: null, opened: [], closed: false, expanded: false };
 
-/** A session not started yet has no id; its pane is kept under "". */
 const keyOf = (sessionId: string | null) => sessionId ?? "";
 
 export const sameItem = (a: PaneItem | null, b: PaneItem) => a !== null && a.id === b.id;
@@ -100,19 +83,17 @@ export interface SidePane {
   of(state: SidePaneState, sessionId: string | null): SessionPane;
   /** Shows `item`, adding it to the session's switcher. */
   open(sessionId: string | null, item: PaneItem): void;
-  /** Shows `item` only if the pane is empty and the rep hasn't closed it in this session. */
+  /** Shows `item` only if the pane is empty and the user hasn't closed it in this session. */
   offer(sessionId: string | null, item: PaneItem): void;
   /** Shows `item` in place of the file the pane shows when that is another version of it (the
    * same name, as Atlas writes a file again under its name): Atlas sent a newer version of what
    * the user is reading. The switcher's line for it turns to `item`. */
   follow(sessionId: string | null, item: PaneFile): void;
-  /** The rep put the pane away. */
   close(sessionId: string | null): void;
-  /** A newer view of the same kind takes the older one's place, beside if it was beside, and its
-   * line in the switcher (S29). */
+  /** A newer view of the same kind takes the older one's place and its line in the switcher. */
   replace(sessionId: string | null, older: string, newer: PaneItem): void;
   toggleExpanded(sessionId: string | null): void;
-  /** The pane's width in pixels, as the rep dragged it; null for half the page. */
+  /** The pane's width in pixels, as the user dragged it; null for half the page. */
   $width: ReturnType<typeof atom<number | null>>;
   setWidth(width: number): void;
 }
@@ -192,7 +173,6 @@ export function useSidePane(): SidePane {
   return pane;
 }
 
-/** Whether the pane shows something beside session `sessionId`'s chat now. */
 export function usePaneShowing(sessionId: string | null): boolean {
   const pane = useSidePane();
   const state = useStore(pane.$pane);

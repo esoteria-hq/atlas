@@ -15,7 +15,6 @@ from atlas.store import action_reviews, email_draft_saves
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES
 
-# The mailbox a provider's account keeps its Drafts in, as the user knows it.
 _MAILBOXES = {"google": "Gmail", "microsoft": "Outlook"}
 
 
@@ -91,10 +90,9 @@ async def save(
         raise
     provider = reach.connection.provider
     mailbox = _MAILBOXES.get(provider) or PROVIDER_NAMES.get(provider, provider)
-    return email_draft_saves.finish(
+    return email_draft_saves.saved(
         using.database,
         card.id,
-        "dismissed",
         problem=approvals.saved_to_drafts(mailbox),
         draft_id=draft.draft_id,
         mailbox=mailbox,

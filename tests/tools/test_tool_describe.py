@@ -1,6 +1,5 @@
 """GetDynamicTools hands over how to work a page or a screen with the browser and computer tools,
-so those rules reach the model once it is about to use them, not in every prompt: a computerUse
-Subagent's, as only it drives them."""
+to the computerUse Subagent that drives them."""
 
 import json
 from collections.abc import Iterator

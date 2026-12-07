@@ -1,12 +1,4 @@
-"""What a chat shows of a coding job's files on the user's Mac: a file SendToUser attaches there is
-looked for on that Mac as it is sent, each attachment read at send (a job's through
-the job, whatever Files is switched to; any other by listing its folder, never reading it), so a
-path that isn't there is refused and the model sends it again, and a file:// URL or a path under
-the Mac's real home folder goes as the Mac spells it (`~/…`), which the chat's tile opens; and
-Read on that Mac reads the job's transcript, which `dump` hands over (live run
-2026-11-12-23-39-36-5395: 8 of 9 images "This file isn't available", and "Atlas can't read the
-words of transcript.jsonl").
-Launching a job on the Mac, its end and reading its work are in `test_ws_coding_job_on_the_mac`."""
+"""What a chat shows of a coding job's files on the user's Mac."""
 
 import json
 from typing import Any
@@ -43,15 +35,11 @@ def _pictures(parts: list[Json]) -> list[list[str]]:
 
 
 def _shown(rpc: Rpc, session: str) -> list[Json]:
-    """The messages a reopened chat shows."""
     history = rpc.call("session.history", {"session_id": session})["messages"]
     return [part for message in history for part in message["parts"] if part["kind"] == "message"]
 
 
 class _JobsMac(MacFolders):
-    """The pretend Mac's folders, and each coding job's status as its own channel answers it
-    (`coding.status`), whatever Files is switched to."""
-
     def __init__(self) -> None:
         super().__init__(home="/Users/maya")
         self.jobs: dict[str, Json] = {}
@@ -67,13 +55,10 @@ def test_a_jobs_screenshot_is_looked_for_through_the_job_with_files_off(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     mac_seen = _JobsMac()
-    # Commands on, Files off: the job's channel says what it saved, and Files is never asked.
     with mac_on_the_line(client, "mac_commands") as mac:
         session, job_id, _ = launched_always(client, rpc, fake_openai, mac)
         shot = f"~/Atlas/coding-jobs/{job_id}/repo/atlas-artifacts/desktop.png"
         made_up = f"~/Atlas/coding-jobs/{job_id}/repo/atlas-artifacts/mobile.png"
-        # The live run's model wrote `~` out as the real home folder in a file:// URL (rows 483,
-        # 488, 521).
         real = "file:///Users/maya" + shot.removeprefix("~")
         words = "The pricing page is built; here is how it looks."
 
@@ -102,8 +87,6 @@ def test_a_mac_file_sent_where_it_isnt_is_refused_and_goes_as_the_mac_spells_it(
 ) -> None:
     folders = MacFolders(home="/Users/maya")
     folders.add("~/Desktop/pricing.png", b"\x89PNG pricing", changed=CHANGED)
-    # The live run's model wrote `~` out as a user who isn't this Mac's (rows 90, 224), and as
-    # the real home folder in a file:// URL.
     guessed = "/Users/rowan/Desktop/pricing.png"
     real = "file:///Users/maya/Desktop/pricing.png"
     for url, call_id in ((guessed, "guessed"), (real, "real")):
@@ -116,7 +99,6 @@ def test_a_mac_file_sent_where_it_isnt_is_refused_and_goes_as_the_mac_spells_it(
 
     refused = _result(fake_openai, "guessed").get("error", "")
     assert guessed in refused and "Nothing was sent" in refused, refused
-    # Looked for in its folder, never read: a file only in iCloud isn't downloaded to be sent.
     assert folders.asked == [
         ("files.list", {"path": "/Users/rowan/Desktop", "hidden": True, "limit": 200}),
         ("files.list", {"path": "/Users/maya/Desktop", "hidden": True, "limit": 200}),

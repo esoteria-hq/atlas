@@ -1,4 +1,4 @@
-"""The service's API: the browser actions, parked pages, Screen, terminal and files the rep's
+"""The service's API: the browser actions, parked pages, Screen, terminal and files the user's
 profile asks for, a Mac's tunnel, and what the machine broker asks, all refused without the cloud
 computer's key."""
 
@@ -38,6 +38,7 @@ from cloud_computer.contracts import (
     FileRequest,
     ManagedCommand,
     ManagedRunRequest,
+    NameTakenRefusal,
     Parked,
     ParkedRequest,
     ParkRequest,
@@ -54,13 +55,14 @@ from cloud_computer.dock import DockApp, front_chrome
 from cloud_computer.feed_network import FeedNetwork
 from cloud_computer.feed_routes import add_feed_routes
 from cloud_computer.file_holds import FileHolds
-from cloud_computer.files import FileRefusal
+from cloud_computer.files import FileRefusal, NameTaken
 from cloud_computer.guard import BUSY, REP_HAS_CONTROL, add_guard, refusal_of
 from cloud_computer.idle_closing import ON_THIS_COMPUTER, IdleClosing
 from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
 from cloud_computer.linkedin import LinkedInPace
 from cloud_computer.machine_recovery import Recovery
 from cloud_computer.password_manager_routes import add_password_manager_routes
+from cloud_computer.release_version import NamesItsVersion
 from cloud_computer.rep_clock import RepClock
 from cloud_computer.rep_launch import open_for_rep
 from cloud_computer.repository_routes import add_repository_routes
@@ -113,16 +115,8 @@ def create_app(
 ) -> FastAPI:
     """Serve lazily allocated task-owned browsers, displays, files and commands.
 
-    Every route requires the profile key. Execution leases reject stale automation; protected
-    human holds survive disconnect/restart until explicit safe Hand back. Screen tickets are
-    single-use and short-lived. Quiesce drains commands and saves browsers before broker sleep.
-    Every Chrome browses through `browser_proxy` (the Cloud route's, unless given one), which
-    the app starts and closes; a Mac's tunnel attached at `/tunnel` switches it to the Mac route
-    while it stays. Idle task browsers close by `idle_closing`, their idleness measured by
-    `clock` (the event loop's, unless given one). Each Chrome's page loads and API calls are
-    signed by `signer` (Web Bot Auth) when there is one; `cloud_exit` finds where the Cloud
-    route comes out, whose clock each Chrome on it keeps. Coding jobs run as `coding` says.
-    With `this_computer`, browser only, on the user's own computer, idle by ON_THIS_COMPUTER.
+    Every route requires the profile key. Unset, `browser_proxy` is the Cloud route's and `clock`
+    the event loop's. With `this_computer`, browser only, idle by ON_THIS_COMPUTER.
     """
     rep_clock = RepClock()
     proxy = browser_proxy or (this_computer.proxy() if this_computer else BrowserProxy())
@@ -174,6 +168,7 @@ def create_app(
 
     app = FastAPI(title="Atlas cloud computer", lifespan=_lifespans(service, data_dir, jobs))
     add_guard(app, service, key_hash, recovery)
+    app.add_middleware(NamesItsVersion)
     hide_held_fills(app, service.browsers.held_fill_values)
 
     _error_handlers(app)
@@ -186,22 +181,17 @@ def create_app(
 def _terminal(
     data_dir: Path, terminal_socket: Path | None, rep_clock: RepClock
 ) -> RunnerTerminal | LocalTerminal:
-    """The terminal runner's, on its socket, or one in this process."""
     if terminal_socket:
         return RunnerTerminal(terminal_socket, rep_clock=rep_clock)
     return LocalTerminal(data_dir / "work", rep_clock=rep_clock)
 
 
 def _tell_browsers(service: _Service) -> None:
-    """What the browsers ask of the rest of the service: the dock's launches, and whether a
-    browser may freeze or close."""
     browsers, captures = service.browsers, service.captures
     browsers.launcher = lambda task_id, chosen: _launch_from_dock(service, task_id, chosen)
     browsers.may_freeze = lambda: not (captures.active or service.teaching.active)
 
     async def in_use(task_id: str) -> bool:
-        # A recording or teaching anywhere keeps every browser, as it keeps every page unfrozen;
-        # a download under way keeps its own, which closing would cut off.
         recording = captures.active or service.teaching.active
         return (
             recording
@@ -241,7 +231,6 @@ def _workspaces(
     clock: Callable[[], float] | None,
     idle_closing: IdleClosing | None,
 ) -> Workspaces:
-    """The home folder and the tasks' folders, one writer per file while its task is live."""
     holds = FileHolds(
         browsers.leases.active, clock or time.monotonic, (idle_closing or IdleClosing()).after
     )
@@ -261,8 +250,6 @@ async def _lifespan(
     await asyncio.to_thread(drop_all_caches, data_dir)
     await asyncio.to_thread(recover_downloads, data_dir)
     await asyncio.to_thread(service.workspaces.empty_trash)
-    # Beside the service, not before it: carrying a big folder across disks mustn't hold up a
-    # wake. Never awaited; a stop leaves its thread to finish, and the next start goes on.
     retrying = asyncio.create_task(asyncio.to_thread(service.workspaces.move_left))
     proxy = service.browsers.proxy
     if proxy:
@@ -296,8 +283,6 @@ async def _lifespan(
 
 
 async def _keep_emptying_trash(workspaces: Workspaces) -> None:
-    """Empty the trash of entries past their 30 days every hour, as well as at startup, so a
-    machine that never restarts still lets them go."""
     while True:
         await asyncio.sleep(60 * 60)
         await asyncio.to_thread(workspaces.empty_trash)
@@ -351,7 +336,8 @@ def _error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(FileRefusal)
     async def file_refused(_: Request, error: FileRefusal) -> Response:
-        return JSONResponse(Refusal(error=str(error)).model_dump(), status_code=error.status)
+        refusal = NameTakenRefusal if isinstance(error, NameTaken) else Refusal
+        return JSONResponse(refusal(error=str(error)).model_dump(), status_code=error.status)
 
 
 def _parked_routes(app: FastAPI, service: _Service) -> None:
@@ -365,9 +351,8 @@ def _parked_routes(app: FastAPI, service: _Service) -> None:
 
     @app.post("/parked/send")
     async def send_parked(request: SendParkedRequest) -> Response:
-        """The rep approved: send the parked page, taking a turn on the browser as a chat run
-        would (an approval isn't a run, but it may not click while a run holds the browser),
-        and waiting, as for a turn, while the rep has control."""
+        """The user approved: send the parked page, taking a turn on the browser as a chat run
+        would, and waiting while the user has control."""
         if service.control.holder == "rep":
             return JSONResponse(Busy(error=REP_HAS_CONTROL).model_dump(), status_code=423)
         asker = f"approval:{request.parked_id}"
@@ -389,7 +374,7 @@ def _parked_routes(app: FastAPI, service: _Service) -> None:
 
     @app.post("/parked/show")
     async def show_parked(request: ParkedRequest) -> Response:
-        """The rep will send it themselves: the parked page comes to the front of its browser."""
+        """The user will send it themselves: the parked page comes to the front of its browser."""
         if not await service.browser.show_parked(request.parked_id):
             return JSONResponse(
                 Refusal(error="That page is gone: it waited too long or was closed.").model_dump(),
@@ -399,7 +384,6 @@ def _parked_routes(app: FastAPI, service: _Service) -> None:
 
 
 def _machine_routes(app: FastAPI, service: _Service, release: str) -> None:
-    """The terminal, files, and what the machine broker and admins ask."""
     terminal = service.terminal
 
     @app.post("/machine/quiesce")

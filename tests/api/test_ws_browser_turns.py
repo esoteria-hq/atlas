@@ -1,6 +1,5 @@
 """Runs take turns on the cloud computer's browser: a browser tool waits while another session
-holds it, the orb hears so, and a run lets go of the browser when it ends, however it ends. The
-run that browses is the chat's computerUse Subagent."""
+holds it, the orb hears so, and a run lets go of the browser when it ends, however it ends."""
 
 import time
 
@@ -13,7 +12,7 @@ from tests.api.tool_runs import Json, browse_heard, in_computer_use, run_tool, s
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, Part, ToolCall
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 @pytest.fixture(autouse=True)
@@ -23,7 +22,6 @@ def named(fake_cloud_computer: FakeCloudComputer) -> None:
 
 
 def stop(rpc: Rpc, session_id: str) -> list[Json]:
-    """Press Stop mid-run: every event of the run from here, through its message.complete."""
     request_id = rpc.send("session.interrupt", {"session_id": session_id})
     events: list[Json] = []
     while (frame := rpc.frame()).get("id") != request_id:
@@ -36,7 +34,6 @@ def updates(events: list[Json]) -> list[Json]:
 
 
 def chat_ended(events: list[Json], session_id: str) -> list[str]:
-    """How the chat's run ended, as its message.complete among `events` says."""
     return [
         event["payload"]["status"]
         for event in events
@@ -49,8 +46,6 @@ def chat(body: Json) -> bool:
 
 
 def opening_pricing(fake_openai: FakeOpenAI, rpc: Rpc, *then: Part) -> str:
-    """The rep asks for Acme's pricing; the chat hands it to a computerUse Subagent it waits for,
-    which opens the page and then says `then`. The chat's session, its run still going."""
     asked = "Open Acme's pricing"
     start = {
         "subagent_type": "computerUse",
@@ -69,7 +64,6 @@ def opening_pricing(fake_openai: FakeOpenAI, rpc: Rpc, *then: Part) -> str:
 
 
 def subagent(rpc: Rpc) -> Json:
-    """The chat's Subagent, once it has started."""
     deadline = time.monotonic() + HANG_GUARD
     while not (children := [t for t in rpc.call("task.list")["tasks"] if t["parent_id"]]):
         assert time.monotonic() < deadline
@@ -89,7 +83,6 @@ def test_a_browser_tool_waits_its_turn_and_the_orb_hears_so(
         ToolCall("OpenUrl", {"url": PRICING}, call_id="call-1"),
     )
 
-    # The rep's window hears the cloud computer's updates while the chat's Subagent browses.
     heard = updates(events)
     assert heard, "the rep's window heard nothing of the cloud computer"
     ready = heard[-1]
@@ -131,7 +124,6 @@ def test_the_run_lets_go_of_the_browser_when_it_ends(
 
     release = fake_cloud_computer.requests[-1]
     assert release.path == "/browser/release"
-    # The Subagent browsed in the chat's browser, which its run lets go of.
     [chat] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"] is None]
     assert called.session_id != chat["session_id"]
     assert release.body["session_id"] == chat["session_id"]
@@ -158,15 +150,9 @@ def test_a_stopped_run_lets_go_of_the_browser_too(
 
     stop(rpc, session_id)
 
-    # The cloud computer's upkeep may also clean up after the stopped task once it ends.
-    deadline = time.monotonic() + HANG_GUARD
-    while "/browser/release" not in [r.path for r in fake_cloud_computer.requests[before:]]:
-        assert time.monotonic() < deadline, "the stopped Subagent never let go of the browser"
-        time.sleep(0.05)
-    [release] = [r for r in fake_cloud_computer.requests[before:] if r.path == "/browser/release"][
-        :1
-    ]
-    # The chat's browser, which its Subagent drove.
+    [release, *_] = until(
+        lambda: [r for r in fake_cloud_computer.requests[before:] if r.path == "/browser/release"]
+    )
     assert release.body["session_id"] == session_id
 
 
@@ -183,8 +169,4 @@ def test_stop_ends_a_wait_for_the_browser(
     while not (said := chat_ended(events, session_id)):
         events += rpc.events_until_complete(session_id=session_id)
     assert said == ["interrupted"]
-    # The Subagent stops with the chat; a stopped run records no result for its last step.
-    deadline = time.monotonic() + HANG_GUARD
-    while subagent(rpc)["status"] != "stopped":
-        assert time.monotonic() < deadline, subagent(rpc)
-        time.sleep(0.05)
+    until(lambda: subagent(rpc)["status"] == "stopped")

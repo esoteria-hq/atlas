@@ -1,6 +1,5 @@
 """Sessions and messages: their history, tool calls and results included, read back for the model
-and for the rep; compression's rewrite of the history. A session's frozen prompt and pinned
-tools are `frozen_prompts`'."""
+and for the user; compression's rewrite of the history."""
 
 import json
 import sqlite3
@@ -24,33 +23,29 @@ from atlas.store.lifecycles import TASKS
 
 type Source = Literal["chat", "compose", "job", "event", "round"]
 type Role = Literal["user", "assistant", "tool"]
-# Who named a session, lowest rank first: a placeholder Atlas wrote itself (a chat Atlas started;
-# once a chat's first line, before chats waited for the model's name), the model, or the rep.
 type TitleSource = Literal["derived", "llm", "rep"]
 type JsonObject = dict[str, Any]
 
-# How much of a session's first message its list entry previews (Hermes shows 60 characters).
 PREVIEW_CHARS = 60
-# How many words a search snippet shows around the matches.
 SNIPPET_TOKENS = 12
-# The messages the rep sees: active ones, and those compression summarized (still shown), but
-# never compression's summary itself.
-SHOWN = "((active = 1 OR compacted = 1) AND summary = 0)"
-# Not Atlas's words for the model alone (a hidden wake), which the user never sees.
+
+
+def shown(alias: str = "") -> str:
+    """The SQL test for a message the user sees in the chat, on `messages` or its `alias`."""
+    on = f"{alias}." if alias else ""
+    return f"(({on}active = 1 OR {on}compacted = 1) AND {on}summary = 0)"
+
+
+SHOWN = shown()
 NOT_HIDDEN = "coalesce(json_extract(display_metadata, '$.hidden'), 0) = 0"
-# A page's ask-box conversation (a meeting's, a person's, a document's) is that page's, never
-# an ordinary chat.
 _NOT_A_PAGE_ASK = (
     "NOT EXISTS (SELECT 1 FROM meetings WHERE chat_session_id=sessions.id)"
     " AND NOT EXISTS (SELECT 1 FROM page_asks WHERE session_id=sessions.id)"
 )
-# A brief the rep asked for runs in a chat session of its own: Atlas's work, never one of the
-# rep's chats (the export and Forget everything leave it, and the brief, alone).
 _NOT_A_BRIEF = (
     "NOT EXISTS (SELECT 1 FROM briefs JOIN tasks ON tasks.id = briefs.task_id"
     " WHERE tasks.session_id = sessions.id)"
 )
-# Whether a session (`sessions`) is one of the rep's chats, as their chat list shows them.
 REPS_CHAT = f"sessions.source = 'chat' AND {_NOT_A_PAGE_ASK} AND {_NOT_A_BRIEF}"
 _TITLE_RANK: dict[TitleSource, int] = {"derived": 1, "llm": 2, "rep": 3}
 
@@ -63,15 +58,10 @@ class Session:
     started_at: float
     last_activity_at: float
     message_count: int
-    # None until the session has a title.
     title: str | None = None
     title_source: TitleSource | None = None
-    # The trigger's own instructions, in the context tier of every build of its prompt.
     instructions: str | None = None
-    # The version of the main instructions its frozen prompt was built from; None before one.
     prompt_version: str | None = None
-    # The surface section its prompt is built with when not its trigger's own (a card's
-    # discussion, a job, reads Chat's); None for the trigger's.
     surface: str | None = None
 
 
@@ -86,10 +76,8 @@ class ToolCall:
 
 @dataclass(frozen=True)
 class StoredNote:
-    """What Atlas wrote into the conversation after a message, sent after it as written on every
-    later call (docs/adr/2026-10-22-the-conversation-is-written-once.md): a Task note (labelled
-    `evidence` on the user channel, then the `trusted` developer part), or `news` the newest
-    tool result carries, engine-owned, for what happened while the run worked."""
+    """What Atlas wrote into the conversation after a message, sent as written on every later call
+    (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
 
     evidence: str = ""
     trusted: str = ""
@@ -105,55 +93,36 @@ class StoredNote:
 
 @dataclass(frozen=True)
 class Message:
-    """One message in a session's history, in the one format the harness stores and sends.
-
-    A tool message is one call's result: `content` is the tool's output, `tool_call_id` the call
-    it answers.
-    """
+    """One message in a session's history, in the one format the harness stores and sends."""
 
     role: Role
     content: str
-    # The exact text sent to the model in place of `content`, stored only when the two differ:
-    # None (NULL) means the model is sent `content`, so rewriting `content` rewrites what it reads.
     api_content: str | None = None
-    # Assistant: the model's reasoning items (encrypted, or Kimi's and DeepSeek's as text), resent
-    # verbatim before its text.
+    # Assistant: reasoning items (encrypted, or Kimi's and DeepSeek's as text), resent verbatim.
     reasoning_items: Sequence[JsonObject] = ()
-    # Assistant: the function calls it made, in order, after its text.
     tool_calls: Sequence[ToolCall] = ()
-    # Tool: the call this result answers, and that call's tool.
     tool_call_id: str | None = None
     tool_name: str | None = None
     display_metadata: DisplayMetadata = DisplayMetadata()
-    # Compression's summary of the messages before it: a `user` message sent ahead of every
-    # other active one, its framed text in `api_content`; never shown to the rep.
+    # Compression's summary of the messages before it: a `user` message sent ahead of every other
+    # active one, never shown to the user.
     summary: bool = False
     # Assistant: the model that wrote `reasoning_items`, the only one they are sent back to.
     reasoning_model: str | None = None
-    # User: images sent after its text on this run's calls only; never stored, so a later run
-    # sends its words alone.
     pictures: Sequence[Picture] = ()
-    # Engine-recorded evidence identity; provider content cannot supply these references.
     source_refs: tuple[SourceRef, ...] = ()
-    # What Atlas wrote into the conversation after this message, oldest first (`add_note`): sent
-    # with it on every later call, the same bytes each time.
     notes: Sequence[StoredNote] = ()
 
 
 @dataclass(frozen=True)
 class StoredMessage:
-    """An active message and the id it is stored under."""
-
     id: int
     message: Message
 
 
 @dataclass(frozen=True)
 class DisplayMessage:
-    """A stored message as the rep sees it: what they wrote, never the copy sent to the model.
-
-    An assistant message lists the calls it made; a tool message names the call it answers.
-    """
+    """A stored message as the user sees it: what they wrote, never the copy sent to the model."""
 
     id: int
     role: Role
@@ -162,7 +131,6 @@ class DisplayMessage:
     tool_calls: Sequence[ToolCall] = ()
     tool_call_id: str | None = None
     display_metadata: DisplayMetadata = DisplayMetadata()
-    # Archived by compression; task-scoped coverage decides whether a resumed task still needs it.
     compacted: bool = False
 
 
@@ -176,15 +144,12 @@ def find_session(connection: sqlite3.Connection, session_id: str) -> Session | N
     return Session(*row) if row else None
 
 
-# The sources of the user's own sessions, chats and Compose (a page ask or brief among them is
-# still listed apart, `the_reps_sessions`).
 LISTED_SOURCES = frozenset({"chat", "compose"})
 
 
 def the_reps_sessions(connection: sqlite3.Connection) -> list[Session]:
-    """Every session the rep had with Atlas, most recently active first: their chats (a meeting's
-    page asks are the meeting's) and Compose. Jobs', events' and briefs' sessions are Atlas's own
-    work."""
+    """Every session the user had with Atlas, most recently active first: their chats and Compose,
+    never Atlas's own work."""
     rows = connection.execute(
         "SELECT id, source, model, started_at, last_activity_at, message_count, title,"
         " title_source, instructions, prompt_version FROM sessions"
@@ -258,7 +223,6 @@ def create_session(
             " VALUES (?, ?, ?, ?, ?, ?)",
             (session_id, source, model, now, now, instructions),
         )
-        # Only a session read on another surface than its trigger's says which.
         if surface is not None:
             connection.execute(
                 "UPDATE sessions SET surface = ? WHERE id = ?", (surface, session_id)
@@ -328,18 +292,15 @@ def add_message(
     return cursor.lastrowid
 
 
-class NotARepMessage(LookupError):
-    """The message named is not one of the rep's messages still in the session's conversation."""
+class NotARepMessage(LookupError): ...
 
 
-class CompactedMessage(NotARepMessage):
-    """The rep's message named was compacted: compression summarized it, so it can't be edited."""
+class CompactedMessage(NotARepMessage): ...
 
 
 def check_editable_message(
     connection: sqlite3.Connection, session_id: str, message_id: int
 ) -> None:
-    """Validate an edit target without changing history or the work waiting on that history."""
     found = connection.execute(
         "SELECT active, compacted FROM messages"
         " WHERE id = ? AND session_id = ? AND role = 'user' AND summary = 0",
@@ -355,14 +316,10 @@ def check_editable_message(
 
 
 def deactivate_from(connection: sqlite3.Connection, session_id: str, message_id: int) -> None:
-    """Take one of the rep's messages, and every message after it, out of the conversation.
-
-    Edit and regenerate do this before resubmitting. The messages stay stored but are never sent
-    to the model or shown to the rep again. "After" is by id, whatever the role, so replies, tool
-    calls and tool results all go; compression's summary, which stands for messages before
-    them, stays. Raises NotARepMessage, changing nothing, when `message_id` isn't an active rep
-    message of this session: CompactedMessage when compression summarized it.
-    """
+    """Take one of the user's messages, and every message after it by id, out of the
+    conversation; they stay stored, and compression's summary stays. Raises `NotARepMessage`,
+    changing nothing, when `message_id` isn't an active user message of this session;
+    `CompactedMessage` when compression summarized it."""
     with transaction(connection):
         check_editable_message(connection, session_id, message_id)
         connection.execute(
@@ -373,7 +330,6 @@ def deactivate_from(connection: sqlite3.Connection, session_id: str, message_id:
 
 
 def _model_text(content: str, api_content: str | None) -> str | None:
-    """`api_content` as stored: None when the model is sent the content itself."""
     if api_content is None:
         return None
     text = redact_values(api_content)
@@ -393,8 +349,7 @@ def set_model_texts(
     connection: sqlite3.Connection, session_id: str, texts: Sequence[tuple[int, str]]
 ) -> None:
     """In one transaction, each active message named gets the text the model reads in place of
-    its content (`api_content`), stored as NULL when it equals the content; what it shows and
-    searches is kept. Compression's tidy pass and a routine run's start write it."""
+    its content (`api_content`), stored as NULL when it equals the content."""
     with transaction(connection):
         connection.executemany(
             "UPDATE messages SET api_content = NULLIF(?, content)"
@@ -412,8 +367,7 @@ def compact(
     now: float,
 ) -> int:
     """Compression's rewrite, in one transaction: the active messages `message_ids` become
-    compacted (kept, searchable and shown). The new summary covers those originals for its task;
-    older tasks can still read originals outside their own summary coverage. Returns its id."""
+    compacted (kept, searchable and shown) under a new summary for its task. Returns its id."""
     marks = ", ".join("?" for _ in message_ids)
     with transaction(connection):
         connection.execute(
@@ -437,13 +391,9 @@ def compact(
 def set_title(
     connection: sqlite3.Connection, session_id: str, title: str, *, source: TitleSource
 ) -> bool:
-    """Name the session, unless its title outranks this one (derived < llm < rep).
-
-    A `rep` title always lands; a `derived` or `llm` one only over no title or a lower kind, so
-    no automatic title ever replaces a name the rep chose. The check and the write are one
-    statement, so a rename racing an automatic title is never lost. Returns whether it landed;
-    False too when the session isn't stored.
-    """
+    """Name the session unless its title outranks this one, in one statement so a rename racing an
+    automatic title is never lost. Ranks: derived < llm < rep (allow-word: rep). Returns whether
+    it landed; False when the session isn't stored."""
     rank = " ".join(f"WHEN '{kind}' THEN {n}" for kind, n in _TITLE_RANK.items())
     with transaction(connection):
         cursor = connection.execute(
@@ -457,12 +407,9 @@ def set_title(
 def rate_reply(
     connection: sqlite3.Connection, session_id: str, message_id: int, rating: Rating | None
 ) -> bool:
-    """Give the reply to the rep's message `message_id` the rep's rating, or take it off (None).
-
-    The rating is kept with the reply's first assistant message: the first one shown after the
-    rep's message, past any correction the rep sent while the run worked. Returns False, changing
-    nothing, when `message_id` isn't a rep message the session shows or no reply follows it yet.
-    """
+    """Give the reply to the user's message `message_id` their rating, or take it off (None), kept
+    on the reply's first assistant message. Returns False, changing nothing, when `message_id`
+    isn't a user message the session shows or no reply follows it yet."""
     with transaction(connection):
         rows = connection.execute(
             "SELECT id, role, display_metadata FROM messages"
@@ -487,7 +434,7 @@ def rate_reply(
 
 
 def count_rep_messages(connection: sqlite3.Connection, session_id: str) -> int:
-    """How many messages the rep has sent in the session, replaced ones included."""
+    """How many messages the user has sent in the session, replaced ones included."""
     (count,) = connection.execute(
         "SELECT COUNT(*) FROM messages WHERE session_id = ? AND role = 'user' AND summary = 0",
         (session_id,),
@@ -507,15 +454,11 @@ def user_message(
 
 
 def active_messages(connection: sqlite3.Connection, session_id: str) -> list[Message]:
-    """The current task's applicable summary, then visible originals not covered by it.
-
-    Originals may already be archived by another task's compression.
-    """
+    """The current task's applicable summary, then visible originals not covered by it."""
     return [stored.message for stored in active_history(connection, session_id)]
 
 
 def active_history(connection: sqlite3.Connection, session_id: str) -> list[StoredMessage]:
-    """`active_messages` with the id each is stored under."""
     task_id = model_task_context.get()
     filter_task = ""
     args: tuple[object, ...] = (session_id,)
@@ -605,7 +548,6 @@ def _message(
 
 
 def is_page_session(connection: sqlite3.Connection, session_id: str) -> bool:
-    """A session belonging to a page's ask box, omitted from ordinary chat."""
     return (
         connection.execute(
             f"SELECT 1 FROM sessions WHERE id=? AND NOT ({_NOT_A_PAGE_ASK})", (session_id,)
@@ -672,7 +614,7 @@ def display_history(
     from_id: int | None = None,
     before: int | None = None,
 ) -> list[DisplayMessage]:
-    """The session's conversation as the rep sees it, in order: compacted messages included,
+    """The session's conversation as the user sees it, in order: compacted messages included,
     messages an edit or regenerate deactivated and compression's summaries left out. Only the
     messages from `from_id` on and before `before`, when given."""
     rows = connection.execute(
@@ -706,11 +648,8 @@ def display_history(
     ]
 
 
-# Past any message id: a page that runs to the newest message.
 _NO_END = 2**63 - 1
 
-# A turn starts at the user's message (a hidden wake's included), never at a correction shown
-# inside a reply: where a page of the history starts and ends.
 _TURN_START = (
     f"session_id = ? AND {SHOWN} AND role = 'user'"
     " AND coalesce(json_extract(display_metadata, '$.out_of_band'), 0) = 0"
@@ -734,7 +673,7 @@ def display_turn(
 def page_start(
     connection: sqlite3.Connection, session_id: str, *, turns: int, before: int | None
 ) -> tuple[int, int | None]:
-    """Where a page of the session's newest `turns` rep messages before `before` starts (a
+    """Where a page of the session's newest `turns` user messages before `before` starts (a
     message id), and the `before` of the page ahead of it (None when it starts the session)."""
     end = before if before is not None else _NO_END
     row = connection.execute(
@@ -755,10 +694,9 @@ def _tool_calls(stored: str | None) -> list[ToolCall]:
 
 
 def delete_session(connection: sqlite3.Connection, session_id: str) -> bool:
-    """Delete a stored session with all its messages and saved results, its runs' Traces (their
-    copies in Langfuse queued for deletion), and its frozen prompt unless another session shares
-    it (a Trace's text too). Its recorded usage stays: spend stays on the books. False when it
-    isn't stored."""
+    """Delete a stored session with its messages, saved results, runs' Traces (queued for deletion
+    in Langfuse) and its frozen prompt unless another session shares it; its recorded usage stays.
+    False when it isn't stored."""
     with transaction(connection):
         frozen = connection.execute(
             "SELECT system_prompt_hash, tools_hash, tool_catalog_hash FROM sessions WHERE id = ?",

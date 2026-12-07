@@ -1,8 +1,7 @@
 """CodingAgent's `projects`: the user's Project folders on their Mac or Linux computer, read with
 Commands on (`coding.projects`, a read that changes nothing): each git project's name, path, branch
 and the GitHub repository its origin names, so the user or Atlas can pick one by name. A Mac with
-Commands off, or a Windows computer, is asked nothing and says why
-(.scratch/self-hosted-coding/issues/03-atlas-knows-the-users-project-folders.md)."""
+Commands off, or a Windows computer, is asked nothing and says why."""
 
 from typing import Any
 
@@ -37,7 +36,6 @@ SKETCH: Json = {
 
 
 def asks_for_projects(fake_openai: FakeOpenAI, rpc: Rpc) -> str:
-    """The user asks what code projects they have; the model reads them, then answers."""
     fake_openai.reply(coding_agent(PROJECTS, "projects"))
     fake_openai.reply("Here they are.")
     session = rpc.call("session.create")["session_id"]

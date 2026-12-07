@@ -1,16 +1,5 @@
 """One run per Open item at a time (docs/adr/2026-11-15-one-run-per-open-item.md): what a task of
-Atlas's own work is on (`keys`: its card's Open item, the thread of the change that started it,
-every item its work reached and every thread it acted on, `touch`), and the work already at work
-on the same (`held_by`), which task pickup waits for. However the task got ready (a new Wake-up,
-the user's answer resuming it, news carried on to its card, a draft of it withdrawn), it waits the
-same way; and a run that reaches an item, or acts on a thread, other work is at work on waits for
-that work (`touch`), before it acts. A saved routine's run is under the same rule for what it
-acts on (a thread it replies in, an item it writes or cites), never for what it only reads
-(`_HOLDS`). A ready task holds only while it carries on a busy model's retry, and never holds
-another doing the same, so nothing waits in a circle. A reply in a thread
-where other work's card waits on the user's decision goes as news for that card does
-(`beside_a_waiting_card`), and a run carrying on is told what other work changed on what it works
-on since it began (`changed_meanwhile`)."""
+Atlas's own work is on, and the work already at work on the same, which task pickup waits for."""
 
 import json
 import sqlite3
@@ -29,10 +18,7 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 
-# How much of what a card's work reaches it holds, by the card's origin. Atlas's own work (an
-# app's change, a new account's look, an Open item's check) holds everything it reaches, reads
-# included: it read the item to work that deal. A saved routine's run holds only what it acts on,
-# so a report that reads every Open item stops nobody. The user's own work is never held.
+# What each card origin's work holds (docs/adr/2026-11-15-one-run-per-open-item.md).
 _HOLDS: dict[str, Literal["reaches", "acts"]] = {
     "event": "reaches",
     "connection": "reaches",
@@ -42,10 +28,9 @@ _HOLDS: dict[str, Literal["reaches", "acts"]] = {
 
 
 def keys(database: sqlite3.Connection, root_id: str) -> frozenset[str]:
-    """What the root task `root_id` works on: the Open item its card belongs to (a check's item
-    before its run names it, or a Comeback's), the thread of the change that started that card's
-    work, every item its work reached and every thread it acted on (`touch`); none for the user's
-    own turns in a chat, Compose and a discussion of a card."""
+    """What the root task `root_id` works on: its card's Open item, the thread of the change that
+    started it, and every item and thread its work reached (`touch`); none for the user's own
+    work."""
     card = _own_card(database, root_id) or _comeback(database, root_id)
     if card is None:
         return frozenset()
@@ -81,14 +66,9 @@ def touch(
     threads: Collection[tuple[str, str]] = (),
     reads: bool = False,
 ) -> str | None:
-    """`task`'s work reached the Open items `items` (read one, cited it, wrote it, joined or
-    withdrew one of its cards; `reads` when the call only read them), or acts on `threads` (each
-    an account's id and a thread as its app's change names it: a reply drafted, sent or saved
-    there): from now on they are among what its root works on (`keys`), so work on them waits for
-    it. The root task at work on one of them that `task` waits for before it acts on them, by id;
-    None when it carries on. Only a root task of held work waits (`_HOLDS`): a helper never does
-    (it is its parent's run), nor the user's own work, and a routine's run holds nothing it only
-    read."""
+    """Adds `items` (`reads` when the call only read them) and `threads` to what `task`'s root
+    works on. Returns the id of the root task at work on one of them that `task` waits for before
+    it acts; None when it carries on."""
     root = tasks.root(database, task)
     holds = _holds(database, root.id)
     if holds is None:
@@ -120,14 +100,9 @@ def _thread(connection_id: str, thread: str) -> str:
 def held_by(
     database: sqlite3.Connection, task: tasks.Task, *, now: float, owner: str
 ) -> str | None:
-    """The root task whose work is at work on what `task` works on, by id, which `task` waits for;
-    None when it may start. Only a root task waits (a helper is its parent's run), and only for
-    work at work: running (in this engine, `owner`, or on a live lease), or waiting on its own
-    helpers, a command or a busy model's retry, each of which carries it on by itself. A busy
-    model's retry holds from the failed call until the model answers it, so through the moment
-    its retry comes due and it waits ready to be picked up again; unless `task` carries on a
-    retry too, so two such tasks never wait for each other. Work waiting on the user, only ready,
-    or left running by an engine that stopped holds nothing."""
+    """The id of the root task at work on what `task` works on, which `task` waits for; None when
+    it may start. Only a root task waits, and two tasks carrying on a busy model's retry never wait
+    for each other."""
     if task.parent_id is not None:
         return None
     return _at_work_on(
@@ -149,8 +124,6 @@ def _at_work_on(
     *,
     retries: bool = True,
 ) -> str | None:
-    """The first root task but `besides` at work on any of `wanted`, by id (`held_by`'s at work);
-    a ready task carrying on a busy model's retry is at work only with `retries`."""
     if not wanted:
         return None
     on_its_way = sorted(waits.ON_ITS_WAY | waits.RESUMING)
@@ -170,15 +143,11 @@ def _at_work_on(
 
 
 def _own_card(database: sqlite3.Connection, root_id: str) -> tuple[str, str | None] | None:
-    """The card of held work the root task is (`_card`, `_HOLDS`), with its Open item (a check's
-    item before its run names it); None for any other work."""
     found = _held_card(database, root_id)
     return (found[0], found[1]) if found else None
 
 
 def _holds(database: sqlite3.Connection, root_id: str) -> Literal["reaches", "acts"] | None:
-    """How much of what the root task's work reaches it holds (`_HOLDS`), a Comeback's as a
-    check's; None for work never held."""
     found = _held_card(database, root_id)
     if found is None:
         return _HOLDS["check"] if _comeback(database, root_id) else None
@@ -186,8 +155,6 @@ def _holds(database: sqlite3.Connection, root_id: str) -> Literal["reaches", "ac
 
 
 def _comeback(database: sqlite3.Connection, root_id: str) -> tuple[str, str] | None:
-    """A Comeback's chat turn as the work it holds is keyed: itself, with its Open item; None for
-    any other task."""
     item = comebacks.item_of(database, root_id)
     return (root_id, item) if item else None
 
@@ -209,8 +176,6 @@ def _held_card(
 
 
 def _card(database: sqlite3.Connection, root_id: str) -> str | None:
-    """The card whose own work the root task is: its own, or the one it carries on in that card's
-    session (`execution_cards.carries_on_card`); never the user's discussion of a card."""
     row = database.execute("SELECT 1 FROM execution_cards WHERE task_id=?", (root_id,)).fetchone()
     return root_id if row else execution_cards.carries_on_card(database, root_id)
 
@@ -222,15 +187,11 @@ def beside_a_waiting_card(
     *,
     now: float,
 ) -> str | None:
-    """Why `task`'s reply in one of `threads` (an account's id and a thread) doesn't go: other
-    work of Atlas's own acted there and its card waits on the user's decision (a draft there, an
-    action to approve or a question), so the reply is news for that card's Open item and goes
-    where `one_card.where` says: that card withdrawn saying what changed, or the news recorded
-    on the item (docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md). None when it
-    goes: the user's own work, a thread no waiting card acted in, a card with no item."""
+    """Why `task`'s reply in one of `threads` doesn't go because other work's card there waits on
+    the user's decision (docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md); None
+    when it goes."""
     root = tasks.root(database, task)
     own = _own_card(database, root.id)
-    # A routine's reply goes by its own card's rules, as it did before it was held.
     if own is None or _holds(database, root.id) != "reaches":
         return None
     for connection, thread in threads:
@@ -241,12 +202,8 @@ def beside_a_waiting_card(
 
 
 def changed_meanwhile(database: sqlite3.Connection, task: tasks.Task, *, now: float) -> list[str]:
-    """What other work changed on what the root task `task` works on (`keys`) since the task
-    began, which its run may not have seen (it waited for that work, the user or a busy model):
-    each Open item other work wrote or closed since, as it reads now, and each card of other
-    work on those items or in its threads that asked the user a decision since, with what it
-    asks. A run that answered after a change still saw none of it unless it looked, so the
-    task's start is the line. Empty for a helper, or when nothing changed."""
+    """What other work changed on what the root task `task` works on since the task began; empty
+    for a helper, or when nothing changed."""
     own = _own_card(database, task.id) if task.parent_id is None else None
     if own is None:
         return []
@@ -280,8 +237,6 @@ def changed_meanwhile(database: sqlite3.Connection, task: tasks.Task, *, now: fl
 def _cards_in(
     database: sqlite3.Connection, connection: str, thread: str, *, besides: str
 ) -> list[tuple[str, str | None]]:
-    """The cards of Atlas's own work whose root task, not `besides`, acted in the thread, each
-    with its Open item."""
     found = [
         _own_card(database, str(other))
         for (other,) in database.execute(
@@ -305,7 +260,6 @@ def _cards_on(database: sqlite3.Connection, item: str) -> list[str]:
 def _changed_by_others(
     database: sqlite3.Connection, item: str, root_id: str, *, since: float
 ) -> bool:
-    """Whether work other than the root task `root_id` wrote or closed the item after `since`."""
     for (author,) in database.execute(
         "SELECT task_id FROM open_item_history WHERE item_id=? AND at>?", (item, since)
     ).fetchall():
@@ -316,8 +270,6 @@ def _changed_by_others(
 
 
 def _asked_since(database: sqlite3.Connection, card: str, since: float) -> str:
-    """The decisions the card's work asked of the user after `since` that still wait on them
-    (drafts and actions to approve, by what each says), joined; empty when none."""
     return "; ".join(
         str(summary)
         for (summary,) in database.execute(

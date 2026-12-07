@@ -1,10 +1,6 @@
-"""Prospeo, RocketReach, Anymail Finder and Findymail on Find people, TheirStack and Store Leads on
-Research, each signing in through its MCP server as its live metadata lays it out (Prospeo's
-sign-in server naming another issuer, Anymail Finder's giving no refresh token): a lookup that
-spends credits proposes a cost card with its estimate from the app's sheet (Prospeo's mobile costs
-more; TheirStack's search is held to 25 results; its webhook's cost is said in words) and the
-balance from its free read; RocketReach's account (it holds the raw API key) and TheirStack's
-subscription, invoice, team, list-delete and dataset tools are never offered."""
+"""Prospeo, RocketReach, Anymail Finder and Findymail on Find people, TheirStack and Store Leads
+on Research, each signing in through its MCP server as its live metadata lays it out (Prospeo's
+sign-in server naming another issuer, Anymail Finder's giving no refresh token)."""
 
 import json
 from datetime import timedelta
@@ -36,7 +32,6 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
 def connected(
     rpc: Rpc, browser: TestClient, fakes: dict[str, FakeMcpVendor], app: str
 ) -> FakeMcpVendor:
-    """Priya's connection to `app`; its requests start empty after."""
     fake = fakes[app]
     connect_app(rpc, browser, fake, PRIYA)
     fake.requests.clear()
@@ -44,8 +39,6 @@ def connected(
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, arguments: Json) -> tuple[Json, Json]:
-    """A chat run in which the model calls RunAppAction once: the card it proposed and what the
-    tool gave back to the model."""
     fake_openai.reply(ToolCall("RunAppAction", arguments, call_id="call-1"))
     fake_openai.reply("It's waiting for your approval.")
     session_id = rpc.call("session.create")["session_id"]
@@ -117,7 +110,6 @@ def test_each_signs_in_on_its_own_page_asking_its_scopes(
     assert (query(url)["scope"], query(url)["resource"]) == (scopes, resource)
     [connection] = rpc.call("connection.list")["connections"]
     assert (connection["provider"], connection["state"]) == (app, "connected")
-    # None publishes what its account read answers, so each is the rep's one account there.
     assert connection["address"] == ""
 
 
@@ -135,7 +127,6 @@ def test_each_is_on_its_shelf_and_store_leads_says_it_needs_the_pro_plan(rpc: Rp
 def prospeo(
     rpc: Rpc, browser: TestClient, fake_prospecting_apps: dict[str, FakeMcpVendor]
 ) -> FakeMcpVendor:
-    """Priya's Prospeo, connected, its server listing some of Prospeo's tools."""
     serve_prospeo_tools(fake_prospecting_apps["prospeo"])
     return connected(rpc, browser, fake_prospecting_apps, "prospeo")
 
@@ -184,7 +175,6 @@ def test_prospeos_search_says_what_its_lookups_cost_and_runs_its_suggestions_at_
 def theirstack(
     rpc: Rpc, browser: TestClient, fake_prospecting_apps: dict[str, FakeMcpVendor]
 ) -> FakeMcpVendor:
-    """Priya's TheirStack, connected, its server listing some of TheirStack's tools."""
     serve_theirstack_tools(fake_prospecting_apps["theirstack"])
     return connected(rpc, browser, fake_prospecting_apps, "theirstack")
 
@@ -215,7 +205,6 @@ def test_a_theirstack_company_search_is_held_to_25_results_and_its_card_estimate
 
     shown = card["app_action"]
     assert {argument["name"]: argument["value"] for argument in shown["runs_on"]}["Limit"] == "25"
-    # 3 credits a company returned.
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (75.0, True, 2380.0)
 
 
@@ -247,9 +236,7 @@ def test_creating_a_theirstack_webhook_says_what_its_events_cost_on_its_card(
     assert [tool for tool, _ in theirstack.tool_calls] == ["get_billing_credit_balance"]
 
 
-# TheirStack's documented subscription, invoice, team, list-delete and dataset tools
-# (theirstack.com/en/docs/mcp/tools, 2026-10-12), and RocketReach's account, whose answer holds
-# the raw API key (docs.rocketreach.co/reference/mcp-tools).
+# RocketReach's account tool answers with the raw API key.
 NEVER_RUN = [
     ("theirstack", "TheirStack", "cancel_subscription"),
     ("theirstack", "TheirStack", "cancel_billing_invoice"),
@@ -295,7 +282,6 @@ def test_theirstacks_never_tools_never_show_in_search(
 def rocketreach(
     rpc: Rpc, browser: TestClient, fake_prospecting_apps: dict[str, FakeMcpVendor]
 ) -> FakeMcpVendor:
-    """Priya's RocketReach, connected, its server listing some of RocketReach's tools."""
     serve_rocketreach_tools(fake_prospecting_apps["rocketreach"])
     return connected(rpc, browser, fake_prospecting_apps, "rocketreach")
 
@@ -317,7 +303,6 @@ def test_rocketreachs_search_runs_at_once_and_a_lookup_waits_on_a_card_without_i
 
     assert searched["response"] == {"profiles": [{"id": 101, "name": "Ada Lovelace"}]}
     shown = card["app_action"]
-    # Its balance is in its account read, which holds the raw API key: never asked.
     assert (shown["estimated_credits"], shown["balance"]) == (1.0, None)
     assert [tool for tool, _ in rocketreach.tool_calls] == ["person_search"]
 

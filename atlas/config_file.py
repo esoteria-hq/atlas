@@ -29,9 +29,8 @@ def load(path: Path) -> dict[str, Any]:
     return document
 
 
-# Each file's last parse, with the text it was parsed from. The text, not the file's status, tells
-# a rewrite apart: Windows has no status change time, and a same-size write in one tick of the
-# file times leaves the rest as they were. Reading a few KB costs well under a parse.
+# Each file's last parse, with the text it was parsed from: Windows has no status change time, and a
+# same-size write in one tick leaves the file times as they were.
 _parsed: dict[Path, tuple[str, dict[str, Any]]] = {}
 
 

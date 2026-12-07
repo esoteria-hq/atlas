@@ -1,6 +1,5 @@
-"""Instantly's clients: Instantly's own kind of work ("instantly": one request to its API v2 with
-the rep's key, kept within Instantly's limits), and none of the kinds email, calendars, files,
-people and Slack go through."""
+"""Instantly's clients: one request to its API v2 with the user's key, kept within Instantly's
+limits."""
 
 from typing import Any
 

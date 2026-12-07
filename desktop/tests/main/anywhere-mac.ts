@@ -1,5 +1,5 @@
-// A Mac's home folder made for one test, a mounted drive, Spotlight over both, and what main does on
-// the screen and in the Trash, behind Files anywhere on this Mac (anywhere.ts, changes.ts).
+// A Mac's home folder made for one test, a mounted drive and Spotlight over both, for Files
+// anywhere on this Mac.
 import {
   mkdirSync,
   mkdtempSync,
@@ -35,7 +35,6 @@ export const SEARCH = {
   limit: 20,
 };
 
-/** A Mac's home folder for one test, a mounted drive, and Spotlight over both. */
 export class TestMac {
   readonly home = realpathSync(mkdtempSync(join(tmpdir(), "atlas-home-")));
   readonly volumes = realpathSync(mkdtempSync(join(tmpdir(), "atlas-volumes-")));
@@ -45,17 +44,14 @@ export class TestMac {
   readonly unindexed = new Set<string>();
   /** Files macOS keeps only in iCloud, by real path. */
   readonly inICloudOnly = new Set<string>();
-  /** What went to the Trash, as the rep sees it. */
+  /** What went to the Trash, as the user sees it. */
   readonly trashed: string[] = [];
-  /** What was opened on the screen, and how. */
   readonly opened: [string, "app" | "finder"][] = [];
-  /** Files asked to download from iCloud, and whether they never come. */
   readonly downloaded: string[] = [];
   stuckInICloud = false;
   /** Folders macOS keeps Atlas out of. */
   readonly refused = new Set<MacFolder>();
   vaults: string[] = [];
-  /** What Spotlight was asked to search under. */
   readonly scopes: string[][] = [];
   switchedOn: "mac_files"[] = ["mac_files"];
   readonly ports: AnywherePorts = {
@@ -92,13 +88,13 @@ export class TestMac {
     }
   }
 
-  /** `path` as the rep sees it (`~/…` or `/Volumes/…`), on this Mac. */
+  /** `path` as the user sees it (`~/…` or `/Volumes/…`), on this Mac. */
   at(path: string): string {
     if (path.startsWith("/Volumes/")) return join(this.volumes, path.slice("/Volumes/".length));
     return path === "~" ? this.home : join(this.home, path.slice(2));
   }
 
-  /** A real path as the rep sees it. */
+  /** A real path as the user sees it. */
   shown(real: string): string {
     if (real.startsWith(`${this.volumes}/`))
       return `/Volumes/${real.slice(this.volumes.length + 1)}`;
@@ -132,11 +128,10 @@ export class TestMac {
     throw new Error("Expected a refusal");
   }
 
-  /** An index of every file and folder under the scopes but drives it doesn't index, matching
-   * every word in a file's words or name, case and accents aside: Spotlight's free-text search,
-   * loosely. As Spotlight does, it answers in no order of date (here, by path), `~/Library`
-   * included, each hit with the content-change date it last indexed. Kind, folder and time bounds
-   * are left to the Mac's own look, as Spotlight's index may lag a change. */
+  /**
+   * Spotlight's free-text search, loosely: every word in a file's words or name, case and accents
+   * aside. Spotlight answers in no date order and its index may lag: bounds are the Mac's look.
+   */
   private spotlight(): AnywhereSpotlight {
     return {
       search: async (query, scopes) => {

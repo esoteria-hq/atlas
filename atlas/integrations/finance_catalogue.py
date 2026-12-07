@@ -1,15 +1,7 @@
 """A finance provider's catalogue: Atlas's own actions over its tools or endpoints, which is the
-allow-list (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md). Each action has
-Atlas's name, whether it reads or changes, its arguments' JSON schema, what it does, the server's
-tool or endpoint it calls and how its answer is read, the read that guards a change, what of that
-read must still hold when the rep approves, and how a Finance card describes it (`Shown`). A
-catalogue with no changes (Mercury's, Expensify's) says what the rep is told when asked for one.
-Finding actions by the rep's words, an action as the model reads it, checking a call's arguments
-against its schema before any request, and telling an ask to move money from any other.
-
-Catalogues are written by hand from each provider's published tool list
-(`.scratch/finance-connections/catalogue.md`); a server's own tool list, descriptions and
-annotations are never read. Nothing that moves money between bank accounts is ever in one.
+allow-list (docs/adr/2026-10-12-every-finance-change-waits-for-a-finance-card.md). Catalogues are
+written by hand from each provider's published tool list; a server's own tool list, descriptions
+and annotations are never read. Nothing that moves money between bank accounts is ever in one.
 """
 
 import re
@@ -38,7 +30,7 @@ def _as_answered(arguments: Json, answer: Json) -> Json:
 class Shown:
     """What a Finance card shows of a change: the record it touches in a few words (`record`, for
     the card's one line), labelled lines (the record as its guard read it, then the change), the
-    money involved (`money.money`'s shape), and what the rep should know before approving."""
+    money involved (`money.money`'s shape), and what the user should know before approving."""
 
     record: str = ""
     lines: tuple[tuple[str, str], ...] = ()
@@ -78,9 +70,9 @@ class FinanceAction:
     # For a change: what its card shows, from its arguments and what its guard read now.
     shown: Callable[[Json, Json], Shown] = _arguments_shown
     # For a change: the guard read's fields the card shows as they stand, which must be the same
-    # when the rep approves, or the change isn't made.
+    # when the user approves, or the change isn't made.
     holds: tuple[str, ...] = ()
-    # For a change: what the rep is told once it is made, from its arguments and the app's answer
+    # For a change: what the user is told once it is made, from its arguments and the app's answer
     # (a payment link's address); None: "<the app> made the change."
     made: Callable[[Json, Json], str] | None = None
     # The scopes the provider's sign-in must grant for it.
@@ -93,7 +85,7 @@ class Catalogue:
 
     provider: str
     actions: tuple[FinanceAction, ...]
-    # What the rep is told when asked to change anything here and the catalogue has no changes;
+    # What the user is told when asked to change anything here and the catalogue has no changes;
     # empty means "Atlas never changes anything in <the provider>: do it in <the provider>."
     no_changes: str = ""
 
@@ -127,7 +119,7 @@ def described(provider: str, action: FinanceAction) -> Json:
 
 
 def search(actions: Iterable[FinanceAction], query: str) -> list[FinanceAction]:
-    """The actions the rep's words name (any word in an action's name or description), best
+    """The actions the user's words name (any word in an action's name or description), best
     first; every action, in order, when the words are empty."""
     wanted = _words(query)
     if not wanted:

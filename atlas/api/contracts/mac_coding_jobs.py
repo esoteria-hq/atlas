@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from atlas.api.contracts.coding_jobs import CodingJobRole
 from atlas.api.contracts.project_folders import LONGEST_BRANCH, LONGEST_PATH
 
 # Who does the coding: Atlas's coding agent (OpenCode, which the desktop installs on first use) or
@@ -56,9 +57,13 @@ class CodingRelay(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # Its address, or, from an engine with no public address (a Self-hosted Atlas), its path
-    # alone, which the Mac reads against the engine's address it reaches.
-    base_url: str
+    base_url: str = Field(
+        description=(
+            "Its address, or, from an engine with no public address (a Self-hosted "
+            "Atlas), its path alone, which the Mac reads against the engine's address it "
+            "reaches."
+        )
+    )
     token: str = Field(repr=False)
     wire: CodingWire = "responses"
 
@@ -73,8 +78,7 @@ class CodingAttachment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Annotated[str, Field(min_length=1, max_length=255)]
-    # The bytes, base64.
-    data: str
+    data: str = Field(description="The bytes, base64.")
     image: bool = False
 
 
@@ -104,15 +108,22 @@ class CodingStartParams(BaseModel):
     title: Annotated[str, Field(min_length=1)]
     prompt: Annotated[str, Field(min_length=1)]
     brief: str
-    # Its pull request opened as a draft.
-    draft: bool = False
-    # Atlas's coding agent's only: none for the user's own.
-    relay: CodingRelay | None = None
+    draft: bool = Field(default=False, description="Its pull request opened as a draft.")
+    relay: CodingRelay | None = Field(
+        default=None, description="Atlas's coding agent's only: none for the user's own."
+    )
     attachments: list[CodingAttachment] = Field(default_factory=list[CodingAttachment])
-    # The user's own coding agent's only: Atlas's coding agent is on the relay's model.
-    model: CodingModel | None = None
-    # Atlas's coding agent's only: the user's own runs under their own sign-in.
-    secrets: NamedSecrets = Field(default_factory=dict[str, str], repr=False)
+    model: CodingModel | None = Field(
+        default=None,
+        description=(
+            "The user's own coding agent's only: Atlas's coding agent is on the relay's model."
+        ),
+    )
+    secrets: NamedSecrets = Field(
+        default_factory=dict[str, str],
+        repr=False,
+        description="Atlas's coding agent's only: the user's own runs under their own sign-in.",
+    )
 
     @model_validator(mode="after")
     def _one_place(self) -> "CodingStartParams":
@@ -137,8 +148,12 @@ class CodingReplyParams(BaseModel):
     job_id: JobId
     prompt: Annotated[str, Field(min_length=1)]
     mode: MacReplyMode = "queue"
-    # A fresh token for Atlas's coding agent's model calls; none for the user's own.
-    relay: CodingRelay | None = None
+    relay: CodingRelay | None = Field(
+        default=None,
+        description=(
+            "A fresh token for Atlas's coding agent's model calls; none for the user's own."
+        ),
+    )
     attachments: list[CodingAttachment] = Field(default_factory=list[CodingAttachment])
     secrets: NamedSecrets = Field(default_factory=dict[str, str], repr=False)
 
@@ -184,8 +199,7 @@ class CodingRemoveResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_id: JobId
-    # Whether the Mac had the job's folder to remove.
-    removed: bool
+    removed: bool = Field(description="Whether the Mac had the job's folder to remove.")
 
 
 class CodingTranscriptParams(BaseModel):
@@ -213,7 +227,7 @@ class CodingTranscriptEntry(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    role: Literal["user", "assistant"]
+    role: CodingJobRole
     text: str
     tools: list[CodingToolStep] = Field(default_factory=list[CodingToolStep])
 
@@ -250,6 +264,9 @@ class CodingChangesOnTheMac(BaseModel):
     files: int
 
 
+type MacCodingArtifactKind = Literal["image", "video"]
+
+
 class CodingArtifactOnTheMac(BaseModel):
     """A screenshot or recording the job's coding agent saved in its repository's
     `atlas-artifacts/`: where it is on the Mac (`~/…`), an image or a video, and its size."""
@@ -257,7 +274,7 @@ class CodingArtifactOnTheMac(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     path: str
-    kind: Literal["image", "video"]
+    kind: MacCodingArtifactKind
     bytes: int
 
 
@@ -282,21 +299,29 @@ class CodingJobOnTheMac(BaseModel):
     trouble: MacCodingTrouble | None = None
     pr_url: str | None = None
     not_pushed: str | None = None
-    # The commits under where its side copy started that the project's git didn't know on its
-    # origin, which its Work branch's first push took there too. Information only.
-    pushed_users_commits: int = Field(default=0, ge=0)
+    pushed_users_commits: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "The commits under where its side copy started that the project's git didn't "
+            "know on its origin, which its Work branch's first push took there too. "
+            "Information only."
+        ),
+    )
     transcript: str | None = None
     changes: CodingChangesOnTheMac | None = None
     artifacts: list[CodingArtifactOnTheMac] = Field(default_factory=list[CodingArtifactOnTheMac])
-    # A follow-up found its turn ended and started it again.
-    restarted: bool = False
+    restarted: bool = Field(
+        default=False, description="A follow-up found its turn ended and started it again."
+    )
 
 
 class CodingDumpResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Where the transcript was written on the Mac (`~/…`), and its size.
-    path: str
+    path: str = Field(
+        description="Where the transcript was written on the Mac (`~/…`), and its size."
+    )
     bytes: int
 
 

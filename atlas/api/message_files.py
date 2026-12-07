@@ -1,9 +1,4 @@
-"""The files the rep sends with a chat message over the socket (`message_file.*`), and what a
-message carrying them tells the model: their names, kinds and `message_file_id`s, which every
-tool that takes a file takes, the pictures themselves for that message's run (as the model takes
-them, `atlas.pictures`), and `ReadMessageFile` and `CopyToCloudComputer` for anything
-later. The side pane reads one's bytes back here (`message_file.read`), its words and sheets in
-file_reads.py."""
+"""The files the user sends with a chat message, and what such a message tells the model."""
 
 import asyncio
 import base64
@@ -65,7 +60,7 @@ class FilesOnMessage:
     pictures: tuple[Picture, ...]
 
     def model_text(self, told: str | None, text: str) -> str | None:
-        """What the model reads of the message, when it differs from the rep's words. `told` is
+        """What the model reads of the message, when it differs from the user's words. `told` is
         what it reads in place of the words before any files (the on-screen record, the engine's
         routine confirmation note), or None when that is the words alone."""
         return (told or text) + self.note if self.ids else told
@@ -76,7 +71,6 @@ NO_FILES = FilesOnMessage((), "", ())
 
 @contextmanager
 def _refusals() -> Generator[None]:
-    """A file the store refuses, as the request's error, in the store's words."""
     try:
         yield
     except message_files.Refused as refused:
@@ -139,7 +133,6 @@ async def finish(
 ) -> MessageFileFinishResult:
     with _refusals():
         task_inputs.check_file(connection.database, params.file_id)
-        # A 500 MB video is hashed off the event loop; the database stays on it.
         on_disk = await asyncio.to_thread(message_files.arrived, params.file_id)
         file = message_files.finish(connection.database, params.file_id, params.sha256, on_disk)
     return MessageFileFinishResult(file=MessageFileView.model_validate(file))
@@ -155,14 +148,13 @@ async def remove(
     return MessageFileRemoveResult(removed=removed)
 
 
-# The most one read gives back, as a chunk sent the other way.
 _CHUNK = 1024 * 1024
 
 
 def sent_in(
     database: sqlite3.Connection, session_id: str, file_id: str
 ) -> message_files.MessageFile:
-    """A file the rep sent in that session, wholly arrived: with a message, or with an answer to
+    """A file the user sent in that session, wholly arrived: with a message, or with an answer to
     the question of the session's task (`task_inputs`). Raises RpcError for any other."""
     file = message_files.in_session(database, session_id, file_id)
     if file is None or file.digest is None:
@@ -171,7 +163,7 @@ def sent_in(
 
 
 async def read(connection: FilesConnection, params: MessageFileReadParams) -> MessageFileReadResult:
-    """A chunk of a file the rep sent in that chat, for the chat to show it (a 200 MB recording
+    """A chunk of a file the user sent in that chat, for the chat to show it (a 200 MB recording
     is read a chunk at a time, never whole)."""
     file = sent_in(connection.database, params.session_id, params.file_id)
     assert file.digest is not None
@@ -188,8 +180,8 @@ async def read(connection: FilesConnection, params: MessageFileReadParams) -> Me
 async def carried(
     connection: FilesConnection, session_id: str, file_ids: Sequence[str]
 ) -> FilesOnMessage:
-    """What the files named add to the rep's message, its pictures as the model takes them (the
-    rep's files stay as sent). Raises RpcError when one can't go, a picture Atlas can't open
+    """What the files named add to the user's message, its pictures as the model takes them (the
+    user's files stay as sent). Raises RpcError when one can't go, a picture Atlas can't open
     included."""
     if not file_ids:
         return NO_FILES
@@ -214,7 +206,6 @@ async def carried(
 
 
 async def _for_model(file: message_files.MessageFile) -> Picture:
-    """A picture the rep sent, as the model takes it. Raises RpcError when it can't be opened."""
     content = await asyncio.to_thread(message_files.content, file)
     try:
         return await pictures.prepared(content)
@@ -224,7 +215,7 @@ async def _for_model(file: message_files.MessageFile) -> Picture:
 
 
 def with_files(connection: FilesConnection, shown: list[HistoryMessage]) -> list[HistoryMessage]:
-    """The history with each of the rep's messages carrying the files sent with it."""
+    """The history with each of the user's messages carrying the files sent with it."""
     ids = [m.id for m in shown if m.role == "rep"]
     ids.extend(p.message_id for m in shown for p in m.parts if isinstance(p, HistoryCorrection))
     sent = message_files.on_messages(connection.database, ids)

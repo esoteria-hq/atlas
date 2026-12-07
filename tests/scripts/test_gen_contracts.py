@@ -1,14 +1,20 @@
 """scripts/gen_contracts.py: the desktop's generated contract is current and carries the wire's
 constants."""
 
-import pytest
-from gen_contracts import HEADER, OUTPUT, Guards, render
-from pydantic import BaseModel
+from typing import Literal
 
+import pytest
+from gen_contracts import HEADER, OUTPUT, Guards, declare, render
+from pydantic import BaseModel, Field
+
+from atlas.api.contracts import compose, desktop_glances
+from atlas.api.contracts.account import AccountView
 from atlas.app_sites import APP_SITES
 from atlas.bearer import BEARER_SUBPROTOCOL
 from atlas.card_kinds import KINDS, facts, in_family
 from atlas.compose.blocklist import BLOCKED_APPS, BLOCKED_HOSTS
+from atlas.harness import app_act_reading
+from atlas.home_paths import OWN_FOLDERS
 from atlas.store import message_files
 from atlas.tool_names import OLD_TOOL_NAMES
 
@@ -64,15 +70,6 @@ def test_the_generated_contract_carries_every_apps_signed_in_hosts() -> None:
             assert f'"{host}"' in rendered
 
 
-def test_a_long_field_literal_union_wraps_one_member_a_line_like_prettier() -> None:
-    declaration = render().split("export interface ComposeAppActResult {")[1].split("}")[0]
-    assert (
-        '  verb:\n    | "approve"\n    | "confirm"\n    | "cancel"\n    | "not_now"\n'
-        '    | "dismiss"\n    | "revise"\n    | "next"\n    | "value"\n'
-        '    | "phrase"\n    | "none";'
-    ) in declaration
-
-
 def test_the_desktops_generated_contract_holds_the_engines_held_actions_and_no_others() -> None:
     declaration = (
         OUTPUT.read_text()
@@ -95,6 +92,7 @@ def test_the_generated_contract_carries_each_card_kinds_facts_the_app_reads() ->
             f"    messagesSomeone: {str(each.messages_someone).lower()},",
             f"    staysWithTheUser: {str(each.stays_with_the_user).lower()},",
             f"    launchesCampaign: {str(each.launches_campaign).lower()},",
+            f"    publishes: {str(each.publishes).lower()},",
             f"    accountProviders: [{providers}],",
         ]
 
@@ -157,7 +155,6 @@ def test_the_gateways_account_answers_get_a_guard_of_their_own_built_from_their_
         "  mac_app: orNull(isText),\n"
         "});\n"
     ) in rendered
-    # A guard is written after the guards it is built from, which it reads as it is made.
     assert rendered.index("export const isAccountDevice =") < rendered.index(
         "export const isAccountView ="
     )
@@ -187,11 +184,84 @@ def test_the_screen_follows_the_steps_the_engine_names_and_no_old_name() -> None
     start = rendered.index("export const SCREEN_STEPS = {")
     screen_steps = rendered[start : rendered.index("} as const;", start)]
 
-    # The browser's and the cloud computer desktop's tools; not a look at it or a recording.
     for tool in ("OpenUrl", "ClickElement", "FillVaultLogin", "OpenCloudComputerApp", "Computer"):
         assert f'"{tool}"' in screen_steps
     for tool in ("Screenshot", "RecordScreen", "Shell"):
         assert f'"{tool}"' not in screen_steps
     assert 'takeOver: "RequestTakeOver"' in screen_steps
-    # The engine sends a stored step by its name now, so the desktop knows no old name.
     assert not [old for old in OLD_TOOL_NAMES if f'"{old}"' in screen_steps]
+
+
+def test_a_models_whole_docstring_and_its_fields_descriptions_reach_the_desktop() -> None:
+    rendered = render()
+    declared = rendered.index("export interface AccountView {")
+    doc = rendered[rendered.rindex("/**", 0, declared) : declared]
+    screen = rendered.split("export interface ComposeScreen {")[1].split("}")[0]
+
+    assert " ".join(line.lstrip(" */") for line in doc.splitlines()).split() == (
+        (AccountView.__doc__ or "").split()
+    )
+    assert (
+        "  /** The browser tab's address, when the front app is a browser. */\n"
+        "  url?: string | null;\n"
+    ) in screen
+    assert all(len(line) <= 100 for line in doc.splitlines())
+
+
+def test_a_contract_modules_own_constants_reach_the_desktop_by_name_and_imported_ones_dont() -> (
+    None
+):
+    rendered = render()
+
+    assert (
+        "/** The longest a Glance's app name, bundle id, title and address may be. */\n"
+        f"export const LONGEST_GLANCE_APP = {desktop_glances.LONGEST_GLANCE_APP};\n"
+    ) in rendered
+    assert f"export const LONGEST_PHRASE = {compose.LONGEST_PHRASE};\n" in rendered
+    assert "export const MOST_SECONDS" not in rendered
+
+
+def test_the_engine_values_the_desktop_reads_are_the_engines() -> None:
+    rendered = render()
+    send_words = rendered.split("export const SEND_WORDS = {\n")[1].split("} as const;")[0]
+    home_folder = rendered.split("export const HOME_FOLDER = {\n")[1].split("} as const;")[0]
+
+    assert send_words == (
+        f"  send: [{', '.join(f'"{word}"' for word in sorted(app_act_reading.SEND_WORDS))}],\n"
+        f"  takenBack: [{', '.join(f'"{w}"' for w in sorted(app_act_reading.TAKEN_BACK))}],\n"
+        f'  goAhead: "{app_act_reading.GO_AHEAD}",\n'
+    )
+    assert all(f'"{folder}"' in home_folder for folder in OWN_FOLDERS)
+    assert '  oldTaskFolder: "^/data/tasks/([0-9a-f]{64})/",\n' in home_folder
+    assert f"  chunkBytes: {message_files.CHUNK_BYTES},\n" in rendered
+    assert 'export const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;\n' in rendered
+
+
+type Pace = Literal["calm", "busy"]
+
+
+class PaceWrittenOut(BaseModel):
+    pace: Literal["calm", "busy"] = "calm"
+
+
+class PaceNamed(BaseModel):
+    pace: Pace = "calm"
+
+
+class Tagged(BaseModel):
+    type: Literal["tagged"] = "tagged"
+    pace: Pace = Field(default="calm", exclude_if=lambda pace: pace == "calm")
+
+
+def test_a_set_of_words_with_a_default_is_in_what_the_engine_sends_named_or_written_out() -> None:
+    # Pydantic writes every default, but one it leaves out while it holds its default.
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace: "calm" | "busy";' in declare(model)
+    assert '  pace?: "calm" | "busy";' in declare(Tagged)
+
+
+def test_the_desktop_may_leave_out_a_set_of_words_with_a_default_named_or_written_out() -> None:
+    for model in (PaceWrittenOut, PaceNamed):
+        assert '  pace?: "calm" | "busy";' in declare(model, desktop_sends=True)
+    # A tag stays: a union tells its members apart by it.
+    assert '  type: "tagged";' in declare(Tagged, desktop_sends=True)

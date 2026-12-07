@@ -268,9 +268,9 @@ SCENARIOS: dict[str, list[Mail]] = {
 }
 
 
-# Mail a person wrote that a salesperson often doesn't want (the lessons loop's marginal kind,
-# .scratch/proactivity-lessons/spec.md): a recruiter's cold outreach about a job for the user. Each
-# `recruiter-mail` delivers the next one, on a fresh thread from a different recruiter.
+# Mail a person wrote that a salesperson often doesn't want (the lessons loop's marginal kind): a
+# recruiter's cold outreach about a job for the user. Each `recruiter-mail` delivers the next one,
+# on a fresh thread from a different recruiter.
 _RECRUITERS = [
     ("Jordan Blake", "jordan.blake@talentbridge.io", "Talentbridge", "Senior Account Executive"),
     ("Mia Chen", "mia@northstar-search.com", "Northstar Search", "Enterprise AE"),

@@ -6,8 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# A command never runs longer than this.
-MOST_SECONDS = 120
+from atlas.sealed_commands import MOST_SECONDS
 
 
 class CommandsRunParams(BaseModel):
@@ -23,14 +22,15 @@ class CommandsRunParams(BaseModel):
 class CommandsRunResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # What it printed, its output and errors together as they came.
-    output: str
-    # Its exit code; None when it was stopped.
-    exit_code: int | None
-    # Stopped because it ran past its seconds.
-    timed_out: bool
-    # It printed more than the Mac sends; `output` is its start and its end, the middle left out.
-    cut: bool
+    output: str = Field(description="What it printed, its output and errors together as they came.")
+    exit_code: int | None = Field(description="Its exit code; None when it was stopped.")
+    timed_out: bool = Field(description="Stopped because it ran past its seconds.")
+    cut: bool = Field(
+        description=(
+            "It printed more than the Mac sends; `output` is its start and its end, the "
+            "middle left out."
+        )
+    )
 
 
 # A command that may change the computer runs this long at most in the foreground; a background
@@ -59,14 +59,18 @@ class CommandsShellResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     output: str
-    # None while a background job runs, or when it was stopped.
-    exit_code: int | None
+    exit_code: int | None = Field(
+        description="None while a background job runs, or when it was stopped."
+    )
     timed_out: bool
     cut: bool
-    # A background job's id, for commands.check and commands.stop; None in the foreground.
-    job_id: str | None = None
-    # Whether a background job is still running.
-    running: bool = False
+    job_id: str | None = Field(
+        default=None,
+        description=(
+            "A background job's id, for commands.check and commands.stop; None in the foreground."
+        ),
+    )
+    running: bool = Field(default=False, description="Whether a background job is still running.")
 
 
 class CommandsCheckParams(BaseModel):

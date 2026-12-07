@@ -1,6 +1,4 @@
-"""Which cards keep their money in play: a draft counts while it may still go or has gone
-(waiting, sending, sent, unknown, failed with Try again), and stops once the user dismissed it or
-Atlas withdrew it, as does an Atlas card the user dismissed (`financial_accounting.in_play`,
+"""Which cards keep their money in play (`financial_accounting.in_play`,
 docs/adr/2026-10-25-a-draft-and-the-work-that-prepared-it-count-once.md)."""
 
 import sqlite3
@@ -11,15 +9,22 @@ from typing import Any
 
 import pytest
 
+from atlas.approvals import card_worth
 from atlas.store import (
     approvals,
     execution_attention,
     failed_cards,
     financial,
     financial_accounting,
+    financial_corrections,
+    rolodex_history,
+    rolodex_people,
+    sessions,
 )
 from atlas.store.db import connect
+from atlas.store.financial_models import Evidence
 from atlas.store.month_worth import month_of
+from tests.api.rolodex_page_seeds import write_pilot
 from tests.store.test_financial import (
     NOW,
     QUOTE,
@@ -32,17 +37,16 @@ from tests.store.test_financial import (
 )
 
 _IN_PLAY = [{"book": "grow", "currency": "USD", "amount_cents": 74_000_000}]
+_ORDER = "order-7 pays 800 USD; direct costs 50 USD."
 
 
 def _money(database: sqlite3.Connection) -> tuple[list[dict[str, Any]], int]:
-    """Home's in-play totals, and what What makes it up adds to."""
     summary = financial.summary(database, month_of("2026-10", now=NOW, zone=UTC))
     behind = sum(o["remaining_cents"] or 0 for o in summary["outcomes"])
     return summary["in_play"], behind
 
 
 def _draft(database: sqlite3.Connection) -> str:
-    """A waiting draft that puts the Halvard quote in play; its card id."""
     key = prepare(database, order="Halvard quote", body=f"Ingrid, {QUOTE}")
     apply(database, key, halvard("Halvard quote"))
     assert _money(database) == (_IN_PLAY, 74_000_000)
@@ -104,6 +108,32 @@ def test_a_finding_kept_before_goals_were_tracked_keeps_its_money_in_play() -> N
         assert _money(database) == (_IN_PLAY, 74_000_000)
 
 
+def test_a_closed_goal_an_earlier_clear_left_live_stays_out_of_play_until_research_reopens_it() -> (
+    None
+):
+    reopened = "order-7 is back on: it pays 800 USD; direct costs 50 USD."
+    with closing(connect()) as database:
+        key = prepare(database)
+        apply(database, key, finding())
+        database.execute("UPDATE financial_outcomes SET closed=1")
+
+        assert _money(database) == ([], 0)
+        apply(database, key, finding())
+        assert _money(database) == ([], 0)
+        apply(
+            database,
+            key,
+            finding().model_copy(
+                update={"reopen_evidence": Evidence(source="receipt", quote=reopened)}
+            ),
+            evidence=reopened,
+        )
+        assert _money(database) == (
+            [{"book": "grow", "currency": "USD", "amount_cents": 75_000}],
+            75_000,
+        )
+
+
 def test_a_draft_the_user_dismissed_puts_nothing_in_play_until_they_bring_it_back() -> None:
     with closing(connect()) as database:
         card_id = _draft(database)
@@ -160,8 +190,93 @@ def test_an_atlas_card_the_user_dismissed_puts_nothing_in_play() -> None:
         assert _money(database) == ([], 0)
 
 
+def _settled_under_the_users_figure(database: sqlite3.Connection, key: str) -> None:
+    """Research settles the goal while the user's figure stands, then research says it is live
+    again with no evidence it reopened."""
+    apply(database, key, finding().model_copy(update={"goal_status": "lost"}))
+    apply(database, key, finding())
+    assert _money(database) == ([], 0)
+
+
+def test_clearing_the_users_figure_keeps_a_goal_research_settled_out_of_play() -> None:
+    with closing(connect()) as database:
+        key = prepare(database)
+        apply(database, key, finding())
+        assert financial_corrections.say(database, key, 60_000, "USD", "grow", NOW)
+        _settled_under_the_users_figure(database, key)
+
+        assert financial_corrections.say(database, key, None, None, None, NOW)
+
+        assert viewed(database, key)["amount_cents"] == 75_000
+        assert _money(database) == ([], 0)
+        apply(database, key, finding())
+        assert _money(database) == ([], 0)
+
+
+def test_clearing_the_users_figure_that_money_received_paid_puts_the_rest_back_in_play() -> None:
+    paid = "order-7 received 600 USD."
+    received = finding(
+        events=[
+            {
+                "event_id": "paid-7",
+                "allocation": "fee",
+                "amount_cents": 60_000,
+                "effective_at": NOW,
+                "stage": "received",
+                "evidence": [{"source": "receipt", "quote": paid}],
+            }
+        ]
+    )
+    rest = ([{"book": "grow", "currency": "USD", "amount_cents": 15_000}], 15_000)
+    with closing(connect()) as database:
+        key = prepare(database)
+        apply(database, key, received, evidence=paid)
+        assert financial_corrections.say(database, key, 60_000, "USD", "grow", NOW)
+        apply(database, key, received, evidence=paid)
+        assert _money(database) == ([], 0)
+
+        assert financial_corrections.say(database, key, None, None, None, NOW)
+
+        assert _money(database) == rest
+        apply(database, key, received, evidence=paid)
+        assert _money(database) == rest
+
+
+def test_undoing_the_users_figure_on_its_deal_keeps_a_goal_research_settled_out_of_play() -> None:
+    write_pilot()
+    with closing(connect()) as database:
+        sessions.create_session(database, "to-priya", source="chat", model="test", now=NOW)
+        card = approvals.create_card(
+            database,
+            session_id="to-priya",
+            tool_call_id="prepare",
+            connection_id=None,
+            account="user@example.test",
+            kind="email.send",
+            payload={"to": ["priya@acme.com"], "subject": "order-7", "body": _ORDER},
+            summary="Follow up order-7",
+            now=NOW,
+        )
+        key = f"approval:{card.id}"
+        card_worth.value(database, card)
+        apply(database, key, finding())
+        figure = card_worth.say(database, card, 60_000, currency="USD", book=None, now=NOW)
+        assert figure is not None
+        assert financial_corrections.say(database, key, 60_000, "USD", None, NOW)
+        card_worth.onto_the_deal(figure, now=NOW)
+        _settled_under_the_users_figure(database, key)
+
+        before = rolodex_people.deals()
+        [change] = rolodex_history.history("companies/acme.md", 1)
+        rolodex_history.undo(change.id, by="user", why="Undone", users_word="Undone")
+        taken = card_worth.off_the_cards(database, before, now=NOW)
+
+        assert [card.id for card in taken] == [card.id]
+        assert viewed(database, key)["amount_cents"] == 75_000
+        assert _money(database) == ([], 0)
+
+
 def _work(database: sqlite3.Connection) -> int:
-    """How much SQLite's machine ran to read what is in play, in thousands of its steps."""
     steps = 0
 
     def counted() -> int:
@@ -184,8 +299,6 @@ def _benefits(database: sqlite3.Connection, start: int, count: int) -> None:
 
 
 def test_what_is_in_play_reads_in_time_that_grows_with_the_benefits_not_their_square() -> None:
-    # Live 2026-11-11 a profile of 1,740 researched cards read it in a second, every card list and
-    # money read among them, as each benefit looked through every card for its own.
     with closing(connect()) as database:
         _benefits(database, 0, 150)
         before = _work(database)

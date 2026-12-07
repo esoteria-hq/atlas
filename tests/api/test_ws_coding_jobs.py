@@ -1,7 +1,6 @@
-"""A coding job: Atlas hands repository work to Atlas's coding
-agent with `CodingAgent`, which answers at once; the run that launched it waits on the job as on a
-background command, and is woken when it ends with its state, branch, commits and summary in its
-Task note, never polling. The user's Stop ends it, and only the main agent may start one."""
+"""A coding job: Atlas hands repository work to Atlas's coding agent with `CodingAgent`, which
+answers at once; the run that launched it waits on the job as on a background command, and is
+woken when it ends with its state, branch, commits and summary in its Task note, never polling."""
 
 import json
 import time
@@ -17,6 +16,7 @@ from atlas.store import coding_job_tokens
 from atlas.store.db import connect
 from tests.api import picked_repository
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import cloud_upkeep_passes, engine_acted
 from tests.api.picked_repository import commit, run_git
 from tests.api.rpc import Rpc
 from tests.api.test_automatic_routines import settled
@@ -35,7 +35,6 @@ from tests.waits import HANG_GUARD, until
 
 type Json = dict[str, Any]
 
-# GitHub connected, with acme/private picked (`tests.api.picked_repository`).
 github = picked_repository.github
 fake_providers = picked_repository.fake_providers
 picked = picked_repository.picked
@@ -88,8 +87,6 @@ def relay_status(browser: TestClient, token: str) -> int:
 
 
 def renewed_since(token: str, moment: datetime) -> None:
-    """Until the engine has seen the job working since the clock reached `moment`: `token` then
-    lives a whole `LIFETIME` past it."""
     end = moment.timestamp() + coding_job_tokens.LIFETIME
 
     def renewed() -> bool:
@@ -104,7 +101,9 @@ def test_a_launch_answers_at_once_and_the_jobs_end_wakes_the_run_with_its_result
     rpc: Rpc,
     browser: TestClient,
     fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     fake_openai.reply(coding_agent(LAUNCH))
     fake_openai.reply("I've handed the login fix off; I'll tell you when it's done.")
     session = rpc.call("session.create")["session_id"]
@@ -148,14 +147,13 @@ def test_a_launch_answers_at_once_and_the_jobs_end_wakes_the_run_with_its_result
     assert "The session cookie was set after the redirect" in note
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["status"] == "completed"
-    # The job's model relay token ended with it.
     assert relay_status(browser, body["model_relay"]["token"]) == 401
-    time.sleep(1)
+    upkeep.wait()
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == requests + 1
 
 
 def _launched(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
-    """A chat that launched a coding job and answered: its session and the job's id."""
     fake_openai.reply(coding_agent(LAUNCH))
     fake_openai.reply("On the login fix now.")
     session = rpc.call("session.create")["session_id"]
@@ -164,8 +162,12 @@ def _launched(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
 
 
 def test_get_list_and_cancel_answer_the_jobs_this_chat_launched(
-    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    upkeep = cloud_upkeep_passes(monkeypatch)
     session, job_id = _launched(fake_openai, rpc)
 
     fake_openai.reply(
@@ -188,17 +190,15 @@ def test_get_list_and_cancel_answer_the_jobs_this_chat_launched(
     assert fake_cloud_computer.coding_jobs[job_id]["state"] == "stopped"
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["status"] == "completed"
-    # What the run read itself is not told again.
     requests = len(fake_openai.requests)
-    time.sleep(1.5)
+    upkeep.wait()
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == requests
 
 
 def test_a_job_reads_after_its_task_runs_again_and_its_end_is_noticed(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # A verify run: once the chat's next turn ran the job's task again, the cloud computer refused
-    # every read of the job (`get`, its steps, the check for its end), and its end went unnoticed.
     session, job_id = _launched(fake_openai, rpc)
     fake_openai.reply(coding_agent({"action": "get", "job_id": job_id}, "get"))
     fake_openai.reply("Still on the login fix.")
@@ -245,8 +245,6 @@ def _card(rpc: Rpc, session: str, job_id: str) -> Json:
 def test_a_launch_past_the_running_limit_waits_its_turn_and_starts_on_its_own(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # A verify run: the cloud computer refused a third launch while two jobs ran, and Atlas slept
-    # in Shell and launched again until one ended, so the job started seven minutes late.
     fake_cloud_computer.coding_running_limit = 1
     first_session, first = _launched(fake_openai, rpc)
     fake_openai.reply(coding_agent({**LAUNCH, "title": "Fix the signup"}, "second"))
@@ -260,8 +258,6 @@ def test_a_launch_past_the_running_limit_waits_its_turn_and_starts_on_its_own(
     job_id = launched["job_id"]
     assert launched["state"] == "waiting"
     assert "starts on its own" in launched["message"]
-    # A waiting job hasn't started: live run 2026-11-12-23-44-44-22444 said "It's building
-    # now" above its Waiting card.
     assert "started" not in launched["message"].lower()
     assert _card(rpc, session, job_id)["state"] == "waiting"
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -298,13 +294,11 @@ def test_a_working_jobs_token_is_renewed_while_it_works_and_lapses_minutes_after
     token = _started(fake_cloud_computer)["model_relay"]["token"]
     fake_openai.reply("Still on it.")
 
-    # Each pass that reads the job working renews its token, so it outlives its first minutes.
     for _ in range(5):
         clock.now += timedelta(minutes=5)
         renewed_since(token, clock.now)
     assert relay_status(browser, token) == 200
 
-    # The cloud computer stops answering for the job: nothing renews it, and it lapses.
     fake_cloud_computer.down = True
     clock.now += timedelta(minutes=16)
     assert relay_status(browser, token) == 401
@@ -315,7 +309,6 @@ def _child(body: Json) -> bool:
 
 
 def _output_anywhere(fake_openai: FakeOpenAI, call_id: str) -> Json:
-    """The output of `call_id` in whichever run's requests it was sent, child or parent."""
     return next(
         json.loads(item["output"])
         for body in fake_openai.requests
@@ -337,8 +330,6 @@ def test_a_subagent_cannot_start_a_coding_job(
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Fix the login loop in our site's repo")
 
-    # The hand-off is the main run's: no helper starts to hunt for the tool (ticket 31's executor
-    # called GetDynamicTools nine times and wrote a brief to the home folder).
     refused = _output_anywhere(fake_openai, "task")["error"]
     assert "CodingAgent" in refused and "yourself" in refused
     assert not [body for body in fake_openai.requests if _child(body)]
@@ -358,8 +349,6 @@ def test_a_greenfield_launch_starts_in_a_new_empty_repository(
     assert _started(fake_cloud_computer)["directory"] == f"~/coding-jobs/{job_id}"
     new = fake_cloud_computer.coding_checkout(job_id)
     assert run_git(new, "symbolic-ref", "--short", "HEAD").strip() == f"atlas/{job_id}"
-    # Its commits are the user's on GitHub, as a picked Repository's are: a coding job sees no
-    # global git settings to take a name from.
     assert run_git(new, "config", "user.name").strip() == "Octocat"
     assert run_git(new, "config", "user.email").strip() == "42+octocat@users.noreply.github.com"
 
@@ -431,7 +420,6 @@ def test_a_launch_in_work_nobody_asked_for_is_reviewed_as_such_and_reading_one_i
         },
     )["routine"]["id"]
     with closing(connect()) as database:
-        # Scheduled from Atlas's own Wake-up: work nobody asked for.
         routines.made_by_atlas(database, routine_id, "atlas_initiated", "a-wake-up")
         database.commit()
     fake_openai.reply(coding_agent(LAUNCH), coding_agent({"action": "list"}, "list"))

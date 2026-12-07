@@ -1,12 +1,7 @@
 """The user's own model key and the Plan the gateway named, which together say whose key the
-profile's model calls go out on (`use`), and the user's choice to run their chats on a subscription
-of their own instead, their Claude plan or their ChatGPT plan, with the sign-in token
-`claude setup-token` gave when they pasted one for Claude
-(docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md). The key
-and the token are sealed with the Vault's key and bound to its
-provider, as `cloud_secrets` are, so the database and its copies keep only ciphertext; it leaves
-here only through `opened`, for the model's client, and is masked in everything Atlas shows the
-model or keeps (`credential_values.remember`). The model never sees it
+profile's model calls go out on, and the user's choice to run their chats on a subscription of
+their own (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md).
+The model never sees the key
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 import secrets
@@ -21,7 +16,7 @@ from pydantic import SecretStr
 
 from atlas import config
 from atlas.bearer import RunsOn
-from atlas.credential_values import remember
+from atlas.credential_values import SHORTEST_MASKED, remember
 from atlas.model_providers import (
     AddressRefused,
     PromptSize,
@@ -34,16 +29,11 @@ from atlas.model_providers import (
 from atlas.store.db import transaction
 from atlas.store.vault import sealing_key
 
-# The Plan the gateway names (`bearer.named_plan`): Atlas's model key included, or the user's own.
 type PlanKey = RunsOn
-# Whose key the profile's model calls go out on, or why they can't go out.
 type ModelUse = Literal["atlas-key", "own-key", "needs-key", "key-refused"]
-# The user's own subscriptions a chat can run on: their Claude plan through Claude Code, or their
-# ChatGPT plan through Codex.
 type SubscriptionName = Literal["claude", "chatgpt"]
 
-# The shortest key saved: masking passes over anything shorter (`credential_values`).
-LEAST_KEY = 8
+LEAST_KEY = SHORTEST_MASKED
 MOST_KEY = 4096
 MOST_MODEL = 200
 # The shortest token kept from `claude setup-token`, which prints one of over a hundred characters.
@@ -58,12 +48,10 @@ class KeyRefused(ValueError):
 
 @dataclass(frozen=True)
 class OwnKey:
-    """The user's own key as anyone but the model's client may know it: never the key."""
-
     provider: ProviderName
     model: str
     saved_at: float
-    # When the provider last refused it, and its words; None while it works.
+    # None while it works.
     refused_at: float | None = None
     refused_said: str | None = None
     # The user's own model server, as its check found it; None for a provider's key.
@@ -72,10 +60,6 @@ class OwnKey:
 
 @dataclass(frozen=True)
 class Subscription:
-    """The user's chats run on their `name` subscription: since `chosen_at`; for Claude signed in
-    with a token from `claude setup-token` they pasted, or with Claude Code's own sign-in; for
-    ChatGPT on the version of Codex the check found, when it said."""
-
     name: SubscriptionName
     chosen_at: float
     token: bool
@@ -89,15 +73,14 @@ class OpenedKey:
 
 
 def atlas_stands_in(plan: PlanKey | None, *, atlas_key: bool) -> bool:
-    """Whether a call may go out on Atlas's key when the user's can't take it: on Atlas's Plan;
-    with no gateway naming one (the user's own engine, self-hosted or a developer's) only while
-    `atlas_key`, the key file holding a key for the profile's model; never on the own-key Plan."""
+    """On Atlas's Plan; with no gateway naming one, only while `atlas_key`; never on the own-key
+    Plan."""
     return plan == "atlas-key" or (plan is None and atlas_key)
 
 
 def use(plan: PlanKey | None, own: OwnKey | None, *, atlas_key: bool) -> ModelUse:
-    """Whose key calls go out on: the user's while it works; else Atlas's where it stands in
-    (`atlas_stands_in`); else none, so a missing or refused key stops them."""
+    """The user's key while it works; else Atlas's where it stands in; else none, so a missing or
+    refused key stops calls."""
     working = own is not None and own.refused_at is None
     if working:
         return "own-key"
@@ -106,25 +89,19 @@ def use(plan: PlanKey | None, own: OwnKey | None, *, atlas_key: bool) -> ModelUs
     return "atlas-key"
 
 
-# Said where Atlas is hosted and the user picks their own model server.
 RUN_IT_YOURSELF = (
     "Your own model works on Atlas you run yourself. Choose a provider's key here instead."
 )
 
 
 def takes(chosen: Provider) -> bool:
-    """Whether this Atlas offers, keeps and calls a key for `chosen`: the user's own model server
-    only on an Atlas they run themselves, since on Esoteria's server the address they type would
-    reach Esoteria's own network."""
     return chosen.base_url is not None or config.self_hosted()
 
 
 def checked(provider_name: str, model: str, key: SecretStr) -> tuple[Provider, str, SecretStr]:
-    """The provider, and the model and key as typed without the spaces around them, as they are
-    checked with the provider and kept. Raises KeyRefused, in the user's words, for a provider
-    Atlas doesn't take (here, `takes`), no model, one too long or holding a control character (a
-    line break, a tab), or a key of the wrong size. A model server may take no key: an empty one
-    is kept."""
+    """Raises KeyRefused, in the user's words, for a provider Atlas doesn't take, no model, one too
+    long or holding a control character, or a key of the wrong size. A model server may take an
+    empty key."""
     chosen = provider(provider_name)
     if chosen is None:
         raise KeyRefused(f"Atlas doesn't take a key for {provider_name}.")
@@ -157,9 +134,8 @@ def save(
     now: float,
     server: ServerModel | None = None,
 ) -> OwnKey:
-    """Keep `key` for `provider_name`'s `model` in place of any key before, working; for the
-    user's own model server, with what its check found (`server`). Raises KeyRefused as `checked`
-    does, for a model server without `server` or a provider with one, and VaultUnavailable."""
+    """Replaces any key before. Raises KeyRefused as `checked` does, for a model server without
+    `server` or a provider with one, and VaultUnavailable."""
     chosen, model, key = checked(provider_name, model, key)
     if chosen.base_url is None and server is None:
         raise KeyRefused(
@@ -170,7 +146,6 @@ def save(
     plain = key.get_secret_value()
     sealed = _seal(sealing_key(database), chosen.name, plain)
     with transaction(database):
-        # A key saved is what the user's chats run on from now: off the subscription.
         database.execute("DELETE FROM model_subscription")
         database.execute(
             "INSERT INTO own_model_key"
@@ -211,9 +186,8 @@ def saved(database: sqlite3.Connection) -> OwnKey | None:
 
 
 def prompt_size(database: sqlite3.Connection) -> PromptSize:
-    """What the user's chat sends up front on the model its calls go out on: the saved key's
-    provider's (`Provider.prompt`) while the key works and no subscription runs the chats, else
-    the full prompt, as on Atlas's own model."""
+    """The saved key's provider's while the key works and no subscription runs the chats, else the
+    full prompt."""
     own = saved(database)
     if own is None or own.refused_at is not None or subscription(database) is not None:
         return "full"
@@ -222,8 +196,8 @@ def prompt_size(database: sqlite3.Connection) -> PromptSize:
 
 
 def opened(database: sqlite3.Connection) -> OpenedKey | None:
-    """The saved key, for the model's client alone; None when there is none, or it won't open
-    (sealed under another Vault key: the user saves it again). Raises VaultUnavailable."""
+    """For the model's client alone; None when there is none, or it won't open (sealed under
+    another Vault key). Raises VaultUnavailable."""
     own = saved(database)
     if own is None:
         return None
@@ -242,11 +216,9 @@ def opened(database: sqlite3.Connection) -> OpenedKey | None:
 
 
 def kept(database: sqlite3.Connection, provider_name: str, address: str | None) -> SecretStr:
-    """The key saved before, for a save that changes only the model: the same provider's, and for
-    the user's own model server only at the address it was saved for, so it never goes to
-    another unasked. Raises KeyRefused, in the user's words, for a provider this Atlas doesn't
-    take (`takes`) or when there is none to keep (none saved, another provider's, or one that
-    won't open), and VaultUnavailable."""
+    """The same provider's key saved before, and for the user's own model server only at the
+    address it was saved for. Raises KeyRefused, in the user's words, for a provider this Atlas
+    doesn't take or when there is none to keep, and VaultUnavailable."""
     chosen = provider(provider_name)
     if chosen is not None and not takes(chosen):
         raise KeyRefused(RUN_IT_YOURSELF)
@@ -272,8 +244,7 @@ def _same_server(kept_at: str, typed: str) -> bool:
 
 
 def refused(database: sqlite3.Connection, said: str, *, now: float, saved_at: float) -> None:
-    """The provider refused the key saved at `saved_at`, in `said`; a key saved since stays
-    working."""
+    """A key saved since `saved_at` stays working."""
     with transaction(database):
         database.execute(
             "UPDATE own_model_key SET refused_at = ?, refused_said = ? WHERE saved_at = ?",
@@ -282,8 +253,7 @@ def refused(database: sqlite3.Connection, said: str, *, now: float, saved_at: fl
 
 
 def remove(database: sqlite3.Connection) -> bool:
-    """Forget the user's key; whether there was one. Calls go out on Atlas's key again, unless
-    the Plan is the own-key one."""
+    """Whether there was a key."""
     with transaction(database):
         return database.execute("DELETE FROM own_model_key").rowcount > 0
 
@@ -298,15 +268,13 @@ def remember_plan(database: sqlite3.Connection, plan: PlanKey) -> None:
 
 
 def plan(database: sqlite3.Connection) -> PlanKey | None:
-    """The Plan the gateway last named; None for a profile never told (a Mac with no gateway)."""
+    """None for a profile never told (a Mac with no gateway)."""
     row = database.execute("SELECT plan FROM model_plan").fetchone()
     return cast(PlanKey, row[0]) if row and row[0] in ("atlas-key", "own-key") else None
 
 
 def held_on_users_key(database: sqlite3.Connection, *, atlas_key: bool) -> bool:
-    """Whether a model nobody can call is the user's to fix, in Settings › Model: where Atlas's
-    key can't stand in (`atlas_stands_in`), what holds the model is the user's key or plan
-    (missing, refused, out of credit or unopenable)."""
+    """Whether a model nobody can call is the user's to fix: where Atlas's key can't stand in."""
     return not atlas_stands_in(plan(database), atlas_key=atlas_key)
 
 
@@ -318,11 +286,9 @@ def choose_subscription(
     version: str | None = None,
     now: float,
 ) -> Subscription:
-    """Run the user's chats on their `name` subscription from `now`, in place of any other. For
-    Claude, signed in with `token` from `claude setup-token` (kept sealed) or, with None, with the
-    token saved before or Claude Code's own sign-in; choosing ChatGPT forgets that token and keeps
-    the `version` of Codex the check found. Raises KeyRefused for a token that isn't one or one
-    given for ChatGPT, and VaultUnavailable."""
+    """Replaces any other choice. For Claude, `token` None keeps the token saved before or Claude
+    Code's own sign-in; choosing ChatGPT forgets that token. Raises KeyRefused for a token that
+    isn't one or one given for ChatGPT, and VaultUnavailable."""
     if token is not None and name != "claude":
         raise KeyRefused("Only a Claude subscription takes a sign-in token.")
     version = version if name == "chatgpt" else None
@@ -346,8 +312,7 @@ def choose_subscription(
 
 
 def checked_token(token: SecretStr) -> SecretStr:
-    """The token as pasted without the spaces around it. Raises KeyRefused, in the user's words,
-    for one of the wrong size or holding a space."""
+    """Raises KeyRefused, in the user's words, for one of the wrong size or holding a space."""
     plain = token.get_secret_value().strip()
     if len(plain) < LEAST_TOKEN or len(plain) > MOST_KEY or any(c.isspace() for c in plain):
         raise KeyRefused(
@@ -358,8 +323,7 @@ def checked_token(token: SecretStr) -> SecretStr:
 
 
 def subscription(database: sqlite3.Connection) -> Subscription | None:
-    """The user's choice to run their chats on a subscription of theirs; None when they haven't
-    made it in Settings › Model."""
+    """None when the user hasn't chosen a subscription."""
     row = database.execute(
         "SELECT name, chosen_at, token, version FROM model_subscription"
     ).fetchone()
@@ -370,9 +334,8 @@ def subscription(database: sqlite3.Connection) -> Subscription | None:
 
 
 def subscription_token(database: sqlite3.Connection) -> SecretStr | None:
-    """The sign-in token the user pasted, for their Claude Code alone; None when there is none or
-    it won't open (sealed under another Vault key: the user pastes it again). Raises
-    VaultUnavailable."""
+    """For the user's Claude Code alone; None when there is none or it won't open (sealed under
+    another Vault key). Raises VaultUnavailable."""
     row = database.execute("SELECT token FROM model_subscription").fetchone()
     if row is None or row[0] is None:
         return None
@@ -390,8 +353,7 @@ def subscription_token(database: sqlite3.Connection) -> SecretStr | None:
 
 
 def leave_subscription(database: sqlite3.Connection) -> bool:
-    """Run the user's chats on a key again, forgetting any token; whether they were on a
-    subscription."""
+    """Forgets any token; whether the user was on a subscription."""
     with transaction(database):
         return database.execute("DELETE FROM model_subscription").rowcount > 0
 

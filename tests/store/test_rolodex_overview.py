@@ -1,7 +1,6 @@
-"""A Rolodex page's overview, through the page store: its limits are checked with the top block on
-every write, whoever writes it, and refused naming the limit; a page without one is written as
-before (code writes it when the app opens the page). Sizes from the user, 2026-11-07: four to five
-lines, who in one or two sentences, two or three points of where things stand, a next step."""
+"""A Rolodex page's overview, through the page store: its limits are checked with the top block
+on every write, whoever writes it, and refused naming the limit; a page without one is written
+as before (code writes it when the app opens the page)."""
 
 from typing import Any
 
@@ -54,7 +53,6 @@ def test_an_overview_within_its_limits_is_written_and_read_back() -> None:
 
 
 def test_an_overview_saying_nothing_is_written_and_read_back_as_saying_nothing() -> None:
-    """ESO-544: a page with nothing beyond its heading keeps its answer, so it isn't asked again."""
     nothing: dict[str, Any] = {
         "who": "",
         "standing": [],

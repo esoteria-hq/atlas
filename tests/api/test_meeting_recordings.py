@@ -203,8 +203,6 @@ def test_a_meeting_is_still_heard_when_the_rolodex_cant_be_read(
 
 
 def resumed_at_launch(recording_id: str, transcriber: FakeMeetingTranscriber) -> str:
-    """The recording's state once the engine's launch has transcribed what it left unfinished."""
-
     async def launch() -> str:
         one_offs = _Started()
         with closing(connect()) as database:
@@ -218,7 +216,6 @@ def resumed_at_launch(recording_id: str, transcriber: FakeMeetingTranscriber) ->
 
 
 def a_meeting_with_priya(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
-    """A calendar meeting whose attendee Priya Shah has a Rolodex page."""
     connect_google(rpc, browser, fake_google, "user@example.com")
     keep(
         company("Acme Corp"),
@@ -358,7 +355,6 @@ def _loop_running() -> bool:
 def test_storing_the_audio_writes_and_syncs_it_off_the_event_loop(
     client: TestClient, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Writing and syncing up to 400 MiB on the loop would stall every chat meanwhile."""
     on_loop: list[bool] = []
     real_fsync = os.fsync
 
@@ -374,8 +370,6 @@ def test_storing_the_audio_writes_and_syncs_it_off_the_event_loop(
 
 
 class _Started(OneOffTasks):
-    """One-off tasks that keep what they started, for a test to wait on."""
-
     def __init__(self) -> None:
         super().__init__()
         self.started: list[asyncio.Task[Any]] = []
@@ -401,8 +395,6 @@ def test_a_transcript_already_ready_is_not_transcribed_again(
     assert ready["state"] == "ready" and meeting_transcriber.calls == [b"audio"]
 
     async def started_again() -> None:
-        # A start that comes once the transcript is in (one left queued behind the others, or
-        # started again after Forget everything cut it off).
         one_offs = _Started()
         with closing(connect()) as database:
             RecordingProcessor(database, meeting_transcriber, one_offs).start(recording_id)
@@ -415,7 +407,6 @@ def test_a_transcript_already_ready_is_not_transcribed_again(
 
 
 def test_the_upload_limit_holds_a_long_meeting_at_96_kbps() -> None:
-    """96 kbps is 12 kB a second, so 400 MiB holds about 9.7 hours of a meeting."""
     assert 400 * MiB == MAX_AUDIO_BYTES
 
 

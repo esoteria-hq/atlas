@@ -1,6 +1,5 @@
 """Every HTTP route the service serves, declared once: its method, its request and answer models,
-and what the guard does with it. The guard reads nothing else about a route, and serves no route
-this table leaves out; `python -m cloud_computer.wire` publishes it to the engine as `wire.json`."""
+and what the guard does with it."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -79,8 +78,6 @@ def _browser(
     may_have_acted: bool = False,
     screen_on_refusal: bool = False,
 ) -> Route:
-    """A route on the task's browser, taking the session's turn. Input unless declared `reads`:
-    a new browser route is kept off a site the user holds until it says it only reads."""
     return Route(
         path,
         request,
@@ -113,8 +110,6 @@ def _acts(
     checked_first: bool = False,
     linkedin: Pace = "none",
 ) -> Route:
-    """An input on the page in front, which may have sent a sign-in its email and whose server
-    failure may hide what it did."""
     return _browser(
         path,
         request,
@@ -134,8 +129,6 @@ def _computer(
     control: Control,
     screen_on_refusal: bool = False,
 ) -> Route:
-    """A route on the task's display, under the browser's control unless it is a capture, which
-    takes control itself (captures.py)."""
     return Route(
         path,
         request,
@@ -152,7 +145,6 @@ def _machine(
     *answers: type[BaseModel],
     method: Literal["GET", "POST"] = "POST",
 ) -> Route:
-    """What the machine broker and admins ask: served while asleep, never counted as use."""
     return Route(
         path,
         request,
@@ -186,7 +178,7 @@ _BROWSER_READS = (
     _reads("/browser/find", c.FindRequest, c.Found),
     _reads("/browser/options", c.ElementRequest, c.Found),
     _reads("/browser/read", c.ReadRequest, c.PageText),
-    # Scrolling reads, but LinkedIn paces it as it paces any use of a page.
+    # LinkedIn counts a scroll as use of a page.
     _browser("/browser/scroll", c.ScrollRequest, c.Page, control="reads", linkedin="paced"),
     _reads("/browser/tabs", c.TabsRequest, c.Tabs),
     _reads("/browser/fill-private/preflight", c.PrivatePreflightRequest, c.PrivatePreflight),
@@ -199,8 +191,6 @@ _BROWSER_READS = (
 )
 
 _BROWSER_INPUTS = (
-    # Opening an address or going back may send a sign-in its email, but only reads: a page that
-    # can't be opened is answered with why (a 502), which the model is told as it is.
     _browser(
         "/browser/navigate",
         c.NavigateRequest,
@@ -232,7 +222,6 @@ _BROWSER_INPUTS = (
         "/browser/click-pixel", c.BrowserPixelRequest, checked_first=True, linkedin="opens_a_page"
     ),
     _acts("/browser/press", c.PressRequest, linkedin="opens_a_page"),
-    # A script opens as many pages as it likes; it counts as one, and only pages it opens count.
     _acts("/browser/run-code", c.RunCodeRequest, c.RunCodeAnswer, linkedin="opens_a_page"),
     _acts("/browser/drag", c.DragRequest),
     _acts("/browser/type", c.TypeRequest, linkedin="paced"),
@@ -255,7 +244,6 @@ _BROWSER_INPUTS = (
 )
 
 _PARKED = (
-    # The user deciding a page its task parked, while that task waits for them.
     Route(
         "/browser/release",
         c.BrowserRequest,
@@ -288,7 +276,6 @@ _PARKED = (
 )
 
 _COMPUTER = (
-    # Opening an app is refused with a 409 on a protected page, which still belongs on the Screen.
     _computer(
         "/computer/open",
         c.ComputerOpenRequest,
@@ -311,7 +298,6 @@ _COMPUTER = (
     _computer(
         "/computer/record/resume", c.RecordingStatusRequest, c.CaptureResult, control="reads"
     ),
-    # A recording's status and its stop outlast the task's lease, and need no browser.
     *(
         Route(path, c.RecordingStatusRequest, (c.CaptureResult,), lease="retained")
         for path in ("/computer/record/status", "/computer/record/stop")
@@ -370,7 +356,6 @@ _TERMINAL_AND_FILES = (
     ),
     Route("/terminal/run", c.RunRequest, (c.Command,), may_have_acted=True),
     Route("/terminal/stop", c.TerminalStopRequest, (c.Released,)),
-    # What a task saved stays readable once its lease has gone.
     Route("/downloads/status", c.SessionRequest, (c.Downloads,), lease="artifact"),
     Route("/files/info", c.FileRequest, (c.FileInfo,), lease="artifact"),
     Route("/files/read", c.FileRequest, (), lease="artifact"),
@@ -392,11 +377,6 @@ _TERMINAL_AND_FILES = (
     Route("/storage", None, (c.StorageStatus,), method="GET", lease="none"),
 )
 
-# Coding jobs (`coding_jobs.py`): a job's receipt and transcript stay readable once its lease
-# has gone, as a command's do. A cancel, and the read of the job's own files (its Work branch
-# bundle and artifacts, taken at its end), need no lease at all, as a task's Stop doesn't: the job
-# runs on its own past its task's turn, and the engine must reach it whatever that task's lease
-# (lapsed, stopped, or behind a later execution); the job's owner is still checked.
 _CODING = (
     Route("/coding/start", coding.CodingJobStart, (coding.CodingJob,), may_have_acted=True),
     Route("/coding/status", coding.CodingJobRequest, (coding.CodingJob,), lease="artifact"),
@@ -428,11 +408,11 @@ ROUTES: dict[str, Route] = {
     )
 }
 
-# What a request the service refuses is answered with, on any route: the service's own refusals,
-# and FastAPI's (`detail`) for a body it can't read, a route it doesn't have or a wrong method.
+# The service's own refusals, and FastAPI's (`detail`) for a bad body, unknown route or method.
 REFUSALS: tuple[type[BaseModel], ...] = (
     c.Refusal,
     c.Busy,
     c.BrowserSurfaceRefusal,
     c.FilledFieldsRefusal,
+    c.NameTakenRefusal,
 )

@@ -1,8 +1,6 @@
 """The user's own Claude Code and Codex stay off in Atlas until the developer has a legal OK for
 each (docs/adr/2026-11-13-the-users-own-coding-agents-are-off-until-a-legal-ok.md); config.yaml's
-`coding_agents:` switches each on, on the cloud computer and the Mac alike. While one is off,
-CodingAgent and the chat's Code changes never offer it, a launch, a follow-up, a sign-in or a
-default naming it is refused in words the model can tell the user, and its jobs still read."""
+`coding_agents:` switches each on, on the cloud computer and the Mac alike."""
 
 import json
 from typing import Any
@@ -40,7 +38,6 @@ OFF = {
 
 
 def _offered() -> Json:
-    """CodingAgent as a chat is offered it now."""
     tools, catalog = kind_tools(kind("chat"))
     [tool] = [each for each in [*tools, *catalog] if each["name"] == "CodingAgent"]
     return tool
@@ -63,7 +60,6 @@ def _starts(fake_cloud_computer: FakeCloudComputer) -> list[Json]:
 
 
 def _call(fake_openai: FakeOpenAI, rpc: Rpc, session: str, arguments: Json, call_id: str) -> Json:
-    """The chat's next turn makes one CodingAgent call; what it answered."""
     fake_openai.reply(coding_agent(arguments, call_id))
     fake_openai.reply("Done.")
     rpc.submit(session, "Go on.")

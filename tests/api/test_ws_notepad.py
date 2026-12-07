@@ -1,6 +1,4 @@
-"""The session's Notepad (`notepad/`): pages Atlas writes with `WriteFile` and `EditFile` and reads
-back with `read_file` and `SearchFiles` in later runs of the same chat, kept on the server so no
-cloud computer is needed or woken (docs/adr/2026-10-14-the-notepad-lives-on-the-server.md)."""
+"""The session's Notepad (`notepad/`) (docs/adr/2026-10-14-the-notepad-lives-on-the-server.md)."""
 
 import json
 from contextlib import closing
@@ -19,9 +17,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent, task_note
 from tests.fakes.side_calls import is_compression_call
 
-# Files named on MEDIA lines, as a chat without SendToUser names them; a chat that talks
-# through SendToUser attaches them instead
-# (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
+# Files on MEDIA lines (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 pytestmark = pytest.mark.usefixtures("streaming_chat")
 
 
@@ -364,7 +360,6 @@ def test_a_write_past_the_notepads_size_is_refused_and_changes_nothing(
 
 
 def _given(fake_openai: FakeOpenAI, call_id: str) -> Json:
-    """What call `call_id` gave back, from whichever request first carried its output."""
     for request in fake_openai.requests:
         for item in conversation(request):
             if item.get("type") == "function_call_output" and item["call_id"] == call_id:
@@ -405,7 +400,6 @@ def test_a_subagent_reads_and_writes_its_parents_notepad(fake_openai: FakeOpenAI
     fake_openai.reply("The helper found Acme has 3 SDRs.")
     done.release()
     rpc.events_until_complete(session_id=session_id)
-    # The parent's next note names the page the helper wrote, never its words.
     parents = [request for request in fake_openai.requests if not delegated(request)]
     note = task_note(parents[-1])
     assert '"notepad_pages": [{"path": "notepad/acme.md", "bytes": 12}, {"path":' in note

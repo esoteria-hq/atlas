@@ -1,5 +1,5 @@
-"""A plan item's note reaches the app in the rep's words: its sentences naming a tool, written for
-the model, are left out (live 2026-10-20 a note named `WriteDocument` and `WriteFile`)."""
+"""A plan item's note reaches the app in the user's words: its sentences naming a tool, written
+for the model, are left out."""
 
 from atlas.api.task_views import todo_page
 

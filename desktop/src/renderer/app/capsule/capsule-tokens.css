@@ -1,7 +1,4 @@
-/* The capsule's one set of values (FIX-SPEC-PILL P1): brand v5's void, chalk and inks, the dot
-   lights' colours, the two eases and Plus Jakarta Sans. Imported first by Capsule.tsx; every capsule
-   stylesheet reads these, or an rgba() of ink (18, 17, 23) or of chalk on void (237, 235, 240).
-   The capsule window loads no theme and no Tailwind. Keep comments ASCII. */
+/* The capsule's one set of values: its window loads no theme or Tailwind. Keep comments ASCII. */
 html.capsule-shell {
   --void: #09090d;
   --chalk: #f3f2f4;

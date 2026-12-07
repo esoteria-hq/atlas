@@ -1,7 +1,4 @@
-// R99: one row height for one-line rows, and a fold row is a row. Every fold (`5 more today`,
-// `Behind the scenes`, `Show earlier`, `This week`, `How long documents stay`, `Everything Atlas
-// knows`, a person list's `2 more`) is the one FoldRow: an `li` marked `data-fold-row`, its button
-// a roving row whose line is at least 44 px (`min-h-11`), in `text-meta`.
+// One row height for one-line rows, and every fold is the one FoldRow, a row at least 44 px tall.
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FoldRow, HomeMore } from "../../src/renderer/app/home";

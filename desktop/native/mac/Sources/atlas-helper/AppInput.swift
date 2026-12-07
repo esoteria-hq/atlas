@@ -15,10 +15,8 @@ enum Aim {
 
 enum AppInput {
     private static let secureSubrole = "AXSecureTextField"
-    /// How far up from the element under a point a click looks for one it can press: a button's
-    /// label or icon is its own element.
+    // A button's label or icon is its own element, so a click looks a few ancestors up for one to press.
     private static let pressableAncestors = 3
-    /// The field each app's last click pressed or focused: where `app-type` writes without an element.
     private static var clickSelected: [pid_t: AXUIElement] = [:]
 
     /// A single left or right click an element answers is an Accessibility action (`via`
@@ -116,7 +114,6 @@ enum AppInput {
         return ["ok": true, "via": "ax"]
     }
 
-    /// The element an aim names; nil for a point.
     static func element(pid: pid_t, aim: Aim) throws -> AXUIElement? {
         guard case .element(let snapshot, let id) = aim else { return nil }
         return try AppSnapshots.element(pid: pid, snapshot: snapshot, id: id)
@@ -141,13 +138,11 @@ enum AppInput {
         return (names as? [String]) ?? []
     }
 
-    /// The element clicked and how, or nil when Accessibility can't click it.
     private static func accessibilityClick(_ element: AXUIElement, button: MouseButton)
         -> (AXUIElement, String)?
     {
         switch button {
         case .left:
-            // An editable field is focused, never its container pressed.
             let editable = AppState.settable(element, kAXValueAttribute)
             let pressable = (editable ? [element] : lineage(element)).first {
                 actions($0).contains(kAXPressAction)
@@ -174,7 +169,6 @@ enum AppInput {
         }
     }
 
-    /// The element and its nearest ancestors, stopping below the window.
     private static func lineage(_ element: AXUIElement) -> [AXUIElement] {
         var chain = [element]
         while chain.count <= pressableAncestors,

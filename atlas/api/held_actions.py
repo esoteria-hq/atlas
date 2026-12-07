@@ -1,13 +1,6 @@
 """Every held action reads as one approval card: Deny, Always allow, Allow once
 (`docs/adr/2026-10-30-chat-cards-follow-one-card-workflow.md`), or Deny and Allow on one that
-can't be always-allowed. Always allow on an Auto Review card saves its rule; on one the user's
-permission level held, it switches that account's action to Always allow; on one asking to use an
-app on the user's Mac, it allows that app from now on (`mac_app_cards`), and that card's yes says
-Allow, its no Don't allow. A text card, not a held action, takes it too ("Always
-allow Sam Ortiz"): it carries that one person with the send, added to the allowed recipients once
-the text went (`text_always`). The floor and money never take it. How each kind of card reads and
-what its Always allow does is its kind's `KindPolicy` (`held_policies`), in its entry in
-`kind_views` (`policy`)."""
+can't be always-allowed."""
 
 import sqlite3
 
@@ -40,10 +33,9 @@ def policy(kind: CardKind) -> KindPolicy:
 
 
 def yes_word(card: Card, always: bool) -> str | None:
-    """A held card's yes: Allow once only beside Always allow (`always`), else Allow
-    (`docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md`, 2026-11-02); always
-    Allow on one asking to use an app on the user's Mac, whose Allow lasts the request. None for a
-    card that keeps its own."""
+    """A held card's yes: Allow once only beside Always allow (`always`), else Allow; always Allow
+    on one asking to use an app on the user's Mac. None for a card that keeps its own
+    (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md)."""
     words = policy(card.kind).yes
     if words is None:
         return None

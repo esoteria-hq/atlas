@@ -1,13 +1,6 @@
 """One writer per file in the home folder: a task changing a file there (writing, editing,
 uploading or deleting it) takes a hold on it, and while another running task holds it the change
-is refused, naming that task's chat or routine. Reading is never refused.
-
-A hold counts only while its task is running (`running`: its execution lease is live) and its
-last use of the computer was less than `idle` ago, the time an idle task browser is closed after
-(`idle_closing.py`); it ends at once when its task is stopped, deleted or lets go of the cloud
-computer (`end`). Holds live in memory: the service stops on quiesce, which stops every
-execution and so would end every hold. Commands in the terminal take no holds.
-"""
+is refused, naming that task's chat or routine."""
 
 import threading
 from collections.abc import Callable, Generator
@@ -106,7 +99,6 @@ class FileHolds:
             raise
 
     def end(self, task_id: str | None) -> None:
-        """`task_id` ended, was stopped or let go of the cloud computer: its holds end."""
         with self._lock:
             for held in [held for held, hold in self._holds.items() if hold.task_id == task_id]:
                 del self._holds[held]
@@ -130,14 +122,11 @@ class FileHolds:
 
 
 def _nested(held: tuple[str, ...], file: tuple[str, ...]) -> bool:
-    """`held` is `file`, below it or a folder above it."""
     shorter = min(len(held), len(file))
     return held[:shorter] == file[:shorter]
 
 
 def _kind(task_folder: str) -> str:
-    """What works in `task_folder`: a background task at the top of the home folder, a routine
-    in its own folder or in an old Project's moved folder it took over, otherwise a chat."""
     if task_folder == HOME:
         return "task"
     kind, slash, _ = task_folder.partition("/")

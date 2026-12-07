@@ -5,7 +5,7 @@ provider is built on it (`fake.provider()`), and `fake.requests` records every r
 (its method, path, query, the key it carried and the JSON body it sent).
 
     fake = FakeInstantly()
-    fake.add_workspace("ws-acme", "Acme Outbound", key="key-acme")    # a key the rep could paste
+    fake.add_workspace("ws-acme", "Acme Outbound", key="key-acme")    # a key the user could paste
     fake.add_webhook("ws-acme", "https://api.outboundsync.com/instantly/abc")
     germany = fake.add_campaign("ws-acme", "Germany", status=1, steps=[Step("Hi", "<p>Hi</p>")])
     fake.set_numbers(germany, emails_sent_count=120, reply_count_unique=6)    # its analytics
@@ -15,7 +15,7 @@ provider is built on it (`fake.provider()`), and `fake.requests` records every r
     fake.set_lead(germany, "anna@werk1.de", status=-1)    # Instantly marks her email bounced
     fake.answer("GET", "/api/v2/lead-lists", {"items": []})    # any other route
 
-Instantly answers as its API v2 does (read 2026-10-10): every request carries the workspace's key as
+Instantly answers as its API v2 does: every request carries the workspace's key as
 `Authorization: Bearer`; `GET /api/v2/workspaces/current` answers the key's workspace (`id`, `name`,
 `owner`); `GET /api/v2/campaigns` and `GET /api/v2/webhooks` answer a page of `items` and
 `next_starting_after` (the last item's id while more follow; `limit`, `starting_after`), campaigns
@@ -49,7 +49,7 @@ drops the connection before answering; one given `fake.hold(method, path, hold)`
 `fake_openai.Hold`) before doing it; one given `fake.breaks(method, path)` raises an error that is
 no provider's or network's (`Broken`), as a fault anywhere between Atlas and Instantly would.
 
-A request with a key Instantly never gave, or one taken back (`fake.revoke(key)`, as the rep
+A request with a key Instantly never gave, or one taken back (`fake.revoke(key)`, as the user
 deleting it in Instantly), is 401. A workspace whose plan has no API access
 (`fake.without_api(workspace_id)`) answers every request 402; a key whose scopes don't reach
 what was asked (`fake.scoped(key, "/api/v2/webhooks")`) is 403. Webhooks need Instantly's
@@ -121,15 +121,11 @@ class FakeInstantly(httpx.AsyncBaseTransport):
     def __init__(self) -> None:
         self.requests: list[Recorded] = []
         self._workspaces: dict[str, _Workspace] = {}
-        # Each key Instantly gave, by the workspace it is for.
         self._keys: dict[str, str] = {}
         self._revoked: set[str] = set()
-        # Paths a key's scopes don't reach.
         self._out_of_scope: dict[str, set[str]] = {}
-        # How many ids it has handed out, so each is new.
         self._made = 0
         self._busy: list[float | None] = []
-        # Each campaign's numbers, by its id, as Instantly's analytics name them.
         self._numbers: dict[str, Json] = {}
         self._answers: dict[tuple[str, str], Json | list[Json]] = {}
         self._failing: dict[tuple[str, str], tuple[int, str]] = {}
@@ -147,7 +143,7 @@ class FakeInstantly(httpx.AsyncBaseTransport):
         self.add_key(workspace_id, key)
 
     def add_key(self, workspace_id: str, key: str) -> None:
-        """Another key for the workspace, as the rep makes one in Instantly's settings."""
+        """Another key for the workspace, as the user makes one in Instantly's settings."""
         self._keys[key] = workspace_id
 
     def add_webhook(
@@ -269,7 +265,7 @@ class FakeInstantly(httpx.AsyncBaseTransport):
         )
 
     def set_status(self, campaign_id: str, status: int) -> None:
-        """The campaign's status changed in Instantly (the rep launched it there: 1)."""
+        """The campaign's status changed in Instantly (the user launched it there: 1)."""
         self.campaign(campaign_id)["status"] = status
 
     def set_numbers(self, campaign_id: str, **numbers: int) -> None:
@@ -455,7 +451,6 @@ class FakeInstantly(httpx.AsyncBaseTransport):
     def _change(
         self, workspace: _Workspace, method: str, path: str, sent: Any
     ) -> httpx.Response | None:
-        """Instantly's answer to a change it offers; None for any other request."""
         body = cast(Json, sent) if isinstance(sent, dict) else {}
         if method == "POST" and path == "/api/v2/campaigns":
             self._made += 1
@@ -630,7 +625,6 @@ def _emails(emails: list[Json], params: httpx.QueryParams) -> list[Json]:
 
 
 def _leads_page(leads: list[Json], *, body: Json) -> Json:
-    """A page of `/leads/list`: the leads of the campaign `body` names (every lead without one)."""
     campaign = body.get("campaign")
     found = [lead for lead in leads if campaign is None or lead["campaign"] == campaign]
     given = {"limit": str(body.get("limit", 100))}
@@ -640,8 +634,6 @@ def _leads_page(leads: list[Json], *, body: Json) -> Json:
 
 
 def _page(items: list[Json], params: httpx.QueryParams, *, key: str = "id") -> Json:
-    """One page of `items` after the one `starting_after` names (by `key`), and the last one's
-    `key` on it while more follow."""
     limit = int(params.get("limit", "10"))
     after = params.get("starting_after")
     start = next((n + 1 for n, item in enumerate(items) if item[key] == after), 0)

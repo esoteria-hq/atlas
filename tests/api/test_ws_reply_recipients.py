@@ -25,7 +25,6 @@ def connected(rpc: Rpc, browser: TestClient, fake_google: FakeGoogle) -> str:
 
 
 def drafted(fake_openai: FakeOpenAI, rpc: Rpc) -> list[Json]:
-    """A chat run in which the model drafts a reply on thread t1, naming no one; its events."""
     fake_openai.reply(ToolCall("email_send", {"thread_id": "t1", "body": "I'm in."}, call_id="c1"))
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]
@@ -45,7 +44,6 @@ def test_a_reply_after_the_users_own_note_to_nobody_goes_to_whom_it_answers(
 ) -> None:
     mailbox = fake_google.mailbox(ACCOUNT)
     mailbox.add(Mail("t1", TAYLOR, "Come run with us", text="Wednesday?", received=1))
-    # The user's own newest message went to nobody it names (a Bcc to themselves).
     mailbox.add(
         Mail("t1", f"Rowan <{ACCOUNT}>", "Re: Come run with us", text="noted", to="", received=2)
     )
@@ -60,7 +58,6 @@ def test_a_reply_after_the_users_own_note_to_nobody_goes_to_whom_it_answers(
 def test_a_reply_that_reaches_nobody_makes_no_card_and_says_why(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    # Only the user wrote in it, to nobody it names.
     fake_google.mailbox(ACCOUNT).add(
         Mail("t1", f"Rowan <{ACCOUNT}>", "Notes", text="noted", to="", received=1)
     )

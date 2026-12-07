@@ -1,7 +1,4 @@
-"""Atlas withdraws a live card whose ask no longer applies: its unfinished work and pending reviews
-stop with it, so nothing carries on as if the user had dismissed it, and only the named item's own
-live cards can be withdrawn (`test_gmail_reply_withdraws_its_card.py`: the user's own Gmail
-reply)."""
+"""Atlas withdraws a live card whose ask no longer applies."""
 
 import json
 import time
@@ -16,6 +13,7 @@ from atlas.store import stuck_cards
 from atlas.store.db import connect
 from tests.api.atlas_card_results import RESULT
 from tests.api.card_drafts import a_card_with_a_draft
+from tests.api.loop_passes import engine_acted
 from tests.api.open_item_cards import an_open_item
 from tests.api.rpc import Rpc
 from tests.api.test_atlas_card_contract import refusals
@@ -65,8 +63,7 @@ def test_withdrawing_a_card_stops_its_waiting_work_and_its_pending_review(
     assert withdrawn["withdrawn_reason"] == WHY
     [review] = withdrawn["reviews"]
     assert review["id"] == draft["id"] and review["status"] == "dismissed"
-    # The work stopped: nothing carries on as if the user had dismissed the draft.
-    time.sleep(0.6)
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == before + 2
 
 
@@ -159,8 +156,6 @@ def test_a_withdrawn_cards_draft_ends_at_once_though_its_work_was_stopped_before
     ambient(rpc, browser)
     item = an_open_item()
     card, draft, _ = a_card_with_a_draft(datetime.now(UTC), item=item)
-    # Its work was stopped a week before Atlas withdrew its card, as Phil's was (live
-    # 2026-11-11): the withdraw stops nothing new, yet the draft ends with the card.
     with closing(connect()) as database:
         database.execute("UPDATE tasks SET status='stopped',stop_requested=1 WHERE id=?", (card,))
         database.commit()

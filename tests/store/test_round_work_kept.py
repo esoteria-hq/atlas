@@ -1,8 +1,5 @@
-"""Work the Round started before its fact was kept on the work is marked when the profile upgrades
-(202611181201_round_work_kept.sql) exactly as the engine marks it as the work is admitted
-(`round_started`): each piece of work below is built by the engine's own writers, its facts are
-then wiped as an engine before this change kept none, and the backfill must give each the answer
-the engine gave."""
+"""Work the Round started before its fact was kept on the work is marked by the upgrade exactly
+as the engine marks it."""
 
 import sqlite3
 from contextlib import closing
@@ -25,7 +22,6 @@ KEPT = "202611181201_round_work_kept.sql"
 
 
 def _the_rounds_own(database: sqlite3.Connection) -> dict[str, tuple[tasks.Task, bool]]:
-    """The Round's work, and the work made from it, with whether each is the Round's."""
     wake_up, item_id = started_by_the_round(database)
     check = check_fires(database, item_id, wake_up)
     routine = scheduled_from(database, wake_up, "Read Brex's spend")
@@ -33,7 +29,6 @@ def _the_rounds_own(database: sqlite3.Connection) -> dict[str, tuple[tasks.Task,
     database.execute("UPDATE tasks SET session_id=? WHERE id=?", (wake_up.session_id, carried.id))
     database.execute("INSERT INTO execution_followups VALUES(?,?)", (carried.id, wake_up.id))
     round_started.admitted(database, carried.id)
-    # What a Round item's check writes and sets up is the Round's too, and so on down.
     written = opened_by(database, check, "acme-payment")
     from_the_check = scheduled_from(database, check, "Read Brex's spend again")
     deeper = ran(database, from_the_check, "scheduled:2")
@@ -57,7 +52,6 @@ def _the_rounds_own(database: sqlite3.Connection) -> dict[str, tuple[tasks.Task,
 
 
 def _what_the_user_made_theirs(database: sqlite3.Connection) -> dict[str, tuple[tasks.Task, bool]]:
-    """The Round's work the user answered, and what follows from their answer."""
     answered, answered_item = started_by_the_round(database, "globex-renewal")
     task_directions.add_authority(database, answered.id, "Yes.", now=NOW)
     wake_up, item_id = started_by_the_round(database, "umbrella-renewal")
@@ -66,7 +60,6 @@ def _what_the_user_made_theirs(database: sqlite3.Connection) -> dict[str, tuple[
     routine = scheduled_from(database, wake_up, "Read Brex's spend for Umbrella")
     run = ran(database, routine, "scheduled:1")
     task_directions.add_authority(database, run.id, "Go on.", now=NOW)
-    # An item the Round's Wake-up wrote after the user answered it, and one it wrote before.
     after, _ = started_by_the_round(database, "hooli-renewal")
     task_directions.add_authority(database, after.id, "Yes.", now=NOW)
     written_after = opened_by(database, after, "hooli-payment")
@@ -96,7 +89,6 @@ def _what_the_user_made_theirs(database: sqlite3.Connection) -> dict[str, tuple[
 
 
 def _not_the_rounds(database: sqlite3.Connection) -> dict[str, tuple[tasks.Task, bool]]:
-    """Work on an item the user's chat opened, and Atlas's own work outside the Round."""
     users = opened_by(database, asked(database, "Follow Initech's renewal"), "initech-renewal")
     on_users = round_wake_up(database, users.id)
     routine = scheduled_from(database, on_users, "Read Brex's spend for Initech")
@@ -135,7 +127,6 @@ def test_the_backfill_marks_what_the_engine_marks_as_work_is_admitted(tmp_path: 
         runtime = {
             name: round_started.by_the_round(database, task) for name, (task, _) in cases.items()
         }
-        # An engine before this change kept none of it.
         database.execute("UPDATE tasks SET round_work=0")
         database.execute("UPDATE open_items SET round_work=0, taken_by_the_user=0")
         database.execute("UPDATE routines SET round_work=0")

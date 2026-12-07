@@ -1,6 +1,5 @@
-"""What Atlas did lists the file a chat finished with, never the working copies it made on the way
-(.scratch/verification-2026-11-03/issues/76-what-atlas-did-one-page-small-changes.md): the files a
-chat sent the user are its finished ones; work that sent none keeps the newest of each name."""
+"""What Atlas did lists the file a chat finished with, never the working copies it made on the
+way."""
 
 from contextlib import closing
 from typing import Any
@@ -52,7 +51,6 @@ def _written() -> list[str]:
 def test_only_the_file_the_chat_sent_is_written_for_the_user(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-04 a PDF chat left inspect.pdf, a -v2 and its .html beside the finished PDF.
     for name, words in [
         ("inspect.docx", "Looking."),
         ("Checklist-v2.docx", "Five points."),

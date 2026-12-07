@@ -1,8 +1,5 @@
-// Settings › Auto-review: what
-// Atlas can do without asking the user. Their rules first (`AutoReview.tsx`), then what always
-// asks them whatever a rule says (the floor, `atlas/tools/floor.py`, said as tags), texts
-// (`TextSends.tsx`), the apps on their Mac they always allow (`MacAppGrants.tsx`), and where each
-// app's own actions are set.
+// Settings › Auto-review: what Atlas can do without asking the user.
+import { MANY_PEOPLE } from "../../../contract/generated";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { AutoReviewSection } from "./AutoReview";
@@ -11,13 +8,12 @@ import { SettingsFrame } from "./SettingsPage";
 import { TextSendsSection } from "./TextSends";
 import { Group, NOTE } from "./settings-parts";
 
-/** What keeps its card or refusal whatever a rule says: the floor, in code. */
 const ALWAYS_ASKS = [
   "Payments and purchases",
   "Deleting for good",
   "Access changes",
   "Campaigns",
-  "Sends to more than 10 people",
+  `Sends to more than ${MANY_PEOPLE} people`,
   "Attachments and private links",
 ] as const;
 

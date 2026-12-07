@@ -1,7 +1,5 @@
-"""The user's own Claude Code and Codex on a Windows PC, where the app installs them
-(desktop/src/main/self-hosting/plan-installs.ts): found in ~/.local/bin as `.exe`s with nothing on
-the engine's PATH, and started with Windows's own folders, without which Claude Code can't find
-the user's home and stops before its first word (seen on the PC, 2026-12-03)."""
+"""The user's own Claude Code and Codex on a Windows PC: found in ~/.local/bin as `.exe`s, and
+started with Windows's own folders, without which Claude Code can't find the user's home."""
 
 import os
 import sys

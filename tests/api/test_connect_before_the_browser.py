@@ -1,8 +1,4 @@
-"""Connections before the browser (`atlas.tools.connect_first`), over /ws: work that would hand the
-user the Screen, or leave a login card, on a site of an app Atlas can connect and the user hasn't
-asks for the connection instead, for any such app and in chat and in work nobody watches alike;
-a site of no app, or an app already connected, keeps Take over and the login card. Live
-2026-11-07 a check met GitHub's "Page not found" signed out and asked the user to Take over."""
+"""Connections before the browser (`atlas.tools.connect_first`), over /ws."""
 
 import json
 from typing import Any
@@ -29,7 +25,6 @@ REASON = "Sign in to the portal so Atlas can read the deals."
 
 
 def _connect(app: str) -> Json:
-    """A Connect fix whose need line names its app."""
     name = SITES[app][1]
     return {
         "stuck_fix": "connect",
@@ -63,7 +58,6 @@ def _output(fake_openai: FakeOpenAI, call_id: str) -> Json:
 
 
 def _refusals(fake_openai: FakeOpenAI) -> list[str]:
-    """Every refusal the run read, once each, oldest first."""
     said: list[str] = []
     for request in fake_openai.requests:
         for item in conversation(request):
@@ -75,12 +69,10 @@ def _refusals(fake_openai: FakeOpenAI) -> list[str]:
 
 
 def _asked_to_connect_instead(fake_openai: FakeOpenAI) -> list[str]:
-    """The refusals that asked for a connection instead."""
     return [said for said in _refusals(fake_openai) if CONNECT_INSTEAD in said]
 
 
 def _stuck_on(fake_openai: FakeOpenAI, page: str, *fixes: Json) -> None:
-    """A check that opens `page` and then publishes its stuck card with each fix in turn."""
     script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": page}))
     for fix in fixes:
         fake_openai.reply(ToolCall("PublishResultCard", {**RESULT, "stuck_reason": REASON, **fix}))
@@ -100,7 +92,6 @@ def test_take_over_on_a_site_of_an_app_the_user_can_connect_is_refused_for_its_c
     assert f"This page is {name}'s" in refused
     assert f"stuck_fix connect and connector {app!r}" in refused
     assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", app)
-    # The card leads with what Atlas needs, in one sentence, which its Connect key does.
     assert card["stuck_need"] == f"Connect {name} so Atlas can read the deals."
 
 

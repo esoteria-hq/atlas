@@ -1,6 +1,5 @@
-"""The desktop's timings (`desktop.beats`): what happened on the rep's computer and when, sent to
-the engine to join the Trace of the run it belongs to. Never the desktop's whole log, which the
-user saves only by asking (Help, Save a debug report…)."""
+"""The desktop's timings (`desktop.beats`): what happened on the user's computer and when, sent to
+the engine to join the Trace of the run it belongs to."""
 
 from typing import Literal, Self
 
@@ -13,7 +12,7 @@ MAX_DETAIL = 300
 MAX_ERROR_DETAIL = 4_000
 
 # What happened: a Compose press's key held, its capsule showing it working, the press sent, the
-# answer shown, the answer typed where the rep was (or left on the clipboard), a press that
+# answer shown, the answer typed where the user was (or left on the clipboard), a press that
 # failed; and an error the desktop met.
 type DesktopBeatKind = Literal[
     "compose.pressed",
@@ -29,14 +28,20 @@ type DesktopBeatKind = Literal[
 class DesktopBeat(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: DesktopBeatKind
-    # When, in Unix seconds on the rep's computer.
-    at: float
-    # The session it belongs to, once known (a press's, once sent; an error's, the chat open in
-    # the main window then); null for one of none.
-    session_id: str | None
-    # A short word on it: the app typed into, why it failed; an error's scrubbed text. Never what
-    # the user said.
-    detail: str = Field(max_length=MAX_ERROR_DETAIL)
+    at: float = Field(description="When, in Unix seconds on the user's computer.")
+    session_id: str | None = Field(
+        description=(
+            "The session it belongs to, once known (a press's, once sent; an error's, the "
+            "chat open in the main window then); null for one of none."
+        )
+    )
+    detail: str = Field(
+        max_length=MAX_ERROR_DETAIL,
+        description=(
+            "A short word on it: the app typed into, why it failed; an error's scrubbed "
+            "text. Never what the user said."
+        ),
+    )
 
     @model_validator(mode="after")
     def _short_but_an_error(self) -> Self:
@@ -47,8 +52,10 @@ class DesktopBeat(BaseModel):
 
 class DesktopBeatsParams(Keyed):
     model_config = ConfigDict(extra="forbid")
-    # Oldest first; those held while the engine was out of reach come together.
-    beats: list[DesktopBeat] = Field(max_length=500)
+    beats: list[DesktopBeat] = Field(
+        max_length=500,
+        description="Oldest first; those held while the engine was out of reach come together.",
+    )
 
 
 class DesktopBeatsResult(BaseModel):

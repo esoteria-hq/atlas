@@ -1,6 +1,5 @@
 """The user's Pause and Resume of their own routine, pressed so close together that the Resume
-arrives while the Pause still tells the cloud computer of the run it stopped: the routine ends as
-the last press left it, on and with nothing holding its runs (formal/routines, OnMeansItRuns)."""
+arrives while the Pause still tells the cloud computer of the run it stopped."""
 
 import asyncio
 import sqlite3
@@ -18,8 +17,6 @@ from tests.store.work_origins import NOW, run_of, saved_routine
 
 
 class _SlowComputer:
-    """A cloud computer that takes its time hearing of a stopped run, until let go."""
-
     def __init__(self) -> None:
         self.told = asyncio.Event()
         self.go_on = asyncio.Event()

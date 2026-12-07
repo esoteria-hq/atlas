@@ -1,7 +1,5 @@
-// Settings › What Atlas brings you as the engine serves it (bringing.*): the page a test seeds, and
-// every change made on it the way the engine makes it, answering the whole page. Each change is
-// kept in `changes` with its params, so a test reads what the page asked for. A lesson removed or
-// corrected that isn't there is refused, as the engine does, in the page's words.
+// Settings › What Atlas brings you as the engine serves it (bringing.*), each change kept in
+// `changes`.
 import type { BringingPage, RpcMethods } from "../../src/contract/generated";
 
 type Method =
@@ -65,12 +63,19 @@ export class FakeBringing {
     },
     "bringing.add_check": (params, { answer }) => {
       this.changes.push({ method: "bringing.add_check", params });
-      this.page.standing_checks.push(params.check);
+      const area = params.area ?? null;
+      // An area holds one check: a new one replaces it.
+      if (area)
+        this.page.standing_checks = this.page.standing_checks.filter((each) => each.area !== area);
+      this.page.standing_checks.push({ check: params.check, area });
       answer(this.now());
     },
     "bringing.remove_check": (params, { answer }) => {
       this.changes.push({ method: "bringing.remove_check", params });
-      this.page.standing_checks = this.page.standing_checks.filter((each) => each !== params.check);
+      const area = params.area ?? null;
+      this.page.standing_checks = this.page.standing_checks.filter(
+        (each) => each.check !== params.check || each.area !== area,
+      );
       answer(this.now());
     },
     "bringing.remove_lesson": (params, { answer, refuse }) => {

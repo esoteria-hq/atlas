@@ -33,7 +33,6 @@ def _profile_at(home: str) -> None:
 
 
 def run_case(args: argparse.Namespace) -> dict[str, Any]:
-    """Drive the public socket from request to result or an actual wait, including helper turns."""
     sys.path.insert(0, str(args.source.resolve()))
     sys.path.insert(1, str(HERE.resolve()))
     fixture = importlib.import_module("chat_initiative_fixtures")
@@ -132,7 +131,6 @@ def run_case(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _ready(rpc: Any, browser: Any, google: Any, address: str) -> None:
-    """Every routine off, so only the chat runs, and `address` connected at Google."""
     from tests.api.google_accounts import connect_google
 
     for routine in rpc.call("routine.list")["routines"]:
@@ -164,7 +162,6 @@ def _first_source(events: list[dict[str, Any]]) -> float | None:
 
 
 def _finish(rpc: Any, session: str, start: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Observe all root replies until the task finishes or genuinely needs the user."""
     events: list[dict[str, Any]] = []
     task: dict[str, Any] = {}
     for _ in range(12):

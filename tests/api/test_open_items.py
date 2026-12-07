@@ -1,5 +1,8 @@
 """Open items are a private working document, maintained through Atlas's public conversations."""
 
+import pytest
+
+from tests.api.loop_passes import Passes, engine_acted
 from tests.api.model_calls import wait_progressing
 from tests.api.open_item_steps import into_an_ask_box
 from tests.api.open_item_writes import block, file_call
@@ -7,7 +10,7 @@ from tests.api.rpc import Rpc
 from tests.api.tool_runs import steps
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
-from tests.waits import HANG_GUARD
+from tests.waits import HANG_GUARD, until
 
 
 def test_atlas_keeps_a_pending_outcome_after_the_email_step(
@@ -75,7 +78,6 @@ def test_pending_outcome_advances_in_place_and_rejects_stale_edits(
         if part.get("type") == "function_call_output"
     ]
     item = outputs[-1]["item"]
-    # The item's version a read gave before the PO arrived: a write carrying it later is stale.
     stale = item["revision"]
     fake_openai.reply(
         ToolCall(
@@ -129,7 +131,7 @@ def test_pending_outcome_advances_in_place_and_rejects_stale_edits(
 
 
 def test_open_item_check_runs_without_creating_a_routine_tile(
-    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import time
     from datetime import timedelta
@@ -155,7 +157,6 @@ def test_open_item_check_runs_without_creating_a_routine_tile(
     fake_openai.reply("I will follow the PO.")
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Keep track of the Acme PO.")
-    # An ask box's item: its check is a Wake-up's, not a Comeback in a chat.
     into_an_ask_box(session)
     assert rpc.call("routine.list")["routines"] == before
     fake_openai.reply(
@@ -169,9 +170,13 @@ def test_open_item_check_runs_without_creating_a_routine_tile(
         time.sleep(0.02)
     assert "acme-next-po" in str(fake_openai.requests[-1]["input"])
     assert rpc.call("execution.list")["cards"] == []
-    # A check that left no reason to look again leaves no next one: the item waits for news.
+    checks = Passes(monkeypatch, "atlas.proactive.next_check_wakes.start_due")
+    until(
+        lambda: not any(t["status"] in {"ready", "running"} for t in rpc.call("task.list")["tasks"])
+    )
     clock.now += timedelta(days=1, seconds=1)
-    time.sleep(1)
+    checks.wait(more=3)
+    engine_acted(fake_openai)
     assert len(fake_openai.requests) == 4
     assert rpc.call("execution.list")["cards"] == []
 
@@ -282,7 +287,6 @@ def test_initially_paused_outcome_retains_its_inactive_state_without_a_check(
 def test_a_paused_outcome_added_with_no_check_time_at_all_is_kept(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Seen 2026-10-20: an add that left check_at out failed with KeyError: 'check_at'.
     import json
 
     fake_openai.reply(
@@ -416,7 +420,6 @@ def test_more_than_32_checks_can_keep_advancing_and_then_resolve_the_same_outcom
     fake_openai.reply("Following the renewal privately.")
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Follow the renewal until it is accepted.")
-    # An ask box's item: each check is a Wake-up's, not a Comeback in a chat.
     into_an_ask_box(session)
     outputs = [
         json.loads(part["output"])
@@ -526,14 +529,12 @@ def test_inherited_deadline_preserves_a_pending_outcome_with_inactive_monitoring
     assert state["monitoring"] == "paused"
     assert state["check_at"] is None
     assert "horizon" in state["inactive_reason"]
-    # Monitoring that ends undone is never silent: one stuck card tells the rep.
     [card] = [c for c in rpc.call("execution.list")["cards"] if c["stuck_reason"]]
     assert card["needs_you"] is True
     assert card["stuck_reason"] == (
         "Atlas stopped checking on “Invoice 123 remains unpaid.”: its deadline passed and it"
         " isn't done yet. Check on it yourself, or ask Atlas to keep following it."
     )
-    # Its fix is one the engine carries out: Try again runs Atlas on it.
     fake_openai.reply("Invoice 123 is still unpaid.")
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"] is True
 
@@ -637,9 +638,8 @@ def test_the_reps_stop_on_a_check_card_pauses_monitoring_with_its_reason(
 def test_dismissing_a_card_keeps_following_its_open_items(
     fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
-    """Dismiss hides the card and stops the work waiting on the user; the Open items stay
-    followed, the card's own and those its work added (ADR 2026-10-14: hiding a card changes
-    attention, never the outcome)."""
+    """Hiding a card changes attention
+    (docs/adr/2026-10-14-open-items-track-unfinished-outcomes.md)."""
     from contextlib import closing
     from datetime import timedelta
 

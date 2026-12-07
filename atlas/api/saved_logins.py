@@ -2,12 +2,7 @@
 `.decline`, and the `saved_login.card` event, published as a row changes, mid-call too
 (`tools.saved_login_fills.show_rows_with`).
 
-A row's username is read from the Vault as it is shown, for the user's eyes only. Allow and Don't
-allow answer a Vault login's ask before it fills a website it isn't saved for, by click only (no
-spoken approve reaches them): Allow claims the ask, adds that website to the login, and fills the
-page in front if it is still on that website; Don't allow fills and saves nothing. Either carries
-the chat on with the outcome only, never a value (`sign_in_answers.carry_on`)
-(docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md)."""
+See docs/adr/2026-11-02-cards-take-one-layout-in-atlas-look.md."""
 
 from __future__ import annotations
 
@@ -72,7 +67,6 @@ def view(database: sqlite3.Connection, row: saved_login_rows.SavedLoginRow) -> S
 
 
 def _username(database: sqlite3.Connection, entry_id: str | None) -> str:
-    """The Vault login's username, "" when there is none to read."""
     if entry_id is None:
         return ""
     try:
@@ -118,7 +112,6 @@ async def _allowed(
     task: tasks.Task,
     computer: CloudComputer,
 ) -> str:
-    """Add the row's website to its login and fill the page there; what the model is told."""
     database = connection.database
     clock = connection.accounts.clock
     site = site_words(row.origin)
@@ -142,7 +135,6 @@ async def _allowed(
             database, row, fills, computer, asker, lambda: clock().timestamp()
         )
     except CloudComputerError as error:
-        # Settles a row the page check left filling; one the fill settled stays as it is.
         settle_showing(database, row, "failed", clock().timestamp(), str(error))
         return _failed(row, str(error))
     finally:
@@ -156,7 +148,6 @@ async def _allowed(
 
 
 def _not_saved(error: Exception) -> str:
-    """Why the login couldn't be used on the new website, in the user's words."""
     if isinstance(error, VaultUnavailable):
         return str(error)
     if isinstance(error, LookupError):
@@ -189,8 +180,6 @@ async def decline(connection: RpcConnection, params: SavedLoginParams) -> SavedL
 def _waiting(
     connection: RpcConnection, row_id: str
 ) -> tuple[saved_login_rows.SavedLoginRow, tasks.Task]:
-    """The ask and the work waiting on it; refused when either no longer waits, and the ask, if it
-    still waited, ends."""
     row = saved_login_rows.find(connection.database, row_id)
     if row is None or row.state != "asking":
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)

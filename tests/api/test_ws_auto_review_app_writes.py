@@ -1,9 +1,4 @@
-"""Auto Review checks app and MCP writes (`RunAppAction`; .scratch/approvals-auto-review/spec.md,
-Q6), over /ws with a scripted reviewer: on Auto-review, a change in one of the user's apps whose
-effect is known and clear of the floor is reviewed and, allowed, runs with no card; a block goes
-back to Atlas with the reviewer's reason and only its retry makes the Auto Review card, whose
-Allow once carries the change out; a custom MCP server's change is reviewed the same way; and
-Needs approval keeps the change on its card with no review."""
+"""Auto Review checks app and MCP writes, over /ws with a scripted reviewer."""
 
 import json
 from collections.abc import Iterator
@@ -43,7 +38,6 @@ REASON = "This moves the Acme deal to a new stage. Nobody asked for that change.
 def copper(
     rpc: Rpc, browser: TestClient, fake_api_apps: dict[str, FakeRestVendor]
 ) -> FakeRestVendor:
-    """Priya's Copper, connected, answering a deal move; its calls start empty after."""
     fake = fake_api_apps["copper"]
     connect(rpc, browser, fake, PRIYA)
     fake.answer("updateOpportunity", lambda call: {"id": 42, **call.body})
@@ -78,7 +72,6 @@ MOVED = ApiCall("updateOpportunity", {"id": "42"}, {}, {"pipeline_stage_id": 987
 
 
 def _moves(copper: FakeRestVendor) -> list[ApiCall]:
-    """The deal moves Copper was sent, leaving out the reads that name records on a card."""
     return [call for call in copper.calls if call.method == "updateOpportunity"]
 
 
@@ -148,7 +141,6 @@ def server() -> Server:
 
 @pytest.fixture
 def custom_rpc(server: Server, fake_openai: FakeOpenAI) -> Iterator[Rpc]:
-    """A profile whose custom MCP connections reach `server`."""
     providers = Providers(
         custom_http=httpx.AsyncClient(transport=httpx.MockTransport(server.answer))
     )
@@ -179,7 +171,6 @@ def test_a_custom_mcp_servers_change_is_reviewed_and_runs_with_no_card(
     assert _cards(events) == []
     [asked] = reviewed(fake_openai)
     assert _proposed(asked)["effect"] == "Update Priya"
-    # The server's own tool, as its contract lists it, is the definition judged.
     assert _proposed(asked)["tool_definition"]["name"] == "find_contact"
     assert [
         json.loads(r.content)["params"]["name"]
@@ -201,8 +192,6 @@ def test_an_mcp_apps_change_is_reviewed_with_the_vendors_own_tool_and_its_annota
     browser: TestClient,
     fake_vendor_mcp_apps: dict[str, FakeMcpVendor],
 ) -> None:
-    """The reviewer gets the MCP tool's definition and annotations, not only the generic
-    tool Atlas calls it through."""
     todoist = fake_vendor_mcp_apps["todoist"]
     todoist.add_tool(
         "add-tasks",
@@ -258,7 +247,6 @@ def test_an_app_change_atlas_started_itself_is_reviewed_as_its_own_and_runs_with
         },
     )["routine"]["id"]
     with closing(connect()) as database:
-        # A check Atlas scheduled from its own Wake-up: work nobody asked for.
         routines.made_by_atlas(database, routine_id, "atlas_initiated", "a-wake-up")
         database.commit()
     fake_openai.reply(ToolCall("RunAppAction", MOVE, call_id="call-1"))

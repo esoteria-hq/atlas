@@ -83,8 +83,6 @@ async def offer(
 
 
 def _changeable(connection: RpcConnection, provider: str) -> str:
-    """The provider's name, as the user knows it. Raises RpcError where this Atlas offers no own
-    app with it, or while an account of the user's is connected to it."""
     name = PROVIDER_NAMES.get(provider, provider)
     steps = connection.accounts.providers.own_app_steps(provider)
     if steps is None:

@@ -8,12 +8,9 @@ import sqlite3
 from atlas.store import connect_cards
 from atlas.store.connect_cards import ConnectCard
 
-# How long a waiting card holds a second one back.
 REPEAT_SECONDS = 30 * 60
 
 _SOME_WORDS = r"(?:[\w']+\s+){0,4}"
-# The user asking for a fresh sign-in in their own words (English and the
-# commonest other forms).
 _RECONNECT = re.compile(
     r"(?<![\w'’])(?:"
     + "|".join(

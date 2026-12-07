@@ -1,9 +1,4 @@
-// A file the rep sent with a message, opened in the side pane like a file Atlas made: its id is
-// `sent:` with its chat, file id, size and name, and its bytes are read back from the engine
-// (`message_file.read`). What the pane draws from bytes alone previews so: a PDF's pages, words.
-// What it can't, the engine reads for it (`engine-reads.ts`): a Word, PowerPoint, notebook or
-// email file's words (`message_file.text`), a workbook's sheets (`message_file.sheets`), a HEIC or
-// TIFF as the picture the engine draws of it (`message_file.picture`), downloaded as sent.
+// A file the user sent with a message, opened in the side pane like a file Atlas made (id `sent:`).
 import type { EngineClient } from "../../shared/engine-client";
 import { type EngineRoutes, withEngineFiles } from "./engine-reads";
 import { readMessageFile } from "./message-file-bytes";
@@ -18,7 +13,7 @@ interface SentFile {
   name: string;
 }
 
-/** The pane's id for a file the rep sent. */
+/** The pane's id for a file the user sent. */
 export const sentFileId = ({ sessionId, fileId, size, name }: SentFile): string =>
   `${PREFIX}${sessionId}:${fileId}:${size}:${encodeURIComponent(name)}`;
 

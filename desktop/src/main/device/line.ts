@@ -1,12 +1,5 @@
-// The device line (WS /device, atlas/api/device_ws.py;
-// docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md): main keeps it
-// open for as long as Atlas runs, window or not. It says which Device this is, what is switched on
-// here (the Mac route's switch included, and the folders of Files Atlas may open, told again only
-// when they or the switches changed) and the zone its clock is in, answers each ask the engine
-// sends, tells it when a coding job on this Mac ended (again after each answered hello until the
-// engine says it heard, `coding_job_heard`), checks a quiet line is still alive, closes as the
-// computer goes to sleep, and redials after a drop, a dead line or a wake on the rule every line to
-// Atlas keeps (shared/redial.ts).
+// The device line (WS /device, atlas/api/device_ws.py), open while Atlas runs, window or not.
+// docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md (allow-word: rep)
 import { clientProtocols } from "../../shared/client-version";
 import {
   type CodingJobOnTheMac,
@@ -35,14 +28,13 @@ export interface SocketEvents {
 }
 
 export interface LinePorts {
-  /** The rep's server, read fresh on every dial; null while Atlas isn't set up. */
+  /** The user's server, read fresh on every dial; null while Atlas isn't set up. */
   connection(): Connection | null;
   open(url: string, protocols: string[], events: SocketEvents): LineSocket;
   /** Who this Device is, what is switched on here and the zone its clock is in now. */
   hello(): Omit<DeviceHello, "type">;
   /** Does the ask; rejects with DeviceRefused, or anything else as failed. */
   answer(ask: DeviceAsk): Promise<DeviceResult>;
-  /** A number in [0, 1) that spreads the redials; Math.random unless a test fixes it. */
   random?: () => number;
   /** The engine answered: the line carries what this Device says. */
   ready?(): void;
@@ -53,13 +45,10 @@ export interface LinePorts {
 export interface DeviceLine {
   /** What is switched on here changed: tell the engine. */
   switched(): void;
-  /** The user switched the cloud computer's browsing through this Mac on or off. */
   routed(on: boolean): void;
-  /** The rep is using this computer now. */
+  /** The user is using this computer now. */
   active(): void;
-  /** This computer's clock moved to another zone. */
   zoned(timezone: string): void;
-  /** A coding job on this Mac ended a turn: tell the engine how. */
   codingJobEnded(job: CodingJobOnTheMac): void;
   /** The computer is going to sleep: close the line now, so the engine lets this Mac go at once
    * rather than when its pings go unanswered, and dial nothing until the wake's `check`. */
@@ -72,10 +61,9 @@ export interface DeviceLine {
   stop(): void;
 }
 
-/** A line the engine has said nothing on for this long is checked: it is sent the zone the engine
- * already has, which it answers with `ready` (atlas/api/device_ws.py has no ping frame, and Node's
- * WebSocket answers the server's own pings without telling anyone). A Mac that slept or changed
- * network can hold a socket that looks open and carries nothing. */
+/** A line the engine has said nothing on for this long is checked with the zone it already has,
+ * answered with `ready`: the engine has no ping frame, Node's WebSocket answers server pings
+ * silently, and a Mac that slept can hold a socket that looks open and carries nothing. */
 export const QUIET_MS = 45_000;
 /** How long the engine has to answer a dial's hello or a check before the line counts as dead. */
 export const ANSWER_MS = 15_000;
@@ -84,13 +72,9 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
   let socket: LineSocket | null = null;
   let open = false;
   let stopped = false;
-  // Asleep since the computer said it is going to sleep, until it says it woke.
   let asleep = false;
-  // Waiting to check a quiet line; waiting for the engine to answer a hello or a check.
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
-  // The switches frame as the engine last heard them on this line, so one it already has (a page
-  // read that found nothing new) isn't sent again.
   let told = "";
 
   const send = (frame: DeviceFrame) => {
@@ -104,8 +88,6 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     );
   };
 
-  /** A frame from the engine: ready, or an ask. An ask for a method this app doesn't know is
-   * refused; a frame it can't read is left unanswered. */
   const heard = (text: string) => {
     alive();
     const frame = readJson(text);
@@ -132,7 +114,6 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     answer(ask as DeviceAsk);
   };
 
-  /** The engine said something: the line carries, and is checked again once quiet. */
   const alive = () => {
     clearTimeout(deadline);
     deadline = undefined;
@@ -140,8 +121,6 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     quiet = setTimeout(probe, QUIET_MS);
   };
 
-  /** Sends the zone the engine already has, to be answered with `ready`. A line whose zone is
-   * unknown can't be checked, and stays until it closes. */
   const probe = () => {
     quiet = undefined;
     const timezone = ports.hello().timezone;
@@ -157,7 +136,6 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     }, ANSWER_MS);
   };
 
-  /** The line closed or went dead: let it go and redial on the schedule. */
   const dropped = (mine: LineSocket) => {
     socket = null;
     open = false;
@@ -248,7 +226,6 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
   };
 }
 
-/** The switches a hello says, as the frame that tells them again. */
 function switchesOf({ connectors, files_open }: Omit<DeviceHello, "type">): string {
   const frame: DeviceConnectors = {
     type: "connectors",

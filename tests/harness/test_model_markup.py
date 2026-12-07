@@ -45,7 +45,6 @@ async def _sent(fake_openai: FakeOpenAI, content: str) -> list[str]:
     return [event.message.content for event in events if isinstance(event, MessageSent)]
 
 
-# Live 2026-11-06: an answer ended "to them.</｜｜DSML｜｜ parameter>".
 async def test_a_message_ending_in_deepseeks_closing_tag_is_sent_without_it(
     fake_openai: FakeOpenAI,
 ) -> None:
@@ -92,8 +91,6 @@ async def test_a_reply_that_ends_on_words_is_sent_without_the_tag(fake_openai: F
     assert sent == ["Start with the email."]
 
 
-# Live 2026-11-06: a Canvas's code came with a raw tab inside its text, which strict JSON forbids,
-# so the call was refused as "Tool arguments must be a valid JSON object" and the Canvas never made.
 async def test_a_call_with_a_raw_tab_or_line_break_in_its_words_still_runs(
     fake_openai: FakeOpenAI,
 ) -> None:

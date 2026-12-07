@@ -1,6 +1,4 @@
-// The foot of Needs you: the page holds only what waits on the user,
-// so what Atlas finished is one line here, today's count and the way to its whole record on What
-// Atlas did. Housekeeping (an inbox read, something learned) isn't counted.
+// The foot of Needs you: what Atlas finished today, in one line, and the way to What Atlas did.
 import { useTodayActivity } from "../../api/today-activity";
 import { useNavigator } from "../../store/nav";
 

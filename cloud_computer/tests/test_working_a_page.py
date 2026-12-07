@@ -1,5 +1,4 @@
-"""Atlas works a page: click, type, choose, press keys, scroll, go back, use tabs, upload a file.
-Every action answers the page as it stands once it has settled."""
+"""Atlas works a page: click, type, choose, press keys, scroll, go back, use tabs, upload a file."""
 
 import time
 from pathlib import Path
@@ -21,7 +20,6 @@ def open_page(service: TestClient, url: str) -> Json:
 
 
 def ref_of(page: Json, role: str, name: str | None = None, *, identity: str = "") -> int:
-    """The number the page view gives the `role` element named `name` (`page_view.ref`)."""
     return page_view.ref(str(page["snapshot"]), role, name, identity=identity)
 
 
@@ -117,7 +115,6 @@ def test_back_returns_to_the_page_before(service: TestClient, pages: str) -> Non
 def test_a_link_that_opens_a_tab_can_be_listed_switched_to_and_closed(
     tmp_path: Path, pages: str
 ) -> None:
-    # Normal multi-tab startup gets a generous deadline; timeout tests keep their short one.
     with service_on(tmp_path, give_up_after=10) as service:
         page = open_page(service, f"{pages}/form.html")
         act(service, "click", ref=ref_of(page, "link", "Open pricing in a new tab"))
@@ -180,7 +177,6 @@ def test_a_page_that_never_finishes_loading_is_given_up_on(data_dir: Path, pages
 
 
 def test_a_tab_that_crashed_is_opened_again_at_the_last_page(data_dir: Path, pages: str) -> None:
-    # Successful recovery gets time for attachment; readiness-budget tests prove short deadlines.
     with service_on(data_dir, give_up_after=10) as service:
         open_page(service, f"{pages}/pricing.html")
         service.post("/browser/navigate", json={"url": "chrome://crash", **ASKER})
@@ -211,7 +207,6 @@ def test_an_action_the_browser_cant_do_keeps_its_reason(service: TestClient, pag
 
 
 def test_drag_one_element_onto_another(service: TestClient, pages: str) -> None:
-    # Sweep prompt N05 (2026-10-21): with clicks only, Atlas couldn't swap two columns.
     page = open_page(service, f"{pages}/drag.html")
     dropped = act(
         service,
@@ -219,12 +214,10 @@ def test_drag_one_element_onto_another(service: TestClient, pages: str) -> None:
         ref=ref_of(page, "div", identity="a"),
         target=ref_of(page, "div", identity="b"),
     )
-    assert dropped["title"] == "BA"  # the page writes its columns' order on a drop
+    assert dropped["title"] == "BA"
 
 
 def test_an_element_the_page_removed_is_gone_not_a_failure(service: TestClient, pages: str) -> None:
-    # Sweep prompt D02 (2026-10-21): checking a click on an element the page had replaced
-    # answered HTTP 500.
     page = open_page(service, f"{pages}/vanishing.html")
     ref = ref_of(page, "button", "Claim offer")
     time.sleep(2)
@@ -234,8 +227,6 @@ def test_an_element_the_page_removed_is_gone_not_a_failure(service: TestClient, 
 
 
 def test_scroll_inside_one_box_by_screens(service: TestClient, pages: str) -> None:
-    # browser-use scrolls a list inside the page by element and by pages; Atlas had only
-    # whole-page screens.
     page = open_page(service, f"{pages}/scroll-box.html")
     scrolled = act(
         service, "scroll", direction="down", pages=2, ref=ref_of(page, "div", identity="box")
@@ -244,8 +235,6 @@ def test_scroll_inside_one_box_by_screens(service: TestClient, pages: str) -> No
 
 
 def test_the_page_reads_as_clean_markdown_with_its_links(service: TestClient, pages: str) -> None:
-    # browser-use's extract reads the page as Markdown; Atlas read numbered elements or fetched
-    # the address again outside the browser, losing what only the browser shows.
     open_page(service, f"{pages}/pricing.html")
     read = service.post("/browser/read", json=ASKER)
     assert read.status_code == 200, read.text
@@ -265,7 +254,6 @@ def test_a_long_page_reads_on_in_parts(service: TestClient, pages: str) -> None:
 
 
 def test_search_find_and_scroll_to_words_on_the_live_page(service: TestClient, pages: str) -> None:
-    # browser-use's search_page, find_elements and find_text, on the page as the browser has it.
     open_page(service, f"{pages}/long-article.html")
     searched = service.post("/browser/search", json={**ASKER, "pattern": "Section 42"})
     assert searched.status_code == 200, searched.text

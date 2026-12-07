@@ -143,7 +143,6 @@ def test_failed_browser_save_can_resume_and_accept_new_work(
         == 200
     )
     assert service.post("/browser/release", json=ASKER).status_code == 200
-    # An unusable destination models a disk error without replacing the browser driver.
     saved_page = data_dir / "browser-profile" / "atlas-page.json"
     saved_page.mkdir()
     with pytest.raises(OSError):

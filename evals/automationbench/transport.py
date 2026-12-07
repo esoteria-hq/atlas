@@ -14,15 +14,10 @@ from evals.automationbench.world import Asked, Simulation
 
 @dataclass(frozen=True)
 class Call:
-    """One data call that reached the world, for the report: a call AutomationBench answers with
-    an error is often the harness's gap rather than Atlas's mistake."""
-
     method: str
     url: str
     status: int
-    # Answered here, not by AutomationBench (an account's bookkeeping it doesn't simulate).
     here: bool
-    # What a write sent, as the world got it; empty for a read.
     sent: str = ""
 
 

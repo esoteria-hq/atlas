@@ -1,6 +1,4 @@
-"""Atlas keeps within Gmail's per-user quota (250 units a second, a thread read costing 10) at the
-request, however many reads one search fans out to or however many runs search at once, so
-Gmail never refuses it as asking too often."""
+"""Atlas keeps within Gmail's per-user quota (250 units a second, a thread read costing 10)."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta

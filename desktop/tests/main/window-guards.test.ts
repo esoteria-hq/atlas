@@ -1,7 +1,4 @@
-// Every Atlas window's page (main/window-guards.ts) over a fake Electron: a page Electron makes,
-// the capsule's as much as the main window's, opens no window and never navigates away, web and
-// mail links going to the user's browser; and of the browser's permissions only the microphone is
-// granted, only to Atlas's own page.
+// Every Atlas window's page (main/window-guards.ts) over a fake Electron.
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,7 +35,6 @@ type CheckHandler = (
   details: { requestingUrl?: string; isMainFrame: boolean; mediaType?: string },
 ) => boolean;
 
-/** A page as Electron makes one, recording what main sets on it. */
 function aNewPage() {
   const page = {
     openHandler: null as OpenHandler | null,
@@ -68,7 +64,6 @@ function aNewPage() {
   return page;
 }
 
-/** The renderer's page as main loads it, the capsule's hash and all. */
 const APP_PAGE = `${pathToFileURL(join(__dirname, "../../src/renderer/index.html")).href}#capsule`;
 const OUTSIDE = "https://attacker.example/listen";
 

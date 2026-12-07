@@ -1,7 +1,5 @@
-"""Status changes the engine makes to work no run owns (an engine-made card's work, work held
-for the rep), beside a run's own in `tasks`: each one guarded, so it never moves work a run took
-up or that already ended. Work that meets an allowance is paused by
-`task_suspension.suspend_family`."""
+"""Status changes the engine makes to work no run owns, each guarded so it never moves work a run
+took up or that already ended."""
 
 import sqlite3
 
@@ -30,7 +28,7 @@ def wait_on_the_rep(
     result: str | None = None,
     only_if_ready: bool = False,
 ) -> bool:
-    """Leave work no run owns waiting on the rep for `wait` (its result `result` when given), or,
+    """Leave work no run owns waiting on the user for `wait` (its result `result` when given), or,
     with `only_if_ready`, only work that was put back ready, already told; True when it waits.
     Work that completed or was stopped stays as it is; work that failed waits on Try again."""
     sets: dict[str, object] = {"wait_reason": wait, "owner": None, "lease_until": 0}
@@ -48,7 +46,6 @@ def wait_on_the_rep(
 
 
 def ready_again(database: sqlite3.Connection, task_id: str, wait: Wait, *, now: float) -> None:
-    """Work held waiting for `wait` is ready to go on."""
     database.execute(
         "UPDATE tasks SET status='ready',wait_reason=NULL,owner=NULL,lease_until=0,updated_at=? "
         "WHERE id=? AND status='waiting' AND wait_reason=?",

@@ -1,8 +1,4 @@
-// Escape closes one layer, and a press that says nothing loses nothing (FIX-SPEC-PILL-2 P-R201).
-// A follow-up press over an answer, a waiting card or questions that ends without words (Esc, a
-// spoiled press, four silent seconds after a latch, nothing heard) brings back what stood: an
-// answer with no Tab and at least 20 s on its clock, a card with its 60 s afresh, questions with
-// their clock as it was. The cancel tone sounds; no words are shown. A second Esc then closes it.
+// Escape closes one layer, and a press that says nothing loses nothing.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskedQuestion } from "../../src/contract/generated";
 import type { CapsuleView } from "../../src/preload/bridge";
@@ -21,10 +17,14 @@ async function press(compose: Harness, words: string): Promise<void> {
 }
 
 const questions: AskedQuestion[] = [
-  { question: "Which day?", options: ["Monday", "Tuesday"], answer_kind: "choice" },
-] as AskedQuestion[];
+  {
+    question: "Which day?",
+    options: ["Monday", "Tuesday"],
+    answer_kind: "choice",
+    presentation: "question",
+  },
+];
 
-/** What stands before the follow-up press: an answer, a waiting card or questions. */
 const STANDING = {
   answer: async (compose: Harness) => {
     await press(compose, "reply saying Thursday works");
@@ -42,7 +42,6 @@ const STANDING = {
   },
 } as const;
 
-/** The follow-up press ends without words, three ways. */
 const WORDLESS = {
   "key down then Esc": async (compose: Harness) => {
     compose.controller.handle({ kind: "prepare" });
@@ -82,7 +81,7 @@ const sameAs = (before: CapsuleView | undefined): Record<string, unknown> => {
   throw new Error(`nothing stood: ${before?.kind}`);
 };
 
-describe("a follow-up press that says nothing brings back what stood (P-R201)", () => {
+describe("a follow-up press that says nothing brings back what stood", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -96,7 +95,6 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
         await endWordless(compose);
 
         expect(compose.capsule.view).toMatchObject(sameAs(before));
-        // No words on the way: nothing but listening views and the return.
         const between = compose.capsule.views.slice(shownBefore, -1);
         expect(between.filter((view) => view.kind === "notice")).toEqual([]);
         expect(between.filter((view) => view.kind === "hidden")).toEqual([]);
@@ -113,7 +111,6 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
           ]);
           return;
         }
-        // A second Esc closes it.
         compose.escape.press();
         expect(compose.capsule.view).toEqual({ kind: "hidden", closing: "fast" });
       });
@@ -121,7 +118,6 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
   it("an answer comes back with at least 20 s on its clock", async () => {
     const compose = composeHarness();
     await STANDING.answer(compose);
-    // Its own clock (8 s and the write-out) has nearly run out.
     await vi.advanceTimersByTimeAsync(7_000);
     await WORDLESS["key down then Esc"](compose);
     await vi.advanceTimersByTimeAsync(19_900);
@@ -152,7 +148,7 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
     expect(compose.capsule.view).toEqual({ kind: "hidden" });
   });
 
-  it("questions being read come back with their clock still stopped (P7)", async () => {
+  it("questions being read come back with their clock still stopped", async () => {
     const compose = composeHarness();
     await STANDING.questions(compose);
     compose.controller.readingPressed(true);
@@ -183,7 +179,7 @@ describe("a follow-up press that says nothing brings back what stood (P-R201)", 
   });
 });
 
-describe("a refusal with no key to fix it brings back what stood (REVIEW-1-3, CP1-4 and CP1-5)", () => {
+describe("a refusal with no key to fix it brings back what stood", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

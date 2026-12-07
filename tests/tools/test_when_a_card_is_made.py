@@ -1,12 +1,5 @@
-"""The action decision when a call's card is made, asked at its interface (`decide_card`, and the
-typed "send it" through `typed_yes`) with an in-memory database and a scripted reviewer, one test
-per rule: the card is this step's and its task still owns the run; it goes at once on the user's
-request, Always allow or the reviewer's ALLOW, or Auto Review withdraws it, holds it on an Auto
-Review card, keeps it waiting with the reason or asks in the chat; the task's authority changed;
-nothing can carry it out; a draft waits for the user's Send; a Round's card is left to its Open
-item's check; a Subagent's goes back as its draft; a computerUse Subagent's website send waits in
-its parent's chat or goes back to its report; and Stacked execution goes now, repeats or refuses.
-The executor (`carry_out`) is asked where the decision takes a card back or moves it."""
+"""The action decision when a call's card is made, asked at its interface (`decide_card`,
+`typed_yes`), one test per rule."""
 
 import asyncio
 import json
@@ -19,6 +12,7 @@ from datetime import UTC, datetime
 import pytest
 
 from atlas.authority import AuthorityChanged
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.memory.store import MemoryStore
 from atlas.store import action_reviews, permission_levels, sessions, tasks, text_allowances
 from atlas.store.approvals import Card, create_card, find_card
@@ -49,7 +43,7 @@ from atlas.tools.action_decision.when_a_card_is_made import (
     at_once,
     decide_card,
 )
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD, DispatchedCall
+from atlas.tools.auto_review_calls import DispatchedCall
 from atlas.tools.auto_review_gate import CHAT_ASKS
 from atlas.tools.proposed_cards import TypedYes, capture_proposal
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
@@ -65,7 +59,6 @@ APP_CHANGE: JsonObject = {
     "context": {},
 }
 PROPOSED = json.dumps({"approval_id": "<its card>", "message": "Ready for the user's yes."})
-# Stacked's authorization of exact sales work: False lets it go, a reason refuses it.
 type Scope = bool | str | None
 
 
@@ -91,7 +84,6 @@ def _task(
         message_id=message,
         instruction="Go",
         trigger=trigger,
-        # A Round's run is the round toolset's, as `api.rounds` starts it.
         toolset="child" if parent else "round" if trigger == "round" else "chat",
         owner="runner",
         now=NOW,
@@ -112,8 +104,6 @@ def _context(
     at: float = NOW,
     call: str = "call-1",
 ) -> ToolContext:
-    """A call of the user's chat request (or `task`) at `level`, whose card the decision is asked
-    about, with `reviewer` as the run's and Stacked's scope answering `stacked`."""
     task = task or _task(database)
 
     async def authorize(name: str, _arguments: JsonObject, _context: ToolContext) -> Scope:
@@ -162,9 +152,6 @@ def _status(database: sqlite3.Connection, card: Card) -> str | None:
     return found.status if found else None
 
 
-# The card is this step's, and its task still owns the run.
-
-
 def test_a_card_another_step_made_is_refused(database: sqlite3.Connection) -> None:
     context = _context(database)
     card = _card(context, "notes.append", {"text": "Pilot"}, call="call-0")
@@ -178,7 +165,6 @@ def test_a_card_whose_task_stopped_is_refused_and_a_subagents_withdrawn(
 ) -> None:
     parent = _task(database)
     task = _task(database, parent=parent, subagent_type="knowledgeWork") if subagent else parent
-    # Past the task's lease: its run is no longer owned.
     context = _context(database, task=task, at=NOW + 600)
     card = _card(context, "email.send", EMAIL)
 
@@ -189,9 +175,6 @@ def test_a_card_whose_task_stopped_is_refused_and_a_subagents_withdrawn(
     )
     _applied(decision, context)
     assert _status(database, card) == ("dismissed" if subagent else "pending")
-
-
-# It goes at once, or Auto Review says what happens in its place.
 
 
 def test_an_edit_the_user_asked_for_goes_now_on_their_request(
@@ -221,7 +204,6 @@ def test_an_edit_on_always_allow_goes_now_with_no_review(database: sqlite3.Conne
 def test_always_allow_wins_over_an_ask_first_rule_covering_the_action(
     database: sqlite3.Connection,
 ) -> None:
-    """Only the reviewer applies the user's rules, and Always allow skips it."""
     add_rule(database, "Always ask before filing Linear issues", "ask_first", "settings", now=NOW)
     reviewer = ScriptedReviewer(otherwise=block("Your Ask first rule covers Linear issues."))
     call = DispatchedCall("CreateLinearIssue", ISSUE["arguments"], asks_approval=False)
@@ -234,7 +216,6 @@ def test_always_allow_wins_over_an_ask_first_rule_covering_the_action(
     assert reviewer.asked == []
 
 
-# An ordinary edit through a raw Google method, and a raw request's own card.
 SHEET_ROW: JsonObject = {
     "tool": "RunGoogleMethod",
     "arguments": {
@@ -252,8 +233,6 @@ SHEET_ROW: JsonObject = {
 def test_an_ordinary_edit_through_a_raw_google_method_goes_now_as_requested_work(
     database: sqlite3.Connection, level: PermissionLevel, allowed: Allowed
 ) -> None:
-    """Not the floor's raw request: an in-scope ordinary edit, through Auto Review on Auto-review
-    and with no review on Always allow."""
     call = DispatchedCall("RunGoogleMethod", SHEET_ROW["arguments"], asks_approval=False)
     reviewer = ScriptedReviewer(otherwise=allow())
     context = _context(database, reviewer, level=level, dispatched=call)
@@ -343,14 +322,10 @@ def test_an_edit_whose_tasks_authority_changed_is_refused(database: sqlite3.Conn
 def test_an_edit_nothing_can_carry_out_waits_on_its_own_card(
     database: sqlite3.Connection,
 ) -> None:
-    """A card of a kind the user's providers carry out, with none connected to the run."""
     context = _context(database)
     card = _card(context, "notes.append", {"text": "Pilot", "shared": False})
 
     assert _decide(card, context) == WaitsOnCard(PROPOSED, card.id)
-
-
-# A card reaching people.
 
 
 def test_a_drafted_email_waits_for_the_users_send(database: sqlite3.Connection) -> None:
@@ -399,7 +374,6 @@ def test_a_send_blocked_for_who_asked_waits_on_its_draft_card_with_the_reason(
     assert _status(database, card) == "pending"
 
 
-# The send policy and the edit policy decide whether a card goes at once (`at_once`).
 TEXT: JsonObject = {
     "to": "+15551230000",
     "chat_id": "chat-7",
@@ -487,8 +461,8 @@ def test_a_direct_send_waits_on_its_card_with_no_review(
 def test_atlas_own_work_edits_only_the_users_own_things_at_once(
     database: sqlite3.Connection, kind: str, payload: JsonObject, goes: bool
 ) -> None:
-    """docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md: a background run Atlas
-    started keeps the CRM current and its private notes, and a shared note waits for the user."""
+    """A background run keeps the CRM current at once; a shared note waits
+    (docs/adr/2026-10-15-atlas-edits-crm-records-without-a-card.md)."""
     context = _context(database, task=_task(database, trigger="job"))
 
     assert (_at_once(_card(context, kind, payload), context) == ASKED) is goes
@@ -503,7 +477,6 @@ def test_an_edit_the_call_must_have_reviewed_waits_on_its_card(
 
 
 def test_an_app_change_in_compose_waits_on_its_card(database: sqlite3.Connection) -> None:
-    """Compose only reads apps: its app change is not one Auto Review lets go at once."""
     call = DispatchedCall("RunAppAction", APP_CHANGE["arguments"], asks_approval=False)
     reviewer = ScriptedReviewer(otherwise=allow())
     task = _task(database, trigger="compose")
@@ -511,9 +484,6 @@ def test_an_app_change_in_compose_waits_on_its_card(database: sqlite3.Connection
 
     assert _at_once(_card(context, "tool.action", APP_CHANGE), context) is None
     assert reviewer.asked == []
-
-
-# A Round brings no card.
 
 
 def test_a_rounds_card_is_withdrawn_and_left_to_its_open_items_check(
@@ -552,8 +522,6 @@ def test_a_rounds_change_whose_review_fails_brings_no_card(database: sqlite3.Con
 def test_a_rounds_subagents_change_whose_review_fails_brings_no_card_either(
     database: sqlite3.Connection,
 ) -> None:
-    """A Round's Subagent runs as a job, but its work is the Round's: no Auto Review card in the
-    Round's session. It reports what's needed, and the Round leaves it to the item's check."""
     task = _task(database, parent=_task(database, trigger="round"), subagent_type="executor")
     call = DispatchedCall("RunAppAction", APP_CHANGE["arguments"], asks_approval=False)
     context = _context(
@@ -577,8 +545,6 @@ def test_a_rounds_subagents_change_whose_review_fails_brings_no_card_either(
 def test_a_rounds_computer_use_subagents_site_send_goes_back_as_its_draft(
     database: sqlite3.Connection, button: str
 ) -> None:
-    """Neither waiting in the Round's session (a send the floor keeps) nor pressed at once (one
-    Auto Review would allow): a Round's work sends nothing and brings no card."""
     reviewer = ScriptedReviewer(otherwise=allow())
     task = _task(database, parent=_task(database, trigger="round"), subagent_type="computerUse")
     call = DispatchedCall("ClickElement", {"element": 7}, asks_approval=False)
@@ -589,9 +555,6 @@ def test_a_rounds_computer_use_subagents_site_send_goes_back_as_its_draft(
 
     assert decision == Withheld(withheld(card), withdraws=Withdraws(card))
     assert reviewer.asked == []
-
-
-# A Subagent drafts, and Atlas sends.
 
 
 def test_a_subagents_card_goes_back_to_it_as_its_draft(database: sqlite3.Connection) -> None:
@@ -610,7 +573,6 @@ def test_a_subagents_card_goes_back_to_it_as_its_draft(database: sqlite3.Connect
 def _site_send(
     database: sqlite3.Connection, reviewer: AutoReviewer, button: str
 ) -> tuple[ToolContext, Card, tasks.Task]:
-    """A computerUse Subagent pressing `button`, a website send, on its parent's browser."""
     parent = _task(database)
     task = _task(database, parent=parent, subagent_type="computerUse")
     call = DispatchedCall("ClickElement", {"element": 7}, asks_approval=False)
@@ -657,9 +619,6 @@ def test_a_computer_use_subagents_site_send_whose_review_fails_goes_back_as_its_
     assert json.loads(decision.output)["error"].startswith("Nothing was sent: Atlas sends")
     assert _status(database, card) is None
     assert not _cards_of_kind(database, AUTO_REVIEW_CARD)
-
-
-# Stacked execution.
 
 
 def test_exact_sales_work_scope_lets_go_goes_now_through_stacked(
@@ -710,20 +669,13 @@ def test_sales_work_scope_refuses_is_dismissed_and_told_with_what_the_tool_said(
     assert _status(database, card) == "dismissed"
 
 
-# The user's typed "send it" while the draft card shows.
-
-
 def _typed(database: sqlite3.Connection, reviewer: AutoReviewer) -> tuple[ToolContext, Card]:
-    """The user's chat, where an email's draft card from an earlier call waits, and Atlas now
-    sends exactly that email directly."""
     call = DispatchedCall("SendEmail", EMAIL, asks_approval=False)
     context = _context(database, reviewer, level="auto_review", dispatched=call, call="call-2")
     return context, _typed_send_it(context, _card(context, "email.send", EMAIL, call="call-1"))
 
 
 def _typed_send_it(context: ToolContext, card: Card) -> Card:
-    """`card` bound to the chat's task as `decide_card` binds every card, then the user's "send
-    it" typed in the chat box, as `prompt.submit` records it (`session_corrections.taken`)."""
     assert context.task is not None
     action_reviews.bind(context.database, card.id, context.task)
     add_authority(context.database, context.task.id, "Send it", now=NOW + 60, input_kind="typed")
@@ -778,8 +730,6 @@ def test_a_typed_send_it_decides_the_slack_draft_though_dana_wrote_again_since(
     reviewer = ScriptedReviewer(otherwise=allow())
     context = _context(database, reviewer, level="auto_review", dispatched=call, call="call-2")
     card = _typed_send_it(context, _card(context, "slack.send", SLACK_DRAFT, call="call-1"))
-    # Dana wrote again after the draft: the send now reads her newer message as what it answers,
-    # which the user's "send it" says nothing about.
     now = {**SLACK_DRAFT, "replying_to": {"message_id": "D0DANA:1791554500.000100"}}
 
     with capture_proposal() as proposed:

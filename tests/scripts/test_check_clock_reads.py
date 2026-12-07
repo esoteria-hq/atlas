@@ -20,7 +20,6 @@ def test_every_real_clock_read_in_the_engine_says_why_today() -> None:
 def test_the_mail_read_back_pacing_gmails_quota_on_the_event_loops_clock_fails(
     tmp_path: Path,
 ) -> None:
-    # The envelope reader's shape before ESO-343 moved it to the engine's clock.
     _engine(
         tmp_path,
         "atlas/api/rolodex_envelopes.py",

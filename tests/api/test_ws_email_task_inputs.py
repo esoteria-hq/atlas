@@ -1,4 +1,4 @@
-"""A file the rep gave with the answer to a card's question goes in an email from that card's
+"""A file the user gave with the answer to a card's question goes in an email from that card's
 discussion, as `ReadMessageFile` reads it there; another chat can't attach it."""
 
 import time
@@ -47,7 +47,6 @@ def client(
 
 
 def until(found: Any, what: str) -> Any:
-    """`found()` once it is truthy, within a few seconds."""
     deadline = time.monotonic() + HANG_GUARD
     while not (answer := found()):
         assert time.monotonic() < deadline, what
@@ -56,8 +55,6 @@ def until(found: Any, what: str) -> Any:
 
 
 def answered_with_a_file(rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI) -> tuple[str, str]:
-    """A card Atlas made itself from a Linear event asks for the pricing file, and the rep answers
-    with it; the card's task and the file's id."""
     ambient(rpc, browser)
     item = an_open_item()
     question = {

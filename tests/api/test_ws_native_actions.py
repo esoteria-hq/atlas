@@ -82,7 +82,6 @@ def test_requested_private_editor_input_runs_without_approval(
     [applied] = [r for r in fake_cloud_computer.requests if r.path == "/computer/action"]
     assert applied.body["observation_id"] == "native-observation-1"
     assert applied.body["text"] == "Priya prefers calls."
-    # The Subagent works on the Screen of the chat's task that started it.
     assert child["parent_id"] == parent["id"]
     assert applied.body["session_id"] == session
     assert applied.body["task_id"] == parent["id"] and applied.body["epoch"] == 1

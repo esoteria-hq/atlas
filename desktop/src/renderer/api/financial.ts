@@ -2,7 +2,12 @@
 import { useEffect } from "react";
 import { useEngine } from "./engine-context";
 import { type Query, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FinancialFigure, FinancialSummary, FinancialView } from "../../contract/generated";
+import type {
+  FinancialFigure,
+  FinancialSummary,
+  FinancialSummaryParams,
+  FinancialView,
+} from "../../contract/generated";
 import { followed, unfollowed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
 import { byCurrency, figureList, preciseMoney } from "../../shared/money";
@@ -16,8 +21,6 @@ export function useFinancial() {
       for (const key of ["financial", "trail", "routines", "executions", "execution"])
         void queries.invalidateQueries({ queryKey: [key], predicate });
     };
-    // A burst of researched cards says it about once a second, and a page the engine follows it
-    // names itself when its money changes: only the rest are read again.
     const off = engine.onProfileEvent("financial.changed", () => refresh(unfollowed));
     const state = engine.onState((s) => {
       if (s === "open") refresh();
@@ -32,6 +35,23 @@ export function useFinancial() {
 
 /** Home's money line and What Atlas did's doors (`financial.summary`). */
 export const FINANCIAL_KEY = ["financial"] as const;
+
+/** A work area, as `financial.summary` takes it. */
+export type WorkArea = NonNullable<FinancialSummaryParams["area"]>;
+
+/** One work area's money (`financial.summary { area }`), read again whenever Home's is. */
+export function useAreaFinancial(area: WorkArea) {
+  const sources = useSources();
+  useFinancial();
+  return useQuery({ ...areaFinancialQuery(sources, area), enabled: !!sources.financial }).data;
+}
+
+export const areaFinancialQuery = (sources: Pick<AtlasSources, "financial">, area: WorkArea) =>
+  queryOptions({
+    queryKey: [...FINANCIAL_KEY, area],
+    queryFn: () => sources.financial?.(area) ?? null,
+    ...followed("money", 30_000),
+  });
 
 export const financialQuery = (sources: Pick<AtlasSources, "financial">) =>
   queryOptions({
@@ -60,9 +80,8 @@ export function financialTally(figures: readonly FinancialFigure[], answers: num
   };
 }
 
-/** Which money Home's line and What Atlas did's doors say (the rep, 2026-10-18): what was realized
- * this month once anything was, else what is still in play (all of it, from any month), else
- * none. */
+/** Which money Home's line and What Atlas did's doors say: what was realized this month once
+ * anything was, else what is still in play, else none. */
 export interface MoneyBasis {
   label: "Realized this month" | "In play";
   realized: boolean;

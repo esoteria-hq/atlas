@@ -1,10 +1,8 @@
-"""What a stop leaves alone: a helper waiting on the user's Hand back and the work above it, which
-keeps waiting on it to report (`tasks.stop`). A hand-over ends only on the user's press."""
+"""What a stop leaves alone: a helper waiting on the user's Hand back and the work above it."""
 
 from atlas.store import waits
 from atlas.store.lifecycles import TASKS
 
-# A task of a stopped tree, as `tasks.stop` reads it: its id, parent, status and wait.
 type Row = tuple[str, str | None, str, str | None]
 
 
@@ -24,8 +22,8 @@ def holding(task_id: str, tree: list[Row]) -> set[str]:
 
 
 def ended_under(tree: list[Row], kept: set[str]) -> list[str]:
-    """The helpers of `tree` a stop ends right under a task it `kept`: that task waits on its
-    hand-over alone, so none of them gives it a report to wake for (`subagent_reports`)."""
+    """The helpers of `tree` a stop ends right under a task it `kept`, which then waits on its
+    hand-over alone."""
     return [
         each
         for each, parent, status, _ in tree

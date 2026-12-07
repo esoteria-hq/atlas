@@ -1,5 +1,4 @@
-"""When the rep first opened a file document that starts unread (a routine's report): the first
-stamp is kept."""
+"""When the user first opened a file document that starts unread (a routine's report)."""
 
 import sqlite3
 

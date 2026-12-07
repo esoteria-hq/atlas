@@ -1,9 +1,4 @@
-// The launch card, in the chat and on the Approvals page: an Atlas campaign about to start sending
-// in Instantly (or people added to one that is), with how many people, the sending accounts and the
-// schedule on one line and its emails under Details; Launch or Deny only, then what Instantly says,
-// or why not. And one
-// for any app (a Hunter sequence starting, or people added to it): the app, the action, the
-// sequence, how many people and what it runs on, then what the app answered.
+// The launch card, in the chat and on the Approvals page.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type {
@@ -67,6 +62,8 @@ const LAUNCH: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Launch",
+  place: "approvals",
+  category: "answer",
 };
 
 const ADDING: ApprovalCard = {
@@ -177,6 +174,23 @@ describe("the launch card", () => {
     expect(card()).not.toHaveTextContent(/instantly/i);
   });
 
+  it("for a campaign from the user's Atlas mailboxes, names no supplier once it went either", async () => {
+    const engine = new FakeEngine();
+    const mailboxes: ApprovalCard = { ...LAUNCH, campaign: { ...GERMANY, atlas_mailboxes: true } };
+    const { user } = await proposed(engine, mailboxes);
+    expect(card()).toHaveTextContent(/^Campaign/);
+
+    await user.click(within(card()).getByRole("button", { name: "Launch" }));
+    await waitFor(() => expect(engine.decisions).toHaveLength(1));
+    await engineDoes(() =>
+      engine.settleCampaign("card-1", "sent", "Sending: “Atlas: Germany” is active."),
+    );
+    expect(card()).toHaveTextContent(/Launched|Sent|Sending/);
+    expect(card()).not.toHaveTextContent(/instantly/i);
+    await openSettled(card());
+    expect(card()).not.toHaveTextContent(/instantly/i);
+  });
+
   it("is approved or denied as it stands, with no Edit", async () => {
     await proposed(new FakeEngine());
 
@@ -244,8 +258,6 @@ describe("the launch card", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
-    // Every waiting card is open on the page (no row to expand): its header names the app alone
-    // and what it does, then exactly what would go out.
     await screen.findByRole("region", { name: LAUNCH.summary });
     expect(card()).toHaveTextContent(/^Instantly/);
     expect(card()).not.toHaveTextContent("Instantly · Campaign");
@@ -308,7 +320,6 @@ describe("the launch card for an app", () => {
     expect(appCard()).toHaveTextContent("Action Start sequence");
     expect(appCard()).toHaveTextContent("Sequence 42");
     expect(appCard()).toHaveTextContent("People everyone in the sequence");
-    // Its risk line says it starts at once; the card names no key it may not have.
     expect(appCard()).not.toHaveTextContent("press Launch");
     expect(within(appCard()).getByRole("region", { name: "Runs on" })).toHaveTextContent("id 42");
     for (const name of ["Launch", "Deny"])
@@ -348,7 +359,6 @@ describe("the launch card for an app", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
-    // Every waiting card is open on Approvals (brand v5): no row to press first.
     await screen.findByRole("region", { name: APP_LAUNCH.summary });
     expect(appCard()).toHaveTextContent("Sequence 42");
     await user.click(within(appCard()).getByRole("button", { name: "Launch" }));

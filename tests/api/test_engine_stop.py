@@ -71,7 +71,6 @@ async def test_a_step_longer_than_the_limit_is_left_to_the_caller_still_the_engi
         assert not events.done()
         current = tasks.current(connection, "restarting")
         assert current is not None
-        # The lease it started with ran out 60 seconds after it began.
         assert tasks.owned(connection, current, now=now + 50)
         events.cancel()
         paused.release()

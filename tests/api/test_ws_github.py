@@ -1,16 +1,16 @@
-"""The rep selects existing GitHub repositories through the public wire without tokens, and a
+"""The user selects existing GitHub repositories through the public wire without tokens, and a
 GitHub rate limit is waited out or said plainly."""
 
-import asyncio
 from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
 from atlas.api.app import create_app
 from atlas.integrations.providers import Providers
+from tests.api.loop_passes import wait_out
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_runs import run_tool
@@ -89,10 +89,7 @@ def test_a_github_rate_limit_is_waited_out(
 
     async def wait(seconds: float) -> None:
         waits.append(seconds)
-        # In ticks a run's lease outlives, as tests/api/conftest.py's waits move the clock.
-        for tick in (20.0,) * int(seconds // 20) + (seconds % 20,):
-            clock.now += timedelta(seconds=tick)
-            await asyncio.sleep(0.55)
+        await wait_out(clock, seconds)
 
     with _connected(fake_openai, github, clock, wait) as rpc:
         github.over_limit(1, **limit)
@@ -133,7 +130,6 @@ def _connected(
     clock: MovableClock,
     wait: Callable[[float], Awaitable[None]],
 ) -> Generator[Rpc]:
-    """The engine with GitHub connected and acme/private selected."""
     app = create_app(
         openai=fake_openai.client(),
         providers=Providers(github.provider(), wait=wait),

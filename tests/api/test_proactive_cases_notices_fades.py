@@ -1,8 +1,6 @@
-"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices for
-cards Atlas brought unasked" and "Every card leaves on its own"), a result fading off Home, and a
-draft ending with its card. Each row is data: what Atlas brings, each through a Linear change's
-Wake-up on the whole engine, the clock's moves, and what a Device's claim, Home and What Atlas did
-then show (`tests/api/proactive_cases_notices.py`)."""
+"""Proof suite, notices and when a card leaves (docs/guides/engine/proactive-work.md, "Notices
+for cards Atlas brought unasked" and "Every card leaves on its own"), a result fading off Home,
+and a draft ending with its card."""
 
 from datetime import timedelta
 from typing import Any, cast
@@ -35,7 +33,6 @@ from tests.api.test_ws_linear import linear as linear
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
-# A result fades off Home at its moment or the end of the day, and stays in What Atlas did.
 FADES = [
     Row(
         f"a-result-fades-{name}",
@@ -61,7 +58,6 @@ FADES = [
     )
 ]
 
-# A draft ends with its card, and one of stopped work leaves Needs you.
 DRAFTS = [
     Row(
         "a-draft-leaves-needs-you-when-the-user-stops-its-work",

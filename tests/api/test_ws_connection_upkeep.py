@@ -25,7 +25,6 @@ ACCOUNT = "rowan@example.com"
 
 
 def search_email(fake_openai: FakeOpenAI, rpc: Rpc) -> Json:
-    """A chat run in which the model searches the rep's email once: what the search gave back."""
     fake_openai.reply(ToolCall("SearchEmailThreads", {"words": "contract"}, call_id="call-1"))
     fake_openai.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]

@@ -18,7 +18,6 @@ def test_a_card_typed_in_is_in_no_snapshot_however_short_or_grouped(
 ) -> None:
     url = f"{pages}/private-card.html"
     opened(service, url)
-    # The page's port can contain one of the card's four-digit groups.
     card_group = pages.rsplit(":", 1)[1][-4:]
 
     receipt = fill(

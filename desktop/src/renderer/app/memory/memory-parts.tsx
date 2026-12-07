@@ -1,9 +1,4 @@
-// The pieces every part of Memory draws with (old Atlas apps/desktop/src/renderer/views/atlas/
-// MemoryScreen.tsx and MemoryOverview.tsx, and their paper CSS `.kl`, `.kh`, `.kdeg`, `.kempty`,
-// `.lnk`, `.steer`): a memory file's rows and where their moves sit, the card a section sits in, a
-// section's heading, a key that reads as a link, the find box, a line forgotten on this visit with
-// its Undo, where a line came from, a section Atlas couldn't read, and the words typed in a box,
-// kept while the rep goes elsewhere.
+// The pieces every part of Memory draws with.
 import { type ReactNode, useState } from "react";
 import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
@@ -12,23 +7,17 @@ import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { useChatStores } from "../session";
 
-/** Why a Memory change waits, while Atlas hasn't answered. */
 export const OFF = "Atlas hasn't answered yet. Changes to Memory wait until it's back.";
 
-/** A memory file's rows (old Atlas `.kl`): the words, the cite under them, the moves at the end. */
 export const LINES = "m-0 flex list-none flex-col p-0";
 export const LINE =
   "-mx-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 gap-y-[3px] rounded-[6px] border-b border-hair-2 px-2 py-2.5 text-body last:border-b-0";
-/** Where a row's moves sit: beside its words and cite, edit first and the destructive move last. */
 export const SECOND = "col-start-2 row-span-2 row-start-1";
 export const THIRD = "col-start-3 row-span-2 row-start-1";
-/** The paper card a section sits in. */
 export const CARD =
   "flex min-w-0 flex-col gap-4 rounded-paper-2 bg-paper-2 px-6 py-[22px] shadow-[inset_0_0_0_1px_var(--color-hair-2)]";
-/** What an empty section says. */
 export const EMPTY = "m-0 max-w-[62ch] text-body text-ink-3";
 
-/** A section's title, and what it says about itself under it. */
 export function SectionHead({ title, children }: { title: string; children?: ReactNode }) {
   const offline = useOffline();
   return (
@@ -40,7 +29,6 @@ export function SectionHead({ title, children }: { title: string; children?: Rea
   );
 }
 
-/** A key that reads as a link. */
 export function TextKey({
   onClick,
   disabled,
@@ -49,7 +37,6 @@ export function TextKey({
 }: {
   onClick: () => void;
   disabled?: boolean;
-  /** What it does, when its words alone don't say ("Open Priya's email"). */
   label?: string;
   children: ReactNode;
 }) {
@@ -66,14 +53,12 @@ export function TextKey({
   );
 }
 
-/** A box that finds as the rep types. */
 export function FindBox({
   label,
   value,
   disabled,
   onValue,
 }: {
-  /** What it finds, which is also what it says while empty: "Find a memory". */
   label: string;
   value: string;
   disabled?: boolean;
@@ -98,7 +83,6 @@ export function FindBox({
   );
 }
 
-/** A line removed on this visit, in its place: "Removed:" and its words struck, and Undo. */
 export function StruckLine({
   text,
   busy,
@@ -130,7 +114,6 @@ export function StruckLine({
   );
 }
 
-/** Where a line came from, quiet under it. */
 export function Cite({ children }: { children: ReactNode }) {
   return (
     <cite className="col-start-1 flex items-center gap-1.5 text-faint text-ink-3 not-italic">
@@ -140,7 +123,6 @@ export function Cite({ children }: { children: ReactNode }) {
   );
 }
 
-/** A section's read: grey lines while it is read, and the reason with Try again when it can't be. */
 export function Unread({
   pending,
   failed,
@@ -150,7 +132,6 @@ export function Unread({
 }: {
   pending: boolean;
   failed: boolean;
-  /** What couldn't be read, in the user's words ("your facts"). */
   what: string;
   onRetry: () => void;
   children: ReactNode;
@@ -171,8 +152,6 @@ export function Unread({
   return <>{children}</>;
 }
 
-/** The words typed in one of Memory's boxes, kept while the rep goes elsewhere: nothing typed is
- * lost. */
 export function useKeptWords(box: string): [string, (text: string) => void] {
   const { unsent } = useChatStores();
   const key = `memory:${box}`;
@@ -186,5 +165,4 @@ export function useKeptWords(box: string): [string, (text: string) => void] {
   ];
 }
 
-/** Words ending in "?" are a question for Atlas, never a line it keeps. */
 export const isQuestion = (words: string) => words.trim().endsWith("?");

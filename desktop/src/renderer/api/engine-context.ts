@@ -1,5 +1,5 @@
-// The main window's one engine client, for what speaks to the engine itself rather than through
-// the chat stores (the rep's connections).
+// The main window's one engine client, for what speaks to the engine itself rather than through the
+// stores.
 import { createContext, use } from "react";
 import type { EngineClient } from "../../shared/engine-client";
 

@@ -1,7 +1,4 @@
-// Sample settings for development (see sample.ts): the morning brief, which is the sample built-in
-// Morning brief routine's switch, the rep's MacBook in use and their phone seen yesterday, the
-// Atlas balance's testing grant and no Atlas mailboxes yet. A change lasts
-// until the window reloads.
+// Sample settings for development (see sample.ts); a change lasts until the window reloads.
 import type { AtlasBalance } from "../../contract/generated";
 import { on } from "./sample-dates";
 import { sampleRoutines, sampleSetRoutineOn } from "./sample-routines";

@@ -1,17 +1,5 @@
-"""Atlas kept off a site while the user holds Take over on a page there.
-
-Tasks on one site never wait for each other; the user's Take over is the one exclusion
-(`docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md`). A hold outlasts a restart
-until Hand back. Every site the task's page shows during Take over is held too, including
-the first site reached from a blank tab or a sign-in provider opened from another site.
-
-Which of Atlas's routes are input here is the route table's (`routes.Route.control`): every route
-the app runs under the browser's control is input, which a site the user holds refuses (`writer`),
-unless it is declared `reads` (reads, evidence, pictures, waits, recordings, scrolling, moving
-between tabs, opening an app, a password manager's status or connection). Opening a page is input
-on the site it opens, and going back, forward or refreshing on the site it lands on
-(`Route.lands`), so no held site's page, its sign-out address included, is opened from another
-task.
+"""Atlas kept off a site while the user holds Take over on a page there
+(docs/adr/2026-10-29-sign-ins-are-saved-once-for-every-task.md).
 """
 
 import asyncio
@@ -32,9 +20,7 @@ HELD_BY_USER = (
 HELD_IN_ANOTHER_TASK = (
     "The user holds Take over on this site in another task. Hand that one back first."
 )
-# A legacy browser's hold, which has no task.
 _NO_TASK = "legacy"
-# A hold taken on a page with no site yet, kept under this mark and the task until placed.
 _UNPLACED = "unplaced:"
 
 
@@ -43,12 +29,9 @@ class SiteHolds:
         folder = data / "site-holds"
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._file = folder / "holds.json"
-        _carry_hold_over(data, self._file)
-        # Site -> the task whose page there the user holds.
         self._held: dict[str, str] = (
             json.loads(self._file.read_text()) if self._file.exists() else {}
         )
-        # Atlas's inputs under way on each site, which Take over lets finish.
         self._acting: dict[str, int] = {}
         self._settled = asyncio.Condition()
 
@@ -124,26 +107,11 @@ class SiteHolds:
         _save(self._file, self._held)
 
     def tasks_holding(self) -> set[str]:
-        """The tasks whose Take over holds a site."""
         return {task for task in self._held.values() if task != _NO_TASK}
 
 
 def _site(url: str) -> str | None:
-    """The page's web origin, as the private fill and the engine write one (a port only when it
-    isn't the scheme's own); None for a page with none."""
     return page_origin(url) or None
-
-
-def _carry_hold_over(data: Path, holds: Path) -> None:
-    """Explicit site-account selections ended with saved sign-ins: a hold kept beside them moves
-    here. Their folder stays on disk, read by nothing, so rolling back to the release before
-    loses none of it; a later release removes it."""
-    old = data / "site-accounts"
-    if not old.is_dir() or old.is_symlink():
-        return
-    kept = old / "human-holds.json"
-    if kept.is_file() and not kept.is_symlink() and not holds.exists():
-        _save(holds, json.loads(kept.read_text()))
 
 
 def _save(path: Path, value: object) -> None:

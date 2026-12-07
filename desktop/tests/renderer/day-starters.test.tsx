@@ -1,7 +1,4 @@
-// The day's starters Atlas writes ahead (`starters.today`; .scratch/personal-suggestions/spec.md,
-// decisions 6 and 7): a new chat offers them, Home's door line and an empty Needs you say the first,
-// and a list's Atlas line offers the page's top suggestion; each falls back to today's fixed lines
-// while Atlas has written none.
+// The day's starters Atlas writes ahead: a new chat offers them, and Home and lists say the first.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { StartersTodayResult } from "../../src/contract/generated";
@@ -178,7 +175,7 @@ describe("with the model off", () => {
   it("a new chat offers the lines by rule, not what Atlas wrote", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
-    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1 };
+    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1, fix: "ours" };
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));
@@ -271,7 +268,6 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
     await waitFor(() =>
       expect(cueNow()).toHaveTextContent(/and ask\s*“Check Priya got the answers”$/),
     );
-    // A list sends no subject: the engine finds the people its lines name.
     expect(suggests.asked[0]?.subject).toBeUndefined();
 
     await user.click(screen.getByRole("button", { name: "“Check Priya got the answers”" }));
@@ -289,7 +285,6 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
   });
 });
 
-/** Reports kept as the window makes them. */
 function reported() {
   const shown: { place: unknown; labels: readonly string[] }[] = [];
   const picked: { place: unknown; chip: AskChip; how: string }[] = [];
@@ -387,7 +382,7 @@ describe("the starters report what they showed and which was picked", () => {
   it("an empty Needs you with the model off reports nothing", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
-    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1 };
+    engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1, fix: "ours" };
 
     const shown = await visitNeedsYou(engine);
 

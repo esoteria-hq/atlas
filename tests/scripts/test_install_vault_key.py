@@ -19,6 +19,7 @@ from atlas.store import model_keys
 from atlas.store.db import connect
 from tests.scripts.install_harness import (
     MAC_LABEL,
+    PARTS,
     SCRIPT,
     Computer,
     commit,
@@ -378,7 +379,7 @@ def test_a_profile_whose_database_cant_be_read_gets_no_new_key(tmp_path: Path) -
 def test_the_windows_installer_refuses_a_new_key_with_the_same_check_and_words() -> None:
     """install.ps1's own tests run only on Windows (test_install_ps1.py); this keeps its refusal
     the one tested here."""
-    sh = SCRIPT.read_text()
+    sh = (PARTS / "profile.sh").read_text()
     ps1 = (SCRIPT.parent / "install-windows" / "profile.ps1").read_text()
     sh_check = re.search(r"^VAULT_SEALED_CHECK='(.*)'$", sh, re.M)
     ps1_check = re.search(r"^\$VaultSealedCheck = '(.*)'$", ps1, re.M)

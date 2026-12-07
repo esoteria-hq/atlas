@@ -1,8 +1,4 @@
-// Rule A (RULINGS-R5-VERDICT R113): one lit thing and one black key after every press, and a page
-// rests in its arrival state. W1: a Home list shut by Escape stays shut when a Today row takes the
-// light, so no second, unlit card appears under it. W3: closing a card on Needs you puts the page
-// back on its arrival card, lit. A tall Home folds its Now card while a Today row is open and lights
-// it again, held, when the row closes.
+// One lit thing and one black key after every press, and a page rests in its arrival state.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { $held } from "../../src/renderer/store/voice";
@@ -12,7 +8,6 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, actOf } from "./open-main-window";
 import { atMidday } from "./midday";
 
-// Its work is seeded minutes ago and read back as today's: at midnight it would be yesterday's.
 atMidday();
 
 const EMAIL = (() => {
@@ -39,7 +34,6 @@ function windowOf(height: number) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** One card that failed with nothing gone (it stops Atlas: Now), and a Finding on Home's Today. */
 function world(engine: FakeEngine, { invite = false } = {}) {
   const stuck = {
     ...structuredClone(EMAIL),
@@ -69,7 +63,7 @@ const stopping = () => screen.findByRole("region", { name: "Stopping Atlas" });
 const finding = () =>
   screen.findByRole("button", { name: actOf("Wingtip is hiring 40 sales reps") }); // allow-word: rep
 
-it("W1: a short Home's list, shut by Escape, stays shut when a Today row is opened", async () => {
+it("a short Home's list, shut by Escape, stays shut when a Today row is opened", async () => {
   windowOf(800);
   const engine = new FakeEngine();
   world(engine);
@@ -83,7 +77,6 @@ it("W1: a short Home's list, shut by Escape, stays shut when a Today row is open
 
   await user.click(await finding());
   await waitFor(() => expect(document.querySelector("li[data-card]")).not.toBeNull());
-  // The Finding holds the light; the shut list draws nothing open, and one black key at most.
   expect(held.querySelector("[data-need]")).toBeNull();
   expect(document.querySelectorAll(".dotlight").length).toBeLessThanOrEqual(1);
   await user.keyboard("{Escape}");
@@ -91,7 +84,7 @@ it("W1: a short Home's list, shut by Escape, stays shut when a Today row is open
   expect(held.querySelector("[data-need]")).toBeNull();
 });
 
-it("W1: a short Home never opens its list when the light moves to a Today row before any close", async () => {
+it("a short Home never opens its list when the light moves to a Today row before any close", async () => {
   windowOf(800);
   const engine = new FakeEngine();
   world(engine);
@@ -103,7 +96,7 @@ it("W1: a short Home never opens its list when the light moves to a Today row be
   expect(held.querySelector("[data-need]")).toBeNull();
 });
 
-it("W3: closing a Today card on Needs you redraws the arrival card, lit, focus on the closed row", async () => {
+it("closing a Today card on Needs you redraws the arrival card, lit, focus on the closed row", async () => {
   windowOf(900);
   const engine = new FakeEngine();
   world(engine, { invite: true });
@@ -111,18 +104,15 @@ it("W3: closing a Today card on Needs you redraws the arrival card, lit, focus o
   await railTo(user, /^Needs you/);
   const now = await screen.findByRole("region", { name: /^Email to sam/ });
   await waitFor(() => expect(now.closest(".dotlight")).not.toBeNull());
-  // Its first lighting breathes.
   expect(now.closest(".dotlight")).not.toHaveClass("dotlight-held");
   const row = await screen.findByRole("button", { name: /^Invite priya/ });
   await user.click(row);
   const invite = await screen.findByRole("region", { name: /^Invite priya/ });
   act(() => invite.focus());
   await user.keyboard("{Escape}");
-  // Back on arrival: the stuck card open and lit again, held; the keyboard on the row it closed.
   const again = await screen.findByRole("region", { name: /^Email to sam/ });
   await waitFor(() => expect(again.closest(".dotlight")).not.toBeNull());
   expect($held.get()).toBe("card-stuck");
-  // Come back to, it is drawn held, with no breath (cross-check change 4).
   expect(again.closest(".dotlight")).toHaveClass("dotlight-held");
   await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/^Invite priya/));
   expect(document.querySelectorAll(".dotlight")).toHaveLength(1);

@@ -1,6 +1,5 @@
-"""Each computer's passkey and the one-time challenges a purchase's Approve is signed over
-(`approvals.spend_approval` checks the signature): a Device registers one public key, once, and a
-challenge is taken at most once, before it runs out."""
+"""Each computer's passkey and the one-time challenges a purchase's Approve is signed over: a
+Device registers one public key, once, and a challenge is taken at most once, before it runs out."""
 
 import sqlite3
 import uuid
@@ -50,8 +49,7 @@ def register(
     *,
     now: float,
 ) -> None:
-    """Keep `device_id`'s passkey. Raises AlreadyRegistered when it has one: a key someone else
-    sends for this computer must never take the place of the user's."""
+    """Keep `device_id`'s passkey. Raises AlreadyRegistered when it has one."""
     with transaction(database):
         try:
             database.execute(

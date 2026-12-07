@@ -1,8 +1,5 @@
 // Updating Atlas on this Mac after the app updated itself
-// (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md): while main
-// runs the installer again, the window is held under the first launch's checklist, and a failure
-// says in plain words what happened, with Try again and Not now (go on with the Atlas from before).
-// Waiting for work on this Mac to end holds nothing: the user goes on meanwhile.
+// (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
 import type { ReactNode } from "react";
 import { selfHosting } from "../../api/self-hosting";
 import { Orb } from "../../components/orb/Orb";
@@ -17,7 +14,6 @@ import { rowStates, updateFailureOf } from "./set-up-words";
 
 type Holding = Extract<EngineUpdate, { phase: "running" | "failed" }>;
 
-/** The window, held while Atlas on this Mac is updating or its update failed. */
 export function EngineUpdateHold({ children }: { children: ReactNode }) {
   const update = useEngineUpdate();
   const held = update.phase === "running" || update.phase === "failed" ? update : null;

@@ -1,7 +1,4 @@
-"""The floor holds for website sends too, over /ws with a scripted reviewer: a website button the
-user asked Atlas to press that sends a message goes from the computerUse Subagent once Auto Review
-lets it, while one that pays, buys, deletes or changes who has access keeps its card, waiting in
-the user's chat, whatever Auto Review would say."""
+"""The floor holds for website sends too, over /ws with a scripted reviewer."""
 
 import json
 from typing import Any
@@ -24,8 +21,6 @@ PAGE = "https://shop.example.com/checkout"
 def _press(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer, button: str
 ) -> str:
-    """The user asks Atlas to press the page's `button`; its computerUse Subagent proposes
-    pressing it. The chat's session."""
     name_cloud_computer()
     fake_cloud_computer.page(PAGE, title="Checkout", snapshot=f"[21]<button />{button}")
     fake_cloud_computer.parks(
@@ -49,7 +44,6 @@ def _press(
 
 
 def _site_reviews(fake_openai: FakeOpenAI) -> list[Json]:
-    """The reviews of the page's button, not of starting the Subagent or opening the page."""
     return [
         body for body in reviewed(fake_openai) if proposed(body)["tool"] not in {"Task", "OpenUrl"}
     ]
@@ -65,7 +59,6 @@ def test_a_website_send_the_user_asked_for_goes_once_auto_review_lets_it(
     _press(fake_openai, rpc, fake_cloud_computer, "Send")
 
     [checked] = _site_reviews(fake_openai)
-    # The reviewer reads the user's own words from their chat, the Subagent's root.
     assert "Press Send on the shop's checkout page." in json.dumps(checked)
     assert _pressed(fake_cloud_computer)
 

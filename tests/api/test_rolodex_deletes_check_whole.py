@@ -1,10 +1,5 @@
 """A write deleting a Rolodex page is checked whole before its card, over /ws with a scripted
-model: every check its own run would make (the store's and the tool's) refuses it before the card,
-so the user's Allow never meets a refusal; and a page it rewrites to drop its tie to the page that
-goes is no word of the user's, so it needs no **You said** line (live 2026-11-16: "Delete Leo Grant
-from my Rolodex" was allowed, then refused for Brightwater's rewritten words). An undo deleting a
-page is checked against the pages as the undo leaves them: a tie the same change wrote goes with
-it."""
+model."""
 
 from typing import Any
 
@@ -31,8 +26,6 @@ def rolodex() -> None:
 def _deleting(
     fake_openai: FakeOpenAI, rpc: Rpc, asked: str, gone: str, *written: tuple[str, str]
 ) -> tuple[list[Json], str]:
-    """The user asks `asked`; the model deletes `gone` with their word, writing `written` (each
-    a path and its whole new text) in the same change. The chat's cards and the call's answer."""
     page = read(gone)
     assert page is not None
     files: list[Json] = [{"path": gone, "text": None, "version": page.version}]
@@ -105,8 +98,6 @@ def test_a_delete_its_store_would_refuse_for_a_tied_pages_words_is_refused_befor
 def test_an_undo_of_a_page_added_with_its_tie_waits_on_its_card_and_takes_both(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-16: "Add Dana Whitfield, CFO at Kestrel" wrote her page and Kestrel's line
-    # naming her in one change; "Undo change <id>" was refused, as Kestrel's page names her.
     sam = RAJ.replace("Raj Mehta", "Sam Cole").replace("raj@", "sam@")
     northwind = read(PAGES[1])
     assert northwind is not None
@@ -130,8 +121,6 @@ def test_an_undo_of_a_page_added_with_its_tie_waits_on_its_card_and_takes_both(
 
     settled = updates_until_settled(rpc)[-1]
     assert settled["status"] == "sent"
-    # Live 2026-11-16 (run 2026-11-16-19-56-49-17423): once done it read "Allow Atlas to delete
-    # 0 Rolodex pages?", counting the pages still there.
     assert settled["heading"] == "Allow Atlas to delete 1 Rolodex page?"
     assert read("people/sam-cole.md") is None
     assert read(PAGES[1]).text == NORTHWIND  # pyright: ignore[reportOptionalMemberAccess] - Northwind's page is kept
@@ -140,8 +129,6 @@ def test_an_undo_of_a_page_added_with_its_tie_waits_on_its_card_and_takes_both(
 def test_a_delete_card_names_pages_on_its_lines_never_a_file_or_an_empty_takes(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    # Live 2026-11-16: "Writes: Helix, index.md", and a forget of pages alone read "Takes: No
-    # line holds them now."
     index = read("index.md")
     assert index is not None
     forget = {

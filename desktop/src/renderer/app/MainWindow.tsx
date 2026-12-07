@@ -1,5 +1,4 @@
-// The main window: one engine connection for as long as it is open, whether Atlas can be reached,
-// the page sources, navigation, legacy card decisions and task notifications.
+// The main window: one engine connection while it is open, the page sources and navigation.
 import { taskNotifications } from "./task-notifications";
 import { websiteClock } from "./website-clock";
 import { useStore } from "@nanostores/react";
@@ -7,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, Suspense, useEffect, useState } from "react";
 import { createEngineClient } from "../api";
 import { EngineContext } from "../api/engine-context";
+import { PICTURE_KEY } from "../api/finance-picture";
 import { followPages } from "../api/followed-pages";
 import { readPagesAgainOnChange } from "../api/page-changes";
 import { readPeopleAgainOnChange } from "../api/people";
@@ -57,18 +57,13 @@ import { chatCopies } from "../api/chat-pages";
 import { type CopyShelf, usePageCopy } from "../api/page-copy";
 import { indexedDbShelf } from "../api/page-copy-shelf";
 
-/** noVNC, which only a drawn Screen needs, joins the idle loads. */
 const loadScreenView = () => import("./screen/screen-view");
 
-/** The rail's pages and a person's, loaded right after the first paint (`prefetchPages`). */
 const RAIL_VIEWS = [...PAGES.map((page) => page.section), "person" as const].map(pageView);
 
-/** Each read from who serves it in this build (`api/source-map.ts`): `bun run dev` or packaged. */
 const defaultSources = (engine: EngineClient): AtlasSources =>
   sourcesFor({ engine, build: import.meta.env.DEV ? "dev" : "packaged" });
 
-/** `sources`: the data behind each page, given the window's engine (a test passes its own).
- * `pageCopy`: where the page copy is kept; IndexedDB unless a test gives its own, or none. */
 export function MainWindow({
   sources = defaultSources,
   pageCopy,
@@ -76,12 +71,9 @@ export function MainWindow({
   sources?: (engine: EngineClient) => AtlasSources;
   pageCopy?: CopyShelf | null;
 }) {
-  // A key that acts takes only a fresh press, everywhere in the window.
   useEffect(() => guardKeys(window), []);
   const [engine] = useState(createEngineClient);
   const [pageSources] = useState(() => sources(engine));
-  // A read that fails isn't retried on a timer: the page says so, and it reads again when Atlas is
-  // back (useReachChanges) or the rep presses Try again.
   const [queries] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
@@ -95,8 +87,6 @@ export function MainWindow({
   const fetchPicture = useCardPicture(engine);
   const [shelf] = useState(() => (pageCopy === undefined ? indexedDbShelf() : pageCopy));
   const copied = usePageCopy(queries, shelf);
-  // A card the user set aside: the toast says when it is back, and its Undo brings it back now.
-  // Its keys read the user's time zone (useRepZone) before its Not now is pressed.
   const [sayBack] = useState(() => (card: ApprovalCard) => {
     const zone = queries.getQueryData<AccountTimeZone | null>(TIME_ZONE_KEY)?.name;
     toastSetAside(card.set_aside_until ?? 0, zone, () =>
@@ -114,7 +104,6 @@ export function MainWindow({
   const [update] = useState(() => createUpdateStore(window.atlas.updates));
   useEffect(() => {
     engine.start();
-    // The network back: a dial waiting its turn goes now.
     const returned = () => engine.reachable();
     window.addEventListener("online", returned);
     return () => {
@@ -126,7 +115,6 @@ export function MainWindow({
   useEffect(() => readPeopleAgainOnChange(engine, queries), [engine, queries]);
   useEffect(() => readPagesAgainOnChange(engine, queries), [engine, queries]);
   useEffect(() => followPages(engine, queries), [engine, queries]);
-  // This computer's id, held before any card about one computer draws.
   useEffect(() => void queries.prefetchQuery(thisDeviceQuery), [queries]);
   useEffect(() => {
     setQuestionAnswerRefresh(engine, (session, task) => {
@@ -136,15 +124,11 @@ export function MainWindow({
     return () => setQuestionAnswerRefresh(engine, null);
   }, [engine, chatStores, queries]);
   useEffect(() => ringsFollowTab(), []);
-  // Main counts this launch as started once the window has mounted (main/startup-recovery.ts).
   useEffect(() => window.atlas.mainWindow.started?.(), []);
   const [preparingUpdate, setPreparingUpdate] = useState(false);
   useEffect(() => update.start(), [update]);
-  // A yes or no whose card left the screen mid-Undo still goes, on time, through the chat's decide
-  // (every view hears the outcome as approval.update).
   useEffect(() => {
     setDecideOffScreen((heard) => {
-      // Only an approval card is the engine's to decide; anything else carries out its own.
       if (!heard.reviewedCard) return;
       if (heard.verb === "revise" || heard.verb === "value") return;
       const decision = heard.verb;
@@ -191,13 +175,23 @@ export function MainWindow({
   useEffect(() => saveTextOnLeave(chatStores.unsent), [chatStores]);
   useEffect(() => readMeetingsAgainOnCapture(queries), [queries]);
   // A request whose answer was lost turned out to have landed: every page shown reads again, so
-  // what it changed shows (docs/adr/2026-11-09-one-request-key-per-user-intent.md).
-  useEffect(() => engine.onLanded(() => void queries.invalidateQueries()), [engine, queries]);
+  // what it changed shows (docs/adr/2026-11-09-one-request-key-per-user-intent.md). The money
+  // apps are read only as Finance opens or on Read again
+  // (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
+  useEffect(
+    () =>
+      engine.onLanded(
+        () =>
+          void queries.invalidateQueries({
+            predicate: (query) => query.queryKey[0] !== PICTURE_KEY[0],
+          }),
+      ),
+    [engine, queries],
+  );
 
   useEffect(() => taskNotifications(engine, navigator), [engine, navigator]);
   useEffect(() => websiteClock(engine), [engine]);
   useEffect(() => {
-    // The window closing inside a disconnect's thirty seconds sends it: the rep already chose.
     window.addEventListener("pagehide", connectors.flush);
     return () => {
       window.removeEventListener("pagehide", connectors.flush);
@@ -216,8 +210,6 @@ export function MainWindow({
     () => (launched ? readChatsAhead(engine, queries, chatStores.sessions) : undefined),
     [launched, engine, queries, chatStores],
   );
-  // A Canvas open anywhere but a chat or Make: its reply keys open its own chat with the words
-  // in the box, unsent (S34).
   const [canvasHost] = useState(() =>
     defaultCanvasHost({
       unsentIn: (session) => chatStores.unsent.get(session),
@@ -229,12 +221,9 @@ export function MainWindow({
     void chatStores.chat.decide(...decision).then((card) => {
       if (decision[1] === "not_now" && card?.set_aside_until) sayBack(card);
     });
-  // Nothing draws until the window knows where it opens, so Home never flashes before onboarding,
-  // nor before the page copy is in, so a page never draws empty when it has one.
   if (!launched || !copied) return null;
 
   return (
-    // A throw anywhere in the window, the shell included, shows the crash card, never a blank.
     <CrashBoundary label="main window">
       <QueryClientProvider client={queries}>
         <SourcesContext value={pageSources}>
@@ -246,7 +235,6 @@ export function MainWindow({
                     <UpdateContext value={update}>
                       <EngineContext value={engine}>
                         <ApprovalsContext value={approvals}>
-                          {/* An approval card in a reply sends the rep's decision through the chat. */}
                           <DecideContext.Provider value={decide}>
                             <PictureContext.Provider value={fetchPicture}>
                               <ScreenContext value={screen}>
@@ -257,8 +245,6 @@ export function MainWindow({
                                         <UpdateRequired preparing={preparingUpdate}>
                                           <EngineUpdateHold>
                                             <Shell>
-                                              {/* A page not loaded yet draws nothing for the
-                                              moment it takes; the idle loads make that rare. */}
                                               <Suspense fallback={null}>
                                                 <Page />
                                               </Suspense>
@@ -288,8 +274,6 @@ export function MainWindow({
   );
 }
 
-/** Opens the window where it belongs (`landingPlace`), and on Let Atlas back in whenever main
- * finds a permission lost later. True once the window knows where it opens. */
 function useLaunchTakeovers(navigator: Navigator): boolean {
   const [launched, setLaunched] = useState(false);
   // eslint-disable-next-line effect-reads/no-restricted-syntax -- where the window opens is settled once, at launch, then follows main's lost permissions
@@ -332,7 +316,6 @@ function useMainNavigation(
           if (page.section === "settings") return navigator.go("settings", { tab: page.tab });
           if (page.section === "meeting")
             return navigator.go("meeting", { id: page.id, tab: page.tab });
-          // The capsule's Open in Needs you: the page, with the card it showed open, lit and in view.
           show(page.card);
           navigator.go(page.section, page.section === "approvals" ? { tab: page.card } : undefined);
         })
@@ -347,9 +330,7 @@ function useMainNavigation(
   }, [navigator, reach, launched]);
 }
 
-/** The page for where the window is, as its folder's `page.ts` declares it (`window-pages.ts`).
- * Every view is made once as the window loads, never in a render, so `createElement` here makes no
- * new component per render (what react-hooks' `static-components` guards against in JSX). */
+/** Every view is made once at load, so `createElement` here makes no new component per render. */
 function Page() {
   const nav = useStore(useNavigator().$nav);
   return createElement(pageView(nav.section));
@@ -358,7 +339,6 @@ function Page() {
 function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
   const copies = chatCopies(queries);
   const sessions = createSessionList(engine, {
-    // A deleted chat that is open is left before its reads go, so it never reads them again.
     forget: (sessionId) => {
       if (chat.$chat.get().sessionId === sessionId) chat.startNew();
       copies.drop(sessionId);
@@ -382,18 +362,12 @@ function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
   };
 }
 
-/** A reply that failed may have met the model off (the engine sets `model_problem` then): the
- * health is read again; a reply that ended any other way while the model was off may mean it is
- * back (R31). */
 function healthAfterRun(queries: QueryClient, ended: RunStatus | undefined) {
   if (!ended) return;
   const off = queries.getQueryData<HealthAlert | null>(HEALTH_KEY)?.kind === "model";
   if (ended === "error" || off) void queries.invalidateQueries({ queryKey: HEALTH_KEY });
 }
 
-/** Reads the meetings again when the recorder's report changes (a take ended, an upload landed or
- * stopped). Its upload queue reports every few seconds, and a report like the last changes nothing
- * the meetings show, while each read of them goes to the user's calendar. */
 function readMeetingsAgainOnCapture(queries: QueryClient) {
   let last: string | null = null;
   void window.atlas.meetings.state().then(

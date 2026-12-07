@@ -1,6 +1,5 @@
-// A card's keys by where it is and what it offers (`.scratch/card-parity/issues/04-chat-keys.md`):
-// a card in a chat has no Not now (the user's next message already cancels it), Home and Approvals
-// keep it; a held card says Allow once only beside Always allow, else Allow. Words from the design page.
+// A card's keys by where it is and what it offers: no Not now in a chat, Allow once only beside
+// Always allow.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -44,9 +43,10 @@ const HELD: ApprovalCard = {
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
+  place: "approvals",
+  category: "answer",
 };
 
-/** The engine's view of a held card that can't be always-allowed. */
 const ALLOW_ONLY: ApprovalCard = { ...HELD, yes_word: "Allow", always_allow: false };
 
 const keysOf = (card: HTMLElement) =>
@@ -55,7 +55,6 @@ const keysOf = (card: HTMLElement) =>
     .map((key) => key.getAttribute("aria-label") ?? key.textContent)
     .filter((words) => words !== "Details" && words !== "Close card");
 
-/** `card` raised in a chat, as the engine places it. */
 async function inChat(card: ApprovalCard) {
   const engine = new FakeEngine();
   const page = await openMainWindow({ engine });
@@ -73,7 +72,6 @@ async function inChat(card: ApprovalCard) {
   return { ...page, engine, card: shown };
 }
 
-/** `card` waiting on Needs you, as Approvals and Home show it. */
 async function onApprovals(card: ApprovalCard) {
   const engine = new FakeEngine();
   engine.cards.set(card.id, { ...structuredClone(card), place: "approvals" });
@@ -104,7 +102,6 @@ describe("a card on Approvals", () => {
     const { card, user, engine } = await onApprovals(HELD);
 
     expect(keysOf(card)).toEqual(["More", "Not now", "Deny", "Allow once"]);
-    // A moved key still does what its own key did.
     await pickMore(user, card, "Always allow");
     await waitFor(() => expect(engine.decisions.at(-1)?.decision).toBe("always_allow"));
   });
@@ -116,7 +113,6 @@ describe("a card on Approvals", () => {
   });
 });
 
-/** A Lessons offer: not a held action, so its no is Not now, as an "Add rule?" card's. */
 const OFFER: ApprovalCard = {
   ...HELD,
   id: "card-offer",
@@ -145,7 +141,6 @@ describe("an offer on Needs you", () => {
   });
 });
 
-/** The one-time Eager offer for a Preference that asks only for more. */
 const EAGER: ApprovalCard = {
   ...OFFER,
   id: "card-eager",
@@ -175,7 +170,6 @@ describe("the Eager offer on Needs you", () => {
   });
 });
 
-/** An email draft waiting on Needs you. */
 const DRAFT: ApprovalCard = {
   ...HELD,
   id: "card-email",
@@ -196,12 +190,11 @@ const DRAFT: ApprovalCard = {
   },
 };
 
-describe("three keys, then More (FIX-SPEC-R5 R4)", () => {
+describe("three keys, then More", () => {
   it("an email draft: Not now, Discard, Send; More holds Save draft, which still saves it", async () => {
     const { card, user, engine } = await onApprovals(DRAFT);
 
     expect(keysOf(card).slice(-4)).toEqual(["More", "Not now", "Discard", "Send"]);
-    // The decline is quieter than Not now beside it (R26): the third ink at rest.
     expect(within(card).getByRole("button", { name: "Discard" })).toHaveClass("btn-decline");
     expect(within(card).getByRole("button", { name: "Not now" })).not.toHaveClass("btn-decline");
     expect(await moreItems(user, card)).toEqual(["Save draft"]);

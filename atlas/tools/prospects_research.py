@@ -1,12 +1,6 @@
 """`RunClayResearch`: researching each company on a prospect list in Clay against the user's
-question, with the research function the rep built there. It spends the rep's Clay credits, so it
-proposes a `credits.spend` card (Clay, how many companies, each researched once for all its rows,
-the estimate from the connection's credits per company and the rep's balance, the research
-function it runs, frozen there, and how many on the list the rep left out were dropped from it
-first) and returns at once
-(docs/adr/2026-10-09-proposing-never-blocks-a-run.md). Nothing reaches Clay before scoped
-Stacked authorization or the applicable review decision;
-`atlas.approvals` then runs the research in the background and writes each answer onto the rows."""
+question, with the research function the user built there
+(docs/adr/2026-10-09-proposing-never-blocks-a-run.md)."""
 
 import json
 from typing import Any
@@ -130,7 +124,6 @@ async def prospects_research(args: JsonObject, context: ToolContext) -> str:
 
 
 def _credits_each(reach: Reach) -> float:
-    """The credits the rep said their research function costs a company; 1 when unsaid."""
     try:
         given = float(reach.connection.settings.get(CREDITS_PER_COMPANY, "1"))
     except ValueError:
@@ -139,7 +132,6 @@ def _credits_each(reach: Reach) -> float:
 
 
 async def _balance(reach: Reach) -> tuple[Balance | None, str]:
-    """The rep's Clay balance, or None and, when Clay refused to share it, why in Clay's words."""
     try:
         return await balance(reach), ""
     except ProviderError as error:

@@ -1,4 +1,4 @@
-// The Screen: the rep's cloud computer live, in the side pane or beside a page's task.
+// The Screen: the user's cloud computer live, in the side pane or beside a page's task.
 export { ScreenBody, ScreenPane, ScreenTeaching } from "./ScreenPane";
 export { ScreenPreview } from "./ScreenPreview";
 export {

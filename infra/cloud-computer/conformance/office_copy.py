@@ -5,7 +5,6 @@ import argparse
 import time
 from collections.abc import Callable
 
-# The deck comes from the prepared document runtime, as Atlas's own decks do.
 MAKE_DECK = """/opt/cloud-computer/document-runtime/bin/python - <<'PY'
 from pptx import Presentation
 deck = Presentation()
@@ -15,8 +14,6 @@ slide.placeholders[1].text = 'Revenue teams lose a day a week to busywork.'
 deck.save('-Acme deck.pptx')
 PY"""
 
-# The command the engine sends for a name that starts with `-`: `pdf_copy_command`, which
-# `tests/test_published_results.py` keeps equal to this.
 COPY = (
     "soffice --headless --norestore "
     '"-env:UserInstallation=file://$PWD/.atlas-previews/.profile" '
@@ -31,7 +28,6 @@ PY"""
 
 
 def verify_office_copy(ask: Callable[..., tuple[int, dict[str, object]]], key: str) -> None:
-    """Run the deck, copy and check commands in a fresh task's ordinary terminal sandbox."""
     identity = f"office-copy-{time.time_ns()}"
     owner = {"session_id": identity, "task_id": identity, "epoch": 1, "trigger": "chat"}
     ask("/tasks/claim", owner, key, expect=200)

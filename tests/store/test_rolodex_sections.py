@@ -1,9 +1,5 @@
 """A Rolodex page's body as the app folds it: each section's markdown word for word, never
-rewritten; a page written as prose split where a paragraph opens with a bold label; prose before
-any heading "About them"; the page's title left out; the Uncertainties line a section of its own;
-a heading inside fenced code never splitting; a heading the page repeats one section holding each
-part in page order. The user, 2026-11-07: "inside each dropdown the actual
-section, never a summary"."""
+rewritten."""
 
 from atlas.store.rolodex_sections import Section, sections
 
@@ -25,7 +21,6 @@ def test_each_heading_is_a_section_with_its_markdown_word_for_word() -> None:
 
 
 def test_a_prose_page_splits_where_a_paragraph_opens_with_a_bold_label_kept_whole() -> None:
-    # A user's page, live 2026-11-07: one long story of labelled paragraphs.
     body = (
         "Sasha works with you on Atlas.\n\n"
         "**Whose move it is: yours.** He filed another engine ticket on 30 Oct.\n\n"
@@ -93,8 +88,6 @@ def test_an_uncertainties_paragraph_that_wraps_stays_whole_in_its_section() -> N
 
 
 def test_two_notes_under_one_label_are_one_section_holding_both_in_page_order() -> None:
-    # Northwind's page, tester run 2026-11-25-19-31-15-2497619: two **You said** notes showed as
-    # two "You said" sections, each with the newest note's preview.
     body = (
         "Northwind is a customer of the user's.\n\n"
         "**You said** (25 Nov): Sarah Chen blocks the renewal over a discount.\n\n"

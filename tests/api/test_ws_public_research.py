@@ -1,4 +1,4 @@
-"""Public source enablement and research through the rep's RPC and chat interfaces."""
+"""Public source enablement and research through the user's RPC and chat interfaces."""
 
 import json
 from collections.abc import Iterator

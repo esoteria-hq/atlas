@@ -1,6 +1,4 @@
-// The CRM card in the chat: the CRM, each field from what the CRM holds now to the new value and
-// the note it adds; a click on its words edits the new values only (a deal's stage chosen among its
-// pipeline's) and the note; once decided, no keys and no status line however it went.
+// The CRM card in the chat: each field from what the CRM holds to the new value, edited in place.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, CrmChange } from "../../src/contract/generated";
@@ -58,11 +56,12 @@ const CHANGE: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Update",
+  place: "approvals",
+  category: "answer",
 };
 
 const card = () => screen.getByRole("region", { name: CHANGE.summary });
 
-/** The rep asks, and Atlas's run proposes the change after its crm_change step. */
 async function proposed(engine: FakeEngine) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Move the Acme pilot to Contract sent{Enter}");
@@ -135,7 +134,6 @@ describe("the CRM card", () => {
     await openSettled(card());
     expect(card()).not.toHaveTextContent("Done.");
 
-    // The settled line's toggle is all it has left to press, beside the fold of its note.
     expect(
       within(card())
         .getAllByRole("button")

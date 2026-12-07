@@ -1,6 +1,5 @@
-"""A Skill search offers a Subagent-only skill to the runs whose prompt lists it, a Subagent's and a
-Round's, and to no other, so a run's skill list and its search agree (PR #262's re-review: the
-Round's prompt listed slides-executor, which its own search hid)."""
+"""A Skill search offers a Subagent-only skill to the runs whose prompt lists it, a Subagent's
+and a Round's, and to no other."""
 
 import asyncio
 import json

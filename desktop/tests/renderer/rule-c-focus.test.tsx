@@ -1,8 +1,7 @@
-// Rule C (RULINGS-R5-VERDICT R115): where focus goes after open, close and a page change. A page
-// arrives with focus on main (C.1); a chat in its composer (C.3); Settings' arrows move the pane
-// and ArrowRight enters it (C.4); coming back up a crumb finds the row left (C.6); What Atlas knows
-// with nothing in it takes ArrowDown on its field (C.2); ArrowUp from Home's first row reaches the
-// ask box (C.8).
+// Rule C: where focus goes after open, close and a page change. A page arrives with focus on main
+// (C.1); a chat in its composer (C.3); Settings' arrows move the pane and ArrowRight enters it
+// (C.4); coming back up a crumb finds the row left (C.6); What Atlas knows with nothing in it takes
+// ArrowDown on its field (C.2); ArrowUp from Home's first row reaches the ask box (C.8).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -79,7 +78,6 @@ it("C.4: Settings' arrows move the pane with them; ArrowRight goes into the pane
   await user.keyboard("{ArrowDown}");
   const second = document.activeElement;
   const name = second?.textContent?.trim() ?? "";
-  // The pane follows the arrow, with no Return, and the keyboard stays on the section.
   await waitFor(() => expect(screen.getByRole("region", { name })).toBeInTheDocument());
   expect(document.activeElement).toBe(second);
   await user.keyboard("{ArrowRight}");

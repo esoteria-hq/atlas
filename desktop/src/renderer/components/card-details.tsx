@@ -16,9 +16,8 @@ import { cn } from "../lib/utils";
 import { Icon } from "./icon";
 import { OpenLayer } from "./open-layer";
 
-/** A card's fold for the fields that don't decide its yes (REDESIGN-R5 P4, FIX-SPEC-R5 R8): the
- * fields a face leaves out of sight (`Lines`' `atFold`) open into a panel above the card's keys,
- * and its Details key sits on the keys' line, left of them, so the fold costs the card no line. */
+/** A card's fold for the fields that don't decide its yes: they open into a panel above the card's
+ * keys, and its Details key sits on the keys' line. */
 export interface CardFoldState {
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -49,13 +48,13 @@ export function CardFoldScope({ children }: { children: ReactNode }) {
  * sent, folded until the user opens it. Its toggle is a button, so a keyboard and a screen reader
  * reach it by name and hear whether it is open. */
 /** What a card keeps under Details at its foot's left, as an approval card's folded fields are
- * (R83): drawn into the foot's panel, which opens over the keys; with no foot to fold into, Details
+ * drawn into the foot's panel, which opens over the keys; with no foot to fold into, Details
  * in place. */
 export function CardFolded({
   first = false,
   children,
 }: {
-  /** Drawn first under Details, above every other folded line (a figure's source, R131). */
+  /** Drawn first under Details, above every other folded line. */
   first?: boolean;
   children: ReactNode;
 }) {
@@ -107,10 +106,8 @@ export function CardDetails({ children }: { children: ReactNode }) {
   );
 }
 
-/** R141 (G5): Details opening grows its card; the card is then brought into view by the same call
- * an opened card uses (R121 c), so its keys stay in view with 12 px clear under them. In a card
- * group's open letter (N3) that is the letter's own card: the whole group, taller than a short
- * window, would keep its top in view and leave the letter's keys below the foot. */
+/** Brings the card whose Details `key` just opened into view, keys clear; in a card group's open
+ * letter, the letter's own card, not the whole group. */
 export function keepCardInView(key: HTMLElement | null): void {
   if (!key) return;
   bringOpenedIntoView(() =>
@@ -120,8 +117,8 @@ export function keepCardInView(key: HTMLElement | null): void {
   );
 }
 
-/** Details open is one open thing (Rule B, R131): one Escape folds it, before the card it sits in,
- * and focus goes back to its key (Rule C.5). */
+/** Details open is one open thing: one Escape folds it, before the card it sits in, and focus goes
+ * back to its key. */
 export function DetailsLayer({
   onClose,
   back,

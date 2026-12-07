@@ -1,10 +1,6 @@
-"""On Linux the installer gets the Atlas app as it does on a Mac: the AppImage the Linux feed names
-for this computer's chip (the one the app updates itself from), taken only when Esoteria's release
-key signed the feed and the AppImage has the feed's SHA-512, put in ~/Applications with an entry in
-the apps menu, which uninstall takes out again while the AppImage stays
+"""On Linux the installer gets the Atlas app from the signed Linux feed
 (docs/adr/2026-12-03-atlas-ships-a-linux-appimage.md,
-docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md). The test computer is
-install_harness.py's, carrying a throwaway release key."""
+docs/adr/2026-12-04-linux-updates-are-signed-by-esoterias-release-key.md)."""
 
 import base64
 import hashlib
@@ -15,7 +11,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from tests.scripts.install_harness import EMBEDDED_KEYS, SCRIPT, Computer, computer
+from tests.scripts.install_harness import EMBEDDED_KEYS, KEYS_PART, Computer, computer
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE_KEY = Ed25519PrivateKey.generate()
@@ -23,7 +19,6 @@ RELEASE_KEY = Ed25519PrivateKey.generate()
 FEEDS = "https://downloads.esoteria.ai/atlas/stable/linux"
 NAME = "Atlas-0.5.0-0123456789ab-linux-x64.AppImage"
 
-# A stand-in AppImage: --appimage-extract of its icons writes the 1024px icon where the real one is.
 APPIMAGE = """#!/bin/sh
 if [ "$1" = --appimage-extract ]; then
   mkdir -p squashfs-root/usr/share/icons/hicolor/1024x1024/apps
@@ -48,9 +43,7 @@ def published(
     sha512: str = "",
     signed_by: Ed25519PrivateKey | None = RELEASE_KEY,
 ) -> Path:
-    """The feed names `name` with the stand-in AppImage's SHA-512 (or `sha512`), quoted as
-    electron-builder's YAML may quote it, and `signed_by` signs it (None: no signature). The
-    computer's installer carries the release key's public half; the feed's path comes back."""
+    """The feed as electron-builder writes it, which may quote the sha512; `signed_by` signs it."""
     image = tmp_path / "published.AppImage"
     image.write_text(APPIMAGE)
     digest = sha512 or base64.b64encode(hashlib.sha512(image.read_bytes()).digest()).decode()
@@ -115,7 +108,6 @@ def test_an_arm_computer_gets_the_arm_apps_feed(tmp_path: Path) -> None:
 
 
 def not_published_by_esoteria(linux: Computer, installed: subprocess.CompletedProcess[str]) -> None:
-    """The installer stopped, saying so plainly, and put no app anywhere."""
     assert installed.returncode == 1, installed.stdout + installed.stderr
     assert "isn't one Esoteria published" in installed.stderr
     assert not (linux.home / "Applications" / "Atlas.AppImage").exists()
@@ -155,7 +147,6 @@ def test_a_feed_another_key_signed_stops_the_install(tmp_path: Path) -> None:
 def test_a_release_from_before_signing_installs_atlas_and_leaves_the_app_for_later(
     tmp_path: Path,
 ) -> None:
-    # The releases before 2026-12-05 published no signature beside their feed.
     linux = computer(tmp_path)
     published(linux, tmp_path, signed_by=None)
 
@@ -214,9 +205,10 @@ def test_a_computer_without_openssl_is_told_to_install_it_before_anything_is_set
 
 
 def test_the_installer_carries_the_release_keys_file_as_it_is() -> None:
-    [embedded] = EMBEDDED_KEYS.findall(SCRIPT.read_text())
+    [embedded] = EMBEDDED_KEYS.findall(KEYS_PART.read_text())
     assert embedded == (ROOT / "desktop/build/linux-update-keys.pem").read_text(), (
-        "Copy desktop/build/linux-update-keys.pem into scripts/install.sh's LINUX_UPDATE_KEYS."
+        "Copy desktop/build/linux-update-keys.pem into LINUX_UPDATE_KEYS in"
+        " scripts/install-unix/app.sh."
     )
 
 

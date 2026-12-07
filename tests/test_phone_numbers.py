@@ -1,6 +1,5 @@
-"""Phone numbers in international form (E.164) through Google's libphonenumber (`phonenumbers`):
-a number written without its country is read in the user's region, which their time zone gives,
-so the same person matches however their number is written."""
+"""Phone numbers in international form (E.164) through Google's libphonenumber, a number without
+its country read in the user's region."""
 
 import pytest
 
@@ -21,8 +20,6 @@ def test_a_number_with_its_country_needs_no_region() -> None:
 
 
 def test_a_number_read_in_the_users_region_must_be_a_real_number_there() -> None:
-    """A US user in London writes "(415) 555-0100": read in GB it is the right length but no
-    real number, so it is refused rather than made a +44 number that doesn't exist."""
     assert phone_numbers.international("(415) 555-0100", "GB") is None
     assert phone_numbers.international("98765 43210", "US") is None
     assert phone_numbers.international("98765 43210", "IN") == "+919876543210"

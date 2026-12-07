@@ -28,8 +28,6 @@ _STATIC = frozenset({"system prompt", "tool definitions"})
 
 @dataclass
 class _Kind:
-    """One kind of top-level run (its toolset), with everything its runs' trees called."""
-
     runs: int = 0
     answered: int = 0
     calls: int = 0
@@ -39,9 +37,6 @@ class _Kind:
 
 @dataclass
 class _Spend:
-    """Every call's cost by source and billing type, and the run calls' input tokens: all of them
-    (`sent`), those read from the cache, and those the system prompt and tools took."""
-
     sources: dict[str, dict[Billing, float]] = field(
         default_factory=lambda: defaultdict(lambda: dict.fromkeys(_BILLED, 0.0))
     )
@@ -107,9 +102,6 @@ def report(database: sqlite3.Connection, *, days: int, now: float) -> list[str]:
 
 
 def _research(database: sqlite3.Connection, since: float) -> list[tuple[str, str, int, int, float]]:
-    """Each research provider's paid calls since `since` (Perplexity's web search and Tavily's
-    page reads among them), by operation: calls, units and dollars, most spent first; a call not
-    yet settled counts at the units and amount it reserved."""
     rows = database.execute(
         "SELECT r.provider, r.operation, COUNT(*), SUM(COALESCE(r.provider_units, r.unit_bound)),"
         " SUM(COALESCE(c.actual_usd, c.amount)) FROM research_charges r JOIN call_allowances c"
@@ -128,13 +120,11 @@ def print_report(
 
 
 def _roots(database: sqlite3.Connection, since: float) -> dict[str, str]:
-    """Each run in the window's trees, Subagents' runs included, and the top-level run it is in."""
     rows = database.execute("SELECT id, parent_run_id, started_at FROM runs").fetchall()
     parent = {run_id: parent_id for run_id, parent_id, _ in rows}
     started = {run_id: started_at for run_id, _, started_at in rows}
 
     def root(run_id: str) -> str:
-        # A run whose assigning run is gone with its deleted session heads its own tree.
         seen = {run_id}
         while (up := parent.get(run_id)) and up in parent and up not in seen:
             seen.add(up)
@@ -152,7 +142,6 @@ def _kinds(database: sqlite3.Connection, roots: dict[str, str], since: float) ->
         "SELECT id, toolset, prompt_version, ending FROM runs"
     ):
         if run_id in top:
-            # Runs under token trials (`prompt.prompt_version`) apart from the default's.
             trials = (version or "").partition("+")[2]
             toolsets[run_id] = name = f"{toolset} +{trials}" if trials else toolset
             kinds[name].runs += 1
@@ -171,8 +160,6 @@ def _kinds(database: sqlite3.Connection, roots: dict[str, str], since: float) ->
 
 
 def _research_by_run(database: sqlite3.Connection, since: float) -> Iterable[tuple[str, float]]:
-    """Each paid research call since `since` with the run it was made in; one kept before charges
-    named their run counts toward its task's first run."""
     return database.execute(
         "SELECT COALESCE(r.run_id,(SELECT id FROM runs WHERE task_id=c.task_id ORDER BY"
         " started_at LIMIT 1)), COALESCE(c.actual_usd, c.amount) FROM research_charges r"
@@ -182,8 +169,6 @@ def _research_by_run(database: sqlite3.Connection, since: float) -> Iterable[tup
 
 
 def _calls(database: sqlite3.Connection, since: float) -> Iterable[tuple[str, str, Usage]]:
-    """Every traced call made in a run since `since` (a run in the window calls nothing before
-    it), with its run, model and usage."""
     rows = database.execute(
         "SELECT run_id, model, input_tokens, cached_tokens, cache_write_tokens, output_tokens,"
         " reasoning_tokens, cost_usd FROM trace_calls WHERE run_id IS NOT NULL AND started_at >= ?",
@@ -194,7 +179,6 @@ def _calls(database: sqlite3.Connection, since: float) -> Iterable[tuple[str, st
 
 
 def _sources(database: sqlite3.Connection, since: float) -> _Spend:
-    """Every call since `since`, costed by source and billing type."""
     spend = _Spend()
     sources = spend.sources
     parts = _Parts(database)
@@ -228,8 +212,6 @@ def _sources(database: sqlite3.Connection, since: float) -> _Spend:
 def _split(
     pieces: list[tuple[str, int]], usage: Usage, billed: dict[Billing, float]
 ) -> Iterable[tuple[str, Billing, float]]:
-    """Each piece's share of the call's input cost: its tokens in proportion to its bytes, the
-    first `cached_tokens` of them cached and the rest written and uncached as the call was."""
     size = sum(each for _, each in pieces)
     sent = usage.input_tokens + usage.cached_tokens + usage.cache_write_tokens
     if not size or not sent:
@@ -248,9 +230,6 @@ def _split(
 
 
 class _Parts:
-    """A traced request as its parts in the order sent, each named by its source, with its size
-    in bytes; each stored text is read once."""
-
     def __init__(self, database: sqlite3.Connection) -> None:
         self._database = database
         self._known: dict[str, tuple[str, int]] = {}
@@ -275,7 +254,6 @@ class _Parts:
 
 
 def _fingerprint(ref: object) -> str | None:
-    """The stored text a traced body names in place of `ref`'s words (`traces._kept`)."""
     if not isinstance(ref, dict):
         return None
     fingerprint = cast(dict[str, object], ref).get(trace_texts.REF)
@@ -310,8 +288,6 @@ def _source(text: str) -> str:
 def _parts(model: str, usage: Usage) -> dict[Billing, float]:
     price = PRICES.get(model)
     if price is None:
-        # A model with no list price is never called (`price_of`); a Trace from before a price
-        # was dropped is costed as recorded, all as uncached input.
         return {**dict.fromkeys(_BILLED, 0.0), "uncached": usage.cost_usd}
     return price.parts(usage)
 

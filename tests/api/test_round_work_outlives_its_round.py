@@ -1,6 +1,4 @@
-"""The Round's work stays the Round's after the Round's own session is gone: a Round forty days
-ago, whose session and Wake-up `finished_work_expiry` takes after thirty, still leaves its item's
-Next checks refused the user's money apps, the one running and the next one admitted alike
+"""The Round's work stays the Round's after the Round's own session is gone
 (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import sqlite3
@@ -54,7 +52,6 @@ async def engine() -> AsyncIterator[tuple[sqlite3.Connection, Agent, LiveSession
 def _admitted(
     database: sqlite3.Connection, task_id: str, found: observations.Observation, kind: str
 ) -> None:
-    """`task_id` admitted for `found` with its card, as `events.enqueue` admits a Wake-up."""
     receipt = observations.receive(database, found, found.occurred_at)
     observations.admit(database, receipt.id, task_id)
     database.execute(
@@ -66,7 +63,6 @@ def _admitted(
 
 
 def _check(database: sqlite3.Connection, item_id: str) -> tasks.Task:
-    """A Next check of the item firing now, its Wake-up admitted and running."""
     _, check_id, _ = _work(database, ended_days_ago=0, words="The check.")
     database.execute("UPDATE tasks SET status='running' WHERE id=?", (check_id,))
     item = open_items.get(database, item_id)
@@ -81,7 +77,6 @@ async def test_a_round_items_checks_stay_refused_after_the_rounds_work_expires(
     engine: tuple[sqlite3.Connection, Agent, LiveSessions],
 ) -> None:
     database = engine[0]
-    # The Round, 40 days ago, and the Wake-up it started, which opened an item.
     _, round_id, _ = _work(database, ended_days_ago=40, source="round", toolset="round")
     _, wake_up_id, _ = _work(database, ended_days_ago=40, words="Acme's renewal is due.")
     starter = round_wake_ups.Starter(round_id, "round")

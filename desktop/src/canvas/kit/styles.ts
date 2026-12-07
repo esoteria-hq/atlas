@@ -1,5 +1,4 @@
-// The kit's one stylesheet: the theme as CSS variables and every block's class (`ac-…`). Neutral
-// text and hairlines throughout; colour only on data marks, statuses and the one primary button.
+// The kit's one stylesheet: the theme as CSS variables and every block's class (`ac-…`).
 import type { CanvasTheme } from "./theme";
 
 export function stylesheet(theme: CanvasTheme): string {

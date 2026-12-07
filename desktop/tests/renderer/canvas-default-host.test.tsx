@@ -1,6 +1,5 @@
-// A Canvas open anywhere but a chat or Make (FIX-SPEC-R6 S34): the window's default host. No Point
-// at a part is offered, and a reply key opens the Canvas's own chat with its words in the box,
-// unsent: nothing is sent for the user.
+// A Canvas open anywhere but a chat or Make: no Point at a part, and a reply key opens its chat
+// unsent.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";

@@ -1,12 +1,4 @@
-"""The engine's services and everything it does on its own, as one list of concerns
-(`concerns`), for `engine_work` to start each after what it needs and close each before: first the
-services the work and the requests share (the database, the clients, the sessions, the agent, the
-one-off background tasks, `_services`), then the work, which needs them: the chores as it starts,
-its loops, each step of the pass loop in order (task recovery's upkeep, Atlas's rounds, the
-Coordinator, ready work taken up last) with the memory upkeep's, the skill review's and the Lessons
-review's jobs looked for beside them and the copy of Traces to the user's Langfuse, the restart
-yield, and the loops that stop with task recovery before it, which need it. `OwnWork` names
-the concerns only `atlas serve` runs, which tests ask for one by one."""
+"""The engine's services and everything it does on its own, as one list of concerns."""
 
 import asyncio
 import logging
@@ -103,7 +95,7 @@ from atlas.store import (
 from atlas.store.vault import VaultUnavailable
 from atlas.your_voice.learn import YourVoice
 
-# The concerns only `atlas serve` runs (each optional, so a test runs only what it tests).
+# The concerns only `atlas serve` runs.
 type OwnWork = Literal[
     "rounds",
     "tidy_up",
@@ -120,8 +112,7 @@ type OwnWork = Literal[
 ]
 ALL_OWN_WORK: frozenset[OwnWork] = frozenset(get_args(OwnWork.__value__))
 
-# The concern whose close is the restart yield: stopping through it ends task recovery, the loops
-# beside it and the work it was preparing, then waits for the runs' steps
+# The concern whose close is the restart yield
 # (docs/adr/2026-10-25-atlas-keeps-its-own-durable-tasks.md).
 RESTART_YIELD = "restart_yield"
 
@@ -215,12 +206,6 @@ def concerns(
 
 
 def _services(engine: Engine) -> list[Concern]:
-    """The services the engine's work and its requests share, each needing what it uses, so it
-    closes after them all: the database last, then the clients (the paid services', the cloud
-    computer's, the providers'), the Rolodex's followers, the desk, Your voice's learning, the
-    agent and the task leases it holds, let go once the sessions have stopped the chats' runs,
-    a coding job's card in its chat, the model relay, the recordings, the custom apps' connections
-    and the one-off tasks."""
     using, agent = engine.using, engine.agent
     database, computer = using.database, using.cloud_computer
 
@@ -248,20 +233,16 @@ def _services(engine: Engine) -> list[Concern]:
             close=agent.aclose,
         ),
         Concern("task_leases", needs=("agent",), close=release_task_leases),
-        # A chat's run goes on while its session forwards it, holding its task's lease.
         Concern("sessions", needs=("task_leases",), close=engine.sessions.aclose),
-        # How a coding job stands reaches its chat's clients through the sessions.
         Concern(
             "coding_job_cards",
             needs=("sessions",),
             start=lambda: coding_job_cards.publishing(engine.sessions),
             close=coding_job_cards.stop_publishing,
         ),
-        # Atlas's coding agent's calls reach the model through the agent's client (`model_relay`).
         Concern("model_relay", needs=("database", "agent")),
         Concern("recording_processor", needs=("database",)),
         Concern("custom_mcp", needs=("providers",), close=engine.hosted.close),
-        # A card's action or an app's setup may reach a custom app through its connection.
         Concern(
             ONE_OFF_TASKS,
             needs=("agent", "desk", "sessions", "recording_processor", "custom_mcp"),
@@ -277,25 +258,17 @@ async def _close_paid(engine: Engine) -> None:
 
 
 def _as_it_starts(engine: Engine) -> list[Concern]:
-    """The chores before any run, then the engine's jobs (purchases left waiting woken), the
-    meetings' recordings left unfinished, and the checks a chat deleted as the last engine stopped
-    still owes back (`comebacks.hand_back_left`)."""
     database, clock = engine.using.database, engine.using.clock
     jobs = engine.engine_jobs
     return [
         Concern("skill_catalog", start=lambda: asyncio.to_thread(skill_catalog.catalog)),
-        # Memory files still in Hermes's shape move into today's sections once, before any run.
         Concern("old_memory_files", start=lambda: asyncio.to_thread(convert_old_files)),
-        # Brief notes kept before they were retired move into the user's own brief skills once.
         Concern("brief_notes_moved", start=lambda: brief_notes_moved.move(database)),
-        # A general "bring less" saved as a Preference before such a save was refused moves to
-        # the level once.
         Concern(
             "how_much_moved",
             start=how_much_moved.move,
             needs=("old_memory_files",),
         ),
-        # A general ask for more, which the move leaves, is offered once as the Eager level.
         Concern(
             "eager_offer",
             start=lambda: lessons_review_offers.eager(
@@ -306,7 +279,6 @@ def _as_it_starts(engine: Engine) -> list[Concern]:
             needs=("how_much_moved", "sessions"),
         ),
         Concern("your_voice", start=lambda: _voice_starts(engine.voice)),
-        # Every saved secret is known before any run, so one a file or a page shows is masked.
         Concern("cloud_secrets", start=lambda: _remember_cloud_secrets(database)),
         Concern("desk_carry_on", start=lambda: engine.desk.carry_on()),
         Concern(
@@ -324,7 +296,6 @@ def _as_it_starts(engine: Engine) -> list[Concern]:
             ),
         ),
         Concern("recordings", start=lambda: engine.recordings.recover()),
-        # A chat deleted as the last engine stopped hands its Comebacks' checks back now.
         Concern(
             "comeback_hand_backs",
             start=lambda: comebacks.hand_back_left(database, now=clock().timestamp()),
@@ -333,11 +304,6 @@ def _as_it_starts(engine: Engine) -> list[Concern]:
 
 
 def _loops(engine: Engine) -> list[Concern]:
-    """The loops of the engine's own work, the pass loop among them: research waiting, the
-    stages the machine broker decides itself followed (with a cloud computer), teaching,
-    Linear's events, GitHub's routines, routines saved before the routine rework rewritten and
-    routines with no description described, the apps that tell Atlas of changes (with `instant`)
-    and the briefs (with `write_ups`); then the waiting chats named."""
     agent, using, side = engine.agent, engine.using, engine.side
     database, providers, clock = using.database, using.providers, using.clock
     own = ExecutionConnection(database, agent, Environment(clock, using.cloud_computer, providers))
@@ -345,7 +311,6 @@ def _loops(engine: Engine) -> list[Concern]:
     computer = using.cloud_computer
     return [
         Concern("financial_research", cadence=Loop(lambda: _financial_research(engine))),
-        # Each stage the machine broker decides itself (its idle sleep), told as it is decided.
         *(
             [Concern("computer_stages", cadence=Loop(computer.follow_broker, passes=False))]
             if computer is not None
@@ -417,10 +382,8 @@ def _loops(engine: Engine) -> list[Concern]:
 
 
 def _outbound_watchdog(engine: Engine, systemd: Systemd | None) -> list[Concern]:
-    """Under systemd's watchdog, the check that the engine still reaches out through its
-    providers' shared client, which pings the watchdog while it does; it reads none of the user's
-    data, so Forget everything doesn't pause it, which would have systemd restart the engine
-    midway (`atlas.integrations.outbound_watchdog`)."""
+    """Under systemd's watchdog: Forget everything doesn't pause it, or systemd would restart the
+    engine midway."""
     if systemd is None:
         return []
     using = engine.using
@@ -440,12 +403,6 @@ def _outbound_watchdog(engine: Engine, systemd: Systemd | None) -> list[Concern]
 
 
 def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
-    """Each pass's upkeep before any work starts: leases, wakes, Atlas's own try of a yes that
-    failed (`failed_yeses`), fixes carried on (login cards
-    whose site is signed in leave Approvals), Secure Form values held for work that ended
-    forgotten, work held for a reconnect carried on or stopped (`lost_access.resume`),
-    deliveries, routines' findings told in their chats, the routines due started and an invited
-    guest's asks made."""
     agent, sessions, desk = engine.agent, engine.sessions, engine.desk
     database = engine.using.database
     return [
@@ -499,15 +456,6 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
 
 
 def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
-    """Atlas's own ticks, each deciding itself whether it is due: a revealed approval shown, the
-    engine's own Device kept on the device line (Files on its computer, `engine_device`), the
-    round, the day's starters prepared again once a round has ended, the Coordinator, the changes
-    waiting on their thread, new cards settled before their notices ring, cards past their end
-    time withdrawn, the hourly tidy-up of Home, the Rolodex's reading and the day's Glance prune;
-    the clients told of changed pages, and the Rolodex pages' overviews written ahead, each in a
-    loop of its own; then the hourly memory upkeep and the weekly skill review, jobs looked for in
-    loops of their own, and the copy of Traces to the user's Langfuse. A due round starts
-    before reports waiting, so they never hold the hour's round back."""
     agent, database, devices = engine.agent, engine.using.database, engine.devices
     optional: list[Concern] = []
     if "engine_files" in work:
@@ -524,7 +472,6 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         *optional,
         Concern("coordinator", cadence=EveryPass(Coordinator(agent, database).tick)),
         Concern("notification_settle", cadence=EveryPass(NotificationSettle(agent, database).tick)),
-        # Cards past their end time leave, whatever else runs.
         Concern("card_endings", cadence=EveryPass(CardEndings(agent, database, engine.desk).tick)),
     ]
     if "tidy_up" in work:
@@ -550,7 +497,6 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
             accounts=accounts,
             connection_changed=engine.sessions.approvals.refresh,
         )
-        # A loop of its own: a look waiting on a provider holds back no pass.
         ticks.append(Concern("page_changes", cadence=Loop(changes.follow), close=changes.close))
     if "rolodex_overviews" in work:
         using = engine.using
@@ -564,8 +510,6 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 
 
 def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
-    """The hourly memory upkeep, the weekly skill review and the weekly Lessons review, each a
-    job on a worker of its own, looked for every pass (`api.upkeep_jobs`)."""
     using, effort = engine.using, engine.language_model.effort.memory_upkeep
     jobs: list[Concern] = []
     if "memory_upkeep" in work:
@@ -589,8 +533,6 @@ def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 
 
 def _trace_copy(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
-    """The copy of this profile's Traces to the user's own Langfuse, in a loop of its own so a slow
-    Langfuse holds back no pass; with none set up, each copy sends nothing."""
     if "trace_copy" not in work:
         return []
     copy, using = trace_copy.copier(), engine.using
@@ -607,8 +549,6 @@ def _trace_copy(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 
 
 def _waiting_cards(engine: Engine) -> list[Concern]:
-    """The Sales quotes settled and their Pay shown held back, then each waiting card whose task
-    or source changed under it saying so."""
     waiting = WaitingCards(engine.using.database, engine.sessions)
     return [
         Concern("quotes", cadence=EveryPass(waiting.quotes)),
@@ -619,10 +559,6 @@ def _waiting_cards(engine: Engine) -> list[Concern]:
 def _beside_recovery(
     engine: Engine, recovery: TaskRecovery, work: frozenset[OwnWork]
 ) -> list[Concern]:
-    """The loops that stop with task recovery, before the restart yield waits: the cloud
-    computer's upkeep, the Atlas mailboxes' look, the campaign exclusions' retry, Atlas's own
-    finished work expired, and the Rolodex's list of people from the envelopes of the user's mail
-    and calendar."""
     using = Using(engine.using.database, engine.using.providers, engine.using.clock)
     beside = [
         Concern(
@@ -668,7 +604,6 @@ def _beside_recovery(
         beside.append(
             Concern("rolodex_envelopes", cadence=Loop(lambda: rolodex_envelopes.follow(using)))
         )
-    # Each stops before the restart yield waits for the runs' steps.
     return [replace(concern, needs=(RESTART_YIELD,)) for concern in beside]
 
 
@@ -689,8 +624,6 @@ async def _financial_research(engine: Engine) -> None:
 
 
 def _remember_cloud_secrets(database: sqlite3.Connection) -> None:
-    """Open every saved secret once, so `credential_values` masks each from the start; a Vault
-    this Atlas can't open leaves them shut, and its commands get none."""
     try:
         cloud_secrets.environment(database)
     except VaultUnavailable:

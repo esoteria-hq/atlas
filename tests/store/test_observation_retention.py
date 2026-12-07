@@ -78,7 +78,6 @@ def test_a_pruned_observation_takes_its_app_item_with_it() -> None:
 
 
 def _left_asleep(database: sqlite3.Connection, observation: observations.Observation) -> None:
-    """The Decision model's verdict on `observation`: asleep, as `ambient_decision` keeps it."""
     row = observations.receive(database, observation, observation.occurred_at).id
     database.execute(
         "INSERT INTO ambient_decisions(observation_id,decided_at,woke,model) VALUES(?,?,0,'jev-1')",

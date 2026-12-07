@@ -22,14 +22,11 @@ def database() -> Iterator[sqlite3.Connection]:
 
 
 def _catalogued(prompt: str) -> set[str]:
-    """Every tool the prompt's <dynamic_tool_catalog> lists as one to look up."""
     block = prompt[prompt.index("<dynamic_tool_catalog>") : prompt.index("</dynamic_tool_catalog>")]
     return {name for listed in re.findall(r'tools="([^"]*)"', block) for name in listed.split(",")}
 
 
 def test_a_sign_ins_catalog_lists_no_tool_it_already_sends(database: sqlite3.Connection) -> None:
-    # A login card's sign-in: its task is stored, then task recovery starts it (`login_cards`), on
-    # the cloud computer whose browser it signs in on.
     name_cloud_computer()
     prompt, tools = prompt_of(database, "sign-in", trigger="event", toolset="sign_in")
 
@@ -58,8 +55,6 @@ def test_a_wake_ups_catalog_lists_what_it_looks_up(database: sqlite3.Connection)
 def test_only_the_users_own_conversation_is_offered_to_save_a_skill(
     database: sqlite3.Connection, trigger: Trigger, toolset: str, subagent_type: str | None
 ) -> None:
-    # Its handler refuses it anywhere else (`skills.users_own_conversation`), so no other run may
-    # find it with GetDynamicTools either.
     _, tools = prompt_of(
         database, "run", trigger=trigger, toolset=toolset, subagent_type=subagent_type
     )
@@ -70,8 +65,6 @@ def test_only_the_users_own_conversation_is_offered_to_save_a_skill(
     assert "UpdateSkill" in chat and "UpdateSkill" in discussion
 
 
-# Every kind of run, started as the API starts it (trigger, toolset, surface, type), with a line
-# only the prompt its kind reads has.
 EVERY_KIND: dict[str, tuple[Trigger, str, Surface | None, str | None, str]] = {
     "chat": ("chat", "chat", None, None, "## How a turn works"),
     "compose": ("compose", "compose", None, None, "## Compose\n"),
@@ -125,14 +118,10 @@ def test_each_kind_reads_its_own_prompt(database: sqlite3.Connection, name: str)
 
     assert kind_of(toolset, subagent_type).name == name
     assert said in prompt
-    # Only the user's chat talks through SendToUser, and only its prompt says so.
     speaks = "SendToUser is the only user-visible output" in prompt
     assert speaks == ("SendToUser" in tools) == (name == "chat")
 
 
-# The runs that may hand repository work to a coding job read the Code changes section
-# (coding agents ticket 07); only the user's chat acknowledges it in a message, and a run nobody
-# watches starts one only on work someone asked for.
 CODING_RUNS = {"chat", "routine_run", "wake_up", "coordinator"}
 
 
@@ -161,9 +150,7 @@ def test_each_run_that_can_start_a_coding_job_reads_code_changes(
     assert prompt.index("## Code changes") < prompt.index("## Security")
     assert 'CodingAgent action "launch"' in changes and 'Don\'t poll "get".' in changes
     assert "never open its pull request, push its work, or make its repository" in changes
-    # Asked "what code projects do I have?", Atlas once searched the Mac with Shell behind a card.
     assert 'come from CodingAgent action "projects", never from searching a Mac' in changes
-    # Atlas once briefed a Mac job "Do not commit or push", then told the user it disobeyed.
     assert "The job commits its work and Atlas pushes it when the job ends" in changes
     # Asked to push, Atlas once briefed a Linux job "Push the work branch to origin"; with no
     # sign-in its push failed, and Atlas told the user the remote was broken.

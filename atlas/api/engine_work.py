@@ -1,13 +1,6 @@
-"""The engine's services and its own background work, run from one list of concerns (`own_work`
-builds it): each registered once by name with what it needs (other concerns, by name), what it
-does as the engine starts, when it runs (each pass of the pass loop, every so many seconds, or as
-a loop of its own) and how it closes. The start order is the list's order sorted so that each
-concern comes after everything it needs (the list's order breaks only ties); starting runs every
-concern's start in that order, then starts every loop in it under `BackgroundLoops`'
-supervision; stopping ends the pass loop first, so no new work is taken up, then closes every
-concern in reverse, so each closes before anything it needs. The pass loop's steps run in the
-list's own order. A pass step, an `Every` run or a close that breaks is logged and the others go
-on (docs/adr/2026-11-09-engine-services-declare-what-they-need.md)."""
+"""The engine's services and its own background work, run from one list of concerns.
+
+See docs/adr/2026-11-09-engine-services-declare-what-they-need.md."""
 
 import asyncio
 import heapq
@@ -23,8 +16,7 @@ from atlas.harness.agent import Clock
 
 logger = logging.getLogger(__name__)
 
-# Seconds between the pass loop's passes, when due work starts and leases are renewed; tests
-# shorten it, so they don't wait out a pass for every task they start.
+# Seconds between the pass loop's passes, when due work starts and leases are renewed.
 PASS_EVERY = 0.5
 
 
@@ -154,7 +146,6 @@ class EngineWork:
                 return
 
     async def _passes(self) -> None:
-        # Looked up as it starts, so a test can stand in for the pass loop.
         await run_passes(self._steps, self._clock)
 
 

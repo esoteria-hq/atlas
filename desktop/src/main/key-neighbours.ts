@@ -1,9 +1,7 @@
-// Apps that also open on ⌥Space out of the box, so one press would start them and Talk to Atlas
-// both (live 2026-10-20: ChatGPT's Mini opened over Atlas's answer, live-test-fixes 24). They
-// listen in ways macOS doesn't report, so Atlas names the ones it knows when they are running.
+// Apps that also open on ⌥Space out of the box; they listen in ways macOS doesn't report, so Atlas
+// names the ones it knows when they are running.
 import { execFile } from "node:child_process";
 
-/** Each app by the end of its running executable's path, and its name as the rep knows it. */
 const ON_OPTION_SPACE: [RegExp, string][] = [
   [/\/ChatGPT\.app\/Contents\/MacOS\/ChatGPT$/, "ChatGPT"],
   [/\/Raycast\.app\/Contents\/MacOS\/Raycast$/, "Raycast"],

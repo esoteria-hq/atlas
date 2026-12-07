@@ -72,12 +72,9 @@ class ActionTabs:
     ) -> tuple[list[Tab], str | None]:
         """Follow one related target, preferring the checked link when several opened.
 
-        It looks once the opener has settled after the input (`browser_settle`), by when
-        whatever the input opened has opened, or as soon as the input opened a tab: Chrome puts
-        the opener behind it then, where it may run too slowly to look at. Readiness shares the
-        caller's action deadline.
-        Multiple unresolved candidates remain on the original working page for inspection;
-        input is never repeated.
+        Looks as soon as the input opened a tab: Chrome puts the opener behind it, where it may run
+        too slowly to look at. Readiness shares the caller's action deadline; input is never
+        repeated.
         """
         self.validate()
         await settled(until=lambda: bool(self.openings))

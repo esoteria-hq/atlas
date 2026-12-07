@@ -1,4 +1,4 @@
-"""A tool.action card's write as the rep reads it, drawn from its exact stored call: by its tool's
+"""A tool.action card's write as the user reads it, drawn from its exact stored call: by its tool's
 declared card (`tools.action_cards`) its app, heading, labelled lines and yes word; or, for a raw
 Google or Microsoft request, the exact request it sends, whose yes is Run."""
 
@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlencode
 
-from atlas.api.contracts.approvals import ActionLine, ApiRequest, ToolAction
+from atlas.api.contracts.approval_actions import ActionLine, ApiRequest, ToolAction
 from atlas.api.yes_words import RUN
 from atlas.integrations import api_catalogue, provider_catalogues
 from atlas.integrations.api_catalogue import BadCall
@@ -46,14 +46,11 @@ def action_view(card: Card, apps: Mapping[str, str]) -> ActionView:
 
 
 def _app_reached(tool: str) -> str:
-    """The app a tool that doesn't say how its card reads reached: its namespace's
-    (CreateLinearComment reached Linear), or, for a tool gone since, its name's first word."""
     first = registry.namespace_of(tool) or tool.split("_", 1)[0]
     return PROVIDER_NAMES.get(first) or first.capitalize() or "Atlas"
 
 
 def _raw_request(tool: str, arguments: dict[str, Any]) -> ApiRequest:
-    """A Google or Microsoft call made in a task, as the request it sends."""
     provider = action_cards.RAW_REQUESTS[tool]
     method_id = str(arguments.get("method") or "")
     method = provider_catalogues.methods(provider).get(method_id)

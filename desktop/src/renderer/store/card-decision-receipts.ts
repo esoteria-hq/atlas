@@ -60,8 +60,6 @@ export function forgetDecision({ cardId, decision, revision }: DecisionKey): voi
 export const definiteRefusal = (error: unknown): boolean =>
   error instanceof NotSentError || (error instanceof EngineError && error.code !== null);
 
-/** What the engine says of a decision: done (as the card now stands), never received, or no
- * answer (the connection failed on the way). */
 type DecisionStatus =
   { kind: "landed"; card: ApprovalCard } | { kind: "never" } | { kind: "unanswered" };
 
@@ -84,18 +82,11 @@ export async function recoverDecision(recovery: Recovery): Promise<ApprovalCard 
   return status.kind === "landed" ? status.card : null;
 }
 
-/** How often, and how many times, a decision waiting to confirm is checked again while the
- * connection stays open: a request that gave up on an open connection may still land. */
 const CHECK_AGAIN_MS = 5_000;
 const CHECKS_WHILE_OPEN = 24;
-/** Once connected again, how many checks in a row the engine must answer that it never got the
- * decision before the card says so: the second gives a decision still being done on the engine as
- * the connection dropped time to land. */
 const NEVERS_AFTER_RECONNECT = 2;
 const NEVER_REACHED = "That didn't reach Atlas, so nothing was done.";
 
-/** Where confirming a decision stands: waiting for its next check (on a timer while connected,
- * at once on reconnecting), asking the engine, or settled once the engine said how it went. */
 type Confirming =
   { kind: "waiting"; cancel: Cancel | null } | { kind: "asking" } | { kind: "settled" };
 
@@ -115,7 +106,6 @@ export function unconfirmedDecision({
   shown.updateCard(cardId, { deciding: false, problem: uncertain });
   let confirming: Confirming = { kind: "waiting", cancel: null };
   let checks = 0;
-  // Checks since the last reconnect that answered the engine never got it; null before one.
   let nevers: number | null = null;
   const move = (next: Confirming) => {
     if (confirming.kind === "settled") return;
@@ -158,5 +148,4 @@ export function unconfirmedDecision({
 }
 
 export const refusedDecision = (error: unknown): string =>
-  // Past tense: the line stays true once Atlas is back.
   error instanceof NotSentError ? NOT_SENT : `Atlas couldn't do that. ${reason(error)}`;

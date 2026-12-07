@@ -1,7 +1,4 @@
-"""A Self-hosted Atlas connecting Slack through the user's own Slack app: Slack takes only https
-return addresses, so the Connectors list gives a manifest to make the app from, and the User OAuth
-Token the installed app shows (`xoxp-`) connects the workspace as a sign-in does; it never expires,
-so it is never refreshed. Hosted Atlas offering none of it: `test_own_apps`."""
+"""A Self-hosted Atlas connecting Slack through the user's own Slack app."""
 
 import base64
 import json
@@ -31,8 +28,6 @@ type Json = dict[str, Any]
 def fake_providers(
     fake_providers: dict[str, Provider], fake_slack: FakeSlack
 ) -> dict[str, Provider]:
-    """Every fake's provider, Slack's as a Self-hosted Atlas has it: no client of Esoteria's, its
-    requests reaching the fake Slack."""
     return {
         **fake_providers,
         "slack": Provider(slack_app("", ""), httpx.AsyncClient(transport=fake_slack)),

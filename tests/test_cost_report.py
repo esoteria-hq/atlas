@@ -22,7 +22,6 @@ DAY = 24 * 60 * 60
 PROMPT = "You're Atlas. " * 400
 TOOLS = [{"type": "function", "name": "WebSearch", "description": "Search the web. " * 200}]
 NOTE = {"type": "message", "role": "developer", "content": "[CURRENT TASK]\n" + "state " * 300}
-# The session's own context, sent first (`harness.session_context`).
 CONTEXT = {
     "type": "message",
     "role": "developer",
@@ -172,11 +171,10 @@ def test_a_completed_run_is_costed_with_its_subagents_and_side_calls(
     lines = report(database, days=7, now=NOW + DAY)
 
     [chat] = [line for line in lines if line.strip().startswith("chat ")]
-    assert chat.split()[:4] == ["chat", "2", "1", "2.5"]  # runs, answered, model calls per run
+    assert chat.split()[:4] == ["chat", "2", "1", "2.5"]
     every_call = sum(
         cost for (cost,) in database.execute("SELECT cost_usd FROM trace_calls").fetchall()
     )
-    # Every call of both chats, the stopped one's too, spread over the one that was answered.
     assert f"${every_call:.5f}" in chat
     assert not any(line.strip().startswith("child ") for line in lines)
 
@@ -220,7 +218,6 @@ def test_where_the_money_went_splits_each_call_by_source_and_billing_type(
     } <= set(sources)
     shares = [float(line.split()[-1].rstrip("%")) for line in sources.values()]
     assert sum(shares) == pytest.approx(100, abs=0.5)
-    # The second call read its prompt and tools from the cache: the prefix is billed cached first.
     assert float(sources["system prompt"].split()[-6]) > 0
 
 
@@ -232,7 +229,6 @@ def test_each_tool_shows_the_share_of_runs_calling_it_and_how_often_it_fails(
     lines = report(database, days=7, now=NOW + DAY)
 
     tools = {line.split()[0]: line.split()[1:] for line in _section(lines, "Tools")}
-    # Two top-level runs; the Subagent's call counts for the chat that started it.
     assert tools["WebSearch"] == ["50%", "2", "50%"]
     assert tools["WebFetch"] == ["50%", "1", "0%"]
 
@@ -240,7 +236,6 @@ def test_each_tool_shows_the_share_of_runs_calling_it_and_how_often_it_fails(
 def _charged(
     database: sqlite3.Connection, operation: str, units: int, usd: float | None, *, at: float
 ) -> None:
-    """One paid research call, as `research_charges` keeps it: billed once its units are known."""
     reservation = f"r-{operation}-{at}-{units}-{usd}"
     database.execute(
         "INSERT INTO call_allowances(id,task_id,amount,status,created_at,actual_usd,kind)"
@@ -259,7 +254,6 @@ def _charged(
 def test_paid_web_research_is_its_own_line_beside_the_model(
     database: sqlite3.Connection,
 ) -> None:
-    # Live 2026-11-07 ~$1.56 of Tavily searches and page reads never showed in `atlas cost`.
     _charged(database, "web_retrieval", 1, 0.008, at=NOW)
     _charged(database, "web_retrieval", 1, 0.008, at=NOW + 60)
     _charged(database, "web_retrieval", 2, None, at=NOW + 120)
@@ -268,7 +262,6 @@ def test_paid_web_research_is_its_own_line_beside_the_model(
     lines = report(database, days=7, now=NOW + DAY)
 
     [tavily] = _section(lines, "Paid research by provider")
-    # Three calls in the window; an unsettled one counts at its reserved units.
     assert tavily.split() == ["tavily", "web_retrieval", "3", "4", "0.03200"]
     assert lines[2] == "Paid research: $0.03200 in all, beside the model calls"
 
@@ -296,9 +289,6 @@ def researched(
 def test_each_runs_paid_research_counts_toward_its_kind(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Live 2026-11-07 the cards' money research spent $0.24 on Tavily that no run showed.
-    # A charge is stamped by the wall (allowances and research_charges read time.time()), so the
-    # wall reads NOW here, as the runs do: else the runs left the report's week from 22 Jan 2027.
     monkeypatch.setattr(time, "time", lambda: NOW)
     _run(database, _task(database, "chat-1", toolset="chat"))
     valuing = _task(database, "money-1", toolset="financial")
@@ -313,7 +303,6 @@ def test_each_runs_paid_research_counts_toward_its_kind(
     assert "research $" in _heading(lines, "Per run")
     [financial] = [line for line in lines if line.strip().startswith("financial ")]
     [chat] = [line for line in lines if line.strip().startswith("chat ")]
-    # Its Subagent's research is the run's too.
     assert financial.split()[-1] == "$0.03200"
     assert chat.split()[-1] == "$0.00000"
 
@@ -349,7 +338,6 @@ def test_atlas_cost_prints_the_report(
 
 
 def _heading(lines: list[str], heading: str) -> str:
-    """The column names under the section `heading` starts."""
     return lines[next(n for n, line in enumerate(lines) if line.startswith(heading)) + 1]
 
 

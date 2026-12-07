@@ -1,8 +1,5 @@
 """The user sees which route Atlas browses from: every `computer.update` names it, and a session
-that used the cloud computer hears again the moment a Mac's route attaches or goes. A browser
-step says when the Mac route is switched on but no Mac carries it, so browsing falls back to the
-cloud, and a challenged step names the route the challenge was seen on, still offering Take over
-(`RequestTakeOver`)."""
+that used the cloud computer hears again the moment a Mac's route attaches or goes."""
 
 import time
 from typing import Any
@@ -49,7 +46,6 @@ def updates(events: list[Json]) -> list[Json]:
 
 
 def next_update(rpc: Rpc, session_id: str) -> Json:
-    """The next `computer.update` the session hears, outside any run."""
     deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         heard = [
@@ -96,7 +92,6 @@ def test_a_mac_signed_out_with_the_switch_on_leaves_no_fallback(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, mac_route=True) as mac:
-        # The gateway ends a signed-out Device's line with 1008 (atlas/gateway/relay.py).
         mac.socket.close(1008)
 
     called = run_tool(fake_openai, rpc, "OpenUrl", {"url": PRICING})
@@ -173,7 +168,6 @@ def test_a_challenged_step_names_the_route_it_was_seen_on_and_still_offers_take_
     assert called.step["summary"] == f"{OPENED} {blocked} {seen}"
     assert called.result["challenge"]["route"] == route
     assert "Try it yourself first" in called.result["message"]
-    # The computerUse Subagent that met it reports it blocked; the chat hands the user the screen.
     assert (
         "report it blocked, for the run that started you to bring the user in (RequestTakeOver "
         "or a LeaveLoginCard), only if it blocks required work"
@@ -198,8 +192,7 @@ def test_a_page_whose_browser_keeps_another_clock_tells_the_model_its_zone(
 def test_a_time_typed_or_picked_on_a_page_on_another_clock_is_read_in_that_zone_too(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    # A booking page (Calendly, HubSpot meetings, a scheduled post, a CRM due date) reads a time
-    # typed into it in the browser's zone: 3 pm for a Bangalore user is 5:30 am in New York.
+    # A booking page reads a time typed into it in the browser's zone.
     config.save_rep_timezone("Asia/Kolkata")
     fake_cloud_computer.page(
         PRICING, title="Book a call", snapshot="", time_zone="America/New_York"

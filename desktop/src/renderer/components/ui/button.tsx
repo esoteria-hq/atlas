@@ -1,5 +1,4 @@
-// The one button: shadcn/ui's Button (new-york-v4, without asChild) wearing the brand v5 pill
-// keys from paper.css. Variants name the key's job, not its colour.
+// The one button: shadcn/ui's Button (new-york-v4, without asChild) in the pill keys of paper.css.
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 import { useLayoutEffect, useRef } from "react";
@@ -31,13 +30,11 @@ const buttonVariants = cva("btn [&_svg]:pointer-events-none [&_svg]:shrink-0", {
       /** Faint words a little lower than a small key, taking a paper wash and full ink when
        * touched: a chat's key for its earlier messages. */
       wash: "btn-wash",
-      /** A card's Deny: ink ghost text; the verb says it (R24 retired the outline). Disconnect, the
-       * one destructive key in red, is `sever`. */
+      /** A card's Deny: ink ghost text; the one destructive key in red is `sever`. */
       deny: "btn-deny btn-ghost",
       /** Ends a connection (Connectors' Disconnect): the warning's red with a faint red edge. */
       sever: "btn-ghost btn-sever",
-      /** A card's decline (Discard, Deny, the engine's own no): ghost text in the third ink, ink
-       * on hover and focus, so it never reads as the same weight as Not now beside it (R26). */
+      /** A card's decline: ghost text in the third ink, ink on hover and focus. */
       decline: "btn-ghost btn-decline",
       /** No surface of its own; takes its context's ink (a card revision's Undo). */
       plain: "btn-plain",
@@ -78,7 +75,7 @@ function Button({
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     /** A key whose label changes while it works ("Send" to "Sending…"): it keeps its resting
-     * width, read once as it first draws, so its neighbours never move (R26). */
+     * width, read once as it first draws, so its neighbours never move. */
     keepWidth?: boolean;
   }) {
   const own = useRef<HTMLButtonElement | null>(null);
@@ -87,7 +84,6 @@ function Button({
     if (!keepWidth || !key) return;
     const width = key.getBoundingClientRect().width;
     if (width > 0) key.style.minWidth = `${Math.ceil(width)}px`;
-    // Once, at rest: the label it starts with is the one it keeps the room of.
   }, [keepWidth]);
   const ref = (node: HTMLButtonElement | null) => {
     own.current = node;

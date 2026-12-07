@@ -46,8 +46,6 @@ def holds_by_connection(database: sqlite3.Connection) -> dict[str, tuple[str | N
 
 
 def _held_off_chats(database: sqlite3.Connection) -> list[Card]:
-    """Waiting cards their lost connection holds, as Needs you shows them: off a chat, not kept
-    from the user's view, not set aside with Not now."""
     held = [
         card
         for card in approvals.waiting_cards(database)

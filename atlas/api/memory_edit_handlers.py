@@ -1,13 +1,4 @@
-"""Changing what Atlas knows over /ws (ws.HANDLERS takes them from MEMORY_EDIT_ANSWERS): the
-user's edits, removes, undos, new lines and How you sell answers, made by `atlas.memory.rep_word`,
-and their Keep or Dismiss of a line Atlas heard (`atlas.memory.heard`), each checked against the
-user's Vault (`store.vault.memory_refusal`): memory never repeats a detail it holds. A line the
-user adds, corrects, answers or keeps on a "don't relearn" marker's topic is kept and lifts that
-marker (`_their_word`), as their word in a chat does; only Undo stays refused there.
-A refusal answers MEMORY_REFUSED with the page's word for it as the message (changed, full,
-outside, oneSentence, inTheVault, vaultShut), or why in words when the page has none; a request
-naming no line or field answers INVALID_PARAMS. A brief note or switch (`memory_briefs`) changes
-in the profile's database instead of a memory file."""
+"""Changing what Atlas knows over /ws: the user's edits, removes, undos and new lines."""
 
 from __future__ import annotations
 
@@ -54,7 +45,6 @@ from atlas.store import brief_notes, rolodex_forgotten, vault
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
-# What a refusal the page has no word for says.
 _SAID: dict[Refusal, str] = {
     "unreadable": "Atlas can't read that memory file right now, so nothing was changed.",
     "blocked": "Atlas doesn't keep words that read as instructions to it.",
@@ -63,7 +53,6 @@ _SAID: dict[Refusal, str] = {
 
 
 def _now(connection: RpcConnection) -> datetime:
-    """Now on the engine's clock, in the user's time zone: the day a learning is the user's."""
     return connection.accounts.clock().astimezone(config.rep_timezone() or UTC)
 
 
@@ -72,8 +61,7 @@ def _kept_out(connection: RpcConnection) -> KeptOut:
 
 
 def _their_word(connection: RpcConnection, *lines: str) -> None:
-    """The user kept `lines` on What Atlas knows in their own words: each "don't relearn" marker
-    with a topic one of them is on is lifted, so Atlas uses and updates the line again
+    """Lift the "don't relearn" markers on the topics of the `lines` the user kept
     (docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md)."""
     database = connection.database
     lifted = [

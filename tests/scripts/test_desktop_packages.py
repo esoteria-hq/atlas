@@ -19,14 +19,12 @@ LOCK = """{
 
 
 def package(desktop: Path, path: str) -> None:
-    """An installed package at node_modules/<path>, its package.json naming it."""
     folder = desktop / "node_modules" / path
     folder.mkdir(parents=True)
     (folder / "package.json").write_text(json.dumps({"name": path.rsplit("node_modules/", 1)[-1]}))
 
 
 def desktop_as_locked(root: Path) -> Path:
-    """A desktop whose node_modules is what LOCK installs, beside the installer's own .bin."""
     desktop = root / "desktop"
     desktop.mkdir(parents=True)
     (desktop / "bun.lock").write_text(LOCK)
@@ -37,7 +35,6 @@ def desktop_as_locked(root: Path) -> Path:
 
 
 def fake_bun(root: Path) -> Path:
-    """A bun that notes each install in installs.txt and puts react back, as a real one would."""
     bun = root / "bun"
     bun.write_text(
         '#!/bin/sh\necho "$*" >> "$(dirname "$0")/installs.txt"\nmkdir -p node_modules/react\n'
@@ -53,7 +50,6 @@ def test_a_tree_installed_from_the_lockfile_has_no_strays(tmp_path: Path) -> Non
 def test_a_package_the_lockfile_dropped_is_a_stray_at_the_top_scoped_or_nested(
     tmp_path: Path,
 ) -> None:
-    # As Vitest was after the desktop's tests moved to bun test: still installed, no longer locked.
     desktop = desktop_as_locked(tmp_path)
     package(desktop, "vitest")
     package(desktop, "@vitest/expect")
@@ -80,7 +76,6 @@ def test_a_tree_that_matches_is_kept_and_brought_up_to_the_lockfile(
 
     assert install(desktop, fake_bun(tmp_path))
 
-    # Kept: the .bin folder the fake install doesn't make is still there.
     assert (desktop / "node_modules" / ".bin").is_dir()
     assert (tmp_path / "installs.txt").read_text() == "install --frozen-lockfile --silent\n"
     assert capfd.readouterr().out == ""

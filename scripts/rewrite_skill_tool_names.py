@@ -1,21 +1,7 @@
-"""Rewrite the tool names written inside the bundled skills (`skills/**`: Atlas's own, the site
-and connector guides, the imported and Template skills) from each tool's old name to
-its name now (`atlas.tool_names`, .scratch/atlas-harness-v2/issues/13).
-
-Whole words only, in prose and code spans alike, in every Markdown file and in the frontmatter's
-`requires_tools`. A captured file kept byte for byte (a plugin's or a template's script) and a
-package's SOURCE.json are never touched. An old name that stood for an argument says it after the
-name now ("UpdateSkill (action delete)", "Shell (with the Mac's machineId)"); the old sends, whose
-calls drafted the message on its card unless they asked to send now, are DraftExternalMessage; a
-list naming one tool twice after the rewrite names it once, and a family of old tools named by
-their prefix ("browser_* tools") is named by its app (`FAMILIES`).
-
-Some old names are words too: one that is also plain English, or another product's own tool or
-field, is rewritten only where a code span holds exactly it (`ALSO_A_WORD`), or never
-(`NEVER_A_TOOL`), and a vendor's own tool of the same name in a guide is left alone
-(`VENDORS_OWN`). `old_names_in` finds what the rewrite would change, which tests/skills holds at
-none. Run from the repository root: `uv run python scripts/rewrite_skill_tool_names.py`, or with
-`--check` to list what it would change and exit 1 when anything would.
+"""Rewrite the tool names written inside the bundled skills (`skills/**`) from each tool's old name
+to its name now (`atlas.tool_names`). Run from the repository root:
+`uv run python scripts/rewrite_skill_tool_names.py`, or with `--check` to list what it would change
+and exit 1 when anything would.
 """
 
 import fnmatch
@@ -29,19 +15,14 @@ from atlas.tool_names import OLD_TOOL_ACTIONS, OLD_TOOL_NAMES, SPLIT_SENDS
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = "skills/"
-# The files a rewrite reads: every Markdown file. A captured script, data or a package's
-# provenance (SOURCE.json) is never changed.
+# The files a rewrite reads: every Markdown file.
 _TEXT = (".md", ".mdc")
 
-# Old names that are also plain words, or another product's field: rewritten only in a code span
-# that holds exactly the name ("`routine` with action create"), never in prose ("a routine").
+# Old names that are also plain words: rewritten only in a code span holding exactly the name.
 ALSO_A_WORD = frozenset({"routine", "memory", "open_items", "terminal"})
-# Old names a skill only ever uses for something else: an HTTP verb or a diff ("patch"), a
-# GitHub MCP action ("delete_file"), a credits card's field ("prospect_list") and a kept note's
-# kind ("brief_note").
+# Old names a skill only ever uses for something else (an HTTP verb, a GitHub MCP action).
 NEVER_A_TOOL = frozenset({"patch", "delete_file", "prospect_list", "brief_note"})
-# A vendor's own tool or field that shares an old name, by the files (globs under skills/) that
-# list it: Day.ai's and Affinity's MCP tools, Glean's memory tool and Twilio's memory field.
+# A vendor's own tool or field sharing an old name, by the skills/ globs that list it.
 VENDORS_OWN: dict[str, frozenset[str]] = {
     "using-dayai/references/workflows.md": frozenset({"read_file"}),
     "using-affinity/references/workflows.md": frozenset({"search_files"}),
@@ -65,8 +46,7 @@ _IMPLIED: dict[str, str] = {
     "mac_file_read": _ON_THE_MAC,
     "mac_file_to_cloud_computer": _ON_THE_MAC,
     "mac_file_save": _ON_THE_MAC,
-    # A question in a chat, where skills run, is SendToUser's widget
-    # (docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md).
+    # docs/adr/2026-11-02-a-question-goes-last-and-ends-the-turn.md
     "ask_user": " (type widget)",
 }
 _REWRITTEN = sorted((set(_NOW) - NEVER_A_TOOL), key=len, reverse=True)
@@ -76,15 +56,13 @@ _OLD = re.compile(
 )
 _REQUIRES = re.compile(r"^(requires_tools:\s*\[)([^\]]*)(\])", re.MULTILINE)
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
-# One tool named again and again in a list once its old names became one name: "X or X",
-# "`X`, `X` or `X`", "(X, X)".
+# One tool named again in a list once its old names became one: "X or X", "(X, X)".
 _REPEATED = re.compile(
     r"(`?)\b(?P<name>[A-Z][A-Za-z]+)\b\1"
     r"(?:(?:,\s+|,?\s+(?:or|and)\s+|\s*/\s*)\1(?P=name)\b\1)+"
 )
 _NAMES_NOW = frozenset(_NOW.values())
-# A family of old tools named by their shared prefix ("your own browser_* tools"), which no tool
-# name now shares: said as the app or kind they work.
+# A family of old tools named by their prefix ("browser_* tools"), said as the app they work.
 FAMILIES: dict[str, str] = {
     "browser": "browser",
     "github": "GitHub",
@@ -104,14 +82,12 @@ _FAMILY = re.compile(r"`?(?<![\w.\-/])(" + "|".join(FAMILIES) + r")_\*`?")
 
 
 def _vendors_own(path: str) -> frozenset[str]:
-    """The old names `path` (under skills/) uses for a vendor's own tool or field."""
     return frozenset[str]().union(
         *(names for pattern, names in VENDORS_OWN.items() if fnmatch.fnmatch(path, pattern))
     )
 
 
 def _matches(text: str, path: str) -> Iterator[re.Match[str]]:
-    """Each old name in `text` the rewrite changes."""
     vendors = _vendors_own(path)
     for match in _OLD.finditer(text):
         name, quoted = match.group(2), bool(match.group(1) and match.group(3))
@@ -153,8 +129,6 @@ def _once(match: re.Match[str]) -> str:
 
 
 def _split(text: str) -> tuple[str, re.Match[str] | None, str]:
-    """`text` around its frontmatter's requires_tools line: the words before it, the line, and
-    the words after it (all of `text` when it has no such line)."""
     frontmatter = _FRONTMATTER.match(text)
     requires = _REQUIRES.search(frontmatter.group(0)) if frontmatter else None
     if requires is None:
@@ -163,7 +137,6 @@ def _split(text: str) -> tuple[str, re.Match[str] | None, str]:
 
 
 def _prose(text: str, path: str) -> str:
-    """`text`'s words with each old tool name in them as it is now."""
     pieces: list[str] = []
     last = 0
     for match in _matches(text, path):

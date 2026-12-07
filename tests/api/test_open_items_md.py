@@ -85,7 +85,6 @@ def test_close_needs_a_reason_it_knows(
 
 
 def stored_check(item_id: str) -> float | None:
-    """The item's Next check as stored."""
     from contextlib import closing
 
     from atlas.store.db import connect
@@ -101,7 +100,6 @@ def test_an_item_with_a_reasoned_next_check_gets_its_check_then(
 ) -> None:
     session = rpc.call("session.create")["session_id"]
     item = write(fake_openai, rpc, session, BLOCK.format(id=""))["item"]
-    # The item's Next check is its one timer: no routine stands beside it.
     assert stored_check(item["id"]) == item["check_at"] is not None
     assert rpc.call("routine.list")["routines"] == []
 

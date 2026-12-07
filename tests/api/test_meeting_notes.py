@@ -1,6 +1,4 @@
-"""Which meeting a Meeting-notes app's answer has notes of: Granola's own answer read into one
-entry per meeting, its dates as Granola writes them, a meeting matched only by its whole title at
-its own time, with guests telling same-titled meetings apart, and unsure rather than a guess."""
+"""Which meeting a Meeting-notes app's answer has notes of."""
 
 from datetime import UTC, date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -40,7 +38,6 @@ def held(
 
 
 def answer(*meetings: GranolaMeeting) -> dict[str, str]:
-    """What `mcp.call_tool` hands back for Granola's text answer."""
     return {"text": meetings_data(list(meetings))}
 
 
@@ -124,18 +121,15 @@ def test_same_titled_meetings_in_a_day_are_told_apart_by_time_and_guests_or_left
     morning = meeting(start=START - timedelta(hours=4), identity="morning")
     afternoon = meeting(identity="afternoon")
     day = [morning, afternoon]
-    # Only the morning's notes are there: the afternoon's meeting doesn't take them.
     early = entries(answer(held(start=morning.start)))
     assert find(early, afternoon, day, OWN, None) == "none"
     assert find(early, morning, day, OWN, None) == "notes"
 
-    # At one time, each with its own guest: each meeting has its own notes.
     acme, globex = meeting(identity="acme"), meeting(guests=("cfo@globex.com",), identity="globex")
     both = entries(answer(held(), held(guests=("cfo@globex.com",))))
     assert find(both, acme, [acme, globex], OWN, None) == "notes"
     assert find(both, globex, [acme, globex], OWN, None) == "notes"
 
-    # The same guests at one time, or a day with no time: whose notes they are is unsure.
     twin = meeting(identity="twin")
     assert find(entries(answer(held())), acme, [acme, twin], OWN, None) == "unsure"
     by_day = {"text": '<meeting id="a" title="Acme pilot review" date="Oct 9, 2026">'}

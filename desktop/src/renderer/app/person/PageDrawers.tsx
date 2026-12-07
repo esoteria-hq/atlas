@@ -1,8 +1,4 @@
-// The drawers a Rolodex page opens beside itself (.scratch/rolodex-wiki/spec.md, The app): a source
-// note, the short note of one email, meeting, document or message the page relies on
-// (rolodex.source); and History, the page's changes newest first (fifty, then fifty more on Show
-// older changes), each saying who made it (Atlas or you), why and when, with Undo (rolodex.undo),
-// whose refusal (a later change touched the same page) is said in the drawer.
+// The drawers a Rolodex page opens beside itself: a source note, and its History with Undo.
 import { useState } from "react";
 import {
   type RolodexChange,
@@ -18,11 +14,9 @@ import { Button } from "../../components/ui/button";
 import { whenOf } from "../../lib/time";
 import { waitsForAtlas } from "../rolodex";
 
-/** One source note, read in a drawer; its own links stay out of the app. */
 export function SourceNote({ path, onClose }: { path: string; onClose: () => void }) {
   const note = useSourceNote(path);
   return (
-    // Its storage path (raw/2026/11/…) is the engine's own: the note's title names it.
     <Drawer title="Source" onClose={onClose}>
       {note.isPending ? (
         <Skeleton />
@@ -41,10 +35,8 @@ export function SourceNote({ path, onClose }: { path: string; onClose: () => voi
   );
 }
 
-/** Who made a change, in a word. */
 const BY = { atlas: "Atlas", user: "You" } as const;
 
-/** The page's History: every change, and Undo on each. */
 export function PageHistory({
   path,
   offline,
@@ -58,7 +50,7 @@ export function PageHistory({
   const changes = history.data?.pages.flat() ?? [];
   const undo = useUndoChange();
   const [refused, setRefused] = useState<string | null>(null);
-  // eslint-disable-next-line react/purity -- a clock read in render, until ESO-308 moves it to useNow
+  // eslint-disable-next-line react/purity -- a clock read in render, until it moves to useNow
   const now = new Date();
   const undoOne = (change: RolodexChange) => {
     if (waitsForAtlas(offline)) return;

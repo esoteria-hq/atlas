@@ -1,7 +1,5 @@
 """Something of the user's work in every store Forget everything empties, the way each store
-writes it, with a few things it keeps: a person Left out on a page and in the old tables, the
-brief switch, a meeting's write-up and its promise. `fill` gives back the ids the checks
-follow: the Open item's check routine, a routine with memory, a Rolodex reading's session."""
+writes it, with a few things it keeps."""
 
 import json
 import sqlite3
@@ -46,8 +44,6 @@ LEFT_OUT_PAGE = (
 
 
 def _old_rolodex(database: sqlite3.Connection) -> None:
-    """The old Rolodex as a user who has not had their first fill yet left it: Tom, whom they
-    left out, never carried onto a page."""
     database.executescript(
         """
         INSERT INTO people (id, first_name, last_name, relationship, relationship_by, colleague,
@@ -74,7 +70,6 @@ def _old_rolodex(database: sqlite3.Connection) -> None:
 
 
 def _write_up_with_a_promise(database: sqlite3.Connection) -> None:
-    """A meeting's write-up whose promise the old Rolodex tracked as commitment c_1."""
     task = asked(database, "Write up the Northwind call", trigger="job")
     database.executescript(
         f"""
@@ -107,7 +102,6 @@ def _memory(database: sqlite3.Connection) -> None:
     rolodex_forgotten.mark(
         database, [rolodex_forgotten.of_topics([topic_of("Moves to Lisbon")])], now=NOW
     )
-    # A line long enough to move the first to Archived memory.
     MemoryStore().add("user", "Covers " + "the Nordic hospitals, " * 180)
     paths.memories_dir().mkdir(parents=True, exist_ok=True)
     (paths.memories_dir() / "MEMORY.md.bak.1761000000").write_text("Sam owes the pricing.")
@@ -247,7 +241,6 @@ def _history_and_kept_work(database: sqlite3.Connection, woke: Task) -> None:
     write([Change("people/ana-ruiz.md", LEFT_OUT_PAGE)], by="atlas", why="reading")
     leave_out(database, email="lee@initech.com", name="Lee Chen", company="Initech", now=NOW)
     brief_notes.set_meetings(database, "pre", "external", now=NOW)
-    # What the user looked at on their Mac.
     glances.keep(
         database,
         [

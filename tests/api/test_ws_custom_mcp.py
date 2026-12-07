@@ -415,8 +415,7 @@ def test_known_custom_mutation_on_needs_approval_waits_for_exact_review_even_whe
     ]
 
 
-# A press starts no Subagent (docs/adr/2026-11-04-compose-works-without-the-cloud-computer.md),
-# so the press itself is all of Compose's work.
+# A press starts no Subagent (docs/adr/2026-11-04-compose-works-without-the-cloud-computer.md).
 @pytest.mark.parametrize("kind", ["read", "change"])
 def test_compose_only_reads_custom_tools(
     custom_rpc: Rpc, server: Server, fake_openai: FakeOpenAI, kind: str
@@ -457,8 +456,6 @@ def test_compose_only_reads_custom_tools(
 
 
 def needs_approval(rpc: Rpc, saved: Json, tool: str) -> None:
-    """The user sets `tool` to Needs approval, so its changes wait on their card: on Auto-review,
-    Auto Review lets a change it allows run at once (`test_ws_auto_review_app_writes`)."""
     rpc.call(
         "permission_levels.set",
         {"connection_id": saved["id"], "action": tool, "level": "needs_approval"},
@@ -466,7 +463,6 @@ def needs_approval(rpc: Rpc, saved: Json, tool: str) -> None:
 
 
 def prepare_change(rpc: Rpc, fake: FakeOpenAI, saved: Json) -> list[Json]:
-    """A change of `saved`'s find_contact waiting on its card, under Needs approval."""
     from tests.fakes.fake_openai import ToolCall
 
     needs_approval(rpc, saved, "find_contact")

@@ -1,11 +1,6 @@
-"""A Subagent's system prompt: the opening and
-delivery lines, the rules on acting, the type's own sections, who the user is and the time, then
-its type's further sections; then its session context, the day it started and its assignment
-(`session_context`).
-Words in `subagent_prompt_text` and `subagent_type_text`; each swap from the source in
-subagent_prompt_sources.md. It carries none of the main instructions: no Surface, memory or
-profile. A routine's run, a brief's and an Open item's check
-read the chat's prompt instead (`prompt._background_run`)."""
+"""A Subagent's system prompt: the opening and delivery lines, the rules on acting, the type's own
+sections, who the user is and the time, then its type's further sections; then its session context,
+the day it started and its assignment (`session_context`)."""
 
 from collections.abc import Collection
 from datetime import datetime
@@ -18,14 +13,10 @@ from atlas.harness import subagent_type_text as types
 from atlas.harness.computer_sections import ATLAS_CHROME
 from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 
-# The types whose whole opening is their own, beside the shared untrusted-content, user, identity
-# and time sections.
 _OWN_PROMPTS = {
     "watchVideo": types.WATCH_VIDEO,
     "videoReview": types.VIDEO_REVIEW,
 }
-# The Coordinator's runs, whose prompts are v2's (`coordinator_prompt`): their own opening, then
-# v2's sections in place of the shared ones.
 _COORDINATOR_TYPES = frozenset({"coordinator", "coordinatorRound"})
 
 
@@ -44,12 +35,10 @@ def build(
     cloud_computer: bool = False,
     context: Collection[str] = (),
 ) -> str:
-    """The frozen system prompt of a Subagent of `subagent_type`: the shared base, then
-    `sections` (its type's own) and the Task note's rules, the same for every Subagent of its
-    type; then its session context (`session_context`): the day it started, its own `context`
-    (the user's memory, for a Coordinator) and its `assignment`. Sections that name a tool come
-    only with the tool, and those about the cloud computer only for a profile with a
-    `cloud_computer`."""
+    """The frozen system prompt of a Subagent of `subagent_type`: the shared base, then `sections`
+    (its type's own) and the Task note's rules, the same for every Subagent of its type; then its
+    session context (`session_context`): the day it started, its own `context` (the user's memory,
+    for a Coordinator) and its `assignment`."""
     names = frozenset(tool_names)
     user = text.user_line(user_name, user_addresses)
     time = text.time_section(
@@ -61,7 +50,6 @@ def build(
     own_context = [f"{conversation_started(started_at, zone)}.", *context, assignment]
     if subagent_type in _COORDINATOR_TYPES:
         v2 = coordinator_prompt.build(subagent_type, names, user=user, time=time)
-        # The main instructions' sections it shares sit at v2's level, under "##".
         parts = [*v2, *map(_v2_level, [*sections, task_note])]
         return session_context.appended(_joined(parts), own_context)
     about_the_user = [user, text.IDENTITY, time]
@@ -100,7 +88,6 @@ def _joined(parts: Collection[str]) -> str:
 
 
 def _v2_level(section: str) -> str:
-    """A main-instructions section opening with a "#" heading, under v2's "##" instead."""
     return f"#{section}" if section.startswith("# ") else section
 
 
@@ -115,9 +102,6 @@ def _irreversible(readonly: bool) -> str:
 def _computer(
     subagent_type: str, names: frozenset[str], *, cloud_computer: bool
 ) -> tuple[str, ...]:
-    """computerUse's own cloud computer and browser sections, with where its browser is when that
-    is Atlas's Chrome; or the cloud computer section for a type with the cloud computer's files and
-    shell, said to be missing on a profile without one."""
     if subagent_type == "computerUse":
         scripts = (
             "Use RunBrowserCode for repeated page work such as rows, links or pagination. "

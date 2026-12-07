@@ -1,10 +1,4 @@
-// Each area's starters (FIX-SPEC-AREAS 8.2; the table `areas.ts` holds them under its areas, split
-// out by topic to keep the file under its limit): every `say` word for word from a request in
-// evals/skill_picking/cases.json whose expected skills include the starter's skill
-// (tests/renderer/work-starters-proven.test.ts is the gate); each row with its kind, whether it acts
-// in another app (RULINGS-AREAS S-6), its own glyph (DESIGN-ROUND-START-TILES 2.6, 7.3) and, for a
-// whole start, where its line may stop on a key (7.1, 7.7). Every `app` id is a connector id of the
-// engine's `connector.list` (atlas/api/connectors.py), checked 2026-11-13.
+// Each area's starters, every `say` word for word from a request in evals/skill_picking/cases.json.
 import type { Starter } from "./areas";
 
 export const SALES_STARTERS: readonly Starter[] = [
@@ -482,7 +476,6 @@ export const OPERATIONS_STARTERS: readonly Starter[] = [
     kind: "people",
     title: "What still needs your answer",
     mark: "inbox",
-    // The eval's request goes on after "from me"; the desktop adds the full stop.
     say: "Go through my email from this week and tell me which ones still need an answer from me.",
     ends: [
       "Go through my email from this week and tell me which ones still need an answer",

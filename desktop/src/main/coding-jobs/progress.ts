@@ -1,9 +1,8 @@
 // How far a coding job on this Mac got, as the cloud computer reads it
-// (cloud_computer/cloud_computer/coding_receipts.py, coding_files.py): its change counts against the
-// commit it started from, and the screenshots and recordings its coding agent saved in the
-// repository's `atlas-artifacts/` (every one while it works, those its summary names once it ended).
-// git reads the job's repository inside the job's box (`GitRead`): a setting or hook the job put
-// there (a filter, a file system monitor, a signature check) runs with whatever reads it.
+// (cloud_computer/cloud_computer/coding_receipts.py): its change counts and its saved artifacts.
+// git
+// reads the repository inside the job's box: a hook or filter the job put there runs with the
+// reader.
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import type {
@@ -22,9 +21,7 @@ const READ_ONLY = "-c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.sh
 export const ARTIFACTS = "atlas-artifacts";
 /** git's own name for a tree with nothing in it, which a repository with no commit yet started at. */
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-/** The most artifacts a job's status carries (.scratch/coding-agents/round-2.md, decision 8). */
 const MOST_ARTIFACTS = 12;
-/** The limits on an attachment: a screenshot's, and a recording's. */
 export const MOST_BYTES = { image: 25_000_000, video: 15_000_000 } as const;
 export const IMAGES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
 export const VIDEOS = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);

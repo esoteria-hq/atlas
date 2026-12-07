@@ -26,15 +26,12 @@ def test_memory_and_the_rolodex_agree_on_a_one_word_topic(line: str, on_it: bool
 
 
 def test_a_long_run_of_the_word_is_judged_at_once() -> None:
-    # Each "rowan" could be read as a new word or as the rest of the last one: 2^30 ways before.
     line = "rowan" * 30 + " Kubernetes"
 
     assert topic_of("Rowan").line_pattern().search(line) is None
 
 
 def test_the_user_memory_is_written_about_tells_nothing_about_a_line() -> None:
-    """Memory is stored about "the user" (.scratch/verification-2026-11-03/spec.md, decision 7),
-    so every line names them: a topic is the line's other words."""
     name = topic_of("The user's name is Dana.")
     prefers = topic_of("The user prefers short emails.")
 

@@ -1,6 +1,4 @@
-"""A send to Langfuse that fails says whether Langfuse may have taken it all the same: certainly
-not when the request never reached it or it answered that it didn't take it, and maybe when the
-request went out and its answer was lost or broken, so the copier never sends it again."""
+"""A send to Langfuse that fails says whether Langfuse may have taken it all the same."""
 
 import asyncio
 from collections.abc import Callable

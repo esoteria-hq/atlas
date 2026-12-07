@@ -1,7 +1,5 @@
 """The first time a request has Atlas use an app on the user's Mac, a chat card asks first ("Let
-Atlas use Notes on your Mac?"): the call waits on it, Allow lets the app be used for the rest of the
-request, Always allow for good (listed in Settings, where it can be removed), and Don't allow
-refuses it; Auto Review still checks each change (.scratch/card-parity/issues/13)."""
+Atlas use Notes on your Mac?")."""
 
 import json
 import time
@@ -132,7 +130,6 @@ def _lists_notes(mac: FakeMac) -> None:
 
 
 def _asks_for_notes(fake_openai: FakeOpenAI, *after: ToolCall | str) -> None:
-    """A chat whose Subagent lists the apps, reads Notes' window, and then does `after`."""
     fake_openai.reply(_start("In Notes, open the Acme call note."), when=_parent)
     fake_openai.reply("On it.", when=_parent)
     fake_openai.reply(ToolCall("mac_app_list", {}, call_id="list"), when=_child)
@@ -179,7 +176,6 @@ def test_the_first_use_of_an_app_asks_and_allow_lets_the_call_run_with_changes_s
     assert (read["method"], clicked["method"]) == ("apps.state", "apps.click")
     assert _output(fake_openai, "state")["approval_id"] == card["id"]
     assert _card_now(card["id"]).status == "sent"
-    # Allowed, the app's click was still reviewed: the grant isn't a review.
     assert [proposed(body)["tool"] for body in reviewed(fake_openai)] == [
         "Task",
         "ClickInComputerApp",
@@ -220,7 +216,6 @@ def test_always_allow_keeps_the_app_allowed_listed_in_settings_until_the_user_re
             "always": True,
         }
 
-        # Another request uses Notes at once.
         _asks_for_notes(fake_openai, "Status: done\nRead it.")
         second = rpc.call("session.create")["session_id"]
         rpc.submit(second, "Read my Acme call note in Notes again")

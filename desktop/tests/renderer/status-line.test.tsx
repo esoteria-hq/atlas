@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openFromRail, openSessionPage, sessionLog, wait } from "./open-session";
 
-/** The orb under the reply while Atlas works, with what it says beside it. */
 const working = () => within(sessionLog()).queryByRole("status", { name: /^Atlas / });
 
 describe("the Status line", () => {
@@ -20,7 +19,6 @@ describe("the Status line", () => {
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "When does Acme renew?{Enter}");
     const run = await engine.nextRun();
-    // Plain work: the orb alone.
     expect(working()).toHaveAccessibleName("Atlas is working");
     expect(working()).toHaveTextContent("");
 
@@ -53,7 +51,6 @@ describe("the Status line", () => {
     await wait(799);
     expect(working()).toHaveTextContent("Digging around");
     await wait(1);
-    // The line that waited was replaced while it waited: the newest shows.
     expect(working()).toHaveTextContent("On its cloud computer");
   });
 

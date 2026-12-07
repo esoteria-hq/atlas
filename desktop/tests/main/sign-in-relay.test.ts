@@ -1,10 +1,11 @@
 // The sign-in relay, as the user's browser reaches it: while the app uses Atlas on another
 // computer, the return of a consent page the app opened goes on to that Atlas's root, once, with
 // the app's key, and the browser shows what Atlas answered, its scripts off; anything else reaches
-// nothing and leaves the sign-in waiting.
-import { createServer, request as httpRequest, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
-import { signInRelay, type SignInRelay } from "../../src/main/sign-in-relay";
+// nothing and leaves the sign-in waiting. It takes a free port Linear has registered, 8700 last,
+// so Linear signs in through it too, at both loopback addresses a browser may send `localhost` to.
+import { createServer, request as httpRequest, Server } from "node:http";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { REGISTERED_PORTS, signInRelay, type SignInRelay } from "../../src/main/sign-in-relay";
 import type { Connection } from "../../src/main/connection";
 
 const MAC_MINI: Connection = {
@@ -21,14 +22,20 @@ const ADMIN = `v1.dana.${"c".repeat(64)}`;
 let relay: SignInRelay | null = null;
 const servers: Server[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   relay?.stop();
   for (const server of servers.splice(0)) server.close();
 });
 
-/** A request as a browser, or a page the user has open, could send it, by method and Host. */
-function raw(port: number, path: string, { method = "GET", host = `127.0.0.1:${port}` } = {}) {
+/** A request as a browser, or a page the user has open, could send it, by method, Host and the
+ * loopback address it went to. */
+function raw(
+  port: number,
+  path: string,
+  { method = "GET", host = `127.0.0.1:${port}`, to = "127.0.0.1" } = {},
+) {
   return new Promise<{ status: number; text: string; csp: string }>((resolve, reject) => {
-    const sent = httpRequest({ port, path, method, headers: { host } }, (answer) => {
+    const sent = httpRequest({ host: to, port, path, method, headers: { host } }, (answer) => {
       let text = "";
       answer.on("data", (chunk: Buffer) => (text += chunk.toString()));
       answer.on("end", () =>
@@ -61,7 +68,41 @@ function stand(status: number, headers: Record<string, string> = {}) {
   );
 }
 
-function world(connection: Connection | null = MAC_MINI) {
+/** Another program holding `port` (0: one the system picks) on `host`, kept until the test ends. */
+function occupy(host: string, port = 0) {
+  const server = createServer((_request, response) => response.end("someone else"));
+  servers.push(server);
+  return new Promise<number>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      const address = server.address();
+      if (address === null || typeof address === "string") reject(new Error("no port"));
+      else resolve(address.port);
+    });
+  });
+}
+
+/** A free port standing in for each of Linear's registered ones, in the relay's order, so the
+ * tests leave 8700 and its neighbours alone. */
+async function standIns(): Promise<{ tryFirst: number[]; at: (registered: number) => number }> {
+  const held = await Promise.all(REGISTERED_PORTS.map(() => occupy("127.0.0.1")));
+  const opened = servers.splice(-held.length);
+  await Promise.all(opened.map((server) => new Promise((done) => server.close(done))));
+  const at = (registered: number) => {
+    const port = held[REGISTERED_PORTS.indexOf(registered)];
+    if (port === undefined) throw new Error(`${registered} isn't a registered port`);
+    return port;
+  };
+  return { tryFirst: held, at };
+}
+
+const ipv6Loopback = await occupy("::1").then(
+  () => true,
+  () => false,
+);
+for (const server of servers.splice(0)) server.close();
+
+function world(connection: Connection | null = MAC_MINI, tryFirst: readonly number[] = []) {
   const handedOn: { url: string; authorization: string | null }[] = [];
   const logged: string[] = [];
   const clock = { now: 1_000_000 };
@@ -69,15 +110,21 @@ function world(connection: Connection | null = MAC_MINI) {
     answer: (): Promise<Response> =>
       Promise.resolve(new Response("<h1>Connected</h1>", { status: 200 })),
   };
-  relay = signInRelay({
-    connection: () => connection,
-    fetch: (url, init) => {
-      handedOn.push({ url, authorization: new Headers(init.headers).get("authorization") });
-      return engine.answer();
+  relay = signInRelay(
+    {
+      connection: () => connection,
+      fetch: (url, init) => {
+        handedOn.push({
+          url,
+          authorization: new Headers(init.headers).get("authorization"),
+        });
+        return engine.answer();
+      },
+      now: () => clock.now,
+      log: (line) => logged.push(line),
     },
-    now: () => clock.now,
-    log: (line) => logged.push(line),
-  });
+    tryFirst,
+  );
   const browser = async (port: number, path: string) => {
     const page = await fetch(`http://127.0.0.1:${port}${path}`);
     return { status: page.status, text: await page.text() };
@@ -134,7 +181,9 @@ describe("the sign-in relay", () => {
     const turnedAway = [
       await raw(port, `/oauth/callback?code=c-1&state=${STATE}`),
       await raw(port, `/?code=c-1&state=${STATE}`, { method: "POST" }),
-      await raw(port, `/?code=c-1&state=${STATE}`, { host: `rebound.example:${port}` }),
+      await raw(port, `/?code=c-1&state=${STATE}`, {
+        host: `rebound.example:${port}`,
+      }),
     ];
     const real = await browser(port, `/?code=c-1&state=${STATE}`);
 
@@ -148,7 +197,9 @@ describe("the sign-in relay", () => {
     const port = await listening(relay);
     relay.expect(CONSENT);
 
-    const page = await raw(port, `/?code=c-1&state=${STATE}`, { host: `localhost:${port}` });
+    const page = await raw(port, `/?code=c-1&state=${STATE}`, {
+      host: `localhost:${port}`,
+    });
 
     expect(page.status).toBe(200);
     expect(handedOn).toHaveLength(1);
@@ -183,7 +234,9 @@ describe("the sign-in relay", () => {
 
   it("never follows the other computer's Atlas when it answers with a redirect", async () => {
     const elsewhere = await stand(200);
-    const other = await stand(302, { location: `${elsewhere.url}/?code=c-1&state=${STATE}` });
+    const other = await stand(302, {
+      location: `${elsewhere.url}/?code=c-1&state=${STATE}`,
+    });
     const logged: string[] = [];
     // Named by another host: the relay listens only while Atlas runs on another computer.
     const away = other.url.replace("127.0.0.1", "other.test");
@@ -247,11 +300,128 @@ describe("the sign-in relay", () => {
     expect(handedOn).toHaveLength(2);
   });
 
+  it("tries 8701 through 8705 first and 8700, the installer's port, last", () => {
+    expect(REGISTERED_PORTS).toEqual([8701, 8702, 8703, 8704, 8705, 8700]);
+  });
+
+  it("takes 8701 when it is free, leaving 8700 to an Atlas this computer starts later", async () => {
+    const { tryFirst, at } = await standIns();
+    const { relay } = world(MAC_MINI, tryFirst);
+
+    expect(await relay.port()).toBe(at(8701));
+  });
+
+  it("takes 8700 only when 8701 through 8705 are held", async () => {
+    const { tryFirst, at } = await standIns();
+    for (const port of [8701, 8702, 8703, 8704, 8705]) await occupy("127.0.0.1", at(port));
+    const { relay } = world(MAC_MINI, tryFirst);
+
+    expect(await relay.port()).toBe(at(8700));
+  });
+
+  it.skipIf(!ipv6Loopback)(
+    "skips a registered port another program holds at ::1 alone, where localhost may go",
+    async () => {
+      const { tryFirst, at } = await standIns();
+      await occupy("::1", at(8701));
+      const { relay } = world(MAC_MINI, tryFirst);
+
+      expect(await relay.port()).toBe(at(8702));
+    },
+  );
+
+  it("takes a port the system picks when every registered port is held", async () => {
+    const { tryFirst } = await standIns();
+    for (const port of tryFirst) await occupy("127.0.0.1", port);
+    const { relay, handedOn, browser } = world(MAC_MINI, tryFirst);
+
+    const port = await listening(relay);
+    relay.expect(CONSENT);
+    const page = await browser(port, `/?code=c-1&state=${STATE}`);
+
+    expect(tryFirst).not.toContain(port);
+    expect(page.status).toBe(200);
+    expect(handedOn).toHaveLength(1);
+  });
+
+  it.skipIf(!ipv6Loopback)(
+    "picks another port when the one the system picked is held at ::1 by another program",
+    async () => {
+      const { tryFirst } = await standIns();
+      for (const port of tryFirst) await occupy("127.0.0.1", port);
+      const listen = Server.prototype.listen;
+      const squatted: number[] = [];
+      vi.spyOn(Server.prototype, "listen").mockImplementation(function (
+        this: Server,
+        ...args: unknown[]
+      ) {
+        const [port, host] = args;
+        if (host !== "::1" || squatted.length > 0) {
+          return listen.apply(this, args as Parameters<Server["listen"]>);
+        }
+        squatted.push(port as number);
+        const squatter = createServer((_request, response) => response.end("someone else"));
+        servers.push(squatter);
+        return listen.call(squatter, { port, host: "::1" }, () =>
+          listen.apply(this, args as Parameters<Server["listen"]>),
+        ) as unknown as Server;
+      });
+      const { relay, handedOn } = world(MAC_MINI, tryFirst);
+
+      const port = await listening(relay);
+      relay.expect(CONSENT);
+      const page = await raw(port, `/?code=c-1&state=${STATE}`, {
+        host: `localhost:${port}`,
+        to: "::1",
+      });
+
+      expect(squatted).toHaveLength(1);
+      expect(port).not.toBe(squatted[0]);
+      expect(page.status).toBe(200);
+      expect(handedOn).toHaveLength(1);
+    },
+  );
+
+  it.skipIf(!ipv6Loopback)("takes a return to localhost that went to ::1", async () => {
+    const { relay, handedOn } = world(MAC_MINI, (await standIns()).tryFirst);
+    const port = await listening(relay);
+    relay.expect(CONSENT);
+
+    const page = await raw(port, `/?code=c-1&state=${STATE}`, {
+      host: `localhost:${port}`,
+      to: "::1",
+    });
+
+    expect(page.status).toBe(200);
+    expect(handedOn).toHaveLength(1);
+  });
+
+  it.skipIf(!ipv6Loopback)("takes a return sent to [::1] by its address", async () => {
+    const { relay, handedOn } = world();
+    const port = await listening(relay);
+    relay.expect(CONSENT);
+
+    const page = await raw(port, `/?code=c-1&state=${STATE}`, {
+      host: `[::1]:${port}`,
+      to: "::1",
+    });
+
+    expect(page.status).toBe(200);
+    expect(handedOn).toHaveLength(1);
+  });
+
   it("doesn't listen where Atlas runs on this computer or Esoteria's server", async () => {
-    const here = world({ serverUrl: "http://127.0.0.1:8700", token: "t", selfHosted: true });
+    const here = world({
+      serverUrl: "http://127.0.0.1:8700",
+      token: "t",
+      selfHosted: true,
+    });
     expect(await here.relay.port()).toBeNull();
     here.relay.stop();
-    const hosted = world({ serverUrl: "https://atlas.esoteria.ai", token: "t" });
+    const hosted = world({
+      serverUrl: "https://atlas.esoteria.ai",
+      token: "t",
+    });
     expect(await hosted.relay.port()).toBeNull();
   });
 });

@@ -1,7 +1,4 @@
-"""The PDF of pages a published file's preview draws when Atlas made it: its rendered preview, the
-PDF copy LibreOffice made when it was published, else, for a Word, PowerPoint or Excel file with
-neither, the pages the document worker draws of it the first time a preview asks, kept as its
-rendered preview."""
+"""The PDF of pages a published file's preview draws."""
 
 import asyncio
 import base64
@@ -16,15 +13,12 @@ from atlas.integrations import document_runtime
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import db, document_checks, published_files
 
-# The Office files the document worker draws pages of (`document_worker.check`, the old formats by
-# converting them first); it refuses OpenDocument files.
 _DRAWN = {".docx", ".pptx", ".xlsx", ".doc", ".ppt", ".xls"}
 # Under the desktop's 30-second request timeout: a longer drawing goes on, for the next read.
 WAIT_SECONDS = 25.0
 # After a drawing that failed (the worker stopped, its pages couldn't be kept), so reads don't keep
 # the one document worker busy; a file the worker drew no pages of isn't drawn again.
 RETRY_AFTER_SECONDS = 60.0
-# One drawing per file at a time, on the event loop that started it.
 _drawing: dict[str, asyncio.Task[None]] = {}
 _undrawable: set[str] = set()
 _failed_at: dict[str, float] = {}
@@ -89,7 +83,6 @@ async def _drawn(file: published_files.PublishedFile, one_offs: OneOffTasks, wai
             lambda done: _drawing.pop(file.id) if _drawing.get(file.id) is done else None
         )
     try:
-        # Shielded: a read that gives up or goes away leaves the drawing to finish for the next.
         await asyncio.wait_for(asyncio.shield(drawing), max(wait, 0))
     except TimeoutError as error:
         raise StillDrawing("Atlas is still drawing these pages.") from error
@@ -111,8 +104,7 @@ async def _draw(file: published_files.PublishedFile) -> None:
         logging.getLogger(__name__).warning("%s: its pages weren't drawn: %s", file.name, error)
 
 
-# Off the event loop, each on a connection of its own: the read that started the drawing may have
-# closed its socket's, and a connection is used by one thread at a time.
+# Off the event loop, each on a connection of its own: a connection is used by one thread at a time.
 def _read(file: published_files.PublishedFile) -> bytes:
     with closing(db.open_database()) as database:
         return published_files.whole(database, file)
@@ -123,7 +115,6 @@ def _keep(file_id: str, preview: bytes) -> None:
         try:
             kept(database, file_id)
         except ValueError:
-            # Drawing the pages checks nothing Atlas was asked for: a file keeps the checks it has.
             document_checks.save(
                 database, file_id, document_checks.read(database, file_id), preview
             )

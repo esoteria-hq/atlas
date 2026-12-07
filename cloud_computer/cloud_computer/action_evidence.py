@@ -1,5 +1,4 @@
-"""Bounded action evidence from the live element and form, hashed for dispatch-time checks. A
-password or payment field's value is "<redacted>" when it holds anything."""
+"""Bounded action evidence from the live element and form, hashed for dispatch-time checks."""
 
 from cloud_computer.credential_fields import SECRET
 

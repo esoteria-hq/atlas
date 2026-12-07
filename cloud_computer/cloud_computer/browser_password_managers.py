@@ -1,10 +1,4 @@
-"""One task browser's part in the password managers: the store's copy of each manager put into its
-profile before Chrome starts (`password_managers`), written back at Hand back and as it closes, each
-manager's status read from its own popup (`manager_status`), a manager connected (loaded into this
-browser and every later one) and its fill set going on the page in front (`manager_fill`).
-
-A manager is on the image either way; only a connected one is loaded into a task's browser.
-"""
+"""One task browser's part in the password managers."""
 
 import contextlib
 from collections.abc import Awaitable, Callable

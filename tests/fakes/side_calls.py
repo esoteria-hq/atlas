@@ -73,7 +73,7 @@ def is_compression_call(body: dict[str, Any]) -> bool:
 
 
 def is_your_voice_call(body: dict[str, Any]) -> bool:
-    """Learning the rep's voice: the only call sent its instructions."""
+    """Learning the user's voice: the only call sent its instructions."""
     return body.get("instructions") == YOUR_VOICE_INSTRUCTIONS
 
 
@@ -83,7 +83,7 @@ def your_voice_reply(*lines: str, note: str | None = None) -> str:
 
 
 def is_vision_call(body: dict[str, Any]) -> bool:
-    """A look at a picture (Atlas's screen, or the rep's own picture or page): the only calls
+    """A look at a picture (Atlas's screen, or the user's own picture or page): the only calls
     sent the vision instructions."""
     return body.get("instructions") in (VISION_INSTRUCTIONS, REP_PICTURE_INSTRUCTIONS)
 
@@ -125,7 +125,7 @@ def is_app_act_call(body: dict[str, Any]) -> bool:
 
 
 def is_revise_call(body: dict[str, Any]) -> bool:
-    """Rewriting a waiting card's fields as the rep asked in words: the only call sent its
+    """Rewriting a waiting card's fields as the user asked in words: the only call sent its
     instructions."""
     return body.get("instructions") == REVISE_INSTRUCTIONS
 
@@ -155,7 +155,6 @@ def is_financial_call(body: dict[str, Any]) -> bool:
 def is_coordinator_call(body: dict[str, Any]) -> bool:
     """The Coordinator deciding what background work brings the user: a run of its own whose
     replies are routed to it, so a test's run replies are never taken by it."""
-    # Its opening follows the safety preamble, as every Atlas prompt opens.
     instructions = body.get("instructions", "").removeprefix(SAFETY).lstrip()
     return instructions.startswith(COORDINATOR_OPENING)
 

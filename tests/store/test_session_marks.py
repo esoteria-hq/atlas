@@ -1,5 +1,5 @@
-"""The rail's mark for a session whose job waits on a helper job: the helper's wait on the rep is
-the session's."""
+"""The rail's mark for a session whose job waits on a helper job: the helper's wait on the user
+is the session's."""
 
 import sqlite3
 from contextlib import closing
@@ -36,7 +36,6 @@ def test_a_job_waiting_on_a_helper_that_waits_on_the_rep_needs_the_rep() -> None
 
 
 def test_a_chat_whose_only_waiting_card_is_set_aside_needs_nothing_until_it_comes_back() -> None:
-    # Live 2026-10-20 a chat read "needs you" with its one card set aside with Not now.
     from atlas.store import approval_attention, approvals
 
     with closing(connect()) as database:
@@ -59,7 +58,6 @@ def test_a_chat_whose_only_waiting_card_is_set_aside_needs_nothing_until_it_come
 
         approval_attention.set_aside(database, card.id, until=10_000)
         assert chat_turns.marks(database, now=5) == {}
-        # Its morning came: it needs the rep again, before anything wakes it.
         assert chat_turns.marks(database, now=10_000) == {"one": "needs_you"}
 
         approval_attention.back_now(database, card.id, 5)
@@ -67,7 +65,6 @@ def test_a_chat_whose_only_waiting_card_is_set_aside_needs_nothing_until_it_come
 
 
 def test_a_chat_whose_question_is_set_aside_needs_nothing_until_its_morning() -> None:
-    # Live 2026-10-20 a chat kept "needs you" after its question was set aside with Not now.
     from atlas.store import execution_attention
 
     with closing(connect()) as database:
@@ -110,3 +107,52 @@ def test_a_chat_turn_that_answered_with_a_card_waiting_still_needs_the_user() ->
         approval_attention.back_now(database, card.id, 5)
         approvals.dismiss(database, card.id, now=6, by="pressed")
         assert chat_turns.marks(database, now=7) == {}
+
+
+def _email_card(database: sqlite3.Connection, call: str) -> str:
+    from atlas.store import approvals
+
+    return approvals.create_card(
+        database,
+        session_id="one",
+        tool_call_id=call,
+        connection_id=None,
+        account="user@acme.com",
+        kind="email.send",
+        payload={"to": ["priya@acme.com"], "subject": "Hi", "body": "Hi"},
+        summary="Email to priya@acme.com: Hi",
+        now=2,
+    ).id
+
+
+def test_a_chat_with_one_card_set_aside_and_another_waiting_still_needs_the_user() -> None:
+    from atlas.store import approval_attention
+
+    with closing(connect()) as database:
+        sessions.create_session(database, "one", source="chat", model="gpt-6-luna", now=1)
+        sessions.add_message(database, "one", sessions.Message("user", "Email Priya"), now=1)
+        job = _job(database)
+        aside = _email_card(database, "call-1")
+        _email_card(database, "call-2")
+        tasks.finish(database, job, "waiting", now=2, wait_reason="approval")
+
+        approval_attention.set_aside(database, aside, until=10_000)
+
+        assert chat_turns.marks(database, now=5) == {"one": "needs_you"}
+
+
+def test_a_chat_turn_that_answered_with_its_card_going_out_is_working() -> None:
+    from atlas.store import action_reviews, approvals
+
+    with closing(connect()) as database:
+        sessions.create_session(database, "one", source="chat", model="gpt-6-luna", now=1)
+        sessions.add_message(database, "one", sessions.Message("user", "Email Priya"), now=1)
+        job = _job(database)
+        card = _email_card(database, "call-1")
+        action_reviews.bind(database, card, job)
+        tasks.finish(database, job, "completed", now=2)
+        found = approvals.find_card(database, card)
+        assert found is not None
+
+        assert approvals.start_sending(database, card, found.payload, now=3, by="pressed")
+        assert chat_turns.marks(database, now=5) == {"one": "working"}

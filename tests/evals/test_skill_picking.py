@@ -180,13 +180,11 @@ def test_a_case_runs_on_the_chat_prompt_and_answers_skill_calls_from_the_catalog
     assert {tool["name"] for tool in first["tools"]} >= {"Skill", "SendToUser"}
     assert "forget" in json.loads(_output(second))["matches"]
     assert "# Forgetting Personal Information" in json.loads(_output(third))["content"]
-    # The read is answered as a fresh profile would: nothing found.
     read = json.loads(_output(fourth))
     assert read["results"] == []
 
 
 def _output(body: dict[str, Any]) -> str:
-    """The last tool output a request sent back."""
     return next(
         str(item["output"])
         for item in reversed(body["input"])
@@ -231,8 +229,6 @@ def test_an_app_s_first_call_gets_the_guide_reminder_and_the_guide_loaded_next_i
 
     result = asyncio.run(run_case("gpt-6-luna", LINEAR_CASE, "quiet", client=fake_openai.client()))
 
-    # The guide came after the app's first call, so the strict count misses it and `guided`,
-    # the looser bar (the guide before the app's next call), has it.
     assert not result["passed"] and result["guided"]
     assert result["stopped_on"] == "CreateLinearIssue"
     assert [step.split()[0] for step in result["steps"]] == [

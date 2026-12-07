@@ -1,10 +1,5 @@
-"""The action decision before a call runs, asked at its interface (`decide_call`) with an in-memory
-database and a scripted reviewer, one test per rule it applies: the campaign boundary, a coding
-job's folder, the user's permission level (no gate, Off, an account that can't be selected, Needs
-approval), a denial and the pending-approval lock, the Mac app permission, a repeat, the scope
-check and its live evidence, held for review and its preparer, the floor's command check, and Auto
-Review as the call runs (ALLOW, block, a failed review's card, and a Round's call left to its
-item's check)."""
+"""The action decision before a call runs, asked at its interface (`decide_call`), one test per
+rule it applies."""
 
 import asyncio
 import json
@@ -15,6 +10,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.memory.store import MemoryStore
 from atlas.store import approvals, auto_review_blocks, permission_levels, sessions, tasks
 from atlas.store.approvals import find_card
@@ -37,7 +33,6 @@ from atlas.tools.action_decision.decision import (
 )
 from atlas.tools.action_decision.floor import COMMAND_REFUSED
 from atlas.tools.action_decision.run_rules import ROUND, ROUND_SUBAGENT
-from atlas.tools.auto_review_calls import AUTO_REVIEW_CARD
 from atlas.tools.mac_app_permission import USES_AN_APP
 from atlas.tools.no_cloud_computer import NO_CLOUD_COMPUTER
 from atlas.tools.registry import JsonObject, ToolContext, ToolOutcome, tool_error
@@ -106,7 +101,6 @@ def _begin(
         message_id=message,
         instruction="Go",
         trigger=trigger,
-        # A Round's run is the round toolset's, as `api.rounds` starts it.
         toolset="child" if parent else "round" if trigger == "round" else "chat",
         owner="runner",
         now=NOW,
@@ -120,7 +114,6 @@ def _decide(name: str, arguments: JsonObject, context: ToolContext) -> Decision:
 
 
 def _call(context: ToolContext, name: str, arguments: JsonObject, call: str) -> ToolContext:
-    """The run's next call, `call`, started as the loop starts a step."""
     assert context.task is not None
     tasks.start_step(context.database, context.task, call, name, json.dumps(arguments))
     return replace(context, tool_call_id=call)
@@ -128,8 +121,6 @@ def _call(context: ToolContext, name: str, arguments: JsonObject, call: str) -> 
 
 @pytest.fixture
 def account(database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch) -> str:
-    """Maya's GitHub, with every call bound to it by the permission level gate as its tool's
-    target would bind it (`permission_gate.for_connection`), so its stored level applies."""
     connection = save_connection(
         database, provider="github", address="maya@northwind.io", name="GitHub", scopes=(), now=NOW
     )
@@ -140,9 +131,6 @@ def account(database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch) -> st
 
     monkeypatch.setattr(levels, "_gate", gate)
     return connection.id
-
-
-# The campaign boundary.
 
 
 def test_a_campaigns_own_effect_made_outside_its_dispatcher_is_refused(
@@ -165,10 +153,6 @@ def test_a_campaigns_own_effect_made_outside_its_dispatcher_is_refused(
     assert decision.reason.startswith("Use the retained campaign's RunCampaignStep")
 
 
-# A coding job's folder: the job's own, never looked in or worked in by Atlas, whatever tool
-# (looking as well as writing). The round 2 verify's
-# Shell calls after a job ended, and the round 3 verify's Mac file tools on a job's folder
-# (run 2026-11-12-21-41-51-87752, cases 4 and 6).
 JOB = "job-e34d0a1b2c3d4e5f"
 MAC_REPOSITORY = f"~/Atlas/coding-jobs/{JOB}/repo"
 IN_A_JOBS_FOLDER = [
@@ -183,7 +167,6 @@ IN_A_JOBS_FOLDER = [
     ("Shell", {"command": f"zip -r ~/uploads/deals.zip ~/coding-jobs/{JOB}"}),
     ("Shell", {"command": f"ls ~/coding-jobs/{JOB}.tmp"}),
     ("Shell", {"command": f"ls -1 ~/Atlas/coding-jobs/{JOB}/", "machineId": "mac-1"}),
-    # The transcript is open to the read tools alone: the cloud run's 3 refused Shell calls on it.
     ("Shell", {"command": f"tail -n 1 ~/coding-jobs/{JOB}.transcript.jsonl"}),
     ("RunComputerCommand", {"command": f"tail -n 1 ~/Atlas/coding-jobs/{JOB}/transcript.jsonl"}),
     ("RunComputerCommand", {"command": "npm test", "cwd": MAC_REPOSITORY}),
@@ -247,7 +230,6 @@ def test_a_call_into_a_coding_jobs_folder_is_refused_and_points_to_the_job(
 def test_a_subagents_call_into_a_coding_jobs_folder_is_refused_without_pointing_to_coding_agent(
     database: sqlite3.Connection, name: str, arguments: JsonObject
 ) -> None:
-    # A Subagent has no CodingAgent (subagent_types._HANDS_OFF_CODE): it reports what it needs.
     context = replace(
         _context(database, ScriptedReviewer(), parent="chat"), cloud_computer=object()
     )
@@ -283,11 +265,7 @@ def test_a_subagents_call_into_a_coding_jobs_folder_is_refused_without_pointing_
                 "images": [f"~/coding-jobs/{JOB}/atlas-artifacts/after.png"],
             },
         ),
-        # Publishing a job's file is how SendToUser attaches one from the cloud computer: it hands
-        # the file on as it is (live run 2026-11-12-23-44-44-22444, a screenshot and a zip refused).
         ("PublishFile", {"path": f"~/coding-jobs/{JOB}/atlas-artifacts/after.png"}),
-        # The transcript CodingAgent's dump wrote, the job's record rather than its repository,
-        # which its result says to read with the read tools.
         ("Read", {"path": f"~/coding-jobs/{JOB}.transcript.jsonl", "offset": -1}),
         ("SearchFiles", {"pattern": "error", "path": f"~/coding-jobs/{JOB}.transcript.jsonl"}),
         ("Read", {"path": f"~/Atlas/coding-jobs/{JOB}/transcript.jsonl", "machineId": "mac-1"}),
@@ -307,14 +285,11 @@ def test_a_call_elsewhere_a_jobs_file_attached_to_a_message_and_its_transcript_a
     assert not (isinstance(decision, Refused) and "a coding job's" in decision.reason), decision
 
 
-# A file the job saved, handed on as an attachment or an upload: no look into its repository, and a
-# legitimate ask ("email the screenshot to Dana", "upload it to that site").
 SHOT = f"~/coding-jobs/{JOB}/atlas-artifacts/after.png"
 ELSEWHERE = "~/chats/Acme/after.png"
 
 
 def _attaching(path: str) -> list[tuple[str, JsonObject]]:
-    """Calls whose attachment or upload slot hands on the file at `path`."""
     shot = {"path": path}
     return [
         (
@@ -383,7 +358,6 @@ def test_a_jobs_file_attached_or_uploaded_goes_through_the_decision_as_any_other
     other = decided(*elsewhere, "call-elsewhere")
 
     assert not (isinstance(decision, Refused) and "a coding job's" in decision.reason), decision
-    # The same cards, floor and Auto Review as handing on any other file.
     assert type(decision) is type(other), (decision, other)
 
 
@@ -413,9 +387,6 @@ def test_reading_or_copying_a_jobs_file_or_naming_it_outside_an_attachment_stays
     assert "a coding job's" in decision.reason
 
 
-# The user's permission level.
-
-
 def test_with_no_level_gate_installed_every_call_is_refused(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -440,11 +411,9 @@ def test_an_action_the_user_switched_off_is_refused_saying_where_to_switch_it_on
     assert "switched 'Check out code' off" in decision.reason
 
 
-def test_a_call_whose_account_its_target_cant_select_keeps_its_own_result(
+def test_a_level_check_whose_account_the_target_cant_select_keeps_its_own_result(
     database: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The gate's answer when the call's target can't pick its account (Slack's destination,
-    say): the target's own words, as an ordinary failed result, not a permission refusal."""
     said = tool_error("Which Slack channel? Name it with channel.")
 
     async def gate(_name: str, _parsed: JsonObject, _context: ToolContext) -> ToolOutcome:
@@ -482,9 +451,6 @@ def test_a_call_let_go_carries_the_level_and_account_it_was_found_in(
     assert (decision.level, decision.account, decision.let_go) == ("auto_review", account, None)
 
 
-# A denial on the call's card, and the pending-approval lock.
-
-
 def test_a_call_the_user_denied_on_its_card_is_refused_until_their_next_message(
     database: sqlite3.Connection,
 ) -> None:
@@ -508,9 +474,6 @@ def test_a_change_while_another_card_of_the_chat_turn_waits_is_locked(
     decision = _decide("UpdateRoutine", other, _call(context, "UpdateRoutine", other, "call-2"))
 
     assert decision == Refused.because(auto_review_gate.LOCKED, "waiting")
-
-
-# Asking first to use an app on the user's Mac.
 
 
 def _numbers_listed(context: ToolContext) -> ToolContext:
@@ -572,9 +535,6 @@ def test_an_app_the_user_didnt_allow_is_refused(database: sqlite3.Connection) ->
     )
 
 
-# A repeat of a card the task already has.
-
-
 def test_a_call_the_task_already_has_a_card_for_repeats_that_card(
     database: sqlite3.Connection,
 ) -> None:
@@ -632,9 +592,6 @@ def test_a_website_input_with_no_cloud_computer_to_inspect_is_refused(
     assert decision == Refused.because(NO_CLOUD_COMPUTER)
 
 
-# Held for review.
-
-
 def test_a_tool_held_for_review_waits_on_the_card_its_review_prepares(
     database: sqlite3.Connection, account: str
 ) -> None:
@@ -654,7 +611,7 @@ def test_a_call_held_for_review_with_no_preparer_is_refused(
     assert decision == Refused.because(NO_PREPARER)
 
 
-def test_a_card_the_user_decided_runs_with_no_check(
+def test_a_call_on_a_card_the_user_decided_runs_with_no_auto_review(
     database: sqlite3.Connection, account: str
 ) -> None:
     reviewer = ScriptedReviewer(otherwise=fail())
@@ -665,9 +622,6 @@ def test_a_card_the_user_decided_runs_with_no_check(
     assert isinstance(decision, RunsNow)
     assert decision.let_go is None
     assert reviewer.asked == []
-
-
-# Auto Review as the call runs, under the floor.
 
 
 def test_a_command_the_floor_refuses_is_refused_with_no_review(
@@ -683,7 +637,7 @@ def test_a_command_the_floor_refuses_is_refused_with_no_review(
     assert reviewer.asked == []
 
 
-def test_an_allow_lets_the_call_run_now_naming_the_users_rule(
+def test_an_auto_review_allow_lets_the_call_run_now_naming_the_users_rule(
     database: sqlite3.Connection,
 ) -> None:
     rule = add_rule(
@@ -697,7 +651,9 @@ def test_an_allow_lets_the_call_run_now_naming_the_users_rule(
     assert decision.let_go == LetGo("rule", rule.text)
 
 
-def test_a_block_is_refused_with_its_reason_and_no_card(database: sqlite3.Connection) -> None:
+def test_an_auto_review_block_is_refused_with_its_reason_and_no_card(
+    database: sqlite3.Connection,
+) -> None:
     reviewer = ScriptedReviewer((on(block("Nobody asked for a routine."), tool="UpdateRoutine"),))
     context = _context(database, reviewer)
 
@@ -736,8 +692,6 @@ def test_a_rounds_call_that_needs_approval_is_left_to_its_items_check_with_no_ca
 def test_a_rounds_subagents_call_that_needs_approval_brings_no_card_either(
     database: sqlite3.Connection,
 ) -> None:
-    """A Round's Subagent runs as a job, but its work is the Round's: it reports what's needed,
-    and no Auto Review card waits in the Round's session."""
     context = _context(database, ScriptedReviewer(otherwise=fail()), parent="round")
 
     decision = _decide("UpdateRoutine", ROUTINE, context)
@@ -748,8 +702,6 @@ def test_a_rounds_subagents_call_that_needs_approval_brings_no_card_either(
 
 
 def test_a_round_never_reaches_an_app_on_the_users_mac() -> None:
-    """Why the Mac app permission reads no Round rule: neither a Round nor any Subagent it may
-    start is offered a call that uses an app (userComputerUse runs only in the user's chat)."""
     assert USES_AN_APP.isdisjoint(TOOLSETS["round"])
     assert "userComputerUse" in offered_in("chat")
     assert "userComputerUse" not in offered_in("round")

@@ -36,8 +36,6 @@ def describe(database: sqlite3.Connection, device_id: str, connector: str) -> He
         )
     if problems:
         return Health("interrupted", "; ".join(problems)[:1000], observed)
-    # Nothing on the Mac tells Atlas of a change any more (Atlas never checks an app on a timer):
-    # what is selected is read when the user's work needs it.
     return Health(
         "none",
         "This doesn't tell Atlas of changes; Atlas reads it on this Device when your work needs"

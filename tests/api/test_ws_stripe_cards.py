@@ -1,10 +1,5 @@
 """Stripe's changes on Finance cards, each proposed showing the record as Stripe reads it now and
-made once on Approve after reading it again: a customer, an invoice made with its lines, finalized,
-sent and voided, a payment link, a refund in part or whole, a subscription cancelled or moved to
-another price. An invoice paid meanwhile isn't sent. Every POST carries an Idempotency-Key made
-from the card's id, so a request Atlas sends again (Stripe busy mid-way) is done once. An
-agent-tagged key held by Stripe's approval rules ends the card saying an admin approves it in
-Stripe."""
+made once on Approve after reading it again."""
 
 from typing import Any
 
@@ -70,7 +65,6 @@ SUBSCRIPTION: Json = {
 
 @pytest.fixture(autouse=True)
 def esoteria(rpc: Rpc, fake_stripe: FakeStripe) -> FakeStripe:
-    """Esoteria's Stripe, connected by a restricted agent-tagged key, billing Acme."""
     switch_finance(stripe=True)
     fake_stripe.add_account(ESOTERIA)
     fake_stripe.add_key(KEY, ESOTERIA.id)
@@ -88,7 +82,6 @@ def esoteria(rpc: Rpc, fake_stripe: FakeStripe) -> FakeStripe:
 
 
 def propose(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> Json:
-    """A chat run in which the model proposes one Stripe change: its card."""
     fake_openai.reply(
         ToolCall(
             "ProposeFinanceChange",
@@ -102,7 +95,6 @@ def propose(fake_openai: FakeOpenAI, rpc: Rpc, action: str, arguments: Json) -> 
 
 
 def approved(rpc: Rpc, card: Json) -> Json:
-    """The card once Approve settled it."""
     decide(rpc, card, "approve")
     return updates_until_settled(rpc)[-1]
 

@@ -1,7 +1,7 @@
-"""Rolodex notes: a run that may not change Rolodex pages (one someone else's message started, or
-Atlas's own work) leaves what it heard about a person, company or group with `LeaveRolodexNote`,
-and the next reading applies or rejects each with `SettleRolodexNote`
-(docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md)."""
+"""Rolodex notes: what a run that may not change Rolodex pages heard, left for the next reading
+(`LeaveRolodexNote`).
+
+See docs/adr/2026-10-30-only-the-users-own-runs-and-the-reading-write-rolodex-pages.md."""
 
 import json
 from typing import cast
@@ -12,7 +12,6 @@ from atlas.store.rolodex_notes import KINDS, OUTCOMES, LeftBy, NotPending
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
 
-# What the model hears when a note is left.
 _LEFT = (
     "Left note {id} for the next Rolodex reading, which checks it against its sources before"
     " changing a page. Don't tell the user the page changed."
@@ -72,22 +71,16 @@ def settle_note(args: JsonObject, context: ToolContext) -> str:
 
 
 def _left_by(context: ToolContext) -> LeftBy:
-    """A run the user's own words started (`ToolContext.memory_writes` "full"), or one someone
-    else's message started, whose memory saves wait in Heard ("heard")."""
     return "users_run" if context.memory_writes == "full" else "outside_run"
 
 
 def _users_session(context: ToolContext) -> str | None:
-    """The session the run's root began in, where the user's own words are: a Subagent's own
-    session holds its assignment, which its parent's model wrote."""
     if context.task is None:
         return context.session_id or None
     return tasks.root(context.database, context.task).session_id
 
 
 def _forgotten(context: ToolContext, written: tuple[str, ...]) -> tuple[int, ...]:
-    """The marks of what the user said to forget that the note would keep (a namesake a kept page
-    goes by may be named)."""
     kept = [
         str(name)
         for page in pages.listed()

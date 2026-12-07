@@ -1,9 +1,5 @@
-"""Execution card identities, titles, follow-ups, how their work started (its origin), the Open
-item a card of Atlas's own work belongs to, and the review cards and files their own work
-prepared. An Open item has one card (`item_card`; .scratch/proactivity/spec.md): a card that
-waited is checked still true before it shows and withdrawn when its situation moved on
-(`withdraw_if_moved_on`), and an item's card coming in front of the user or leaving rewrites its
-Live card line in OPEN_ITEMS.md (`came_or_went`)."""
+"""Execution cards: their identities, titles, follow-ups, origin and Open item, and the review
+cards and files their own work prepared."""
 
 import json
 import sqlite3
@@ -33,19 +29,13 @@ class Card:
     category_reason: str = ""
     communication: str | None = None
     communication_refs: str = "{}"
-    # When it last came in front of the rep; None while it never has.
     shown_at: float | None = None
-    # What Atlas suggests the rep do next, apart from what happened; '' when nothing.
     your_move: str = ""
-    # The Open item a card of Atlas's own work belongs to; None for briefs, write-ups, saved
-    # routines' runs and the rep's own work.
     open_item_id: str | None = None
 
     @property
     def chosen_category(self) -> str | None:
-        """The Grow, Save or Answer Atlas chose for the card, which always comes with its reason;
-        None while it chose none (a Wake-up whose only card is a draft), when `category` is only
-        the column's default."""
+        """None while Atlas chose none and `category` is only the column's default."""
         return self.category if self.category_reason else None
 
 
@@ -108,13 +98,8 @@ _ON_THE_USER = sorted(waits.ON_THE_REP)
 def item_card(
     database: sqlite3.Connection, item_id: str, *, besides: str, now: float
 ) -> str | None:
-    """The card an Open item already has, by task, other than `besides`: one with something said
-    on it, a question, approval or fix waiting on the user (`waits.ON_THE_REP`), or a stuck card
-    whose work ended, that the user hasn't dismissed (`card_liveness`, group `kept`: shown, set
-    aside or still to show) and that hasn't faded off Home (`card_liveness.standing`: one set
-    aside starts its day again when it comes back, so it still holds). An item has at most one
-    (.scratch/proactivity/spec.md); read inside the publishing transaction, so two runs finishing
-    at once can't both make one."""
+    """The card an Open item already has, other than `besides`. Read it inside the publishing
+    transaction, so two runs finishing at once can't both make one."""
     rows = database.execute(
         f"SELECT c.*,t.status,{card_liveness.STANDING} FROM execution_cards c "
         f"JOIN tasks t ON t.id=c.task_id {card_liveness.JOIN} "
@@ -129,7 +114,6 @@ def item_card(
             return card.task_id
         if status in TASKS.group("not_done") or card.communication is None:
             continue
-        # A result nobody touched no longer holds its item's one card once it faded off Home.
         faded = faded_off_home(database, card, status=status, now=now, day=day)
         if card_liveness.standing(stored, faded=faded) == "faded":
             continue
@@ -138,8 +122,7 @@ def item_card(
 
 
 def belong(database: sqlite3.Connection, task_id: str, item_id: str) -> None:
-    """The card belongs to this Open item from now on; an item has one card at a time
-    (`item_card`)."""
+    """The card belongs to this Open item from now on; an item has one card at a time."""
     from atlas.store import open_items_file
 
     database.execute(
@@ -149,10 +132,9 @@ def belong(database: sqlite3.Connection, task_id: str, item_id: str) -> None:
 
 
 def claim(database: sqlite3.Connection, task_id: str, item_id: str) -> None:
-    """`task_id`'s work wrote the open item `item_id`: the card owning that work belongs to it
-    when the card is of Atlas's own work and has no item yet, so a card waiting on the user is its
-    item's before any result names it. A card with an item keeps it; a saved routine's run, a
-    brief and the user's own work (their discussion of a card among it) claim none."""
+    """The card owning `task_id`'s work belongs to `item_id` when it is of Atlas's own work and has
+    no item yet. A card with an item keeps it; a routine's run, a brief and the user's own work
+    claim none."""
     card_id = owning_card(database, task_id, discussions=False)
     card = find(database, card_id) if card_id else None
     if card is None or card.open_item_id is not None or card.origin_kind == "routine":
@@ -162,10 +144,8 @@ def claim(database: sqlite3.Connection, task_id: str, item_id: str) -> None:
 
 
 def live_cards(database: sqlite3.Connection, item_id: str, *, now: float) -> list[Card]:
-    """The Open item's cards in front of the user at `now` (`card_liveness`, group `shown`:
-    neither still to show, set aside nor dismissed), newest first, without a Finding that faded
-    off Home by then (`faded_off_home`), so Atlas never joins news to a card the user can't
-    see."""
+    """The Open item's cards in front of the user at `now`, newest first, without a Finding that
+    faded off Home by then."""
     day = working_day.current()
     return [
         card
@@ -175,9 +155,7 @@ def live_cards(database: sqlite3.Connection, item_id: str, *, now: float) -> lis
 
 
 def shown_cards(database: sqlite3.Connection, item_id: str) -> list[Card]:
-    """The Open item's cards shown, as stored (`card_liveness`, group `shown`), newest first,
-    with no clock read: the copy of OPEN_ITEMS.md on disk (`open_items_file.stored`), which no
-    fade changes."""
+    """The Open item's cards shown, as stored, newest first, with no clock read."""
     return [card for card, _ in _shown(database, item_id)]
 
 
@@ -200,31 +178,20 @@ def faded_off_home(
     now: float,
     day: working_day.WorkingDay,
 ) -> bool:
-    """Whether `card` is a Finding that faded off Home by `now` (`card_liveness.faded`), its work
-    `status`, the user's part read here: none of its work waits on them and it has no stuck
-    card."""
     needs_you = _needs_the_user(database, card.task_id)
     return card_liveness.faded(database, card, needs_you=needs_you, status=status, now=now, day=day)
 
 
 def _needs_the_user(database: sqlite3.Connection, card_id: str) -> bool:
-    """Whether something of the card's work waits on the user, or it is stuck (`stuck_cards`)."""
     stuck = database.execute("SELECT 1 FROM stuck_cards WHERE task_id=?", (card_id,)).fetchone()
     return stuck is not None or bool(user_waits(database, card_id))
 
 
-# How a task's work started, the authority it carries following from it: the user asked for it
-# (a chat or Compose request, their follow-up on a card); a routine they accepted is running; a
-# later check Atlas scheduled to finish a task the user asked for; or Atlas started it itself.
 type Origin = Literal["user_request", "routine", "task_continuation", "atlas_initiated"]
 
 
 @dataclass(frozen=True)
 class WorkOrigin:
-    """A root task's origin, with the routine a run belongs to and, for a check continuing
-    other work, the task it continues (`routines.MadeBy`); for a Next check's Wake-up, the Open
-    item whose kept authority it runs with (`next_check_authority`)."""
-
     origin: Origin
     routine_id: str | None = None
     continues_task_id: str | None = None
@@ -232,13 +199,9 @@ class WorkOrigin:
 
 
 def origin(database: sqlite3.Connection, root_id: str) -> WorkOrigin:
-    """How the work of the root task `root_id` started. Its Atlas card says: a source event, a
-    connection review or something Atlas follows is Atlas's own; a run of a routine (an Open
-    item's check of the release before among them) is as its routine's maker made it, and a Next
-    check's Wake-up as its item keeps (`next_check_authority`), so one finishing the user's
-    request keeps that request's authority. A task with no card of its own is the user's when
-    they asked for it (a chat or Compose request, their follow-up on a card), else Atlas's own;
-    Atlas carrying a card's own work on with news (`carries_on_card`) keeps that card's origin."""
+    """How the root task's work started, as its Atlas card says. A routine's run is as its maker
+    made it, a Next check's Wake-up as its item keeps; a task with no card is the user's when they
+    asked for it, else Atlas's own."""
     row = database.execute(
         "SELECT c.origin_kind,c.routine_id,COALESCE(r.origin,i.check_origin),"
         "COALESCE(r.continues_task_id,i.check_continues_task_id),i.id FROM execution_cards c "
@@ -265,17 +228,14 @@ def origin(database: sqlite3.Connection, root_id: str) -> WorkOrigin:
 
 
 def atlas_initiated(database: sqlite3.Connection, root_id: str) -> bool:
-    """True when Atlas started this work itself (a source event, a connection review, its own
-    follow-up), so no request of the user's covers an external effect it prepares; a check
-    finishing a task the user asked for keeps that task's authority (`origin`)."""
+    """True when Atlas started this work itself, so no request of the user's covers an external
+    effect it prepares."""
     return origin(database, root_id).origin == "atlas_initiated"
 
 
 def own_work_card(database: sqlite3.Connection, task_id: str) -> Card | None:
-    """The Atlas card of work Atlas started itself that owns the task's work: for an Atlas card
-    its own id, for an approval card the task that proposed it. None for a chat's work, the user's
-    discussion of a card, and work the user asked for (a routine they made, a check finishing
-    their request). Only such a card asks why on Dismiss and offers Stop bringing these."""
+    """The Atlas card of work Atlas started itself that owns the task's work; None for a chat's
+    work, the user's discussion of a card, and work the user asked for."""
     card_id = owning_card(database, task_id, discussions=False)
     if card_id is None or not atlas_initiated(database, card_id):
         return None
@@ -283,9 +243,8 @@ def own_work_card(database: sqlite3.Connection, task_id: str) -> Card | None:
 
 
 def carries_on_card(database: sqlite3.Connection, task_id: str) -> str | None:
-    """The card whose own work the root task `task_id` carries on in the card's own session
-    (Atlas handing it later news, `item_cards.join`), by id; None for the rep's discussion of a
-    card, which has a session of its own, and for any other task."""
+    """The card whose own work the root task carries on in the card's session; None for the
+    user's discussion of a card and for any other task."""
     row = database.execute(
         "SELECT f.execution_id FROM execution_followups f JOIN tasks t ON t.id=f.task_id "
         "JOIN tasks c ON c.id=f.execution_id WHERE f.task_id=? AND t.session_id=c.session_id",
@@ -295,8 +254,8 @@ def carries_on_card(database: sqlite3.Connection, task_id: str) -> str | None:
 
 
 def rep_discussion(database: sqlite3.Connection, task_id: str, session_id: str) -> bool:
-    """True when the task is the rep's own follow-up discussion of a card (`execution.ask`), not
-    work Atlas admitted under the card itself."""
+    """True when the task is the user's own follow-up discussion of a card, not work Atlas
+    admitted under the card itself."""
     return (
         database.execute(
             "SELECT 1 FROM execution_followups f JOIN execution_cards c "
@@ -319,9 +278,8 @@ def communicate(
     prepared_files: list[str] | None = None,
     your_move: str = "",
 ) -> None:
-    """Keep the card's useful communication (what happened and the rep's next move), the files it
-    links and whether its occurrence stays quiet, together; a later communication replaces the
-    links and the move."""
+    """Keep the card's communication, the files it links and whether it stays quiet, together; a
+    later one replaces the links and the move."""
     refs = json.dumps({"files": prepared_files or []})
     with transaction(database):
         database.execute(
@@ -333,7 +291,7 @@ def communicate(
 
 
 def keep_quiet(database: sqlite3.Connection, task_id: str) -> None:
-    """The occurrence's card stays out of the rep's view when its work ends."""
+    """The occurrence's card stays out of the user's view when its work ends."""
     database.execute(
         "INSERT INTO routine_progress(task_id,progress_json,quiet) VALUES(?,'{}',1) "
         "ON CONFLICT(task_id) DO UPDATE SET quiet=1",
@@ -342,8 +300,8 @@ def keep_quiet(database: sqlite3.Connection, task_id: str) -> None:
 
 
 def categorize(database: sqlite3.Connection, task_id: str, category: str, reason: str) -> None:
-    """Keep the Grow, Save or Answer Atlas chose for the card with its reason, its words left as
-    they are (a brief's are its document)."""
+    """Keep the Grow, Save or Answer Atlas chose for the card with its reason; its words are left
+    as they are."""
     with transaction(database):
         database.execute(
             "UPDATE execution_cards SET category=?,category_reason=? WHERE task_id=?",
@@ -359,8 +317,7 @@ _FAMILY = (
 
 
 def family(database: sqlite3.Connection, card_id: str) -> list[tuple[str, str, str | None]]:
-    """Every task of the card's own work (its occurrence, its follow-ups and their helpers), as
-    `owning_card` finds them, by id with its status and wait, oldest first, in one query."""
+    """Every task of the card's own work, by id with its status and wait, oldest first."""
     return [
         (str(row[0]), str(row[1]), row[2])
         for row in database.execute(
@@ -372,9 +329,8 @@ def family(database: sqlite3.Connection, card_id: str) -> list[tuple[str, str, s
 
 
 def waiting_cards(database: sqlite3.Connection, card_id: str) -> list[str]:
-    """The ids of the cards waiting for the user's yes anywhere in the card's own work: made in a
-    session of its tasks, or bound to one of them wherever it waits (a Subagent's card waits in its
-    parent's or root's chat)."""
+    """The ids of the cards waiting for the user's yes anywhere in the card's own work, wherever
+    each waits."""
     return [
         str(row[0])
         for row in database.execute(
@@ -388,8 +344,6 @@ def waiting_cards(database: sqlite3.Connection, card_id: str) -> list[str]:
 
 @dataclass(frozen=True)
 class UserWait:
-    """A current wait on the user anywhere in a card's work, including follow-ups and helpers."""
-
     task_id: str
     reason: str
     since: float
@@ -424,8 +378,6 @@ def prepared(database: sqlite3.Connection, task_id: str) -> list[str]:
 
 
 def owned_files(database: sqlite3.Connection, task_id: str, files: list[str]) -> set[str]:
-    """Which of these published files this card's own work made: its occurrence, its follow-ups
-    and their helpers."""
     return {
         row[0]
         for row in database.execute(
@@ -438,8 +390,7 @@ def owned_files(database: sqlite3.Connection, task_id: str, files: list[str]) ->
 
 def holding_drafts(database: sqlite3.Connection, task_id: str) -> list[str]:
     """The tasks of this card's own work with an approval card still waiting for the user's yes,
-    however each ended: its occurrence, its follow-ups and their helpers, the user's own
-    discussion of the card aside (that chat's drafts keep a chat's rules)."""
+    however each ended; the user's own discussion of the card is left out."""
     return [
         work
         for (work,) in database.execute(
@@ -452,10 +403,8 @@ def holding_drafts(database: sqlite3.Connection, task_id: str) -> list[str]:
 
 
 def reviews(database: sqlite3.Connection, task_id: str) -> list[str]:
-    """The approval cards this card's own work prepared (its occurrence, its follow-ups and
-    their helpers, by the task each card is bound to), oldest first. A helper's draft it
-    withdrew to report back is not one: the rep never saw it. Internal execution receipts and
-    active preparation are also omitted, using the same rule as standalone approvals."""
+    """The approval cards this card's own work prepared, oldest first; a helper's draft withdrawn
+    to report back, internal execution receipts and active preparation are left out."""
     return [
         row[0]
         for row in database.execute(
@@ -503,7 +452,6 @@ def given_words(database: sqlite3.Connection, session_id: str) -> str:
 
 
 def is_brief(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the card is one of the built-in briefs' editions (morning, pre-meeting, write-up)."""
     row = database.execute(
         "SELECT routine_id FROM execution_cards WHERE task_id=?", (task_id,)
     ).fetchone()
@@ -511,16 +459,13 @@ def is_brief(database: sqlite3.Connection, task_id: str) -> bool:
 
 
 def status_card(database: sqlite3.Connection, task_id: str) -> None:
-    """The card is a status card: it only says how Atlas's own work went (a routine's missed run,
-    work that ended before it finished, the Open-items move, a login card), so there is no money
-    in it to check, and its words never queue a money check however often they're rewritten
-    (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md). For good: call it before
-    the card's words are written, in the same transaction."""
+    """Mark the card a status card for good, so its words never queue a money check
+    (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md). Call it before the card's
+    words are written, in the same transaction."""
     database.execute("INSERT OR IGNORE INTO status_cards(task_id) VALUES(?)", (task_id,))
 
 
 def is_status(database: sqlite3.Connection, task_id: str) -> bool:
-    """Whether the card only says how Atlas's own work went (`status_card`)."""
     found = database.execute("SELECT 1 FROM status_cards WHERE task_id=?", (task_id,))
     return found.fetchone() is not None
 
@@ -567,7 +512,6 @@ def surface(
     if holds(database, row[0]):
         return False
     stood = card_liveness.of(database, row[0])
-    # Dismissed, or set aside until a morning still to come (`execution_attention.wake`).
     if stood and (stood[0] == "dismissed" or stood[1] is not None and stood[1] > now):
         return False
     if not urgent and not row[1] and (row[3] or row[2] is not None and row[2] > now):
@@ -583,8 +527,7 @@ def surface(
 
 
 def came_or_went(database: sqlite3.Connection, task_id: str) -> None:
-    """The card came in front of the user or left: when it belongs to an Open item, the item's
-    Live card line in OPEN_ITEMS.md changed."""
+    """Rewrites the Live card line in OPEN_ITEMS.md of the Open item the card belongs to, if any."""
     item = database.execute(
         "SELECT open_item_id FROM execution_cards WHERE task_id=?", (task_id,)
     ).fetchone()
@@ -594,14 +537,12 @@ def came_or_went(database: sqlite3.Connection, task_id: str) -> None:
         open_items_file.write(database)
 
 
-# What a card that waited says once its situation moved on before it showed.
 MOVED_ON = "You replied on that thread yourself after this was prepared, so it isn't needed."
 
 
 def moved_on(database: sqlite3.Connection, task_id: str) -> bool:
     """Whether the change that woke the card's work is answered already: the user wrote on its
-    thread after the card was made. A card that waited (its notice settling, a delivery time, Not
-    now) is checked right before it shows and withdrawn instead (.scratch/proactivity/spec.md)."""
+    thread after the card was made."""
     card = find(database, task_id)
     if card is None or card.origin_kind != "event" or not card.origin_id:
         return False
@@ -616,21 +557,13 @@ def withdraw_if_moved_on(database: sqlite3.Connection, task_id: str, now: float)
         return False
     from atlas.store import execution_attention
 
-    try:
-        execution_attention.withdraw(database, task_id, now, MOVED_ON)
-    except ValueError:
-        return False
-    return True
+    return execution_attention.withdraw(database, task_id, now, MOVED_ON) is not None
 
 
 def deliver_due(database: sqlite3.Connection, now: float) -> None:
-    """Deliver each card held for later once its hold ends: its delivery time came, or at once
-    when its routine paused (`delivery_paused`), or stopped or expired while it still had a
-    delivery time, since no later time will come for it. The hold comes off first, so a card it
-    then declines (withdrawn, nothing to show, dismissed) is handled once and never again; a card
-    that never had a hold was settled when its work ended (`notifications.record`). One waiting on
-    the Coordinator, or that it dropped, is left to it: its show delivers it
-    (`notifications.shown`)."""
+    """Deliver each card held for later once its hold ends: its delivery time came, or its routine
+    paused, stopped or expired. The hold comes off first, so each card is handled once; one
+    waiting on the Coordinator is left to it."""
     from atlas.store.notifications import record
     from atlas.store.routine_automation import finish_one_off
 
@@ -661,7 +594,7 @@ def deliver_due(database: sqlite3.Connection, now: float) -> None:
 
 
 def hide(database: sqlite3.Connection, task_id: str) -> None:
-    """The card leaves the rep's view, its notifications settled; it stays for What Atlas did."""
+    """The card leaves the user's view, its notifications settled; it stays for What Atlas did."""
     from atlas.store import notifications
 
     database.execute("UPDATE execution_cards SET visible=0 WHERE task_id=?", (task_id,))
@@ -673,8 +606,8 @@ def owning_card(
     database: sqlite3.Connection, task_id: str, *, discussions: bool = True
 ) -> str | None:
     """The Atlas card owning a task's work: the card its root task is, or the one a follow-up root
-    carries on; None for work no Atlas card owns, and with `discussions` False for the rep's own
-    discussion of a card too (that chat shows what happened)."""
+    carries on; None for work no Atlas card owns, and with `discussions` False for the user's own
+    discussion of a card too."""
     root = database.execute(
         "WITH RECURSIVE up(id,parent_id,session_id) AS (SELECT id,parent_id,session_id FROM tasks "
         "WHERE id=? UNION ALL SELECT t.id,t.parent_id,t.session_id FROM tasks t JOIN up "

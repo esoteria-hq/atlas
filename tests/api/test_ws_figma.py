@@ -1,4 +1,4 @@
-"""Figma REST sign-in and bounded design reads through the rep's public interfaces."""
+"""Figma REST sign-in and bounded design reads through the user's public interfaces."""
 
 import json
 from collections.abc import Iterator
@@ -20,8 +20,7 @@ from tests.api.rpc import Rpc
 from tests.api.slack_chat import run_tool
 from tests.fakes.fake_openai import FakeOpenAI
 
-# Where Figma's API answers put exports and image fills. Its REST docs fix no host; their
-# examples name these (developers.figma.com/docs/rest-api/file-endpoints).
+# Figma's REST docs fix no host; their examples name these.
 _ASSET_HOSTS = (
     "figma-alpha-api.s3.us-west-2.amazonaws.com",
     "s3-alpha-sig.figma.com",
@@ -496,7 +495,6 @@ def test_stop_during_figma_comment_wait_prevents_publication(
     from tests.fakes.fake_openai import Hold, ToolCall
     from tests.fakes.reviewer import hold_what_reaches_people
 
-    # Auto Review holds a comment nobody asked for on its card.
     hold_what_reaches_people(fake_openai)
     account = connect(rpc, browser)
     figma.busy = True
@@ -537,7 +535,6 @@ def test_a_comment_card_reads_the_file_and_frame_by_their_names_in_figma(
     from tests.fakes.fake_openai import ToolCall
     from tests.fakes.reviewer import hold_what_reaches_people
 
-    # Auto Review holds a comment nobody asked for on its card.
     hold_what_reaches_people(fake_openai)
 
     account = connect(rpc, browser)

@@ -1,7 +1,4 @@
-// Every timer the renderer sets, and the one place it sets them (lint refuses a raw setTimeout,
-// setInterval, requestAnimationFrame or requestIdleCallback elsewhere). Each returns the call
-// that cancels it, which an effect returns as its cleanup, so nothing outlives what started it;
-// each reads the browser's timer when it runs, so vitest's fake clock drives it in a test.
+// Every timer the renderer sets, each returning the call that cancels it.
 import { useEffect, useState } from "react";
 
 /** Cancels a timer; calling it again, or after the timer ran, does nothing. */
@@ -13,13 +10,11 @@ export function after(ms: number, run: () => void): Cancel {
   return () => clearTimeout(id);
 }
 
-/** Calls `run` every `ms` until cancelled. */
 export function every(ms: number, run: () => void): Cancel {
   const id = setInterval(run, ms);
   return () => clearInterval(id);
 }
 
-/** Calls `run` before the window paints its next frame. */
 export function nextFrame(run: () => void): Cancel {
   const id = requestAnimationFrame(() => run());
   return () => cancelAnimationFrame(id);
@@ -73,11 +68,9 @@ export function oneTimer(): OneTimer {
   };
 }
 
-/** A `OneTimer` per key: a store's wait per card, draft or toast. */
 export type KeyedTimers<K> = {
   start(key: K, ms: number, run: () => void): void;
   cancel(key: K): void;
-  /** Whether `key`'s timer is set and hasn't run. */
   has(key: K): boolean;
   cancelAll(): void;
 };

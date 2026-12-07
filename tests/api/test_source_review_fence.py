@@ -17,6 +17,7 @@ from atlas.integrations.providers import Provider, Providers
 from atlas.store import observations, tasks
 from atlas.store.db import connect
 from tests.api.conftest import Waits
+from tests.api.loop_passes import engine_acted, engine_passes
 from tests.api.open_item_cards import an_open_item
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
@@ -28,13 +29,11 @@ from tests.api.test_ws_linear import Linear
 from tests.api.test_ws_linear import linear as linear
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.reviewer import hold_what_reaches_people
-from tests.waits import HANG_GUARD, quiet_for
+from tests.waits import HANG_GUARD
 
 
 @pytest.fixture(autouse=True)
 def nobody_asked(fake_openai: FakeOpenAI) -> None:
-    """Auto Review holds each invitation and comment here on its card, which these tests read
-    (`test_ws_sends_now.py`: one the user asked for goes after review)."""
     hold_what_reaches_people(fake_openai)
 
 
@@ -46,7 +45,6 @@ def pilot_result() -> ToolCall:
             "text": "Friday remains planned.",
             "category": "answer",
             "reason": "The rep tracks the pilot.",
-            # Each run's card on its own item: an item has one card.
             "open_item": an_open_item("pilot-" + uuid.uuid4().hex[:8], "Plan the pilot."),
         },
     )
@@ -132,10 +130,11 @@ def test_change_during_preparation_fences_late_review_and_allows_fresh_recheck(
                 break
             assert time.monotonic() < deadline
             time.sleep(0.02)
-        # The change is admitted at once and its work waits at pickup while the preparation on
-        # its issue runs (docs/adr/2026-11-15-one-run-per-open-item.md).
+        # Its work waits while its issue's run goes on
+        # (docs/adr/2026-11-15-one-run-per-open-item.md).
         late = str(changes[0].task_id)
-        assert quiet_for(0.5, lambda: _status(late) != "ready"), _status(late)
+        engine_passes(fake_openai)
+        assert _status(late) == "ready", _status(late)
         if moment == "ReadRetainedSource":
             fake_openai.reply(comment(account, "Confirming Friday for the pilot."))
         fake_openai.reply("The confirmation waits for review.")
@@ -150,8 +149,8 @@ def test_change_during_preparation_fences_late_review_and_allows_fresh_recheck(
         fake_openai.reply("The current cancellation reply waits for review.")
         rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "dismiss"})
         assert updates_until_settled(rpc)[-1]["status"] == "dismissed"
-        # The card's work carries on only once the change's run on its issue ends.
-        assert quiet_for(0.5, lambda: rpc.call("approval.list")["cards"])
+        engine_acted(fake_openai)
+        assert rpc.call("approval.list")["cards"] == []
         cancellation.release()
         _owner, fresh = reviewing(rpc)
         assert fresh["id"] != draft["id"]

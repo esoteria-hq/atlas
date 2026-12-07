@@ -1,6 +1,4 @@
-"""Deal pages and Topic pages through the page store's public functions: a deal with a story kept
-as its own page beside its company's `deals` entry, which stays the one home of its stage, amount
-and close date; and work several people share kept as a topic page linking them
+"""Deal pages and Topic pages through the page store's public functions
 (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md)."""
 
 import datetime
@@ -303,7 +301,7 @@ def test_a_deals_history_reads_its_companys_commits_in_one_stream(
 
     history("deals/northwind-pilot.md")
 
-    assert len(calls) == 2, calls  # one git log, and one cat-file stream
+    assert len(calls) == 2, calls
 
 
 PILOT_ENTRY = {
@@ -324,8 +322,6 @@ PILOT_STORY = "\n# Northwind pilot\n\nUncertainties: none.\n"
 
 
 def _written(*deals: Mapping[str, object]) -> str:
-    """A company page as the engine's writer dumps it (`with_top_block`): a list's dash at the
-    page's own left margin, which a hand-written indented block never is."""
     fields: dict[str, object] = {"kind": "company", "name": "Northwind", "deals": list(deals)}
     return with_top_block(
         fields | {"updated": "2026-11-26"}, "\n# Northwind\n\nUncertainties: none.\n"
@@ -346,7 +342,6 @@ def _pilot_page() -> str:
 
 
 def _spaced(page: str, where: str) -> str:
-    """`page` with a blank line added at `where`: between two deals, or right after `deals:`."""
     if where == "between":
         return page.replace("\n- name: Northwind renewal", "\n\n- name: Northwind renewal")
     return page.replace("deals:\n", "deals:\n\n")

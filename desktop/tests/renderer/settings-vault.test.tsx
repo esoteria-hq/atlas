@@ -1,8 +1,4 @@
-// Settings › Vault (vault.list, vault.save, vault.update, vault.save_login, vault.update_login,
-// vault.delete): the user's saved contact details and website logins, each with its "When to use"
-// line; adding one, editing one (a field may be cleared here), removing one behind a confirm; a
-// login's password always hidden ("Saved password, hidden"), never shown or logged,
-// and changed only here; and the engine's reason when it can't open the Vault.
+// Settings › Vault: the user's saved contact details and website logins.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -100,7 +96,6 @@ describe("Settings › Vault", () => {
       await user.type(drawer.getByRole("textbox", { name: "Name" }), "Sam Roe");
       return drawer;
     };
-    // The engine saves it, then restarts before its answer reaches the window.
     const save = engine.handlers["vault.save"];
     engine.handlers["vault.save"] = (params, exchange) => {
       engine.handlers["vault.save"] = save;
@@ -114,7 +109,6 @@ describe("Settings › Vault", () => {
     };
     const drawer = await office();
     await user.click(drawer.getByRole("button", { name: "Save" }));
-    // Connected again, the window asks whether it landed and reads the Vault again.
     expect(
       await section.findByRole("listitem", { name: "Office", hidden: true }, { timeout: 5000 }),
     ).toHaveTextContent("Sam Roe");
@@ -124,7 +118,6 @@ describe("Settings › Vault", () => {
     await user.click(drawer.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Saved Office in your Vault.")).toBeInTheDocument();
-    // No "could not save": the drawer closes, as only a save that landed closes it.
     expect(notSaved().length).toBeLessThanOrEqual(before);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click((await office()).getByRole("button", { name: "Save" }));
@@ -157,7 +150,6 @@ describe("Settings › Vault", () => {
     const engine = new FakeEngine();
     engine.vault.add(MOM);
     const { user, section } = await openVault(engine);
-    // The engine takes the remove and stops before carrying it out.
     const remove = engine.handlers["vault.delete"];
     engine.handlers["vault.delete"] = () => {
       engine.handlers["vault.delete"] = remove;
@@ -167,7 +159,6 @@ describe("Settings › Vault", () => {
     await user.click(mom.getByRole("button", { name: "Remove" }));
     const confirm = within(await screen.findByRole("dialog", { name: "Remove Mom?" }));
     await user.click(confirm.getByRole("button", { name: "Remove" }));
-    // Connected again, the window asks how the cut-off remove ended.
     const [cut] = engine.requestKeys.sent.filter(({ method }) => method === "vault.delete");
     await waitFor(() =>
       expect(

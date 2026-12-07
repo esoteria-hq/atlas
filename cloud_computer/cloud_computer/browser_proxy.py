@@ -1,12 +1,5 @@
-"""The one proxy every Chrome on this cloud computer browses through, listening on loopback.
-
-HTTPS arrives as CONNECT and plain HTTP as a request for an absolute address. Each connection
-goes out by the route in use: the Cloud route by default, which carries any port as Chrome did
-before the proxy and runs as Chrome's own user, so the firewall's limits still hold, and which
-refuses non-public addresses itself too; the Mac route carries ports 80 and 443 only. Changing
-the route closes every open connection, so Chrome reconnects on the new one at once
-(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
-"""
+"""The one proxy every Chrome on this cloud computer browses through, listening on loopback
+(docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md)."""
 
 import asyncio
 import ipaddress
@@ -23,30 +16,23 @@ from cloud_computer.public_address import IPAddress, is_public
 
 WEB_PORTS = frozenset({80, 443})
 _CHUNK = 64 * 1024
-# A request's or response's head, which is all the proxy itself reads, is at most this long.
 _HEAD_LIMIT = 64 * 1024
 _HEAD_SECONDS = 10.0
 _OPEN_SECONDS = 15.0
 _CLOSE_SECONDS = 5.0
-# What a tunnel frame can name (tunnel_frames.py): a DNS name or a bare IP literal.
 _HOST = re.compile(r"[A-Za-z0-9._:-]{1,253}")
 # Headers about one hop, never passed to the next: the proxy speaks for each side itself.
 _HOP = frozenset(
     {b"connection", b"keep-alive", b"proxy-connection", b"proxy-authorization", b"te", b"upgrade"}
 )
-# A tunnel the proxy doesn't open is answered with one of these, which Chrome reports only as a
-# failed tunnel. A plain HTTP request it doesn't carry gets no answer at all, so Chrome reports a
-# network error as it did when the firewall refused one; a 403 page would read as the site's own.
+# Chrome reports a refused tunnel only as failed; a plain request gets no answer, a network error.
 _REFUSED = b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 _FAILED = b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 _MALFORMED = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 _TUNNELLED = b"HTTP/1.1 200 Connection Established\r\n\r\n"
 # What Chrome reports when the proxy didn't open a site: it hears no more than that.
 _MASKED = frozenset({"net::ERR_TUNNEL_CONNECTION_FAILED", "net::ERR_EMPTY_RESPONSE"})
-# Why a site the Mac route didn't open in time failed: the Mac carrying it went quiet, which a
-# bare ERR_CONNECTION_TIMED_OUT would blame on the site.
 MAC_DIDNT_ANSWER = "the user's Mac, which carries this browsing, didn't answer; it may be asleep"
-# Why the proxy last couldn't open a site, kept for this many sites.
 _REMEMBERED = 64
 
 
@@ -108,8 +94,6 @@ class CloudRoute:
 
 
 async def _connect_addresses(addresses: list[str], port: int) -> Upstream:
-    """Race only prevalidated numeric addresses; close every losing or cancelled connection."""
-
     async def connect(
         address: str, delay: float
     ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
@@ -170,11 +154,9 @@ class _Socket:
 
 class BrowserProxy:
     """The proxy, carrying connections by `route` (the Cloud route unless given one) until told
-    to `use` another. The Cloud route carries any port; the Mac route only `mac_ports`.
+    to `use` another.
 
     Start it before any Chrome, which takes `chrome_flags()`; close it after the last.
-    `carry_loopback` has Chrome send loopback addresses through it too, which only tests want:
-    on the cloud computer loopback is the service itself and pages the terminal serves.
     """
 
     def __init__(
@@ -195,7 +177,6 @@ class BrowserProxy:
 
     @property
     def route(self) -> Route:
-        """The route new connections take."""
         return self._route
 
     @property
@@ -208,8 +189,7 @@ class BrowserProxy:
         self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0, limit=_HEAD_LIMIT)
 
     def chrome_flags(self) -> list[str]:
-        """Chrome's flags to browse through this proxy, with QUIC (UDP) off. WebRTC is kept to
-        the proxy too, which carries no UDP, by the profile's preference (chrome.py)."""
+        """Chrome's flags to browse through this proxy, with QUIC (UDP) off."""
         flags = [f"--proxy-server=http://127.0.0.1:{self.port}", "--disable-quic"]
         if self._carry_loopback:
             flags.append("--proxy-bypass-list=<-loopback>")
@@ -278,8 +258,7 @@ class BrowserProxy:
                 if request.tunnel:
                     writer.write(_REFUSED if isinstance(error, Refused) else _FAILED)
                 return
-            # Forgotten only once the site opens: a second try still opening (Chrome may make
-            # one) leaves the reason the first one failed for, which Chrome's page is told.
+            # Forgotten only once the site opens: Chrome may retry, and reports the first failure.
             self._failures.pop(site, None)
             if request.tunnel:
                 writer.write(_TUNNELLED)
@@ -297,8 +276,6 @@ class BrowserProxy:
 
 
 def _reason(error: Refused | OSError) -> str:
-    """The error Chrome would name reaching the site itself; a refused address as the firewall
-    refuses it."""
     if isinstance(error, Refused | ConnectionRefusedError):
         return "net::ERR_CONNECTION_REFUSED"
     if isinstance(error, socket.gaierror):
@@ -312,14 +289,11 @@ def _reason(error: Refused | OSError) -> str:
 class _Request:
     host: str
     port: int
-    # CONNECT: after the proxy's answer, the bytes are the site's own (TLS, mostly).
     tunnel: bool
-    # Plain HTTP: the request head as the site gets it.
     forwarded: bytes = b""
 
 
 def _request(head: bytes) -> _Request | None:
-    """What Chrome asked for in `head`, or None when it isn't a request the proxy carries."""
     lines = head.removesuffix(b"\r\n\r\n").split(b"\r\n")
     parts = lines[0].split(b" ")
     if len(parts) != 3 or not parts[2].startswith(b"HTTP/1."):
@@ -352,9 +326,6 @@ async def _relay(
     upstream: Upstream,
     request: _Request,
 ) -> None:
-    """Pass bytes both ways, each side's end passed on as a half-close, until both have ended or
-    either breaks. For plain HTTP the site's answer ends the connection: the site was asked to
-    close after it, and Chrome is told not to send another request on it."""
     one_response = not request.tunnel
 
     async def to_site() -> None:
@@ -383,8 +354,6 @@ async def _relay(
 
 
 async def _response_head(upstream: Upstream, writer: asyncio.StreamWriter) -> None:
-    """Pass the site's response head to Chrome saying the connection closes after this answer;
-    informational (1xx) heads before it pass as they are, and the body follows as it comes."""
     buffered = b""
     while True:
         while b"\r\n\r\n" not in buffered:
@@ -409,7 +378,6 @@ def _hop(line: bytes) -> bool:
 
 
 async def _closed(writer: asyncio.StreamWriter) -> None:
-    """Close gracefully, or at once when the other side won't take what is left to send."""
     writer.close()
     try:
         async with asyncio.timeout(_CLOSE_SECONDS):

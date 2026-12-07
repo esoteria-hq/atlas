@@ -69,8 +69,6 @@ def found(
 
 
 def _session(prefix: str, profiles: list[trace_profiles.Profile]) -> str:
-    """The one session `prefix` names in the profiles: its whole id, or 8 or more of its first
-    characters."""
     ids = sorted(
         {
             each

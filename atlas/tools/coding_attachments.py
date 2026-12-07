@@ -1,11 +1,6 @@
-"""What a launch or a follow-up of a coding job hands its coding agent (`CodingAgent`'s `images`
-and `files`): a file on the cloud computer by its path; and a file the user sent in the chat, one
-Atlas made or any other the file shape names, copied into the cloud computer's `~/uploads/` first.
-The cloud computer checks each against the attachment
-limits and puts it in the job's repository (its `coding_files.py`). For a job on the user's Mac
-each is read here and checked against the same limits (`for_the_mac`), and its bytes go with the
-start or follow-up over the device line, which carries at most 16 MiB in one ask; the desktop puts
-it in the job's repository there as the cloud computer does."""
+"""What a launch or a follow-up of a coding job hands its coding agent (`CodingAgent`'s `images` and
+`files`): a file on the cloud computer by its path; and a file the user sent in the chat, one Atlas
+made or any other the file shape names, copied into the cloud computer's `~/uploads/` first."""
 
 import base64
 from pathlib import PurePosixPath
@@ -21,16 +16,12 @@ from atlas.tools.file_shape import file_bytes
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-# The most one attachment may be: the limit for a document, the largest one taken.
 EACH_BYTES = 25_000_000
-# The limit for a video, as the cloud computer checks it (coding_files.py).
 _VIDEO_BYTES = 15_000_000
-# The most all of one launch's or follow-up's attachments may be for the user's Mac: one ask over
-# the device line is at most 16 MiB, and base64 makes the bytes a third larger.
+# One ask over the device line is at most 16 MiB, and base64 makes bytes a third larger.
 MAC_CALL_BYTES = 12_000_000
 _IMAGES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 _VIDEOS = frozenset({".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"})
-# Documents taken whatever their bytes; any other file only when it is text.
 _DOCUMENTS = frozenset(
     {
         *(".pdf", ".txt", ".md", ".csv", ".tsv", ".json", ".yaml", ".yml", ".xml", ".html"),
@@ -39,7 +30,6 @@ _DOCUMENTS = frozenset(
     }
 )
 
-# An attachment as the call names it: a path on the cloud computer, or a file in the file shape.
 type Named = str | JsonObject
 
 _NOT_A_FILE = (
@@ -116,7 +106,6 @@ async def for_the_mac(
 
 
 def _refused(name: str, content: bytes, *, image: bool) -> str | None:
-    """Why the cloud computer would refuse this attachment (coding_files.py), or None."""
     if name == ".env" or name.startswith(".env.") or name.endswith(".env") or name == ".envrc":
         return (
             f"{name} is a .env-style file, which usually holds secrets, so it isn't handed to a"
@@ -146,8 +135,6 @@ def _text(content: bytes) -> bool:
 
 
 def _one(given: object) -> Named | None:
-    """A path named as text, a {"url": "file:///…"}, or the file shape's {"path"}; any
-    other way the file shape names a file, as it is; None for none of these."""
     if isinstance(given, dict):
         shape = cast(JsonObject, given)
         url = shape.get("url")

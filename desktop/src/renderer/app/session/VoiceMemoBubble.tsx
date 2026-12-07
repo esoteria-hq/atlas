@@ -1,8 +1,5 @@
-// A voice memo Atlas sent, as its memo bubble plays it: Play speaks the memo stretch by
-// stretch (`voice_memo.segments`, then each stretch's speech from `voice_memo.audio`, the next one
-// fetched while this one plays), a seek bar and the words under it, the word being spoken marked
-// (estimated from the time played, without word times) and a pressed word played
-// from (docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md).
+// A voice memo Atlas sent, played stretch by stretch with its words under it
+// (docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md).
 import { useEffect, useRef, useState } from "react";
 import type { VoiceMemoSegmentsResult } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
@@ -14,7 +11,6 @@ type Playing = "idle" | "preparing" | "playing" | "paused";
 
 const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
-/** Where in each stretch's words the next starts, counting the space between them. */
 function startsOf(segments: string[]): number[] {
   const starts: number[] = [];
   let start = 0;
@@ -25,11 +21,9 @@ function startsOf(segments: string[]): number[] {
   return starts;
 }
 
-/** The index of the last of the ascending `starts` at or before `at`; -1 when none is. */
 const lastAtOrBefore = (starts: number[], at: number) =>
   starts.filter((start) => start <= at).length - 1;
 
-/** Resolves once the element knows how long its audio runs. */
 const measured = (element: HTMLAudioElement) =>
   Number.isFinite(element.duration)
     ? Promise.resolve()
@@ -141,7 +135,6 @@ export function VoiceMemoBubble({
     setAt((now) => ({ ...now, fraction: element.currentTime / element.duration }));
   };
 
-  // The memo's words, each with where it starts in the words as spoken (one space between).
   const said = content.trim().split(/\s+/);
   const saidStarts = startsOf(said);
   const words = said.map((word, index) => ({ word, start: saidStarts[index] ?? 0 }));
@@ -159,7 +152,6 @@ export function VoiceMemoBubble({
           position,
         );
 
-  /** Play from `character` of the words as spoken. */
   const seek = async (character: number) => {
     const { segments } = await segmentsOf();
     const all = startsOf(segments);

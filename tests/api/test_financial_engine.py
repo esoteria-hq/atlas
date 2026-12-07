@@ -210,7 +210,6 @@ def test_an_optional_weak_opportunity_still_shows_with_its_money_label(
     task = routine_run(rpc)
     settled(rpc, task)
     assert assessed(rpc, task)["financial"]["category"] == "grow"
-    # The money label never hides a card (.scratch/proactivity/spec.md).
     assert task in [c["id"] for c in rpc.call("execution.list")["cards"]]
 
 
@@ -468,8 +467,6 @@ def test_a_card_found_still_being_prepared_is_assessed_once_preparation_ends(
     fake_openai: FakeOpenAI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The assessment's check can land between a card's creation and the end of the step that
-    made it; the card is assessed once that step ends, however little the clock has moved."""
     from types import SimpleNamespace
 
     from atlas.store import financial, review_visibility
@@ -635,7 +632,6 @@ def test_financial_checkpoint_and_prompt_refresh_keep_the_research_role(
     for request in requests:
         assert "# Financial research" in prompt_sent(request)
         assert "# Rules that always hold" in prompt_sent(request)
-        # The routine-run layout: the run first, ahead of the rules and the role.
         run = prompt_sent(request).index("# Financial run")
         assert run < prompt_sent(request).index("# Rules that always hold")
         assert "End by recording your assessment with SubmitFinancialFindings" in (
@@ -650,8 +646,6 @@ def test_financial_checkpoint_and_prompt_refresh_keep_the_research_role(
 def test_a_passage_copied_from_the_card_as_the_run_reads_it_is_accepted_first_time(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
-    # Issue 66: the card reached the model JSON-encoded twice, so a passage it copied across two
-    # of the card's fields never matched and every run was refused before it was assessed.
     fake_openai.reply(
         ToolCall(
             "PublishResultCard",
@@ -664,8 +658,7 @@ def test_a_passage_copied_from_the_card_as_the_run_reads_it_is_accepted_first_ti
         )
     )
     passage = '"title": "Confirm the order",\n  "text": "Order seven is ready'
-    # DeepSeek copies indented JSON back onto one line: the same words, other spacing (live run
-    # 2026-11-04-07-02-28-76315).
+    # DeepSeek copies indented JSON back onto one line: the same words, other spacing.
     one_line = '{"title": "Confirm the order", "text": "Order seven is ready for delivery."'
     fake_openai.reply(
         ToolCall(

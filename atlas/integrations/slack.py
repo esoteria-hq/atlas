@@ -1,25 +1,15 @@
-"""Slack: Atlas's OAuth client, signed in as the rep with user scopes only, Slack's own way of
-signing in and refreshing, who signed in and in which workspace, signing out, the one path
-every Web API call a connection makes goes through (`call`).
+"""Slack: Atlas's OAuth client, signed in as the user with user scopes only, Slack's own way of
+signing in and refreshing, who signed in and in which workspace, signing out, and the one path every
+Web API call a connection makes goes through (`call`)
+(docs/adr/2026-10-09-slack-through-its-own-api-as-the-rep.md).
 
-Slack's sign-in isn't Google's or Microsoft's: the scopes go in `user_scope` (no bot scopes, so
-no bot joins the workspace), there is no PKCE (Atlas is a confidential client, and an app with
-PKCE on loses its refresh tokens after 30 days), the code exchange and refresh send the client's
-ID and secret by HTTP Basic, and the rep's token comes back under `authed_user`. Token rotation
-is on: an access token lasts 12 hours, and each refresh token works once. Every Web API answer
+The scopes go in `user_scope` (no bot joins the workspace), and there is no PKCE for Atlas's
+confidential client: an app with PKCE on loses its refresh tokens after 30 days. With token
+rotation on, an access token lasts 12 hours and each refresh token works once. Every Web API answer
 is HTTP 200 with `ok` true or false, so a refused token is an error code (`invalid_auth`), not a
-401; `_PROBLEMS` turns each code into a kind of problem with words for the user.
-
-A Self-hosted Atlas, whose http address Slack's sign-in can't return to, signs in through
-Esoteria's desktop app where the Mac download carries it: a public client with no secret, its
-sign-in returning through Esoteria's https page, sending PKCE's challenge, and its exchange the
-client ID and verifier in the form; with token rotation off its token comes back with no refresh
-token and never expires. Otherwise, or by the user's choice, it takes the User OAuth Token of the
-user's own app made from Atlas's `manifest` (`own_token`): with token rotation off it never
-expires, and having no refresh token it is never refreshed. Requests go only
-to Slack's Web API, a file's bytes only from Slack's files host (`slack_files`), and a shared
-file's bytes only to an upload address on that host (`slack_uploads`;
-docs/adr/2026-10-09-slack-through-its-own-api-as-the-rep.md).
+401.
+A Self-hosted Atlas signs in through Esoteria's desktop app (a public client with PKCE), or takes
+the token of the user's own app made from `manifest`.
 """
 
 import json
@@ -42,7 +32,7 @@ logger = logging.getLogger(__name__)
 API = "https://slack.com/api/"
 
 _NOT_ACCEPTED = "Slack no longer accepts Atlas's sign-in."
-# What Slack's error codes mean for a call Atlas makes as the rep: the kind of problem and why,
+# What Slack's error codes mean for a call Atlas makes as the user: the kind of problem and why,
 # in plain words, which may name a field of Slack's answer (`{needed}`). A code not here is a
 # failure that names it.
 _PROBLEMS: dict[str, tuple[ProblemKind, str]] = {
@@ -50,7 +40,7 @@ _PROBLEMS: dict[str, tuple[ProblemKind, str]] = {
     "invalid_auth": ("token_refused", _NOT_ACCEPTED),
     "not_authed": ("token_refused", _NOT_ACCEPTED),
     "token_expired": ("token_refused", _NOT_ACCEPTED),
-    # The rep's sign-in is gone; only connecting again brings it back.
+    # The user's sign-in is gone; only connecting again brings it back.
     "token_revoked": (
         "needs_reconnect",
         "You were signed out of this Slack workspace, or its admin removed Atlas.",
@@ -69,7 +59,7 @@ _PROBLEMS: dict[str, tuple[ProblemKind, str]] = {
     ),
     # Slack is busy: tried again after as long as it asks (`Retry-After`).
     "ratelimited": ("rate_limited", "Slack says Atlas is asking too often."),
-    # The rep may not do this, or Atlas's sign-in doesn't allow it (Slack names the scope it
+    # The user may not do this, or Atlas's sign-in doesn't allow it (Slack names the scope it
     # lacks in `needed`).
     "missing_scope": (
         "not_allowed",
@@ -82,7 +72,7 @@ _PROBLEMS: dict[str, tuple[ProblemKind, str]] = {
     ),
     "restricted_action": ("not_allowed", "This Slack workspace's admin doesn't allow that."),
     "is_archived": ("not_allowed", "That Slack channel is archived."),
-    # What was asked for isn't there, or the rep can't see it.
+    # What was asked for isn't there, or the user can't see it.
     "channel_not_found": (
         "not_found",
         "Slack has no such channel, or it is private and the user isn't in it.",
@@ -153,7 +143,7 @@ _PROBLEMS: dict[str, tuple[ProblemKind, str]] = {
         " files there.",
     ),
 }
-# Codes whose words differ for one method: posting in a channel the rep isn't in (a message, or
+# Codes whose words differ for one method: posting in a channel the user isn't in (a message, or
 # files shared with words), not reading it.
 _NOT_IN_CHANNEL: tuple[ProblemKind, str] = (
     "not_allowed",
@@ -167,7 +157,7 @@ _PROBLEMS_OF: dict[str, dict[str, tuple[ProblemKind, str]]] = {
 # conversation. Waiting on one of them is Slack's limit, not Slack being busy.
 _READ_LIMITED = frozenset({"conversations.history", "conversations.replies"})
 _READ_LIMIT = "it limits how often Atlas may read"
-# The refusals of a refresh that mean the rep's sign-in is gone.
+# The refusals of a refresh that mean the user's sign-in is gone.
 _SIGNED_OUT = frozenset(
     {"invalid_refresh_token"}
     | {code for code, (kind, _) in _PROBLEMS.items() if kind == "needs_reconnect"}
@@ -175,13 +165,8 @@ _SIGNED_OUT = frozenset(
 # A Web API method's name, such as auth.test or users.info: never a path or another host.
 _METHOD = re.compile(r"[a-z]+(\.[a-zA-Z]+)+")
 
-# Everything Atlas will ever ask of a rep's Slack, asked for at once: reading and searching what
-# the rep can see, finding people and channels, files, sending as the rep (in a DM or a new
-# group DM too: im:write, mpim:write; chat:write also edits and deletes their own messages),
-# reacting, and setting their status. The history scopes are also what Slack's message events
-# need, so reps won't sign in again for proactivity. A workspace connected before reactions:write
-# and users.profile:write were asked for is refused those two (`missing_scope`) until the rep
-# connects it again.
+# Everything Atlas will ever ask of a user's Slack, asked for at once; the history scopes are also
+# what Slack's message events need.
 SLACK_SCOPES: tuple[str, ...] = (
     "channels:history",
     "groups:history",
@@ -259,7 +244,7 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
     """Fresh tokens for `tokens`, `now` being Unix seconds: an access token for another 12 hours
     and a new refresh token, which replaces the old one, since each works once. Slack answers
     them flat; under `authed_user` is read too. Raises SignedOut when Slack refuses the refresh
-    token or has signed the rep out, OAuthError for any other refusal."""
+    token or has signed the user out, OAuthError for any other refusal."""
     if not tokens.refresh_token or not app.client_id:
         # The user's own app's token (`own_token`), or one Esoteria's app gave on an Atlas set up
         # for the user's own app: only a new token replaces it.
@@ -280,13 +265,10 @@ async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now
 
 
 def _public(app: OAuthApp) -> bool:
-    """A public client, with no secret and PKCE on: Esoteria's desktop app."""
     return not app.client_secret
 
 
 def _client(app: OAuthApp) -> tuple[dict[str, str], httpx.Auth]:
-    """How a request to `oauth.v2.access` names the client: by its ID and secret by HTTP Basic,
-    or a public client by its ID in the form alone, with no authentication (`httpx.Auth()`)."""
     if _public(app):
         return {"client_id": app.client_id}, httpx.Auth()
     return {}, httpx.BasicAuth(app.client_id, app.client_secret)
@@ -295,8 +277,6 @@ def _client(app: OAuthApp) -> tuple[dict[str, str], httpx.Auth]:
 def _tokens(
     user: dict[str, Any], *, now: float, before: Tokens | None = None, rotates: bool = True
 ) -> Tokens:
-    """The user's tokens in Slack's answer; scopes it leaves out are those `before` had. An
-    answer with no refresh token is refused where Slack doesn't rotate the token (rotation off)."""
     access, refresh = user.get("access_token"), user.get("refresh_token", None if rotates else "")
     if not isinstance(access, str) or not isinstance(refresh, str):
         raise OAuthError("no_refresh_token", "Slack sent no user token that can be refreshed.")
@@ -378,23 +358,23 @@ async def own_token(http: httpx.AsyncClient, token: str) -> tuple[Account, Token
 
 
 async def revoke(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens) -> None:
-    """Sign Atlas out of the workspace: Slack's `auth.revoke`, with the rep's access token.
+    """Sign Atlas out of the workspace: Slack's `auth.revoke`, with the user's access token.
     Raises OAuthError when Slack refuses it (`token_expired` once its 12 hours are up), httpx
     errors when Slack can't be reached."""
     await _call(http, tokens.access_token, "auth.revoke")
 
 
 def products(scopes: tuple[str, ...]) -> list[str]:
-    """None: Slack's page has nothing to tick, so the rep allows all of Atlas's scopes or none."""
+    """None: Slack's page has nothing to tick, so the user allows all of Atlas's scopes or none."""
     return []
 
 
 async def call(
     http: httpx.AsyncClient, access_token: str, method: str, **params: str
 ) -> dict[str, Any]:
-    """Slack's Web API `method` as the rep, for a connection's `call`: its answer. Every Web API
+    """Slack's Web API `method` as the user, for a connection's `call`: its answer. Every Web API
     call a connection makes goes through here. Raises ProviderError: `token_refused` (a refreshed
-    token may do), `needs_reconnect` (the rep's sign-in is gone), `rate_limited` (with how long
+    token may do), `needs_reconnect` (the user's sign-in is gone), `rate_limited` (with how long
     Slack asked Atlas to wait), `not_allowed`, `not_found`, `failed` (with the HTTP status, so a
     5xx reads as maybe done), carrying Slack's error code as `said`; httpx errors when Slack
     doesn't answer. A warning in an answer Slack gave is logged, never passed on."""
@@ -422,7 +402,6 @@ async def call(
 async def _call(
     http: httpx.AsyncClient, access_token: str, method: str, **params: str
 ) -> dict[str, Any]:
-    """Slack's Web API `method` as the rep; its answer. Raises OAuthError."""
     if not _METHOD.fullmatch(method):
         raise ValueError(f"not a Slack Web API method: {method!r}")
     response = await http.post(
@@ -432,9 +411,6 @@ async def _call(
 
 
 class _Refused(OAuthError):
-    """Slack's `ok: false`: its error code, the rest of its answer, and how long it asked Atlas
-    to wait when it is busy."""
-
     def __init__(
         self,
         error: str,
@@ -451,7 +427,6 @@ class _Refused(OAuthError):
 
 
 def _answer(response: httpx.Response) -> dict[str, Any]:
-    """Slack's answer; raises _Refused with Slack's error code when it says `ok: false`."""
     if response.status_code == 429:
         raise _Refused("ratelimited", {}, retry_after=retry_after(response))
     try:

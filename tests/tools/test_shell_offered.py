@@ -1,8 +1,5 @@
 """Shell offers a command on one of the user's computers (its `machineId`) only where a Mac app
-runs it: off a Mac, beside a Windows PC whose Commands runs only RunComputerCommand, the model is
-never told to pass one. Live 2026-12-04 (run 2026-12-04-12-30-32-2995283) a Self-hosted Linux
-engine beside a Windows PC offered Shell's machineId, and DeepSeek called Shell with the PC's id
-and a PowerShell command before falling back to RunMacCommand (RunComputerCommand now)."""
+runs it."""
 
 import pytest
 
@@ -11,7 +8,6 @@ from atlas.tools.registry import JsonObject, definitions
 from atlas.tools.toolsets import TOOLSETS, tools_in
 
 SHELL_TOOLSETS = sorted(name for name in TOOLSETS if "Shell" in tools_in(name))
-# What Shell's description tells the model of the user's computers while a Mac app runs Shell.
 MACHINE_PARAGRAPH = (
     "Omit machineId to run on your cloud computer. To run on one of the user's computers"
     " instead, call ListMachines and pass its machineId. Machine-targeted commands use that"
@@ -32,7 +28,6 @@ def _shell(toolset: str) -> JsonObject:
 def test_where_no_mac_app_runs_commands_shell_offers_no_machine_id(
     toolset: str, platform: str
 ) -> None:
-    # A Windows PC with Commands on leaves this so: only a Mac app runs Shell's commands.
     files_computer.engine_reads_on(platform, beside_a_mac=True)
 
     shell = _shell(toolset)

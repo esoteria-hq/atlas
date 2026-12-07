@@ -438,7 +438,6 @@ def test_a_created_contact_that_cannot_be_linked_is_reconciled_not_created_again
             received=2_000_000_000_000,
         )
     )
-    # The CRM made the contact, then the Rolodex page couldn't take its link.
     remember = campaign_crm_contacts.crm_person
 
     def refused(*args: object, **kwargs: object) -> str:

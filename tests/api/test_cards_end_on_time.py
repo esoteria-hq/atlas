@@ -1,8 +1,4 @@
-"""Every card Atlas brings ends on time (.scratch/card-lifecycle/spec.md), through the engine with
-a fake clock: a question, a ready-to-approve card and a stuck card leave Home within minutes of
-the end of the user's working day as gone unanswered, with proactivity and the rounds off and no
-model call; the item stays open and Bring back works. A result fades at the end of its day and
-stays in What Atlas did."""
+"""Every card Atlas brings ends on time, through the engine with a fake clock."""
 
 import time
 import uuid
@@ -20,8 +16,6 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.waits import HANG_GUARD
 
-# The test clock's 15:00 UTC on 9 October is 11:00 in New York, whose working day ends at 20:00:
-# midnight UTC.
 END = datetime(2026, 10, 10, 0, 0, tzinfo=UTC)
 KINDS = {"answer": "question", "approval": "ready-to-approve card", "blocked": "stuck card"}
 
@@ -33,8 +27,6 @@ def proactivity_off() -> None:
 
 
 def a_card(clock: MovableClock, *, waits_on: str | None) -> tuple[str, str]:
-    """An Atlas card on an open item, in front of the user since now, its work waiting on them
-    for `waits_on` or finished with a result: (card, item)."""
     now = clock.now.timestamp()
     with closing(connect()) as database, transaction(database):
         item = open_items.add(
@@ -84,7 +76,6 @@ def listed(rpc: Rpc) -> list[str]:
 
 
 def gone(rpc: Rpc, card: str) -> None:
-    """Wait for the end-time tick's next pass to take `card` off Home."""
     deadline = time.monotonic() + HANG_GUARD
     while card in listed(rpc):
         assert time.monotonic() < deadline, "the card is still on Home"
@@ -154,7 +145,7 @@ def test_a_stuck_card_leaves_at_the_end_of_the_day_and_its_block_raises_a_fresh_
     clock.now = END + timedelta(seconds=EVERY)
     gone(rpc, stuck)
 
-    clock.now = END + timedelta(hours=10)  # 10:00 in New York the next day
+    clock.now = END + timedelta(hours=10)
     with closing(connect()) as database:
         again = stuck_cards.raise_card(
             database,

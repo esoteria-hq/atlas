@@ -18,7 +18,7 @@ private func keyTapCallback(
 final class KeyTap {
     static let shared = KeyTap()
 
-    /// A modifier held with fn means fn is being used as a modifier, not to dictate.
+    // A modifier held with fn means fn is being used as a modifier, not to dictate.
     private static let spoilingModifiers: CGEventFlags = [
         .maskCommand, .maskAlternate, .maskControl, .maskShift,
     ]
@@ -30,7 +30,6 @@ final class KeyTap {
 
     private var tap: CFMachPort?
     private let composeKey = ChordKey(name: "compose", chord: .optionSpace)
-    /// Dictate's chord when the rep chose one; nil while Dictate is fn.
     private var dictateKey: ChordKey?
     private var fnDown = false
     private var tainted = false
@@ -115,7 +114,6 @@ final class KeyTap {
             } else if !isDown, fnDown {
                 release(clean: !tainted, event)
             }
-            // Checked after the down branch so fn pressed while ⌘ is already held taints at once.
             if fnDown, !flags.intersection(Self.spoilingModifiers).isEmpty { taint() }
         case .keyDown:
             // Apple keyboards raise the fn flag around arrow and F-row keys: every fn+arrow

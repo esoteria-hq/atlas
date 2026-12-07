@@ -58,7 +58,6 @@ type Verb = Literal[
     "write",
 ]
 
-# Each verb's forms: (while it runs, once it ran).
 FORMS: dict[Verb, tuple[str, str]] = {
     "add": ("Adding", "Added"),
     "ask": ("Asking", "Asked"),

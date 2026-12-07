@@ -1,9 +1,4 @@
-"""Follow-up changes to a Word or PowerPoint Drive file Atlas made in OneDrive: Graph can't edit
-them piecemeal, so `WriteDocument` starts from the file as it is now, with the user's own edits,
-and replaces the same item's content only while its eTag is the one Atlas read; a clash with the
-user's own edit replaces nothing and Atlas reads it again; a file the user shared, or one Atlas
-didn't make, is never replaced without the user's review
-(.scratch/drive-files/issues/11-follow-ups-to-word-and-powerpoint-in-onedrive.md)."""
+"""Follow-up changes to a Word or PowerPoint Drive file Atlas made in OneDrive."""
 
 from typing import Any
 

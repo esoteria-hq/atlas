@@ -1,19 +1,14 @@
-// window.atlas reads what main answers at once (the keys, the saved drafts) as main says it, and
-// an answer in another shape as nothing read, never as the shape it claims.
+// window.atlas reads what main answers at once as main says it, and another shape as nothing read.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { defaultKeys, type KeyChoices, keptKeyChoices } from "../../src/shared/keys";
 
-/** What main answers each synchronous ask with. */
 const answers = new Map<string, unknown>();
 const invocations: { channel: string; args: unknown[] }[] = [];
-/** What the window told main, in order. */
 const told: { channel: string; args: unknown[] }[] = [];
-/** What hears each channel main sends on. */
 const hearers = new Map<string, ((event: unknown, value: unknown) => void)[]>();
 let exposed: AtlasBridge | undefined;
 
-/** Main sends `value` on `channel`, as `webContents.send` does. */
 const mainSends = (channel: string, value: unknown) =>
   hearers.get(channel)?.forEach((hear) => hear({}, value));
 
@@ -79,7 +74,7 @@ it("the computer waking reaches the window as main hears it", async () => {
   expect(stop).toBeTypeOf("function");
 });
 
-it("main's second Escape inside a view reaches the window on views:out (S31)", async () => {
+it("main's second Escape inside a view reaches the window on views:out", async () => {
   const atlas = await bridge();
   let out = 0;
   const stop = atlas.views?.onOut(() => (out += 1));
@@ -90,7 +85,7 @@ it("main's second Escape inside a view reaches the window on views:out (S31)", a
   expect(stop).toBeTypeOf("function");
 });
 
-it("the window gives the menu its Go list on menu:set-go (S3)", async () => {
+it("the window gives the menu its Go list on menu:set-go", async () => {
   const atlas = await bridge();
   atlas.menu?.setGo([{ page: "sales", label: "Sales", key: "4" }]);
   expect(told.at(-1)).toEqual({

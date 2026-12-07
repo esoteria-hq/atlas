@@ -1,5 +1,4 @@
-// The page copy: what a page last showed, kept on this computer for the next window to open with,
-// for one sign-in and one shape of what it holds, a week at most, and forgotten at sign-out.
+// The page copy.
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DESKTOP_VERSION } from "../../src/shared/client-version";
@@ -9,10 +8,8 @@ import { memoryShelf } from "./memory-shelf";
 const ROLODEX = ["people", "pages", ""];
 const PEOPLE = { pages: [{ path: "people/priya-shah.md", name: "Priya Shah" }] };
 
-/** A window's reads, as MainWindow makes them. */
 const windowReads = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-/** The Rolodex read as its page makes it: kept. */
 const readRolodex = (queries: QueryClient, answer: unknown = PEOPLE) =>
   queries.fetchQuery({ queryKey: ROLODEX, queryFn: async () => answer, ...kept });
 
@@ -30,7 +27,6 @@ describe("the page copy", () => {
     const next = windowReads();
     await createPageCopy(next, shelf, "me").restore();
 
-    // Shown at once as the page opens, and read again behind it: the copy is never taken as fresh.
     const asked = vi.fn(async () => ({ pages: [] }));
     const page = new QueryObserver(next, { queryKey: ROLODEX, queryFn: asked, ...kept });
     expect(page.getCurrentResult().data).toEqual(PEOPLE);
@@ -204,8 +200,6 @@ describe("whose copy it is", () => {
   });
 
   it("belongs to the sign-in alone, never to the app's version or build", async () => {
-    // Live 2026-11-07 updating to 0.1.5 threw every page's copy away: every page drew grey lines
-    // again. Each read now carries its own shape (below), so an update keeps what it didn't reshape.
     const owner = await ownerOf({ serverUrl: "https://atlas.example", token: "secret-key" });
 
     expect(owner).toMatch(/^[0-9a-f]{64}$/);
@@ -229,8 +223,6 @@ describe("an app update", () => {
   };
 
   it("keeps every read whose shape it left as it was, and drops only those it changed", async () => {
-    // Every release so far changed the wire contract, so a copy owned by one digest of it was
-    // dropped whole by every update (ESO-484): each read is now kept or dropped by its own shape.
     const shelf = await copyWith({ "people/pages": "p1", routines: "r1" });
 
     const after = windowReads();

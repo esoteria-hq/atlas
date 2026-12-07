@@ -1,16 +1,7 @@
-"""Proves the Mac route end to end on a provisioned cloud computer, behind its real firewall.
-
-    /opt/cloud-computer/current/.venv/bin/python mac_route.py --key <the profile's key>
-
-An address-echo site listens on a public-looking address on loopback, and a stand-in Mac attaches
-at `/tunnel` with the key, as the engine's relay does for a real Mac, speaking the real frames
-(the service's own codec). The stand-in opens each site socket from a second public-looking
-address, so the page says which way it was reached: from its own address with routing off (the
-kernel answers a local address from itself), from the stand-in's while it is attached, and from
-its own again once the stand-in goes. A private address asked for through the stand-in is
-refused by it, as the Mac's traffic line refuses one, and Chrome's navigation fails without the
-private site being reached. Runs with the service's environment for `websockets` and the codec
+"""Proves the Mac route end to end on a provisioned cloud computer, behind its real firewall
 (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md).
+
+/opt/cloud-computer/current/.venv/bin/python mac_route.py --key <the profile's key>
 """
 
 import argparse
@@ -50,12 +41,9 @@ from run import ask, wait_for_service
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 
-# Public-looking (11.0.0.0/8 is globally routed), so the Cloud route's own check and the
-# firewall, which bars Chrome's user from private ranges only, both let the site through.
+# Public-looking: 11.0.0.0/8 is globally routed.
 SITE = "11.0.0.80"
 STAND_IN_MAC = "11.0.0.81"
-# A private site the stand-in Mac could reach (it runs as root, outside the firewall's limits)
-# but must refuse to.
 PRIVATE_SITE = "10.253.68.1"
 ASKER: dict[str, object] = {
     "session_id": "mac-route",
@@ -68,21 +56,14 @@ WEB_PORTS = frozenset({80, 443})
 @dataclass
 class _Carried:
     writer: asyncio.StreamWriter
-    # Bytes this end may still send before the cloud computer grants more.
     credit: int = INITIAL_CREDIT
     credited: asyncio.Event = field(default_factory=asyncio.Event)
-    # The cloud computer's bytes for the site, in order; None once it has closed its side.
     to_site: asyncio.Queue[bytes | None] = field(
         default_factory=lambda: asyncio.Queue[bytes | None]()
     )
 
 
 class StandInMac:
-    """A Mac carrying its cloud computer's browsing: it attaches at `/tunnel` and opens each
-    stream it is asked for as a real socket from `source`, honouring credit both ways, after
-    the Mac's rules: ports 80 and 443 only, and only to a host whose every address is public.
-    `refused` holds each host and port it refused for its address."""
-
     def __init__(self, key: str, source: str) -> None:
         self.refused: list[tuple[str, int]] = []
         self._key = key
@@ -98,7 +79,6 @@ class StandInMac:
         self._call(self._attach())
 
     def drop(self) -> None:
-        """The line goes, as when the Mac sleeps or Atlas quits: every socket it opened closes."""
         self._call(self._drop())
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._looping.join(10)
@@ -210,8 +190,6 @@ class StandInMac:
 
 
 class _AddressEcho(http.server.BaseHTTPRequestHandler):
-    """Says the address it was asked from, never cached; counts each request it answers."""
-
     answered = 0
 
     def do_GET(self) -> None:
@@ -230,7 +208,6 @@ class _AddressEcho(http.server.BaseHTTPRequestHandler):
 
 @contextmanager
 def loopback_address(address: str) -> Generator[None]:
-    """`address` on loopback, then gone."""
     subprocess.run(["ip", "address", "add", address + "/32", "dev", "lo"], check=True)
     try:
         yield
@@ -240,7 +217,6 @@ def loopback_address(address: str) -> Generator[None]:
 
 @contextmanager
 def site_on(address: str) -> Generator[type[_AddressEcho]]:
-    """An address-echo site on port 80 of `address`, a fresh address on loopback."""
     handler = type("Echo", (_AddressEcho,), {"answered": 0})
     with loopback_address(address):
         server = http.server.ThreadingHTTPServer((address, 80), handler)
@@ -253,7 +229,6 @@ def site_on(address: str) -> Generator[type[_AddressEcho]]:
 
 
 def seen_from(key: str) -> str:
-    """The address the echo site says the next page was asked from."""
     url = f"http://{SITE}/address?at={time.time_ns()}"
     page = ask("/browser/navigate", {"url": url, **ASKER}, key, expect=200)[1]
     found = re.search(r"Seen from (\S+)", str(page["snapshot"]))
@@ -269,7 +244,6 @@ def route_becomes(key: str, route: str) -> None:
 
 
 def verify(key: str) -> None:
-    # run.py's quiesce check spends this month's computer hours; this suite needs some back.
     Path("/data/task-leases/ceiling-month").unlink(missing_ok=True)
     with site_on(SITE), loopback_address(STAND_IN_MAC), site_on(PRIVATE_SITE) as private:
         route_becomes(key, "cloud")

@@ -1,5 +1,4 @@
-"""Owning routine execution progress; staged updates never claim completion before the task ends.
-A run also reads what its routine delivered over the past 7 days (`routine_deliveries`)."""
+"""Owning routine execution progress; staged updates never claim completion before the task ends."""
 
 import json
 from datetime import UTC, datetime
@@ -68,9 +67,6 @@ def progress(args: JsonObject, context: ToolContext) -> str:
     if quiet is not None:
         if not isinstance(quiet, bool):
             return tool_error("quiet must be a boolean.")
-        # A run that found nothing to report finishes quietly: it stays in What Atlas did, never
-        # a card saying there's nothing (live 2026-10-20 "Gmail inbox: no replies needed" was
-        # one). Whether a run has something to say is its own call, from its instruction.
         if (
             quiet
             and context.database.execute(
@@ -89,7 +85,6 @@ def progress(args: JsonObject, context: ToolContext) -> str:
     )
 
 
-# How far back a run reads what its routine delivered, and how many deliveries a page holds.
 DELIVERED_DAYS = 7
 _DELIVERED_PAGE = 20
 

@@ -1,7 +1,4 @@
-// The capsule window (main/capsule.ts) over a fake Electron: one width, as tall as its renderer
-// says, its foot on the work area's edge, never past the top; parked transparent and click-through,
-// never hidden on a Mac or Windows and off the screen on Linux; out of screenshots; a notice up long
-// enough to read.
+// The capsule window (main/capsule.ts) over a fake Electron.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +12,6 @@ async function openWindow() {
   const capsule = new CapsuleWindow();
   capsule.open();
   capsule.rendererReady();
-  // Every view here is a press's (P13): the press the user started owns the capsule.
   capsule.pressOpen();
   const window = made.at(-1);
   if (!window) throw new Error("no window");
@@ -156,8 +152,6 @@ describe("the capsule window", () => {
     const act = { label: "Open Settings", does: "mic-settings" } as const;
     capsule.show({ kind: "notice", text: "Atlas needs the microphone.", act });
     capsule.fitHeight(114);
-    // Clicks pass through its empty glass; the page hears the pointer and says when it is on the
-    // bar (P-R206).
     const clickable = window.forwards;
     vi.advanceTimersByTime(5_999);
     const stillUp = window.sent.at(-1)?.kind;
@@ -244,9 +238,7 @@ describe("the capsule window", () => {
     },
   );
 
-  // A Linux desktop with no compositor draws a transparent window black: parked there, the capsule
-  // stood mid-screen as a 600x114 black box from launch, and at the screen's foot after each press
-  // (live 2026-12-03).
+  // A Linux desktop with no compositor draws a transparent window black.
   it("on Linux is on the screen only while a view shows: never parked, never before it is drawn", async () => {
     const { CapsuleWindow } = await import("../../src/main/capsule");
     const capsule = new CapsuleWindow({ platform: "linux" });
@@ -319,8 +311,6 @@ describe("the capsule window", () => {
     expect(heldFor(null)).toBe(400);
   });
 
-  // Live 2026-10-22 a blur showed for a moment before the meeting offer: the window showed before
-  // its renderer had drawn the offer, then grew to its sheet.
   it("a view out of nothing shows only once its renderer has drawn it at its size", async () => {
     const { capsule, window } = await openWindow();
     capsule.show({
@@ -385,7 +375,6 @@ describe("the capsule window", () => {
     const read = window.opacity;
     vi.advanceTimersByTime(100);
     const closing = window.sent.at(-1);
-    // Then the capsule's exit, before it is parked.
     vi.advanceTimersByTime(490);
 
     expect(read).toBe(1);
@@ -441,7 +430,7 @@ describe("the capsule window", () => {
   });
 });
 
-describe("the capsule window on two displays (V15)", () => {
+describe("the capsule window on two displays", () => {
   const OVER_THE_EXTERNAL = { x: 1600, y: 120, width: 900, height: 700 };
   const externalFoot = EXTERNAL.y + EXTERNAL.height;
   beforeEach(() => {
@@ -595,7 +584,7 @@ describe("the capsule window when its renderer dies", () => {
   });
 });
 
-describe("only a press opens the capsule (P13, D1)", () => {
+describe("only a press opens the capsule", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -665,7 +654,6 @@ describe("only a press opens the capsule (P13, D1)", () => {
     capsule.show({ kind: "notice", text: "Recording stopped." }, "meeting");
     capsule.show({ kind: "hidden" });
     vi.advanceTimersByTime(1_000);
-    // A meeting can't open anything else, and nothing else can open a meeting's view.
     capsule.show({ kind: "answer", text: "Hi", insertable: false, line: null }, "meeting");
     capsule.show({
       kind: "meeting-check-in",
@@ -690,7 +678,7 @@ describe("only a press opens the capsule (P13, D1)", () => {
   });
 });
 
-describe("the capsule's empty glass is not there (P-R206)", () => {
+describe("the capsule's empty glass is not there", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -737,7 +725,6 @@ describe("the capsule's empty glass is not there (P-R206)", () => {
   it("measures a click outside against the sheet's and the bar's boxes, not the window", async () => {
     const { capsule, window } = await openWindow();
     capsule.show(answer);
-    // The page's solid boxes, in the window's own pixels: a 400-wide sheet over a 48-wide bar.
     capsule.fitHeight(300, [
       { x: 100, y: 40, width: 400, height: 200 },
       { x: 276, y: 250, width: 48, height: 36 },
@@ -751,7 +738,7 @@ describe("the capsule's empty glass is not there (P-R206)", () => {
   });
 });
 
-describe("the answer's paint timing, verify runs only (P25)", () => {
+describe("the answer's paint timing, verify runs only", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

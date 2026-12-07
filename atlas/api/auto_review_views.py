@@ -1,12 +1,10 @@
-"""An Auto Review card (`auto_review.action`) as the user sees it: a title naming the app and what
-the action does there ("Allow Atlas to make changes in HubSpot?"), the reviewer's
-reason, the sentence Always allow would save, and the blocked action exactly as Allow once
-carries it out, each argument of the call on its own line."""
+"""An Auto Review card (`auto_review.action`) as the user sees it."""
 
 import json
 from typing import Any, cast
 
-from atlas.api.contracts.approvals import ActionLine, AutoReviewBlock
+from atlas.api.contracts.approval_actions import ActionLine
+from atlas.api.contracts.approvals import AutoReviewBlock
 from atlas.store import card_headings
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES
@@ -16,7 +14,6 @@ from atlas.tools import action_cards, registry
 from atlas.tools.auto_review_calls import site_of, works_the_computer
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
-# Where a checked tool acts, as the card's kind line names it, for a tool whose card doesn't.
 _APPS = {
     "EditCrmRecord": "CRM",
     "EditCalendarEvent": "Calendar",
@@ -35,8 +32,6 @@ _APPS = {
     **{name: "Your computer" for name in DRIVES_THE_USERS_COMPUTER},
 }
 
-# What the action does, after "Allow Atlas to", for a tool that doesn't just change things in its
-# app; `{app}` is where it acts.
 _DOES = {
     "EditCalendarEvent": "change your calendar",
     "UploadFile": "save a file in your files",
@@ -57,8 +52,6 @@ _DOES = {
     "SendSlackMessage": "send from Slack",
     "SendIMessage": "send a text",
 }
-# Work on a computer whose own card already says what it does there ("Run a command on your PC",
-# "Start a coding job on your Mac"), which the title says in the same words.
 _AS_ITS_CARD_SAYS = frozenset({"RunComputerCommand", "CodingAgent"})
 
 
@@ -77,9 +70,6 @@ def auto_review_block(card: Card) -> AutoReviewBlock | None:
 
 
 def _lines(card: Card) -> list[ActionLine]:
-    """The blocked call's lines: as its tool's own card shows them for work on the user's
-    computer (`_AS_ITS_CARD_SAYS`), which leaves out how the call is made (the device's id), else
-    each argument by its name."""
     tool = current_name(str(card.payload["tool"]))
     if tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
         return [ActionLine(label=label, value=value) for label, value, _was in drawn.lines]
@@ -92,7 +82,6 @@ def _lines(card: Card) -> list[ActionLine]:
     ]
 
 
-# What setting a saved routine going again does, including stored cards with the older action name.
 _ROUTINE_STARTS = {
     "resume": "resume the routine {name}",
     "run": "run the routine {name} now",
@@ -126,8 +115,6 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
 
 
 def _app(card: Card) -> str:
-    """Where the blocked action acts: the app its tool's own card names (an RunAppAction's
-    HubSpot or Copper, a custom MCP server's account), else the tool's place."""
     tool = current_name(str(card.payload["tool"]))
     if works_the_computer(tool) or tool in COMMAND_TOOLS:
         return "Cloud computer"
@@ -140,8 +127,6 @@ def _app(card: Card) -> str:
 
 
 def _drawn(card: Card, tool: str) -> action_cards.Drawn | None:
-    """The blocked call as its tool's own card draws it (`action_cards`); None for a tool that
-    declares no card."""
     declared = registry.action_card(tool)
     if declared is None:
         return None

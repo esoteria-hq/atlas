@@ -1,6 +1,4 @@
-// The "Add rule?" card in the chat (ProposeRuleChange): the exact sentence the user said and
-// the list it goes in, saved only by the user's press, which then says where it now is; an update
-// shows the rule as it stands, and Settings → Auto-review reads the rules again once it went.
+// The "Add rule?" card in the chat (ProposeRuleChange).
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -40,6 +38,8 @@ const ADD_RULE: ApprovalCard = {
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Add rule",
+  place: "approvals",
+  category: "answer",
 };
 
 const card = () => screen.getByRole("region", { name: cardOf(ADD_RULE.summary) });
@@ -55,7 +55,6 @@ async function proposed(engine: FakeEngine, shown: ApprovalCard = ADD_RULE) {
     run.toolStart("call-1", "rule_propose", {});
     run.toolComplete("call-1", "rule_propose", true, "Proposed: the card is the whole ask.");
     run.proposeCard("call-1", { ...shown, session_id: run.sessionId });
-    // The card is the whole ask: the turn ends on it with no words of its own.
     run.complete("");
   });
   return { ...opened, run };
@@ -87,7 +86,6 @@ describe("the Add rule? card", () => {
 
   it("Not now, the engine's no word, dismisses it; no second Not now sets it aside", async () => {
     const engine = new FakeEngine();
-    // Raised from Compose, it sits on Approvals, where other cards also offer Not now.
     const { user } = await proposed(engine, {
       ...ADD_RULE,
       no_word: "Not now",

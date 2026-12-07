@@ -1,6 +1,5 @@
 """A card's summary (its name on the card, in approval.list and on the chat's card) follows the
-draft: a change in words, Undo, or an edit approved with the card says the new subject, title,
-recipients or time in place of the old, in the words the summary was written in."""
+draft."""
 
 from contextlib import closing
 from typing import Any
@@ -135,12 +134,10 @@ def test_an_email_approved_with_new_recipients_and_subject_is_named_by_them(
 @pytest.mark.parametrize(
     "summary,renamed",
     [
-        # As EditCalendarEvent names a new event.
         (
             "Invite priya@acme.com: Acme contract review, Thu Oct 15, 2:00 PM PDT",
             "Invite priya@acme.com: Acme redlines, Fri Oct 16, 9:30 AM PDT",
         ),
-        # As Find a time's spoken invite names it.
         (
             "Invite priya@acme.com: Acme contract review, Thu, Oct 15, 2:00 pm to 2:30 pm PDT",
             "Invite priya@acme.com: Acme redlines, Fri, Oct 16, 9:30 am to 10:00 am PDT",

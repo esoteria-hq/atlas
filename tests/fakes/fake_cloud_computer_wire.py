@@ -24,7 +24,6 @@ def _validator(refs: tuple[str, ...]) -> Any:
 
 
 def _broken(refs: tuple[str, ...], value: object) -> str | None:
-    """Why `value` fits none of `refs`, at the closest of them; None when it fits one."""
     errors: list[Any] = list(_validator(refs).iter_errors(value))
     if not errors:
         return None

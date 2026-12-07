@@ -26,7 +26,7 @@ gets a 400, since those would act on Atlas's key. The call goes where a run's ca
 the default model as the engine started with it on the key file's key; on the user's Claude or
 ChatGPT subscription with no key it gets a 503 saying a coding job still needs an AI key
 (`subscription_choice.CODING_NEEDS_A_KEY`); a launch or follow-up of Atlas's coding agent asks
-the same first (`ToolContext.relay_refusal`, `coding_job_asks.without_a_model`), so there nothing
+the same first (`ToolContext.coding_wire`, `coding_job_asks.without_a_model`), so there nothing
 starts: no relay token, no ask to the Mac or the cloud computer. A job on the user's own
 Anthropic or OpenRouter key calls the relay's Messages door instead (`/v1/messages`, a Mac job
 only: the cloud computer's coding agent speaks the Responses API, and goes on the key file's key
@@ -393,7 +393,7 @@ a new project a private Repository on the user's account and pushes the job's wo
 (`made`, `published_as_new`). The code asks for `repo_name`, `visibility: private` and
 `confirm: true`; that the user named the Repository first is the model's instruction
 (`tools/coding_agent.py`), not a check. The token never leaves the server. On the Mac the app
-clones a picked Repository (`tools/coding_on_the_mac.py`, `_picked_repository`) and pushes with
+clones a picked Repository (`tools/coding_on_the_mac.py`, `_where_it_works`) and pushes with
 the user's own git and `gh` sign-in, outside the job's box, to that Repository or a Project
 folder's origin, and publishes no new project. It pushes the branch the job ended on (its Work
 branch unless the job made or renamed another), and none of the server's rules hold there: the

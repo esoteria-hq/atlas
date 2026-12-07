@@ -1,14 +1,4 @@
-"""A waiting card changed in the user's words over /ws (ws.HANDLERS takes it from REVISE_ANSWERS):
-`approval.revise` has the model rewrite the card's editable fields (`Agent.revise_draft`), refuses
-with the model's question or reason when it couldn't tell which change was meant or couldn't make
-it, checks a rewrite as the edit model `approval.decide` takes for that kind and then as an edit
-(`approvals.revising`), and keeps it on the card, still waiting (a Sales quote's plan priced
-afresh, its Atlas mailboxes checked again by `mailbox_quotes.for_revision` when their number
-changed); `approval.revise_undo` puts back the version before. A change made while the user has
-unsent edits on the card carries them (`edits`): it is made over them and the new version keeps
-them, Undo going back to them. Each change reaches every client as approval.update after the
-answer, and so does the card as it stands when a change was asked of a version the window no
-longer showed."""
+"""A waiting card changed in the user's words over /ws: `approval.revise` and its undo."""
 
 from __future__ import annotations
 
@@ -59,8 +49,6 @@ if TYPE_CHECKING:
 
 
 def _edit_model(kind: CardKind) -> type[BaseModel] | None:
-    """The edit model approval.decide takes for a kind words can change; None for one they
-    change nothing on, and for a Sales quote, whose plan `_checked` takes as Atlas prices it."""
     match kind:
         case "email.send":
             return EmailEdits
@@ -105,7 +93,6 @@ async def revise(connection: RpcConnection, params: ApprovalReviseParams) -> App
         check_revision(card, params.expected_revision)
         revising.revisable(card)
         users = _users(card, params)
-        # The change is made over what the user sees: their unsent edits, when they have some.
         started = replace(card, payload=edited(card, users)) if users else card
         before = revising.revisable(started)
         revision = await connection.agent.revise_draft(
@@ -113,7 +100,6 @@ async def revise(connection: RpcConnection, params: ApprovalReviseParams) -> App
         )
         if revision is None:
             raise CardRefused(revising.UNUSABLE)
-        # Atlas couldn't tell which change was meant, or couldn't make it: the rep reads why.
         if revision.outcome != "revised" or revision.fields is None:
             raise CardRefused(revision.reason or revising.UNUSABLE)
         after = revision.fields
@@ -139,8 +125,6 @@ async def revise(connection: RpcConnection, params: ApprovalReviseParams) -> App
 
 
 def _users(card: Card, params: ApprovalReviseParams) -> dict[str, Any]:
-    """The user's unsent edits the change starts from, checked as approval.decide takes them;
-    none on a card no editor changes (a Sales quote's plan is priced, never edited)."""
     if params.edits is None or _edit_model(card.kind) is None:
         return {}
     return _checked(card.kind, params.edits.model_dump(exclude_none=True))
@@ -149,8 +133,6 @@ def _users(card: Card, params: ApprovalReviseParams) -> dict[str, Any]:
 async def _mailboxes(
     connection: RpcConnection, card: Card, plan: dict[str, Any], now: float
 ) -> JsonObject | None:
-    """A Sales quote's Atlas mailboxes for its revised `plan`; None for any other card, and for
-    a renewal quote, which prices its own."""
     if card.kind != "sales.quote" or card.payload.get("renewing"):
         return None
     using = connection.accounts.desk.using
@@ -173,8 +155,6 @@ async def undo(
 
 
 def _checked(kind: CardKind, edits: dict[str, Any]) -> dict[str, Any]:
-    """The edits as approval.decide would take them from the app, or CardRefused. A Sales
-    quote's plan is checked as Atlas prices it afresh (`sales_quotes.requoted`)."""
     if kind == "sales.quote":
         return edits
     model = _edit_model(kind)

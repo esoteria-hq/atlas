@@ -1,4 +1,4 @@
-"""Files shared in a Slack message as the rep, in Slack's three steps: `files.getUploadURLExternal`
+"""Files shared in a Slack message as the user, in Slack's three steps: `files.getUploadURLExternal`
 for each file (its id and an address to post its bytes to), the bytes posted to that address, only
 when it is https on Slack's files host (`files.slack.com`), and one `files.completeUploadExternal`
 sharing them all in the conversation with the words as the message (in a thread with `thread_ts`),
@@ -30,7 +30,7 @@ class Upload:
 @dataclass(frozen=True)
 class SharedFile:
     file_id: str
-    # Where the rep opens the file in Slack.
+    # Where the user opens the file in Slack.
     permalink: str
     # The message it was shared in, in the conversation asked for; None when Slack's answer
     # doesn't say (it shares a moment later).
@@ -47,7 +47,7 @@ async def upload_address(http: httpx.AsyncClient, token: str, filename: str, len
 
 async def upload(http: httpx.AsyncClient, upload: Upload, content: bytes) -> None:
     """Post the file's bytes to the address Slack gave, which carries its own authority, so the
-    rep's token never goes with them. Raises ProviderError when the address isn't https on
+    user's token never goes with them. Raises ProviderError when the address isn't https on
     Slack's files host (nothing is sent) or Slack doesn't take the bytes; httpx errors when it
     doesn't answer."""
     address = urlsplit(upload.address)
@@ -100,7 +100,6 @@ async def shared_ts(
 
 
 def _shared(file: dict[str, Any], channel_id: str) -> SharedFile:
-    """The file, and the first message in `channel_id` its `shares` name (public or private)."""
     shares = json_object(file.get("shares"))
     found = [
         json_object(share)

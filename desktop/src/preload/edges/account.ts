@@ -1,5 +1,5 @@
-// window.atlas.account: the user's Account and Plan as the gateway answers them, with this
-// computer's key. Main answers in main/account.ts (`answerAccount`); the website, web/bridge.ts.
+// window.atlas.account: the user's Account and Plan as the gateway answers them. Main answers in
+// main/account.ts; the website, web/bridge.ts.
 import type {
   AccountView,
   BillingCancelReason,
@@ -59,7 +59,6 @@ export const accountEdge = edge("account", {
   signOut: invoke("atlas:account-sign-out", 1),
   plan: invoke("atlas:account-plan"),
   openPlan: invoke("atlas:account-open-plan", 1),
-  // From the app, paying starts on the Plan's page in the user's browser, where they're signed in.
   startPlan: invoke("atlas:account-start-plan"),
   billing: invoke("atlas:account-billing"),
   openBilling: invoke("atlas:account-open-billing", 1),

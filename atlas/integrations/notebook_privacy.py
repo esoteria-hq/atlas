@@ -13,7 +13,7 @@ def reading_copy(content: bytes) -> bytes:
         masked = _masked(original)
         return content if masked == original else json.dumps(masked, ensure_ascii=False).encode()
     except (ValueError, RecursionError):
-        return content  # The normal parser returns the malformed-file failure.
+        return content
 
 
 def _masked(value: object) -> object:

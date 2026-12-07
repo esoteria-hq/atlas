@@ -24,17 +24,13 @@ def test_a_hand_edited_store_past_its_budget_is_shown_in_part_and_says_so(
 
 def test_chat_initiative_finishes_the_request_and_allows_useful_updates() -> None:
     chat = prompt()
-    # Atlas's own run on the main instructions, as first discovery reads them.
     background = prompt("first_discovery")
     assert "gather every touchpoint" not in chat
     assert "private work costs the user nothing" not in chat
     assert "gather every touchpoint" in background
     assert "private work costs the user nothing" in background
-    # Both say who Atlas is in the chat's words; a chat's has no one-line next-step offer.
     assert chat.startswith("## Who you are\n") and background.startswith("## Who you are\n")
     assert "keep anything the user has going on" not in chat
-    # A chat without SendToUser has no widget; the user's chat asks with one
-    # (tests/harness/test_chat_v2_prompt.py).
     assert "blocking=false" not in chat
     assert "say it in a line" not in chat
     assert "Hand back the finished thing" in chat
@@ -78,7 +74,6 @@ def test_chat_uses_one_work_direction_without_background_tracking_mandates() -> 
     assert "Before finishing, check that every requested deliverable is complete." not in chat
     assert "Work toward the practical outcome behind the request" in chat
     assert "Will it be over one day? Then it's an Open item" in background
-    # Atlas's own later checks, which an Open item's check arranges (`prompt._bigger_jobs`).
     assert "Arrange useful continuation for what still has to happen" in prompt("open_item_check")
     assert "Before finishing, check that every requested deliverable is complete." in background
     assert "confirm it took effect" in chat
@@ -123,7 +118,6 @@ def test_a_chat_keeps_what_the_user_dismissed_or_paused_as_they_left_it() -> Non
 
 
 def test_what_atlas_finds_at_the_users_ask_is_written_as_atlass_not_their_word() -> None:
-    # Research marked as the user's word would read "You" in History and outrank every source.
     people = section(prompt("chat"), "## People and companies")
 
     assert "What you find yourself at their ask" in people

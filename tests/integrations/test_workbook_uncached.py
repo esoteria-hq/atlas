@@ -18,8 +18,6 @@ def workbook(value: str | int) -> bytes:
 
 
 def test_formulas_saved_without_values_are_not_calculated_rather_than_wrong() -> None:
-    # Review of PR 109: a workbook Atlas wrote with openpyxl and published was reported as
-    # "Saved formula values differ from independent recalculation".
     verification = Verification(calculation="passed")
     check_saved(workbook("=1+1"), workbook(2), verification)
     assert verification.calculation == "unavailable"

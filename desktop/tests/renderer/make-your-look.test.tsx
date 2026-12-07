@@ -1,6 +1,4 @@
-// Your look on Make (FIX-SPEC-R6 S15): with no brand read the row claims nothing and Teach puts the
-// ask's start in the box, sending nothing; with a kit (V35, from a typed fixture) the
-// row shows its palette as squares, never circles, and no book's colour, and opens in place.
+// Your look on Make.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";

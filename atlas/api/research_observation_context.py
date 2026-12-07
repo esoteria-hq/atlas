@@ -1,14 +1,12 @@
 """What a watching routine's run reads when the public page, feed or Hacker News search it watches
 changed: what changed between the last check and this one, with both times, the texts before and
-now, and whether they were cut for length. The rules for judging it are the routine block's and
-the main instructions', never inside the page's own words."""
+now, and whether they were cut for length."""
 
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from atlas.harness.rep_time import on_rep_clock
 
-# The most of each text the message carries.
 _TEXT_CHARS = 12000
 
 

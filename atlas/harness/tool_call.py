@@ -49,7 +49,6 @@ class _Waits:
         self._call_id = call_id
         self._going: list[ProviderWait] = []
         self._shown: ProviderWait | None = None
-        # Changes not yet reported, oldest first.
         self.told: deque[ToolWaiting] = deque()
         self._changed = asyncio.Event()
 

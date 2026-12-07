@@ -1,8 +1,4 @@
-// A meeting's guests past a few (issue 54, the design the developer approved): one line of up to
-// five faces, the names Atlas knows, "and N others", the count, who organizes it and See all, which
-// opens everyone in a drawer: the people Atlas knows first, then the rest, with a search. Someone
-// with a Rolodex page opens it, as their face on a small meeting does. The meeting's page, the
-// Calendar's open meeting and an invite's card show it.
+// A meeting's guests past a few: one line of faces and names, with See all opening everyone.
 import { Fragment, type ReactNode, useId, useState } from "react";
 import { type Person, usePeople } from "../../api/people";
 import { useRep } from "../../api/rep";
@@ -26,8 +22,7 @@ import { initials } from "../rolodex";
 const FACE =
   "grid flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] text-ink-2";
 
-/** The user as a guest list knows them: their name and addresses, and `also` (the account a card
- * acts for) when given. */
+/** The user as a guest list knows them, with `also` (the account a card acts for) as theirs. */
 export function useMe(also?: string | null): Me {
   const rep = useRep().data;
   return {
@@ -36,8 +31,6 @@ export function useMe(also?: string | null): Me {
   };
 }
 
-/** A meeting's guests past `ONE_BY_ONE` as one line; `few` (else nothing) for a meeting with
- * fewer, which shows them its own way. */
 export function ManyGuests({
   attendees,
   organizer,
@@ -46,12 +39,9 @@ export function ManyGuests({
   people: given,
 }: {
   attendees: readonly string[];
-  /** The calendar's address for who organizes it. */
   organizer?: string | null;
-  /** Another address that is the user's (the account a card acts for). */
   also?: string | null;
   few?: ReactNode;
-  /** The people they are, when the page has read them; else read here. */
   people?: readonly Person[];
 }) {
   const read = usePeople(given ? [] : organizer ? [...attendees, organizer] : attendees);
@@ -62,7 +52,6 @@ export function ManyGuests({
   return <GuestLine guests={guests} organizer={organizerOf(organizer, people, me)} />;
 }
 
-/** The guests as one line, with See all; `organizer` is who organizes it ("you" or a name). */
 export function GuestLine({ guests, organizer }: { guests: Guests; organizer: string | null }) {
   const [open, setOpen] = useState(false);
   const { named, others, count } = lineOf(guests);
@@ -100,7 +89,6 @@ export function GuestLine({ guests, organizer }: { guests: Guests; organizer: st
   );
 }
 
-/** Whether a guest answers to what the user typed: their name, what they are, or their address. */
 function answersTo(w: Who, words: string): boolean {
   const shown = shownAs(w);
   return [shown.name, shown.about, w.name, w.address ?? ""].some((text) =>
@@ -108,7 +96,6 @@ function answersTo(w: Who, words: string): boolean {
   );
 }
 
-/** Everyone invited, in a drawer: the people Atlas knows, then the others, and Find someone. */
 export function EveryoneInvited({ guests, onClose }: { guests: Guests; onClose: () => void }) {
   const [typed, setTyped] = useState("");
   const words = typed.trim().toLowerCase();
@@ -120,7 +107,6 @@ export function EveryoneInvited({ guests, onClose }: { guests: Guests; onClose: 
         type="search"
         aria-label="Find someone"
         placeholder="Find someone"
-        // The drawer is opened to look someone up.
         autoFocus
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
@@ -159,7 +145,6 @@ function GuestGroup({
       </h3>
       <ul aria-labelledby={id} className="m-0 flex list-none flex-col p-0">
         {who.map((w, i) => {
-          // Their Rolodex page is the one holding their address (rolodex.page by handle).
           const address = w.person?.email;
           const link = address ? { to: "person" as const, id: address } : null;
           const row = <GuestRow w={w} />;
@@ -190,7 +175,6 @@ function GuestGroup({
 
 const ROW = "flex items-center gap-2.5 rounded-[6px] px-1.5 py-[7px]";
 
-/** A face, their name, and under it what they are, or the domain of their address. */
 function GuestRow({ w }: { w: Who }) {
   const shown = shownAs(w);
   return (
