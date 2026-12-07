@@ -350,7 +350,8 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       writeFileSync(usersOwn, "");
       await runner.handlers["coding.start"](IN_PROJECT);
       await until(() => existsSync(join(scratch, "child.pid")));
-      // What's on disk the moment Atlas quits: this runner, unlike a quit app, goes on to end the turn.
+      // What's on disk the moment Atlas quits: this runner, unlike a quit app, goes on to end the
+      // turn.
       const record = join(home, "Atlas", "coding-jobs", JOB, "job.json");
       const asAtlasQuit = readFileSync(record, "utf8");
       runner.stopAll();
