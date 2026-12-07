@@ -65,7 +65,7 @@ class PageFrame:
 class Status:
     """`live`: a Chrome runs for the task and its page streams. `closed`: none runs now; the
     socket stays, and frames start again when one does. `window`: the task's Chrome is open in a
-    window of its own too (Show Atlas's browser)."""
+    window of its own too (Open in a window)."""
 
     chrome: Chrome
     window: bool
