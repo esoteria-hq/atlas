@@ -1,7 +1,12 @@
 // Files on a card's question from Atlas's own work: sent with the answer, kept over a reload, taken
 // back.
-import { screen, within, waitFor } from "@testing-library/react";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { act, renderHook, screen, within, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
+import type { MessageFileView, TaskQuestionsResult, TaskView } from "../../src/contract/generated";
+import { EngineContext } from "../../src/renderer/api/engine-context";
+import { useQuestionFiles } from "../../src/renderer/app/cards/QuestionFiles";
+import { messageFile } from "../../src/renderer/store/chat-files";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
 import { atlasWork } from "./fake-atlas-work";
@@ -139,6 +144,28 @@ it("takes a file back from a card question before the answer goes", async () => 
   await user.click(card.getByRole("button", { name: "Answer" }));
   await waitFor(() => expect(answers).toHaveLength(1));
   expect(answers[0]).toMatchObject({ file_ids: ["mf-kept"] });
+});
+
+it("a file taken back stays gone when a read from before the Remove answers after it", async () => {
+  const kept = { id: "mf-kept", name: "pricing.txt", size: 8, media_type: "text/plain" };
+  const wrong = { id: "mf-wrong", name: "old-pricing.txt", size: 8, media_type: "text/plain" };
+  const read = (files: MessageFileView[]) =>
+    ({
+      data: { question_id: "pricing-question", accepts_files: true, files, questions: [] },
+      refetch: async () => undefined,
+    }) as unknown as UseQueryResult<TaskQuestionsResult>;
+  const engine = { once: async () => ({ removed: true }) };
+  const task = { id: "pilot-file", session_id: "job-pilot-file" } as TaskView;
+  const { result, rerender } = renderHook(({ asked }) => useQuestionFiles(task, asked), {
+    initialProps: { asked: read([kept, wrong]) },
+    wrapper: ({ children }) => <EngineContext value={engine as never}>{children}</EngineContext>,
+  });
+
+  await act(() => result.current.remove(messageFile(wrong)));
+  rerender({ asked: read([kept, wrong]) });
+
+  expect(result.current.files.map((file) => file.name)).toEqual(["pricing.txt"]);
+  expect(result.current.ids).toEqual(["mf-kept"]);
 });
 
 it("a card question Atlas asks as a choice offers no files: only one asked for a file does", async () => {
