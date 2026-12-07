@@ -1,5 +1,4 @@
 // The browser bar over Atlas's browser's page in the pane: back, forward, reload and the address.
-// They move the page only while the user holds it; while Atlas does, they show where it is.
 import { type FormEvent, useState } from "react";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -116,7 +115,6 @@ function addressParts(url: string): { host: string; path: string; secure: boolea
   };
 }
 
-/** The web address the user typed, given https:// when they left it out; null for anything else. */
 function addressOf(typed: string): string | null {
   const text = typed.trim();
   if (/^https?:\/\/\S+$/i.test(text)) return text;

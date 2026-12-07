@@ -130,7 +130,6 @@ function OpeningCover({ opening }: { opening: string | null }) {
   ) : null;
 }
 
-/** Atlas's browser's page as a plain browser: its bar, the page filling the pane, and a foot. */
 function PageBody({
   engine,
   screen,

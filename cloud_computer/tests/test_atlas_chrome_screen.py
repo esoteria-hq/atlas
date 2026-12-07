@@ -146,24 +146,21 @@ def press_on(viewer: Watching, data_dir: Path, task_id: str, element: str) -> No
         " innerWidth / innerHeight]) })()",
         visible=True,
     )
-    x, y, shape = cast(list[float], json.loads(str(where)))
-    frame = pictured_at(viewer, shape)
+    x, y, width_over_height = cast(list[float], json.loads(str(where)))
+    frame = pictured_at(viewer, width_over_height)
     for action in ("down", "up"):
         viewer.send(Pointer(frame.seq, x, y, action, "left", 1, 0, 0, 0))
 
 
-def pictured_at(viewer: Watching, shape: float) -> PageFrame:
-    """The picture the viewer sees once it shows the page at `shape`, its width over its
-    height."""
+def pictured_at(viewer: Watching, width_over_height: float) -> PageFrame:
     deadline = time.monotonic() + 10
-    while (frame := viewer.latest) is None or abs(_shape_of(frame) - shape) > 0.02:
+    while (frame := viewer.latest) is None or abs(_shape_of(frame) - width_over_height) > 0.02:
         assert time.monotonic() < deadline, "No picture showed the page as it is laid out."
         time.sleep(0.05)
     return frame
 
 
 def pictured_again(viewer: Watching, after: PageFrame) -> PageFrame:
-    """A picture sent after `after`: an unchanging page sends one only once its layout changes."""
     deadline = time.monotonic() + 10
     while (frame := viewer.latest) is None or frame.seq <= after.seq:
         assert time.monotonic() < deadline, "No picture came for the page's new layout."
@@ -496,7 +493,6 @@ def test_every_take_over_and_hand_back_pictures_the_unchanging_page_at_its_new_l
         assert navigate(service, f"{pages}/painted.html").status_code == 200
         with watching(service) as viewer:
             viewer.painted("red")
-            # Chrome missed a new layout's picture about once in 400 layouts.
             layout_becomes(data_dir, "here", "900x600@1")
             frame = pictured_at(viewer, PANE.width / PANE.height)
             for _ in range(40):

@@ -154,7 +154,6 @@ export interface PlaceWords {
   showWindow: { why: string; key: string } | null;
   /** The pane's foot while the user watches the page and no window is open. */
   footWatching: string | null;
-  /** The hidden pane's key that shows it again. */
   showPane: string;
   open: string;
   closed: string | null;

@@ -7,10 +7,6 @@ Per task with at least one viewer, one follower looks every TICK at what the vie
 beside browser-use's, so pictures never queue in front of Atlas's own calls). So the picture
 follows Chrome starting again and Atlas's tabs without the viewer's socket closing for it.
 
-The page is laid out at the pane's size while anyone watches: at the pane's pixel ratio while
-the user holds it, at Atlas's own while Atlas may browse, and changed then only between Atlas's
-browser requests. Atlas's own layout comes back, between requests too, once the last viewer leaves.
-
 A viewer never selects the task's browser, so it never keeps one from freezing or blocks a dead
 one's restart. Arriving while the task's Chrome is closed, it starts it on its last page with
 nothing holding it. While one watches, the task's Chrome closes after the ordinary idle time
@@ -282,8 +278,6 @@ class _PageScreen:
                 self._lens = None
 
     async def _between_steps(self, then: Callable[[], Awaitable[None]]) -> None:
-        """`then`, once no browser request of the task's is under way, holding off the next
-        until it has run; at once after _RESTORE_WAITS_AT_MOST."""
         loop = asyncio.get_running_loop()
         until = loop.time() + _RESTORE_WAITS_AT_MOST
         while loop.time() < until:
@@ -326,12 +320,12 @@ class _PageScreen:
                     await self._nudged.wait()
 
     def _fit(self, *, held: bool, layout: tuple[int, int, float] | None = None) -> Fit | None:
-        # Atlas's own pixel ratio while it may browse: a pixel observation refuses any other.
         if self._view is None or self._browsers.shown(self._task_id):
             return None
         if held:
             return pane_fit(self._view, min(self._view.scale, SHARPEST))
-        return pane_fit(self._view, layout[2] if layout else 1.0)
+        atlas_pixel_ratio = layout[2] if layout else 1.0
+        return pane_fit(self._view, atlas_pixel_ratio)
 
     async def _look(self) -> None:
         if self._opens_chrome:
@@ -370,7 +364,7 @@ class _PageScreen:
                 )
                 await lens.aim(kept, layout=layout)
         if (shown := lens.shown()) is not None:
-            self._tell_page(PageShown(*shown))
+            self._tell_page(shown)
 
     def _tell_page(self, page: PageShown) -> None:
         if page != self._page:
@@ -477,7 +471,7 @@ class _Lens:
     ) -> None:
         self.chrome = chrome
         self.pages: dict[str, str | None] = {}
-        self.addresses: dict[str, tuple[str, str]] = {}
+        self.addresses: dict[str, PageShown] = {}
         self.tab: str | None = None
         self._client = client
         self._on_frame, self._on_opened, self._on_closed = on_frame, on_opened, on_closed
@@ -506,7 +500,7 @@ class _Lens:
             for info in (await client.send.Target.getTargets())["targetInfos"]:
                 if info["type"] == "page":
                     lens.pages[info["targetId"]] = info.get("openerId")
-                    lens.addresses[info["targetId"]] = (info["url"], info["title"])
+                    lens.addresses[info["targetId"]] = PageShown(info["url"], info["title"])
             await client.send.Target.setDiscoverTargets(params={"discover": True})
         except BaseException:
             await finish_cleanup(client.stop())
@@ -522,8 +516,7 @@ class _Lens:
     def fit(self) -> Fit | None:
         return self._sight.fit if self._sight else None
 
-    def shown(self) -> tuple[str, str] | None:
-        """The address and title of the tab followed."""
+    def shown(self) -> PageShown | None:
         return self.addresses.get(self.tab) if self.tab else None
 
     async def aim(self, sight: Sight, *, layout: tuple[int, int, float] | None = None) -> None:
@@ -546,8 +539,7 @@ class _Lens:
                 await self._on_page(
                     "Emulation.setFocusEmulationEnabled", {"enabled": sight.focused}
                 )
-            # A running screencast may send nothing for a new layout of a page that doesn't
-            # otherwise change; a started one always sends its first picture.
+            # A running screencast may send nothing for an unchanging page's new layout.
             if before is None or sight.picture != before.picture or sight.fit != before.fit:
                 if before is not None:
                     await self._on_page("Page.stopScreencast", {})
@@ -705,7 +697,7 @@ class _Lens:
         info = event["targetInfo"]
         if info["type"] == "page" and info["targetId"] not in self.pages:
             self.pages[info["targetId"]] = info.get("openerId")
-            self.addresses[info["targetId"]] = (info["url"], info["title"])
+            self.addresses[info["targetId"]] = PageShown(info["url"], info["title"])
             self._on_opened(info["targetId"], info.get("openerId"))
 
     def _changed(self, event: Any, _: str | None) -> None:
@@ -714,7 +706,7 @@ class _Lens:
             return
         if info["targetId"] not in self.pages:
             self._created(event, _)
-        self.addresses[info["targetId"]] = (info["url"], info["title"])
+        self.addresses[info["targetId"]] = PageShown(info["url"], info["title"])
 
     def _destroyed(self, event: Any, _: str | None) -> None:
         target_id = event["targetId"]

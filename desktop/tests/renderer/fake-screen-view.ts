@@ -16,7 +16,6 @@ export interface Drawn {
   status: (status: ViewStatus) => void;
   clipped: Clipped;
   page: (page: ShownPage) => void;
-  /** The browser bar's moves, oldest first. */
   navs: { action: NavAction; url: string }[];
   disconnected: boolean;
   viewOnly: boolean;

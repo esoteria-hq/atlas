@@ -44,7 +44,6 @@ _CHECKED_ONLY = frozenset(
 
 
 def _said(entry: JsonObject, key: str) -> str:
-    """The entry's `key`, or on a self-hosted Atlas its `self_hosted_<key>` where it has one."""
     if config.self_hosted() and f"self_hosted_{key}" in entry:
         return str(entry[f"self_hosted_{key}"])
     return str(entry[key])
