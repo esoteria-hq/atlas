@@ -9,10 +9,12 @@ export function GroupHead({ when, count }: { when: NeedWhen; count: number }) {
   return (
     <h2 className="sticky top-0 z-[2] m-0 flex items-baseline gap-2 bg-paper-2 py-2 text-body font-medium text-ink">
       <span>{words.label}</span>
-      <span className="font-normal text-ink-3">
-        {words.why ? `${words.why} · ` : ""}
-        <span className="tabular-nums">{count}</span>
-      </span>
+      {(when !== "now" || count > 0) && (
+        <span className="font-normal text-ink-3">
+          {words.why ? `${words.why} · ` : ""}
+          <span className="tabular-nums">{count}</span>
+        </span>
+      )}
     </h2>
   );
 }
