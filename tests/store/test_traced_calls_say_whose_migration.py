@@ -1,4 +1,4 @@
-"""A profile upgrading to 202612052100_traced_calls_say_whose_and_redirected.sql knows which calls
+"""A profile upgrading to 202612071200_traced_calls_say_whose_and_redirected.sql knows which calls
 of a run still going were its own, so that run's marks count them when the engine settles it;
 running the upgrade again changes nothing, and the release before still traces calls on it."""
 
@@ -12,7 +12,7 @@ from atlas.store import runs, sessions
 from atlas.store.db import MIGRATIONS, migrate, open_database
 from atlas.store.usage import Usage
 
-CHANGE = "202612052100_traced_calls_say_whose_and_redirected.sql"
+CHANGE = "202612071200_traced_calls_say_whose_and_redirected.sql"
 
 
 def _run(database: sqlite3.Connection, session_id: str) -> str:
