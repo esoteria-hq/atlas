@@ -8119,39 +8119,9 @@
       "title": "TaskSelection",
       "type": "object"
     },
-    "TeachingActivity": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "maximum": 600,
-          "minimum": 0,
-          "title": "At",
-          "type": "number"
-        },
-        "kind": {
-          "const": "input",
-          "title": "Kind",
-          "type": "string"
-        }
-      },
-      "required": [
-        "at",
-        "kind"
-      ],
-      "title": "TeachingActivity",
-      "type": "object"
-    },
     "TeachingCapture": {
       "additionalProperties": false,
       "properties": {
-        "activity": {
-          "items": {
-            "$ref": "#/$defs/TeachingActivity"
-          },
-          "maxItems": 2000,
-          "title": "Activity",
-          "type": "array"
-        },
         "control": {
           "anyOf": [
             {
@@ -8173,14 +8143,6 @@
             }
           ],
           "title": "Detail"
-        },
-        "frames": {
-          "items": {
-            "$ref": "#/$defs/TeachingFrame"
-          },
-          "maxItems": 40,
-          "title": "Frames",
-          "type": "array"
         },
         "partial": {
           "title": "Partial",
@@ -8257,28 +8219,6 @@
         "epoch"
       ],
       "title": "TeachingDelete",
-      "type": "object"
-    },
-    "TeachingFrame": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "maximum": 600,
-          "minimum": 0,
-          "title": "At",
-          "type": "number"
-        },
-        "jpeg": {
-          "maxLength": 700000,
-          "title": "Jpeg",
-          "type": "string"
-        }
-      },
-      "required": [
-        "at",
-        "jpeg"
-      ],
-      "title": "TeachingFrame",
       "type": "object"
     },
     "TeachingRequest": {
@@ -11451,5 +11391,6 @@
       },
       "request": "#/$defs/TerminalStopRequest"
     }
-  }
+  },
+  "version_header": "x-atlas-cloud-computer-version"
 }

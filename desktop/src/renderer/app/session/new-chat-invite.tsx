@@ -117,8 +117,7 @@ export function NewChatInvite() {
   const stops = items
     .filter((need) => need.when === "now" && !need.heldBy)
     .map((need) => ({ title: needWords(need).title }));
-  // With the model off, what it wrote gives way to the lines by rule, as Home's door line does
-  // (R31).
+  // With the model off, what it wrote gives way to the lines by rule, as Home's door line does.
   const { starters, outOfDate } = useStarters();
   const modelOff = useModelOff();
   const shown = modelOff ? NO_STARTERS : starters;

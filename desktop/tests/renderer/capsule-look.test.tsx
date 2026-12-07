@@ -68,7 +68,7 @@ const offer = (scheduled: boolean): CapsuleView => ({
     : null,
 });
 
-describe("the meeting offer (P28)", () => {
+describe("the meeting offer", () => {
   it("puts Not now first and its main key last, inside the sheet", () => {
     for (const scheduled of [false, true]) {
       const { view } = openCapsule();
@@ -130,7 +130,7 @@ const drafted = (card: Partial<CapsuleCard> = {}): CapsuleView => ({
   },
 });
 
-describe("the light behind a drafted card (P-R198)", () => {
+describe("the light behind a drafted card", () => {
   it("is ink with no dollar, the book's colour with one", () => {
     const { view } = openCapsule();
     view(drafted({ book: null }));
@@ -153,7 +153,7 @@ describe("the light behind a drafted card (P-R198)", () => {
   });
 });
 
-describe("under a sheet the bar is the bead (P33)", () => {
+describe("under a sheet the bar is the bead", () => {
   const sheets: CapsuleView[] = [
     { kind: "answer", text: "Thursday works.", insertable: false, line: null },
     drafted(),
@@ -182,7 +182,7 @@ describe("under a sheet the bar is the bead (P33)", () => {
   });
 });
 
-describe("the check-in is 36px (P35)", () => {
+describe("the check-in is 36px", () => {
   it("puts Stop first and Keep last as the main key, both the bar's own key", () => {
     const { view } = openCapsule();
     view({
@@ -201,7 +201,7 @@ describe("the check-in is 36px (P35)", () => {
   });
 });
 
-describe("only a card this press drafted is lit (P-R197)", () => {
+describe("only a card this press drafted is lit", () => {
   const unasked = () => drafted({ asked: false, yes: "Send", yesKey: "Send to Priya" });
 
   it("draws an unasked card unlit: no light, no main key, no invitation, not current", () => {
@@ -246,7 +246,7 @@ describe("only a card this press drafted is lit (P-R197)", () => {
     );
   });
 
-  it("a drafted click-only card stays lit and invites only what voice can do (P44)", () => {
+  it("a drafted click-only card stays lit and invites only what voice can do", () => {
     const { view } = openCapsule();
     view(drafted({ clickOnly: true }));
     expect(document.querySelector(".sheet-light")).not.toBeNull();
@@ -255,7 +255,7 @@ describe("only a card this press drafted is lit (P-R197)", () => {
   });
 });
 
-describe("Still on your last ask. carries the esc cap from its first frame (P37)", () => {
+describe("Still on your last ask. carries the esc cap from its first frame", () => {
   it("shows the cap at once with it, and only after two seconds otherwise", () => {
     const { view } = openCapsule();
     view({ kind: "working", going: true, line: "Still on your last ask.", escNow: true });
@@ -267,7 +267,7 @@ describe("Still on your last ask. carries the esc cap from its first frame (P37)
   });
 });
 
-describe("a long answer shows that it scrolls (P40)", () => {
+describe("a long answer shows that it scrolls", () => {
   it("fades the body's last 20px while there is more below, and not at its end", async () => {
     const tall = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
     const shown = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
@@ -288,7 +288,7 @@ describe("a long answer shows that it scrolls (P40)", () => {
   });
 });
 
-describe("one hairline, never two (REVIEW-1-3 F3)", () => {
+describe("one hairline, never two", () => {
   it("a confirm inside the card's last seconds draws its own clock alone", () => {
     const { view } = openCapsule();
     view({
@@ -301,7 +301,7 @@ describe("one hairline, never two (REVIEW-1-3 F3)", () => {
   });
 });
 
-describe("the scroll cue never fades a sheet that only grazes its cap (P40, capture i2)", () => {
+describe("the scroll cue never fades a sheet that only grazes its cap", () => {
   it("draws no fade for a body a few pixels over", () => {
     const tall = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(403);
     const shown = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
@@ -316,7 +316,7 @@ describe("the scroll cue never fades a sheet that only grazes its cap (P40, capt
   });
 });
 
-describe("the scroll cue follows the sheet's size (P40, capture i2)", () => {
+describe("the scroll cue follows the sheet's size", () => {
   it("clears once the window has grown to hold the body", () => {
     const callbacks: (() => void)[] = [];
     const Was = globalThis.ResizeObserver;
@@ -351,7 +351,7 @@ describe("the scroll cue follows the sheet's size (P40, capture i2)", () => {
   });
 });
 
-describe("the boxes are measured again once the sheet's entrance ends (VERIFY-PILL-2, P-R206)", () => {
+describe("the boxes are measured again once the sheet's entrance ends", () => {
   it("reports the sheet's box again on animationend", () => {
     const { view } = openCapsule();
     const reports: unknown[] = [];

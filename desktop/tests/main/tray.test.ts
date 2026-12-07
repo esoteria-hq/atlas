@@ -111,7 +111,7 @@ function menu() {
   return { state, ports };
 }
 
-// Live 2026-10-22 the menu bar had no Atlas at all: 0.1.2 shipped without the icon's file.
+// Without the icon's file in the build, the menu bar would have no Atlas at all.
 it("on a Mac draws the logo's tile from the shipped resources in its own colours, and only an icon that failed shows the name", () => {
   menu();
   expect(native.iconPath).toMatch(/resources[\\/]trayIcon\.png$/);

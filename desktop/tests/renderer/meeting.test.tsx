@@ -598,7 +598,7 @@ describe("a meeting's page", () => {
     expect(good).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("a thumbs down leads to the box; the line offers no second way to ask (R98)", async () => {
+  it("a thumbs down leads to the box; the line offers no second way to ask", async () => {
     const { user } = await openAcme(calendar(), keptAsks().sources);
     expect(screen.queryByRole("button", { name: /Ask about this meeting$/ })).toBeNull();
 
@@ -653,7 +653,7 @@ describe("a meeting's page", () => {
     expect(await within(day).findByText("In the call")).toBeInTheDocument();
   });
 
-  it("R98: a brief being written draws one sentence that does not repeat the head", async () => {
+  it("a brief being written draws one sentence that does not repeat the head", async () => {
     const meetings = new FakeMeetings([{ ...GLOBEX, brief: { state: "drafting" } }]);
     const { user } = await openMainWindow({ sources: sources(meetings) });
     await openFromSearch(user, "Globex renewal call", "Meeting");
@@ -662,7 +662,7 @@ describe("a meeting's page", () => {
     expect(screen.queryByText(/brief for Globex/)).toBeNull();
   });
 
-  it("R98: people are plain rows, never chips; past three the rest fold under one row", async () => {
+  it("people are plain rows, never chips; past three the rest fold under one row", async () => {
     const many = ["Marcus Lee", "Ana Ruiz", "Ben Ito", "Cy Park", "Di Moss"];
     const meetings = new FakeMeetings([{ ...GLOBEX, attendees: many }]);
     const { user } = await openMainWindow({ sources: sources(meetings) });

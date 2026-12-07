@@ -226,7 +226,7 @@ async def _placed(
     answer: Order | None,
 ) -> str:
     database, now = using.database, using.clock().timestamp()
-    lines = {str(line["step"]): line for line in _lines_of(database, made)}
+    lines = {str(line["step"]): line for line in made.lines}
     domains = [domain for domain in made.domains if any(m.domain == domain for m in mailboxes)]
     # Instantly lists an order with no price, so one found later is charged at its quote's check.
     mailbox_cost = _cost(
@@ -298,13 +298,6 @@ async def name_for_rep(using: Using, reach: Reach, mailboxes: list[Mailbox]) -> 
             logger.exception("naming Atlas mailbox %s for the rep failed", mailbox.address)
             continue
         atlas_mailboxes.named(using.database, mailbox.address)
-
-
-def _lines_of(database: sqlite3.Connection, made: atlas_mailboxes.Order) -> list[JsonObject]:
-    if made.lines is not None:
-        return made.lines
-    card = cards.find_card(database, made.quote_id)
-    return list(card.payload["lines"]) if card else []
 
 
 def _cost(line: JsonObject | None, count: int, supplier_each: int | None) -> int:

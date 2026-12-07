@@ -51,7 +51,7 @@ async function following(read: Partial<ScreenStateResult> = {}) {
 
 type Following = Awaited<ReturnType<typeof following>>;
 
-it("is the cloud computer until the engine says otherwise, as an engine from before it never does", async () => {
+it("is the cloud computer until the engine says otherwise", async () => {
   const { screen, update, browser } = await following();
   expect(browser()).toBe("cloud_computer");
 

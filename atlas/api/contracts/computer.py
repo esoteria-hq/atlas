@@ -72,9 +72,9 @@ class ComputerUpdatePayload(BaseModel):
     page_title: str | None = None
     page_url: str | None = None
     task_id: str | None = None
-    route: BrowsingRoute = "cloud"
-    held_by: HeldBy = "atlas"
-    lifecycle: ComputerLifecycle = "ready"
+    route: BrowsingRoute
+    held_by: HeldBy
+    lifecycle: ComputerLifecycle
     browser: BrowserPlace = Field(default="cloud_computer", exclude_if=_on_the_cloud_computer)
 
 

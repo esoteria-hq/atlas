@@ -19,7 +19,7 @@ async function press(compose: Harness, words: string): Promise<void> {
 const answer = (compose: Harness) =>
   compose.capsule.view as Extract<CapsuleView, { kind: "answer" }> | undefined;
 
-describe("Tab acts once per answer (P-R200)", () => {
+describe("Tab acts once per answer", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -67,7 +67,7 @@ describe("Tab acts once per answer (P-R200)", () => {
   });
 });
 
-describe("Esc only ever cancels, stops or closes (P-R200, P-R201)", () => {
+describe("Esc only ever cancels, stops or closes", () => {
   it("escapePressed calls nothing that sends, decides, types or asks the engine", () => {
     const source = readFileSync(join(__dirname, "../../src/main/compose/controller.ts"), "utf8");
     const body = source.slice(source.indexOf("protected escapePressed(): void {"));
@@ -80,7 +80,7 @@ describe("Esc only ever cancels, stops or closes (P-R200, P-R201)", () => {
   });
 });
 
-describe("the capsule's page has no key handler of its own (P-R200)", () => {
+describe("the capsule's page has no key handler of its own", () => {
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);

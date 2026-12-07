@@ -64,7 +64,7 @@ describe("a mark is never shown without its title (Fable's condition)", () => {
     expect(tile).toMatch(/\{starter\.title\}\s*<\/span>/);
   });
 
-  it("ships no family 1 drawing anywhere: the file is gone and nothing names it (M-6)", () => {
+  it("ships no family 1 drawing anywhere: the file is gone and nothing names it", () => {
     expect(globSync("components/kind-drawings.*", { cwd: RENDERER })).toEqual([]);
     expect(uses(/kind-drawings|\bKind(Drawing|Art)\b/, "")).toEqual([]);
   });

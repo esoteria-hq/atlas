@@ -50,7 +50,7 @@ export const RECORDS: readonly Destination[] = [
   { section: "routines", label: "Routines", icon: "repeat" },
 ];
 
-/** The rail's pages, in order: the day, the Work page and its areas, the records (R156). What
+/** The rail's pages, in order: the day, the Work page and its areas, the records. What
  * Atlas knows is on by default and opens when asked, by voice, ⌘K or Settings, not from the
  * rail. */
 export const PAGES: readonly Destination[] = [...DAY, WORK_PAGE, ...WORK, ...RECORDS];
@@ -86,7 +86,7 @@ export const ELSEWHERE: readonly Destination[] = [
   { section: "memory", label: "What Atlas knows", icon: "book" },
 ];
 
-/** Every page ⌘K can go to, rail or not. It holds no area whose `rail` is false (R158). */
+/** Every page ⌘K can go to, rail or not. It holds no area whose `rail` is false. */
 export const EVERY_PAGE: readonly Destination[] = [...PAGES, ...ACCOUNT_MENU, ...ELSEWHERE];
 
 const OFF_RAIL: Partial<Record<Section, string>> = {

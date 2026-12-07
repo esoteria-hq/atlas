@@ -352,9 +352,8 @@ def test_trashing_is_refused_like_deleting(
     assert "approval.request" not in [e["type"] for e in events]
 
 
-# Live 2026-11-19 (run 2026-11-19-12-33-17-6275) a Wake-up proposed a reply to Dana's comment on a
-# document Atlas didn't make: with drive.file Google refuses it, so the card
-# could only fail after the user approved it.
+# A reply to a comment on a document Atlas didn't make: with drive.file Google refuses it, so a
+# card for it could only fail after the user approved it.
 @pytest.mark.parametrize(
     ("method", "parameters"),
     [

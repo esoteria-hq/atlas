@@ -13,7 +13,7 @@ const rulesNaming = (name: string): { selector: string; body: string }[] =>
     .map(([, selector = "", body = ""]) => ({ selector: selector.trim(), body }))
     .filter(({ selector }) => selector.includes(name));
 
-describe("the lit card and the working words stop breathing (R112)", () => {
+describe("the lit card and the working words stop breathing", () => {
   it("no .dotlight or .working rule animates without end", () => {
     for (const name of [".dotlight", ".working"])
       for (const rule of rulesNaming(name)) expect(rule.body).not.toMatch(/infinite/);
@@ -40,7 +40,7 @@ describe("the lit card and the working words stop breathing (R112)", () => {
     expect(css).toMatch(/50% \{\s*opacity: var\(--dl-near-held\);/);
   });
 
-  it("R123: a lit card at rest takes its book, ink with no dollar; plum is only for working", () => {
+  it("a lit card at rest takes its book, ink with no dollar; plum is only for working", () => {
     const dot = rulesNaming(".dotlight").find((r) => r.selector === ".dotlight")?.body ?? "";
     expect(dot).toMatch(/--dl:\s*18, 17, 23;/);
     const plum = rulesNaming(".dotlight").filter((r) => /--dl:\s*91, 42, 99/.test(r.body));

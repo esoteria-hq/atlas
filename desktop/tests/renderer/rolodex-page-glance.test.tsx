@@ -145,7 +145,7 @@ it("Show the full page opens every row and Fold it all closes them", async () =>
     expect(fold(section.heading)).toHaveAttribute("aria-expanded", "false");
 });
 
-it("draws no fold-all key for fewer than three sections, and no line when there is nothing to say (R52)", async () => {
+it("draws no fold-all key for fewer than three sections, and no line when there is nothing to say", async () => {
   await open(priya({ sections: SECTIONS.slice(0, 2), owes: [] }));
   await screen.findByRole("region", { name: "The page" });
   expect(screen.queryByRole("button", { name: "Show the full page" })).toBeNull();
@@ -240,7 +240,7 @@ it("lays the sections across the page's whole width, under the facts' bar, never
     expect(at.className).not.toMatch(/grid-cols/);
 });
 
-it("R54: the arrows walk the facts' bar, its links once open, then each section key", async () => {
+it("the arrows walk the facts' bar, its links once open, then each section key", async () => {
   const { user } = await open(
     priya({ owes: [], links_to: [{ path: "people/raj-mehta.md", name: "Raj Mehta" }] }),
   );
@@ -297,7 +297,7 @@ it("a page with no overview yet shows no glance and every row open", async () =>
     expect(fold(section.heading)).toHaveAttribute("aria-expanded", "true");
 });
 
-it("R126 (D4): with no last touch in its top block, the head says the newest touch the page lists, never Never in touch", async () => {
+it("with no last touch in its top block, the head says the newest touch the page lists, never Never in touch", async () => {
   await open(priya());
   const head = screen.getByRole("heading", { level: 1, name: "Priya Shah" }).parentElement;
   expect(document.querySelector("main")?.textContent).not.toContain("Never in touch");

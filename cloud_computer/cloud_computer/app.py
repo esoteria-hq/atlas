@@ -62,6 +62,7 @@ from cloud_computer.idle_sleep_routes import add_idle_sleep_routes
 from cloud_computer.linkedin import LinkedInPace
 from cloud_computer.machine_recovery import Recovery
 from cloud_computer.password_manager_routes import add_password_manager_routes
+from cloud_computer.release_version import NamesItsVersion
 from cloud_computer.rep_clock import RepClock
 from cloud_computer.rep_launch import open_for_rep
 from cloud_computer.repository_routes import add_repository_routes
@@ -167,6 +168,7 @@ def create_app(
 
     app = FastAPI(title="Atlas cloud computer", lifespan=_lifespans(service, data_dir, jobs))
     add_guard(app, service, key_hash, recovery)
+    app.add_middleware(NamesItsVersion)
     hide_held_fills(app, service.browsers.held_fill_values)
 
     _error_handlers(app)

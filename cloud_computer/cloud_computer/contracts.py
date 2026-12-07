@@ -152,10 +152,8 @@ from cloud_computer.contracts_private_fill import PrivatePreflight as PrivatePre
 from cloud_computer.contracts_private_fill import (
     PrivatePreflightRequest as PrivatePreflightRequest,
 )
-from cloud_computer.contracts_teaching import TeachingActivity as TeachingActivity
 from cloud_computer.contracts_teaching import TeachingCapture as TeachingCapture
 from cloud_computer.contracts_teaching import TeachingDelete as TeachingDelete
-from cloud_computer.contracts_teaching import TeachingFrame as TeachingFrame
 from cloud_computer.contracts_teaching import TeachingRequest as TeachingRequest
 
 type DayCounts = dict[str, dict[str, dict[str, int]]]

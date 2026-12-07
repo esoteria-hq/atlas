@@ -252,7 +252,7 @@ layers = [
     coding_agent_kinds : coding_job_results : computer_lifecycle : config_file : \
     config_briefs : config_profile : config_proactivity : config_text : connection_problems : connector_tiles : \
     credential_shapes : \
-    credential_values : crm_account : desktop_version : document_models : file_kinds : \
+    credential_values : crm_account : document_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
     http_pools : install_git : item_links : key_file : \
     linear_event_route : \
@@ -263,7 +263,7 @@ layers = [
     reading_settings : \
     sales_access : sealed_commands : server_disk : \
     sign_in_return : slack_event_signing : source_event_route : source_refs : supplier_words : \
-    time_zones : tool_names : units : user_feedback : vault_passwords : web_bot_auth : \
+    time_zones : tool_names : units : user_feedback : vault_passwords : versions : web_bot_auth : \
     web_origins : work_areas : workspace""",
 ]
 broken_contract_guidance = """\

@@ -6,9 +6,9 @@ import logging
 import re
 import sqlite3
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Literal, NamedTuple, cast
 
 from atlas.store import runs, trace_outbox, trace_texts, traced_call
 from atlas.store.db import transaction
@@ -35,6 +35,24 @@ class Output:
     # OpenAI's streamed reasoning summaries or DeepSeek's reasoning text; OpenAI may refuse them.
     reasoning: list[str] = field(default_factory=list[str])
     reasoning_unavailable: bool = False
+
+
+class StoredToolCall(NamedTuple):
+    """A tool call the model asked for, as a call's stored output keeps it: a list of these three,
+    the arguments scrubbed text."""
+
+    call_id: str
+    name: str
+    arguments: str
+
+
+def stored_tool_calls(answered: Mapping[str, Any]) -> list[StoredToolCall]:
+    calls = cast(list[object], answered.get("tool_calls") or [])
+    return [
+        StoredToolCall(*(str(part) for part in cast(list[object], call)))
+        for call in calls
+        if isinstance(call, list) and len(cast(list[object], call)) == len(StoredToolCall._fields)
+    ]
 
 
 @dataclass(frozen=True)
@@ -144,7 +162,7 @@ def ended(
     answered = {
         "text": trace_texts.scrubbed(output.text),
         "tool_calls": [
-            [call_id, name, trace_texts.scrubbed(str(arguments))]
+            list(StoredToolCall(call_id, name, trace_texts.scrubbed(str(arguments))))
             for call_id, name, arguments in output.tool_calls
         ],
         "reasoning_items": output.reasoning_items,
@@ -661,8 +679,8 @@ def _call(row: tuple[Any, ...]) -> Call:
         Output(
             answered.get("text", ""),
             [
-                (call, name, _parsed(arguments))
-                for call, name, arguments in answered.get("tool_calls", [])
+                (call.call_id, call.name, _parsed(call.arguments))
+                for call in stored_tool_calls(answered)
             ],
             answered.get("reasoning_items", 0),
             answered.get("reasoning", []),

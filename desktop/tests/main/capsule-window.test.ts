@@ -430,7 +430,7 @@ describe("the capsule window", () => {
   });
 });
 
-describe("the capsule window on two displays (V15)", () => {
+describe("the capsule window on two displays", () => {
   const OVER_THE_EXTERNAL = { x: 1600, y: 120, width: 900, height: 700 };
   const externalFoot = EXTERNAL.y + EXTERNAL.height;
   beforeEach(() => {
@@ -584,7 +584,7 @@ describe("the capsule window when its renderer dies", () => {
   });
 });
 
-describe("only a press opens the capsule (P13, D1)", () => {
+describe("only a press opens the capsule", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -678,7 +678,7 @@ describe("only a press opens the capsule (P13, D1)", () => {
   });
 });
 
-describe("the capsule's empty glass is not there (P-R206)", () => {
+describe("the capsule's empty glass is not there", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -738,7 +738,7 @@ describe("the capsule's empty glass is not there (P-R206)", () => {
   });
 });
 
-describe("the answer's paint timing, verify runs only (P25)", () => {
+describe("the answer's paint timing, verify runs only", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

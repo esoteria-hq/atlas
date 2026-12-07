@@ -102,7 +102,7 @@ it("on day one says it has nothing yet, holds focus in the box and shows Start s
   expect(main().textContent).not.toMatch(/\bjobs?\b/i);
 });
 
-it("draws its parts in the order of A-R1: box, Needs you, Atlas noticed, Start something", async () => {
+it("draws its parts in order: box, Needs you, Atlas noticed, Start something", async () => {
   const engine = engineWith();
   stuck(engine, ["a"]);
   engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
@@ -163,7 +163,7 @@ it("on day one, the page picked again in the rail holds focus in the box again, 
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
-it("does not repeat Needs you in the account: no sentence and no line with nothing else (A-R68)", async () => {
+it("does not repeat Needs you in the account: no sentence and no line with nothing else", async () => {
   const engine = engineWith();
   stuck(engine, ["a"]);
   await open(engine, "Sales");
@@ -172,7 +172,7 @@ it("does not repeat Needs you in the account: no sentence and no line with nothi
   expect(within(main()).queryByText("Atlas has nothing to show here yet.")).toBeNull();
 });
 
-it("keeps what Atlas did this week once Needs you says the rest (A-R68)", () => {
+it("keeps what Atlas did this week once Needs you says the rest", () => {
   expect(accountSentences({ stopped: 1, ready: 2, actsThisWeek: 3, needsShown: true })).toEqual([
     "Atlas did 3 things here this week.",
   ]);
@@ -181,7 +181,7 @@ it("keeps what Atlas did this week once Needs you says the rest (A-R68)", () => 
   ]);
 });
 
-it("says nothing is here only beside an empty board, and gives the box no focus then (A-R23)", async () => {
+it("says nothing is here only beside an empty board, and gives the box no focus then", async () => {
   board.holds = true;
   await open(engineWith(), "Marketing");
   await within(main()).findByText("A read");
@@ -287,7 +287,7 @@ it("says nothing is here once, beside an empty board", async () => {
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
-it("asks for email only when the whole profile is in first run, by Home's own test (R209)", async () => {
+it("asks for email only when the whole profile is in first run, by Home's own test", async () => {
   const engine = engineWith({ mail: false });
   engine.discovery = { ...engine.discovery, state: "waiting" };
   await open(engine, "Marketing");
@@ -298,7 +298,7 @@ it("asks for email only when the whole profile is in first run, by Home's own te
   expect(box()).toBeNull();
 });
 
-it("says only that the read failed when what needs the user can't be read (S17)", async () => {
+it("says only that the read failed when what needs the user can't be read", async () => {
   const engine = engineWith();
   engine.handlers["execution.list"] = (_params, { refuse }) =>
     refuse({ code: -32603, message: "Temporary read failure." });
@@ -319,7 +319,7 @@ it("walks down from the box into the tiles below it with ArrowDown", async () =>
   expect(first.closest("[role='region']")).toHaveAttribute("aria-label", "Operations");
 });
 
-it("asks the engine for none of the methods it does not offer yet (S24)", async () => {
+it("asks the engine for none of the methods it does not offer yet", async () => {
   const engine = engineWith();
   await open(engine, "Sales");
   await within(main()).findByText("Atlas has nothing to show here yet.");

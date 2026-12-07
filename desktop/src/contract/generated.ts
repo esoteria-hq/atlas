@@ -8157,7 +8157,7 @@ export interface MemoryForgetParams {
 export interface MemoryMarker {
   id: number;
   topic: string;
-  topics?: string[];
+  topics: string[];
   at: number;
 }
 
