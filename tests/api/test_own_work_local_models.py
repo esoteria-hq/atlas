@@ -89,8 +89,11 @@ def test_the_engine_hears_its_model_once_before_the_first_press(
     async def warm_up(model: LocalModel) -> None:
         warmed.append(model.id)
 
+    def on_disk(*models: LocalModel) -> local_models.Installed:
+        return local_models.location()
+
     monkeypatch.setattr(local_stt, "warm_up", warm_up)
-    monkeypatch.setattr(local_models, "on_disk", lambda *models: local_models.location())
+    monkeypatch.setattr(local_models, "on_disk", on_disk)
 
     until(lambda: len(looked) >= 3)
     assert warmed == [PARAKEET_V3.id]
