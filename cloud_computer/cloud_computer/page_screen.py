@@ -294,7 +294,7 @@ class _PageScreen:
                 await lens.aim(Sight(lens.tab, None, False, picture_box(self._view)))
             if tab is not None:
                 with contextlib.suppress(Exception):
-                    await lens.chrome.bring_to_front(tab)
+                    await lens.chrome.screen.bring_to_front(tab)
 
     async def _follow(self) -> None:
         while True:
@@ -313,7 +313,7 @@ class _PageScreen:
         if self._lens is not None and (chrome is not self._lens.chrome or self._lens.lost):
             await finish_cleanup(self._lens.close())
             self._lens = None
-        if chrome is not None and self._lens is None and chrome.devtools_socket:
+        if chrome is not None and self._lens is None and chrome.screen.devtools_socket:
             self._lens = await _Lens.open(chrome, self._framed, self._opened, self._closed)
             await self._browsers.viewer_arrived(self._task_id)
         self._tell(Status("live" if self._lens else "closed", self._browsers.shown(self._task_id)))
@@ -321,16 +321,16 @@ class _PageScreen:
             return
         held = self._browsers.control(self._task_id).holder == "rep"
         if held and self._user_tab not in self._lens.pages:
-            self._user_tab = chrome.front_tab
+            self._user_tab = chrome.screen.front_tab
         window = self._browsers.shown(self._task_id)
         await self._lens.aim(
             Sight(
-                tab=self._user_tab if held else chrome.front_tab,
+                tab=self._user_tab if held else chrome.screen.front_tab,
                 fit=held_fit(self._view) if held and self._view and not window else None,
                 focused=held,
                 picture=picture_box(self._view),
             ),
-            layout=chrome.layout,
+            layout=chrome.screen.layout,
         )
 
     def _tell(self, status: Status) -> None:
@@ -433,7 +433,7 @@ class _Lens:
         on_opened: Callable[[str, str | None], None],
         on_closed: Callable[[str, str | None], None],
     ) -> "_Lens":
-        client = CDPClient(chrome.devtools_socket)
+        client = CDPClient(chrome.screen.devtools_socket)
         await client.start()
         lens = cls(chrome, client, on_frame, on_opened, on_closed)
         try:

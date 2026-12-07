@@ -95,32 +95,7 @@ def add_screen_routes(app: FastAPI, service: ScreenService, key_hash: str) -> No
                 return
             await pages.serve(task_id, viewer, on_input=service.activity.touch)
             return
-        try:
-            async with service.browsers.select(task_id, create=False) as owned:
-                if owned.screen_socket is None:
-                    await viewer.close(code=4404)
-                    return
-
-                try:
-                    generation = service.activity.screen_generation
-                    await bridge(
-                        viewer,
-                        owned.screen_socket,
-                        owned.control,
-                        service.activity.touch,
-                        may_input=lambda: not service.activity.sleeping,
-                        disconnected=service.activity.sleep_event,
-                        connected=lambda: (
-                            not service.activity.sleeping
-                            and generation == service.activity.screen_generation
-                        ),
-                    )
-                finally:
-                    await service.teaching.stop_task(
-                        task_id, "The Screen disconnected. Observation stopped."
-                    )
-        except BrowserRefusal:
-            await viewer.close(code=4404)
+        await _bridged(service, task_id, viewer)
 
     _add_control_routes(app, service, pages)
 
@@ -224,6 +199,36 @@ async def _handed_back(
     await service.browsers.hide(task_id)
     service.site_holds.hand_back(task_id)
     return control
+
+
+async def _bridged(service: ScreenService, task_id: str | None, viewer: WebSocket) -> None:
+    """A cloud computer's virtual screen to the accepted `viewer`."""
+    try:
+        async with service.browsers.select(task_id, create=False) as owned:
+            if owned.screen_socket is None:
+                await viewer.close(code=4404)
+                return
+
+            try:
+                generation = service.activity.screen_generation
+                await bridge(
+                    viewer,
+                    owned.screen_socket,
+                    owned.control,
+                    service.activity.touch,
+                    may_input=lambda: not service.activity.sleeping,
+                    disconnected=service.activity.sleep_event,
+                    connected=lambda: (
+                        not service.activity.sleeping
+                        and generation == service.activity.screen_generation
+                    ),
+                )
+            finally:
+                await service.teaching.stop_task(
+                    task_id, "The Screen disconnected. Observation stopped."
+                )
+    except BrowserRefusal:
+        await viewer.close(code=4404)
 
 
 async def _held_by_the_user(

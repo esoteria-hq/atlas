@@ -66,6 +66,7 @@ from cloud_computer.browser_references import References
 from cloud_computer.browser_regions import Regions
 from cloud_computer.browser_resources import Resources
 from cloud_computer.browser_run_code import WORKER_KILLED_AFTER_SECONDS, Ran, answer, run_on
+from cloud_computer.browser_screen import BrowserScreen, front_tab_in_front
 from cloud_computer.browser_settle import Signals
 from cloud_computer.browser_sign_ins import BrowserSignIns
 from cloud_computer.browser_startup import ReadySession as BrowserSession
@@ -179,6 +180,9 @@ class Browser:
         )
         self._last_url = ""
         self._page_state = page_note(data_dir)
+        self.screen = BrowserScreen(
+            self._chrome, lambda: self._session, lambda: self._parking.targets, self._dispatched
+        )
 
     def _add_actions(
         self, control_epoch: Callable[[], int], give_up_after: float, proxy: BrowserProxy | None
@@ -276,43 +280,8 @@ class Browser:
                 session, NavigateToUrlEvent(url=url, event_timeout=self._give_up_after)
             )
             self._last_url = url
-        if self._shown and (focus := session.agent_focus_target_id):
-            # Chrome can open its window on another tab than the one browser-use works in.
-            await session.cdp_client.send.Target.activateTarget(params={"targetId": focus})
-
-    @property
-    def devtools_socket(self) -> str:
-        """Chrome's browser-wide remote-control socket ("" before it starts), for a second
-        connection beside browser-use's own."""
-        return self._chrome.browser_socket
-
-    @property
-    def front_tab(self) -> str | None:
-        """The tab Atlas works in; None before Chrome starts."""
-        return self._session.agent_focus_target_id if self._session else None
-
-    @property
-    def layout(self) -> tuple[int, int, float] | None:
-        """The width, height and pixel ratio browser-use lays Atlas's pages out at, None when the
-        page takes the window's own size."""
-        profile = self._session.browser_profile if self._session else None
-        if profile is None or profile.no_viewport or profile.viewport is None:
-            return None
-        viewport = profile.viewport
-        return viewport.width, viewport.height, profile.device_scale_factor or 1.0
-
-    async def bring_to_front(self, target_id: str) -> None:
-        """Atlas works in tab `target_id` from now on, unless it is parked, gone or already
-        Atlas's."""
-        session = self._session
-        if (
-            session is None
-            or target_id == session.agent_focus_target_id
-            or target_id in self._parking.targets
-            or target_id not in {target for target, _ in await self._open_tabs()}
-        ):
-            return
-        await self._dispatched(session, SwitchTabEvent(target_id=target_id))
+        if self._shown:
+            await front_tab_in_front(session)
 
     def when_window_closed(self, told: Callable[[], None]) -> None:
         """Tell `told` once the user closes this started Chrome's window: its last tab closes
