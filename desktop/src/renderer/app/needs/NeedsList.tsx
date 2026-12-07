@@ -241,7 +241,13 @@ export function NeedsList({
     lighted.current = true;
   });
   useEffect(() => lightAtRest(), [restingKey, elsewhere]);
-  useEffect(() => leave, []);
+  useEffect(
+    () => () => {
+      leave();
+      focusNext.current = null;
+    },
+    [],
+  );
   const openCardId = open?.from === "approval" ? open.part.card.id : null;
   useEffect(() => {
     $openNeed.set(openCardId);

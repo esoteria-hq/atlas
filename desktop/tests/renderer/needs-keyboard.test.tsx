@@ -76,11 +76,18 @@ async function openNeedsYou() {
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
   await screen.findByRole("region", { name: INVITE.summary });
+  await waitFor(() => expect(document.activeElement?.tagName).toBe("MAIN"));
   act(() => (document.activeElement as HTMLElement | null)?.blur());
   return page;
 }
 
 const lit = () => document.querySelectorAll(".dotlight");
+
+const frames = (count: number) =>
+  new Promise<void>((done) => {
+    const step = (left: number) => (left ? requestAnimationFrame(() => step(left - 1)) : done());
+    step(count);
+  });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -133,6 +140,27 @@ describe("Needs you by keyboard", () => {
     await wait(CLOSE_MS + FOCUS_WAIT_MS);
     expect(screen.queryByRole("region", { name: INVITE.summary })).toBeNull();
     expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("a card closed just before the user left never pulls focus to its row when they come back", async () => {
+    const { user } = await openNeedsYou();
+    await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
+    fireEvent.keyDown(await screen.findByRole("region", { name: EMAIL.summary }), {
+      key: "Escape",
+    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: rowOf(EMAIL.summary) }),
+      ),
+    );
+
+    await railTo(user, "Calendar");
+    await railTo(user, /^Needs you/);
+    const invite = await screen.findByRole("region", { name: INVITE.summary });
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("MAIN"));
+    await act(() => frames(2));
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(invite);
   });
 
   it("a shut list leaves a card outside it lit, and leaving the page lets its cards in again", async () => {
