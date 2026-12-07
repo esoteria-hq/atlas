@@ -1,13 +1,13 @@
 // The Screen: the user's cloud computer live, while Atlas works in it.
 import { useStore } from "@nanostores/react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import type { EngineClient } from "../../api";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import type { Screen, ScreenState } from "../../store/screen";
 import { useTasks } from "../session/use-tasks";
 import { TeachingButton } from "../teaching/TeachingPanel";
-import { BrowserBar } from "./BrowserBar";
+import { BrowserBar, type GoRefusal } from "./BrowserBar";
 import { useScreenStream } from "./screen-stream";
 import type { NavAction, ScreenView, ShownPage } from "./screen-view";
 import {
@@ -62,6 +62,8 @@ interface Drawing {
   press: (() => void) | undefined;
   page: ShownPage | null;
   nav: (action: NavAction, url?: string) => void;
+  refusal: GoRefusal | null;
+  closed: boolean;
   opening: string | null;
 }
 
@@ -71,12 +73,14 @@ function useScreenDrawing(
   target: RefObject<HTMLDivElement | null>,
   picture: Picture | null,
   asked: boolean,
+  browsingNow = false,
 ): Drawing {
   const state = useStore(screen.$screen);
   const words = placeWords(state.browser);
   const [clipNote, setClipNote] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [page, setPage] = useState<ShownPage | null>(null);
+  const [refusal, setRefusal] = useState<GoRefusal | null>(null);
   const [pressedWhileBusy, setPressedWhileBusy] = useState(false);
   const busy = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
     (task) => task.session_id === state.sessionId && task.status === "running",
@@ -86,6 +90,7 @@ function useScreenDrawing(
     view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
     view.onStatus((status) => setClosed(status.chrome === "closed"));
     view.onPage(setPage);
+    view.onGoRefused((url) => setRefusal({ url }));
   };
   const { problem, view } = useScreenStream(engine, screen, state, target, picture, {
     shared: true,
@@ -106,14 +111,17 @@ function useScreenDrawing(
       ? () => (busy ? setPressedWhileBusy(true) : void screen.takeOver(asked))
       : undefined;
   const busyNote = pressedWhileBusy && busy ? words.pressWhileBusy : null;
-  const closedNote = closed && !busy ? words.closed : null;
+  const opening = closed && browsingNow && !trouble;
+  const closedNote = closed && !opening ? words.closed : null;
   return {
     trouble,
     note: trouble ? null : (clipNote ?? busyNote ?? closedNote),
     press,
     page,
     nav: (action, url) => view.current?.nav(action, url),
-    opening: state.opening || (closed && busy && !trouble) ? words.opening : null,
+    refusal,
+    closed,
+    opening: state.opening || opening ? words.opening : null,
   };
 }
 
@@ -134,27 +142,31 @@ function PageBody({
   engine,
   screen,
   asked,
+  browsingNow,
 }: {
   engine: EngineClient;
   screen: Screen;
   asked: boolean;
+  browsingNow: boolean;
 }) {
   const state = useStore(screen.$screen);
   const target = useRef<HTMLDivElement>(null);
-  const { trouble, note, press, page, nav, opening } = useScreenDrawing(
+  const whyId = useId();
+  const { trouble, note, press, page, nav, refusal, closed, opening } = useScreenDrawing(
     engine,
     screen,
     target,
     "page",
     asked,
+    browsingNow,
   );
   const words = placeWords(state.browser);
   const held = state.holder === "user";
-  const foot = trouble ?? note ?? watchLine(state, words) ?? words.footWatching;
+  const foot = trouble ?? note ?? watchLine(state, words) ?? (closed ? null : words.footWatching);
   const show = words.showWindow;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <BrowserBar url={page?.url ?? state.pageUrl} held={held} onNav={nav} />
+      <BrowserBar url={page?.url ?? state.pageUrl} held={held} refusal={refusal} onNav={nav} />
       <div className="relative min-h-0 flex-1 overflow-hidden bg-paper-2">
         <div
           ref={target}
@@ -177,32 +189,42 @@ function PageBody({
             variant="link"
             className="ml-auto flex-none"
             title={show.why}
+            aria-describedby={whyId}
             disabled={state.opening}
             onClick={() => void screen.showBrowser()}
           >
             {show.key}
           </Button>
         )}
+        {show && (
+          <span id={whyId} className="sr-only">
+            {show.why}
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
+/** `browsingNow`: Atlas is browsing right now, as the chat's entry is lit for it, and its
+ * Chrome can start; only then does a closed Atlas's browser say it is opening. */
 export function ScreenBody({
   engine,
   screen,
   expanded = false,
   asked = false,
+  browsingNow = false,
 }: {
   engine: EngineClient;
   screen: Screen;
   expanded?: boolean;
   asked?: boolean;
+  browsingNow?: boolean;
 }) {
   const state = useStore(screen.$screen);
   const picture = pictureOf(state);
   return picture === "page" ? (
-    <PageBody engine={engine} screen={screen} asked={asked} />
+    <PageBody engine={engine} screen={screen} asked={asked} browsingNow={browsingNow} />
   ) : (
     <DesktopBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
   );

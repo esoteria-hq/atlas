@@ -34,8 +34,17 @@ import { isWebPage } from "../files/SealedPage";
 import { SharePanel } from "../files/SharePanel";
 import { $sharingNext } from "../../store/sharing";
 import { PaneDivider } from "./PaneDivider";
-import { pictureOf, placeWords, ScreenBody, ScreenTeaching, waitsForRep } from "../screen";
+import {
+  cloudComputerUse,
+  pictureOf,
+  placeWords,
+  ScreenBody,
+  ScreenTeaching,
+  waitsForRep,
+} from "../screen";
 import { useChatStores } from "../session/chat-context";
+import { useTasks } from "../session/use-tasks";
+import { useChromeCantStart } from "../../api/local-connectors";
 
 const paneWidth = (px: number): CSSProperties & { "--pane-width": string } => ({
   "--pane-width": `${px}px`,
@@ -326,11 +335,19 @@ function ScreenKeys() {
   );
 }
 
+function useBrowsingNow(sessionId: string | null): boolean {
+  const messages = useStore(useChatStores().chat.$chat).messages;
+  const tasks = useTasks({ sessionId }).data?.tasks ?? [];
+  const cantStart = useChromeCantStart();
+  return cloudComputerUse(messages, tasks).now && !cantStart;
+}
+
 function OnScreen({ expanded }: { expanded: boolean }) {
   const engine = useEngine();
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
   const asked = waitsForRep(state, useNewestReply());
+  const browsingNow = useBrowsingNow(state.sessionId);
   return (
     <>
       {pictureOf(state) !== "page" && (state.pageTitle || state.pageUrl) && (
@@ -339,7 +356,13 @@ function OnScreen({ expanded }: { expanded: boolean }) {
           {state.pageUrl && <span className="truncate">{state.pageUrl}</span>}
         </p>
       )}
-      <ScreenBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
+      <ScreenBody
+        engine={engine}
+        screen={screen}
+        expanded={expanded}
+        asked={asked}
+        browsingNow={browsingNow}
+      />
     </>
   );
 }
