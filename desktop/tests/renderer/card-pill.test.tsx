@@ -2,8 +2,8 @@
 // components/card-frame.tsx): a card Atlas works on, or that
 // stopped, failed, paused or closed, says its state alone; one that went says its state and its
 // money ("Sent · $14,000 Grow", "Sent · Answer"); one waiting says its tag, Grow or Save beside a
-// figure, else Answer. Never a state and a tag that read as two instructions (live 2026-11-07
-// "Paused · Answer"); Answer stays where it says no money is involved (the user, 2026-11-07).
+// figure, else Answer. Never a state and a tag that read as two instructions
+// ("Paused · Answer"); Answer stays where it says no money is involved.
 // Every state and every money kind is listed, so a new state fails the typecheck until its pill is
 // decided here.
 import { render, screen } from "@testing-library/react";

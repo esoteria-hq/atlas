@@ -12,6 +12,7 @@ The profile's config.yaml is optional; every key has a default:
     business_address: {"company": "Acme Inc", "address": "1 Main St"}  # default: none, so asked
     writing_first: {"hours": {"start": "09:00", "end": "20:00"}, "notifications_a_day": 3}
     bringing: "quiet"            # the user's level: quiet, balanced (default) or eager
+    brief_pre_lead: 15_minutes   # a meeting's brief: 15_, 30_ or 60_minutes or day_before (default)
     prospects:
       max_per_list: 1000         # the most people a prospect list holds
       page: 25                   # rows a prospect list shows at a time
@@ -82,6 +83,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from atlas import paths, time_zones
 from atlas.apps import APPS
+from atlas.config_briefs import BriefLead as BriefLead
+from atlas.config_briefs import brief_morning_time as brief_morning_time
+from atlas.config_briefs import brief_pre_lead as brief_pre_lead
 from atlas.config_file import load as _load
 from atlas.config_file import section as _section
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
@@ -109,7 +113,6 @@ from atlas.config_text import one_line, replace_setting
 from atlas.config_voice import SpeechToTextConfig as SpeechToTextConfig
 from atlas.config_voice import speech_to_text as speech_to_text
 from atlas.config_voice import voice_keyterms as voice_keyterms
-from atlas.desktop_version import stable_version
 from atlas.file_limits import FileReadingSettings
 from atlas.model_settings import Effort as Effort
 from atlas.model_settings import Efforts as Efforts
@@ -120,6 +123,7 @@ from atlas.model_settings import effort as _effort
 from atlas.model_settings import reasoning_summary as _reasoning_summary
 from atlas.native_connectors import NATIVE_CONNECTORS
 from atlas.reading_settings import RolodexSettings as RolodexSettings
+from atlas.versions import OLDEST_SUPPORTED, stable_version
 
 
 @dataclass(frozen=True)
@@ -360,8 +364,24 @@ def file_reading_settings() -> FileReadingSettings:
 
 
 def minimum_desktop_version() -> str:
-    """The oldest desktop supported by this profile, from config.yaml's desktop.min_version."""
-    value = _section(_load(paths.config_file()), "desktop").get("min_version", "0.0.0")
+    """The oldest desktop this profile serves: config.yaml's desktop.min_version when it is newer
+    than OLDEST_SUPPORTED, else that."""
+    configured = _configured_desktop_floor()
+    if configured is None:
+        return OLDEST_SUPPORTED
+    return max(configured, OLDEST_SUPPORTED, key=stable_version)
+
+
+def desktop_floor_configured() -> bool:
+    """Whether config.yaml names desktop.min_version, which also refuses a client naming no
+    version."""
+    return _configured_desktop_floor() is not None
+
+
+def _configured_desktop_floor() -> str | None:
+    value = _section(_load(paths.config_file()), "desktop").get("min_version")
+    if value is None:
+        return None
     if not isinstance(value, str):
         raise ValueError("config.yaml desktop.min_version must be a stable version, such as 0.5.0")
     stable_version(value)
@@ -650,10 +670,7 @@ def skill_roots() -> tuple[Path, ...]:
     entries = cast(list[object], raw)
     if len(entries) > 16 or not all(isinstance(r, str) for r in entries):
         raise ValueError("skills.external_dirs must be a bounded list of directories.")
-    return tuple(
-        p if p.is_absolute() else paths.atlas_home() / p
-        for p in (Path(r).expanduser() for r in cast(list[str], entries))
-    )
+    return tuple(paths.external_skills_dir(r) for r in cast(list[str], entries))
 
 
 # The key file's name for each model API's key; `harness.model_apis` serves the APIs.
@@ -713,23 +730,13 @@ def model_input_budget(model: str) -> int:
     return value
 
 
-def brief_morning_time() -> str:
-    """The configured local morning delivery time; defaults to 06:00."""
-    value = _load(paths.config_file()).get("brief_morning_time", "06:00")
-    from datetime import time
-
-    try:
-        parsed = time.fromisoformat(str(value))
-        if parsed.tzinfo is None and len(str(value)) == 5:
-            return str(value)
-    except ValueError:
-        pass
-    return "06:00"
-
-
 def save_brief_morning_time(value: str) -> None:
     """Persist local HH:mm as text, without YAML interpreting it as a numeric scalar."""
     save_line("brief_morning_time", json.dumps(value))
+
+
+def save_brief_pre_lead(value: BriefLead) -> None:
+    save_line("brief_pre_lead", json.dumps(value))
 
 
 def proactivity_settings() -> ProactivitySettings:

@@ -116,6 +116,24 @@ def calendar_reference(
     return (row[0], row[1], row[2]) if row and all(row) else None
 
 
+def kept_between(database: sqlite3.Connection, start: float, end: float) -> list[tuple[str, str]]:
+    """The meetings Atlas keeps from a calendar that start from `start` until `end`, each by its
+    id with the snapshot kept, in id order: as the last listing of their days left them, or a
+    later one changed them."""
+    found: list[tuple[str, str]] = []
+    for meeting_id, at, snapshot in database.execute(
+        "SELECT id, json_extract(snapshot, '$.start'), snapshot FROM meetings"
+        " WHERE connection_id IS NOT NULL ORDER BY id"
+    ):
+        try:
+            starts = datetime.fromisoformat(str(at)).timestamp()
+        except ValueError:
+            continue
+        if start <= starts < end:
+            found.append((meeting_id, snapshot))
+    return found
+
+
 def retained(database: sqlite3.Connection) -> list[Json]:
     """The meetings Atlas keeps for their recordings, leaving out one whose recordings are all
     strays."""

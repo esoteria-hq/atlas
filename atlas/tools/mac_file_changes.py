@@ -13,6 +13,7 @@ from atlas.connections import file_sources
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.store import device_receipts, saved_results
+from atlas.store.saved_results import saved_name
 from atlas.tools.action_cards import APPLY, ActionCard, Call, Line
 from atlas.tools.arguments import exact_text, flag, text
 from atlas.tools.cloud_computer_asks import STOPPED, Stopped
@@ -25,7 +26,6 @@ from atlas.tools.file_shape import file_bytes, named, said
 from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
 from atlas.tools.registry import Effects, JsonObject, OnTheMac, ToolContext, register, tool_error
-from atlas.tools.saved import saved_name
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 30
@@ -121,7 +121,7 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
                 context.clock().timestamp(),
             )
         done.append(answered.result)
-    result: dict[str, Any] = {"mac": mac, "machineId": device_id, "done": done}
+    result: dict[str, Any] = {"computer": mac, "machineId": device_id, "done": done}
     if not_done:
         result["not_done"] = not_done
     result["message"] = _said(action, done, not_done)
@@ -328,7 +328,12 @@ async def copy_to_cloud_computer(args: JsonObject, context: ToolContext) -> str:
         " (DraftExternalMessage's attachments, or its direct send's) as {path}, or edit it with"
         " the document tools, by that path."
     )
-    result = {"mac": got.mac, "machineId": got.device_id, "path": uploaded, "message": message}
+    result = {
+        "computer": got.mac,
+        "machineId": got.device_id,
+        "path": uploaded,
+        "message": message,
+    }
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -600,6 +605,7 @@ register(
     copy_to_cloud_computer,
     check_fn=cloud_computer_configured,
     device="cloud computer",
+    needs=None,
     namespace="cloud-computer",
     step=("copy", "a file to the cloud computer"),
     effects=Effects(scope_checked=True, private_work=_a_file_atlas_reaches, acts=True),

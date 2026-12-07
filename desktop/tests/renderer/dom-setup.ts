@@ -41,6 +41,10 @@ afterEach(clearPage);
 
 function clearPage() {
   cleanup();
+  // jsdom runs animation frames and moves focus off removed elements on one interval, started on
+  // demand and stopped when idle. Started on a fake clock (removing the focused element does),
+  // it would go with the fake timers and never run again in this file: one frame stops it first.
+  if (vi.isFakeTimers()) vi.advanceTimersByTime(1000 / 60);
   drawn.length = 0;
   signIn.verdict = "signed-in";
   localStorage.clear();

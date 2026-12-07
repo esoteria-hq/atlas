@@ -163,7 +163,7 @@ function revisedDraft(engine: FakeEngine): void {
   });
 }
 
-/** FIX-SPEC-QUEUE Q4's scene: one email lit by arrival on Needs you, whose engine holds the
+/** The first-three scene: one email lit by arrival on Needs you, whose engine holds the
  * first-three count and asks first (`asks`), or has no rule (its twin). */
 function firstThree(engine: FakeEngine, asks: boolean): void {
   const email = WAITING.find((card) => card.id === "c-nudge");
@@ -178,8 +178,8 @@ function firstThree(engine: FakeEngine, asks: boolean): void {
   });
 }
 
-/** FIX-SPEC-QUEUE Q3's scene: Needs you holding two Slack posts and nothing else, each marked as
- * V18 will mark a card whose send failed before Slack came back (`marked`), or not (its twin). */
+/** The returned-posts scene: Needs you holding two Slack posts and nothing else, each marked as a
+ * card whose send failed before Slack came back (`marked`), or not (its twin). */
 function returnedPosts(engine: FakeEngine, marked: boolean): void {
   const slack = WAITING.find((card) => card.kind === "slack.send");
   const connection = engine.connections.find((each) => each.provider === "slack");

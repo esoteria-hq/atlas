@@ -95,7 +95,7 @@ container. On a Linux host: start a virtual screen (`Xvfb :187 -screen 0 1440x90
 `ATLAS_HOME=$PWD/.verify/<run>/home uv run atlas cloud-computer docker` (five minutes the first time, a
 few seconds after) and `$V restart engine`. No binding, broker socket or `cloud_capabilities` is
 needed: the machine's 10 GiB project disk is the engine's default. Driven 2026-11-28, run
-`2026-11-28-07-50-19-3935410` (live model, ESO-589):
+`2026-11-28-07-50-19-3935410` (live model):
 - Without it, "Open example.com…" got "This Atlas has no computer of its own, so there's no
   browser" (`docker-cc/before-browse`).
 - With it, the same ask opened the page in the cloud computer's Chrome ("Browsing from the
@@ -287,7 +287,7 @@ Preconditions:
   each round on a fresh `up`, so no engine remembers an earlier round's failed contact, and
   `verify down` after. A branch without the scenario takes it by cherry-picking the commit that
   added it; the scenario touches only this skill's folder.
-  Expected, since ESO-208 (driven 2026-11-18 on its branch, same fixture): the first call that
+  Expected (driven 2026-11-18 on its branch, same fixture): the first call that
   can't reach the machine waits out one 3 s connect, and every delete and Forget everything after
   it touches the machine no more until it wakes.
   - Two deletes, then Forget everything (runs `2026-11-18-17-39-02-20`, `-17-39-51-20`): the
@@ -299,13 +299,13 @@ Preconditions:
   - Forget everything alone on 40 chats (runs `2026-11-18-17-12-02-20`, `-17-31-13-19`): the
     dialog ends at 10.3 and 4.5 s with `Forgotten: 40 chats.`, the engine's call 7.5 and 3.2 s
     with one contact (3.0 s), and 0 contacts in the 300 s after.
-  - Forget everything past the window's 30 s (ESO-213, driven 2026-11-19): 30,000 chats
+  - Forget everything past the window's 30 s (driven 2026-11-19): 30,000 chats
     (`switched-off-deletes.sh <round> 30000 0`; the seed takes about three minutes) make the
     engine's forget take 190 to 205 s, where 3,000 take 7.5 s. On main `5d07d39d8` the dialog
     ended at 30.9 and 31.0 s with `Atlas could not forget that. Nothing was deleted.` while the
     engine went on and left 0 chats (runs `2026-11-19-09-35-24-20`, `-09-43-19-20`), and a ping
-    from another connection waited 240.7 s, the engine answering nothing while it forgot. Since
-    ESO-213 the dialog reads `Forgetting` until the engine ends (`Forgotten: 30,000 chats.` at
+    from another connection waited 240.7 s, the engine answering nothing while it forgot. Now
+    the dialog reads `Forgetting` until the engine ends (`Forgotten: 30,000 chats.` at
     192.6 s) and pings are answered in under a second (run `2026-11-19-09-59-52-20`). With the
     window's socket dropped 10 s in (`fault drop`), or the window reloaded, pressing again joins
     the forget still going and ends with `Forgotten: 30,000 chats.`, one forget in the engine
@@ -339,7 +339,7 @@ Preconditions:
   three discarded demonstrations whose recording's delete is still owed, each in its own chat
   (`Discarded demo 1` to `3`); `--read` prints each one's state, whether its delete is owed and
   why. Wait two minutes, then `$V fixture evidence <path>` counts `/screen/teaching/delete`
-  contacts. Expected, since ESO-212 (run `2026-11-19-09-45-57-20`): one contact that waits out
+  contacts. Expected (run `2026-11-19-09-45-57-20`): one contact that waits out
   its 3 s connect, still one by 180 s, and all three still owed for the machine's wake. Baseline on main
   `5d07d39d8` (run `2026-11-19-09-41-38-20`): 12 contacts in the first 121 s (110 s waiting),
   19 by 180 s, each a 10 s connect, every one of the three tried again on each pass.
@@ -353,9 +353,9 @@ Preconditions:
   Forget everything on `chats` seeded chats (each leaves a Stop and a cleanup owed), seeds three
   more, wakes the machine, deletes `Finished chat 03` from the rail, and reads the drain every
   10 s until neither is owed (`switched-off-summary.py --drain`). 0.3 s an answer reproduces
-  production's pace: on main 1,520 queued cleanups took about 40 minutes on 2026-11-18 (ESO-211),
+  production's pace: on main 1,520 queued cleanups took about 40 minutes on 2026-11-18,
   and here 47.
-  - Expected, since ESO-211 (runs `2026-11-19-10-18-53-20`, `-11-11-50-20`; 1,520 chats): the
+  - Expected (runs `2026-11-19-10-18-53-20`, `-11-11-50-20`; 1,520 chats): the
     upkeep sends 1,521 Stops and 1,513 cleanups 8 at a time, the last answered 234 and 233 s
     after the wake (13 a second), in 12 passes, the longest 10.5 s (5 s for Stops, 5 s for
     cleanups, then the 8 in flight answer). The chat deleted after the wake: `session.delete`
@@ -549,8 +549,7 @@ pressed); evidence `login-card-stop/*` (`form-waiting.png`, `form-filling.png` i
   update waits were insufficient; final 240-second wake wait completed. Manual dock clicking,
   private sign-in/retention and teaching recording remain human-only acceptance. An explicit
   request for Atlas itself to click Files could not observe the browser desktop and ended on
-  an answer card; no `Computer` click (then `computer_action`) occurred, so that path is not marked verified. Report:
-  `.scratch/full-app-verification-2026-10-18/cloud-report.md`. All owned runs, broker/tunnel and
+  an answer card; no `Computer` click (then `computer_action`) occurred, so that path is not marked verified. All owned runs, broker/tunnel and
   release adapter were stopped; the test computer and coordinator were restored to stopped.
 - Scoped live AWS pass 2026-10-26, run `2026-10-26-10-23-51-34516`: actual public browser
   navigation/Screen, Google Docs routing to private sign-in without native substitution,
@@ -561,8 +560,7 @@ pressed); evidence `login-card-stop/*` (`form-waiting.png`, `form-filling.png` i
   published version on Continue. Final bytes were independently checked and Editor observed.
   The late recovery endpoint reported `restore=unknown`; the cold path is established by the
   actual ordinary stop rather than a `restore=cold` assertion. Native Office observation failed
-  on the pre-feature baseline too and remains open; headless conversion passed. Report and
-  portable proof: `.scratch/cloud-browser-defaults/verification.md`. Owned compute/disks and
+  on the pre-feature baseline too and remains open; headless conversion passed. Owned compute/disks and
   local transports were removed, the shared coordinator restored, and the run stopped.
 - Not driven yet: the chat's `Cloud computer` entry (its stages, lit while a helper browses,
   reopening the Screen after Close and after a reload), and the window's own focus (no window manager in the Linux
@@ -590,7 +588,7 @@ checked through the actual cloud service HTTP boundary. The first browser task r
 a transient navigation HTTP 500; it is not a first-attempt latency pass. No real sign-in,
 teaching recording, Mac route/fallback or Ubuntu native Office acceptance is claimed. The app
 profile was deleted and owned AWS resources/transport cleaned up; shared infrastructure was
-restored. [Results and limits](../../../../.scratch/cloud-browser-defaults/reconciliation.md).
+restored.
 
 ## Recording-first teaching and saved accounts
 
@@ -620,7 +618,7 @@ Actual Screen dock clicks established Terminal, Files and Editor; the Chrome-cli
 too early in that pass. Repetition in the cleanup run below still left Editor visible, so
 Chrome foreground behavior remains failed acceptance. Authenticated retention is pending private
 user login. Installed dock notice
-conformance needs rerun after fixing its dismissal. [Report and portable public proof](../../../../.scratch/cloud-browser-defaults/real-app-flows.md).
+conformance needs rerun after fixing its dismissal.
 
 Run `2026-10-26-15-47-05-31578` verified the subsequent copy cleanup on isolated AWS with the
 live model and rebuilt app: a blank-goal demonstration finishes and saves, and Test skill alone reveals the optional form with Preview only selected.

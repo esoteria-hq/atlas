@@ -1,4 +1,20 @@
-"""`CodingAgent`, a coding job."""
+"""`CodingAgent`, a coding job: Atlas hands work in a
+repository to a coding agent (Atlas's coding agent, or the user's Claude Code or Codex; which one
+and where is `coding_agent_choice`, the drivers `integrations.coding_agents`, the Codex sign-in
+`coding_agent_sign_in`) and keeps talking to the user. This module is the tool: its actions, what
+the model is told of each, and its card. The user's own Claude Code and Codex are offered only while
+config.yaml switches each on (`_schema`, built when a session pins its tools).
+`launch` (`coding_job_launch`) answers at once; the run waits on the job as on a background command
+(`store.coding_jobs`, read by `api.coding_job_notices`) and is woken with how it ended in its Task
+note (`harness.coding_job_news`). `list` answers the jobs this chat launched (in a routine's run,
+every run of the routine; `coding_job_reads`), `get` one job's state, `dump` writes its full
+transcript to a file where it runs, `reply` sends it more work (the replying run then waits
+on it as after a launch, taking over an ended job an earlier task launched), `cancel` ends one
+(`coding_job_asks`); a launch and a reply hand over images and files, a file the user sent in the
+chat copied where the job runs first (`coding_attachments`). Only the main agent has it: chat,
+a routine's run, a Wake-up and the Coordinator (`toolsets`); no Subagent type does
+(`subagent_types`). A launch and a reply are Auto Reviewed as they run, more strictly when nobody
+asked for the work."""
 
 import inspect
 from collections.abc import Awaitable, Callable
@@ -74,23 +90,38 @@ def _launch_said(own: Own) -> str:
         " the chat and remembered: pass where only when the user says where."
     )
     model = " Pass model only when the user explicitly asked for one (models lists them)."
-    computer = "Mac" if files_computer.commands_on_a_mac() else files_computer.word()
+    yours = files_computer.coding_word()
     return _LAUNCH.format(
-        model=model if own else "", their_own=their_own if own else "", computer=computer
+        model=model if own else "",
+        their_own=their_own if own else "",
+        computer=files_computer.coding_computer(),
+        yours=yours,
+        local="Xcode, the user's local setup" if yours == "Mac" else "the user's local setup",
     )
 
+
+# A new project on a Mac stays in its folder: publish_repository is the cloud computer's alone.
+_STAYS_ON_A_MAC = (
+    " Atlas can't publish a new_repo job's project on a {computer}: it stays in its folder there"
+    " (its card's Open shows it), where the user can publish it with"
+    " `gh repo create --private --source . --push`."
+)
 
 _LAUNCH = (
     "start a new coding job. Requires prompt and one of: repo (a GitHub Repository the user picked"
     " for Atlas, as owner/name; repositories lists them), folder (a Project folder on a"
-    ' Mac, where: mac only) or new_repo true. When the user names a project by name ("my billing'
-    ' app"), projects finds it on a Mac: launch with its path as folder and where: mac.'
+    ' {computer}, where: mac only) or new_repo true. When the user names a project by name ("my'
+    ' billing app"), projects finds it on a {computer}: launch with its path as folder and where:'
+    " mac."
     " A job in a folder works in a side copy of that project on its own Work branch, from the"
     " project's current commit or the branch starting_ref names, never touching the user's own"
     " checkout; at its end the branch is in the project, pushed with the user's own sign-in when"
-    " the project has a remote, its pull request opened when that is on GitHub. A job on a Mac"
-    " may make or rename its branch, a branch the user names included (say so in its prompt), and"
-    " Atlas pushes the branch it ends on. On a Mac, a repo"
+    " the project has a remote, its pull request opened when that is on GitHub; the job has no"
+    " sign-in, so its prompt says nothing of pushing, neither to push nor not to, even when the"
+    " user asks for a push. A job on a {computer}"
+    " may make or rename its branch, a branch the user names included (say so in its prompt), but"
+    " never a branch the user or another job has checked out, which it can't commit on, and"
+    " Atlas pushes the branch it ends on. On a {computer}, a repo"
     " the user never picked is the Project folder its origin names. The job gets the"
     " Repository with its history, from its default branch or the branch starting_ref names; when"
     " it's done, Atlas pushes its Work branch and opens its pull request to that branch from the"
@@ -99,18 +130,20 @@ _LAUNCH = (
     ' from scratch" when the user has not named an existing repo; do not ask for or invent a repo'
     " in that case. A new_repo job starts in a new project of its own, not on GitHub, until the"
     " user picks its name in a question card and you publish_repository; it is made private."
-    " Hand off the problem, not a guessed fix: the symptoms, how to reproduce them, the context and"
+    + _STAYS_ON_A_MAC
+    + " Hand off the problem, not a guessed fix:"
+    " the symptoms, how to reproduce them, the context and"
     " limits, and how to tell it's done. Optional title (used verbatim as the job's title instead"
     " of the start of the prompt).{model} secret_names: names of the user's saved secrets to set"
     " as environment variables for all its runs (names only, never values; a GitHub token never"
-    " goes).{their_own} where: mac runs any coding agent on a Mac of the user's (\"do it on my"
-    " {computer}\": Xcode, the user's local setup), in an Atlas folder of its own, cloned, pushed"
+    " goes).{their_own} where: mac runs any coding agent on a {computer} of the user's (\"do it on"
+    ' my {yours}": {local}), in an Atlas folder of its own, cloned, pushed'
     " and its pull request"
     " opened with the user's GitHub sign-in there; it is approved once at launch by the Execution"
     " setting there (one card for the whole job under Ask every time). With no cloud computer,"
-    " jobs run on a Mac of the user's. A Mac asleep, Atlas closed on it, or a Windows PC can't"
-    " take it: say so"
-    " and offer the cloud computer. Returns the job's id at once. You're woken automatically when"
+    " jobs run on a {computer} of the user's. A {computer} asleep, Atlas closed on it, or a Windows"
+    " PC can't take it: its launch fails saying so and what the user can have instead. Returns the"
+    " job's id at once. You're woken automatically when"
     " the job ends, with its state, branch, change counts, commits, summary and pull request (or"
     " why nothing was pushed), the screenshots and recordings it saved (attach those that show the"
     " user its work; its card shows them too), any question it ended on for the user, and the path"
@@ -155,16 +188,17 @@ _ACTIONS: dict[str, Action] = {
     ),
     "projects": Action(
         coding_job_reads.projects,
-        "the user's Project folders on a Mac with Commands on: the git projects in the"
-        " user's home folder, each with its name, path, current branch and the GitHub repository"
-        ' its origin names (repo). Use it when the user names a project by name ("my billing'
-        ' app") or asks what code projects the user has, and to find which Repository it is.',
+        "the user's Project folders on a {computer} with Commands on: the git projects in the"
+        " user's home folder, each with its name, path, current branch and its remote: the GitHub"
+        " repository it names (repo), else its address (remote). Use it when the user names a"
+        ' project by name ("my billing app") or asks what code projects the user has, and to find'
+        " which Repository it is.",
     ),
     "places": Action(
         coding_job_reads.places,
         "where a job can run now: the cloud computer and each of the user's computers that is a"
-        " Mac with Commands on, awake or not. Call it before a launch on a Mac when you don't"
-        " know which.",
+        " {computer} with Commands on, awake or not. Call it before a launch on a {computer} when"
+        " you don't know which.",
     ),
     "get": Action(
         coding_job_asks.get,
@@ -175,13 +209,11 @@ _ACTIONS: dict[str, Action] = {
     ),
     "dump": Action(
         coding_job_asks.dump,
-        "write the job's FULL transcript (job_id) to a file where it runs, then read it with Read"
-        " or search it with SearchFiles (never Shell: commands in a job's folder are refused)."
-        " Returns the exact path and size, not the contents. JSONL, one message per line (its"
-        " words, reasoning, and each tool it ran with what it was given and what came back); the"
-        " final report is the last line, so Read it with a negative offset. Works mid-job (so"
-        " far) and when it has ended. Use this instead of a reply asking the job to summarize. A"
-        " job that ended has its transcript written already, at the path its end names.",
+        "write the job's FULL transcript (job_id) to a file where it runs (never Shell: commands"
+        " in a job's folder are refused). Returns the exact path and size, not the contents, and"
+        " how to read it there. Works mid-job (so far) and when it has ended. Use this instead of"
+        " a reply asking the job to summarize. A job that ended has its transcript written"
+        " already, at the path its end names.",
     ),
     "watch": Action(
         coding_job_upkeep.watch,
@@ -225,7 +257,7 @@ _ACTIONS: dict[str, Action] = {
     "delete": Action(
         coding_job_asks.delete,
         "delete a job (job_id): it can't be undone. Confirm with the user in a question card"
-        " first, then call with confirm: true. Its folder goes where it ran, a Mac"
+        " first, then call with confirm: true. Its folder goes where it ran, a {computer}"
         " included; its pull request, and a Project folder's Work branch, stay.",
     ),
     "list_artifacts": Action(
@@ -237,23 +269,25 @@ _ACTIONS: dict[str, Action] = {
         "make a new project's repository (a new_repo job's, job_id) on the user's GitHub and"
         " push its work: repo_name and visibility private (never public: the user makes it"
         " public on GitHub), only after the user picked its name in a question card, with"
-        " confirm: true. Never call it before their answer, and never twice for one job.",
+        " confirm: true. Never call it before their answer, and never twice for one job."
+        + _STAYS_ON_A_MAC,
     ),
     "choose": Action(choose, _choose_said, only_for=USERS),
     "sign_in": Action(
         sign_in,
-        "sign the user's Codex in on the cloud computer (agent codex), once: when a Codex job"
-        " failed for want of a sign-in, or the user asks. Returns a link and a one-time code for"
-        " the user to open on any device: show them both in a short message. You're told when"
-        " the sign-in ends; then launch the job again.",
+        "sign the user's Codex in on the cloud computer (agent codex), once: when a Codex job on"
+        " the cloud computer failed for want of a sign-in, or the user asks. Codex on a {computer}"
+        " works under the user's sign-in there, which this doesn't change. Returns a link and a"
+        " one-time code for the user to open on any device: show them both in a short message."
+        " You're told when the sign-in ends; then launch the job again.",
         only_for=("codex",),
     ),
 }
 
 _ABOUT = (
     "Manage coding jobs. A coding job hands work in a repository to a coding agent that runs"
-    " on its own on the cloud computer (or a Mac of the user's): it works in the repository on its"
-    " own Work branch, writes and tests the code, commits it, and reports back. Use this for"
+    " on its own on the cloud computer (or a {computer} of the user's): it works in the repository"
+    " on its own Work branch, writes and tests the code, commits it, and reports back. Use this for"
     " ANY non-trivial work in a repository (a bug fix, a feature, a prototype, a refactor, or"
     " finding out how the code behaves), and to list, inspect, follow up or stop coding"
     " jobs.\n\nActions:\n"
@@ -267,7 +301,7 @@ _AND_MORE = (
     " archives, or recordings to save into its repository in files. Both take files on the"
     " cloud computer (absolute paths or file:// URLs under /data/home, or ~/… paths) and files"
     " Atlas reaches: a screenshot or file the user sent in this chat as {message_file_id}, or"
-    " one Atlas made as {published_id}, which the call copies onto the cloud computer first,"
+    " one Atlas made as {published_id}, which the call copies to where the job runs first,"
     " so never copy one over yourself. https:// is not supported; download it to a file"
     " first. Each is saved under uploads/ in the job's repository (never committed) and its"
     " path listed in the prompt it gets; an image is also shown to it as an image. Documents"
@@ -276,22 +310,25 @@ _AND_MORE = (
     " refused (pass credentials with secret_names). Say what each attachment is for in the"
     " prompt. If a set is over the total, split it between the launch and a follow-up"
     " reply.\n\n"
-    "Coding jobs run on the cloud computer, or on a Mac of the user's in an Atlas folder of"
+)
+# Where jobs run, said of the computer one of the user's runs on.
+_WHERE_JOBS_RUN = (
+    "Coding jobs run on the cloud computer, or on a {computer} of the user's in an Atlas folder of"
     " their own, and never edit the user's own copy of a repository: a job in a Project folder"
-    " works in a side copy of it. On a Mac images and files go"
+    " works in a side copy of it. On a {computer} images and files go"
     " into the job's repository too, the same ways named, at most 12 MB together on one call."
     " Atlas's coding agent's model calls are Atlas's own; never ask the user for a key for it."
 )
 _HOW_IT_WORKS: dict[UsersAgent, str] = {
     "claude_code": (
-        " The user's own Claude Code works on the Mac under their sign-in there (a Claude Pro or"
-        " Max subscription too), never with a key; on the cloud computer with their Claude API"
-        " key, asked for only with RequestSecret, never in the chat."
+        " The user's own Claude Code works on the {computer} under their sign-in there (a Claude"
+        " Pro or Max subscription too), never with a key; on the cloud computer with their Claude"
+        " API key, asked for only with RequestSecret, never in the chat."
     ),
     "codex": (
-        " The user's own Codex works on the Mac under their sign-in there, never with a key; on"
-        " the cloud computer under the sign-in they do there once (sign_in), or an OpenAI API key"
-        " asked for only with RequestSecret (name OPENAI_API_KEY), never in the chat; offer the"
+        " The user's own Codex works on the {computer} under their sign-in there, never with a key;"
+        " on the cloud computer under the sign-in they do there once (sign_in), or an OpenAI API"
+        " key asked for only with RequestSecret (name OPENAI_API_KEY), never in the chat; offer the"
         " sign-in first."
     ),
 }
@@ -316,7 +353,7 @@ _PROPERTIES: JsonObject = {
         "items": _ATTACHMENT,
         "description": "Optional for launch and reply: images the coding agent needs to"
         " see (a screenshot, mock, or chart), as files on the cloud computer (absolute"
-        " paths or file:// URLs under /data/home, or ~/…), or {message_file_id} for one"
+        " paths or file:// URLs under /data/home, or ~/…), or {{message_file_id}} for one"
         " the user sent in this chat, copied over for it. It sees them as images, so"
         " never paste one as markdown in the prompt. A non-image file goes in files.",
     },
@@ -333,12 +370,12 @@ _PROPERTIES: JsonObject = {
     "repo": {
         "type": "string",
         "description": "For launch, unless folder or new_repo: a GitHub Repository the user"
-        " picked for Atlas, as owner/name (acme/site); on a Mac, also one a Project folder's"
+        " picked for Atlas, as owner/name (acme/site); on a {computer}, also one a Project folder's"
         " origin names. Any other is refused.",
     },
     "folder": {
         "type": "string",
-        "description": "For launch on a Mac (where: mac), unless repo or new_repo: a Project"
+        "description": "For launch on a {computer} (where: mac), unless repo or new_repo: a Project"
         " folder's path as projects gives it (~/code/billing). The job works in a side copy of"
         " it.",
     },
@@ -346,7 +383,8 @@ _PROPERTIES: JsonObject = {
         "type": "boolean",
         "description": "Start a new project from scratch, in a repository of its own"
         " that isn't on GitHub until the user asks to publish it (publish_repository)."
-        " Prefer this for greenfield requests when the user has not named an existing"
+        + _STAYS_ON_A_MAC
+        + " Prefer this for greenfield requests when the user has not named an existing"
         ' repo. Pass true as a JSON boolean, not the string "true".',
     },
     "starting_ref": {
@@ -417,9 +455,9 @@ def _schema(own: Own) -> JsonObject:
         for name, action in _ACTIONS.items()
         if not action.only_for or set(action.only_for) & set(own)
     }
+    computer = files_computer.coding_computer()
     listed = "".join(
-        f"- {name}: {action.said if isinstance(action.said, str) else action.said(own)}\n"
-        for name, action in actions.items()
+        f"- {name}: {_said(action, own, computer)}\n" for name, action in actions.items()
     )
     agents = " or ".join(own)
     for_their_own: JsonObject = (
@@ -449,26 +487,45 @@ def _schema(own: Own) -> JsonObject:
         " For the user's own coding agent, only when the user says where it runs (their answer"
         " when asked, or a change): it is remembered for later jobs."
     )
+    properties: dict[str, JsonObject] = {
+        "action": {"type": "string", "enum": list(actions), "description": "What to do."},
+        **cast(dict[str, JsonObject], _PROPERTIES),
+        **cast(dict[str, JsonObject], for_their_own),
+        # No enum: a call naming one switched off gets the tool's own words, not a schema error.
+        "agent": {"type": "string", "description": agent},
+        "where": {
+            "type": "string",
+            "enum": list(PLACES),
+            "description": "Where the job runs: the cloud computer (the default when there is"
+            " one), or a {computer} of the user's only when the user asks for it, for any coding"
+            " agent." + (where if own else ""),
+        },
+    }
+    description = (
+        _ABOUT.format(computer=computer)
+        + listed
+        + _AND_MORE
+        + _WHERE_JOBS_RUN.format(computer=computer)
+        + "".join(_HOW_IT_WORKS[each].format(computer=computer) for each in own)
+    )
     return {
-        "description": _ABOUT + listed + _AND_MORE + "".join(_HOW_IT_WORKS[each] for each in own),
+        "description": description,
         "parameters": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": list(actions), "description": "What to do."},
-                **_PROPERTIES,
-                **for_their_own,
-                "agent": {"type": "string", "description": agent},
-                "where": {
-                    "type": "string",
-                    "enum": list(PLACES),
-                    "description": "Where the job runs: the cloud computer (the default when"
-                    " there is one), or a Mac of the user's only when the user asks for it, for any"
-                    f" coding agent.{where if own else ''}",
-                },
+                name: {**shape, "description": str(shape["description"]).format(computer=computer)}
+                for name, shape in properties.items()
             },
             "required": ["action"],
         },
     }
+
+
+def _said(action: Action, own: Own, computer: str) -> str:
+    """What `action` does, as the model is told of it, said of the `computer` a job runs on."""
+    return (
+        action.said.format(computer=computer) if isinstance(action.said, str) else action.said(own)
+    )
 
 
 def _only_looks(arguments: JsonObject) -> bool:
@@ -483,12 +540,21 @@ def _files(given: object) -> str | None:
 
 
 def _card(call: Call) -> ActionCard:
+    """A launch's card names the computer the job runs on (`where`): the user's own by the
+    platform held with it (a Mac or a computer; one held with none, an Auto Review block's, as
+    `files_computer.coding_computer` says), or the cloud computer; a follow-up's names the job,
+    wherever it runs."""
     arguments = call.arguments
     on_the_mac = arguments.get("where") == MAC
     if arguments.get("action") == "reply":
         app, heading = "Coding job", "Send a coding job more work"
     elif on_the_mac:
-        app, heading = "Mac", "Start a coding job on your Mac"
+        platform = call.target.get("platform")
+        if isinstance(platform, str):
+            computer = files_computer.of(platform)
+        else:
+            computer = "Mac" if files_computer.coding_computer() == "Mac" else "computer"
+        app, heading = files_computer.as_app(computer), f"Start a coding job on your {computer}"
     else:
         app, heading = APP, "Start a coding job on your cloud computer"
     return ActionCard(
@@ -510,7 +576,8 @@ register(
     "CodingAgent",
     _schema(USERS),
     coding_agent,
-    device="cloud computer",
+    # Built from config.yaml's switches when a session pins its tools; a switch changes the prompt
+    # version (`harness.prompt.prompt_version`), so every session pins them again.
     in_toolset=lambda _toolset: _schema(users_coding_agents_on()),
     card=_card,
     namespace="cloud-computer",

@@ -17,12 +17,25 @@ class PasskeyBeginParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     approval_id: str
-    # The revision the user sees: the challenge names it, and a card changed since is refused.
-    expected_revision: int = Field(default=1, ge=1)
-    # This computer, as the device line knows it (`window.atlas.thisDevice()`).
-    device_id: str = Field(min_length=1, max_length=128)
-    # The edits the Approve will carry: the challenge names the charge as they make it.
-    edits: ApprovalEdits | None = None
+    expected_revision: int = Field(
+        default=1,
+        ge=1,
+        description=(
+            "The revision the user sees: the challenge names it, and a card changed since "
+            "is refused."
+        ),
+    )
+    device_id: str = Field(
+        min_length=1,
+        max_length=128,
+        description="This computer, as the device line knows it (`window.atlas.thisDevice()`).",
+    )
+    edits: ApprovalEdits | None = Field(
+        default=None,
+        description=(
+            "The edits the Approve will carry: the challenge names the charge as they make it."
+        ),
+    )
 
 
 class PasskeyBeginResult(BaseModel):
@@ -34,17 +47,25 @@ class PasskeyBeginResult(BaseModel):
     registered: bool
     charge: CardCharge
     challenge_id: str | None = None
-    # Base64 of the exact bytes to sign: canonical JSON naming the card, its revision, the
-    # shop, amount and payment method, and a nonce. Good once, for five minutes.
-    challenge: str | None = None
+    challenge: str | None = Field(
+        default=None,
+        description=(
+            "Base64 of the exact bytes to sign: canonical JSON naming the card, its "
+            "revision, the shop, amount and payment method, and a nonce. Good once, for "
+            "five minutes."
+        ),
+    )
 
 
 class PasskeyRegisterParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     device_id: str = Field(min_length=1, max_length=128)
-    # Base64 DER SubjectPublicKeyInfo, as the desktop's helper made it.
-    public_key: str = Field(min_length=1, max_length=4096)
+    public_key: str = Field(
+        min_length=1,
+        max_length=4096,
+        description="Base64 DER SubjectPublicKeyInfo, as the desktop's helper made it.",
+    )
     algorithm: PasskeyAlgorithm
 
 

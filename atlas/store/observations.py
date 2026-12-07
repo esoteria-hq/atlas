@@ -602,9 +602,14 @@ def newest_slack_message(
         " WHERE source='slack.thread' AND connection_id=? AND resource>=? AND resource<?"
         " AND json_extract(context_json,'$.from_user') IS NOT 1 AND ts IS NOT NULL"
         " ORDER BY CAST(ts AS REAL) DESC LIMIT 1",
-        (connection_id, channel_id + ":", channel_id + ";"),
+        (connection_id, *_starting_with(channel_id + ":")),
     ).fetchone()
     return f"{channel_id}:{row[0]}" if row else None
+
+
+def _starting_with(prefix: str) -> tuple[str, str]:
+    """The range of text that starts with `prefix`, from it to just past its last character."""
+    return prefix, prefix[:-1] + chr(ord(prefix[-1]) + 1)
 
 
 def sender_of(database: sqlite3.Connection, task_id: str) -> tuple[str, str | None] | None:

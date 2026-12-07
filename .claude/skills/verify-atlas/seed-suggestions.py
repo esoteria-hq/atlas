@@ -479,7 +479,7 @@ def cards(database: sqlite3.Connection, world: world_data.World, google: str, no
     return len(world.cards)
 
 
-# The seller's area pages (ESO-217 decision 9): a money app connected, so Finance offers a weekly
+# The seller's area pages: a money app connected, so Finance offers a weekly
 # money read; and apps not connected whose signed-in sites she had in front on her Mac, by how
 # many days ago, so a connect tile says why (3 or more days). Instantly's is the one area connect
 # tile with a site, so it is over the threshold: Sales' tile says `Open on 4 days in the past month.`
@@ -500,7 +500,7 @@ def area_extras(database: sqlite3.Connection, world: world_data.World, now: floa
     zone = ZoneInfo(json.loads((Path(_HOME) / "suggestions-world.json").read_text())["zone"])
     seen = [
         glances.NewGlance(
-            id=f"suggestions-{hashlib.sha1(f'{url}{ago}'.encode()).hexdigest()[:12]}",
+            id=f"suggestions-{hashlib.sha1(f'{url}{ago}'.encode(), usedforsecurity=False).hexdigest()[:12]}",
             device_id="suggestions-mac",
             taken_at=now - ago * 86_400,
             day=datetime.datetime.fromtimestamp(now - ago * 86_400, zone).date().isoformat(),

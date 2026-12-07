@@ -1,5 +1,5 @@
 {
-  "sync": "efbc7273dc46cc2528827871d87164c53a2be424",
+  "sync": "99fe4e38225b2a8e4827e0488138bc49674f4ebc",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -42,7 +42,7 @@
       "settle_waiting": "0dcfd75f3999b79d",
       "settle_left_paying": "404e46d63d13358e"
     },
-    "atlas/approvals/carrying.py": {
+    "atlas/approvals/card_endings.py": {
       "finish": "7fc05f505ecdc182"
     },
     "atlas/approvals/ramp_purchases.py": {

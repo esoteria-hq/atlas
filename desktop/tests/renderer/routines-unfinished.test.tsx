@@ -3,7 +3,16 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FakeRoutines } from "./fake-routines";
 import { openMainWindow, railTo } from "./open-main-window";
-import { NOW, MEETING_PREP, at, routine, openRoutines, rowOf, sayRoutine } from "./routines-world";
+import {
+  NOW,
+  MEETING_PREP,
+  TEMPLATES,
+  at,
+  routine,
+  openRoutines,
+  rowOf,
+  sayRoutine,
+} from "./routines-world";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -12,7 +21,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 it("keeps missing template access in setup and retains unfinished words when reopened", async () => {
-  const routines = new FakeRoutines([]);
+  const routines = new FakeRoutines([], [], TEMPLATES);
   routines.read = () => ({
     name: "Meeting prep",
     description: "Prepare today's meetings",
@@ -23,7 +32,7 @@ it("keeps missing template access in setup and retains unfinished words when reo
     problem: "Choose which connected calendar to use.",
   });
   const { user, engine } = await openRoutines(routines);
-  await user.click(await screen.findByRole("button", { name: /^Say a routine/ }));
+  await user.click(await screen.findByRole("button", { name: "Make the routine" }));
   let sheet = await screen.findByRole("dialog", { name: "New routine" });
   await user.click(within(sheet).getByRole("tab", { name: "Templates" }));
   await user.click(within(sheet).getByRole("button", { name: /^Meeting prep/ }));
@@ -33,7 +42,7 @@ it("keeps missing template access in setup and retains unfinished words when reo
   expect(within(sheet).getByRole("button", { name: "Create routine" })).toBeDisabled();
   expect(engine.calls).not.toContain("routine.save");
   await user.click(within(sheet).getByRole("button", { name: "Close" }));
-  await user.click(screen.getByRole("button", { name: /^Say a routine/ }));
+  await user.click(screen.getByRole("button", { name: "Make the routine" }));
   sheet = await screen.findByRole("dialog", { name: "New routine" });
   expect(
     within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -56,7 +65,7 @@ it("keeps unfinished routine setup private to its configured Profile", async () 
     server: { serverUrl: "http://127.0.0.1:8701", token: "other-profile" },
   });
   await railTo(other.user, "Routines");
-  await other.user.click(await screen.findByRole("button", { name: /^Say a routine/ }));
+  await other.user.click(await screen.findByRole("button", { name: "Make the routine" }));
   drawer = await screen.findByRole("dialog", { name: "New routine" });
   expect(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),

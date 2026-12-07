@@ -23,6 +23,19 @@ package's in its `*.dist-info` folder.
 - Base images: [python](https://hub.docker.com/_/python) (`3.12-slim-trixie`, Debian 13) and
   [astral-sh/uv](https://github.com/astral-sh/uv) 0.11.2 (MIT or Apache 2.0), which only builds it.
 
+## Microsoft's Visual C++ runtime on Windows
+
+Atlas doesn't carry or serve Microsoft's Visual C++ runtime. On Windows, the installer
+(`scripts/install-windows/code.ps1`) has the user's PC download Microsoft's Visual C++ v14
+Redistributable (`vc_redist.x64.exe`) from Microsoft, at the permalink Microsoft documents
+(<https://aka.ms/vc14/vc_redist.x64.exe>). It checks that it came over https and carries
+Microsoft's signature, and copies `msvcp140.dll` and `msvcp140_1.dll` out of it beside the
+install's Python, without running it. Each file must have a valid signature under Microsoft's
+root (its own, or a Windows catalog's), name itself as that file from Microsoft Corporation, be
+version 14.40 or newer, and be built for x64. The files stay Microsoft's, copyright Microsoft
+Corporation, under Microsoft's license terms for the Redistributable
+(<https://aka.ms/VCRedistLicense>), not under Atlas's Apache 2.0 license.
+
 ## T3 Code's render counter
 
 `desktop/tests/renders/render-counter.ts`, which counts React's commits and component renders
@@ -241,13 +254,14 @@ skills of those names (Cursor's Task tool and model roles replaced by Claude Cod
 `why`'s evidence sources replaced by this repo's git history, ADRs, specs, tickets and reference
 studies; `architect` takes in the parts of `pstack/skills/arena/` it used). Their `references/`
 files, `.claude/skills/in-your-own-words/`, `sharpen/`, and the `principle-*` skills
-(`attack-the-premise`, `boundary-discipline`, `build-the-lever`, `exhaust-the-design-space`,
-`experience-first`, `foundational-thinking`, `guard-the-context-window`, `laziness-protocol`,
-`migrate-callers-then-delete-legacy-apis`, `minimize-reader-load`, `never-block-on-the-human`,
+(`attack-the-premise`, `boundary-discipline`, `build-the-lever`, `experience-first`,
+`foundational-thinking`, `laziness-protocol`, `minimize-reader-load`, `never-block-on-the-human`,
 `outcome-oriented-execution`, `prove-it-works`, `redesign-from-first-principles`,
 `sequence-verifiable-units`, `subtract-before-you-add`, `type-system-discipline`) are copied with
 links to principles this repo keeps elsewhere pointed at the checks `scripts/check changed` runs or the `correct`
-skill, and a line of Atlas context in a few.
+skill, and a line of Atlas context in a few. Poteto-mode's one-line entries for
+`exhaust-the-design-space`, `guard-the-context-window` and `migrate-callers-then-delete-legacy-apis`
+keep what this repo had of those three skills.
 
 MIT License — Copyright (c) 2026 Lauren Tan
 

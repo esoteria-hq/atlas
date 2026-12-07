@@ -29,6 +29,7 @@ from atlas.integrations.mail_types import (
     answering,
 )
 from atlas.integrations.microsoft import GRAPH
+from atlas.integrations.outlook_reading import received_seconds
 from atlas.integrations.url_parts import segment
 
 type Json = dict[str, Any]
@@ -398,7 +399,7 @@ def _summary(conversation_id: str, found_newest_first: list[Json]) -> ThreadSumm
         messages=len(newest_first),
         unread=any(not message.get("isRead", True) for message in newest_first),
         snippet=str(newest.get("bodyPreview", "")),
-        received=_millis(received),
+        received=received_seconds(received),
     )
 
 
@@ -419,13 +420,6 @@ def _recipients(addresses: list[str]) -> list[Json]:
             {"emailAddress": {"address": email, **({"name": name.strip()} if rest else {})}}
         )
     return found
-
-
-def _millis(received: str) -> int:
-    try:
-        return int(datetime.fromisoformat(received.replace("Z", "+00:00")).timestamp() * 1000)
-    except ValueError:
-        return 0
 
 
 async def _get(

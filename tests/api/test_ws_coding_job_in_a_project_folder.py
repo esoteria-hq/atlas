@@ -70,17 +70,107 @@ def test_a_launch_with_a_folder_starts_the_job_in_a_side_copy_of_that_project(
     assert card["project"] == "billing"
 
 
-def test_its_brief_says_any_git_command_works_and_how_its_branch_is_pushed_with_no_git_rules(
+def test_a_job_on_a_linux_app_says_its_project_is_on_the_users_linux_computer(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
+        fake_openai.reply("The login fix is on its branch in billing.")
+        ended(computer, done(job_id, pr_url=None, not_pushed="The project has no remote."))
+        rpc.events_until_complete(session_id=session)
+
+    launched = output(fake_openai, "launch")
+    assert launched["project"] == (
+        "the project billing on the user's Linux computer (~/code/billing)"
+    )
+    note = task_note(fake_openai.requests[-1])
+    assert f"Branch: atlas/{job_id}, in the project billing on the user's Linux computer" in note
+
+
+def test_a_jobs_end_has_atlas_say_how_the_push_went_by_its_own_push_never_the_jobs(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    # Told to push, a Linux job's own push fails in its box with no sign-in; Atlas must not tell the
+    # user the remote is broken when its own push worked.
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        session, job_id, _ = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
+        fake_openai.reply("The login fix is on its branch in billing.")
+        ended(
+            computer,
+            done(
+                job_id,
+                pr_url=None,
+                not_pushed=f"Atlas pushed atlas/{job_id} to the project's origin, but opened no"
+                " pull request: Atlas opens pull requests only on GitHub.",
+                summary="Fixed. Push failed: origin does not appear to be a git repository.",
+            ),
+        )
+        rpc.events_until_complete(session_id=session)
+
+    note = task_note(fake_openai.requests[-1])
+    assert f"Atlas pushed atlas/{job_id} to the project's origin" in note
+    assert "Say how the push went from Atlas's words here, never the job's summary" in note
+    assert "a push it tried itself fails" in note
+
+
+def test_a_start_that_says_no_pull_request_will_open_has_atlas_tell_the_user_as_it_starts(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    signed_out = (
+        "GitHub's command-line tool (gh) isn't signed in on this computer, so unless the user"
+        " signs in with `gh auth login` before the job ends, Atlas pushes its branch but opens no"
+        " pull request."
+    )
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        session = ask(fake_openai, rpc, IN_BILLING, "Fix the login in billing", "On it.")
+        start = computer.next_ask()
+        job_id = start["params"]["job_id"]
+        computer.answer(start, working(job_id, not_pushed=signed_out))
+        rpc.events_until_complete(session_id=session)
+
+    message = output(fake_openai, "launch")["message"]
+    assert signed_out in message, message
+    assert "pass this on to the user" in message.split(signed_out, 1)[1].lower(), message
+
+
+def test_coding_agent_says_a_jobs_prompt_says_nothing_of_pushing_even_when_the_user_asks() -> None:
+    said = json.dumps(next(each for each in definitions("chat") if each["name"] == "CodingAgent"))
+
+    assert "its prompt says nothing of pushing, neither to push nor not to, even when the" in said
+
+
+def test_its_brief_says_which_git_commands_work_and_how_its_branch_is_pushed_with_no_git_rules(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_commands") as mac:
         _, _, start = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
 
     brief = start["brief"]
-    assert "any git command works here (stash, tag, other branches, rebase, gc)" in brief
+    assert "git works here as anywhere (stash, tag, other branches, rebase)" in brief
     assert "amended or rebased commits included" in brief
     for gone in ("never with force", ".github/", "Make no other branch", "don't switch branches"):
         assert gone not in brief
+
+
+def test_its_brief_says_a_checked_out_branch_holds_and_on_a_mac_and_linux_what_git_cannot_do(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, _, on_a_mac = launched_always(client, rpc, fake_openai, mac, IN_BILLING)
+    with mac_on_the_line(client, "mac_commands", platform="linux") as computer:
+        _, _, on_linux = launched_always(client, rpc, fake_openai, computer, IN_BILLING)
+
+    held = "A branch the user or another job has checked out can't move."
+    cannot = (
+        "The project's packed refs can't be rewritten here: deleting a branch or tag can fail,"
+        " git pack-refs fails and git gc packs no refs."
+    )
+    for brief in (on_a_mac["brief"], on_linux["brief"]):
+        assert held in brief and cannot in brief
+        assert "any git command works" not in brief and "gc)" not in brief
+    hidden = "The user's own checkout shows only its git data here"
+    assert hidden in on_linux["brief"] and hidden not in on_a_mac["brief"]
 
 
 def test_its_brief_says_as_facts_which_branch_is_pushed_and_where_git_config_keeps_settings(
@@ -113,6 +203,16 @@ def test_coding_agent_says_a_mac_job_may_take_the_branch_the_user_names() -> Non
 
     assert "A job on a Mac may make or rename its branch, a branch the user names" in said
     assert "Atlas pushes the branch it ends on" in said
+
+
+def test_coding_agent_says_a_job_never_commits_on_a_branch_the_user_has_checked_out() -> None:
+    # Briefed to commit on the project's current branch, a job once moved the user's checked-out
+    # main with git update-ref, leaving their checkout's files a staged reversal of its work.
+    said = json.dumps(next(each for each in definitions("chat") if each["name"] == "CodingAgent"))
+
+    assert (
+        "never a branch the user or another job has checked out, which it can't commit on" in said
+    )
 
 
 def test_a_job_that_ended_on_another_branch_is_named_by_it_in_its_news_its_card_and_its_delete(

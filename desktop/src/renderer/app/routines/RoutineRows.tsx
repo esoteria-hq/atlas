@@ -1,7 +1,8 @@
-// The pieces routine lists share (a paper list, a named row, the on/off switch) and a routine's ⋯
-// and Delete.
+// The pieces routine lists share (a paper list, a named row, a tag, the on/off switch) and a
+// routine's ⋯ and Delete.
 import type React from "react";
 import type { Routine } from "../../api/routines";
+import { type AreaId, areaById } from "../work";
 import { Icon } from "../../components/icon";
 import { Button, buttonVariants } from "../../components/ui/button";
 import {
@@ -17,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Switch } from "../../components/ui/switch";
 import { cn } from "../../lib/utils";
 
 const FRAME =
@@ -44,8 +44,22 @@ export function Named({
   );
 }
 
-export function ModeSwitch({ r, onSet }: { r: Routine; onSet: (on: boolean) => void }) {
-  return <Switch on={r.on} onFlip={() => onSet(!r.on)} label={r.name} />;
+export function Tag({ warn = false, children }: { warn?: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "rounded-[6px] px-[7px] py-[3px] text-label font-medium whitespace-nowrap",
+        warn ? "bg-warn-soft text-warn" : "bg-paper-3 text-ink-2",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function AreaTag({ area }: { area?: AreaId | null }) {
+  const named = area ? areaById(area) : null;
+  return named ? <Tag>{named.label}</Tag> : null;
 }
 
 export function RoutineMenu({

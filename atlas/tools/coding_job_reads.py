@@ -2,7 +2,8 @@
 
 import json
 
-from atlas.coding_agent_kinds import KINDS, coding_agent
+from atlas import files_computer
+from atlas.coding_agent_kinds import KINDS, MAC, TAKES_CODING_JOBS, coding_agent
 from atlas.connections import github
 from atlas.connections.reach import NotConnected, reachable
 from atlas.devices.devices import Devices
@@ -28,12 +29,11 @@ _MOST_LISTED = 100
 _REPOSITORIES_PAGE = 100
 _PROJECTS_S = 30
 _PROJECTS_NOT_ON_A_MAC = (
-    "Project folders are read only on a Mac, and the user's computer with Commands on is"
-    " {computer}."
+    "Project folders are read only on a Mac or a Linux computer, and the user's computer with"
+    " Commands on is {computer}."
 )
 # The folders of the home folder macOS keeps Atlas out of until the user lets it in.
 _GUARDED = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}
-_NOT_GITHUB = {"other": "not on GitHub", "none": "none"}
 
 
 def listing(args: JsonObject, context: ToolContext) -> str:
@@ -140,17 +140,17 @@ def places(_args: JsonObject, context: ToolContext) -> str:
         else set[str]()
     )
     for device in stored_devices.with_connector(context.database, COMMANDS):
-        mac = device.platform == "macos"
+        takes = device.platform in TAKES_CODING_JOBS
         listed.append(
             {
-                "where": "mac" if mac else device.platform,
+                "where": MAC if takes else device.platform,
                 "name": device.name,
                 "device_id": device.id,
-                "ready": mac and device.id in on_line,
+                "ready": takes and device.id in on_line,
                 "why_not": None
-                if mac and device.id in on_line
-                else "Coding jobs run only on a Mac."
-                if not mac
+                if takes and device.id in on_line
+                else "Coding jobs run only on a Mac or a Linux computer."
+                if not takes
                 else "Asleep, or Atlas isn't running on it.",
             }
         )
@@ -158,14 +158,15 @@ def places(_args: JsonObject, context: ToolContext) -> str:
     if not listed:
         said["message"] = (
             "No place can run a coding job: this Atlas has no cloud computer and none of the"
-            " user's Macs has Commands on."
+            f" user's {files_computer.coding_computer()}s has Commands on."
         )
     return json.dumps(said, ensure_ascii=False)
 
 
 async def projects(args: JsonObject, context: ToolContext) -> str:
     """The user's Project folders on their Mac with Commands on: each git project's name, path,
-    branch and the GitHub repository its origin names, read there without running git."""
+    branch and its remote (its origin): the GitHub repository it names, else its address, read
+    there without running git."""
     mac = the_mac(args, context, not_a_mac=_PROJECTS_NOT_ON_A_MAC)
     if isinstance(mac, str):
         return tool_error(mac)
@@ -178,11 +179,7 @@ async def projects(args: JsonObject, context: ToolContext) -> str:
             "name": each["name"],
             "path": each["path"],
             "branch": each["branch"],
-            **(
-                {"repo": each["origin"]["repo"]}
-                if each["origin"]["kind"] == "github"
-                else {"origin": _NOT_GITHUB[each["origin"]["kind"]]}
-            ),
+            **_remote(each["origin"]),
         }
         for each in found["folders"]
     ]
@@ -197,10 +194,20 @@ async def projects(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+def _remote(origin: JsonObject) -> JsonObject:
+    """A Project folder's remote, its origin: `repo` on GitHub, else `remote`, its address, or
+    null for none."""
+    if origin["kind"] == "github":
+        return {"repo": origin["repo"]}
+    return {"remote": origin["address"] if origin["kind"] == "other" else None}
+
+
 def _projects_said(folders: list[JsonObject], found: JsonObject, mac: str) -> str:
     said = (
         f"The git projects in the user's home folder on {mac}. Call one by its name to the user,"
-        " never its whole path; repo is the GitHub repository its origin names."
+        " never its whole path. repo is the GitHub repository a project's remote names; remote is"
+        " the address of a project's remote that isn't on GitHub, null where it has none. Atlas"
+        " pushes a job's branch to its project's remote, opening a pull request only on GitHub."
         if folders
         else f"No project folder (a folder holding .git) is in the user's home folder on {mac}."
     )
@@ -225,7 +232,11 @@ def list_artifacts(args: JsonObject, context: ToolContext) -> str:
     if isinstance(job, str):
         return job
     found = job.result.artifacts if job.result else ()
-    where = "the user's Mac" if job.place == "mac" else "the cloud computer"
+    where = (
+        f"the user's {files_computer.coding_computer()}"
+        if job.place == MAC
+        else "the cloud computer"
+    )
     return json.dumps(
         {
             "job_id": job.job_id,

@@ -3,7 +3,7 @@
 What `document.list`, `document.get` and `document.read` serve, and how each kind of document is read. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
 `document.list`, `document.get` and `document.read` (`api/brief_handlers.py`) serve everything
-Atlas wrote for the user (`.scratch/documents/spec.md`), assembled in `api/written_documents.py`:
+Atlas wrote for the user, assembled in `api/written_documents.py`:
 brief editions, the PDF, Office, Markdown, text and web-page files Atlas made in the user's chats
 (`store/published_files.made_in_chats`, chats as `sessions.REPS_CHAT` defines them, never Compose,
 a page's ask or a brief's session), and the same kinds of file their routines' runs made
@@ -18,7 +18,7 @@ storyboard is never a document, sent or not (`document_sources.storyboards`): it
 whether its plan works, a step on the way to the deck, so Documents lists only the deck, and
 nothing when the user never approves the plan. A file a Subagent
 made, or one made while the user discussed a card (`execution.ask`), belongs to its root work
-(`published_files._WORK`: up `tasks.parent_id` to the root task, and from a card's discussion
+(`published_files._ROOT_WORK`: up `tasks.parent_id` to the root task, and from a card's discussion
 session to the card's task) and is listed under that work's kind, window and name; a page ask's or
 Compose's root keeps theirs out. A Canvas (`.canvas.tsx`) is a document too, titled by
 `canvases.title` and listed once, at its newest version, wherever each version was made. Each file
@@ -32,10 +32,9 @@ opened (`store/document_reads.py`). A
 brief carries its sources (`store/brief_sources.py`): what its run's finished steps opened, read
 off their answers by tool (`store/read_names.steps_read`; a Rolodex page by its name, a source
 note not at all), never search hits, ids, paths or the model's words. A brief reads the Rolodex
-with its page tools (`brief_execution.SOURCE_TOOLS`: a skill's `crm` and `wiki` both name them),
-and a body that cites a page or source note by its path is kept with the page's name instead
+with its page tools, and a body that cites a page or source note by its path is kept with the page's name instead
 (`store/briefs.py`).
-Every document reads as one card (.scratch/home-today-output/issues/04): its `title` is a real
+Every document reads as one card: its `title` is a real
 heading and its `preview` the line under it. A meeting's brief lists by its meeting's name, kept
 apart from its kind (`briefs.meeting_title`): `Post-meeting brief: Globex renewal call` lists as
 `Globex renewal call`. Its whole title is still stored (`store/brief_titles.py`), as Atlas 0.1.10

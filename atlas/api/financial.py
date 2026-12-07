@@ -10,9 +10,12 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from atlas.api.background_loops import passed
-from atlas.api.contracts.financial import FinancialChangedPayload, FinancialSummary
+from atlas.api.contracts.financial import (
+    FinancialChangedPayload,
+    FinancialSummary,
+    FinancialSummaryParams,
+)
 from atlas.api.contracts.registry_worth import FINANCIAL_SUMMARY
-from atlas.api.contracts.worth import WorthTallyParams
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.method_answers import answered_by
 from atlas.api.month_worth import this_month
@@ -26,6 +29,7 @@ from atlas.store.financial_evidence import origin_task, readable
 from atlas.store.lifecycles import TASKS
 from atlas.store.month_worth import Month
 from atlas.text_security import redact
+from atlas.work_areas import WorkArea
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -33,13 +37,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-async def summary(connection: RpcConnection, params: WorthTallyParams) -> FinancialSummary:
+async def summary(connection: RpcConnection, params: FinancialSummaryParams) -> FinancialSummary:
     month = this_month(params.month, connection.accounts.clock().timestamp())
-    return summary_of(connection.database, month)
+    return summary_of(connection.database, month, params.area)
 
 
-def summary_of(database: sqlite3.Connection, month: Month) -> FinancialSummary:
-    return FinancialSummary(**financial.summary(database, month))
+def summary_of(
+    database: sqlite3.Connection, month: Month, area: WorkArea | None = None
+) -> FinancialSummary:
+    return FinancialSummary(**financial.summary(database, month, area))
 
 
 async def recover(

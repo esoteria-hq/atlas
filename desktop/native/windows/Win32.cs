@@ -3,6 +3,9 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
+// Every library this code imports is a Windows system one; looking only in System32 keeps a planted copy elsewhere from loading.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 internal static class Win32
 {
     public const int WH_KEYBOARD_LL = 13;

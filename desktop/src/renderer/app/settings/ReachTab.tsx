@@ -1,4 +1,5 @@
 // Settings › Auto-review: what Atlas can do without asking the user.
+import { MANY_PEOPLE } from "../../../contract/generated";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { AutoReviewSection } from "./AutoReview";
@@ -12,7 +13,7 @@ const ALWAYS_ASKS = [
   "Deleting for good",
   "Access changes",
   "Campaigns",
-  "Sends to more than 10 people",
+  `Sends to more than ${MANY_PEOPLE} people`,
   "Attachments and private links",
 ] as const;
 
@@ -40,7 +41,9 @@ export function ReachTab() {
         <Button variant="link" onClick={() => navigator.go("connectors")}>
           Connectors
         </Button>{" "}
-        → the app → Manage. An action set to Always allow there goes without your rules.
+        → the app → Manage. An action set to Always allow there goes without your rules, except a
+        send in a routine, a Wake-up or a chat where Atlas has read what others wrote, such as an
+        email, a web page or a Slack message.
       </p>
     </SettingsFrame>
   );

@@ -97,7 +97,17 @@ KINDS = (
     ),
 )
 _BY_ENDING = {ending: kind for kind in KINDS for ending in kind.endings}
-_BY_MEDIA_TYPE = {kept: kind for kind in reversed(KINDS) for kept in kind.endings.values()}
+
+
+def _first_kind_by_media_type() -> dict[str, Kind]:
+    found: dict[str, Kind] = {}
+    for kind in KINDS:
+        for kept in kind.endings.values():
+            found.setdefault(kept, kind)
+    return found
+
+
+_BY_MEDIA_TYPE = _first_kind_by_media_type()
 
 
 _BYTES = "application/octet-stream"

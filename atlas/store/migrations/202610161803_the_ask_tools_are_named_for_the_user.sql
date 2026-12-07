@@ -1,13 +1,12 @@
 -- The ask tools are named for the user: `ask_rep` is `ask_user` and `browser_ask_rep` is
--- `browser_ask_user` (.scratch/instructions-rewrite/issues/03-rename-sweep.md). Everything stored
--- that names them is renamed here, so nothing reads the old names again: each session's pinned
--- tools and catalog, a transcript's calls (a bridged tool_call's target too), its tool results
--- and Atlas's own words in it, the steps a waiting question is read from and their receipts,
--- checkpoints, to-do lists, Notepad pages, kept results, stuck cards, routines (with their
--- cards, automation scope, memory and proposals), sessions' own instructions and skill drafts.
--- A name stands as a name after a space, quote, backtick, bracket or line break, or at the start;
--- words that merely hold it ("task_report") are left alone. The user's own messages are theirs and
--- stay as typed.
+-- `browser_ask_user`. Everything stored that names them is renamed here, so nothing reads the old
+-- names again: each session's pinned tools and catalog, a transcript's calls (a bridged tool_call's
+-- target too), its tool results and Atlas's own words in it, the steps a waiting question is read
+-- from and their receipts, checkpoints, to-do lists, Notepad pages, kept results, stuck cards,
+-- routines (with their cards, automation scope, memory and proposals), sessions' own instructions
+-- and skill drafts. A name stands as a name after a space, quote, backtick, bracket or line break,
+-- or at the start; words that merely hold it ("task_report") are left alone. The user's own
+-- messages are theirs and stay as typed.
 --
 -- Pinned tool lists are stored in frozen_texts under the SHA-256 of their text, which SQL can't
 -- compute: a renamed list is stored under its old hash prefixed `ask-tools-renamed:` (a key no

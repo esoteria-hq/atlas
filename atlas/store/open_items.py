@@ -483,18 +483,6 @@ def paused_sharing(
     return sorted(found.values(), key=lambda item: (item.created_at, item.id))[:limit]
 
 
-def cited_resources(database: sqlite3.Connection, connection_id: str, prefix: str) -> list[str]:
-    """Most recently updated first, at most 100: targets to read, never authority to read them."""
-    rows = database.execute(
-        "SELECT DISTINCT json_extract(ref.value,'$.resource') FROM open_items AS item, "
-        "json_each(item.sources_json) AS ref WHERE item.status='open' "
-        "AND json_extract(ref.value,'$.connection_id')=? "
-        "AND json_extract(ref.value,'$.resource') LIKE ? ORDER BY item.updated_at DESC LIMIT 100",
-        (connection_id, prefix + "%"),
-    ).fetchall()
-    return [cast(str, row[0]) for row in rows if isinstance(row[0], str)]
-
-
 def _paused_match(
     database: sqlite3.Connection,
     goal: str,
@@ -575,13 +563,6 @@ def _root_of(database: sqlite3.Connection, task_id: str) -> str:
 
     task = tasks.find(database, task_id) if task_id else None
     return tasks.root(database, task).id if task else ""
-
-
-def citing(database: sqlite3.Connection, refs: list[dict[str, str]]) -> Item | None:
-    """The oldest open item citing one of `refs`; None when none does
-    (docs/adr/2026-11-15-one-run-per-open-item.md)."""
-    found = [item for item, _ in _citing(database, refs, refs).values()]
-    return min(found, key=lambda item: (item.created_at, item.id)) if found else None
 
 
 def citing_change(database: sqlite3.Connection, change: observations.Observation) -> Item | None:

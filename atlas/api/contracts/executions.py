@@ -14,6 +14,7 @@ from atlas.api.contracts.secure_forms import SecureForm
 from atlas.api.contracts.stored_sessions import HistoryMessage
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import ProductivityCategory, Worth, WorthEstimate
+from atlas.work_areas import WorkArea
 
 
 class ExecutionAnswer(BaseModel):
@@ -28,7 +29,7 @@ class ExecutionAnswer(BaseModel):
 
 # What started the work: the user's routine, something in their apps, a connection's review, an
 # Open item's check run, something Atlas follows with no run of its own (an offer, a promise, a
-# job), or the user's ask.
+# job), or the user's ask (`rep`).
 type ExecutionOriginKind = Literal["routine", "event", "connection", "check", "follow", "rep"]
 
 
@@ -45,6 +46,7 @@ class ExecutionOrigin(BaseModel):
 type StuckFix = Literal["connect", "take_over", "try_again"]
 # An open Open item's tracking (its `monitoring`).
 type OpenItemTracking = Literal["active", "paused", "stopped"]
+type CardUrgency = Literal["now", "today", "whenever"]
 
 
 class ExecutionCard(BaseModel):
@@ -54,97 +56,208 @@ class ExecutionCard(BaseModel):
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
+    area: WorkArea | None = Field(
+        default=None, description="The work area of the chat its work runs in; null for none."
+    )
     needs_you: bool = False
-    # How soon a card that needs the user does: now (its item's deadline within hours, or a stated
-    # urgent reason), today, or whenever; null when it needs nothing.
-    urgency: Literal["now", "today", "whenever"] | None = None
-    # When the card leaves Needs you if the user does nothing, only when the time is real (its
-    # work's own moment or its Open item's deadline, `CardEnd`); null when it needs nothing.
-    ends: CardEnd | None = None
-    # The Open item the card follows, by id; null for a card no item owns (Pause and Stop act on
-    # it).
-    open_item_id: str | None = None
-    # How Atlas follows that item while it is open: active (Pause and Stop), paused or stopped
-    # (Resume); null for a card no open item owns, or whose item closed: nothing to follow.
-    tracking: OpenItemTracking | None = None
-    # Work Atlas started itself, nobody asking: Dismiss asks the user why for a few seconds
-    # (trail.dismiss_reason), and Stop bringing these is offered. False for a chat's work, a routine
-    # the user made, and work they asked for.
-    own_work: bool = False
-    # Why the work can't go on, in Atlas's words, while it is stuck (it then needs the user), and
-    # the one fix the engine can carry out, which every stuck card has; both null while it isn't.
-    stuck_reason: str | None = None
+    urgency: CardUrgency | None = Field(
+        default=None,
+        description=(
+            "How soon a card that needs the user does: now (its item's deadline within hours, or "
+            "a stated urgent reason), today, or whenever; null when it needs nothing."
+        ),
+    )
+    ends: CardEnd | None = Field(
+        default=None,
+        description=(
+            "When the card leaves Needs you if the user does nothing, only when the time is real "
+            "(its work's own moment or its Open item's deadline, `CardEnd`); null when it needs "
+            "nothing."
+        ),
+    )
+    open_item_id: str | None = Field(
+        default=None,
+        description=(
+            "The Open item the card follows, by id; null for a card no item owns (Pause and Stop "
+            "act on it)."
+        ),
+    )
+    tracking: OpenItemTracking | None = Field(
+        default=None,
+        description=(
+            "How Atlas follows that item while it is open: active (Pause and Stop), paused or "
+            "stopped (Resume); null for a card no open item owns, or whose item closed: nothing "
+            "to follow."
+        ),
+    )
+    own_work: bool = Field(
+        default=False,
+        description=(
+            "Work Atlas started itself, nobody asking: Dismiss asks the user why for a few "
+            "seconds (trail.dismiss_reason), and Stop bringing these is offered. False for a "
+            "chat's work, a routine the user made, and work they asked for."
+        ),
+    )
+    stuck_reason: str | None = Field(
+        default=None,
+        description=(
+            "Why the work can't go on, in Atlas's words, while it is stuck (it then needs the "
+            "user), and the one fix the engine can carry out, which every stuck card has; both "
+            "null while it isn't."
+        ),
+    )
     stuck_fix: StuckFix | None = None
-    # The connector Connect opens (a provider id, such as hubspot); null for any other fix.
-    stuck_connector: str | None = None
-    # The card's first line while it is stuck: one plain sentence of what Atlas needs from the
-    # user and why, which its main key does (`store.stuck_needs.need`), with `stuck_reason` and
-    # `communication` folded under Details; null while it isn't stuck.
-    stuck_need: str | None = None
-    # Atlas wrote the stuck card, so `communication` is what happened before it got stuck; false
-    # when the engine raised it, whose `communication` may be an earlier result.
-    stuck_by_atlas: bool = False
+    stuck_connector: str | None = Field(
+        default=None,
+        description=(
+            "The connector Connect opens (a provider id, such as hubspot); null for any other fix."
+        ),
+    )
+    stuck_need: str | None = Field(
+        default=None,
+        description=(
+            "The card's first line while it is stuck: one plain sentence of what Atlas "
+            "needs from the user and why, which its main key does "
+            "(`store.stuck_needs.need`), with `stuck_reason` and `communication` folded "
+            "under Details; null while it isn't stuck."
+        ),
+    )
+    stuck_by_atlas: bool = Field(
+        default=False,
+        description=(
+            "Atlas wrote the stuck card, so `communication` is what happened before it "
+            "got stuck; false when the engine raised it, whose `communication` may be an "
+            "earlier result."
+        ),
+    )
     about: CardAbout = Field(default_factory=CardAbout)
-    # The change to its own routine the work proposed (Apply on its stuck card says yes to it);
-    # null when it proposed none.
-    # The open deal the work reaches, worked out by the engine from the Rolodex: an approval card
-    # it prepared reaches it, or someone on its app item is on it; null when it reaches none.
-    worth: Worth | None = None
-    # Atlas's estimate of the work's worth, with no open deal behind it; null when it gave none.
-    estimate: WorthEstimate | None = None
+    worth: Worth | None = Field(
+        default=None,
+        description=(
+            "The open deal the work reaches, worked out by the engine from the Rolodex: an "
+            "approval card it prepared reaches it, or someone on its app item is on it; null "
+            "when it reaches none."
+        ),
+    )
+    estimate: WorthEstimate | None = Field(
+        default=None,
+        description=(
+            "Atlas's estimate of the work's worth, with no open deal behind it; null when it "
+            "gave none."
+        ),
+    )
     id: str
     routine_id: str | None
     origin: ExecutionOrigin
-    # A status card: it only says how Atlas's own work went (a routine's missed run,
-    # work that ended early, the Open-items move, a login card). It is no Finding, so Home's
-    # Today's output leaves it out; What Atlas did keeps it, and one that needs the user still
-    # shows where Home lists what holds Atlas up.
-    status_card: bool = False
-    # Grow, Save or Answer, as Atlas chose it, with its reason.
-    category: ProductivityCategory = "answer"
+    status_card: bool = Field(
+        default=False,
+        description=(
+            "A status card: it only says how Atlas's own work went (a routine's missed "
+            "run, work that ended early, the Open-items move, a login card). It is no "
+            "Finding, so Home's Today's output leaves it out; What Atlas did keeps it, "
+            "and one that needs the user still shows where Home lists what holds Atlas "
+            "up."
+        ),
+    )
+    category: ProductivityCategory = Field(
+        default="answer", description="Grow, Save or Answer, as Atlas chose it, with its reason."
+    )
     category_reason: str = ""
     evidence: list[str] = Field(default_factory=list[str], max_length=16)
-    # What happened, in Atlas's words: what changed and what it did or prepared; null while the
-    # work has told the user nothing.
-    communication: str | None = None
-    # What Atlas suggests the user do next, on a result card's Your move line under what happened;
-    # '' when there is nothing. Never a wait: what waits on the user is a card of its own.
-    your_move: str = ""
-    # The published files the communication links, all this card's own work.
-    prepared_files: list[str] = Field(default_factory=list[str], max_length=8)
-    # Every action card this card's own work prepared (its occurrence, follow-ups and helpers),
-    # oldest first, exactly as Approvals has it: same id, payload and state. The user reviews,
-    # edits and decides each one here, and the work that prepared it carries on.
-    reviews: list[ApprovalCard] = Field(default_factory=list[ApprovalCard])
-    # Every Secure Form this card's own work asked for, oldest first: one still waiting is filled,
-    # dismissed or done on the screen here, and the work that asked carries on.
-    secure_forms: list[SecureForm] = Field(default_factory=list[SecureForm])
-    # Set aside by the user's Not now until this moment (the next 8am in their time zone), when it
-    # comes back as it was (sooner, and told, when its work needs them afresh); null while it
-    # isn't.
-    set_aside_until: float | None = None
-    # Removed for good by the user's Dismiss, or withdrawn by Atlas; What Atlas did can bring it
-    # back (trail.bring_back).
-    dismissed: bool = False
-    # Why Atlas withdrew the card itself, in Atlas's words (its ask was already done or no
-    # longer applied); null when the user dismissed it or it isn't dismissed.
-    withdrawn_reason: str | None = None
-    # The card's heading: Atlas's for its result, else its question's, else the routine's name.
-    title: str
+    communication: str | None = Field(
+        default=None,
+        description=(
+            "What happened, in Atlas's words: what changed and what it did or prepared; "
+            "null while the work has told the user nothing."
+        ),
+    )
+    your_move: str = Field(
+        default="",
+        description=(
+            "What Atlas suggests the user do next, on a result card's Your move line "
+            "under what happened; '' when there is nothing. Never a wait: what waits on "
+            "the user is a card of its own."
+        ),
+    )
+    prepared_files: list[str] = Field(
+        default_factory=list[str],
+        max_length=8,
+        description="The published files the communication links, all this card's own work.",
+    )
+    reviews: list[ApprovalCard] = Field(
+        default_factory=list[ApprovalCard],
+        description=(
+            "Every action card this card's own work prepared (its occurrence, follow-ups "
+            "and helpers), oldest first, exactly as Approvals has it: same id, payload "
+            "and state. The user reviews, edits and decides each one here, and the work "
+            "that prepared it carries on."
+        ),
+    )
+    secure_forms: list[SecureForm] = Field(
+        default_factory=list[SecureForm],
+        description=(
+            "Every Secure Form this card's own work asked for, oldest first: one still "
+            "waiting is filled, dismissed or done on the screen here, and the work that "
+            "asked carries on."
+        ),
+    )
+    set_aside_until: float | None = Field(
+        default=None,
+        description=(
+            "Set aside by the user's Not now until this moment (the next 8am in their "
+            "time zone), when it comes back as it was (sooner, and told, when its work "
+            "needs them afresh); null while it isn't."
+        ),
+    )
+    dismissed: bool = Field(
+        default=False,
+        description=(
+            "Removed for good by the user's Dismiss, or withdrawn by Atlas; What Atlas "
+            "did can bring it back (trail.bring_back)."
+        ),
+    )
+    withdrawn_reason: str | None = Field(
+        default=None,
+        description=(
+            "Why Atlas withdrew the card itself, in Atlas's words (its ask was already "
+            "done or no longer applied); null when the user dismissed it or it isn't "
+            "dismissed."
+        ),
+    )
+    title: str = Field(
+        description=(
+            "The card's heading: Atlas's for its result, else its question's, else the "
+            "routine's name."
+        )
+    )
     scheduled_at: float
     task: TaskView
     files: list[ArtifactView] = Field(default_factory=list[ArtifactView])
     followups: list[TaskView] = Field(default_factory=list[TaskView])
     answers: list[ExecutionAnswer] = Field(default_factory=list[ExecutionAnswer])
-    # The user's discussion of the card, who said what; in `execution.list` each message's
-    # `parts` are empty, its reply's steps and cards kept for `execution.get`.
-    discussion: list[HistoryMessage] = Field(default_factory=list[HistoryMessage])
-    # How many of the discussion's earliest messages a list asked for its newest exchange left
-    # out, which `execution.get` carries; 0 when it carries them all.
-    discussion_left_out: int = 0
-    # How many finished follow-ups a list asked for the live ones left out (all but the newest),
-    # which `execution.get` carries; 0 when it carries them all.
-    followups_left_out: int = 0
+    discussion: list[HistoryMessage] = Field(
+        default_factory=list[HistoryMessage],
+        description=(
+            "The user's discussion of the card, who said what; in `execution.list` each "
+            "message's `parts` are empty, its reply's steps and cards kept for "
+            "`execution.get`."
+        ),
+    )
+    discussion_left_out: int = Field(
+        default=0,
+        description=(
+            "How many of the discussion's earliest messages a list asked for its newest "
+            "exchange left out, which `execution.get` carries; 0 when it carries them "
+            "all."
+        ),
+    )
+    followups_left_out: int = Field(
+        default=0,
+        description=(
+            "How many finished follow-ups a list asked for the live ones left out (all "
+            "but the newest), which `execution.get` carries; 0 when it carries them all."
+        ),
+    )
 
     @model_validator(mode="after")
     def stuck_with_its_fix(self) -> Self:
@@ -168,12 +281,19 @@ type ExecutionFollowups = Literal["all", "live"]
 class ExecutionListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Only the cards the user set aside with Not now, for Approvals' Set aside list.
-    set_aside: bool = False
-    # A desktop that doesn't ask, as 0.1.4 doesn't, draws the whole discussion from the list.
-    discussion: ExecutionDiscussion = "all"
-    # A desktop that doesn't ask lists every follow-up.
-    followups: ExecutionFollowups = "all"
+    set_aside: bool = Field(
+        default=False,
+        description=(
+            "Only the cards the user set aside with Not now, for Approvals' Set aside list."
+        ),
+    )
+    discussion: ExecutionDiscussion = Field(
+        default="all",
+        description="A desktop that doesn't ask draws the whole discussion from the list.",
+    )
+    followups: ExecutionFollowups = Field(
+        default="all", description="A desktop that doesn't ask lists every follow-up."
+    )
 
 
 class ExecutionListResult(BaseModel):
@@ -218,18 +338,21 @@ type CardAttentionAction = Literal[
 
 
 class ExecutionAttentionParams(Keyed, ExecutionParams):
-    """The rep's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
+    """The user's Not now or Dismiss on an Atlas card, or Bring it back now on one set aside.
     Dismiss takes the approval cards its work prepared with it, and on a card that is stuck or
     whose work waits for an answer it is their Stop of that work too."""
 
     action: CardAttentionAction
-    # A question control must name the exact ask and the task that asked it.
-    question_id: str | None = None
+    question_id: str | None = Field(
+        default=None,
+        description="A question control must name the exact ask and the task that asked it.",
+    )
     question_task_id: str | None = None
 
 
 class ExecutionAttentionResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     accepted: bool
-    # When a card set aside comes back; null for Dismiss.
-    until_at: float | None = None
+    until_at: float | None = Field(
+        default=None, description="When a card set aside comes back; null for Dismiss."
+    )

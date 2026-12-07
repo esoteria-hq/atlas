@@ -8,7 +8,9 @@ import type {
   MacCodingTrouble,
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
+import { boxShellOf } from "../mac-commands/shell";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
+import { COMPUTER } from "../computer-word";
 
 export type Line = Record<string, unknown>;
 
@@ -100,7 +102,7 @@ function marked(said: Line[], line: Line): boolean {
 }
 
 function notInstalled(name: string): Outcome {
-  return ended("failed", `${name} isn't installed on this Mac.`, "not_installed", null);
+  return ended("failed", `${name} isn't installed on this ${COMPUTER}.`, "not_installed", null);
 }
 
 export function quoted(word: string): string {
@@ -114,7 +116,7 @@ export function jsonLines(text: string): Line[] {
     .filter(isRecord);
 }
 
-function claudeFlags(spec: SessionSpec): string[] {
+export function claudeFlags(spec: SessionSpec): string[] {
   return [
     "-p",
     "--input-format",
@@ -323,7 +325,7 @@ const codex: Program = {
   process: (spec) => {
     const command =
       installedOrMark(spec) +
-      `cd ${quoted(spec.repository)} && exec /bin/zsh -f -c ${quoted(codexLaunch(spec))}`;
+      `cd ${quoted(spec.repository)} && exec ${launcher(codexLaunch(spec))}`;
     return { command, env: {} };
   },
   // Codex's own approvals and sandbox are off, as the job's box is the guard; a thread asked for
@@ -427,9 +429,22 @@ const codex: Program = {
   entries: (said) => codexEntries(said),
 };
 
-// Codex starts on its kept sign-in, else on an OpenAI key from the environment held in memory alone
-// (the `ephemeral` store), never written to a file, log or command line; zsh for process
-// substitution.
+/** Codex's launch line run by the box's shell (`boxShellOf`), whatever the user's own shell, for
+ * the substitutions and process substitution zsh and bash both have
+ * (cloud_computer/cloud_computer/codex.py does the same in bash). */
+function launcher(script: string): string {
+  const { program, args } = boxShellOf(process.platform)(script);
+  return [program, ...args].map(quoted).join(" ");
+}
+
+/** The script starting Codex's app server: on the user's kept sign-in when Codex has one (`codex
+ * login status`, which reads no key from the environment), else, with an OpenAI API key in their
+ * environment (`CODEX_API_KEY`, then `OPENAI_API_KEY`, as `codex exec` read them), signed in with
+ * it in memory alone: the credential store `ephemeral` and `account/login/start`, its line built
+ * by the shell from the variable and fed straight to Codex, so the key is never written to a file,
+ * a log or a command line. With neither it starts on the user's own settings and Codex says it
+ * isn't signed in. Which it took is written first; Codex is told its handshake, the sign-in by
+ * key, then what the job tells it. */
 function codexLaunch(spec: SessionSpec): string {
   const codex = quoted(spec.binary);
   const output = quoted(spec.output);

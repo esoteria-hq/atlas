@@ -8,6 +8,7 @@ import { quoted } from "./programs";
 import type { Run } from "./push";
 import { branchNamed } from "./side-copy";
 import type { Kept } from "./turn";
+import { COMPUTER } from "../computer-word";
 
 /** Clones the job's Repository (or makes a new repository) in the job's `folder` and takes the
  * Work branch, keeping in `kept` the commit it starts from and the branch its pull request goes
@@ -25,7 +26,7 @@ export async function makeRepository(
     : await run(`git init --quiet -b main ${REPOSITORY}`, folder);
   if (made.code !== 0) {
     const where = kept.repo ? `clone ${kept.repo} with the user's GitHub sign-in` : "make it";
-    return `Atlas couldn't ${where} on this Mac: ${made.output.trim().slice(-500)}`;
+    return `Atlas couldn't ${where} on this ${COMPUTER}: ${made.output.trim().slice(-500)}`;
   }
   const ref = kept.starting_ref ?? null;
   const from = await startOf(run, repository, ref ?? "HEAD");

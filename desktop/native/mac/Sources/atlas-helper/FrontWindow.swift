@@ -21,6 +21,7 @@ struct FrontWindow {
         let standard = candidates.filter {
             Accessibility.string($0, kAXSubroleAttribute) == kAXStandardWindowSubrole
         }
+        // A minimized window still reports its last on-screen frame, so it is never pictured.
         pictured = standard.first { !Accessibility.flag($0, kAXMinimizedAttribute) }
         frame = pictured.flatMap(Accessibility.frame)
         // A minimized window still names what the user has open; only its picture is withheld.

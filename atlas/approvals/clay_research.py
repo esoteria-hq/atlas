@@ -181,11 +181,11 @@ async def _check_until_done(approval_id: str, reach: Reach, database: sqlite3.Co
                 continue
             except httpx.HTTPError:
                 continue
-            _record_state(database, found, run, state)
+            _record_state(database, found, run, state, now=now)
 
 
 def _record_state(
-    database: sqlite3.Connection, found: Research, run: ResearchRun, state: RunState
+    database: sqlite3.Connection, found: Research, run: ResearchRun, state: RunState, *, now: float
 ) -> None:
     if state.status == "running":
         return
@@ -203,7 +203,7 @@ def _record_state(
         answered += 1
         said = RowResearch(found.question, **result.outputs)
         answers.extend((int(row), said) for row in company["rows"])
-    write_research(database, found.list_id, answers)
+    write_research(database, found.list_id, answers, now=now)
     record_run(
         database,
         found.approval_id,

@@ -15,6 +15,7 @@ from atlas.store.db import connect
 from atlas.tools.registry import ToolContext
 from atlas.tools.users_chat import user_is_there
 from tests.api.cloud_computers import name_cloud_computer
+from tests.api.loop_passes import engine_acted, engine_passes
 from tests.api.rpc import Rpc
 from tests.api.tool_runs import script_browser_step
 from tests.fakes.clock import MovableClock
@@ -236,7 +237,7 @@ def test_a_sign_in_that_finishes_without_signing_in_keeps_the_card(
         },
     )
     _until(lambda: _status(rpc, card["id"]) == "completed", "the sign-in finishing")
-    time.sleep(0.5)
+    engine_passes(fake_openai)
 
     assert [each["id"] for each in _login_cards(rpc)] == [card["id"]]
 
@@ -318,7 +319,7 @@ def test_the_cards_sign_in_starts_only_when_the_user_acts_on_it(
     _until(lambda: _status(rpc, task_id) == "completed", "the routine run finishing")
 
     card = _card_needing_the_user(rpc)
-    time.sleep(0.5)
+    engine_acted(fake_openai)
     assert not any(_signing_in(request) for request in fake_openai.requests)
     assert not [r for r in fake_cloud_computer.requests if r.body.get("url") == SIGN_IN]
     assert card["secure_forms"] == []

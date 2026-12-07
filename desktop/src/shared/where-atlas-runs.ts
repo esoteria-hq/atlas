@@ -25,11 +25,21 @@ export type Connected =
   | { readonly ok: true }
   | { readonly ok: false; readonly why: ConnectRefusal; readonly address: string | null };
 
-/** Whether Atlas at this address runs on this computer: its loopback address. */
+/** Whether Atlas at this address runs on this computer: its host, as written, is a loopback one,
+ * any of 127.0.0.0/8 as four plain numbers, ::1 or localhost, as atlas connect and the installers
+ * tell it (tests/this_computer_addresses.json). URL would read 127.1, one number, hex, leading
+ * zeros or a trailing dot as 127.0.0.1 where the others don't, so an IPv4 host or a name counts
+ * only as URL already writes it. */
 export function onThisComputer(serverUrl: string): boolean {
+  let host: string;
   try {
-    return ["127.0.0.1", "localhost", "[::1]"].includes(new URL(serverUrl).hostname);
+    host = new URL(serverUrl).hostname;
   } catch {
     return false;
   }
+  if (host === "[::1]") return true;
+  const written = /^[a-z][a-z\d+.-]*:\/\/(?:[^@/?#]*@)?([^:/?#]*)/i.exec(serverUrl)?.[1];
+  return (
+    written?.toLowerCase() === host && (host === "localhost" || /^127\.\d+\.\d+\.\d+$/.test(host))
+  );
 }

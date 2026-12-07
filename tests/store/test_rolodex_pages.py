@@ -22,6 +22,7 @@ from atlas.store.rolodex_pages import (
     version_of,
     write,
 )
+from atlas.store.rolodex_rules_shipped import SHIPPED_BEFORE
 
 PRIYA = """---
 kind: person
@@ -497,6 +498,19 @@ def test_a_page_ending_with_the_bare_touches_heading_keeps_one_section() -> None
     after = read("people/priya-shah.md")
     assert after is not None and "Asked again." in after.text
     assert after.text.endswith(TOUCHES) and after.text.count("## Touches") == 1
+
+
+RULES_ATLAS_SHIPS = "2cbbf74b33d3f8a22569e1d5c421e064860a0f97"
+
+
+def test_a_change_to_the_rules_atlas_ships_lists_the_rules_it_shipped_before() -> None:
+    now = version_of(first_rules())
+    assert now == RULES_ATLAS_SHIPS, (
+        f"rolodex_rules.md changed: add {RULES_ATLAS_SHIPS} to SHIPPED_BEFORE in "
+        f"atlas/store/rolodex_rules_shipped.py, so a folder still holding it gets the new rules, "
+        f"then set RULES_ATLAS_SHIPS here to {now}"
+    )
+    assert now not in SHIPPED_BEFORE
 
 
 def test_rules_atlas_shipped_before_become_the_rules_it_ships_now_and_the_users_stay(

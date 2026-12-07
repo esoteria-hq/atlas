@@ -9,7 +9,7 @@ from atlas.store import db, login_cards, sessions, task_directions, tasks
 from atlas.tools.registry import ToolContext
 from atlas.tools.users_chat import user_is_there
 
-MIGRATION = db.MIGRATIONS / "202612051201_login_cards_tag_the_users_continue.sql"
+MIGRATION = db.MIGRATIONS / "202612071201_login_cards_tag_the_users_continue.sql"
 NOW = 1_800_000_000.0
 PRESSED = "The user pressed Continue on the login card and is there to sign in."
 

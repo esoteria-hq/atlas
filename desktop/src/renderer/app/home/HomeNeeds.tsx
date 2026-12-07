@@ -1,4 +1,4 @@
-// Home's "Holding Atlas's work up": only the asks that pass the escalation gate, three at most.
+// Home's "Stopping Atlas": only the asks that pass the escalation gate, three at most.
 import { needCounts, useNeeds } from "../../api/needs";
 import { SayHint } from "../../components/say";
 import { useShortWindow } from "../../lib/use-window-height";
@@ -14,7 +14,7 @@ export function HomeNeeds({
   showMe: (() => void) | null;
 }) {
   const navigator = useNavigator();
-  const { items, shown, loaded } = useNeeds();
+  const { items, shown, bothListsRead } = useNeeds();
   const short = useShortWindow();
   const escalated = shown
     .filter((need) => need.when === "now" && !need.heldBy)
@@ -26,7 +26,7 @@ export function HomeNeeds({
       label="Stopping Atlas"
       tone="stopped"
       more={{
-        label: loaded ? `All ${needCounts(items).all}` : "All",
+        label: bothListsRead ? `All ${needCounts(items).all}` : "All",
         go: () => navigator.go("approvals"),
       }}
       hint={

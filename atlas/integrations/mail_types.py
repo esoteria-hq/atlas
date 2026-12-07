@@ -35,8 +35,8 @@ class ThreadSummary:
     unread: bool
     # The newest message's opening words.
     snippet: str
-    # Milliseconds since the epoch the newest message arrived, for sorting across accounts.
-    received: int
+    # Unix seconds the newest message arrived, for sorting across accounts.
+    received: float
 
 
 @dataclass(frozen=True)

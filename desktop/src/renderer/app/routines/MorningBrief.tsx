@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { clockWords } from "../../../shared/clock-words";
-import { ROUTINES_KEY } from "../../api/routines";
+import { ROUTINES_KEY, UPCOMING_KEY } from "../../api/routines";
 import { type SettingsRead, SETTINGS_KEY, useSettings } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { ReadFailed, Section } from "../../components/page";
@@ -14,8 +14,6 @@ import { useOffline } from "../../store/reach";
 import { notSaved } from "../settings";
 
 export const MORNING_BRIEF = "brief:morning";
-
-export const MORNING_BRIEF_ROOM = "pr-[232px]";
 
 const SETTINGS = "the morning brief's settings";
 
@@ -44,7 +42,7 @@ export function useMorningBriefLine(): string | undefined {
   return undefined;
 }
 
-export function MorningBriefKeys() {
+export function MorningBriefSwitch() {
   const { settings, failed, retry, retrying } = useBriefSettings();
   const offline = useOffline();
   const { flip, set } = useMorningBrief();
@@ -57,16 +55,19 @@ export function MorningBriefKeys() {
   if (settings?.morningBrief == null) return null;
   const on = flip ?? settings.morningBrief;
   return (
-    <>
-      {settings.morningTime && <MorningTime settings={settings} time={settings.morningTime} />}
-      <Switch
-        on={on}
-        label="Morning brief"
-        disabled={offline || flip !== null}
-        onFlip={() => void set(!on)}
-      />
-    </>
+    <Switch
+      on={on}
+      label="Morning brief"
+      disabled={offline || flip !== null}
+      onFlip={() => void set(!on)}
+    />
   );
+}
+
+export function MorningBriefTime() {
+  const { settings } = useBriefSettings();
+  if (!settings?.morningTime) return null;
+  return <MorningTime settings={settings} time={settings.morningTime} />;
 }
 
 export function MorningBriefGroup() {
@@ -83,7 +84,8 @@ export function MorningBriefGroup() {
             <span className="text-row text-ink">What needs you, each morning.</span>
             {line && <span className="text-meta text-ink-3">{line}</span>}
           </span>
-          <MorningBriefKeys />
+          <MorningBriefTime />
+          <MorningBriefSwitch />
         </div>
       )}
     </Section>
@@ -102,6 +104,7 @@ function useMorningBrief() {
           was ? { ...was, morningBrief: on } : was,
         );
         void queries.invalidateQueries({ queryKey: ROUTINES_KEY });
+        void queries.invalidateQueries({ queryKey: UPCOMING_KEY });
         toast(
           on
             ? "The morning brief is on."
@@ -138,6 +141,7 @@ function MorningTime({ settings, time }: { settings: SettingsRead; time: string 
       setMorningTime(value).then(async () => {
         await queries.invalidateQueries({ queryKey: SETTINGS_KEY });
         await queries.invalidateQueries({ queryKey: ROUTINES_KEY });
+        await queries.invalidateQueries({ queryKey: UPCOMING_KEY });
         setDraft(null);
         toast("Morning brief time saved.");
       }),

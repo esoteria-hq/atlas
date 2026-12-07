@@ -1,4 +1,4 @@
-"""Proof suite, routine schedules."""
+"""Proof suite, routine schedules (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md)."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime

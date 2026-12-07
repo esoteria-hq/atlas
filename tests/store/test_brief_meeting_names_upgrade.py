@@ -7,7 +7,7 @@ from contextlib import closing
 from atlas.api import written_documents
 from atlas.store import db, sessions, tasks
 
-MIGRATION = db.MIGRATIONS / "202612051203_briefs_tag_their_meetings_name.sql"
+MIGRATION = db.MIGRATIONS / "202612071203_briefs_tag_their_meetings_name.sql"
 NOW = 1_800_000_000.0
 TITLES = {
     "pre-acme": ("pre", "Pre-meeting brief: Acme: renewal"),

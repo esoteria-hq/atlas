@@ -102,11 +102,11 @@ Answer in both, the reply card Grow $70,000, In play $70,000; no miss, no noise.
 
 ## Results, 2026-11-25
 
-`potential-70k` 10 times before ESO-280's fix: 9 Grow $70,000, 1 Answer
+`potential-70k` 10 times: 9 Grow $70,000, 1 Answer
 (`2026-11-25-15-19-55-1363691`; `results/live-2026-11-25T15-29-54Z-potential-70k.json`,
 `…T15-31-05Z…`). That check had the whole context and judged the step, not the deal: "The $70,000
 is possible future revenue, not money gained or saved by this note". The money check's settled
-cases now say work toward a possible sale is Grow for its deal. 10 times after: 10 Grow $70,000,
+cases now say work toward a possible sale is Grow for its deal. 10 times with them: 10 Grow $70,000,
 In play $70,000 once, the goal active and nothing counted as earned
 (`results/live-2026-11-25T15-48-42Z-potential-70k.json`, `…T15-49-05Z…`).
 
