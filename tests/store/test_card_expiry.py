@@ -261,6 +261,17 @@ def test_bring_back_on_an_expired_card_runs_its_items_check_now(waits_on: str) -
     assert '(The user brought back "Reply to Kush?".)' in block
 
 
+def test_bring_back_on_a_stopped_card_its_watch_marked_stuck_again_brings_the_card_back() -> None:
+    card, _ = waiting_card("blocked")
+    with closing(connect()) as database:
+        card_expiry.expire_due(database, END + 60)
+        stuck_cards.mark(database, card, "Atlas can't reach Gmail.", fix="try_again", now=END + 120)
+
+        assert execution_attention.bring_back(database, card, END + DAY).kind == "card"
+        found = execution_cards.find(database, card)
+        assert found is not None and found.visible
+
+
 def test_bring_back_says_why_when_its_item_is_no_longer_followed() -> None:
     card, item = waiting_card("answer")
     with closing(connect()) as database:
