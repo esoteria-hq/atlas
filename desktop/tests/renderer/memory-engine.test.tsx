@@ -165,7 +165,10 @@ it.each(["Privacy", "the command palette"])(
       setTimeout(() => run({ didTimeout: false, timeRemaining: () => 50 }), 0),
     );
     vi.stubGlobal("cancelIdleCallback", (handle: number) => clearTimeout(handle));
-    const refreshed = Promise.withResolvers<undefined>();
+    let answer: () => void = () => undefined;
+    const refreshed = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     try {
       const engine = new FakeEngine();
       const { user } = await openMainWindow({ engine, platform: "linux" });
@@ -175,7 +178,7 @@ it.each(["Privacy", "the command palette"])(
 
       engine.whatAtlasKnows.overview = engineThatKnows().whatAtlasKnows.overview;
       engine.handlers["memory.overview"] = (params, exchange) => {
-        void refreshed.promise.then(() =>
+        void refreshed.then(() =>
           engine.whatAtlasKnows.handlers["memory.overview"](params, exchange),
         );
       };
@@ -191,12 +194,12 @@ it.each(["Privacy", "the command palette"])(
       expect(reads()).toHaveLength(2);
       expect(screen.queryByText("Atlas hasn't learned anything yet.")).not.toBeInTheDocument();
 
-      refreshed.resolve(undefined);
+      answer();
       expect(await screen.findByRole("button", { name: /^Acme renews in May\./ })).toBeVisible();
       expect(screen.getByRole("textbox", { name: "Find a memory" })).toBeVisible();
       expect(screen.getByRole("button", { name: "Everything Atlas knows" })).toBeVisible();
     } finally {
-      refreshed.resolve(undefined);
+      answer();
       vi.unstubAllGlobals();
     }
   },
