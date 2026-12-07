@@ -1,6 +1,6 @@
 // The keyboard on Needs you.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { CardFrame, CardMainKey } from "../../src/renderer/components/card-frame";
 import { $arrived, $unlit, litNow, show } from "../../src/renderer/store/voice";
@@ -8,6 +8,7 @@ import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, rowOf } from "./open-main-window";
 import { wait } from "./open-session";
 import { CLOSE_MS, FOCUS_WAIT_MS } from "../../src/renderer/app/needs/NeedsList";
+import { GLIDE_MAX_MS } from "../../src/renderer/lib/scroll-into-view";
 
 const NOW = Date.UTC(2026, 9, 9, 15, 0) / 1000;
 
@@ -220,6 +221,71 @@ describe("Needs you by keyboard", () => {
     await screen.findByRole("region", { name: INVITE.summary });
     expect(rowFor(EMAIL)).toBe(email);
     expect(rowFor(THANKS)).toBe(thanks);
+  });
+
+  describe("a card that closes leaves its row where the card's top was", () => {
+    const CARD_TOP = 557;
+    const ROW_AT_REST = 695;
+    const SETTLED_BY = -24;
+
+    async function closeFollowUp() {
+      const { user } = await openNeedsYou([INVITE, EMAIL, FOLLOW_UP]);
+      await user.click(screen.getByRole("button", { name: rowOf(FOLLOW_UP.summary) }));
+      const followUp = await screen.findByRole("region", { name: FOLLOW_UP.summary });
+      await waitFor(() => expect(followUp).toHaveFocus());
+      await act(() => new Promise<void>((done) => setTimeout(done, GLIDE_MAX_MS + 100)));
+      const key = (followUp.closest("[data-need]") as HTMLElement).dataset.need;
+      const main = screen.getByRole("main");
+      let scroll = 0;
+      Object.defineProperty(main, "scrollTop", {
+        configurable: true,
+        get: () => scroll,
+        set: (top: number) => {
+          scroll = top;
+        },
+      });
+      const layout = { above: 0 };
+      const box = (top: number) => ({ top, bottom: top + 40, height: 40 }) as DOMRect;
+      const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element,
+      ) {
+        if (this.getAttribute("data-need") === key) return box(CARD_TOP - scroll);
+        if (this.getAttribute("data-need-row") === key)
+          return box(ROW_AT_REST + layout.above - scroll);
+        return box(0);
+      });
+      onTestFinished(() => spy.mockRestore());
+      vi.useFakeTimers();
+      fireEvent.keyDown(followUp, { key: "Escape" });
+      await wait(CLOSE_MS);
+      const row = screen.getByRole("button", { name: rowOf(FOLLOW_UP.summary) });
+      expect(row).toHaveFocus();
+      return {
+        layout,
+        rowTop: () => row.getBoundingClientRect().top,
+        scrollBy: (by: number) => {
+          scroll += by;
+        },
+      };
+    }
+
+    it("once the card resting above it has settled", async () => {
+      const page = await closeFollowUp();
+      expect(page.rowTop()).toBe(CARD_TOP);
+
+      page.layout.above = SETTLED_BY;
+      await wait(50);
+      expect(page.rowTop()).toBe(CARD_TOP);
+    });
+
+    it("and leaves the page where the user scrolled it after that", async () => {
+      const page = await closeFollowUp();
+      page.scrollBy(200);
+
+      page.layout.above = SETTLED_BY;
+      await wait(50);
+      expect(page.rowTop()).toBe(CARD_TOP - 200 + SETTLED_BY);
+    });
   });
 
   it("Escape on a row beside the open card closes it to its own row", async () => {
