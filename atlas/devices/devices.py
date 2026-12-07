@@ -180,14 +180,14 @@ class Devices:
         stored.mac_route_switched(self._database, device.device_id, on)
 
     def signed_out(self, device: OnTheLine) -> None:
-        """The gateway signed the Device out: it carries the Mac route no more, until its hello,
-        once it signs in again, says the switch again."""
+        """The Device's line closed as signed out (1008): the gateway signed it out, or on a
+        self-hosted engine Sign out ended the token it came in on. It carries the Mac route no
+        more, until its hello, once it signs in again, says the switch again."""
         stored.mac_route_switched(self._database, device.device_id, False)
 
     def mac_route_on(self) -> bool:
         """Whether the user switched the Mac route on for any of their Devices still signed in,
-        on the line now or not: a Device signed out (its line ended by the gateway, or forgotten)
-        doesn't count."""
+        on the line now or not: a Device signed out (`signed_out`, or forgotten) doesn't count."""
         return stored.mac_route_on(self._database)
 
     def active(self, device: OnTheLine) -> None:

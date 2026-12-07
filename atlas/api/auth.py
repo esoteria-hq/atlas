@@ -173,12 +173,13 @@ class RequireProfileToken:
     def __init__(
         self,
         app: ASGIApp,
-        sockets: OpenSockets | None = None,
+        *,
+        sockets: OpenSockets,
         # real clock: paces only how often the log names a refusal
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.app = app
-        self._sockets = sockets or OpenSockets()
+        self._sockets = sockets
         self._refusals = _Refusals(clock)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

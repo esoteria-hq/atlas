@@ -10,7 +10,7 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from atlas import log_lines
-from atlas.api.auth import RequireProfileToken
+from atlas.api.auth import OpenSockets, RequireProfileToken
 from atlas.api.screen_ws import (
     _pump,  # pyright: ignore[reportPrivateUsage] - the test drives the screen socket's pump alone
 )
@@ -84,7 +84,7 @@ async def test_a_socket_refused_for_want_of_the_token_is_no_error_in_the_log() -
         async def send(message: Any) -> None:
             sent.append(message)
 
-        await RequireProfileToken(_never_reached)(scope, receive, send)
+        await RequireProfileToken(_never_reached, sockets=OpenSockets())(scope, receive, send)
         uvicorn_errors.error(UNFINISHED_HANDSHAKE)
 
     async def broken_socket() -> None:

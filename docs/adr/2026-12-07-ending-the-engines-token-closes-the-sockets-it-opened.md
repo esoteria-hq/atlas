@@ -13,9 +13,21 @@ accepts to `OpenSockets`, which wraps that socket's receive and send. Ending the
 one with 1008 (policy violation) and drops anything it would still send; the client's answer to
 the close, or any message it sends first, ends the socket unread. Receiving stays a plain await:
 racing each receive against the token ending put two tasks and a turn of the event loop before
-every message, and the chat socket's answers then went out of order under load. The client dials again and is refused (401), and the desktop shows Signed out.
-A socket a share, an admin link or a provider's event delivery opened never carried the token and
-stays outside it.
+every message, and the chat socket's answers then went out of order under load. The client dials
+again and is refused (401), and the desktop shows Signed out. Only sockets carry the token past the
+check: shares, admin links and providers' event deliveries are plain web requests that check
+themselves.
+
+The desktop lets only a 401 (the key refused) outweigh a socket that still looks open. A 403 or the
+gateway's wrong-token 429 can answer while the key still works, so it signs out only a computer
+with no socket open.
+
+A Device's line closed this way is signed out like one the gateway ends: its Mac route switch is
+kept as off until its next hello says it again.
+
+`atlas setup` replacing the token runs in its own process and closes nothing: an app on the old
+token keeps its open sockets until they drop, and is refused when it dials again. Its words say
+so; closing those sockets from setup is left for later.
 
 One task per socket starts with no owner (`scripts/check_background_tasks.py`'s `EXCEPTIONS`): the
 close a socket gets when its token ends, cancelled when the socket's app returns, so it ends with

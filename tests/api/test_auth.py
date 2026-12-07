@@ -108,7 +108,9 @@ def test_a_flood_of_refusals_logs_a_few_lines_and_counts_the_rest(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     moment = [0.0]
-    client = TestClient(auth.RequireProfileToken(Starlette(), clock=lambda: moment[0]))
+    client = TestClient(
+        auth.RequireProfileToken(Starlette(), sockets=auth.OpenSockets(), clock=lambda: moment[0])
+    )
 
     with caplog.at_level(logging.WARNING, logger="atlas.api.auth"):
         for _ in range(100):
