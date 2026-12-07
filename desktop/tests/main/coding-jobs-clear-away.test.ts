@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { clearDoneSideCopies } from "../../src/main/coding-jobs/clear-away";
-import type { Kept } from "../../src/main/coding-jobs/turn";
+import { keptFrom } from "../../src/main/coding-jobs/turn";
 import { DeviceRefused } from "../../src/main/device/asks";
 import {
   BRANCH,
@@ -248,7 +248,7 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
 
       await clearDoneSideCopies({
         jobs,
-        read: (jobId) => JSON.parse(readFileSync(record(jobId), "utf8")) as Kept,
+        read: (jobId) => keptFrom(readFileSync(record(jobId), "utf8")),
         keep: (kept) => writeFileSync(record(kept.job_id), JSON.stringify(kept)),
         working: () => followedUp,
         run: (command, cwd) => {

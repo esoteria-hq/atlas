@@ -90,8 +90,8 @@ export function sayFailed(
 /** The words heard, before the press reaches Atlas: the orb thinks, with no line. */
 export const THINKING = { kind: "working", going: false, line: null } as const;
 
-/** The heard line, what the capsule heard shown once on release, stays at least this long before a
- * Status line replaces it. */
+/** The words heard, shown once on release, stay at least this long before a Status line replaces
+ * them. */
 export const HEARD_MS = 600;
 
 export const thinking = (heard: string | null | undefined) =>

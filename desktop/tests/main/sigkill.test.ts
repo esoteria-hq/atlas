@@ -11,7 +11,9 @@ it("says nothing of a process already gone", async () => {
   await once(child, "exit");
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-  sigkill(child.pid ?? 0);
+  const pid = child.pid;
+  if (pid === undefined) throw new Error("the child never started, so it has no pid to kill");
+  sigkill(pid);
 
   expect(warn).not.toHaveBeenCalled();
 });

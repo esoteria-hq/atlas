@@ -100,7 +100,11 @@ export class ComposeController extends ComposeBase {
         const phase = this.phase;
         if (phase.kind === "listening") {
           if (end.kind === "quiet" && phase.stood)
-            this.bringBack(phase.stood, phase.cameForward === true, end.line);
+            this.bringBack({
+              stood: phase.stood,
+              cameForward: phase.cameForward === true,
+              line: end.line,
+            });
           else {
             if (phase.stood) this.leave(phase.stood);
             this.phase = { kind: "idle" };

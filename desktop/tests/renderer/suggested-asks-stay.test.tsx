@@ -3,8 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AskChip, PageRef } from "../../src/renderer/api/page-ask";
-import type { AtlasSources } from "../../src/renderer/api/sources";
+import type { PageRef } from "../../src/renderer/api/page-ask";
+import { atlasSuggests } from "./atlas-suggests";
+import { fakeSources } from "./board-fixtures";
 
 const PAGE: PageRef = { kind: "brief", title: "Your Friday brief", lines: ["Call Acme."] };
 
@@ -21,16 +22,11 @@ afterEach(() => {
 async function visit() {
   const { useSuggestedAsks } = await import("../../src/renderer/app/page-ask/use-suggested-asks");
   const { SourcesContext } = await import("../../src/renderer/api/sources");
-  const asked: PageRef[] = [];
-  const sources = new Proxy(
-    {
-      suggestAsks: async (page: PageRef): Promise<readonly AskChip[]> => {
-        asked.push(page);
-        return [];
-      },
-    },
-    { get: (target, name) => Reflect.get(target, name) ?? null },
-  ) as unknown as AtlasSources;
+  const { asked, suggestAsks } = atlasSuggests({});
+  const sources = new Proxy(fakeSources().sources, {
+    get: (target, name, receiver): unknown =>
+      name === "suggestAsks" ? suggestAsks : Reflect.get(target, name, receiver),
+  });
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>

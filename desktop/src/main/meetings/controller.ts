@@ -46,7 +46,7 @@ interface Offer {
 }
 /** A scheduled meeting's reminder that ran out unanswered: `waiting` to ask once more as the
  * meeting starts, then `askedAgain`, when running out again is Not now. */
-type Reminder = { stage: "waiting"; meeting: Meeting } | { stage: "askedAgain" };
+type Reminder = { kind: "waiting"; meeting: Meeting } | { kind: "askedAgain" };
 const CHECK_IN_MS = 2 * 60 * 60_000;
 const ANSWER_MS = 60_000;
 const OFFER_MS = 60_000;
@@ -153,7 +153,7 @@ export class MeetingController {
         !m.declined &&
         Date.parse(m.end) > now &&
         (!room || roomKey(m.join_url) === room) &&
-        (!!detected || this.reminders.get(`event:${m.id}`)?.stage !== "waiting"),
+        (!!detected || this.reminders.get(`event:${m.id}`)?.kind !== "waiting"),
     );
     const matching = room
       ? [...eligible].sort(
@@ -195,26 +195,22 @@ export class MeetingController {
 
   private lapse(): void {
     const offer = this.offer;
-    if (
-      !offer?.scheduled ||
-      !offer.meeting ||
-      this.reminders.get(offer.key)?.stage === "askedAgain"
-    )
+    if (!offer?.scheduled || !offer.meeting || this.reminders.get(offer.key)?.kind === "askedAgain")
       return this.dismiss();
-    this.reminders.set(offer.key, { stage: "waiting", meeting: offer.meeting });
+    this.reminders.set(offer.key, { kind: "waiting", meeting: offer.meeting });
     this.withdraw();
   }
 
   private dueAgain(meetings: readonly Meeting[], now: number): Meeting | null {
     for (const [key, reminder] of this.reminders) {
-      if (reminder.stage !== "waiting") continue;
+      if (reminder.kind !== "waiting") continue;
       const asked = reminder.meeting;
       const meeting = meetings.find((m) => m.id === asked.id && !m.declined);
       const start = Date.parse((meeting ?? asked).start);
       if (meeting && now < start) continue;
       this.reminders.delete(key);
       if (!meeting || now - start > 5 * 60_000) continue;
-      this.reminders.set(key, { stage: "askedAgain" });
+      this.reminders.set(key, { kind: "askedAgain" });
       return meeting;
     }
     return null;

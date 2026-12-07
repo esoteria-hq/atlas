@@ -50,7 +50,6 @@ import {
   type CodingTranscriptEntry,
   type MacCodingAgent,
 } from "../../contract/generated";
-import { isRecord, readJson } from "../../shared/narrow";
 import type { DeviceHandlers } from "../device/asks";
 import { DeviceRefused } from "../device/asks";
 import { sigkill, stopFamily } from "../mac-commands/family";
@@ -91,6 +90,7 @@ import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
   type Kept,
+  keptFrom,
   type Live,
   readText,
   type Said,
@@ -227,11 +227,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   };
   const placesOf = (jobId: string) => [realFolderOf(jobId), tempOf(jobId)];
   const shown = (path: string) => `~/${relative(ports.home, path)}`;
-  const read = (jobId: string): Kept | null => {
-    const kept = readJson(readText(join(folderOf(jobId), "job.json")));
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- written only by `keep` below
-    return isRecord(kept) ? (kept as unknown as Kept) : null;
-  };
+  const read = (jobId: string): Kept | null =>
+    keptFrom(readText(join(folderOf(jobId), "job.json")));
   const keep = (kept: Kept) => {
     const file = join(folderOf(kept.job_id), "job.json");
     writeFileSync(`${file}.new`, JSON.stringify(kept, null, 2), { mode: 0o600 });
