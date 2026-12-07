@@ -416,6 +416,7 @@ function wordsOf(changed: Fields | null): string {
   if (typeof changed === "string") return changed;
   if (!changed) return "";
   return Object.entries(changed)
+    .filter(([, value]) => value.trim())
     .map(([label, value]) => `${label}: ${value}`)
     .join("\n\n");
 }

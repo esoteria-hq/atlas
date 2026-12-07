@@ -274,6 +274,7 @@ it("an earlier build's draft on an older revision isn't applied; its words wait 
     card.getByText("From before Atlas updated this draft; they weren't applied."),
   ).toBeInTheDocument();
   expect(card.getByText(new RegExp(`subject: ${MY_SUBJECT}`))).toBeInTheDocument();
+  expect(card.queryByText(/cc: /)).toBeNull();
 
   await page.user.click(card.getByRole("button", { name: /^Send/ }));
   expect(engine.decisions[0]?.edits ?? {}).toEqual({});
