@@ -225,7 +225,7 @@ const PICTURES: Record<BrowserPlace, Picture | null> = {
 };
 
 export const pictureOf = (screen: Pick<ScreenState, "browser">): Picture | null =>
-  PICTURES[screen.browser];
+  screen.browser === null ? null : PICTURES[screen.browser];
 
 export const isCloudComputer = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";

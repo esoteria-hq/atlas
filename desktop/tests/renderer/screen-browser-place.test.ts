@@ -149,6 +149,7 @@ it.each([
   ["cloud_computer", "desktop", true],
   ["atlas_chrome", "page", false],
   ["none", null, false],
+  [null, null, false],
 ] as const)("%s draws %s, and is the cloud computer: %s", (browser, picture, cloud) => {
   expect(pictureOf({ browser })).toBe(picture);
   expect(isCloudComputer({ browser })).toBe(cloud);
