@@ -477,7 +477,7 @@ def test_a_cancel_is_reported_while_other_checks_still_change(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     cancelled = DRAFT_RUNS + with_jobs(READY_RUNS, "windows-desktop", {"tests": "CANCELLED"})
-    queued = {"python-tests (1/7 selected)": None, "check": None}
+    queued: dict[str, str | None] = {"python-tests (1/7 selected)": None, "check": None}
     running = pull_request(with_jobs(cancelled, "ci", queued))
     progressed = pull_request(with_jobs(cancelled, "ci", {"check": None}))
 
@@ -504,7 +504,11 @@ def test_a_failed_lookup_of_the_required_checks_is_tried_again(
 
     monkeypatch.setattr(pr_wait, "STATE_DIR", tmp_path)
     monkeypatch.setattr(pr_wait, "gh", gh)
-    monkeypatch.setattr(pr_wait.time, "sleep", lambda seconds: None)
+
+    def no_wait(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(pr_wait.time, "sleep", no_wait)
 
     with pytest.raises(SystemExit) as stop:
         pr_wait.Watcher(REPO, 243, "green", 5).run()
