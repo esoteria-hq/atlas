@@ -235,6 +235,22 @@ def test_a_follow_ups_card_keeps_the_screenshot_the_jobs_first_turn_saved(
     assert all(each["file_id"] in [f["id"] for f in files] for each in card["artifacts"])
 
 
+def test_a_card_keeps_only_the_pictures_whose_whole_name_the_summary_says(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session, job_id, _ = _launched(fake_openai, rpc)
+    checkout = fake_cloud_computer.coding_checkout(job_id)
+    (checkout / "atlas-artifacts").mkdir()
+    (checkout / "atlas-artifacts" / "header.png").write_bytes(b"\x89PNG header")
+    (checkout / "atlas-artifacts" / "old-header.png").write_bytes(b"\x89PNG old header")
+    fake_openai.reply("The header is done.")
+
+    fake_cloud_computer.finish_coding_job(job_id, summary="Saved old-header.png.")
+    rpc.events_until_complete(session_id=session)
+
+    assert [each["name"] for each in _listed(rpc, session)["artifacts"]] == ["old-header.png"]
+
+
 def test_a_message_naming_a_job_this_chat_neither_launched_nor_watches_is_refused(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

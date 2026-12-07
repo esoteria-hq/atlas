@@ -1,6 +1,6 @@
 // Coding jobs on this Mac, each in an Atlas folder of its own
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -346,8 +346,36 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       expect(ended.map((each) => each.state)).toEqual(["done", "done", "done", "done"]);
       expect(shots(0)).toEqual(["heading.png"]);
       expect(shots(1)).toEqual(["heading.png", "footer.png"]);
-      expect(shots(2)).toEqual(["heading.png", "footer.png"]);
+      expect(shots(2)).toEqual(["footer.png", "heading.png"]);
       expect(shots(3)).toEqual(["heading.png"]);
+    },
+  );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "keeps the twelve newest pictures its summary names, in the order they were saved",
+    async () => {
+      const { home, scratch, runner, ended } = testComputer();
+      const names = [..."abcdefghijklm"].map((letter) => `shot-${letter}.png`);
+
+      await runner.handlers["coding.start"]({ ...ATLAS, prompt: "Work SLOW" });
+      await until(() => existsSync(join(scratch, "opencode.pid")));
+      const saved = join(folder(home), "repo", "atlas-artifacts");
+      mkdirSync(saved);
+      names.forEach((name, older) => {
+        writeFileSync(join(saved, name), "png");
+        utimesSync(join(saved, name), 1_000_000 - older, 1_000_000 - older);
+      });
+      await runner.handlers["coding.reply"]({
+        job_id: JOB,
+        prompt: `Show them\nSAY ${names.join(" ")}`,
+        mode: "steer",
+      });
+      await until(() => ended.length === 1);
+
+      expect(ended[0]?.state).toBe("done");
+      expect(
+        ended[0]?.artifacts?.map((each) => each.path.slice(each.path.lastIndexOf("/") + 1)),
+      ).toEqual([..."lkjihgfedcba"].map((letter) => `shot-${letter}.png`));
     },
   );
 

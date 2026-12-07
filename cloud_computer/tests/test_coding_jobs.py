@@ -295,8 +295,28 @@ def test_the_screenshots_earlier_turns_named_stay_with_the_job_once_each_until_t
 
     assert first == ["header.png"]
     assert second == ["header.png", "footer.png"]
-    assert third == ["header.png", "footer.png"]
+    assert third == ["footer.png", "header.png"]
     assert fourth == ["header.png"]
+
+
+def test_a_job_keeps_the_twelve_newest_pictures_its_summary_names_in_the_order_they_were_saved(
+    service: TestClient, repository: Path
+) -> None:
+    folder = repository / "atlas-artifacts"
+    folder.mkdir()
+    names = [f"shot-{letter}.png" for letter in "abcdefghijklm"]
+    for older, name in enumerate(names):
+        (folder / name).write_bytes(b"\x89PNG shot")
+        saved = (1_000_000 - older) * 1_000_000_000
+        os.utime(folder / name, ns=(saved, saved))
+
+    assert _start(service, "job-22", "Show them\nSAY " + " ".join(names)).status_code == 200
+    job = _ended(service, "job-22")
+
+    assert job["state"] == "done", job["error"]
+    assert [each["path"].rsplit("/", 1)[-1] for each in job["artifacts"]] == [
+        f"shot-{letter}.png" for letter in "lkjihgfedcba"
+    ]
 
 
 @pytest.mark.parametrize("lease", ["held", "lapsed", "stopped", "later"])
