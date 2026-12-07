@@ -2,6 +2,7 @@
 approval when a company needs it, and Microsoft's rotating refresh tokens."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -263,6 +264,51 @@ def test_email_search_spans_gmail_and_outlook_together(
         "Signed too.",
     )
     assert outlook["subject"] == "Renewal"
+
+
+def test_threads_from_gmail_and_outlook_are_listed_newest_first_together(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_microsoft: FakeMicrosoft,
+) -> None:
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    connect_microsoft(rpc, browser, fake_microsoft, OUTLOOK)
+    afternoon = datetime(2026, 10, 9, 14, tzinfo=UTC)
+    fake_google.mailbox("rowan@example.com").add(
+        Mail("t-two", "Priya <priya@acme.com>", "Pricing", text="Signed.", received=_ms(afternoon)),
+        Mail(
+            "t-half-past",
+            "Priya <priya@acme.com>",
+            "Terms",
+            text="Signed here too.",
+            received=_ms(afternoon + timedelta(minutes=30, milliseconds=500)),
+        ),
+    )
+    fake_microsoft.mailbox(OUTLOOK).add(
+        OutlookMail(
+            "m1", "conv-early", "Raj <raj@acme.com>", "Renewal", text="Signed.",
+            received="2026-10-09T13:30:00Z",
+        ),
+        OutlookMail(
+            "m2", "conv-late", "Raj <raj@acme.com>", "Order", text="Signed.",
+            received="2026-10-09T14:30:00Z",
+        ),
+    )  # fmt: skip
+
+    result, _ = run_tool(fake_openai, rpc, "SearchEmailThreads", {"words": "signed"})
+
+    assert [t["thread_id"] for t in result["threads"]] == [
+        "t-half-past",
+        "conv-late",
+        "t-two",
+        "conv-early",
+    ]
+
+
+def _ms(moment: datetime) -> int:
+    return int(moment.timestamp() * 1000)
 
 
 def test_outlook_search_by_sender_recipient_and_subject_is_one_clause_graph_can_read(

@@ -13,13 +13,15 @@ _lock = threading.RLock()
 _generation = 0
 _compiled: tuple[int, re.Pattern[str] | None] = (-1, None)
 MAX_VALUES = 8192
+SHORTEST_MASKED = 8
 _BASE64 = re.compile(r"(?<![A-Za-z0-9+/_-])[A-Za-z0-9+/_-]{12,}={0,2}(?![A-Za-z0-9=+/_-])")
 
 
 def remember(value: str | None) -> None:
-    """Remember reusable values of at least eight characters; never return or log their text."""
+    """Remember reusable values of at least `SHORTEST_MASKED` characters; never return or log
+    their text."""
     global _generation
-    if not value or len(value) < 8:
+    if not value or len(value) < SHORTEST_MASKED:
         return
     with _lock:
         if value in _recent:

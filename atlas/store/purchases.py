@@ -7,10 +7,10 @@ from typing import Literal
 
 from atlas.store.approvals import Card, JsonObject, find_card
 from atlas.store.db import transaction
+from atlas.store.jobs import NEVER
 from atlas.store.lifecycles import APPROVALS
 
 JOB = "link.purchases"
-RESTING = 253402300799.0
 _LINK = "kind = 'finance.buy' AND json_extract(payload, '$.provider') = 'link'"
 _UNDER_WAY = f"{_LINK} AND status IN {APPROVALS.sql('in_play')}"
 
@@ -83,7 +83,7 @@ def rest_while_idle(database: sqlite3.Connection) -> None:
         database.execute(
             f"UPDATE jobs SET next_run_at = ? WHERE id = ?"
             f" AND NOT EXISTS (SELECT 1 FROM approvals WHERE {_UNDER_WAY})",
-            (RESTING, JOB),
+            (NEVER, JOB),
         )
 
 
