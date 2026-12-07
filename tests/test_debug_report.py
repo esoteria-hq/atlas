@@ -105,6 +105,32 @@ def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
     assert "eyJhbGciOiJIUzI1NiJ9" not in files["desktop.log"].decode()
 
 
+def test_every_text_has_the_secret_in_an_admin_link_share_or_event_route_masked(
+    tmp_path: Path,
+) -> None:
+    at = places(tmp_path)
+    assert at.service_logs is not None
+    admin, share, route = "acme." + "ab" * 32, "acme." + "cd" * 32, "ef" * 16
+    (at.service_logs / "engine.log").write_text(
+        f"Refused HEAD /connect/{admin} from 1.2.3.4: no token\n"
+        "Refused HEAD /connect/… from 1.2.3.4: no token\n"
+        f"Refused GET /events/google/{route}?x=1 from 1.2.3.4: no token\n"
+        "Read /calendars/primary/events/abc123 for a wake\n"
+    )
+    desktop = f"opened https://atlas.example/shared/{share}\n"
+
+    files = opened(debug_report.built(made=MADE, chat=None, desktop_log=desktop, places=at))
+
+    engine, desktop_log = files["engine.log"].decode(), files["desktop.log"].decode()
+    for secret in (admin, share, route):
+        assert secret not in engine + desktop_log, secret
+    assert "HEAD /connect/[REDACTED] from" in engine
+    assert "HEAD /connect/… from" in engine
+    assert "GET /events/google/[REDACTED]?x=1" in engine
+    assert "/calendars/primary/events/abc123" in engine
+    assert "https://atlas.example/shared/[REDACTED]\n" in desktop_log
+
+
 def test_crash_reports_stay_on_the_mac_and_readme_says_how_many_and_when(tmp_path: Path) -> None:
     at = places(tmp_path)
     at.crashes.mkdir()

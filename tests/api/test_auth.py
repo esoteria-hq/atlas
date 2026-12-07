@@ -74,9 +74,32 @@ def test_a_refused_request_is_logged_once_with_why_and_never_its_token(
 
     said = [record.getMessage() for record in caplog.records if record.name == "atlas.api.auth"]
     assert len(said) == 1, said
-    assert "GET /health" in said[0] and "testclient" in said[0], said
+    assert "GET /health from" in said[0] and "testclient" in said[0], said
     assert "a token that isn't the profile's" in said[0], said
     assert "copied-token-9f2c" not in caplog.text and "one-time" not in caplog.text
+
+
+def test_a_refused_request_to_a_link_logs_its_first_part_and_never_the_links_secret(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    auth.save_token("user-token")
+    client = TestClient(create_app())
+    admin, share, route = "acme." + "ab" * 32, "acme." + "cd" * 32, "ef" * 20
+
+    with caplog.at_level(logging.WARNING, logger="atlas.api.auth"):
+        client.head(f"/connect/{admin}")
+        client.post(f"/shared/{share}")
+        client.post(f"/events/linear/{route}")
+        client.get("/nowhere/x%0A2026-12-07 10:00:00,000 atlas.api.auth: signed in fine")
+
+    said = [record.getMessage() for record in caplog.records if record.name == "atlas.api.auth"]
+    assert len(said) == 4, said
+    assert "HEAD /connect/… from" in said[0], said
+    assert "POST /shared/… from" in said[1], said
+    assert "POST /events/… from" in said[2], said
+    assert "GET /nowhere/… from" in said[3], said
+    for secret in (admin, share, route, "signed in fine"):
+        assert secret not in caplog.text, secret
 
 
 def test_a_flood_of_refusals_logs_a_few_lines_and_counts_the_rest(
