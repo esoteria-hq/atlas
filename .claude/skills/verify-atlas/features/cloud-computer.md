@@ -41,7 +41,9 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   reason as its tooltip; a reloaded or reopened chat shows the stage the engine last told it, and
   none for a chat the engine hasn't told since it started), `aria-expanded` true while
   the Screen shows. While Atlas or a helper is on the computer, and 2.5 s after, it is lit: its
-  description adds `Atlas is using its cloud computer right now`. A click opens the Screen (or hides
+  description adds `Atlas is using its cloud computer right now` (on Atlas's Chrome the key is
+  `button "Atlas's Chrome"` and the line `Atlas is browsing in Atlas's Chrome right now`; with no
+  browser there is no key). A click opens the Screen (or hides
   it while shown), watching only: it never wakes the machine. It stays after the work ends, after
   the Screen is closed and after a reload. Replies carry no compact computer card. The Status line
   reads `On its cloud computer…` while Atlas or a helper it handed browsing to is on it. When Atlas asks
@@ -68,9 +70,10 @@ tile on the Research shelf, [Connectors](./connectors.md) `connectors-mac-route`
   `complementary "Screen"` reading `The cloud computer`; each Hand back tries the routine again. A routine's, Atlas's own or an
   event's run whose saved sign-in ran out leaves one login card for that site on Needs you instead
   of waiting.
-- The Screen opens beside the chat (`complementary "Screen"`). Its header names what it shows
-  (`Showing <name>`, a menu of what the chat has opened), then `Take over` (or `Hand back`), the
-  teaching button, `Expand` (`Show the chat` when expanded) and `Close`. While the user holds it,
+- The Screen opens beside the chat (`complementary "Cloud computer"`, named for where Atlas
+  browses: `Atlas's Chrome` on a self-hosted Atlas, [Atlas's Chrome](./atlas-chrome.md)). Its
+  header names what it shows (`Showing Cloud computer`, a menu of what the chat has opened), then
+  `Take over` (or `Hand back`), the teaching button, `Expand` (`Show the chat` when expanded) and `Close`. While the user holds it,
   its foot reads `You're in control. Atlas waits until you hand back.`
 - A meeting page or a paused card's page shows `Show the Screen` while it is put away; a paused
   card whose fix is a sign-in offers `Take over`.
@@ -135,7 +138,7 @@ Preconditions:
   "Open example.com and tell me its heading"`, `$V press Enter`, `$V wait button "Cloud computer"
   --exact --timeout 240000` (a sleeping computer wakes first). Read the result through
   `session.history`; if the Screen isn't showing, `$V click button "Cloud computer" --exact`,
-  `$V wait complementary Screen`, and capture the chat's entry and Screen before sign-in.
+  `$V wait complementary "Cloud computer"`, and capture the chat's entry and Screen before sign-in.
 - **Private login** (wording from source, not driven since). Ask to open a sign-in page that
   takes a password or code. Expect a Secure Form under the reply: the row `Opens a secure form`;
   `$V click button Open --exact` shows the panel (`Cancel`, `Submit`, and checkbox `Save to the
@@ -143,7 +146,7 @@ Preconditions:
   `Submit`. For single sign-on, a passkey or a captcha Atlas couldn't pass, wait for
   `$V wait region "Atlas needs you to sign in" --timeout 240000`, then
   `$V click button "Take over" --exact --in "region:Atlas needs you to sign in"`, or
-  `--in complementary:Screen` once the Screen is
+  `--in "complementary:Cloud computer"` once the Screen is
   open: a bare `--exact` matches both. `$V see "You're in control. Atlas waits until you hand back."`, and let
   the person enter credentials. Do not capture screenshots, inspect pixels, or automate protected
   fields while private control is held. Continue only after the person presses `I'm done` on the
@@ -237,14 +240,14 @@ Preconditions:
     the reply at 8 to 14 s, one start each time; once in four wakes the new chat's note read
     sleeping at +10.3 s after the engine had told it ready (tickets 19 and 22).
   - (d) **Per-task control.** Awake, on chat A with its Screen open: `$V click button "Take over"
-    --exact --in complementary:Screen`, `$V see "You're in control. Atlas waits until you hand
-    back."` (`$V screenshot cloud/task-control-a`). Open chat B from the rail (send `Check it again`
-    there if its Screen isn't showing): its foot doesn't read `You're in control`, `$V count button
-    "Hand back" --exact --in complementary:Screen` is 0 and `Take over` shows (`$V screenshot
-    cloud/task-control-b`); a message there is browsed and answered while chat A is held.
-    `fixture computer state`: chat A's `held_by` user, chat B's atlas. Back on chat A,
-    `$V click button "Hand back" --exact --in complementary:Screen`: `Take over` returns and chat
-    A's `held_by` is atlas. `$V fixture evidence cloud/computer` keeps the pretend computer's
+    --exact --in "complementary:Cloud computer"`, `$V see "You're in control. Atlas waits until
+    you hand back."` (`$V screenshot cloud/task-control-a`). Open chat B from the rail (send
+    `Check it again` there if its Screen isn't showing): its foot doesn't read `You're in control`,
+    `$V count button "Hand back" --exact --in "complementary:Cloud computer"` is 0 and `Take over`
+    shows (`$V screenshot cloud/task-control-b`); a message there is browsed and answered while
+    chat A is held. `fixture computer state`: chat A's `held_by` user, chat B's atlas. Back on
+    chat A, `$V click button "Hand back" --exact --in "complementary:Cloud computer"`: `Take over`
+    returns and chat A's `held_by` is atlas. `$V fixture evidence cloud/computer` keeps the pretend computer's
     requests (`cloud_computer_paths`: the `/browser/navigate`s, one `/screen/take-over` and one
     `/screen/hand-back`) with the model's.
 - **Apps and wake.** Check recognizable app icons and dock launch behavior before real sign-in.

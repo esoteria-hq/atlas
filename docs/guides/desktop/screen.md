@@ -47,6 +47,13 @@ pill says the engine's word for each stage (its `outcome`): "You're sending it" 
 holds the Screen, the card whole with the line to press Hand back, then a settled "Handed back"
 (or "Screen closed") once the Hand back ends it: Atlas's check of the page says in the chat
 whether it went.
+Where Atlas browses names every one of these (`placeWords(browser)` in `screen-words.ts`, from
+the engine's `browser` on `computer.update`, `screen.state` and `browser.health`): Cloud computer
+on a cloud computer; Atlas's Chrome on a self-hosted Atlas browsing in its own Chrome
+(`docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md`),
+whose Take over is Show Atlas's Chrome and whose Screen draws no picture. The entry, its busy
+line, the side pane's switcher line and the pane's label take that name. With no browser
+(`none`) a chat has no entry and the pane is never offered the Screen.
 A chat that used the cloud computer has a **Cloud computer entry** beside its title
 (`app/session/CloudComputerEntry.tsx`), which opens the side pane's Screen. Used means a stored or
 streaming reply part on it, a computerUse helper job of the chat's job, or a `computer.update`
@@ -70,14 +77,16 @@ exactly while the engine says a step on the cloud computer runs (`status_line.se
 after a reload mid-run): Atlas's own screen step or a hand-off to a computerUse helper, whatever
 words Atlas set on the Status line (`cloudComputerUse`, from the agent's running
 computerUse helpers, not its status words) and for 2.5 s after (`LIT_AFTER_MS`), its description then
-"Atlas is using its cloud computer right now"; once lit, the chat counts as having used the
+"Atlas is using its cloud computer right now" ("Atlas is browsing in Atlas's Chrome right now" on
+Atlas's Chrome); once lit, the chat counts as having used the
 computer, so the entry shows from a chat's first message. A
 click opens the Screen, or hides it while shown (`aria-expanded`); it only watches. The reply
 draws no compact status card for Atlas's own browsing or a helper's: the only cloud computer card
 in a chat is an ask: the
 newest reply's `RequestTakeOver`, carried by `screen.requested` and its history part in quiet runs,
 is a `CardFrame` (`app/session/CloudComputerCard.tsx`) once the computer's state is known, with
-"Cloud computer" and the time on its top line, its title by `HumanControlPurpose`
+the place's name ("Cloud computer", "Atlas's Chrome") and the time on its top line, its title by
+`HumanControlPurpose`
 (`controlWords`: "Atlas needs you to sign in", "Atlas needs you to verify it's you", "Atlas needs
 you for a step only you can do"), Atlas's instruction as its sub, a live 16:10 preview
 (`ScreenPreview`) that takes over on click and shows a Take over pill on hover, and Skip · I'm done ·

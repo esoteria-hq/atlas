@@ -40,6 +40,11 @@ key, WebSearch and WebFetch go through it.
 - `chrome-entry`: a chat whose web step went through Atlas's Chrome names `Atlas's browser`
   beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
   closed until the user opens it from there.
+- `chrome-names`: nothing in the app names where Atlas browses as the cloud computer: the side
+  pane is `complementary "Atlas's browser"`, the working line says `Browsing in Atlas's browser`
+  while Atlas browses, an ask card's top line names `Atlas's browser`, and a chat reopened after
+  launch never shows `Cloud computer` on its entry first. On a Mac, Connectors has no
+  `Browsing through this Mac` tile.
 - `chrome-rerun`: running the installer again keeps `atlas-chrome/` (its sign-ins) and its key.
 - `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
   closes, any other after 10 idle minutes, and a closed one's caches go with it, so an idle Atlas
@@ -65,7 +70,7 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   the customer name, and click Submit order." A `browser.send` card waits (`sqlite3 -readonly
   <home>/atlas.db "select kind, status from approvals order by rowid desc limit 1"`); httpbin's
   test form reads as an order, so it offers `Discard` and `Send it myself`. Discard it.
-- Show: `click button "Show Atlas's browser" --exact`, then `DISPLAY=<the screen> xwininfo -root
+- Show: `click button "Show Atlas's Chrome" --exact`, then `DISPLAY=<the screen> xwininfo -root
   -tree` lists `<page> - Google Chrome…` whose class names the task's profile under
   `atlas-chrome/tasks/`; `ffmpeg -f x11grab` in the container pictures it. `click button "Hand
   back" --exact`, and the window is gone.
