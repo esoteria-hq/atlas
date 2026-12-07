@@ -28,6 +28,7 @@ from cloud_computer.coding_files import (
     transcript_path,
     write_transcript,
 )
+from cloud_computer.coding_pictures import named_in
 from cloud_computer.contracts import CommandStatusRequest, ManagedCommand
 from cloud_computer.contracts_coding import (
     CodingArtifact,
@@ -290,6 +291,7 @@ class Receipts:
         commits = self._hiding(record["job_id"], commits)
         last = said(messages[-1]) if messages else ""
         summary = last[:MOST_WORDS] or record["summary"]
+        named = named_in(Path(record["directory"]), summary, record.get("named") or [])
         record.update(
             state=state,
             ended_at=time.time(),
@@ -299,7 +301,8 @@ class Receipts:
             error=error,
             work=await self._work(record),
             changes=await self._changes(record) or record.get("changes"),
-            artifacts=self._artifacts(record, summary),
+            named=named,
+            artifacts=self._artifacts(record, named),
         )
         self.save(record)
         self._hidden.pop(record["job_id"], None)
@@ -477,10 +480,10 @@ class Receipts:
             "files": len(counted),
         }
 
-    def _artifacts(self, record: dict[str, Any], summary: str | None) -> list[dict[str, Any]]:
+    def _artifacts(self, record: dict[str, Any], named: list[str] | None) -> list[dict[str, Any]]:
         files = self._workspaces.files(record["task_id"], record["folder"])
         found: list[dict[str, Any]] = []
-        for saved in artifacts(self._workspaces.home(), Path(record["directory"]), summary):
+        for saved in artifacts(self._workspaces.home(), Path(record["directory"]), named):
             try:
                 digest = files.artifact(saved.path).digest
             except (FileRefusal, NoSuchFile, Conflict):

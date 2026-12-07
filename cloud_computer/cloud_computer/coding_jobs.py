@@ -42,7 +42,7 @@ from cloud_computer.opencode import (
     Outcome,
     command,
 )
-from cloud_computer.terminal import LONGEST, Terminal
+from cloud_computer.terminal import LONGEST_MANAGED_SECONDS, Terminal
 from cloud_computer.workspaces import Workspaces
 
 _ENDS: dict[Outcome, str] = {"succeeded": "done", "failed": "failed", "interrupted": "stopped"}
@@ -257,7 +257,7 @@ class CodingJobs:
                 timeout=3600,
                 secrets={**named_secrets, TOKEN_VARIABLE: relay.token, PASSWORD_VARIABLE: password},
             ),
-            LONGEST,
+            LONGEST_MANAGED_SECONDS,
             coding_job=True,
         )
         server = OpenCode(port, password, record["directory"])

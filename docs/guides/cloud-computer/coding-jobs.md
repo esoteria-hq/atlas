@@ -7,10 +7,10 @@ Atlas's coding agent (OpenCode) on the cloud computer: its server, skills, recei
   (`@opencode/cli`, `opencode.py`, installed from `coding_agent/package-lock.json`, driven
   through version 2's `/api` routes and its `/api/event` stream), served for each job as a
   managed command of the job's task through the terminal's `start_long` (the service's own way past
-  the hour a request may ask for, up to a day, `terminal.LONGEST`), in the task's sandbox, on a
-  loopback port with a password made for each start. Its one provider is the engine's model relay
-  on the Responses wire, reached through the server's gateway, with the job's token as a command
-  secret (`CODING_JOB_TOKEN`), so no model key is here
+  the hour a request may ask for, up to a day, `terminal.LONGEST_MANAGED_SECONDS`), in the task's
+  sandbox, on a loopback port with a password made for each start. Its one provider is the engine's
+  model relay on the Responses wire, reached through the server's gateway, with the job's token as a
+  command secret (`CODING_JOB_TOKEN`), so no model key is here
   (`docs/adr/2026-11-07-atlas-s-coding-agent-reaches-the-model-relay-through-the-gateway.md`);
   it runs unattended (no permission asks, no question tool, nothing outside its repository). Its
   sessions run the primary agent `atlas` its configuration defines and makes the default, whose

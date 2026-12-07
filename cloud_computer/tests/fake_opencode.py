@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A stand-in for OpenCode 2's server (`opencode serve --hostname H --port P`), answering the
 `/api` routes a coding job drives as OpenCode 2 answers them. A line `SHOT <name>` saves a
-screenshot; a message holding SLOW works until a steer or an interrupt, FAIL ends it failed, and a
-brief holding NO-START has the server exit at once.
+screenshot and `SAY <words>` adds the words to what it says; a message holding SLOW works until a
+steer or an interrupt, FAIL ends it failed, and a brief holding NO-START has the server exit at
+once.
 """
 
 from __future__ import annotations
@@ -171,6 +172,8 @@ def _reply(key: str, session: dict[str, Any], text: str, files: list[dict[str, A
             with open(shot, "wb") as out:
                 out.write(SHOT)
             said += f" Saved atlas-artifacts/{os.path.basename(shot)}."
+        elif line.startswith("SAY "):
+            said += f" {line[4:]}"
     tool = {
         "type": "tool",
         "id": f"call_{time.time_ns()}",

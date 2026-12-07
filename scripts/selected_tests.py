@@ -80,7 +80,10 @@ READ_AS_TEXT: dict[str, str] = {
     ".github/workflows/": "the workflows' tests; not ci.yml",
     ".github/ci-budgets.json": "the CI budgets' tests, through scripts/ci_budgets.py",
     "THIRD_PARTY_NOTICES.md": "the imported skills' checks, that it names each one's licence",
-    "cloud_computer/": "the tests that read its files (no engine test loads its code); not wire",
+    "cloud_computer/": (
+        "the tests that read its files, and the coding jobs' fake, which loads the cloud computer's"
+        " picture matcher by its path; not wire"
+    ),
 }
 
 # Dynamic imports the graph can't follow on its own, and how each one's target is still reached.
@@ -89,6 +92,9 @@ BY_FOLDER = "it loads a file of a tooling folder, which the test spells (TOOLING
 BY_INFRA = "it loads a file under infra/ beside the server's modules, which reruns everything"
 BY_DESKTOP = "it loads a desktop file ci_jobs.READ_BY_ENGINE lists, which reruns everything"
 BY_LISTING = "it imports each module of a package it lists, and listing one imports them all"
+BY_CLOUD_COMPUTER = (
+    "it loads a cloud_computer/ file it names, which selects its readers (READ_AS_TEXT)"
+)
 KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("atlas/tools/__init__.py", "__import__"): BY_LISTING,
     ("atlas/cli.py", "import_module"): BY_STRING,
@@ -100,6 +106,7 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/test_helper_conformance_survives_a_slow_helper.py", "spec_from_file_location"): (
         BY_DESKTOP
     ),
+    ("tests/fakes/fake_coding_jobs.py", "spec_from_file_location"): BY_CLOUD_COMPUTER,
     ("tests/api/loop_passes.py", "__import__"): BY_STRING,
     ("tests/store/test_lifecycles.py", "import_module"): BY_STRING,
     ("tests/api/test_verify_atlas_chats.py", "run_path"): BY_FOLDER,

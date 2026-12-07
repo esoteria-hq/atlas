@@ -16,7 +16,17 @@ from browser_use.browser.watchdogs.storage_state_watchdog import (
 )
 
 from cloud_computer.browser_startup import ReadySession
-from cloud_computer.sign_ins import Changes, Cookie, Items, Saved, SignIns, Written, cookie_key
+from cloud_computer.sign_ins import (
+    Changes,
+    Cookie,
+    CookieAt,
+    Items,
+    ItemsAt,
+    Saved,
+    SignIns,
+    Written,
+    cookie_key,
+)
 
 _PUT = """(function () {{
   if (window.location && window.location.origin !== {origin}) return;
@@ -64,12 +74,14 @@ class BrowserSignIns:
         A part Chrome refuses is left out rather than keeping the browser from starting."""
         self._session = session
         saved = self._store.saved()
-        self._cookie_revisions = {key: seen for key, (_, seen) in saved.cookies.items()}
-        self._origin_revisions = {origin: seen for origin, (_, seen) in saved.origins.items()}
+        self._cookie_revisions = {key: stored.revision for key, stored in saved.cookies.items()}
+        self._origin_revisions = {
+            origin: stored.revision for origin, stored in saved.origins.items()
+        }
         with contextlib.suppress(Exception):
             await _load_cookies(session, saved)
         self._cookies = {cookie_key(cookie): _version(cookie) for cookie in await _cookies(session)}
-        self._origins = {origin: items for origin, (items, _) in saved.origins.items()}
+        self._origins = {origin: stored.items for origin, stored in saved.origins.items()}
         self._pending, self._scripts = dict(self._origins), {}
         self._tabs, self._settling = set(), set()
         self._changed_origins = {}
@@ -142,7 +154,7 @@ class BrowserSignIns:
         changed = dict(self._changed_origins)
         found.update(changed)
         origins = {
-            origin: (items, self._origin_revisions.get(origin, 0))
+            origin: ItemsAt(items, self._origin_revisions.get(origin, 0))
             for origin, items in found.items()
             if origin not in self._pending
             and origin not in self._settling
@@ -175,13 +187,13 @@ class BrowserSignIns:
         self._changed_origins[origin] = items
 
     def _cookie_changes(self, jar: dict[str, Cookie]) -> Changes:
-        changed: dict[str, tuple[Cookie | None, int]] = {
-            key: (cookie, self._cookie_revisions.get(key, 0))
+        changed = {
+            key: CookieAt(cookie, self._cookie_revisions.get(key, 0))
             for key, cookie in jar.items()
             if self._cookies.get(key) != _version(cookie)
         }
         for key in self._cookies.keys() - jar.keys():
-            changed[key] = (None, self._cookie_revisions.get(key, 0))
+            changed[key] = CookieAt(None, self._cookie_revisions.get(key, 0))
         held = {
             key: self._cookie_revisions[key]
             for key, cookie in jar.items()
@@ -200,23 +212,23 @@ class BrowserSignIns:
         with contextlib.suppress(Exception):
             await _put_cookies(session, written.newer_cookies, jar)
         now = {cookie_key(cookie): cookie for cookie in await _cookies(session)}
-        for key, (_, revision) in written.newer_cookies.items():
-            self._cookie_revisions[key] = revision
+        for key, newer in written.newer_cookies.items():
+            self._cookie_revisions[key] = newer.revision
             _set_version(self._cookies, key, now.get(key))
 
     async def _take_origins(
-        self, session: ReadySession, sent: dict[str, tuple[Items, int]], written: Written
+        self, session: ReadySession, sent: dict[str, ItemsAt], written: Written
     ) -> None:
         for origin, revision in written.origin_revisions.items():
             self._origin_revisions[origin] = revision
-            self._origins[origin] = sent[origin][0]
-        for origin, (items, revision) in written.newer_origins.items():
-            self._origin_revisions[origin] = revision
-            self._origins[origin] = sent[origin][0]
+            self._origins[origin] = sent[origin].items
+        for origin, newer in written.newer_origins.items():
+            self._origin_revisions[origin] = newer.revision
+            self._origins[origin] = sent[origin].items
             with contextlib.suppress(Exception):
                 page = await session.get_or_create_cdp_session()
-                await _put_local_storage(session, page.session_id, origin, items)
-                self._origins[origin] = items
+                await _put_local_storage(session, page.session_id, origin, newer.items)
+                self._origins[origin] = newer.items
 
     def _navigated(self, event: Any, through: str | None) -> None:
         frame = event.get("frame", {})
@@ -308,19 +320,19 @@ async def _cookies(session: ReadySession) -> list[Cookie]:
 
 async def _load_cookies(session: ReadySession, saved: Saved) -> None:
     present = {cookie_key(cookie): cookie for cookie in await _cookies(session)}
-    for key, (cookie, _) in saved.cookies.items():
-        if cookie is None and key in present:
+    for key, stored in saved.cookies.items():
+        if stored.cookie is None and key in present:
             await _delete_cookie(session, present[key])
-    await _put(session, [cookie for cookie, _ in saved.cookies.values() if cookie is not None])
+    await _put(session, [each.cookie for each in saved.cookies.values() if each.cookie is not None])
 
 
 async def _put_cookies(
-    session: ReadySession, stored: dict[str, tuple[Cookie | None, int]], jar: dict[str, Cookie]
+    session: ReadySession, stored: dict[str, CookieAt], jar: dict[str, Cookie]
 ) -> None:
-    for key, (cookie, _) in stored.items():
-        if cookie is None and key in jar:
+    for key, each in stored.items():
+        if each.cookie is None and key in jar:
             await _delete_cookie(session, jar[key])
-    await _put(session, [cookie for cookie, _ in stored.values() if cookie is not None])
+    await _put(session, [each.cookie for each in stored.values() if each.cookie is not None])
 
 
 async def _put(session: ReadySession, cookies: list[Cookie]) -> None:
