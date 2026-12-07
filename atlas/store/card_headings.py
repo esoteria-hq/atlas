@@ -72,6 +72,9 @@ _YEAR_ENDS = re.compile(
 _LABEL_REACH = 30
 _JSON = json.JSONDecoder()
 _JSON_LINE = re.compile(r"\s*(?=[\[{])")
+_OPENERS = re.compile(r"[\s\[{]*")
+_CLOSER = {"{": "}", "[": "]"}
+_MEMBER = re.compile(r'\s*"((?:[^"\\]|\\.)*)"\s*:\s*(?=["\d-])')
 _CUT_JSON = re.compile(r"\{[^\S\n]*\"|\[[^\S\n]*[\[{\"]")
 _ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
 _ESCAPED = {"n": "\n", "r": "\r", "t": "\t", "b": " ", "f": " "}
@@ -177,18 +180,55 @@ def _labelled(found: re.Match[str], text: str) -> bool:
 
 
 def _json_laid_out(text: str) -> str:
-    return "\n".join(_json_line_laid_out(line) for line in text.split("\n"))
+    lines: list[str] = []
+    at, tried_to = 0, 0
+    while at <= len(text):
+        stop = _line_end(text, at)
+        line = text[at:stop]
+        start = _JSON_LINE.match(line)
+        if not start or line[start.end() + 1 :].strip():
+            lines.append(_json_line_laid_out(line))
+        elif (begin := at + start.end()) < tried_to:
+            lines.append(line)
+        else:
+            try:
+                value, end = _JSON.raw_decode(text, begin)
+            except RecursionError:
+                tried_to = _OPENERS.match(text, begin).end()  # type: ignore[union-attr]
+            except ValueError as error:
+                tried_to = getattr(error, "pos", begin + 1)
+            else:
+                stop = _line_end(text, end)
+                lines += [*_laid_out(value), text[end:stop]]
+            if begin < tried_to:
+                lines.append(line)
+        at = stop + 1
+    return "\n".join(lines)
+
+
+def _line_end(text: str, at: int) -> int:
+    stop = text.find("\n", at)
+    return len(text) if stop < 0 else stop
 
 
 def _json_line_laid_out(line: str) -> str:
+    if member := _MEMBER.match(line):
+        try:
+            return "\n".join(_laid_out(json.loads("{" + line.strip().rstrip(",") + "}")))
+        except (ValueError, RecursionError):
+            key, value = member.group(1), line[member.end() :].lstrip('"')
+            return _ESCAPE.sub(_unescaped, f"{key}: {value}")
     start = _JSON_LINE.match(line)
     if not start:
         return line
-    try:
-        value, end = _JSON.raw_decode(line, start.end())
-    except (ValueError, RecursionError):
-        return _ESCAPE.sub(_unescaped, line) if _CUT_JSON.match(line, start.end()) else line
-    return "\n".join([*_laid_out(value), line[end:]])
+    if _CLOSER[line[start.end()]] in line:
+        try:
+            value, end = _JSON.raw_decode(line, start.end())
+        except (ValueError, RecursionError):
+            pass
+        else:
+            return "\n".join([*_laid_out(value), line[end:]])
+    return _ESCAPE.sub(_unescaped, line) if _CUT_JSON.match(line, start.end()) else line
 
 
 def _unescaped(escape: re.Match[str]) -> str:

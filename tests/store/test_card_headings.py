@@ -425,6 +425,34 @@ def test_a_label_for_something_else_is_not_money(source: str) -> None:
     assert unwritten_dollars(f"Renewal worth {figure} is due", source) == [figure]
 
 
+MAIL = {"messages": [{"from": "sam@globex.com", "body": "Hi Sam,\n48k works for us.\nLee"}]}
+PATHS = {"files": [{"path": "D:\\backups\\n48213.zip"}]}
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        json.dumps(MAIL, indent=2),
+        json.dumps({"response_cut": json.dumps(MAIL, indent=1)}),
+        json.dumps({"response_cut": json.dumps(MAIL, indent=1)[:-9]}),
+    ],
+)
+def test_a_line_break_inside_pretty_printed_json_still_breaks_the_line(result: str) -> None:
+    assert unwritten_dollars("Globex agreed to $48k", result) == []
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        json.dumps(PATHS, indent=2),
+        json.dumps({"response_cut": json.dumps(PATHS, indent=1)}),
+        json.dumps({"response_cut": json.dumps(PATHS, indent=1)[:-9]}),
+    ],
+)
+def test_a_backslash_in_pretty_printed_json_stays_a_backslash(result: str) -> None:
+    assert unwritten_dollars("Globex agreed to $48k", result) == ["$48k"]
+
+
 def _deep(depth: int, read: Callable[[], list[str]]) -> list[str]:
     return _deep(depth - 1, read) if depth else read()
 
