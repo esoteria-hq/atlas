@@ -135,6 +135,24 @@ describe("Needs you by keyboard", () => {
     expect(elsewhere).toHaveFocus();
   });
 
+  it("a card closed just before the user leaves never pulls focus to its row when they come back", async () => {
+    const { user } = await openNeedsYou();
+    await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
+    const email = await screen.findByRole("region", { name: EMAIL.summary });
+    fireEvent.keyDown(email, { key: "Escape" });
+    const row = () => screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    await waitFor(() => expect(row()).toHaveFocus());
+
+    await railTo(user, "Calendar");
+    await railTo(user, /^Needs you/);
+    await screen.findByRole("region", { name: INVITE.summary });
+    const main = screen.getByRole("main");
+    await waitFor(() => expect(main.contains(document.activeElement)).toBe(true));
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(row()).not.toHaveFocus();
+    expect(main).toHaveFocus();
+  });
+
   it("a shut list leaves a card outside it lit, and leaving the page lets its cards in again", async () => {
     const { user } = await openNeedsYou();
     await user.keyboard("{ArrowDown}");
