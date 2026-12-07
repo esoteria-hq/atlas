@@ -72,7 +72,7 @@ import { OpenCodeDown } from "./opencode";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
-import { commitsIn, type GitRead, namedIn, progressIn } from "./progress";
+import { commitsIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
@@ -297,11 +297,17 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     const transcript = join(folder, "transcript.jsonl");
     const events = join(folder, "events.jsonl");
     if (existsSync(events)) copyFileSync(events, transcript);
+    // An end that never reached its turn's close (Atlas quit, a fault) still shows the pictures
+    // earlier turns named that are still saved.
+    const remembered = kept.named?.length
+      ? savedArtifacts(join(folder, REPOSITORY), kept.named, shown)
+      : [];
     kept.end = {
       job_id: kept.job_id,
       folder: shown(folder),
       branch: kept.branch ?? kept.work_branch,
       transcript: existsSync(transcript) ? shown(transcript) : null,
+      ...(remembered.length > 0 ? { artifacts: remembered } : {}),
       ...end,
     };
     kept.told = false;
