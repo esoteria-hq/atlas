@@ -382,3 +382,50 @@ it("a CRM field the newer version no longer has is named as gone", async () => {
   await page.user.click(card.getByRole("button", { name: "Update" }));
   expect(page.engine.decisions[0]?.edits ?? {}).toEqual({});
 });
+
+it("after a restart, edits kept over a newer version stay kept, with no line again", async () => {
+  const engine = new FakeEngine();
+  let page = await openWith(engine);
+  await typeMySubject(page);
+  const next = newVersion(engine);
+  await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
+  await page.card.findByText(/^Atlas updated this draft/);
+
+  cleanup();
+  const reopened = await openMainWindow({ engine });
+  await railTo(reopened.user, /^Needs you/);
+  page = {
+    ...reopened,
+    card: within(await screen.findByRole("region", { name: PRICING_DRAFT.summary })),
+  };
+
+  expect(page.card.getByRole("textbox", { name: "Subject" })).toHaveValue(MY_SUBJECT);
+  expect(page.card.getByText(ATLAS_VERSION)).toBeInTheDocument();
+  expect(page.card.queryByText(/^Atlas updated this draft/)).toBeNull();
+  await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
+  expect(engine.decisions.at(-1)).toMatchObject({ expected_revision: next.content_revision });
+  expect(engine.decisions.at(-1)?.edits).toEqual({ subject: MY_SUBJECT });
+});
+
+it("after a restart that first shows the older version, the newer one brings no line again", async () => {
+  const engine = new FakeEngine();
+  const page = await openWith(engine);
+  await typeMySubject(page);
+  const next = newVersion(engine);
+  await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
+  await page.card.findByText(/^Atlas updated this draft/);
+
+  cleanup();
+  engine.cards.set(PRICING_DRAFT.id, structuredClone(PRICING_DRAFT));
+  const reopened = await openMainWindow({ engine });
+  await railTo(reopened.user, /^Needs you/);
+  const card = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
+  engine.cards.set(next.id, next);
+  await act(async () =>
+    engine.publish(PRICING_DRAFT.session_id, "approval.update", { card: next }),
+  );
+
+  expect(await card.findByText(ATLAS_VERSION)).toBeInTheDocument();
+  expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue(MY_SUBJECT);
+  expect(card.queryByText(/^Atlas updated this draft/)).toBeNull();
+});

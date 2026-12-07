@@ -339,13 +339,14 @@ export function useDraftFields<T extends Fields>(
     const changed = changedFrom({ from: base.fields, to: fields, together });
     setBase({ fields: initial, names, revision: owner?.revision });
     setFields(withChanges(initial, changed));
+    const keptBefore = (restored?.snapshot?.revision ?? 0) >= (owner?.revision ?? 1);
     const over = keptOver({
       before: base.fields,
       after: initial,
       changed,
       names: { ...base.names, ...names },
     });
-    setKept({ over, changed });
+    setKept({ over: keptBefore ? null : over, changed });
   }
   const write = (next: SetStateAction<T>) => {
     const value = typeof next === "function" ? next(latest.current) : next;
