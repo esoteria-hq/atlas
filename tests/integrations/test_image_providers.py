@@ -17,6 +17,7 @@ from atlas import image_models
 from atlas.image_models import ImageModel
 from atlas.integrations import image_providers
 from atlas.integrations.image_providers import KeyCheck, Made, NotMade, Reference
+from tests.fakes.fake_image_providers import GOOD_KEY, FakeImageProviders, picture
 
 type Json = dict[str, Any]
 type Answer = Callable[[httpx2.Request], httpx2.Response]
@@ -386,3 +387,20 @@ def test_a_check_that_cant_reach_the_provider_says_so(apis: Apis) -> None:
         False,
         "Atlas couldn't check the key: a problem on Black Forest Labs's side (HTTP 503).",
     )
+
+
+@pytest.mark.parametrize("model", image_models.CHOICES, ids=lambda model: model.provider.id)
+def test_the_stand_in_providers_make_a_picture_and_refuse_any_other_key(
+    monkeypatch: pytest.MonkeyPatch, model: ImageModel
+) -> None:
+    stand_in = FakeImageProviders()
+    monkeypatch.setattr(image_providers, "http_client", stand_in.client)
+    monkeypatch.setattr(image_providers, "POLL_SECONDS", 0)
+
+    made = asyncio.run(image_providers.make(model, GOOD_KEY, "A red fox in snow.", "1:1"))
+    works = asyncio.run(image_providers.check_key(model.provider, GOOD_KEY))
+    refused = asyncio.run(image_providers.check_key(model.provider, KEY))
+
+    assert (made.content, made.media_type) == (picture(), "image/png")
+    assert works.works and not refused.works
+    assert refused.said == f"{model.provider.name} refused this key. Check you copied all of it."
