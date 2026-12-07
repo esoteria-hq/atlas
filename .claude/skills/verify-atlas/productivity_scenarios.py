@@ -122,8 +122,6 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
 
 
 def _reviews_fail(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
-    """The next `times` Auto Review checks fail (the reviewer's API answers 503), so each call they
-    check waits on its card reading that Auto Review couldn't check it."""
     times = int(given.get("times", 1))
     for _ in range(times):
         fixture.model.fail(503, when=is_auto_review_call)

@@ -13,8 +13,7 @@ and invitations, app and MCP writes, file writes, Mac Notes and Obsidian notes, 
 Google or Microsoft requests), every email, Slack message or text Atlas sends now with no draft
 card (SendEmail, SendSlackMessage, SendIMessage, or a draft card with the account's Drafts off),
 and a website send. Never: reads, search, a page fetched apart from the browser, memory, Atlas's
-own notes, drafts, a call that only prepares a card for the user, or a Subagent started or steered,
-whose own actions are checked as they run
+own notes, drafts, a call that only prepares a card for the user, or a Subagent's start or steer
 (docs/adr/2026-12-07-a-subagents-start-and-new-direction-go-without-auto-review.md)."""
 
 import ipaddress
