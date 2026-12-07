@@ -586,7 +586,10 @@ none; a second `on` changes nothing. Like key events, they are lines with `event
   is hit-tested by walking the window's own tree, as `AutomationElement.FromPoint` answers for
   whatever window is on top there. `app-type` takes a Win32 edit box's selection from `EM_GETSEL`
   and leaves the caret after the text with `EM_SETSEL`; another field's from its text pattern when
-  that text is its value, else the end.
+  that text is its value, else the end. A Win32 edit box's new text is read back with
+  `WM_GETTEXT`, each read waiting up to 2 s for the app's answer, as the app first draws the text
+  (its first CJK or emoji took up to 1.1 s on CI's runners); `not_confirmed` when it hasn't shown
+  in the reads started within 500 ms of the write.
 - Posted input (`via: "events"`: `app-drag`, `app-move`, a click UI Automation doesn't do,
   `app-scroll`'s wheel, `app-key`): `PostMessage` to the deepest child window under the point (a
   key to the window of the element last used, else the thread's focus window), with the point

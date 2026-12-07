@@ -8,6 +8,7 @@ using ScreenPoint = System.Windows.Point;
 internal static class AppEdit
 {
     private const uint TimeoutMs = 500;
+    private const uint AnswerMs = 2000;
     private const int PasswordStyle = 0x20;
     private const int ReadOnlyStyle = 0x800;
 
@@ -32,6 +33,9 @@ internal static class AppEdit
     }
 
     /// Send once even when delivery times out; only a complete, bounded readback proves success.
+    /// An app draws the text it just took before it answers the read, and its first drawing of a
+    /// script (CJK, emoji) took up to 1.1 s on CI's runners, so each read waits AnswerMs for the
+    /// answer; reads start only within TimeoutMs of the send.
     public static bool Write(int pid, IntPtr handle, string text, bool replaceSelection, string expected)
     {
         Owns(pid, handle);
@@ -42,9 +46,7 @@ internal static class AppEdit
         var elapsed = Stopwatch.StartNew();
         do
         {
-            var left = (uint)Math.Max(1, Math.Ceiling(TimeoutMs - elapsed.Elapsed.TotalMilliseconds));
-            if (ReadText(pid, handle, expected.Length + 2, left) == expected) return true;
-            if (elapsed.Elapsed.TotalMilliseconds >= TimeoutMs) break;
+            if (ReadText(pid, handle, expected.Length + 2, AnswerMs) == expected) return true;
             Thread.Sleep(10);
         } while (elapsed.Elapsed.TotalMilliseconds < TimeoutMs);
         throw new Refusal("not_confirmed");
