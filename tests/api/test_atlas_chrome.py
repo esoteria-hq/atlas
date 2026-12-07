@@ -470,10 +470,14 @@ def test_the_chats_screen_read_says_whether_atlass_browser_is_shown_in_its_windo
     [opened] = [r for r in fake_cloud_computer.requests if r.path == "/browser/navigate"]
     assert "shown" not in rpc.call("screen.state", {"session_id": session})
 
-    rpc.call("screen.show", {"session_id": session})
+    task = rpc.call("screen.show", {"session_id": session})["task_id"]
     shown = rpc.call("screen.state", {"session_id": session})
+    named = rpc.call("screen.state", {"session_id": session, "task_id": task})
+    not_its = rpc.call("screen.state", {"session_id": session, "task_id": "another chat's task"})
     fake_cloud_computer.windows_open.discard(opened.body["task_id"])
-    closed = rpc.call("screen.state", {"session_id": session})
+    closed = rpc.call("screen.state", {"session_id": session, "task_id": task})
 
     assert (shown["shown"], shown["holder"]) == (True, "atlas")
+    assert named["shown"] is True
+    assert not_its["shown"] is True
     assert "shown" not in closed

@@ -248,6 +248,36 @@ def test_a_watched_window_hides_once_its_run_lets_go_of_the_browser(
         assert "--headless=new" in chrome_launches(launches)[-1].split()
 
 
+def test_a_window_shown_after_its_run_ended_stays_until_a_later_run_lets_go(
+    data_dir: Path, pages: str, recording_chrome: Path, launches: Path, a_screen: None
+) -> None:
+    checks = Checks()
+    app = create_app(
+        data_dir=data_dir,
+        key_hash=hash_of(KEY),
+        this_computer=ThisComputer(),
+        chrome=recording_chrome,
+        give_up_after=PRODUCTION_BUDGET,
+        browser_proxy=local_proxy(),
+        idle_closing=IdleClosing(after=600, when_its_run_ends=True, between_checks=checks.between),
+    )
+    with TestClient(app, headers={"Authorization": f"Bearer {KEY}"}) as service:
+        assert navigate(service, f"{pages}/pricing.html").status_code == 200
+        service.post("/browser/release", json=TASK)
+        assert service.post("/screen/show", json={"task_id": "here"}).status_code == 200
+
+        checks.run()
+
+        assert chrome_is_running(data_dir, "here"), "A window the user just showed was closed."
+        assert "--headless=new" not in chrome_launches(launches)[-1].split()
+
+        assert service.post("/browser/snapshot", json=TASK).status_code == 200
+        service.post("/browser/release", json=TASK)
+        checks.run()
+
+        assert not chrome_is_running(data_dir, "here")
+
+
 def test_a_chrome_an_earlier_service_left_running_quits_before_its_task_is_given_back(
     data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
 ) -> None:
