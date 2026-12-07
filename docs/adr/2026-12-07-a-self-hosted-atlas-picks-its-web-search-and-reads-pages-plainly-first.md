@@ -5,7 +5,7 @@ Status: accepted (2026-12-07). Amends "Web search without a key goes through the
 
 A self-hosted Atlas with no Tavily key searched DuckDuckGo in Atlas's Chrome, which is free, and
 then opened every page it read in that same Chrome, one tab at a time. A plain question that
-reads four pages spent about 17 s (median of 5) in the browser on the pages alone. The user had
+reads four pages spent about 12 s (median of 7) in the browser on the pages alone. The user had
 no way to bring a search key of their own: only the server's environment could hold one.
 
 ## Decision
@@ -14,7 +14,9 @@ no way to bring a search key of their own: only the server's environment could h
   the user's own computer, and opens it in Atlas's Chrome only when the page needs a browser:
   - It asks as Atlas, by name (`web_pictures.USER_AGENT`), and only where the site's robots.txt
     lets Atlas in. A robots.txt that answers 4xx lets everyone in; one that answers 5xx, or
-    doesn't answer, lets no one in, as Google reads it. Each site's robots.txt is kept an hour.
+    doesn't answer, lets no one in, as Google reads it. Each site's robots.txt is kept an hour;
+    one that couldn't be read is asked for again on the next read, so a moment's outage doesn't
+    send that site to the browser for the hour.
   - Public https hosts only, every redirect too (`public_address.PublicOnly`), as Atlas's Chrome
     keeps its pages off the user's network.
   - It needs the browser when robots.txt keeps Atlas out, the site answers anything but 200,
@@ -62,9 +64,14 @@ no way to bring a search key of their own: only the server's environment could h
 
 ## Consequences
 
-- Most public pages read in under a second (21 of 30 fixed pages, median 0.7 s); the ones that
-  need the browser still take it, so a plain question's four page reads went from 17.3 s to
-  3.6 s (median of 5).
+- Most public pages read in under a second: 21 of 30 fixed public pages read plainly, median
+  0.7 s. A plain question (one search, then its first four results read at once) went from
+  14.3 s to 3.8 s end to end, its page reads from 12.1 s to 1.2 s (median of 7 runs a side,
+  alternating, on a Mac at a load of 5 to 9); the search itself stays at 2.2 s.
+- Page reads fail about as often as before, a little less: of the 30 pages read twice, Chrome
+  alone gave no text for 9 of 60, plain first then Chrome for 6 of 60. What's left is mostly a
+  Cloudflare check Atlas doesn't get past (Stack Overflow, Crunchbase) and Chrome's capture
+  giving up on a page whose frames keep changing (AP News, Reuters).
 - A provider's key costs the user on their own account. A provider changing its API breaks only
   that provider; the recorded answers in the tests are what each documented on 2026-12-07.
 - A key set in the engine's environment, not the key file, can't be removed from Settings.

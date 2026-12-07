@@ -29,7 +29,6 @@ _LEAST_CHARS = 600
 # A check's or sign-in's words count only on a short page: an article may mention a captcha.
 _SHORT_CHARS = 5_000
 _ROBOTS_FOR = 60 * 60
-_NOTHING = ["User-agent: *", "Disallow: /"]
 _MOST_ROBOTS = 256
 _CHECK = re.compile(
     r"just a moment|checking your browser|verify (that )?you are (a )?human|are you a robot|"
@@ -168,7 +167,9 @@ def _markdown(body: bytes, charset: str | None) -> str:
 
 async def _allowed(http: httpx.AsyncClient, url: str) -> bool:
     """Whether the site's robots.txt lets Atlas read `url`. A robots.txt that doesn't exist (4xx)
-    allows everything; one that can't be read (5xx, no answer) allows nothing, as RFC 9309 says."""
+    allows everything; one that can't be read (5xx, no answer) allows nothing, as RFC 9309 says,
+    for this read only: a site down or a connection lost for a moment doesn't keep Atlas out for
+    the hour a robots.txt read is kept."""
     parts = urlsplit(url)
     site = f"{parts.scheme}://{parts.netloc}"
     now = time.monotonic()  # real clock: a cache's freshness
@@ -177,16 +178,11 @@ async def _allowed(http: httpx.AsyncClient, url: str) -> bool:
         try:
             answer = await http.get(f"{site}/robots.txt")
         except httpx.HTTPError:
-            lines = _NOTHING
-        else:
-            if answer.status_code >= 500:
-                lines = _NOTHING
-            elif answer.status_code >= 400:
-                lines = []
-            else:
-                lines = answer.text.splitlines()
+            return False
+        if answer.status_code >= 500:
+            return False
         rules = RobotFileParser()
-        rules.parse(lines)
+        rules.parse([] if answer.status_code >= 400 else answer.text.splitlines())
         _robots.pop(site, None)
         _robots[site] = kept = (now, rules)
         while len(_robots) > _MOST_ROBOTS:

@@ -193,3 +193,28 @@ def test_a_site_too_slow_to_answer_says_so_and_goes_to_the_browser(
     read = asyncio.run(plain_pages.read(PRICING))
 
     assert read == plain_pages.NeedsBrowser(PRICING, "the site took more than 0.1 s to answer")
+
+
+@pytest.mark.parametrize("answer", [503, None], ids=["server-error", "no-answer"])
+def test_a_robots_txt_that_couldnt_be_read_keeps_atlas_out_of_that_read_alone(
+    monkeypatch: pytest.MonkeyPatch, answer: int | None
+) -> None:
+    down = True
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/robots.txt":
+            return httpx.Response(200, text=ARTICLE, headers={"content-type": "text/html"})
+        if not down:
+            return httpx.Response(404)
+        if answer is None:
+            raise httpx.ConnectError("no route to the site")
+        return httpx.Response(answer)
+
+    monkeypatch.setattr(plain_pages, "transport", lambda: httpx.MockTransport(site))
+
+    first = asyncio.run(plain_pages.read(PRICING))
+    down = False
+    second = asyncio.run(plain_pages.read(PRICING))
+
+    assert first == plain_pages.NeedsBrowser(PRICING, "robots.txt keeps Atlas out")
+    assert isinstance(second, plain_pages.Read)
