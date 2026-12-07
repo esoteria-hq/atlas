@@ -337,44 +337,40 @@ describe.runIf(STANDS_IN_FOR_A_MAC)(
       git(project, "maintenance", "run", "--task=commit-graph");
     });
 
-    it(
-      "never removes a ref lock the user's own git holds as the turn ends, and removes the one the job left once nothing works in the project",
-      { timeout: 60_000 },
-      async () => {
-        const { home, scratch, runner, ended } = testComputer("wait-go", { project: "none" });
-        const project = join(home, PROJECT);
-        await runner.handlers["coding.start"](IN_PROJECT);
-        await until(() => existsSync(join(scratch, "agent.log")));
-        const held = join(scratch, "held");
-        // git holds the branch's lock while this hook runs; the job's own commits run it too.
-        writeFileSync(
-          join(project, ".git", "hooks", "reference-transaction"),
-          `#!/bin/sh\n[ "$1" = prepared ] && [ "$(pwd -P)" = '${project}' ] && touch '${held}' && sleep 8\nexit 0\n`,
-          { mode: 0o755 },
-        );
-        const commit = spawn(
-          "git",
-          ["commit", "--quiet", "--allow-empty", "-m", "The user's own"],
-          {
-            cwd: project,
-            env: gitEnv,
-            stdio: "ignore",
-          },
-        );
-        const committed = new Promise<number | null>((done) => commit.on("exit", done));
-        await until(() => existsSync(held));
-        const left = join(project, ".git", "refs", "heads", "release.lock");
-        writeFileSync(left, "");
+    it("never removes a ref lock the user's own git holds as the turn ends, and removes the one the job left once nothing works in the project", async () => {
+      const { home, scratch, runner, ended } = testComputer("wait-go", { project: "none" });
+      const project = join(home, PROJECT);
+      await runner.handlers["coding.start"](IN_PROJECT);
+      await until(() => existsSync(join(scratch, "agent.log")));
+      const [held, release] = [join(scratch, "held"), join(scratch, "release")];
+      // git holds the branch's lock while this hook runs; the job's own commits run it too.
+      writeFileSync(
+        join(project, ".git", "hooks", "reference-transaction"),
+        `#!/bin/sh\n[ "$1" = prepared ] && [ "$(pwd -P)" = '${project}' ] && touch '${held}' && until [ -e '${release}' ]; do sleep 0.05; done\nexit 0\n`,
+        { mode: 0o755 },
+      );
+      const commit = spawn("git", ["commit", "--quiet", "--allow-empty", "-m", "The user's own"], {
+        cwd: project,
+        env: gitEnv,
+        stdio: "ignore",
+      });
+      const committed = new Promise<number | null>((done) => commit.on("exit", done));
+      await until(() => existsSync(held));
+      const left = join(project, ".git", "refs", "heads", "release.lock");
+      writeFileSync(left, "");
 
-        writeFileSync(join(scratch, "go"), "");
-        await until(() => ended.length === 1, 30_000);
+      writeFileSync(join(scratch, "go"), "");
+      await until(() => ended.length === 1);
+      await new Promise((done) => setTimeout(done, 500));
+      const whileHeld = existsSync(left);
+      writeFileSync(release, "");
 
-        expect(ended[0]).toMatchObject({ state: "done" });
-        expect(await committed, "the user's commit").toBe(0);
-        expect(git(project, "log", "-1", "--format=%s", "main")).toBe("The user's own");
-        await until(() => !existsSync(left), 30_000);
-      },
-    );
+      expect(ended[0]).toMatchObject({ state: "done" });
+      expect(whileHeld, "the job's lock while the user's git works").toBe(true);
+      expect(await committed, "the user's commit").toBe(0);
+      expect(git(project, "log", "-1", "--format=%s", "main")).toBe("The user's own");
+      await until(() => !existsSync(left));
+    });
 
     it("ends its turn as it would when a lock it left can't be removed", async () => {
       const { home, runner, ended } = testComputer("stuck-lock", { project: "none" });

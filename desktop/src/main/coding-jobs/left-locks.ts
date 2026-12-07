@@ -3,10 +3,23 @@
 import { clearLocksLeft } from "./side-copy";
 import type { Kept } from "./turn";
 
-/** When Atlas looks again for the locks a job left while its project wasn't still: after this,
- * twice as long each time, at most `SWEEP_AT_MOST_MS` apart. */
-const SWEEP_AGAIN_MS = 5_000;
-const SWEEP_AT_MOST_MS = 5 * 60_000;
+/** How long the sweep waits: a lock that appeared during a job's turn is taken for one the job
+ * left once it is `leftMs` old and stayed unchanged for `watchMs`, however old it is
+ * (`clearLocksLeft`); while something works in the project, Atlas looks again after `againMs`,
+ * twice as long each time, at most `atMostMs` apart. */
+export interface SweepTimes {
+  leftMs: number;
+  watchMs: number;
+  againMs: number;
+  atMostMs: number;
+}
+
+export const SWEEP_TIMES: SweepTimes = {
+  leftMs: 5_000,
+  watchMs: 1_000,
+  againMs: 5_000,
+  atMostMs: 5 * 60_000,
+};
 
 export interface LeftLockPorts {
   /** The job's record as it is now: the running job's, else the one on disk. */
@@ -14,6 +27,7 @@ export interface LeftLockPorts {
   keep(kept: Kept): void;
   /** Whether the job is at work, whose turn's end sweeps its locks. */
   working(jobId: string): boolean;
+  times: SweepTimes;
 }
 
 export interface LeftLocks {
@@ -37,7 +51,7 @@ export function leftLocks(ports: LeftLockPorts): LeftLocks {
         if (ports.working(jobId)) again(jobId);
         else if (kept) void clear(kept);
       },
-      Math.min(SWEEP_AGAIN_MS * 2 ** tries, SWEEP_AT_MOST_MS),
+      Math.min(ports.times.againMs * 2 ** tries, ports.times.atMostMs),
     );
     timer.unref();
     later.set(jobId, { timer, tries: tries + 1 });
@@ -46,7 +60,7 @@ export function leftLocks(ports: LeftLockPorts): LeftLocks {
     const before = kept.turn_locks;
     if (!kept.project || !before) return;
     try {
-      if (!(await clearLocksLeft(kept.project, before))) return again(kept.job_id);
+      if (!(await clearLocksLeft(kept.project, before, ports.times))) return again(kept.job_id);
     } catch (error) {
       console.warn(
         `[coding-jobs] ${kept.job_id}: clearing the locks it left failed: ${String(error)}`,

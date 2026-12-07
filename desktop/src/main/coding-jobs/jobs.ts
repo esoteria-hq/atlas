@@ -76,7 +76,7 @@ import { commitsIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
-import { leftLocks } from "./left-locks";
+import { leftLocks, SWEEP_TIMES, type SweepTimes } from "./left-locks";
 import { readPullRequest } from "./pull-request";
 import { makeRepository } from "./clone";
 import {
@@ -136,6 +136,8 @@ export interface CodingJobPorts {
   /** The engine's address this app reaches (client.json's `server_url`), which a model relay
    * named by its path alone is read against (`relayAddress`). */
   engine?: () => string | null;
+  /** How long the sweep of the locks a turn left waits: `SWEEP_TIMES` unless given. */
+  sweep?: SweepTimes;
   ended(job: CodingJobOnTheMac): void;
 }
 
@@ -319,6 +321,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     current: (jobId) => live.get(jobId)?.kept ?? read(jobId),
     keep,
     working: (jobId) => live.has(jobId),
+    times: ports.sweep ?? SWEEP_TIMES,
   });
 
   const keepMessages = (jobId: string, messages: Record<string, unknown>[]) => {

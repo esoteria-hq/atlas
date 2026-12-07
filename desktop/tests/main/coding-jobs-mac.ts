@@ -403,6 +403,7 @@ export function testComputer(
     temps,
     skills: SKILLS,
     engine: () => engine,
+    sweep: { leftMs: 300, watchMs: 100, againMs: 100, atMostMs: 1_000 },
     ended: (job) => ended.push(job),
   };
   const runner = localCodingJobs(ports);

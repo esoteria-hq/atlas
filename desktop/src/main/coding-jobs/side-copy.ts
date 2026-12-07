@@ -170,11 +170,6 @@ export function clearLinks({ common, admin }: Pick<SideCopy, "common" | "admin">
   }
 }
 
-/** How long a lock that appeared during a job's turn stays before Atlas may take it for one the
- * job left, and how long it then watches it for a change, however old it is. */
-const LEFT_LOCK_MS = 5_000;
-const WATCH_MS = 1_000;
-
 /** A ref named in capitals at the top of a git folder or a worktree's own (`HEAD`, `ORIG_HEAD`). */
 const TOP_REF_LOCK = /^[A-Z][A-Z_]*\.lock$/;
 
@@ -190,21 +185,22 @@ export async function gitLocksNow(common: string): Promise<TurnLocks> {
  * (a fetch changing its depth), the commit-graph's or `objects/maintenance.lock` (a fetch's
  * maintenance), any of which would keep the user's git from committing, stashing, fetching,
  * packing refs or deleting a branch. A lock among `before` (`gitLocksNow` as the turn started) is
- * the user's git's and stays. One that appeared since is removed once it is `LEFT_LOCK_MS` old
- * and stayed unchanged for `WATCH_MS`, and only while no process works in the project
+ * the user's git's and stays. One that appeared since is removed once it is `leftMs` old and
+ * stayed unchanged for `watchMs`, and only while no process works in the project
  * (`workingIn`): git holds a ref lock as long as a hook of the user's runs, so neither age nor an
  * open file tells the user's git at work apart. Whether none the turn left remains, so the caller
  * tries again later when one does. Running again ends the same. */
 export async function clearLocksLeft(
   project: Pick<SideCopy, "folder" | "common">,
   before: TurnLocks,
+  { leftMs, watchMs }: { leftMs: number; watchMs: number },
 ): Promise<boolean> {
   const made = [...(await gitLocks(project.common))].filter(
     ([place, at]) => before[place] !== at.id,
   );
   if (made.length === 0) return true;
   const youngest = Math.max(...made.map(([, at]) => at.mtimeMs));
-  const wait = Math.min(LEFT_LOCK_MS, Math.max(WATCH_MS, youngest + LEFT_LOCK_MS - Date.now()));
+  const wait = Math.min(leftMs, Math.max(watchMs, youngest + leftMs - Date.now()));
   await new Promise((done) => setTimeout(done, wait));
   if (await workingIn(await projectPlaces(project))) return false;
   let cleared = true;
