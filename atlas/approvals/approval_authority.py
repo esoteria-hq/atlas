@@ -9,6 +9,7 @@ from atlas.authority import AuthorityChanged
 from atlas.card_kinds import CardKind, facts
 from atlas.memory.addressing import as_you
 from atlas.store import action_permissions, returned_cards
+from atlas.store import approvals as cards
 from atlas.store.approvals import Card, DecidedBy, JsonObject
 from atlas.store.card_recipients import recipients
 from atlas.store.left_out import left_out_among, refusal
@@ -53,6 +54,26 @@ class NoSuchCard(CardRefused):
 
 
 class AlreadyDecided(CardRefused): ...
+
+
+ALREADY_DISMISSED = "This card was already dismissed."
+ALREADY_APPROVED = "This card was already approved."
+
+
+def waiting_card(database: sqlite3.Connection, card_id: str) -> Card:
+    card = cards.find_card(database, card_id)
+    if card is None:
+        raise NoSuchCard(f"No approval card {card_id!r}.")
+    if card.status != "pending":
+        raise already_decided(database, card_id)
+    return card
+
+
+def already_decided(database: sqlite3.Connection, card_id: str) -> AlreadyDecided:
+    card = cards.find_card(database, card_id)
+    if card is not None and card.status == "dismissed":
+        return AlreadyDecided(ALREADY_DISMISSED)
+    return AlreadyDecided(ALREADY_APPROVED)
 
 
 def check_revision(card: Card, expected_revision: int | None) -> None:

@@ -306,6 +306,7 @@ register(
     _SCHEMA,
     sales_quote,
     check_fn=lookups_configured,
+    needs=None,
     namespace="atlas",
     step=("prepare", "a quote for your approval"),
     effects=Effects(makes_card=True),

@@ -19,7 +19,8 @@ from typing import Any, cast
 
 import pytest
 import yaml
-from ci_changes import JOBS, SUITES
+from ci_changes import SUITES
+from ci_jobs import JOBS
 from durations_from_ci import ARTIFACTS
 from release import ROOT
 from shard_times import ARTIFACT as SHARD_TIMES

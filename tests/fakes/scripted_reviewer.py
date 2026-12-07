@@ -9,8 +9,8 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
-from atlas.tools.auto_review_calls import ReviewAnswer, ReviewedCall, review_failed
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, review_failed
 
 # A rule: the answer for a call it names, else None to leave the call to the next rule.
 type Rule = Callable[[ReviewedCall], ReviewAnswer | None]

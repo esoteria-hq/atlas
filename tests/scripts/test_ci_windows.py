@@ -8,7 +8,7 @@ import re
 
 import pytest
 import yaml
-from ci_changes import READ_BY_DESKTOP, is_engine_side
+from ci_jobs import READ_BY_DESKTOP, is_engine_side
 from release import ROOT
 
 from tests.scripts.test_ci_workflows import WORKFLOWS, ci_jobs, jobs_of, triggers

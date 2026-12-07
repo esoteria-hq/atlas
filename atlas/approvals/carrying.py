@@ -26,10 +26,12 @@ from atlas.approvals import (
     result_links,
     rule_changes,
     sales_quotes,
+    site_sends,
     skill_suggestions,
     text_files,
 )
 from atlas.approvals.approval_authority import CardRefused
+from atlas.approvals.card_endings import finish
 from atlas.approvals.checkouts import Paid
 from atlas.approvals.finance_cards import Changed
 from atlas.approvals.launch_cards import Sent
@@ -43,8 +45,7 @@ from atlas.devices.devices import Devices, NotAnswered, Refused
 from atlas.integrations import api_call, provider_catalogues
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
 from atlas.integrations.mail_types import Outgoing
-from atlas.store import approvals as cards
-from atlas.store import campaign_cards, returned_cards
+from atlas.store import campaign_cards
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.card_recipients import one_address, recipients
 from atlas.store.left_out import left_out_among, refusal
@@ -56,7 +57,6 @@ UNKNOWN_SLACK = "Atlas can't tell whether it went: check the conversation in Sla
 UNKNOWN_CHANGE = "Atlas can't tell whether it was done: check before trying again."
 UNKNOWN_NOTE = "Atlas can't tell whether it was added: check the note in Notes."
 UNKNOWN_TEXT = "Atlas can't tell whether it went: check the conversation in Messages."
-UNKNOWN_ON_SITE = "Atlas can't tell whether it went: check the site before trying again."
 STILL_RATE_LIMITING = "is still rate limiting, so nothing was sent. Try again in a few minutes."
 # Gmail takes up to 25 MB a message, encoding included.
 MAX_ATTACHED = 24 * 1024 * 1024
@@ -103,17 +103,6 @@ class _Done:
     result_id: str
     link: str | None = None
     problem: str | None = None
-
-
-def finish(card: Card, using: Using, status: Any, **outcome: Any) -> Card:
-    """How `card`'s send ended; a failed one whose connection needs reconnecting waits for the
-    user again instead."""
-    if status == "failed" and (
-        back := returned_cards.turn_back(using.database, card, now=using.clock().timestamp())
-    ):
-        return back
-    finished = cards.finish(using.database, card.id, status, **outcome)
-    return finished or cards.find_card(using.database, card.id) or card
 
 
 _MAILBOXES = {"Google": "Gmail", "Microsoft": "Outlook"}
@@ -362,17 +351,13 @@ _SEND_TEXT = _DeviceAsk(
 
 
 async def _on_site(card: Card, using: Using, _devices: Devices) -> Card:
-    from atlas.approvals.site_sends import send_on_site
-
-    return await send_on_site(card, using)
+    return await site_sends.send_on_site(card, using)
 
 
 async def _let_the_page_go(card: Card, using: Using) -> None:
     if using.cloud_computer is None:
         return
-    from atlas.approvals.site_sends import browser_of
-
-    held_by = browser_of(using.database, card)
+    held_by = site_sends.browser_of(using.database, card)
     await using.cloud_computer.parked.release(
         str(card.payload["parked_id"]), task_id=held_by.id if held_by else None
     )
@@ -539,7 +524,7 @@ _CAMPAIGN = Carrying(
 )
 _WEBSITE = Carrying(
     route=_on_site,
-    unknown=UNKNOWN_ON_SITE,
+    unknown=site_sends.UNKNOWN_ON_SITE,
     release=_let_the_page_go,
     let_go=lambda _card: (
         "The page Atlas filled was let go when you dismissed it: ask Atlas to fill it in again."
@@ -618,3 +603,25 @@ _CARRYING: dict[CardKind, Carrying] = {kind: _record(kind) for kind in KINDS}
 
 def carrying(kind: CardKind) -> Carrying:
     return _CARRYING[kind]
+
+
+def edited(card: Card, edits: Mapping[str, Any]) -> JsonObject:
+    """The card's payload with the user's `edits`. Raises CardRefused, in the user's words, for an
+    edit the card can't take."""
+    refused = set(edits) - facts(card.kind).editable
+    if refused:
+        raise CardRefused(f"These can't be changed on this card: {', '.join(sorted(refused))}.")
+    payload = {**card.payload, **{field: edits[field] for field in edits if field != "files"}}
+    payload = carrying(card.kind).checked_edits(card, payload, edits)
+    if "files" in edits:
+        try:
+            payload = card_files.kept(card.kind, card.payload, payload, edits["files"])
+        except card_files.Refused as refused:
+            raise CardRefused(str(refused)) from refused
+    if facts(card.kind).mac_app and not str(payload.get("text", "")).strip():
+        if not card_files.carried(card.kind, card.payload):
+            raise CardRefused("Say what to write.")
+        if not card_files.carried(card.kind, payload):
+            raise CardRefused("Keep a file or write some words: there's nothing else to send.")
+        payload["text"] = ""
+    return payload

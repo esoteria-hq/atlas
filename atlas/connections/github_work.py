@@ -6,11 +6,18 @@ from typing import Any, cast
 from urllib.parse import quote
 
 from atlas.connections.github import repository, request
-from atlas.connections.reach import Reach
+from atlas.connections.reach import NotConnected, Reach, Using, reachable
 from atlas.integrations.errors import AuthorityChanged, ProviderError
 from atlas.integrations.git_objects import tree_sha
 from atlas.store import github as store
 from atlas.store.connections import find_connection
+
+
+def connection(using: Using, connection_id: str) -> Reach:
+    for line in reachable(using, "repositories"):
+        if line.connection.id == connection_id:
+            return line
+    raise NotConnected("Connect GitHub in Settings and select the existing repositories to use.")
 
 
 def scoped(line: Reach, repository_id: int) -> Reach:

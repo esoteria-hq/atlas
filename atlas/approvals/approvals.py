@@ -11,7 +11,6 @@ from dataclasses import replace
 from typing import Any
 
 from atlas.approvals import (
-    card_files,
     card_summaries,
     card_worth,
     clay_research,
@@ -36,6 +35,7 @@ from atlas.approvals.approval_authority import (
 from atlas.approvals.approval_authority import (
     NoSuchCard as NoSuchCard,
 )
+from atlas.approvals.approval_authority import already_decided as already_decided
 from atlas.approvals.approval_authority import (
     check_approval as check_approval,
 )
@@ -45,20 +45,21 @@ from atlas.approvals.approval_authority import (
 from atlas.approvals.approval_authority import (
     click_only as click_only,
 )
+from atlas.approvals.approval_authority import waiting_card as waiting_card
+from atlas.approvals.card_endings import finish
 from atlas.approvals.carrying import MAX_ATTACHED as MAX_ATTACHED
 from atlas.approvals.carrying import STILL_RATE_LIMITING as STILL_RATE_LIMITING
 from atlas.approvals.carrying import UNKNOWN as UNKNOWN
 from atlas.approvals.carrying import UNKNOWN_CHANGE as UNKNOWN_CHANGE
 from atlas.approvals.carrying import UNKNOWN_NOTE as UNKNOWN_NOTE
-from atlas.approvals.carrying import UNKNOWN_ON_SITE as UNKNOWN_ON_SITE
 from atlas.approvals.carrying import UNKNOWN_SLACK as UNKNOWN_SLACK
 from atlas.approvals.carrying import UNKNOWN_TEXT as UNKNOWN_TEXT
 from atlas.approvals.carrying import CarriedByItsRun as CarriedByItsRun
-from atlas.approvals.carrying import carrying, outgoing
-from atlas.approvals.carrying import finish as finish
+from atlas.approvals.carrying import carrying
+from atlas.approvals.carrying import edited as edited
 from atlas.approvals.carrying import taking_the_send as taking_the_send
 from atlas.approvals.spend_approval import PasskeyAssertion
-from atlas.card_kinds import KINDS, CardKind, facts
+from atlas.card_kinds import KINDS, CardKind
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.devices.devices import Devices
 from atlas.integrations.errors import AuthorityChanged
@@ -163,28 +164,6 @@ def approve(
             check_revision(current, card.content_revision)
         raise already_decided(database, card_id)
     return approved
-
-
-def edited(card: Card, edits: Mapping[str, Any]) -> JsonObject:
-    """The card's payload with the user's `edits`. Raises CardRefused, in the user's words, for an
-    edit the card can't take."""
-    refused = set(edits) - facts(card.kind).editable
-    if refused:
-        raise CardRefused(f"These can't be changed on this card: {', '.join(sorted(refused))}.")
-    payload = {**card.payload, **{field: edits[field] for field in edits if field != "files"}}
-    payload = carrying(card.kind).checked_edits(card, payload, edits)
-    if "files" in edits:
-        try:
-            payload = card_files.kept(card.kind, card.payload, payload, edits["files"])
-        except card_files.Refused as refused:
-            raise CardRefused(str(refused)) from refused
-    if facts(card.kind).mac_app and not str(payload.get("text", "")).strip():
-        if not card_files.carried(card.kind, card.payload):
-            raise CardRefused("Say what to write.")
-        if not card_files.carried(card.kind, payload):
-            raise CardRefused("Keep a file or write some words: there's nothing else to send.")
-        payload["text"] = ""
-    return payload
 
 
 def dismiss(
@@ -292,10 +271,6 @@ async def carry_on(card: Card, using: Using) -> Card:
     return finish(card, using, spent.status, problem=spent.problem, outcome=spent.outcome)
 
 
-def saved_to_drafts(mailbox: str) -> str:
-    return f"Saved to your {mailbox} Drafts."
-
-
 async def save_to_drafts(
     card_id: str,
     using: Using,
@@ -307,25 +282,5 @@ async def save_to_drafts(
     """Save the reviewed email snapshot to Drafts once, sending nothing. Raises CardRefused
     before claiming a stale card; a refused save waits again, an uncertain save stays unknown."""
     return await email_draft_saves.save(
-        card_id, using, outgoing, now=now, edits=edits or {}, expected_revision=expected_revision
+        card_id, using, now=now, edits=edits or {}, expected_revision=expected_revision
     )
-
-
-def waiting_card(database: sqlite3.Connection, card_id: str) -> Card:
-    card = cards.find_card(database, card_id)
-    if card is None:
-        raise NoSuchCard(f"No approval card {card_id!r}.")
-    if card.status != "pending":
-        raise already_decided(database, card_id)
-    return card
-
-
-ALREADY_DISMISSED = "This card was already dismissed."
-ALREADY_APPROVED = "This card was already approved."
-
-
-def already_decided(database: sqlite3.Connection, card_id: str) -> AlreadyDecided:
-    card = cards.find_card(database, card_id)
-    if card is not None and card.status == "dismissed":
-        return AlreadyDecided(ALREADY_DISMISSED)
-    return AlreadyDecided(ALREADY_APPROVED)
