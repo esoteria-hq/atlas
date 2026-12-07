@@ -64,6 +64,16 @@ def defer(database: sqlite3.Connection, receipt: str, now: float) -> None:
         )
 
 
+def due_on_start(database: sqlite3.Connection, now: float) -> None:
+    """Every receipt left waiting is due once the engine starts: it waited for the provider or
+    for room as they were before the restart, not as they are now."""
+    with transaction(database):
+        database.execute(
+            "UPDATE linear_event_receipts SET retry_at=? WHERE handled=0 AND retry_at>?",
+            (now, now),
+        )
+
+
 def health(
     database: sqlite3.Connection, connection_id: str
 ) -> tuple[float | None, int, str | None]:
