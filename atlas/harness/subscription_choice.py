@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from atlas import config
+from atlas import config, paths
 from atlas.store import model_keys
 from atlas.store.model_keys import SubscriptionName
 
@@ -60,7 +60,7 @@ async def sign_out(program: Path | None, argv: list[str], environment: Mapping[s
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
             env=dict(environment),
-            cwd=Path.home(),
+            cwd=paths.atlas_home(),
         )
     except OSError as error:
         logger.warning("%s's sign-out didn't start: %s", program.name, error)
