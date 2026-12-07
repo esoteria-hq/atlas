@@ -63,15 +63,19 @@ describe("the answer's visual", () => {
     expect(screen.getByRole("img", { name: "Signups: W1 900 to W2 1204" })).toBeInTheDocument();
   });
 
-  it("never holds a frame or a picture from the web", () => {
+  it("never holds a frame or a picture from the web: a picture in the words stays a link", async () => {
     openCapsule().view(
       answer({
         text: "See ![chart](https://example.com/x.png)",
         visual: { kind: "figure", label: "Signups", value: "1" },
       }),
     );
+    expect(await screen.findByRole("link", { name: "chart" })).toHaveAttribute(
+      "href",
+      "https://example.com/x.png",
+    );
     expect(document.querySelector("iframe")).toBeNull();
-    expect(document.querySelector('img[src^="http"]')).toBeNull();
+    expect(document.querySelector("img")).toBeNull();
   });
 
   it("shows six rows of a long Markdown table and how many more", () => {

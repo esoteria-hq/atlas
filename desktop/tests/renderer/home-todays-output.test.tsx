@@ -1,10 +1,12 @@
 // Home's Today's output as one list.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { eventually } from "./eventually";
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { atlasWork, routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
+import { memoryShelf } from "./memory-shelf";
 import { openMainWindow, actOf } from "./open-main-window";
+import { engineDoes } from "./open-session";
 import {
   RULE,
   minutesAgo,
@@ -392,6 +394,48 @@ describe("Home's Today's output", () => {
     const region = await output();
     await within(region).findByRole("button", { name: /^1 more today/ });
     expect(engine.trail.shown).not.toContain("card:folded");
+  });
+
+  it("tells the engine nothing of rows drawn from the page copy until Atlas has answered afresh", async () => {
+    const shelf = memoryShelf();
+    const withResult = () => {
+      const engine = new FakeEngine();
+      engine.trail.records = [
+        did({
+          id: "card:globex",
+          text: "Moved Globex renewal to Negotiation in HubSpot",
+          origin: "crm",
+          at: minutesAgo(8),
+          by: { kind: "auto_review", name: null },
+        }),
+      ];
+      return engine;
+    };
+    await openMainWindow({ engine: withResult(), served: { meetings: "engine" }, pageCopy: shelf });
+    await within(await output()).findByRole("button", { name: /^Moved Globex/ });
+    await eventually(() =>
+      expect([...shelf.reads.values()].map(({ read }) => read.queryKey.join(" "))).toEqual(
+        expect.arrayContaining(["trail home unseen-results", "documents"]),
+      ),
+    );
+    cleanup();
+
+    const engine = withResult();
+    const list = engine.handlers["document.list"];
+    let answer: () => void = () => {};
+    engine.handlers["document.list"] = (params, exchange) => {
+      answer = () => list(params, exchange);
+    };
+    await openMainWindow({ engine, served: { meetings: "engine" }, pageCopy: shelf });
+    await within(await output()).findByRole("button", { name: /^Moved Globex/ });
+    await eventually(() =>
+      expect(engine.requests.map((request) => request.method)).toContain("document.list"),
+    );
+    await engineDoes(() => undefined);
+    expect(engine.trail.shown).toEqual([]);
+
+    act(() => answer());
+    await eventually(() => expect(engine.trail.shown).toEqual(["card:globex"]));
   });
 
   it("lists only today's: older Results, Findings and documents stay on What Atlas did and Documents", async () => {
